@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_field_widths_test_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 /** The class list of the column holding the field with this id. */
@@ -47,7 +49,7 @@ function look_field_widths_test_column($source, $id)
 
 function test_field_grid_has_sixteen_pixel_gaps()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/body\.pg-measure-edit \.order-1 \.card-body \.row \{\s*--bs-gutter-x: 16px;/', $css), 'the field grid of an edit screen card has 16 px gaps');
 

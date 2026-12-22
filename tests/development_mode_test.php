@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_settings_open.php');
 
 function development_mode_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // The constant alone, the setting alone, both, and neither.

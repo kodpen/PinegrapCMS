@@ -211,11 +211,11 @@ function test_workspace_canvas_one_message_canvas_reads_the_drawing_part()
 
 function test_workspace_canvas_one_parts_step()
 {
-	$step = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(strpos($step, "upgrade_2026_11_0_ws_canvas_parts();         // 11.0.194") !== false, 'the step is called under its label');
 	pg_assert_true(strpos($step, "UNIQUE KEY uniq_canvas_part (message_id, part)") !== false, 'one row a canvas and part');
-	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), "'ws_canvas_parts',") !== false, 'a reinstall knows the table');
+	pg_assert_true(strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), "'ws_canvas_parts',") !== false, 'a reinstall knows the table');
 }
 
 function test_workspace_canvas_one_version_zero_adds()
@@ -232,7 +232,7 @@ function test_workspace_canvas_one_version_zero_adds()
 // A part of the source, from a function's name to its closing brace.
 function ws_test_canvas_one_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvases.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvases.php');
 	$from = strpos($source, 'function ' . $name . '(');
 
 	pg_assert_true($from !== false, $name . ' is there');

@@ -22,10 +22,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of api_auth_refresh(), up to the next function.
 function api_auth_refresh_order_test_body()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/account.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/account.php');
 
 	$start = strpos($source, 'function api_auth_refresh(');
 

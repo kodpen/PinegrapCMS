@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -36,7 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 function ws_flow_run_now_test_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	return (string) preg_replace('~^\s*(//|\*|/\*).*$~m', '', $source);
@@ -45,7 +47,7 @@ function ws_flow_run_now_test_source($name)
 // The source of one case of ws_handle_action(), up to the next case.
 function ws_flow_run_now_test_case($action)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($source, "case '" . $action . "':");
 	$end = ($start !== false) ? strpos($source, "\n        case '", $start + 10) : false;
 
@@ -55,7 +57,7 @@ function ws_flow_run_now_test_case($action)
 // The canvas script's function of that name, up to its closing brace.
 function ws_flow_run_now_test_script_function($name)
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$start = strpos($script, '    function ' . $name . '(');
 	$end = ($start !== false) ? strpos($script, "\n    }\n", $start) : false;
 
@@ -127,7 +129,7 @@ function test_workspace_flow_run_now_offered_without_a_read()
 	$offered = ws_flow_run_now_test_source('ws_flow_run_now_offered');
 
 	pg_assert_contains('ws_flow_run_now_refusal(', $offered, 'the same rule as the route');
-	pg_assert_contains("'run_now'  => function_exists('ws_flow_run_now_offered') && ws_flow_run_now_offered(\$flow, \$start)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'), 'the canvas detail says it');
+	pg_assert_contains("'run_now'  => function_exists('ws_flow_run_now_offered') && ws_flow_run_now_offered(\$flow, \$start)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'), 'the canvas detail says it');
 }
 
 // A panel action of the Workspace family, its case handing over only the
@@ -212,7 +214,7 @@ function test_workspace_flow_run_now_canvas_button()
 
 	// Published with changes still being saved: the flow keeps its draft
 	// but takes how the new live version starts, which decides the button.
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("flow.start = data.flow.start;\n                    flow.run_now = data.flow.run_now;", $script, 'a publish answer brings start and run_now');
 

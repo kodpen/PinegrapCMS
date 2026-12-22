@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_form_fee_settings($extra = array())
 {
 	return array_merge(array(
@@ -245,7 +247,7 @@ function _form_fee_box_node_ok()
 // and the site's decimal point), in order.
 function _form_fee_box_js(array $cases)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$src = '';
 	foreach (array('_sdCondFigureNumber', '_cfBoxToMinor') as $fn) {
 		$a = strpos($js, "\n    function " . $fn . '(');

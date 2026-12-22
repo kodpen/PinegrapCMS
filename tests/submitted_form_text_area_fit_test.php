@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_submitted_form_text_area_is_marked_to_fit()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 	pg_assert_contains("\$fit_class = (\$field['wysiwyg'] == 1) ? '' : ' pg-fit-text';", $source,
 		'a plain text area gets the fit class, a rich text one does not');
@@ -29,7 +31,7 @@ function test_submitted_form_text_area_is_marked_to_fit()
 
 function test_backend_js_fits_marked_text_areas()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains('function pgFitTextArea(el)', $source, 'the fitting function exists');
 	pg_assert_contains('Math.round(window.innerHeight / 3)', $source, 'a fitted field stops at a third of the window');
@@ -42,7 +44,7 @@ function test_backend_js_fits_marked_text_areas()
 
 function test_backend_css_drops_the_grip_on_touch()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_same(1, preg_match('/@media \(pointer: coarse\) \{\s*textarea\.pg-fit-text \{\s*resize: none;/', $source),
 		'a touch screen draws no resize grip on a fitted field');

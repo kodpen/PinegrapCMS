@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _mail_bounce_spelling_intl()
 {
 	return function_exists('idn_to_ascii') && function_exists('idn_to_utf8') && defined('INTL_IDNA_VARIANT_UTS46') && function_exists('mb_strtolower');
@@ -114,7 +116,7 @@ function test_mail_bounce_spelling_contact_conditions()
 // Every reader that looks an address up goes through the spellings.
 function test_mail_bounce_spelling_readers()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_bounces.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail_bounces.php');
 
 	foreach (array('pg_mail_bounce_row(', 'pg_mail_bounce_blocked_among(', 'pg_mail_bounce_withdraw_consent(', 'pg_mail_bounce_clear(') as $function) {
 		$start = strpos($source, 'function ' . $function);
@@ -122,9 +124,9 @@ function test_mail_bounce_spelling_readers()
 		pg_assert_contains('pg_mail_bounce_spellings', substr($source, $start, $end - $start), $function);
 	}
 
-	pg_assert_contains("'mail_bounces'                 => array('find' => array('address' => 'bounce_keys')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
-	pg_assert_contains("_pg_privacy_export_in('address', pg_mail_bounce_spellings_of(\$emails))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
-	pg_assert_contains('pg_mail_bounce_spellings_of(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_suggest.php'));
+	pg_assert_contains("'mail_bounces'                 => array('find' => array('address' => 'bounce_keys')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
+	pg_assert_contains("_pg_privacy_export_in('address', pg_mail_bounce_spellings_of(\$emails))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
+	pg_assert_contains('pg_mail_bounce_spellings_of(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_suggest.php'));
 }
 
 // The campaign on the record moves only with an event that carries one: a

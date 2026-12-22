@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -27,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function settings_workspace_assistant_cards_look_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 function settings_workspace_assistant_cards_look_test_function($file, $name)
@@ -104,7 +106,7 @@ function test_settings_workspace_assistant_cards_look_mcp_rows_wrap()
 
 	pg_assert_same(2, substr_count($card, '<div class="ws-agset-row ws-mcp-row\''), 'the drawer\'s and the old list\'s rows both carry the class');
 
-	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
 	pg_assert_true((bool) preg_match('/\.ws-mcp-row \{\s*flex-wrap: wrap;\s*\}/', $css), 'the row wraps');
 	pg_assert_true((bool) preg_match('/\.ws-mcp-row > \.ws-agset-main \{\s*flex: 1 1 9rem;\s*\}/', $css), 'the name keeps 9rem');
 	pg_assert_true((bool) preg_match('/\.ws-mcp-row > \.ws-agset-edit \{\s*margin-left: auto;\s*\}/', $css), 'the buttons keep to the end');

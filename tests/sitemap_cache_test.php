@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function sitemap_cache_test_content()
 {
 	return '<?xml version="1.0" encoding="UTF-8" ?>' . "\n"
@@ -88,7 +90,7 @@ function test_sitemap_cache_generation_marked_while_page_cache_off()
 {
 	pg_assert_same(false, pg_page_cache_file_enabled(), 'page cache off in the test runner');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 	$start = strpos($source, 'function pg_page_cache_mark_dirty()');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

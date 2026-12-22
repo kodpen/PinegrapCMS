@@ -133,13 +133,13 @@ function test_workspace_quick_create_defaults_match_the_writer()
 	pg_assert_same('', ws_quick_create_default('product', 'price', array('money', 2147483647, 'Price', 'price')), 'no price typed');
 	pg_assert_same('', ws_quick_create_default('product', 'name', array('text', 100, 'Name', 'name')), 'no name');
 
-	$writer = workspace_quick_create_test_body((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'ws_change_write_product');
+	$writer = workspace_quick_create_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'ws_change_write_product');
 
 	foreach (array("'enabled' => '0'", "'taxable' => '1'", "'shippable' => '1'", "'free_shipping' => '0'", "'inventory' => '0'") as $starting) {
 		pg_assert_contains($starting, $writer, 'the product writer starts with ' . $starting);
 	}
 
-	pg_assert_contains("'enabled'           => !empty(\$values['enabled'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'a group is switched off unless the values say so');
+	pg_assert_contains("'enabled'           => !empty(\$values['enabled'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'a group is switched off unless the values say so');
 }
 
 // The drawer's form comes from the catalogue: every create field with its
@@ -201,7 +201,7 @@ function test_workspace_quick_create_panel_action()
 	pg_assert_true(!empty($row['token']), 'with the token checked');
 	pg_assert_true(!empty($row['exempt']), 'the handler checks the session itself');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_contains("case 'ws_record_create':", $actions, 'the action is answered');
 	pg_assert_contains('$created = ws_quick_create_save(', $actions, 'by the create save');
@@ -213,7 +213,7 @@ function test_workspace_quick_create_panel_action()
 // in the person's name, kept in ws_ai_changes as applied with no request.
 function test_workspace_quick_create_writes_through_changes_php()
 {
-	$save = workspace_quick_create_test_body((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php'), 'ws_quick_create_save');
+	$save = workspace_quick_create_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php'), 'ws_quick_create_save');
 
 	pg_assert_contains("\$done = ws_change_write(\$viewer, \$type, 'create', null, \$values, false);", $save, 'through the wrapper, as the person');
 	pg_assert_contains("ws_change_source(array('kind' => 'person', 'name' => \$person));", $save, 'sentences in the person\'s name');
@@ -225,7 +225,7 @@ function test_workspace_quick_create_writes_through_changes_php()
 	pg_assert_contains('UPDATE ws_messages SET locked = 1', $save, 'locked, as every decision about a record');
 	pg_assert_false(strpos($save, 'decision_message_id') !== false, 'no decision_message_id: the timeline would call it an assistant\'s');
 
-	$input = workspace_quick_create_test_body((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php'), 'ws_quick_create_input');
+	$input = workspace_quick_create_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php'), 'ws_quick_create_input');
 
 	pg_assert_contains('ws_changes_input(array($change)', $input, 'typed, bounded and checked by changes.php');
 }
@@ -254,7 +254,7 @@ function test_workspace_quick_create_palette_words()
 // first when nothing else is found).
 function test_workspace_quick_create_palette_line_after_the_results()
 {
-	$search = workspace_quick_create_test_body((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php'), 'ws_palette_search');
+	$search = workspace_quick_create_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php'), 'ws_palette_search');
 	$results = strpos($search, 'foreach ($types as $key) {');
 	$creates = strpos($search, 'ws_palette_creates($viewer, $query)');
 
@@ -270,7 +270,7 @@ function test_workspace_quick_create_palette_line_after_the_results()
 // the card's Create does, not in the channel of the main view.
 function test_workspace_quick_create_card_writes_what_it_showed()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$card = workspace_quick_create_test_js($js, 'drawCreatePreview');
 	$price = workspace_quick_create_test_js($js, 'drawRecordPreview');
 	$task = workspace_quick_create_test_js($js, 'drawPreview');
@@ -291,7 +291,7 @@ function test_workspace_quick_create_card_writes_what_it_showed()
 // "All fields" made from the drawer clears the line the same way.
 function test_workspace_quick_create_card_keeps_a_new_draft()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$sent = workspace_quick_create_test_js($js, 'clearSent');
 	$send = workspace_quick_create_test_js($js, 'send');
 	$card = workspace_quick_create_test_js($js, 'drawCreatePreview');
@@ -307,7 +307,7 @@ function test_workspace_quick_create_card_keeps_a_new_draft()
 // "On sale" tick: the new mode starts its own tick from it.
 function test_workspace_quick_create_all_fields_keeps_the_decision_tick()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$card = workspace_quick_create_test_js($js, 'drawCreatePreview');
 	$form = workspace_quick_create_test_js($js, 'quickCreateSection');
 
@@ -321,7 +321,7 @@ function test_workspace_quick_create_all_fields_keeps_the_decision_tick()
 function test_workspace_quick_create_quantity_help_names_track_inventory()
 {
 	$label = workspace_quick_create_test_kind('product')['fields']['track_stock'][2];
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 	$line = preg_match("/'qc_quantity_help'\s*=>[^\n]*/", $source, $match) ? $match[0] : '';
 
 	pg_assert_same("lang('Track Inventory')", $label, 'the stock tracking field\'s label');
@@ -331,7 +331,7 @@ function test_workspace_quick_create_quantity_help_names_track_inventory()
 // The drawer's new mode, the palette's entry and the /product card.
 function test_workspace_quick_create_screen_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("api('ws_record_create', {", $js, 'the drawer saves through the action');
 	pg_assert_contains('openRecordNew(type, options);', $js, 'openRecord() opens the new mode for no id');
@@ -341,12 +341,12 @@ function test_workspace_quick_create_screen_wiring()
 	pg_assert_contains("product_group: 'qc_command_title_group',\n                contact: 'qc_command_title_contact',", workspace_quick_create_test_js($js, 'drawCreatePreview'), 'a group\'s card is headed as a group, a contact\'s as a contact');
 	pg_assert_contains("if (source === 'kinds') {", workspace_quick_create_test_js($js, 'openArgument'), 'the popup offers what /create makes');
 
-	$palette = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_palette.js');
+	$palette = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_palette.js');
 
 	pg_assert_contains("case 'create':", $palette, 'a create line in the palette');
 	pg_assert_contains('k.openCreate(item.kind)', $palette, 'opens the drawer\'s new mode');
 
-	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
 
 	pg_assert_contains('ws_palette_creates($viewer, $query)', $search, 'the palette asks which creates match');
 }

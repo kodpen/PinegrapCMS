@@ -21,9 +21,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_body_view_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 function designer_body_view_test_function($source, $name)
@@ -133,6 +135,6 @@ function test_designer_tab_rename_box_stops_at_the_column_length()
 	pg_assert_true($rename !== '', '_pgTabsRename() is found');
 	pg_assert_contains('inp.maxLength = 100;', $rename, 'the rename box stops at 100 characters');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('id="sd-page-name" class="form-control form-control-sm sd-page-field" data-page-key="page_name" maxlength="100"', $screen, 'the page name box of Page Settings too');
 }

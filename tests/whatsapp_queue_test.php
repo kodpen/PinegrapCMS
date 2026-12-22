@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 
 function whatsapp_queue_test_template($changes = array())
@@ -111,7 +112,7 @@ function test_whatsapp_queue_refusal_at_send()
 
 function test_whatsapp_queue_run_passes_the_marketing_gate()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 
 	pg_assert_true(strpos($source, 'pg_whatsapp_queue_refusal($row, $app, $consent, $marketing)') !== false,
 		'the run hands the marketing gate it computed to the refusal');
@@ -142,15 +143,15 @@ function test_whatsapp_queue_outcome_follows_the_sms_rules()
 
 function test_whatsapp_queue_wiring()
 {
-	$migration = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_true(strpos($migration, "upgrade_2026_11_0_whatsapp_outbox();") !== false, 'step called');
 	pg_assert_true(strpos($migration, "install_create_table('whatsapp_outbox'") !== false, 'table created with the helper');
 	pg_assert_true((bool) preg_match('/UNIQUE KEY uq_reference \(reference\)/', substr($migration, strpos($migration, 'CREATE TABLE whatsapp_outbox'))), 'reference unique');
 
-	$install = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_true(strpos($install, "'whatsapp_outbox',") !== false, 'in get_tables()');
 
-	$job = file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 	pg_assert_true(strpos($job, 'pg_whatsapp_queue_run(10, 15);') !== false, 'the general job sends');
 
 	pg_assert_true(isset(pg_contact_holders()['whatsapp_outbox']), 'a contact holder');
@@ -170,7 +171,7 @@ function test_whatsapp_queue_sent_key_touch()
 	pg_assert_same(null, pg_whatsapp_queue_sent_touch(array('key_code_id' => '0') + $row, $sent), 'no key: no touch');
 	pg_assert_same(null, pg_whatsapp_queue_sent_touch(array('contact_id' => '0') + $row, $sent), 'no contact: no cart to find');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 	$enqueue = substr($source, strpos($source, 'function pg_whatsapp_enqueue('));
 	$enqueue = substr($enqueue, 0, strpos($enqueue, "\nfunction ", 10));
 	pg_assert_true(strpos($enqueue, 'pg_cart_recovery_whatsapp_key_sent') === false, 'queuing a message writes no touch');
@@ -180,7 +181,7 @@ function test_whatsapp_queue_run_sends_nothing_from_a_demo_site()
 {
 	// A demonstration site made from a copy of a live one carries its queue
 	// and its account; enqueue refuses there, and the send must too.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 	$run = substr($source, strpos($source, 'function pg_whatsapp_queue_run('));
 	$run = substr($run, 0, strpos($run, 'SELECT id FROM whatsapp_outbox LIMIT 1'));
 
@@ -212,7 +213,7 @@ function test_whatsapp_queue_stuck_rows_tell_their_answers()
 	pg_assert_same(array(), pg_whatsapp_queue_stuck_outcomes(array(), $now, 'x'), 'none stuck: none told');
 	pg_assert_same(array(), pg_whatsapp_queue_stuck_outcomes(null, $now, 'x'), 'a failed read: none told');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 	$start = strpos($source, 'function pg_whatsapp_queue_run(');
 	$run = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 

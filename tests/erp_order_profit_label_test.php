@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
 
 // The reference names the label, so each label is its own row.
@@ -102,7 +103,7 @@ function test_erp_order_profit_label_off()
 // cancel is marked, with the label's own id.
 function test_erp_order_profit_label_path_calls()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 
 	pg_assert_contains("\$out['id'] = (int) mysqli_insert_id(db::\$con);\n\n    // What the service charged becomes the order's shipping cost in\n    // Accounting.\n    pg_shipment_label_profit(\$order['id'], \$out['id'], \$answer['price'], (int) \$row['created_at']);", $source);
 	pg_assert_contains("pg_shipment_label_profit((int) \$row['order_id'], (int) \$row['id'], array(), (int) \$update['cancelled_at']);", $source);

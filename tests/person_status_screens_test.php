@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function person_status_screens_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // One "function name(" of workspace.js up to the closing brace at its own
@@ -37,7 +38,7 @@ function person_status_screens_test_function($name)
 function test_person_status_screens_kinds()
 {
 	$kinds = ws_person_status_kinds_js();
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_same(array_keys(pg_person_status_kinds()), array_column($kinds, 'kind'), 'every kind, in its order');
 	pg_assert_same(array_keys(pg_person_status_kinds()), array_keys(ws_person_status_looks()), 'a look for every kind');
@@ -88,7 +89,7 @@ function test_person_status_screens_menu_row()
 	pg_assert_contains(' target="_parent"', $set, 'the row\'s own attributes');
 	pg_assert_contains(h(lang('Set a status')), ws_person_status_menu_markup(array('kind' => 'gone'), '/w'), 'an unknown kind reads as none');
 	pg_assert_same('', ws_person_status_menu_row(null, 1, '/pg'), 'nothing outside the team');
-	pg_assert_contains('ws_person_status_menu_row(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'the account menu draws it');
+	pg_assert_contains('ws_person_status_menu_row(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'the account menu draws it');
 }
 
 function test_person_status_screens_texts()
@@ -99,7 +100,7 @@ function test_person_status_screens_texts()
 		pg_assert_true(isset($texts[$key]), $key . ' is given');
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_contains('ws_person_status_js_strings()', $screen, 'the screen gives them');
 	pg_assert_contains("'person_status' => ws_person_status_js_config(\$viewer)", $screen, 'and the settings');
@@ -193,7 +194,7 @@ console.log(JSON.stringify([
 function test_person_status_screens_mark_outside_the_cut_name()
 {
 	$source = person_status_screens_test_source();
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_same(2, substr_count($source, "el('span', 'ws-info-person-label', member.name)"), 'both people lists put the name in its own span');
 	pg_assert_true((bool) preg_match('/\.ws-info-person-label \{[^}]*text-overflow: ellipsis;[^}]*\}/', $css), 'the span is the part cut');

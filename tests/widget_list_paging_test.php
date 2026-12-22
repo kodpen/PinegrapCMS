@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _widget_list_paging_render()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start = strpos($widgets, 'function _render_system_widget_form_list(');
 	pg_assert_true($start !== false, 'the form list renderer is found');
 	$end = strpos($widgets, "\nfunction ", (int) $start + 10);
@@ -154,7 +156,7 @@ function test_list_page_past_wiring()
 {
 	pg_assert_contains('pg_sw_list_page_requests(array($page_param, $request[$page_param], $total_pages));', _widget_list_paging_render());
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains("if (function_exists('pg_sw_list_page_requests') && !\$email) pg_sw_list_page_requests(false);", $page);
 	pg_assert_contains('&& pg_sw_list_page_past(pg_sw_list_page_requests())', $page);
 }
@@ -182,7 +184,7 @@ function test_list_paging_renderer_wiring()
 // The panel writes the two settings; the editor lists the tokens and flags.
 function test_list_paging_editor()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('data-sw-cfg="offset" data-sw-cfg-kind="int" min="0" max="100000"', $js);
 	pg_assert_contains('data-sw-cfg="page_param" data-sw-cfg-kind="param"', $js);
 	pg_assert_contains("} else if (kind === 'param') {", $js);
@@ -200,7 +202,7 @@ function test_list_paging_editor()
 // The source of one renderer in $file.
 function _widget_list_paging_fn($file, $name)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", (int) $start + 10);
@@ -247,7 +249,7 @@ function test_search_results_paging_wiring()
 // The two widgets' panels and palettes.
 function test_catalog_and_search_paging_editor()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('((_isFormListView || _isCatalogListing) ? row(_sdT(\'Skip the first records\'),', $js);
 	pg_assert_contains("row(_sdT('Skip the first results'),", $js);
 	pg_assert_same(2, substr_count($js, 'data-sw-cfg="page_param" data-sw-cfg-kind="param"'), 'two panels write page_param');
@@ -270,7 +272,7 @@ function test_catalog_and_search_paging_editor()
 // keeps is the one the page reads. Run in Node when it is installed.
 function test_list_editor_twins_read_values_as_the_page()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$fn = function ($name) use ($js) {
 		$start = strpos($js, '    function ' . $name . '(');
 		$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);

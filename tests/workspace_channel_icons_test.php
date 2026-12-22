@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 if (!defined('PG_API_PANEL')) {
@@ -53,7 +54,7 @@ function ws_channel_icons_test_row($extra = array())
 // the way the column keeps it, and listed once.
 function test_ws_channel_icon_choices_are_font_classes_listed_once()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css');
 	$list = ws_channel_icon_list();
 	$names = array();
 
@@ -260,7 +261,7 @@ function test_ws_channel_icon_api_routes_take_color_and_icon()
 // the Turkish language file translates; the list is no longer read in one language or the other.
 function test_ws_channel_icon_names_are_translated()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_icons.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_icons.php');
 	$translations = pg_test_language_map();
 
 	pg_assert_same(count(ws_channel_icon_list()), preg_match_all("/array\\('bi-[a-z0-9-]+', '[^']*', '[^']*', lang\\('([^']+)'\\)\\),/", $source, $found));
@@ -286,7 +287,7 @@ function test_ws_channel_form_kind_icon_matches_server()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($source, "\n    function channelKindIcon(");
 	pg_assert_true($start !== false, 'channelKindIcon() is found');
 

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The check digits of the lookup are the ERP's (erp_edoc_tax_number_valid()).
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 
@@ -214,7 +216,7 @@ function test_parasut_check_einvoice_address_reports_an_api_error()
 // and a refused number as the field's error.
 function test_parasut_inbox_screen_prints_totals_and_refusal()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 
 	pg_assert_same(2, substr_count($source, 'parasut_inbox_totals('), 'both lists');
 	pg_assert_false(strpos($source, "lang('Net')"), "lang('Net')");
@@ -255,7 +257,7 @@ function parasut_inbox_test_label($function, $code, $turkish = false)
 	$name = 'parasut_inbox_test' . $function . ($turkish ? '_tr' : '');
 
 	if (!function_exists($name)) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 		preg_match('/^function ' . $function . '\(.*?^\}/ms', $source, $match);
 		$code_text = str_replace('function ' . $function . '(', 'function ' . $name . '(', $match[0]);
 
@@ -309,7 +311,7 @@ function test_parasut_inbox_badge_labels_are_translated()
 // once, in the data-desc attribute, not also when it is read.
 function test_parasut_inbox_description_is_escaped_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 
 	pg_assert_same(0, substr_count($source, "\$description = h("), 'pre-escaped description');
 	pg_assert_same(2, substr_count($source, "\$description = (string) (\$attr['description'] ?? '');"), 'both lists read it raw');
@@ -330,7 +332,7 @@ function parasut_inbox_test_screen_function($function)
 	$name = 'parasut_inbox_test_fn' . $function;
 
 	if (!function_exists($name)) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 		pg_assert_same(1, preg_match('/^function ' . $function . '\(.*?^\}/ms', $source, $match), $function . ' in the screen');
 		eval(str_replace('function ' . $function . '(', 'function ' . $name . '(', $match[0]));
 	}
@@ -353,7 +355,7 @@ function test_parasut_inbox_amount_names_a_foreign_currency()
 	pg_assert_same($plain, $amount(1000, null));
 	pg_assert_same($plain, $amount(1000, '<b>'), 'not a currency code');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 	pg_assert_same(2, substr_count($source, "(string) (\$attr['currency'] ?? '');"), 'both lists read the currency');
 	pg_assert_same(0, substr_count($source, "pg_format_number(\$totals["), 'no amount printed without it');
 }
@@ -364,7 +366,7 @@ function test_parasut_inbox_amount_names_a_foreign_currency()
 // came back on the inbox's next visit, after Paraşüt was turned on.
 function test_parasut_inbox_off_leaves_its_message_on_the_landing_page()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 	pg_assert_same(1, preg_match('/if \(!defined\(\'ENABLE_PARASUT\'\).*?\n\}/s', $source, $match), 'the off branch');
 
 	pg_assert_true(strpos($match[0], "new liveform('welcome')") !== false, 'the landing page form');
@@ -385,7 +387,7 @@ function test_parasut_inbox_refresh_keeps_the_filter_and_page()
 		$url('outgoing', array('start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'pg' => 3)));
 	pg_assert_same('view_parasut_inbox.php?tab=incoming&end_date=a%26b', $url('incoming', array('start_date' => '', 'end_date' => 'a&b')));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 	pg_assert_same(1, preg_match("/'secondary' => array\\('label' => lang\\('Refresh'\\), 'url' => (.*)\\n/", $source, $match), 'the Refresh button');
 	pg_assert_true(strpos($match[1], '_parasut_inbox_url($tab, $list_params)') !== false, 'Refresh keeps the filter and page: ' . $match[1]);
 }
@@ -396,7 +398,7 @@ function test_parasut_inbox_refresh_keeps_the_filter_and_page()
 // as "1234567890&#039;".
 function test_parasut_inbox_vkn_box_value_is_escaped_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 
 	pg_assert_same(0, substr_count($source, "\$vkn_input_val = h("), 'escaped before output_field()');
 	pg_assert_same(1, substr_count($source, "\$vkn_input_val = (string) (\$_POST['vkn'] ?? '');"), 'the value as typed');
@@ -417,6 +419,6 @@ function test_parasut_inbox_invoice_number_is_series_and_number()
 	pg_assert_same('A', $number(array('invoice_series' => 'A ', 'invoice_id' => null)));
 	pg_assert_same('', $number(array()));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
 	pg_assert_true(strpos($source, '$invoice_no  = _parasut_invoice_no($attr);') !== false, 'the outgoing list uses it');
 }

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_photo_gallery_widget_folder_shown()
 {
 	// 1 the page's folder; 2 below it, 3 below 2; 4 beside it; 5 and 6 a loop.
@@ -187,13 +189,13 @@ function test_photo_gallery_widget_registered()
 	pg_assert_true(isset($labels['photo_gallery']), 'panel label');
 	$map = pg_sw_page_type_widgets();
 	pg_assert_same('photo_gallery', $map['photo gallery'], 'stands in for the classic type');
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains("_render_system_widget_photo_gallery(", $designer, 'dispatched by _expand_system_widgets()');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("{ type: 'photo_gallery'", $js, 'in SW_TYPES');
 	pg_assert_contains("case 'photo_gallery': {", $js, 'has a starter tree');
 	pg_assert_contains("photo_gallery:     SW_PHOTO_GALLERY_TOKEN_GROUPS", $js, 'has a token palette');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_photo_gallery.php');
 	pg_assert_contains("_pg_inject_messages_node(\$tree, 'photo_gallery')", $source, 'Messages named after the classic liveform');
 }
 
@@ -235,8 +237,8 @@ function test_photo_gallery_folders_showing()
 // the image's alt empty beside the name in the link.
 function test_photo_gallery_classic_page_types_and_alt()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/photo_gallery.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/photo_gallery.php');
 	pg_assert_same(2, substr_count($page, 'type IN (" . pg_gal_image_types_sql() . ")'), 'both layouts read the list');
 	pg_assert_false(strpos($page, "(type = 'gif')") !== false, 'no fixed list left');
 	pg_assert_contains("alt=\"' . h(pg_gal_photo_alt(\$photo['description'], \$photo['name'])) . '\"", $page, 'the image alt');
@@ -247,7 +249,7 @@ function test_photo_gallery_classic_page_types_and_alt()
 // Where used lists the photo gallery pages that show the file.
 function test_photo_gallery_where_used()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 	pg_assert_contains('pg_gal_folders_showing($usage_file[\'folder\']', $handler, 'walks the folders above the file');
 	pg_assert_contains("WHERE page_type = 'photo gallery'", $handler, 'reads the gallery pages');
 	pg_assert_contains('pg_recycle_bin_folder_ids()', $handler, 'leaves the Recycle Bin out');
@@ -259,7 +261,7 @@ function test_photo_gallery_where_used()
 // against the visitor, and never opens the Recycle Bin.
 function test_photo_gallery_widget_renderer_uses_the_setting()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_photo_gallery.php');
 	pg_assert_contains('$chosen = pg_gal_folder_setting($cfg);', $source, 'reads the setting');
 	pg_assert_contains("pg_gal_top_folder(\$chosen, \$page_folder, '_pg_gal_parent_or_null', \$bin_id)", $source, 'the top folder');
 	pg_assert_contains('if ($chosen > 0 && $root_id > 0 && !pg_preview_as_view_access($root_id)) $root_id = 0;', $source, 'a chosen folder the visitor may not view shows nothing');
@@ -276,7 +278,7 @@ function test_photo_gallery_widget_folder_picker_twin()
 	if ($code !== 0) {
 		return;
 	}
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, "\n    function _swFolderOptions(");
 	pg_assert_true($from !== false, 'the designer has _swFolderOptions()');
 	$to = strpos($source, "\n    }\n", $from + 1);

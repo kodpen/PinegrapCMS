@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -32,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/communication_settings_fold.php');
 
 function settings_communication_fold_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // The part of contact.php from one card's id to the end of its markup.

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -173,7 +175,7 @@ function test_workspace_writing_rules_assistant_prompts()
 
 	foreach (array('ws_ai_system_prompt', 'ws_mcp_ask_system_prompt', 'ws_claude_routine_text') as $function) {
 		$reflection = new ReflectionFunction($function);
-		$lines = file($reflection->getFileName());
+		$lines = pg_test_read_source_lines($reflection->getFileName());
 		$source = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 
 		pg_assert_contains('ws_writing_rules_short()', $source, $function . ' takes the short form');

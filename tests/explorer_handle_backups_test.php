@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each backup sub-action has its own handler, loaded by the explorer's
@@ -25,8 +26,8 @@ require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 // share one body, as they shared one case.
 function test_explorer_backup_handlers_live_in_their_own_file()
 {
-	$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	$actions = array(
 		"case 'explorer_backups_list':" => 'pg_explorer_handle_backups_list',
@@ -86,7 +87,7 @@ function test_explorer_backup_entry_segments()
 // Manager shows the answer as its toast.
 function test_explorer_backup_copy_says_it_copied()
 {
-	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
+	$handlers = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
 	$copy = substr($handlers, strpos($handlers, "if (\$type == 'explorer_backup_copy')"));
 	$copy = substr($copy, 0, strpos($copy, '// Delete.'));
 

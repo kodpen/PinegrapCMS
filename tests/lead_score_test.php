@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_score.php');
 
 // 2026-11-20 12:00:00 UTC.
@@ -218,6 +219,6 @@ function test_lead_score_card_figures_fill_the_side_card()
 	pg_assert_contains('96 <small>/ 100</small>', $html, 'the interest');
 	pg_assert_contains('40 <small>/ 100</small>', $html, 'the fit');
 
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_contains("  grid-template-columns: repeat(var(--pg-figures, 4), minmax(0, 1fr));\n  gap: 10px;", $css, 'the compact grid reads the count');
 }

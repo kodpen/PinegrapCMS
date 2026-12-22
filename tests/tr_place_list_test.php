@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // 81 provinces under their plate codes, named as the sales map names them,
 // 973 districts with 51 "Merkez", none twice in one province.
 function test_tr_place_list_file_shape()
@@ -171,7 +173,7 @@ function test_tr_place_list_client_list()
 function test_tr_place_list_wiring()
 {
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	};
 
 	pg_assert_true(strpos($read('includes/fn/shipping.php'), 'pg_places_suggest_script()') !== false);
@@ -230,7 +232,7 @@ function test_place_packs_form_marks()
 	pg_assert_same(' data-pg-place-country="&quot;x" data-pg-place-state="y"', pg_places_input_attrs('"x', 'y'));
 
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	};
 
 	pg_assert_contains("pg_places_input_attrs('country_code', 'city')", $read('includes/erp/account_form.php'));
@@ -255,7 +257,7 @@ function test_place_packs_province_box_value_is_no_plate()
 		return;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/places.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/places.php');
 	$fold = preg_match('/^function fold\(.*$/m', $source, $m1) ? $m1[0] : '';
 	$prov = preg_match('/^function prov\(.*?\n.*?return "";\}/ms', $source, $m2) ? $m2[0] : '';
 	pg_assert_true(($fold !== '') && ($prov !== ''), 'the suggester holds fold() and prov()');

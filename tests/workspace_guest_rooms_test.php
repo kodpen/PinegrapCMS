@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Function definitions only: nothing in this file runs a query when loaded.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 
@@ -156,11 +158,11 @@ function test_ws_guest_deleted_sql_reads_deletes_since_the_rule()
 
 function test_ws_guest_trace_line_is_bare()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 
 	pg_assert_contains("'deleted'      => lang('This message was deleted.')", $source, 'the line\'s words are the panel\'s translated text');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
 	$start = strpos($js, 'function drawTrace(');
 	$part = ($start === false) ? '' : substr($js, $start, 1200);
 

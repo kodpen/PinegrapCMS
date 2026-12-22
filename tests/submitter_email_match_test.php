@@ -20,12 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // get_file.php never loads includes/fn/, so the helper must sit in the
 // shared authentication file both sides include.
 function test_submitter_email_match_helper_is_shared()
 {
-	$shared = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php');
-	$auth   = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$shared = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+	$auth   = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 
 	pg_assert_same(1, preg_match_all('/function\s+pg_email_address_matches\s*\(/', $shared), 'defined in includes/authentication.php');
 	pg_assert_same(0, preg_match_all('/function\s+pg_email_address_matches\s*\(/', $auth), 'not defined twice');
@@ -38,7 +40,7 @@ function test_submitter_email_match_endpoints_use_helper()
 	$files = array('includes/forms/submitted_form_form.php' => 1, 'get_file.php' => 3, 'add_comment.php' => 1);
 
 	foreach ($files as $file => $count) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(0, preg_match_all('/mb_strtolower\(\s*USER_EMAIL_ADDRESS\s*\)/', $source), $file . ': no lowercased comparison');
 		pg_assert_same($count, preg_match_all('/pg_email_address_matches\(\s*USER_EMAIL_ADDRESS\s*,\s*\$submitter_email_address\s*\)/', $source), $file . ': submitter checks use the helper');

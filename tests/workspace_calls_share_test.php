@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of calls.php, or ''.
 function workspace_calls_share_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -85,7 +86,7 @@ function test_workspace_calls_share_the_server_keeps_the_rules()
 	pg_assert_true(strpos($send, 'return ws_call_share_send($call, $from, $kind, $now);') !== false, 'a share or unshare goes through its own writer');
 	pg_assert_true(strpos($send, 'ws_call_over_limit($sent, WS_CALL_SIGNALS_A_MINUTE)') < strpos($send, 'ws_call_share_send('), 'marks count in the member\'s signals a minute');
 	pg_assert_true(strpos($share, 'ws_call_share_check($from, ws_call_sharers(') !== false, 'the check reads who shares now');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php'), 'Someone else is sharing their screen.') === false, 'no share is refused for another member\'s');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php'), 'Someone else is sharing their screen.') === false, 'no share is refused for another member\'s');
 	pg_assert_true(strpos($leave, 'ws_call_member_out((int) $mine[\'id\'], time());') !== false && strpos($leave, "DELETE FROM ws_call_signals WHERE to_member_id = '\" . (int) \$member_id . \"' OR from_member_id = '\" . (int) \$member_id . \"'") !== false, 'a member\'s marks go when it leaves: its share ends');
 	pg_assert_true(strpos($part, 'ws_call_sharers((int) $call[\'id\'], $members)') !== false, 'the live read says who shares');
 	pg_assert_true(strpos($sharer, "to_member_id = 0 AND kind IN ('share', 'unshare')") !== false && strpos($sharer, 'ORDER BY id') !== false && strpos($sharer, 'body') === false, 'the sharers are read from the marks, never from a body');
@@ -111,7 +112,7 @@ function workspace_calls_share_test_node($script)
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgshare');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	file_put_contents($file, "var window = { addEventListener: function () {} };\nvar navigator = {};\n" . $source . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = (string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1');
@@ -147,7 +148,7 @@ function test_workspace_calls_share_the_screen_slot()
 
 function test_workspace_calls_share_the_browser_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, "pc.addTransceiver('video', { direction: 'sendrecv' })") !== false, 'the offerer opens the screen\'s line with every connection, so a share needs no new offer');
 	pg_assert_true(strpos($js, "slot.direction = 'sendrecv';") !== false, 'the answerer sends on the screen\'s line too');

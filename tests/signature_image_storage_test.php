@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _signature_image_storage_body()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
 	$start = strpos($source, 'function pg_signature_image_matches(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 

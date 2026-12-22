@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_pages.php');
 
 // A make request for $what that passes every check.
@@ -106,7 +107,7 @@ function test_collection_pages_page_fields()
 
 function test_collection_pages_endpoint()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("case 'collection_pages':", $panel, 'the designer endpoint has the sub action');
 
 	// Design-level: not in the list a content-level operator may call.
@@ -289,10 +290,10 @@ function test_collection_pages_part_closing_line()
 
 function test_collection_pages_part_wiring()
 {
-	$pages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
+	$pages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
 	pg_assert_contains("_sdT('New collection with pages')", $pages, 'the Pages window has the row');
 	pg_assert_contains('if (r && r.newColl) { _pwCollOpen(); return; }', $pages, 'Enter on the row opens the second view');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("id: 'act_new_collection'", $core, 'a command palette row');
 	pg_assert_contains("_sdPartCall('collection', 'open'", $core, 'the core loads the part on first use');
 	pg_assert_true(strpos($core, "function _ncSlug(") === false, 'the part is not in the core');
@@ -409,7 +410,7 @@ function test_collection_pages_part_card_link_once()
 // so step 1 could not be left on a phone.
 function test_collection_pages_phone_keeps_buttons()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
 	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-pw-foot:not\(\.sd-nc-foot\)[^{]*\{[^}]*display:\s*none/', $css), 'the sheet hides the key hints only');
 	pg_assert_true(!preg_match('/\.sd-pw-sheet \.sd-pw-foot[,\s{]/', $css), 'no sheet rule hides every .sd-pw-foot');
 }
@@ -420,7 +421,7 @@ function test_collection_pages_phone_keeps_buttons()
 // Create stay side by side.
 function test_collection_pages_phone_fields_fit()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
 	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-nc-field \{[^}]*grid-template-columns:\s*14px 1fr 1fr 26px/', $css), 'the kind column is as wide as the name on a phone');
 	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-nc-kind \{[^}]*font-size:\s*14px/', $css), 'the kind button text is 14 px on a phone');
 	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-nc-note \{[^}]*flex:\s*1 0 100%/', $css), 'the note takes its own line on a phone');

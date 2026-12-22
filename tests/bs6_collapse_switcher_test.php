@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function bs6_collapse_switcher_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function test_bs6_collapse_switcher_toggles_show_with_display()
@@ -42,7 +44,7 @@ function test_bs6_collapse_switcher_toggles_show_with_display()
 
 function test_bs6_collapse_switcher_callout_is_not_clipped()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(
 		(bool) preg_match('/\n\.collapse\.popover \{[^}]*overflow: visible !important;[^}]*transition: none !important;[^}]*\}/', $css),

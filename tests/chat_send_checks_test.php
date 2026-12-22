@@ -20,14 +20,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function chat_send_checks_php()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
 }
 
 function chat_send_checks_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/chat_backend.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/chat_backend.src.js');
 }
 
 function chat_send_checks_function($name)

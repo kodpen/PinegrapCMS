@@ -21,12 +21,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // convert_xls_to_text() run on each file in a PHP process that reports every
 // error; update_search_index.php is a job script, so only the function is
 // taken from its source.
 function pg_test_excel_reader2_convert($files)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_search_index.php');
 	$start = strpos($source, 'function convert_xls_to_text(');
 	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 10);
 	pg_assert_true(($start !== false) && ($end !== false), 'convert_xls_to_text() is found in update_search_index.php');

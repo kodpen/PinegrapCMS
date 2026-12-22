@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 // Values of the list, and no value at all, pass.
@@ -95,10 +96,10 @@ function test_form_option_values_keep_stored_other_answer()
 // legend Bootstrap floats cannot push the first option out of the card.
 function test_form_option_values_wired()
 {
-	$site = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$site = pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
 	pg_assert_true(strpos($site, 'pg_cf_option_value_error(') !== false, 'custom_form.php checks posted options');
 
-	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	$form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 	pg_assert_true(strpos($form, '= pg_submitted_form_keep_stored_options(') !== false, 'edit screen keeps stored values');
 	pg_assert_true(strpos($form, "' . pg_submitted_form_group_hidden_field(\$field, \$existing) . '\n                        <fieldset>") !== false, 'hidden field before the fieldset');
 	pg_assert_true(strpos($form, "</legend>\n                            ' . pg_submitted_form_group_hidden_field(") === false, 'hidden field not right after the legend');

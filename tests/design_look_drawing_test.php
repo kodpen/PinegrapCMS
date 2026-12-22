@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The previews drawn: Plain Bootstrap, every look, and a few edge rows.
 function design_look_drawing_test_previews()
 {
@@ -76,7 +78,7 @@ function design_look_drawing_test_draw()
 	$code = 1;
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return $got = null;
-	$js = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$start = strpos($js, $from);
 		$end = $start === false ? false : strpos($js, $to, $start);
@@ -143,11 +145,11 @@ function test_design_look_drawing_follows_each_key()
 // drawing.
 function test_design_look_drawing_is_shown_in_the_themes_tab()
 {
-	$picker = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$picker = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_true(strpos($picker, 'pg-look-drawing') === false, 'the template chooser wears the theme picker');
-	$themes = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php');
+	$themes = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php');
 	pg_assert_true(strpos($themes, 'function pg_design_look_drawing(') === false, 'the PHP drawing went with the template chooser\'s look pills');
-	$part = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	$part = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	pg_assert_contains("_sdLookDrawingOf(_sdThemeValue('look'))", $part, 'the Themes tab head row draws the design\'s look');
 	pg_assert_true(strpos($part, 'bi-brush sd-theme-head-icon') === false, 'the brush icon gave way to the drawing');
 }

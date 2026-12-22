@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_asset_path_refuses_parent_folders_after_decoding()
 {
 	foreach (array('%2e%2e/x.css', '..%2fx.css', '%2E%2E%2Fetc%2Fx.css', '../x.css', 'a\\..\\b.css', 'a%5cb.css', 'a%00.css', '') as $path) {
@@ -41,7 +43,7 @@ function test_designer_asset_file_names()
 // name with a folder in it would be written outside the files directory.
 function test_designer_sync_writes_only_plain_asset_names()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$from = strpos($source, 'function pg_designer_sync_asset_files(');
 	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 	$check = strpos($body, 'pg_migration_design_file_name_valid($asset[\'name\'])');

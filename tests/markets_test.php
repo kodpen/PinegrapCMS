@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A stored rule is one of the three codes, 'none' for anything else.
 function test_markets_rounding_code()
 {
@@ -126,7 +128,7 @@ function test_markets_currency_change_error()
 // the market's count of fixed prices.
 function test_markets_save_checks_currency_change()
 {
-	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/markets.php');
+	$code = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/markets.php');
 	$save = substr($code, strpos($code, 'function pg_market_save('));
 	$save = substr($save, 0, strpos($save, "\n}\n"));
 
@@ -139,7 +141,7 @@ function test_markets_save_checks_currency_change()
 // the tables.
 function test_markets_schema_step()
 {
-	$step = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(strpos($step, "upgrade_2026_11_0_markets();                 // 11.0.286") !== false);
 	pg_assert_true(strpos($step, "install_create_table('markets'") !== false);
@@ -147,7 +149,7 @@ function test_markets_schema_step()
 	pg_assert_true(strpos($step, "UNIQUE KEY uniq_country (country_id)") !== false, 'a country in one market');
 	pg_assert_true(strpos($step, "'market_id' => \"INT UNSIGNED NOT NULL DEFAULT 0\"") !== false);
 
-	$install = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_true(strpos($install, "'markets',") !== false);
 	pg_assert_true(strpos($install, "'market_countries',") !== false);
 }

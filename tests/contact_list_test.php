@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
 
 // Without a request the site sits at the root, as elsewhere in the tests.
@@ -87,7 +88,7 @@ function test_contact_list_suppressed_view_reads_no_period()
 	pg_assert_false(strpos($list['where'], 'contacts.timestamp') !== false, 'no date range');
 	pg_assert_same(array(), $list['params']);
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
 	pg_assert_contains('if (pg_contact_list_reads_period($filter)) {', $screen, 'the period bar follows');
 }
 
@@ -269,7 +270,7 @@ function test_contact_list_merge_needs_a_role_above_user()
 	pg_assert_same(false, pg_contact_list_may_merge(array()), 'no role, no merge');
 
 	// The list's merge action asks it before anything is read.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
 	$branch = substr($source, strpos($source, "== 'Merge Contacts') {"));
 	$check = strpos($branch, 'pg_contact_list_may_merge($user)');
 	pg_assert_true(($check !== false) && ($check < strpos($branch, 'merge_contacts(')), 'the merge action checks the role first');
@@ -363,7 +364,7 @@ function test_contact_list_filter_expiration_date()
 
 function test_contact_list_screen_wiring()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_contacts.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_contacts.php');
 
 	pg_assert_contains('pg_contact_list_prepare($user, $contact_groups, $_REQUEST)', $source, 'the screen hands its range to the prepare step');
 	pg_assert_contains("array('filter' => \$filter)", $source, 'the period links keep the view');
@@ -387,10 +388,10 @@ function test_contact_list_organized_count_counts_changed_contacts_once()
 
 function test_contact_list_organize_dialog_in_page()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
-	$popup = (string) file_get_contents(PG_FUNCTIONS_DIR . '/organize_contacts.php');
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+	$popup = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/organize_contacts.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 
 	pg_assert_false(strpos($screen, "window.open(\\'organize_contacts.php") !== false, 'Organize Selected opens no popup window');
 	pg_assert_contains('data-bs-target="#organize_contacts_dialog"', $screen, 'Organize Selected opens the dialog');
@@ -408,7 +409,7 @@ function test_contact_list_posted_group_ids_read_only_text()
 	pg_assert_same(array(), pg_contact_list_posted_group_ids(array('3')), 'a field sent as an array names no group');
 	pg_assert_same(array(), pg_contact_list_posted_group_ids(null), 'a missing field names no group');
 
-	$save = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 	pg_assert_contains("pg_contact_list_posted_group_ids(\$_POST['add_to_contact_groups'] ?? '')", $save, 'the added groups are read as text');
 	pg_assert_contains("pg_contact_list_posted_group_ids(\$_POST['remove_from_contact_groups'] ?? '')", $save, 'the removed groups are read as text');
 }
@@ -437,7 +438,7 @@ function test_contact_list_deleted_groups_label()
 	pg_assert_same($none . ', Ali &amp; Veli', h(pg_contact_list_deleted_groups_label(true, array($none, '7', '99'), '3', $groups)));
 	pg_assert_same('', pg_contact_list_deleted_groups_label(true, '', '3', $groups));
 
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
 pg_assert_contains('pg_contact_list_deleted_groups_label($advanced_filters', $screen, 'the delete notice names the groups through the helper');
 	pg_assert_contains("log_activity(lang(array('string'=>'{var:1} contact(s) from contact group(s) ({var:2}) were deleted','vars'=>array(pg_format_number(\$number_of_contacts, 0), \$contact_group_list)))", $screen, 'the log line carries the raw names');
 	pg_assert_contains("\$liveform->add_notice(lang(array('string'=>'{var:1} contact(s) from contact group(s) ({var:2}) were deleted','vars'=>array(pg_format_number(\$number_of_contacts, 0), h(\$contact_group_list)))))", $screen, 'the notice carries the escaped names');
@@ -491,7 +492,7 @@ function test_contact_list_sent_groups()
 	pg_assert_same(array('4', '[' . lang('None') . ']'), pg_contact_list_sent_groups(array('contact_groups_sent' => '1', 'contact_groups' => array('4', '[' . lang('None') . ']'))), 'the ticked boxes');
 	pg_assert_same(array(), pg_contact_list_sent_groups(array('contact_groups_sent' => '1', 'contact_groups' => 'x')), 'a value that is no list');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
 	pg_assert_contains('<input type="hidden" name="contact_groups_sent" value="1">', $screen, 'the advanced filters form sends the marker');
 	pg_assert_contains('$sent_groups = pg_contact_list_sent_groups($_GET);', $screen, 'the screen reads it');
 }
@@ -510,7 +511,7 @@ function test_contact_list_organize_removals_keep_a_group()
 	pg_assert_same(array('4'), pg_contact_list_organize_removals(array('role' => 3), array('4', '9'), array('4'), $may_edit), 'one of their groups is left');
 	pg_assert_same(array('4'), pg_contact_list_organize_removals(array('role' => 3), array('4', '12'), array('4'), function ($id) { return in_array((string) $id, array('4', '12'), true); }), 'a group of theirs filled by rules, which Organize never changes, keeps it');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 	pg_assert_contains('pg_contact_list_organize_removals($user, pg_contact_quick_member_ids($contact_id), $remove_from_contact_groups, $may_edit)', $screen, 'the organize asks it per contact');
 }
 
@@ -519,7 +520,7 @@ function test_contact_list_organize_removals_keep_a_group()
 // itself (a merge line in the Audit Trail, nothing merged).
 function test_contact_list_merge_selected_reads_each_contact_once()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 	$start = strpos($screen, "case 'merge':");
 	$merge = substr($screen, $start, strpos($screen, '= merge_contacts(', $start) - $start);
 
@@ -533,7 +534,7 @@ function test_contact_list_merge_selected_reads_each_contact_once()
 // the other list's switch.
 function test_contact_list_organize_select_all_ids_are_its_own()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php');
 
 	pg_assert_contains("\$checker = 'organize_groups_checker_' . \$organize_list[0];", $screen, 'the dialog names its own switches');
 	pg_assert_contains('<input id="multiselect-checkbox-checker-0" class="multiselect-checkbox-checker"', $screen, 'the advanced filters keep theirs');
@@ -549,7 +550,7 @@ function test_contact_list_existing_group_ids()
 	pg_assert_same(array(), pg_contact_list_existing_group_ids(array(9), array()), 'no group left, nothing added');
 	pg_assert_same(array(), pg_contact_list_existing_group_ids(array(), array('3')), 'nothing asked, nothing added');
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 	pg_assert_contains("pg_contact_list_existing_group_ids(\$add_split['hand'], db_values(\"SELECT id FROM contact_groups\"))", $save, 'the save asks which groups exist');
 }
 
@@ -571,6 +572,6 @@ function test_contact_merge_addressed_leaves_out_blank_addresses()
 	pg_assert_same(array('1', '4'), array_column(pg_contact_merge_addressed($rows), 'id'), 'only contacts with an address are merged');
 	pg_assert_same(array(), pg_contact_merge_addressed(array()), 'nothing in, nothing out');
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 	pg_assert_contains('$contacts = pg_contact_merge_addressed($contacts);', $module, 'merge_contacts() reads only addressed contacts');
 }

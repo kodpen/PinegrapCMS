@@ -19,12 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 
 function test_workspace_mail_phone_step_is_called_once_under_a_label_of_its_own()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_ws_mail_phone();           // 11.0.199\n"), 'called once under 11.0.199');
 
@@ -261,7 +262,7 @@ function test_workspace_mail_phone_customer_line()
 function test_workspace_mail_phone_wiring()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');", $read('includes/workspace/bootstrap.php'), 'loaded with the Workspace');
@@ -287,8 +288,8 @@ function test_workspace_mail_phone_box_stays_out_of_the_mailbox_settings()
 	pg_assert_false(ws_mail_box_is_phone(array('transport' => 'imap')), 'a mailbox');
 	pg_assert_false(ws_mail_box_is_phone(null), 'none');
 
-	$settings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+	$settings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 	pg_assert_contains("return !ws_mail_box_is_phone(\$box);", $settings, 'left out of the list');
 	pg_assert_contains("\$box = ws_mail_box_is_phone(\$box) ? null : \$box;", $settings, 'not edited or fed an .eml by id');
-	pg_assert_contains("\$ws_box = ws_mail_box_is_phone(\$ws_box) ? null : \$ws_box;", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mailboxes.save.php'), 'not saved by id');
+	pg_assert_contains("\$ws_box = ws_mail_box_is_phone(\$ws_box) ? null : \$ws_box;", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/mailboxes.save.php'), 'not saved by id');
 }

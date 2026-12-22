@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -436,7 +438,7 @@ function api_openapi_status_test_inserts()
 // define (tools/check_api_schema.php reads them the same way).
 function api_openapi_status_test_declared($file, $function, $field)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file);
 
 	if (!preg_match('/function ' . $function . '\(\)\s*\{(.*?)\n\}/s', $source, $body)) {
 		return null;
@@ -523,12 +525,12 @@ function test_api_openapi_status_create_paths_write_those_columns()
 
 	foreach ($built as $where => $line) {
 		$file = substr($where, 0, strpos($where, '|'));
-		pg_assert_contains($line, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_contains($line, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 
 	// The panel's and POST /products' own create path writes through a helper
 	// that takes the table as an argument.
-	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$builder = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 
 	pg_assert_contains("\$product['name'] = get_unique_name(", $builder, 'pg_pb_create_product() writes the name');
 	pg_assert_contains("'name'              => \$name,", $builder, 'pg_pb_create_group() writes the name');
@@ -585,7 +587,7 @@ function test_api_openapi_status_workspace_and_erp_nulls_are_declared()
 
 	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/erp/*.php')) as $file) {
 
-		$source = file_get_contents($file);
+		$source = pg_test_read_source($file);
 
 		preg_match_all('/\/\/ What (\w+)\(\) returns[^\n]*\n(?:\/\/[^\n]*\n)*function (\w+_schema)\(\)/', $source, $found, PREG_SET_ORDER);
 

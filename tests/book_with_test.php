@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _book_with_test_member($overrides = array())
 {
 	return $overrides + array(
@@ -33,7 +35,7 @@ function _book_with_test_member($overrides = array())
 
 function _book_with_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/book_with.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/book_with.php');
 }
 
 // The month's days and the day's times are the engine's for that member,
@@ -208,7 +210,7 @@ function test_book_with_meeting_address_as_a_mail_field()
 	pg_assert_same('', pg_booking_message_meeting_url(array('source' => 'site', 'status' => 'confirmed', 'staff_user_id' => 42)), 'a widget booking');
 	pg_assert_same('', pg_booking_message_meeting_url(array('source' => 'link', 'status' => 'cancelled', 'staff_user_id' => 42)), 'a cancelled booking');
 
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_contains("'booking_meeting_url'", $mail, 'the meeting address loses the editor\'s http://');
 }
 
@@ -278,5 +280,5 @@ function test_book_with_repeated_hour_is_told_apart()
 	pg_assert_same(array(), pg_booking_time_labels(array(), $zone));
 
 	pg_assert_contains('pg_booking_time_labels(', _book_with_test_source(), 'the link\'s times');
-	pg_assert_contains('pg_booking_time_labels(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the manage page\'s times');
+	pg_assert_contains('pg_booking_time_labels(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the manage page\'s times');
 }

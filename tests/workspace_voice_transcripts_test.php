@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
 
 // A pasted endpoint becomes its base; a slash at the end goes.
@@ -88,7 +89,7 @@ function test_ws_voice_channel_rule()
 // two short config columns; the texts go to config_text, never config.
 function test_ws_voice_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains('upgrade_2026_11_0_workspace_voice();', $source, 'the step is called');
 
@@ -100,7 +101,7 @@ function test_ws_voice_schema_step()
 	pg_assert_contains("install_create_table('ws_voice'", $step, 'the table');
 	pg_assert_contains("install_add_column('ws_channels', 'voice_access', \"TINYINT UNSIGNED NOT NULL DEFAULT 0\")", $step, 'the channel column');
 	pg_assert_false((bool) preg_match("/install_add_column\\('config', '[a-z_]+', \"(VARCHAR|TEXT)/", $step), 'no long column on config');
-	pg_assert_contains("'ws_voice',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'the table is in get_tables()');
+	pg_assert_contains("'ws_voice',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'the table is in get_tables()');
 }
 
 // The recorder's names are recordings; an attached sound file is not, and a
@@ -164,7 +165,7 @@ function test_ws_voice_answer()
 function test_ws_voice_is_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	pg_assert_contains('ws_voice_queue($channel, $result[\'message_id\'], $stored[\'file_id\'], $stored[\'name\'], (array) ($options[\'voice\'] ?? array()))', $read('includes/workspace/files.php'), 'the panel upload, with what the recorder measured');
@@ -208,7 +209,7 @@ function test_ws_voice_transcribed_event()
 
 	pg_assert_true(isset(ws_webhook_events()['workspace.message.transcribed']), 'in the catalogue');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
 	$start = strpos($source, 'function ws_voice_announce(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

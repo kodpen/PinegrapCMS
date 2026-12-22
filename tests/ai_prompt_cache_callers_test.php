@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -138,7 +140,7 @@ function test_ai_prompt_cache_callers_talk_cache_view()
 	pg_assert_contains('{n}', $words['cache_figure']);
 	pg_assert_contains('{p}', $words['cache_figure']);
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_context.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_context.js');
 
 	pg_assert_contains('context.cache', $script, 'the row draws the figure');
 	pg_assert_contains('ws_talk_cache_read($talk, $turns)', ai_prompt_cache_callers_test_source('ws_talk_context'), 'ws_talk_context() carries it');
@@ -148,7 +150,7 @@ function test_ai_prompt_cache_callers_talk_cache_view()
 function ai_prompt_cache_callers_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }

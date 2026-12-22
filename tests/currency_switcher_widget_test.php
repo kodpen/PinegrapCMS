@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _currency_switcher_test_rows($n)
 {
 	$all = array(
@@ -99,18 +101,18 @@ function test_currency_switcher_separate_form()
 function test_currency_switcher_after_widget_form()
 {
 	foreach (array('widgets_order_preview.php', 'widgets_shipping_method.php', 'widgets_order_form.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
 		pg_assert_contains('pg_sw_currency_rows()', $source, $file . ': the shared query');
 		pg_assert_contains('pg_sw_currency_picker(', $source, $file . ': fills the picker');
 		pg_assert_contains('pg_sw_currency_form_html(', $source, $file . ': prints the separate form');
 	}
-	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_same(1, substr_count($cart, 'FROM currencies'), 'one currency query for the cart and the checkout widgets');
 }
 
 function test_currency_switcher_starter_trees()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true((bool)preg_match('/function _swCurrencyPicker\(\) \{(.*?)\n    \}/s', $js, $m), 'the starter part');
 	pg_assert_contains("{ name: 'name', value: 'currency_id' }", $m[1], 'the select the server fills');
 	pg_assert_contains("{ name: 'name', value: 'currency_update' }", $m[1], 'the button the server points at the form');

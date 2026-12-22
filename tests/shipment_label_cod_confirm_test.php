@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/carrier_labels.php');
 
@@ -47,14 +48,14 @@ function test_shipment_label_cod_driver_declares_collects()
 	pg_assert_same(true, pg_label_info_normalize(pg_label_geliver_info())['collects'], 'Geliver collects');
 
 	foreach (array('aras', 'basitkargo', 'kargonomi', 'sendcloud', 'shippo') as $key) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/shipping/' . $key . '.php');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/shipping/' . $key . '.php');
 		pg_assert_true(strpos($source, "'collects'") === false, $key . ' does not declare collects');
 	}
 }
 
 function test_shipment_label_cod_one_check()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 	$start = strpos($source, 'function pg_shipment_label_create_check(');
 	$end = strpos($source, "\nfunction ", $start + 1);
 	$body = substr($source, $start, $end - $start);
@@ -65,8 +66,8 @@ function test_shipment_label_cod_one_check()
 
 	// Bulk Create Labels, the Pack screen and the automatic run never confirm.
 	pg_assert_true(strpos($source, ': pg_shipment_label_create((int) $ship_to_id, $user_id);') !== false, 'bulk create gives no confirmation');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php'), 'pg_shipment_label_create((int) $candidate[\'ship_to_id\'], 0);') !== false, 'the automatic run gives none');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pack.php'), "pg_shipment_label_create(\$address['ship_to_id'], \$user_id)") !== false, 'the Pack screen gives none');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php'), 'pg_shipment_label_create((int) $candidate[\'ship_to_id\'], 0);') !== false, 'the automatic run gives none');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/pack.php'), "pg_shipment_label_create(\$address['ship_to_id'], \$user_id)") !== false, 'the Pack screen gives none');
 }
 
 function test_shipment_label_cod_api_answer()

@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_edoc_inbox_binned_test_body()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
 	$start = strpos($source, 'function erp_edoc_inbox_line_product(');
 
 	pg_assert_true($start !== false, 'the function exists');

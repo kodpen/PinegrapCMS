@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // $fn run inside a widget scope of $kind, closed whatever happens.
 function _widget_loop_in_scope($kind, $fn)
 {
@@ -392,18 +394,18 @@ function test_widget_loop_position_edit_pencil_after_a_row_mark()
 // a position token, and the stage list names the position stage first.
 function test_widget_loop_position_pass_in_source()
 {
-	$finish = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_finish.php');
+	$finish = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_finish.php');
 	pg_assert_contains('$html = pg_sw_finish_positions($html, $nonce);', $finish);
 	pg_assert_true(strpos($finish, 'pg_sw_finish_positions($html, $nonce);') < strpos($finish, 'pg_sw_finish_resolve($html, $nonce, $cut);'), 'positions before the conditions');
 
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_contains('pg_sw_finish_uses_positions(', $designer);
 }
 
 // The editor's palette names the same six tokens the pass fills.
 function test_widget_loop_position_js_parity()
 {
-	$js   = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js   = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($js, "\n    var SW_LOOP_POSITION_TOKEN_GROUPS = [");
 	pg_assert_true($from !== false, 'the palette is found');
 	if ($from === false) return;
@@ -436,7 +438,7 @@ function _widget_loop_run_js($script)
 		return null;
 	}
 
-	$js   = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js   = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($js, "\n    var SW_LOOP_POSITION_TOKEN_GROUPS = [");
 	pg_assert_true($from !== false, 'the palette is found');
 	if ($from === false) return null;

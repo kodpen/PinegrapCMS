@@ -15,6 +15,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 function test_workspace_notes_delete_rows_for_everyone_who_kept_it()
@@ -45,7 +46,7 @@ function test_workspace_notes_delete_rows_for_everyone_who_kept_it()
 // The text of a product file, for the checks that read the source.
 function workspace_notes_delete_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 function test_workspace_notes_delete_schema_step_and_table_list()

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // A small tree: 1 is the root, 2 and 3 under it, 4 under 3.
@@ -49,7 +50,7 @@ function test_catalog_paste_refusal_checks_every_group_first()
 // The handler asks the check before its loop writes anything.
 function test_catalog_paste_handler_refuses_before_writing()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 	$start = strpos($source, 'function pg_explorer_handle_catalog_paste(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -104,7 +105,7 @@ function test_catalog_paste_cloud_groups()
 // group, as a paste does.
 function test_catalog_membership_remove_rebuilds_search_pages()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 	$start = strpos($source, 'function pg_explorer_handle_catalog_membership_remove(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -118,7 +119,7 @@ function test_catalog_membership_remove_rebuilds_search_pages()
 // group switch does: an unpublished product's keywords leave the cloud.
 function test_catalog_enable_syncs_tag_cloud_keywords()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 	$start = strpos($source, 'function pg_explorer_handle_catalog_enable(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -131,7 +132,7 @@ function test_catalog_enable_syncs_tag_cloud_keywords()
 // scored it while it was switched off, as a restored product does.
 function test_catalog_group_restore_marks_seo_stale()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 	$start = strpos($source, 'function pg_explorer_handle_catalog_restore(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -142,7 +143,7 @@ function test_catalog_group_restore_marks_seo_stale()
 // binned since it was cut or copied is skipped, not listed in the target.
 function test_catalog_paste_skips_a_product_not_live()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 	$start = strpos($source, 'function pg_explorer_handle_catalog_paste(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

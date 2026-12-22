@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 // Runs the step against an in-memory schema in a PHP process of its own (the
@@ -184,15 +185,15 @@ function test_subscription_price_step_run_twice_changes_nothing_the_second_time(
 	pg_assert_same(array(), $second, 'the second run writes nothing');
 	pg_assert_same(array(), $result['price_missing'], 'nothing written where the tables are missing');
 
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_subscription_price_notice\(\); +// 11\.0\.132\n~', $migration), 'under 11.0.132');
-	pg_assert_contains("case 'subscription_price_changed':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php'), 'named in the log');
+	pg_assert_contains("case 'subscription_price_changed':", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php'), 'named in the log');
 }
 
 // Called once, under its label.
 function test_subscription_mails_step_is_called_under_its_label()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($migration, "\tupgrade_2026_11_0_subscription_campaigns();"), 'called once from upgrade_to_2026_11_0()');
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_subscription_campaigns\(\); +// 11\.0\.129\n~', $migration), 'under 11.0.129');
@@ -202,7 +203,7 @@ function test_subscription_mails_step_is_called_under_its_label()
 // widened enum is what stores it.
 function test_subscription_mails_campaign_row_copies_the_profile_action()
 {
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 
 	pg_assert_contains("AND (email_campaign_profiles.action = '\$action')", $mail, 'the profiles of the action');
 	pg_assert_true((bool) preg_match("~INSERT INTO email_campaigns \\(.*?action,.*?VALUES \\(\\s*'automatic',\\s*'\" \\. \\\$email_campaign_profile\\['id'\\] \\. \"',\\s*'\" \\. \\\$action \\. \"'~s", $mail), 'the action copied into the campaign row');
@@ -229,10 +230,10 @@ function test_subscription_mails_profile_form_offers_the_price_change_action()
 	$action = pg_subscription_mail_action('price_notice', 'active', 'active');
 	pg_assert_same('subscription_price_changed', $action);
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	pg_assert_contains("\$action_options[lang('Subscription Price Changed')] = '" . $action . "';", $form, 'offered among the commerce actions');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
 
 	$fields = array_keys(pg_email_campaign_profile_subscription_fields());

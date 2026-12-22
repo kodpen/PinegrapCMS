@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
 
 function _volunteer_account_list_test_signup($shift, $start, $state, $offered = 0, $swap = 0, $asked = false)
@@ -74,12 +75,12 @@ function test_volunteer_account_list_wiring()
 	pg_assert_true(isset($lists['account.volunteering']), 'the list is registered');
 	pg_assert_same('account_id', $lists['account.volunteering']['key']);
 
-	$account = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	pg_assert_contains("\$out['volunteering'] = pg_volunteer_account_views(\$volunteer_ids);", $account, 'my account keeps the views');
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("pg_sw_list_account_volunteering_rows(\$values['account_id'], \$extras['volunteering'])", $widgets, 'and files the rows');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("'account.volunteering': {", $js, 'the designer knows the list');
 	pg_assert_contains("if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);", $js, 'and starts a new one');
 	pg_assert_contains("if (section === 'volunteering') return _sdAccountVolunteeringHtml(", $js, 'and draws the section\'s twin');
@@ -105,7 +106,7 @@ function test_volunteer_account_section_twin()
 	$php = pg_volunteer_page_html(array($views[0]), array('action' => '#', 'hidden' => ''), pg_volunteer_page_site_classes());
 	$row = pg_sw_list_account_volunteering_rows(1, array($views[0]))['account.volunteering'][1][0];
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, '    function _sdAccountVolunteeringHtml(');
 	pg_assert_true($from !== false, 'the designer has the twin');
 	$twin = substr($source, $from, strpos($source, "\n    function ", $from + 10) - $from);

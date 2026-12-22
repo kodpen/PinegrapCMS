@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_page_version_bundle($over = array())
 {
 	return $over + array('id' => 4, 'name' => 'New version of Home', 'status' => 'open', 'publish_at' => 0);
@@ -159,7 +161,7 @@ function test_page_version_run_steps_order()
 // draft is binned (not deleted) under the bundle's lock.
 function test_page_version_discard_order_in_code()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
 
 	$steps = pg_page_version_end_steps(_test_page_version_bundle(), _test_page_version_item(), function () {
 		return array('ok' => true);
@@ -180,7 +182,7 @@ function test_page_version_discard_order_in_code()
 // only through the page save; it answers an existing version first.
 function test_page_version_start_uses_the_modules()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
 	$start = substr($src, strpos($src, 'function pg_page_version_start('));
 	$start = substr($start, 0, strpos($start, 'function pg_page_version_take_back('));
 
@@ -196,9 +198,9 @@ function test_page_version_start_uses_the_modules()
 // versions; functions.php loads the module.
 function test_page_version_wiring()
 {
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
-	$manifest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/functions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$manifest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php');
 
 	pg_assert_contains("\$sub === 'version_start'", $panel);
 	pg_assert_contains("\$sub === 'version_discard'", $panel);
@@ -249,9 +251,9 @@ function test_page_version_publish_answer()
 // read again there; "Replace anyway" is the item's choice.
 function test_page_version_publish_uses_the_bundle()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
 	$fn = substr($src, strpos($src, 'function pg_page_version_publish('));
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 
 	pg_assert_contains('pg_page_bundle_with_lock(', $fn);
 	pg_assert_true(strpos($fn, 'pg_page_version_shape(') < strpos($fn, 'pg_page_bundle_publish_locked('), 'the shape is read under the lock first');
@@ -269,7 +271,7 @@ function test_page_version_publish_acting_session()
 	pg_assert_same('sdabc', pg_page_bundle_acting_session());
 	pg_assert_same('', pg_page_bundle_acting_session(''));
 
-	$bundles = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_bundles.php');
+	$bundles = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_bundles.php');
 	$check = substr($bundles, strpos($bundles, 'function pg_page_bundle_check_item('));
 	$check = substr($check, 0, strpos($check, "\n}\n"));
 	pg_assert_contains('pg_collab_may_edit_page($acting, $draft_id)', $check);
@@ -277,7 +279,7 @@ function test_page_version_publish_acting_session()
 	$write = substr($write, 0, strpos($write, 'function pg_page_bundle_undo_item('));
 	pg_assert_true(strpos($write, "pg_collab_may_edit_page(''") === false, 'the write asks with the acting session too');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_versions.php');
 	$fn = substr($src, strpos($src, 'function pg_page_version_publish('));
 	pg_assert_true(strpos($fn, 'pg_page_bundle_acting_session((string) $session_key)') < strpos($fn, 'pg_page_bundle_with_lock('), 'set before the publish');
 	pg_assert_contains("finally {\n        pg_page_bundle_acting_session('');", $fn, 'and cleared whatever happens');

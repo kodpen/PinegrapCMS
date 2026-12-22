@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _crl_test_now()
 {
 	return 1790000000;
@@ -136,7 +138,7 @@ function test_customer_rhythm_link_in_the_reorder_event()
 	pg_assert_same('https://example.com/p/reorder.php?p=7-2', $payload['reorder_url']);
 	pg_assert_same('reorder_url', array_key_last($payload));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_tell.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_tell.php');
 	pg_assert_true(strpos($source, 'pg_customer_rhythm_link_url($products, $now)') !== false);
 
 	$payloads = api_webhook_event_payloads();
@@ -155,7 +157,7 @@ function test_customer_rhythm_link_in_the_reorder_event()
 // the form token, on an open link. Counted on the sensitive allowance.
 function test_customer_rhythm_link_page()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reorder.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reorder.php');
 	$token = strpos($page, 'validate_token_field();');
 	$apply = strpos($page, 'pg_customer_rhythm_link_apply(');
 
@@ -171,7 +173,7 @@ function test_customer_rhythm_link_page()
 		pg_assert_false(stripos($page, $word) !== false, 'the page reads no ' . $word);
 	}
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_sensitive_scripts()');
 	pg_assert_true(strpos(substr($waf, $start, strpos($waf, "\n}\n", $start) - $start), "'reorder.php'") !== false);
 }
@@ -199,7 +201,7 @@ function test_customer_rhythm_link_remember()
 	pg_assert_same(41, $kept[$sig]);
 
 	// The apply refuses a cart that took no line, as the cart quote's does.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_link.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_link.php');
 	$start = strpos($source, 'function pg_customer_rhythm_link_apply(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'if ($added === 0)') !== false, 'an empty add is refused');

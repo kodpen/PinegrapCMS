@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
@@ -122,7 +123,7 @@ function test_submitted_form_quick_missing_required()
 // The list's Status, the screen's Complete button and the designer's Publish complete a record by one rule and send the same.
 function test_submitted_form_complete_is_shared()
 {
-	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+	$list = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 	$complete = substr($list, strpos($list, 'function pg_submitted_form_complete('));
 	$complete = substr($complete, 0, strpos($complete, "\n}\n"));
 	$order = array("['complete']", 'pg_submitted_form_quick_missing(', 'pg_record_revision_before(', "complete = '1'", 'pg_record_revision_after(', 'pg_submitted_form_completed_actions(');
@@ -142,7 +143,7 @@ function test_submitted_form_complete_is_shared()
 	$quick = substr($quick, 0, strpos($quick, "\n}\n"));
 	pg_assert_true(strpos($quick, 'pg_submitted_form_complete(') !== false, 'the list completes through it');
 
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_true(strpos($screen, 'pg_submitted_form_completed_actions(') !== false, 'the screen sends through it');
 	pg_assert_false(strpos($screen, 'pg_send_custom_form_notifications(') !== false, 'the screen sends nothing of its own');
 }

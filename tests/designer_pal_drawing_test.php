@@ -20,13 +20,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A top-level function of the core, up to its four-space closing brace,
 // asserted found.
 function designer_pal_drawing_test_fn($head)
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	$start = strpos($js, '    ' . $head);
 	$end = $start === false ? false : strpos($js, "\n    }\n", $start);
@@ -37,7 +39,7 @@ function designer_pal_drawing_test_fn($head)
 // The list sources of the palette's Lists in a record rows.
 function designer_pal_drawing_test_list_sources()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$start = strpos($js, "{ title: _sdT('Lists in a record')");
 	$end = $start === false ? false : strpos($js, ']},', $start);
 	pg_assert_true($start !== false && $end !== false, 'the palette holds the Lists in a record group');

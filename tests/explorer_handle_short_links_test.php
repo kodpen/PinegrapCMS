@@ -17,14 +17,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each short-link sub-action has its own handler, loaded by the explorer's
 // functions and called from pg_explorer_handle().
 function test_explorer_short_link_handlers_live_in_their_own_file()
 {
-	$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	$actions = array(
 		'explorer_short_links_list' => 'pg_explorer_handle_short_links_list',
@@ -99,7 +100,7 @@ function test_explorer_short_link_copy_request()
 // to it, which Create refuses.
 function test_explorer_short_link_duplicate_checks_the_destination()
 {
-	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
+	$handlers = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
 	$start = strpos($handlers, 'function pg_explorer_handle_short_link_duplicate(');
 	$body = substr($handlers, $start, strpos($handlers, 'function pg_explorer_handle_short_link_delete(') - $start);
 
@@ -112,7 +113,7 @@ function test_explorer_short_link_duplicate_checks_the_destination()
 // the screen shows. They say what the classic screens say.
 function test_explorer_short_link_name_held_in_the_bin()
 {
-	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
+	$handlers = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
 
 	foreach (array('pg_explorer_handle_short_link_rename(' => 'function pg_explorer_handle_short_link_update(', 'pg_explorer_handle_short_link_update(' => 'function pg_explorer_handle_short_link_duplicate(') as $from => $to) {
 		$start = strpos($handlers, 'function ' . $from);

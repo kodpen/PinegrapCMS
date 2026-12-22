@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node with the module as W over a fixture: page > sec > h
 // and the placement ref7; a component 9 in the page holds ref8; component 5
 // is shown by another page only. 7 and 8 are system widgets. The heading
@@ -53,7 +55,7 @@ var shared = {
 };
 JS;
 	$script = "var window = {}, out = null;\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_widget_switch.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_widget_switch.js') . "\n"
 		. "var W = window.PGWidgetSwitch;\n" . $fixture . "\n" . $code . "\n"
 		. 'console.log(JSON.stringify(out));';
 	$file = @tempnam(sys_get_temp_dir(), 'pgws');
@@ -158,14 +160,14 @@ function test_designer_widget_switch_section()
 // The body of function `$name` in the core, '' when absent.
 function designer_widget_switch_test_fn($name)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	return preg_match('/^    function ' . preg_quote($name, '/') . '\(.*?^    \}$/ms', $js, $m) ? $m[0] : '';
 }
 
 function test_designer_widget_switch_hooks()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('_sdIdentityRow(node) + _sdWidgetSwitchRow(node)) + _sdOptTabStrip(', designer_widget_switch_test_fn('_sdPropsHead'), 'the row stands between the identity row and the tabs');
 	pg_assert_same(2, substr_count($js, 'e.stopPropagation(); _sdWidgetSwitchOpen(node); }'), 'both toolbar buttons call the switch');
 	pg_assert_contains('_sdWidgetSwitchMark();', designer_widget_switch_test_fn('_sdPartSelMark'), 'the canvas marks the part with the selection');

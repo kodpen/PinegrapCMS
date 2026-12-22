@@ -424,7 +424,7 @@ function test_workspace_agent_report_fields_reach_the_routes()
 	pg_assert_same(array('used' => 5, 'size' => 10), ws_profile_body(array('context' => '5:10'))['body']['context'], 'a harness that reads its size still sends it');
 	pg_assert_same(null, ws_profile_body(array('context' => '1.5'))['body'], 'a used that is not whole');
 	pg_assert_same(null, ws_profile_body(array('context' => '5:1.5'))['body'], 'a size that is not whole');
-	pg_assert_true(strpos(file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/tools/ws_profile.php'), '1000000') === false, 'the help names no window size');
+	pg_assert_true(strpos(pg_test_read_source(dirname(PG_FUNCTIONS_DIR) . '/tools/ws_profile.php'), '1000000') === false, 'the help names no window size');
 	pg_assert_same(null, ws_profile_body(array('project' => str_repeat('p', 81)))['body'], 'a project over 80 characters');
 	pg_assert_same(null, ws_profile_body(array('branch' => str_repeat('b', 121)))['body'], 'a branch over 120 characters');
 }

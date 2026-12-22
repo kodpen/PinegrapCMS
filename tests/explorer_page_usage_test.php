@@ -17,15 +17,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The handler is loaded with the explorer and called by its case, behind
 // the folder check.
 function test_explorer_page_usage_handler_wired()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php');
 
 	pg_assert_true(function_exists('pg_explorer_handle_page_usage'), 'handler loaded');
 	pg_assert_contains("case 'explorer_page_usage':\n            pg_explorer_handle_page_usage(\$type, \$request, \$user, \$folders_that_user_has_access_to);\n            break;", $explorer, 'called by its case');
@@ -97,7 +98,7 @@ function test_explorer_page_usage_take()
 // caption both, and linked only for a role that may open the ad.
 function test_explorer_page_usage_reads_ads()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
 
 	pg_assert_contains("defined('ADS') && ADS === true", $handler, 'only while ads are on');
 	pg_assert_contains("\$usage_columns('ads', array('content', 'caption'))", $handler, 'content and caption');
@@ -134,7 +135,7 @@ function test_explorer_page_usage_take_paged()
 // do not overlap.
 function test_explorer_page_usage_reads_its_sources()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
 
 	pg_assert_contains("\$usage_name = pg_explorer_usage_search_name(\$usage_page['page_name'], \$usage_page_id);", $handler, 'the binned page\'s own name');
 	pg_assert_contains("\$usage_columns('products', array('full_description', 'details', 'short_description'))", $handler, 'product descriptions');

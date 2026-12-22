@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of erp_files_list(), up to the next function.
 function erp_files_listed_once_test_body()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/files.php');
 	$start = strpos($source, 'function erp_files_list(');
 	pg_assert_true($start !== false, 'erp_files_list() exists');
 	$end = strpos($source, "\nfunction ", $start + 10);

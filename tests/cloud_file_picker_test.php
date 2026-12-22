@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 
 // A Drive file id becomes its metadata and its bytes on Google's API host,
@@ -159,7 +160,7 @@ function test_cloud_picker_hand_off_has_the_upload_refusals()
 // folder right before a cloud download.
 function test_cloud_picker_store_uses_the_one_store_function()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 	$store = substr($source, strpos($source, 'function pg_cloud_picker_store('));
 
 	pg_assert_same(1, preg_match_all('/pg_file_store_upload\(\s*\$/', $store), 'the picked file');
@@ -169,7 +170,7 @@ function test_cloud_picker_store_uses_the_one_store_function()
 	pg_assert_contains("\$upload_limits['file_max']", substr($store, strpos($store, 'pg_cloud_picker_fetch('), 300), 'downloaded within the upload limit');
 	pg_assert_contains("'design'         => (\$user['role'] <= 1) ?", $store, 'Design File only for a designer or administrator');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
 	$handler = substr($panel, strpos($panel, 'function pg_panel_cloud_pick('));
 	$handler = substr($handler, 0, strpos($handler, "\n}\n"));
 
@@ -298,7 +299,7 @@ function test_cloud_picker_missing_consent_keeps_the_connection()
 // The browser script of the picker (assets/js/cloud_file_picker.js).
 function pg_cloud_picker_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/cloud_file_picker.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/cloud_file_picker.js');
 }
 
 // Runs pickerOriginAllowed() of the browser script under Node over
@@ -393,13 +394,13 @@ function test_cloud_picker_upload_window_wiring()
 	pg_assert_contains("new CustomEvent('pg-cloud-file-added'", $js, 'a stored file is announced');
 	pg_assert_false(strpos($js, 'window.location =') !== false, 'the screen is not left');
 
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains("\$explorer_cloud = pg_cloud_picker_upload_parts((int) \$user['id']);", $explorer, 'the window asks for its cloud parts');
 	pg_assert_contains("<?php echo \$explorer_cloud['buttons']; ?>", $explorer, 'the buttons in the Choose files row');
 	pg_assert_contains("document.addEventListener('pg-cloud-file-added', function (event) {", $explorer, 'the File Manager shows the stored file');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 	pg_assert_contains("'file_picker', 'view_folders.php?view=files&upload=1&picker_connect=1', 'person')", $source, 'Connect comes back to the open Upload window');
 }
 

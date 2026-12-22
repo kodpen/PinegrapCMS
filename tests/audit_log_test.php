@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A database row and a posted form agree when only the type differs; null and '' do not.
 function test_audit_value_compares_by_text()
 {
@@ -361,7 +363,7 @@ function test_audit_private_and_license_names()
 // missing), read without loading the file.
 function audit_log_test_between($relative, $from, $to)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	$start = strpos($source, $from);
 	$end = ($start === false) ? false : strpos($source, $to, $start + strlen($from));
 
@@ -432,7 +434,7 @@ function test_audit_remask_feed_tokens()
 // settings lines.
 function test_audit_feed_token_step_is_called()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, preg_match('/^\tupgrade_2026_11_0_audit_feed_tokens\(\);\s+\/\/ 11\.0\.38$/m', $source), 'call and label');
 	pg_assert_contains("WHERE (entity_type = 'settings') AND (label = 'seo')", $source, 'only the SEO settings lines');

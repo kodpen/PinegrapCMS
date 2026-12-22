@@ -170,7 +170,7 @@ function test_workspace_mail_gate_bell()
 	pg_assert_false(pg_notification_off_line(5, 9), 'no tables, no line');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/mail*.php') as $path) {
-		preg_match_all("/ws_notify\\([^,;]*, *'([a-z_]+)'/", (string) file_get_contents($path), $kinds);
+		preg_match_all("/ws_notify\\([^,;]*, *'([a-z_]+)'/", (string) pg_test_read_source($path), $kinds);
 
 		foreach ($kinds[1] as $kind) {
 			pg_assert_true(in_array($kind, pg_notification_mail_kinds(), true), basename($path) . ': ' . $kind . ' reaches the bell with the Workspace off');

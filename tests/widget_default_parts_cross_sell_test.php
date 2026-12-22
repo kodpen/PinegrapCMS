@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Three products bought together, normalised as the lookup gives them: a
 // picture and a discount, no picture, no short description.
 function _parts_xs_items()
@@ -172,12 +174,12 @@ function test_widget_parts_cross_sell_variant_redraw()
 	pg_assert_true(strpos($html, '^^') === false && strpos($html, '<!--pg-') === false, 'no token or marker left');
 	pg_assert_same(null, _civ_cross_sell_part_node(array('type' => 'root', 'children' => array(_parts_xs_card()))), 'none');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	pg_assert_contains("widget_id: parseInt(data.widget_id, 10)", $js, 'the script names the widget');
 	pg_assert_true(strpos($js, 'cross_sell_heading') === false && strpos($js, 'class="card h-100') === false, 'no cards of its own');
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
 	pg_assert_contains("_civ_cross_sell_part_html((int)\$request['widget_id']", $api, 'the action draws it');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
 	pg_assert_contains('.pg-civ-cross-sell .card-img-top{aspect-ratio:1/1;object-fit:cover}', $css, 'square pictures');
 }
 
@@ -185,7 +187,7 @@ function test_widget_parts_cross_sell_token_retired()
 {
 	$raw = pg_sw_raw_token_keys();
 	pg_assert_false(isset($raw['__cross_sell_html']), 'not raw');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_true(strpos($src, "'__cross_sell_html'") === false && strpos($src, 'function _civ_render_cross_sell(') === false, 'no renderer fills it');
 }
 
@@ -198,7 +200,7 @@ function test_widget_parts_cross_sell_editor_twin()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$a = strpos($js, $from);
 		pg_assert_true($a !== false, 'found: ' . trim($from));
@@ -287,7 +289,7 @@ function test_widget_parts_cross_sell_prices_keep_their_sign()
 // placed where it still shows is read as before.
 function test_widget_parts_cross_sell_off_reads_nothing()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_contains("if (\$_civ_xsell_off && isset(\$_civ_listed['product.related']) && !_civ_related_list_shown_when_off(\$tree_decoded)) {\n"
 		. "            unset(\$_civ_listed['product.related']);", $src, 'the detail view leaves them out of its read');
 
@@ -324,7 +326,7 @@ function test_widget_parts_cross_sell_canvas_sample()
 	@exec('node --version 2>&1', $out, $code);
 	if ($code !== 0) return;
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = function ($from, $to) use ($js) {
 		$a = strpos($js, $from);
 		pg_assert_true($a !== false, 'found: ' . trim($from));

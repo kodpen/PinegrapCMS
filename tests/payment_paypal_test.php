@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/paypal.php');
 
 /* ---------------------------------------------------------------------------
@@ -185,7 +186,7 @@ function test_payment_paypal_method_in_the_checkout_lists()
 // The ENUM step appends the value the driver stores.
 function test_payment_paypal_migration_appends_the_method()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains('upgrade_2026_11_0_paypal_checkout();        // 11.0.50', $source);
 	pg_assert_contains("\",'PayPal Checkout') \"", $source);

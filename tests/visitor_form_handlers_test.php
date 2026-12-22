@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The refusals a signed-out visitor reaches (a private form, a closed comment
 // thread, a watcher or reservation form, a session that expired) log the
 // session username, which such a visitor does not have: each reads it with
@@ -59,7 +61,7 @@ function test_visitor_refusal_logs_read_the_username_guarded()
 	);
 
 	foreach ($refusals as $file => $texts) {
-		$lines = file(PG_FUNCTIONS_DIR . '/' . $file);
+		$lines = pg_test_read_source_lines(PG_FUNCTIONS_DIR . '/' . $file);
 
 		foreach ($texts as $text) {
 			$found = 0;
@@ -81,13 +83,13 @@ function test_visitor_refusal_logs_read_the_username_guarded()
 // out, it logged "Undefined array key". Both now count as not given.
 function test_reservation_and_watcher_forms_take_one_id()
 {
-	$reserve = file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	$reserve = pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 
 	pg_assert_contains("pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address'));", $reserve, 'reservation fields');
 	pg_assert_contains("new liveform('reserve_calendar_event', \$_POST['calendar_event_id'] ?? 0);", $reserve, 'reservation form entry');
 	pg_assert_contains("get_calendar_event(\$calendar_event_id, \$recurrence_number) ?: array('published' => 0, 'name' => '');", $reserve, 'an unknown event stops as an unpublished one');
 
-	$watcher = file_get_contents(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php');
+	$watcher = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php');
 
 	pg_assert_contains("pg_request_single_values(array('page_id', 'id', 'item_id', 'item_type', 'action', 'username_or_email_address', 'management'));", $watcher, 'watcher fields');
 	pg_assert_contains("\$liveform = new liveform('add_or_remove_watcher', \$_POST['page_id'] ?? 0);\n\$liveform->add_fields_to_session();", $watcher, 'watcher form entry');
@@ -99,7 +101,7 @@ function test_reservation_and_watcher_forms_take_one_id()
 // submission; an offer code also had '' for its DATE and no notes.
 function test_custom_form_guest_rows_bind_numbers()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
 
 	pg_assert_contains("(string) \$complete,\n        (int) \$user_id,", $source, 'submission user');
 	pg_assert_contains("(string) pg_auth_request_address(),\n        (int) \$user_id))", $source, 'submission last modified by');
@@ -116,7 +118,7 @@ function test_custom_form_guest_rows_bind_numbers()
 // NOT NULL contacts.description: warnings 1366 and 1364 on each guest order.
 function test_billing_guest_rows_bind_numbers()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/billing_information.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/billing_information.php');
 
 	pg_assert_contains("    \$user_id = 0;\n    \$contact_id = 0;\n", $source, 'a guest has user 0');
 	pg_assert_contains("\"INSERT INTO contacts (\n                description,\n                user,\n                timestamp)\n            VALUES (\n                '',\n                ?,", $source, 'new contact names its description');

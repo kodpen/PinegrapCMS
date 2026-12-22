@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A formatter that makes minor units easy to read in assertions.
 function legal_documents_test_money($minor)
 {
@@ -166,9 +168,9 @@ function test_legal_documents_on_for_new_site()
 // before the installation finishes.
 function test_legal_documents_install_switches_on_after_upgrades()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	$owed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+	$owed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
 	$run = strpos($source, 'pg_install_owed_run($install_restore');
@@ -330,7 +332,7 @@ function test_legal_documents_cart_order_leaves_out_lines_charged_later()
 // no part of the order, and each line says whether the order charges it.
 function test_legal_documents_for_order_reads_the_checkout_lines()
 {
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 
 	pg_assert_contains('pg_order_item_active_sql()', $section, 'saved-for-later lines are left out');
 	pg_assert_contains('pg_order_line_charged_today(', $section, 'lines charged later are marked');
@@ -485,7 +487,7 @@ function legal_documents_test_function_source($source, $name)
 // line with pg_legal_document_item_name().
 function test_legal_documents_for_order_names_lines_by_short_description()
 {
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 
 	pg_assert_contains('products.short_description', $section, 'the short description is read');
 	pg_assert_contains('LEFT JOIN products ON products.id = order_items.product_id', $section, 'a deleted product keeps the line');
@@ -496,7 +498,7 @@ function test_legal_documents_for_order_names_lines_by_short_description()
 // resolves it: behind a CDN or a trusted proxy REMOTE_ADDR is the proxy.
 function test_legal_documents_store_keeps_the_visitor_address()
 {
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_store');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_store');
 	$asked = strpos($section, 'waf_client_ip()');
 	$stored = strpos($section, 'INSERT INTO order_documents');
 
@@ -514,7 +516,7 @@ function test_legal_documents_time_text()
 	pg_assert_same('5/1/2026 09:05', pg_legal_document_time_text(mktime(9, 5, 0, 1, 5, 2026)), 'no leading zeros in the date, two digits for the hour');
 	pg_assert_contains('19/10/2026 13:21', pg_legal_document_acceptance_note(array('accepted_at' => $accepted)), 'the note on the kept copy');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 
 	pg_assert_false(strpos($source, "'date and time'"), 'no time is printed with the legacy formatter');
 	pg_assert_contains('pg_legal_document_time_text($accepted)', legal_documents_test_function_source($source, 'pg_legal_documents_panel_card'), 'the panel card prints it the same way');
@@ -619,7 +621,7 @@ function test_legal_documents_script()
 	pg_assert_same(1, preg_match('#^<script src="/pinegrap/assets/js/pg_legal_documents\.js\?v=\d+" defer></script>$#', $tag), 'versioned and deferred: ' . $tag);
 	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/assets/js/pg_legal_documents.js'), 'the script ships');
 
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_inject');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_inject');
 
 	// Past the switch there is one way out, with or without boxes added.
 	pg_assert_same(2, preg_match_all('/^\s+return /m', $section), 'the off return and one more');
@@ -629,7 +631,7 @@ function test_legal_documents_script()
 // The script posts exactly the billing fields the documents read.
 function test_legal_documents_script_posts_the_billing_fields()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_legal_documents.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_legal_documents.js');
 
 	pg_assert_same(1, preg_match('/var BILLING = \[(.*?)\];/s', $script, $match), 'the list is there');
 	preg_match_all("/'([a-z0-9_]+)'/", $match[1] ?? '', $names);
@@ -645,8 +647,8 @@ function test_legal_documents_script_posts_the_billing_fields()
 // submit, and leaves out fields a hidden block holds.
 function test_legal_documents_script_posts_the_recipient_when_billing_is_the_same()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_legal_documents.js');
-	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_legal_documents.js');
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
 
 	pg_assert_same(1, preg_match('/var SAME_AS_SHIPPING = \[(.*?)\];/s', $script, $match), 'the list is there');
 	preg_match_all("/'([a-z0-9_]+)'/", $match[1] ?? '', $names);
@@ -661,7 +663,7 @@ function test_legal_documents_script_posts_the_recipient_when_billing_is_the_sam
 // hands them to the cart's documents; a kept copy never reads them.
 function test_legal_documents_page_reads_posted_values_with_the_token()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/legal_document.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/legal_document.php');
 	$checked = strpos($page, "pg_legal_document_token_matches(\$_SESSION['software']['token'] ?? '', \$_POST['token'] ?? '')");
 	$used = strpos($page, 'pg_legal_documents_for_cart($posted)');
 	$kept = strpos($page, 'pg_legal_documents_of_order($order_id)');
@@ -684,8 +686,8 @@ function test_legal_documents_cart_url()
 	pg_assert_same('/p/legal_document.php?type=a%26b&pg_lang=e%26n', pg_legal_document_cart_url('a&b', 'e&n', '/p/legal_document.php'), 'encoded');
 	pg_assert_contains('legal_document.php?pg_lang=en&amp;type=preinfo', pg_legal_documents_checkboxes_html(array(), pg_legal_document_cart_url('', 'en', 'legal_document.php')), 'the injected boxes keep the language');
 
-	$injector = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_inject');
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	$injector = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_inject');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
 
 	pg_assert_contains('pg_legal_documents_checkboxes_html($values, pg_legal_document_cart_url())', $injector, 'the injected boxes link in the page language');
 	pg_assert_contains("h(pg_legal_document_cart_url('preinfo'))", $widget, 'the designer token of the pre-information form');
@@ -722,14 +724,14 @@ function test_legal_documents_copy_urls()
 // card (widget_default_parts_test.php).
 function test_legal_documents_order_view_links()
 {
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'), '_render_system_widget_order_view');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'), '_render_system_widget_order_view');
 
 	pg_assert_contains("empty(\$sw_ctx['email']) ? pg_legal_documents_of_order((int)\$order['id']) : array()", $section, 'no copies in the e-mail');
 	pg_assert_contains("'__legal_preinfo_url'       => h(\$legal_urls['preinfo'])", $section, 'the pre-information form link');
 	pg_assert_contains("'__legal_contract_url'      => h(\$legal_urls['contract'])", $section, 'the contract link');
 	pg_assert_contains("'__legal_kvkk_url'          => h(\$legal_urls['kvkk'])", $section, 'the KVKK copy link');
 	pg_assert_contains("'has_legal_kvkk'           => \$legal_urls['kvkk'] !== ''", $section, 'shown while the KVKK copy is kept');
-	pg_assert_contains("array(array('__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'), 'pg_sw_part_order_legal_documents')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_parts.php'), 'a bound link keeps the card away');
+	pg_assert_contains("array(array('__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'), 'pg_sw_part_order_legal_documents')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_parts.php'), 'a bound link keeps the card away');
 }
 
 // Deleting an order deletes the copies kept with it: they hold the buyer's
@@ -737,7 +739,7 @@ function test_legal_documents_order_view_links()
 // otherwise find "already stored" copies of another customer.
 function test_legal_documents_deleted_with_the_order()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/delete_order.php');
 	$orders = strpos($source, 'db("DELETE FROM orders WHERE');
 	$documents = strpos($source, 'db("DELETE FROM order_documents WHERE order_id = \'" . e($order[\'id\']) . "\'")');
 
@@ -783,7 +785,7 @@ function test_legal_documents_consent_events()
 // wrote: the repeat call returns before them.
 function test_legal_documents_store_records_contract_consents()
 {
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_store');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_store');
 	$repeat = strpos($section, 'return 0;', strpos($section, 'SELECT COUNT(*) FROM order_documents'));
 	$stored = strpos($section, 'INSERT INTO order_documents');
 	$consent = strpos($section, 'pg_consent_log_record(');
@@ -844,13 +846,13 @@ function test_legal_documents_kvkk_acceptance_note()
 // store counts it as consent only when the checkout asked for it.
 function test_legal_documents_kvkk_reaches_the_store()
 {
-	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$store = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_store');
-	$inject = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_inject');
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$store = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_store');
+	$inject = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_inject');
 
 	pg_assert_contains("'kvkk'     => pg_legal_document_ticked(\$liveform->get_field_value('legal_kvkk'))", $submit, 'submit passes the answer');
 	pg_assert_contains("'legal_contract', 'legal_kvkk'", $submit, 'a single value');
-	pg_assert_contains("'legal_contract', 'legal_kvkk'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php'), 'a single value on the express order');
+	pg_assert_contains("'legal_contract', 'legal_kvkk'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php'), 'a single value on the express order');
 	pg_assert_contains("array_diff(\$accepted_types, array('kvkk'))", $store, 'no consent without the box');
 	pg_assert_contains("pg_legal_kvkk_copy_html(\$kvkk['full_url'], \$kvkk['consent'])", $store, 'the copy kept');
 	pg_assert_contains("strpos(\$html, 'pg-legal-kvkk') === false", $inject, 'one set of KVKK lines');
@@ -867,7 +869,7 @@ function test_legal_documents_kvkk_switch_on()
 	pg_assert_false(pg_legal_kvkk_switch_on('', false), 'no row: follows the documents, off');
 	pg_assert_false(pg_legal_kvkk_switch_on('yes', false), 'another value: follows the documents');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 	$settings = legal_documents_test_function_source($source, 'pg_legal_kvkk_settings');
 	pg_assert_contains('if (!pg_legal_kvkk_enabled()) {', $settings, 'the settings follow the KVKK switch');
 	pg_assert_false(strpos($settings, 'pg_legal_documents_enabled()') !== false, 'not the documents\' switch');
@@ -879,14 +881,14 @@ function test_legal_documents_kvkk_switch_on()
 	$store = legal_documents_test_function_source($source, 'pg_legal_documents_store');
 	pg_assert_contains('(!$documents_on && !pg_legal_kvkk_enabled())', $store, 'the KVKK copy kept alone');
 	pg_assert_contains("type IN ('preinfo', 'contract', 'kvkk')", $store, 'kept once');
-	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
+	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
 }
 
 // The update starts the switch as the documents' switch is, and never
 // overwrites a row already there.
 function test_legal_documents_kvkk_switch_update_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_kvkk_switch();', $source, 'the step is called');
 
 	$start = strpos($source, 'function upgrade_2026_11_0_kvkk_switch() {');
@@ -938,7 +940,7 @@ function test_legal_documents_kvkk_consent_given()
 function test_legal_documents_kvkk_signup_wiring()
 {
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	};
 
 	pg_assert_same(2, substr_count($read('get_page_content.php'), 'pg_legal_kvkk_signup_inject(get_'), 'both legacy screens in a page');
@@ -996,7 +998,7 @@ function test_legal_documents_ticked_rule()
 // check (which passes '0') and no == 1 (which keeps 'on' as not accepted).
 function test_legal_documents_submit_order_reads_the_ticked_rule()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_false(strpos($source, "validate_required_field('legal_' . \$legal_type") !== false, 'the required-field check passes a posted 0');
 	pg_assert_false((bool) preg_match("/get_field_value\('legal_(preinfo|contract|kvkk)'\) == 1/", $source), 'acceptance read with == 1');
@@ -1019,7 +1021,7 @@ function test_legal_documents_city_line_drops_a_repeated_state()
 
 	pg_assert_same('06100 Ankara', $values['text']['buyer_address']);
 
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 	pg_assert_contains("pg_legal_document_city_line(\$ship_to['zip_code'], \$ship_to['district'] ?? '', \$ship_to['city'], \$ship_to['state'])", $section, 'the delivery address too');
 }
 
@@ -1043,6 +1045,6 @@ function test_legal_documents_installment_charges_print_with_the_surcharge()
 	$cart = pg_legal_document_cart_order(array('installment_charges' => 755), array(array('line_total' => 1000, 'tax' => 0)), array(), array());
 	pg_assert_same(0, $cart['installment_charges']);
 
-	$section = legal_documents_test_function_source((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 	pg_assert_contains('orders.installment_charges,', $section, 'read with the order');
 }

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The address, the link and the sign-in lines; no password line.
 function test_reset_password_email_body_carries_the_link()
 {
@@ -54,7 +56,7 @@ function test_reset_password_notice_follows_the_send()
 // password, and builds its notice from what email() returned.
 function test_reset_password_screen_sends_the_link()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reset_password.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reset_password.php');
 
 	pg_assert_contains('pg_set_password_link_issue(', $source);
 	pg_assert_contains('pg_set_password_link(', $source);

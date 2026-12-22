@@ -19,11 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs one of the three functions on each case (an argument list); null
 // when Node cannot run.
 function settings_lead_kept_test_run($name, $cases)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$found = preg_match('/^window\.' . $name . ' = function \([^)]*\) \{.*?^\};$/ms', $source, $m);
 
 	pg_assert_same(1, $found, 'backend.src.js defines window.' . $name);

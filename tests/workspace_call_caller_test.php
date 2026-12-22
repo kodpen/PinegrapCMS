@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Runs the script after workspace_calls.js under node and returns what it
@@ -40,7 +41,7 @@ function workspace_call_caller_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -73,7 +74,7 @@ function test_workspace_call_caller_who_is_busy()
 
 function test_workspace_call_caller_server_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	pg_assert_true(strpos($source, "'code' => 'busy'") !== false, 'a busy start answers with the busy code');
 	pg_assert_true(strpos($source, "'{var:1} is in another call.'") !== false, 'and the sentence naming the person');
@@ -90,7 +91,7 @@ function test_workspace_call_caller_server_wiring()
 	pg_assert_true(strpos($busy, 'ws_call_notice_send_to(') !== false, 'and the person gets the missed call\'s notice');
 	pg_assert_true(strpos($busy, 'ws_call_end_row(') < strpos($busy, 'ws_call_notice_send_to('), 'ended first, so the notice reads missed when it is sent');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_true(strpos($actions, "'away' =>") !== false, 'the start\'s answer carries away');
 
@@ -154,13 +155,13 @@ function test_workspace_call_caller_endings_and_ringback()
 
 function test_workspace_call_caller_browser_wiring()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($source, "signal.kind === 'called'") !== false, 'the window hears the called mark');
 	pg_assert_true(strpos($source, "error.code === 'busy'") !== false, 'a busy answer is read by its code');
 	pg_assert_true(strpos($source, 'PGCallRing.ringback(') !== false, 'the ringback is played by the ring\'s script');
 
-	$ring = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
+	$ring = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
 
 	pg_assert_true(strpos($ring, 'ringback: ringback') !== false, 'the ring\'s script gives the ringback');
 	pg_assert_true(preg_match('/function ringback\(on\) \{.*?soundOn\(\)/s', $ring) === 1, 'under the same sound switch as the ring');

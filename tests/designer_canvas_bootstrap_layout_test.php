@@ -23,11 +23,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_canvas_bs_js()
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	return $js;
 }
@@ -147,7 +149,7 @@ function _test_canvas_bs_bootstrap_decls($selector, $min = 0)
 {
 	static $bs = null;
 	if ($bs === null) {
-		$bs = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-5.3.8/css/bootstrap.min.css');
+		$bs = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-5.3.8/css/bootstrap.min.css');
 	}
 	if ($min) {
 		$head = '@media (min-width:' . $min . 'px){';
@@ -183,7 +185,7 @@ function _test_canvas_bs_logical($decls)
 // laid it out at the SM breakpoint. The lines take no width now.
 function test_designer_canvas_width_buttons_give_the_canvas_their_width()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$blocks = array();
 	if (preg_match_all('/(?:^|\n)\.sd-iframe-wrap\s*\{([^}]*)\}/', $css, $m)) {
 		$blocks = $m[1];

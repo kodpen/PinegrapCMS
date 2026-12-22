@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_task_filters_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // The body of one start*() function, up to the next top-level function.
@@ -143,7 +145,7 @@ function test_workspace_notes_bar_phone_names()
 	pg_assert_contains("node.setAttribute('aria-label', word);", $label);
 	pg_assert_contains("el('span', 'ws-bar-label', child.textContent)", $label);
 
-	$notes = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/notes.php');
+	$notes = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/workspace/notes.php');
 
 	pg_assert_contains("'notes_search_hint'     => lang('Search'),", $notes);
 	pg_assert_contains("'notes_search'          => lang('Search the notes'),", $notes);
@@ -209,7 +211,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 	pg_assert_contains("emptyScreen({ tone: 'blue', icon: 'bi-clock-history', title: t('tl_none_title'), text: t('tl_empty_all') })", $timeline);
 	pg_assert_contains("barEmptyFound(t('tl_empty'),", $timeline);
 
-	$mine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js');
+	$mine = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js');
 
 	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar');", $mine);
 	pg_assert_contains("h.bar.views(s('view'), [['month', s('month')], ['week', s('week')], ['list', s('list')]], state.view,", $mine);

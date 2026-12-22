@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
 
@@ -179,14 +180,14 @@ function test_stock_moves_wired_into_the_screens()
 	pg_assert_same(array('file' => 'includes/fn/stock_moves.php', 'source' => 'pg_stock_move_list_source'), $definition, 'the rows action knows the list');
 	pg_assert_same(null, pg_stock_move_list_source(array('role' => 3, 'manage_ecommerce' => 0), array()), 'a user without e-commerce rights is refused');
 
-	$registry = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
-	$card = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+	$registry = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$card = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
 
 	pg_assert_true(strpos($registry, "'pgset-stock-locations' => lang('Stock locations')") !== false, 'the card is a section of Ecommerce');
 	pg_assert_true(strpos($card, 'id="pgset-stock-locations"') !== false, 'the card is drawn');
 	pg_assert_same(substr_count($card, '<div'), substr_count($card, '</div>'), 'the Ecommerce cards close every div');
 
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 
 	pg_assert_true(strpos($screen, 'validate_token_field()') !== false, 'the transfer checks its token');
 	pg_assert_true(strpos($screen, 'get_token_field()') !== false, 'the transfer form carries its token');
@@ -197,7 +198,7 @@ function test_stock_moves_transfer_refuses_a_bundle()
 	pg_assert_same('This product is a bundle: its stock follows the products in it. Change their stock instead.',
 		pg_stock_transfer_error_text('bundle'), 'a bundle is named, as the API names it');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
 	$transfer = substr($source, strpos($source, 'function pg_stock_transfer('));
 	$bundle = strpos($transfer, 'pg_bundle_ids_among(array((int) $product_id))');
 
@@ -209,7 +210,7 @@ function test_stock_moves_transfer_refuses_a_bundle()
 
 function test_stock_moves_refused_transfer_writes_the_total_again()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
 	$transfer = substr($source, strpos($source, 'function pg_stock_transfer('));
 	$transfer = substr($transfer, 0, strpos($transfer, "\n}\n"));
 	$given = substr($transfer, strpos($transfer, '$given = pg_stock_change('));
@@ -261,7 +262,7 @@ function test_stock_moves_save_plan_refuses_a_name_another_location_has()
 
 function test_stock_moves_transfer_notice_escapes_the_sku()
 {
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 
 	pg_assert_true(strpos($screen, "h(\$stock_product['name'])") !== false, 'the moved notice is HTML: the SKU is escaped before it goes in');
 	pg_assert_true(strpos($screen, "(int) \$_POST['transfer_quantity'], \$stock_product['name']") === false, 'never the raw SKU');

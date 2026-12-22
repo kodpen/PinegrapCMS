@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node with window.PGSelectSimilar loaded as S and a small
 // page as T; its `out` comes back decoded. Null without Node.
 function select_similar_test_node($code)
@@ -71,7 +73,7 @@ var T = n('r', 'root', {}, [
 JS;
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_select_similar.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_select_similar.js') . "\n"
 		. $page . "\n"
 		. $code . "\n"
 		. 'console.log(JSON.stringify(out));';
@@ -241,8 +243,8 @@ function test_select_similar_open_slots_match_the_editor()
 	pg_assert_same(array('g1', 'b1', 'b2'), $res['ids'], 'the guest slot, a booking step and the booking form print their children');
 	pg_assert_same(array('locked' => 0, 'shared' => 0, 'kept' => 1), $res['left'], 'a part the booking script fills stays kept');
 
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_select_similar.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_select_similar.js');
 	$editor = array();
 
 	foreach (array('_SD_SECTION_KEEPS_CHILDREN', '_SD_BOOKING_KEEPS_CHILDREN') as $name) {
@@ -292,7 +294,7 @@ function test_select_similar_is_quick_on_the_fixture_page()
 // count of one taken out; nothing found with the next wider place.
 function select_similar_test_part($code)
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_similar.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_similar.js');
 
 	return select_similar_test_node(
 		'var factory = null; var StyleDesigner = { definePart: function (n, f) { if (n === "similar") factory = f; } };' . "\n"
@@ -356,7 +358,7 @@ function test_select_similar_part_nothing_found_offers_the_wider_place()
 // the Keyboard shortcuts row; and the line drawn from the panel's head.
 function test_select_similar_core_rows_and_key()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$row = "{ icon: 'bi-ui-checks-grid', label: _sdT('Select similar'), key: 'S', handler: function () { _sdSimOpen(node); } }";
 	pg_assert_same(2, substr_count($js, $row), 'one row in the canvas menu and one in the Overview row menu');
 	pg_assert_true(strpos($js, "scrollTreeToNode(parent);\n            }},\n            (!multi && _sdSimOffered(node)") !== false, 'the canvas row sits under Select Parent');

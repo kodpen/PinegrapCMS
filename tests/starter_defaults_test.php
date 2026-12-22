@@ -20,15 +20,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function starter_defaults_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 // The dump line that starts with $prefix, or ''.
 function starter_defaults_dump_line($dump, $prefix)
 {
-	foreach (explode("\n", (string) file_get_contents(pg_test_starter_path($dump, 'sql.sql'))) as $line) {
+	foreach (explode("\n", (string) pg_test_read_source(pg_test_starter_path($dump, 'sql.sql'))) as $line) {
 		if (strpos($line, $prefix) === 0) {
 			return $line;
 		}

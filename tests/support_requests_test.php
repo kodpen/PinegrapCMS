@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
@@ -259,7 +260,7 @@ function test_support_requests_auto_reply_line()
 
 function test_support_requests_wiring()
 {
-	$page = file_get_contents(PG_FUNCTIONS_DIR . '/support_request.php');
+	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/support_request.php');
 	pg_assert_contains('pg_support_request_find(', $page);
 	pg_assert_contains('validate_token_field()', $page);
 	pg_assert_contains('pg_support_request_throttled(', $page);
@@ -267,19 +268,19 @@ function test_support_requests_wiring()
 	pg_assert_contains("header('X-Robots-Tag: noindex, nofollow')", $page);
 	pg_assert_contains("header('Referrer-Policy: no-referrer')", $page);
 
-	$waf = file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	pg_assert_contains("'support_request.php'       => array('t')", $waf);
 	pg_assert_contains("'support_request.php'", substr($waf, strpos($waf, 'function waf_sensitive_scripts')));
 
-	$account = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$account = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	pg_assert_contains("'requests' => ''", $account);
 	pg_assert_contains("'has_requests' => false", $account);
 	pg_assert_contains('pg_support_request_account(', $account);
 
-	$status = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
+	$status = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
 	pg_assert_contains('pg_support_request_auto_reply_text(', $status);
 
-	$designer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$designer = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("out.push(['requests',", $designer);
 	pg_assert_contains("['has_requests',", $designer);
 	pg_assert_contains("section === 'requests'", $designer);

@@ -17,13 +17,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_baseline.php');
 
 // The rows of versions.php, read as text: including the file needs the
 // installer's constant, which changes how the test run reports a query error.
 function install_baseline_test_versions()
 {
-	preg_match_all("/^\\s*'([0-9][0-9.]*)',/m", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/versions.php'), $match);
+	preg_match_all("/^\\s*'([0-9][0-9.]*)',/m", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/versions.php'), $match);
 	return $match[1];
 }
 
@@ -96,7 +97,7 @@ function test_install_baseline_committed_file_is_sound()
 {
 	$file = pg_install_baseline_path();
 	pg_assert_true(is_file($file), 'includes/install/baseline.sql is there');
-	$sql = (string) file_get_contents($file);
+	$sql = (string) pg_test_read_source($file);
 	pg_assert_same(array(), pg_install_baseline_problems($sql, install_baseline_test_versions()));
 	pg_assert_contains('INSERT INTO `countries`', $sql, 'the countries a site runs on');
 	pg_assert_false(strpos($sql, 'example.invalid') !== false, 'no address of the build\'s administrator');

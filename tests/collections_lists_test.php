@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _collections_lists_db_stub()
 {
 	if (!class_exists('db')) {
@@ -65,7 +67,7 @@ function test_collections_filter_value_prints_reference_label()
 
 function test_collections_list_wiring()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains('pg_coll_reference_lookup((int)$custom[$key][\'reference_page_id\'], $value)', $widgets, 'a reference filter looks the value up');
 	pg_assert_contains("\$out['labels'][\$url_param] = \$reference['label']", $widgets, 'an address value keeps the label');
 	pg_assert_contains('pg_coll_number_order_sql($alias, $direction)', $widgets, 'a number field sorts as a number');
@@ -126,7 +128,7 @@ function test_collections_shown_record_record_files()
 
 function test_collections_shown_record_wiring()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("'url parameter', 'shown record',", $widgets, 'a known dynamic value');
 	pg_assert_contains('pg_coll_shown_record_code($request)', $widgets, 'read from the shown record');
 	pg_assert_contains('$reference === null || $reference[\'code\'] !== $value', $widgets, 'a reference must name the shown record by its code');
@@ -136,8 +138,8 @@ function test_collections_shown_record_wiring()
 // reads, and "Shown record" is offered on a list only, with no attribute.
 function test_collections_shown_record_editor()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true((bool) preg_match('/function _swFilterDynamicOptions\(type, withUrl, field\) \{(.*?)\n    \}/s', $js, $m), 'the dynamic values are found in style_designer.js');
 	pg_assert_true((bool) preg_match('/\$dynamic_values = array\((.*?)\);/s', $widgets, $s), 'the server list is found');
 	preg_match_all("/o\.push\(\['([^']+)'/", $m[1], $offered);

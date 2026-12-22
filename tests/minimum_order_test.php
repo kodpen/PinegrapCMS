@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 
 // J8: the setting is one JSON object of group id => whole minor units;
@@ -107,9 +108,9 @@ function test_minimum_order_posted_amount()
 // before its messages are drawn, the edit screen's card and save.
 function test_minimum_order_wiring()
 {
-	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 
 	pg_assert_same(1, substr_count($submit, 'pg_minimum_order_check('), 'one refusal');
 	pg_assert_true(strpos($submit, 'pg_minimum_order_check(') < strpos($submit, 'eval(prepare_for_eval($pre_save_hook_code));'), 'before the pre-save hook');
@@ -118,7 +119,7 @@ function test_minimum_order_wiring()
 	pg_assert_contains('pg_minimum_order_check(pg_minimum_order_customer(), (int) round((float) get_order_subtotal()), 1.0, \'cart\')', $cart, 'the cart asks the same function');
 	pg_assert_true(strpos($cart, 'pg_minimum_order_check(') < strpos($cart, "_pg_inject_messages_node(\$tree_decoded, 'shopping_cart');"), 'before the messages are drawn');
 
-	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_shopping_cart.php');
+	$classic = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_shopping_cart.php');
 	pg_assert_contains('pg_minimum_order_check(pg_minimum_order_customer(), (int) round((float) get_order_subtotal()), 1.0, \'cart\')', $classic, 'the classic cart asks the same function');
 	pg_assert_contains("\$form->add_warning(\$minimum_order['message']);", $classic);
 	pg_assert_true(strpos($classic, 'pg_minimum_order_check(') > strpos($classic, '$result = apply_offers_to_cart();'), 'the classic cart checks the refreshed line prices');
@@ -139,7 +140,7 @@ function test_minimum_order_empty_map_removed_only_as_read()
 		pg_minimum_order_clear_query('{"4":150000}')
 	);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 	pg_assert_false(strpos($source, "pg_config_text_save(PG_MINIMUM_ORDER_SETTING, '')") !== false, 'no plain delete of the row');
 }
 
@@ -192,7 +193,7 @@ function test_minimum_order_market_cart_own_currency()
 	pg_assert_same(pg_minimum_order_judge(150000, 149999) + array('cart_minimum' => 150000), pg_minimum_order_judge_in_cart(150000, 149999, pg_market_cart_state_for(1, 'TRY', '1', '', 'TRY')));
 	pg_assert_same(pg_minimum_order_judge(150000, 150000) + array('cart_minimum' => 150000), pg_minimum_order_judge_in_cart(150000, 150000, null));
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 	pg_assert_contains('pg_minimum_order_judge_in_cart($minimum, $amount, $state)', $source, 'the check judges a market cart in its own currency');
 }
 
@@ -202,15 +203,15 @@ function test_minimum_order_market_cart_own_currency()
 // that new group the old group's minimum.
 function test_minimum_order_removed_with_the_group()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 	$delete = strpos($source, 'DELETE FROM contact_groups WHERE id');
 	$removed = strpos($source, 'pg_minimum_order_save($id, 0)');
 	pg_assert_true(($delete !== false) && ($removed !== false) && ($removed > $delete), 'edit_contact_group.php removes the minimum when it deletes the group');
 
 	// The API and the Workspace delete through pg_contact_group_delete().
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
 	pg_assert_contains('pg_contact_group_delete($id)', $api, 'the API deletes through the shared helper');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 	preg_match('/^function pg_contact_group_delete\\(.*?^\\}/ms', $source, $match);
 	pg_assert_contains("'contact_groups'                      => 'id'", $match[0] ?? '', 'the helper deletes the group');
 	pg_assert_contains('pg_minimum_order_save($id, 0)', $match[0] ?? '', 'the helper removes the minimum');
@@ -254,7 +255,7 @@ function test_minimum_order_warning_added_once()
 	pg_minimum_order_add_warning_once($form, '');
 	pg_assert_same(2, count($form->warnings), 'nothing for no form or no message');
 
-	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_contains("pg_minimum_order_add_warning_once(\$_pg_cart_form_lf, \$_pg_cart_minimum['message']);", $cart, 'the cart widget adds it once');
 }
 
@@ -263,7 +264,7 @@ function test_minimum_order_warning_added_once()
 // only by the refusal after it, in the designer widget and the classic page.
 function test_minimum_order_express_order_warns()
 {
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	$at = strpos($widget, '$_eo_lf = class_exists(\'liveform\')');
 	$warn = strpos($widget, 'pg_minimum_order_warn($_eo_lf)', (int) $at);
 	pg_assert_true(($at !== false) && ($warn !== false), 'the express order widget warns');
@@ -274,12 +275,12 @@ function test_minimum_order_express_order_warns()
 	pg_assert_contains(". \$errors_html\n        . \$warnings_html\n        . \$notices_html", $widget, 'the plain layout shows warnings');
 	pg_assert_contains("if (method_exists(\$_eo_lf, 'clear_warnings')) \$_eo_lf->clear_warnings();", $widget, 'shown warnings are taken from the session');
 
-	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	$classic = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_express_order.php');
 	$warn = strpos($classic, 'pg_minimum_order_warn($form)');
 	pg_assert_true($warn !== false, 'the classic express order page warns');
 	pg_assert_true($warn > strpos($classic, '$result = apply_offers_to_cart();'), 'after the offers');
 	pg_assert_contains("\$form->output_errors() . '\n            ' . \$form->get_warnings() . '\n            ' . \$form->output_notices()", $classic, 'the system layout shows the warning');
 
-	$liveform = (string) file_get_contents(PG_FUNCTIONS_DIR . '/liveform.class.php');
+	$liveform = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/liveform.class.php');
 	pg_assert_contains('function clear_warnings()', $liveform);
 }

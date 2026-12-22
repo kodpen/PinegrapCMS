@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_map.php');
@@ -152,7 +153,7 @@ function test_place_list_item_and_cut_note()
 // only, in the body. Same origin first, then the rate.
 function test_place_list_endpoint_checks()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/places.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/places.php');
 	$cross = strpos($source, 'pg_request_cross_site($_SERVER)');
 	$find_rate = strpos($source, 'pg_place_list_find_throttled()');
 	$find = strpos($source, "pg_place_list_find(\$_POST['find'] ?? '')");
@@ -199,7 +200,7 @@ function test_place_list_find_rate_limit()
 // or log, and its answer carries the point alone, not the text.
 function test_place_list_find_keeps_nothing()
 {
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 	$start = strpos($fn, 'function pg_place_list_find_text(');
 	$body = substr($fn, $start, strpos($fn, "\n}\n", strpos($fn, 'function pg_place_list_find(')) - $start);
 
@@ -217,10 +218,10 @@ function test_place_list_find_keeps_nothing()
 	pg_assert_same('Moda Caddesi 12, Kadıköy', pg_place_list_find_text("  Moda  Caddesi 12,\n Kadıköy "));
 	pg_assert_same(PG_PLACE_LIST_FIND_MAX, mb_strlen(pg_place_list_find_text(str_repeat('ş', 300)), 'UTF-8'));
 
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/places.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/places.php');
 	pg_assert_same(0, preg_match('/waf_text_log|error_log|log_activity/', $endpoint), 'the endpoint logs nothing itself');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
 	pg_assert_same(0, preg_match('/localStorage|sessionStorage|document\.cookie\s*=/', $js), 'the page stores nothing typed or found');
 	pg_assert_contains("method: 'POST'", $js, 'the text goes in the body, not the address');
 	pg_assert_true(strpos($js, 'root.fetch(config.endpoint, {') > strpos($js, "form.addEventListener('submit'"), 'asked only on a press of Find');
@@ -364,8 +365,8 @@ function test_place_list_chosen_fields()
 // and the saved page, never another request value.
 function test_place_list_request_names_no_field()
 {
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
-	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/places.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/places.php');
 
 	pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|COOKIE)\b/', $fn), 'the module reads no request value');
 	pg_assert_contains("pg_place_list_for_page((int) (\$_GET['page'] ?? 0))", $endpoint, 'the endpoint passes the page id alone');
@@ -377,7 +378,7 @@ function test_place_list_request_names_no_field()
 // and offers no office-use-only field.
 function test_place_list_panel_section()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains("_sdSetAttrOn(hit.node, '" . pg_place_list_choice_attr() . "'", $js, 'the panel writes the attribute the server reads');
 	pg_assert_contains("var _SD_PLACE_MAP_PARTS = ['" . implode("', '", pg_place_list_parts()) . "'];", $js, 'the same parts');
@@ -430,7 +431,7 @@ function test_place_list_page_must_hold_the_block()
 	pg_assert_false(pg_place_list_tree_holds_block($ref(7), $load), 'a component naming itself ends');
 	pg_assert_false(pg_place_list_tree_holds_block($ref(99), $load), 'a missing component');
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 	$start = strpos($fn, 'function pg_place_list_for_page(');
 	$body = substr($fn, $start, strpos($fn, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'pg_place_list_page_open(') !== false && strpos($body, 'pg_place_list_page_open(') < strpos($body, 'db_items(pg_place_list_records_sql('), 'the answer asks before any record is read');
@@ -469,14 +470,14 @@ function test_place_list_find_needs_the_page_and_block()
 	pg_assert_same(array(4, 4, 4, 4), $asked);
 	pg_assert_same('page', pg_place_list_page_reason(true, 'private', false, array('cfg' => array()), true), 'a draft sits in the private Drafts folder');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/places.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/places.php');
 	$refusal = strpos($source, "pg_place_list_find_refusal(\$_SERVER, (int) (\$_POST['page'] ?? 0))");
 	$held = strpos($source, 'pg_place_list_find_site_held(');
 	$find = strpos($source, "pg_place_list_find(\$_POST['find'] ?? '')");
 	pg_assert_true(($refusal !== false) && ($held !== false) && ($find !== false), 'the checks are there');
 	pg_assert_true($refusal < $held && $held < $find, 'the page, then the site\'s bound, then the outside call');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
 	pg_assert_contains('new root.URLSearchParams({ find: text, page: config.page })', $js, 'the page goes with the text');
 }
 
@@ -524,13 +525,13 @@ function test_place_list_find_site_bound()
 	pg_assert_contains('INSERT IGNORE', $sql[1]);
 	pg_assert_contains('123, 1700000000', $sql[1], 'only times and counts are kept');
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 	foreach (array('pg_place_list_find_site_held', 'pg_place_list_find_gap_sql', 'pg_place_list_find_gap_claim') as $name) {
 		$start = strpos($fn, 'function ' . $name . '(');
 		pg_assert_true($start !== false, $name . ' is there');
 		pg_assert_same(0, preg_match('/find_text|\$text|_POST/', substr($fn, $start, strpos($fn, "\n}\n", $start) - $start)), $name . ' never sees the typed text');
 	}
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/place_map.php') . file_get_contents(PG_FUNCTIONS_DIR . '/place_coordinates.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_map.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/place_coordinates.php');
 	pg_assert_same(false, strpos($panel, 'pg_place_list_find_site_held'), 'the panel\'s lookups keep their own spacing');
 }

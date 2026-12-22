@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function catalog_listing_blocks_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The body of the named function, up to the next function at the same indentation.
@@ -144,7 +146,7 @@ function test_catalog_listing_blocks_filters_match_the_site()
 // sample only where the settings make the site print something.
 function test_catalog_listing_blocks_wiring()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_contains('return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,', $php);
 	pg_assert_contains('$filters_offcanvas_inner_html = pg_catalog_filters_offcanvas_inner_html($_pg_off_id, $filter_chips_html, $price_filter_html, $stock_filter_html, $attribute_filters_html);', $php);
 	pg_assert_contains('$stock_filter_html = pg_catalog_stock_filter_html($widget_id, $stock_filter_active, $stock_link_query);', $php);

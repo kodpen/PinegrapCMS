@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
 // Runs a script in a PHP process of its own and gives back what it printed as
@@ -170,19 +171,19 @@ PHP
 // Workspace count, which the bell paints (pg_bell_notice_count()).
 function test_notification_bell_delete_panel_actions()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
 	$remove_all = substr($source, (int) strpos($source, 'function pg_panel_remove_notifications('));
 	$remove_all = substr($remove_all, 0, (int) strpos($remove_all, "\nfunction "));
 
 	pg_assert_contains('pg_notification_delete($ids);', $remove_all, 'Delete All passes the rows at once');
 	pg_assert_same(2, substr_count($source, "'notices' => pg_notification_notice_count(\$user['id'])"), 'both answers carry the count');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_same(2, substr_count($js, 'pg_bell_notice_count(response);'), 'the bell paints the count after a change and after Delete All');
 	pg_assert_contains('window.PGWsSide.notices(response.notices, response.menu_notices)', $js, 'through the Workspace list');
 	// A number is the menu row's count; a cell's key comes with its counts.
-	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 	$api = substr($side, (int) strpos($side, "\n    function setNotices("));
 
 	pg_assert_contains('notices: function (count, cellCount, menuCount)', $side, 'the list paints it');
@@ -241,7 +242,7 @@ PHP
 		pg_assert_same(array(1 => 0, 2 => 1000, 3 => 500, 4 => 1000, 5 => 1000), $result['rows'], 'a line with its bell row is left alone');
 	}
 
-	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains("upgrade_2026_11_0_ws_inbox_bell_deleted();   // 11.0.293", $step, 'called with its label');
 	pg_assert_contains("install_column_exists('notifications', 'target_user_id')", $step, 'only where the bell carries addressed rows');

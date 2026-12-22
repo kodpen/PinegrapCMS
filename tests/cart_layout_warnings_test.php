@@ -29,10 +29,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Quick add stays an empty list unless its product group has products.
 function test_cart_layout_quick_add_empty_when_off()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_shopping_cart.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_shopping_cart.php');
 
 	pg_assert_same(0, substr_count($source, "\$quick_add['system'] = '';"), 'empty system key before the product group check');
 	pg_assert_same(0, substr_count($source, "\$quick_add['system'] .="), 'system key appended to');
@@ -47,7 +49,7 @@ function test_cart_layout_product_form_titles_default()
 	$default = "\$item['fields'][\$field_key]['titles'][\$quantity_number] = array('title' => '', 'title_label' => '');";
 
 	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$position = strpos($source, $default);
 
 		pg_assert_true($position !== false, $file . ': title default');
@@ -60,15 +62,15 @@ function test_cart_layout_product_form_titles_default()
 // quantity box read no missing key.
 function test_cart_layout_order_error_paths()
 {
-	$shipping = file_get_contents(PG_FUNCTIONS_DIR . '/shipping.php');
+	$shipping = pg_test_read_source(PG_FUNCTIONS_DIR . '/shipping.php');
 	pg_assert_contains("\$arrival_date_id = \$properties['arrival_date_id'] ?? 0;", $shipping, 'arrival date of the forced method check');
 	pg_assert_contains("!empty(\$response['shipping_methods'])", $shipping, 'error response without a method list');
 
-	$express_order = file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
+	$express_order = pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
 	pg_assert_contains("} elseif (isset(\$_POST['quantity'][\$order_item['id']])) {", $express_order, 'quantity box not posted');
 
 	foreach (array('express_order.php', 'order_preview.php') as $file) {
-		pg_assert_contains("?: array('id' => ''); // no card with this code", file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': unknown gift card code');
+		pg_assert_contains("?: array('id' => ''); // no card with this code", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ': unknown gift card code');
 	}
 }
 
@@ -78,7 +80,7 @@ function test_cart_layout_system_layout_defaults()
 	$ship_to_row = "\$row = mysqli_fetch_assoc(\$result) ?: array_fill_keys(array_column(mysqli_fetch_fields(\$result), 'name'), null);";
 
 	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		foreach (array('$output_ship_to_and_add_name_rows', '$output_quantity_row', '$output_amount_row') as $row) {
 			pg_assert_true(strpos($source, $row . " = '';") < strpos($source, $row . " =\n"), $file . ': ' . $row . ' starts empty');
@@ -87,7 +89,7 @@ function test_cart_layout_system_layout_defaults()
 		pg_assert_same(1, substr_count($source, $ship_to_row), $file . ': ship to 0 has empty values');
 	}
 
-	$express_order = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	$express_order = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_express_order.php');
 
 	foreach (array("\$output_special_offers = '';", '$subtotal = 0;', '$grand_tax = 0;', '$order_discount = 0;', "\$contact_id = '';", "\$output_card_verification_number_help = '';") as $default) {
 		pg_assert_contains($default, $express_order, 'express order: ' . $default);
@@ -103,7 +105,7 @@ function test_cart_layout_system_layout_defaults()
 // recipients branch fills: it starts false (box not shown) before that branch.
 function test_express_order_opt_in_sms_starts_before_recipients()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_express_order.php');
 	$default = strpos($source, "        \$opt_in_sms = false;\n");
 	$branch = strpos($source, "\n        if (\$recipients) {\n", (int) strpos($source, "        \$opt_in_label = '';\n"));
 
@@ -117,7 +119,7 @@ function test_express_order_opt_in_sms_starts_before_recipients()
 function test_cart_layout_recurring_field_title_default()
 {
 	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
-		pg_assert_contains("\$item['fields'][\$field_key] += array('title' => '', 'title_label' => '');", file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': field title default');
+		pg_assert_contains("\$item['fields'][\$field_key] += array('title' => '', 'title_label' => '');", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ': field title default');
 	}
 
 	$field = array('id' => 7, 'title' => 'Ticket #12', 'title_label' => 'Ticket');
@@ -132,7 +134,7 @@ function test_cart_layout_quick_add_fields_not_posted()
 	$default = "        \$_POST[\$pg_post_field] = \$_POST[\$pg_post_field] ?? '';";
 
 	foreach (array('shopping_cart.php', 'express_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$position = strpos($source, $default);
 
 		pg_assert_true($position > strpos($source, "if (!empty(\$_POST['quick_add'])) {"), $file . ': inside the quick add branch');
@@ -144,12 +146,12 @@ function test_cart_layout_quick_add_fields_not_posted()
 // existing message, at the balance check and at redemption.
 function test_cart_layout_deleted_gift_card()
 {
-	$submit_order = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit_order = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_same(1, substr_count($submit_order, "?: array('id' => ''); // the card was deleted after it was applied"), 'the balance check');
 
 	// The redemption runs behind the order lock (pg_order_complete_gift_cards()).
-	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$module = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	pg_assert_contains("\$gift_card = mysqli_fetch_assoc(\$result) ?: array('id' => '');", $module, 'the redemption');
 	pg_assert_contains('Sorry, we could not find a gift card for that code ({var:1}).  Therefore, the gift card has been removed from your order.', $submit_order, 'message kept');
 }

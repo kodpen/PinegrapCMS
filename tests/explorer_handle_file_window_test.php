@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each handler is loaded by the explorer's functions and called from its
@@ -26,7 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 // may see.
 function test_explorer_file_window_erp_shared_handlers_live_in_their_own_files()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	$files = array(
 		'handle_file_window.php' => array(
@@ -42,7 +43,7 @@ function test_explorer_file_window_erp_shared_handlers_live_in_their_own_files()
 	);
 
 	foreach ($files as $file => $calls) {
-		$handler = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
+		$handler = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
 
 		foreach ($calls as $case => $call) {
 			$function = substr($call, 0, strpos($call, '('));
@@ -58,7 +59,7 @@ function test_explorer_file_window_erp_shared_handlers_live_in_their_own_files()
 		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/explorer/" . $file . "');", $explorer, $file . ' loaded by the explorer');
 	}
 
-	$shared = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_shared.php');
+	$shared = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_shared.php');
 	pg_assert_contains('pg_explorer_folder_visible($row_folder_id, $folders_that_user_has_access_to)', $shared, 'the shared list keeps the folder filter');
 }
 

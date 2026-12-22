@@ -33,7 +33,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // one through ws_action_channel() or asks one of the channel gates.
 function workspace_direct_test_channel_cases()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$source = substr($source, (int) strpos($source, 'function ws_handle_action('));
 
 	preg_match_all("/^\s*case '(ws_[a-z0-9_]+)':/m", $source, $cases, PREG_OFFSET_CAPTURE);
@@ -187,7 +187,7 @@ function test_workspace_direct_hidden_from_applications_events_agents_and_today(
 	pg_assert_contains('ws_direct_event_quiet($event, (array) $payload)', pg_test_function_source('ws_event'), 'no scheduled action or waiting box');
 	pg_assert_contains("((string) (\$channel['kind'] ?? '') === 'direct')", pg_test_function_source('ws_agent_reach_rows'), 'no agent wakes or is briefed');
 	pg_assert_contains('!ws_channel_is_direct($channel)', pg_test_function_source('ws_home_talk'), 'Today');
-	pg_assert_contains('ws_channel_is_direct($channel) ||', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_channel_export.php'), 'the channel export');
+	pg_assert_contains('ws_channel_is_direct($channel) ||', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_channel_export.php'), 'the channel export');
 
 	// The two message searches give a line to whoever reads its channel:
 	// a direct message's to its two people only.
@@ -210,12 +210,12 @@ function test_workspace_direct_files_open_to_its_two_people_only()
 	// the folder right its people were given stays while they are out.
 	pg_assert_same('refuse', pg_ws_channel_file_verdict('direct', 3, false, true, false), 'one of its people who left the team');
 
-	pg_assert_contains('pg_explorer_direct_folders_hidden()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php'), 'the File Manager drops the folder for everybody else');
+	pg_assert_contains('pg_explorer_direct_folders_hidden()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php'), 'the File Manager drops the folder for everybody else');
 }
 
 function test_workspace_direct_the_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains("upgrade_2026_11_0_ws_direct_kind();", $source, 'called');
 	pg_assert_contains("ENUM('public','private','guest','thread','mailbox','direct') NOT NULL DEFAULT 'public'", $source);

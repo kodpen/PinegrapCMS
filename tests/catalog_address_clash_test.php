@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_catalog_address_clash_skips_only_the_items_own_table()
 {
 	pg_assert_same(array('products' => '5', 'product_groups' => '0'), pg_catalog_address_excluded_ids(5, 'product'), 'a product skips its own row only');
@@ -38,7 +40,7 @@ function test_catalog_address_clash_callers_name_their_item_type()
 	);
 
 	foreach ($calls as $file => $call) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(strpos($source, $call) !== false, $file . ' names its item type');
 	}
@@ -61,7 +63,7 @@ function test_catalog_address_slug_leaves_room_for_the_suffix()
 // moving to "X[2]" because its own row held "X[1]".
 function test_catalog_address_duplicate_number_skips_the_item_being_saved()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 
 	pg_assert_contains("function get_duplicate_catalog_item_address_name_number(\$address_name, \$number = 1, \$excluded = null)", $source, 'the numbering takes the excluded ids');
 	pg_assert_contains("\$address_name .= '[' . get_duplicate_catalog_item_address_name_number(\$address_name, 1, \$excluded) . ']';", $source, 'the save passes its own ids');

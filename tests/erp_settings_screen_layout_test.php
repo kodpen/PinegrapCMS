@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_settings_screen_layout_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_settings.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_settings.php');
 }
 
 function test_erp_settings_screen_has_form_and_status_columns()

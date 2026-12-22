@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 function test_product_group_form_address_source()
@@ -41,7 +42,7 @@ function test_product_group_form_images()
 function test_product_group_form_screens_use_the_shared_form()
 {
 	foreach (array('add_product_group.php', 'edit_product_group.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');", $source, $file . ': the form');
 		pg_assert_contains('pg_product_group_form_cards($liveform, ', $source, $file . ': the cards');
@@ -53,7 +54,7 @@ function test_product_group_form_screens_use_the_shared_form()
 	}
 
 	// The image code is printed escaped on both screens.
-	pg_assert_contains("<textarea id=\"code\" name=\"code\">' . h(\$v['code']) . '</textarea>", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php'), 'code escaped');
+	pg_assert_contains("<textarea id=\"code\" name=\"code\">' . h(\$v['code']) . '</textarea>", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php'), 'code escaped');
 }
 
 function test_product_group_form_member_rows()
@@ -69,7 +70,7 @@ function test_product_group_form_member_rows()
 
 function test_product_group_form_edit_save_scoped_to_listed_members()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 
 	pg_assert_contains('<input type="hidden" name="listed_product_ids" value="\' . h(implode(\',\', array_map(\'intval\', $selected_products))) . \'" />', $source, 'the listed members are posted back');
 	pg_assert_contains("pg_product_group_form_member_rows(isset(\$_POST['listed_product_ids']) ? \$_POST['listed_product_ids'] : null, ", $source, 'the save splits the rows by the list');
@@ -79,21 +80,21 @@ function test_product_group_form_edit_save_scoped_to_listed_members()
 // The top group's display type is not saved, so its choice is disabled.
 function test_product_group_form_root_display_type_disabled()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 	pg_assert_contains("<fieldset' . (\$form['is_root'] ? ' disabled aria-describedby=\"display_type_root_note\"' : '') . '>", $source, 'the fieldset is disabled for the top group');
 	pg_assert_contains("'is_root' => false", $source, 'other groups keep the choice');
-	pg_assert_contains("'is_root' => (\$parent_id == 0),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php'), 'the edit screen passes the flag');
+	pg_assert_contains("'is_root' => (\$parent_id == 0),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php'), 'the edit screen passes the flag');
 }
 
 // Create, Save and Delete say so on the screen they return to: the notice
 // goes to view_product_groups, which the Catalog Manager shows as a toast.
 function test_product_group_form_saves_leave_a_notice()
 {
-	pg_assert_contains("new liveform('view_product_groups')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the Catalog Manager reads the notice');
-	pg_assert_contains("\$notice_liveform = new liveform('view_product_groups');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_product_group.php'), 'create');
+	pg_assert_contains("new liveform('view_product_groups')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the Catalog Manager reads the notice');
+	pg_assert_contains("\$notice_liveform = new liveform('view_product_groups');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_product_group.php'), 'create');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 	pg_assert_contains('$notice_form = pg_redirect_notice_form($location);', $edit, 'edit: to the screen it returns to');
 	pg_assert_contains("lang('The product group has been saved.')", $edit, 'edit: saved');
 	pg_assert_contains("lang('The product group has been deleted.')", $edit, 'edit: deleted');
@@ -147,7 +148,7 @@ function test_product_group_form_status_change()
 
 function test_product_group_form_edit_save_cascades_only_a_real_change()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 
 	// A disabled group saved with its switch off posted '' against the
 	// stored '0', which compare as different strings, and every save ran the
@@ -160,7 +161,7 @@ function test_product_group_form_edit_save_cascades_only_a_real_change()
 
 function test_product_group_form_edit_switch_marks_group_seo_stale()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 
 	// The save writes the group's enabled before update_product_group_status()
 	// reads it, so the cascade sees no change on the group itself and its

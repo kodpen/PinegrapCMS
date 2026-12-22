@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_journey.php');
 
 // 2026-11-20 12:00:00 UTC.
@@ -175,7 +176,7 @@ function test_lead_journey_quick_return()
 
 function lead_journey_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The body of upgrade_2026_11_0_lead_journey(), CREATE TABLE by table.

@@ -21,12 +21,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Each mysqli_query() / db_q() call of a file with the text of its
 // arguments, its first argument and, when the SQL is $query, the text of
 // that variable's last assignment before the call.
 function db_q_submit_order_forms_test_calls($path)
 {
-	$tokens = token_get_all(file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
+	$tokens = token_get_all(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path));
 	$count = count($tokens);
 	$query = '';
 	$calls = array();
@@ -164,7 +166,7 @@ function test_db_q_submit_order_forms_value_queries_use_db_q()
 // not there.
 function db_q_submit_order_forms_test_function_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {

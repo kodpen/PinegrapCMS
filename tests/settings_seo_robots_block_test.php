@@ -16,13 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_crawlers.php');
 
 // The button's reading of the text, as the pane prints it: the function is
 // written inside a single-quoted PHP string, so its escapes are undone.
 function settings_seo_robots_block_test_js()
 {
-	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
+	$pane = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
 	$start = strpos($pane, 'function pgRobotsCatchAllClosed(');
 
 	if ($start === false) {
@@ -91,7 +92,7 @@ function test_settings_seo_block_button_reads_robots_as_the_row_does()
 
 function test_settings_seo_block_button_updates_the_fold_line_count()
 {
-	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
+	$pane = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
 	$start = strpos($pane, 'function pgRobotsNoIndex(');
 
 	pg_assert_true($start !== false, 'the button\'s function is found');

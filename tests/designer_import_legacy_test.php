@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 
 function _test_dil_import($html, $lookup = null)
@@ -68,7 +70,7 @@ function _test_dil_doc($head, $body, $body_attrs = '')
 // style_id => style_code.
 function _test_dil_starting_styles($sql_file)
 {
-	$sql = (string)file_get_contents($sql_file);
+	$sql = (string)pg_test_read_source($sql_file);
 	if (!preg_match('/INSERT INTO `style` VALUES (.*?);\n/s', $sql, $m)) return array();
 	$s = $m[1];
 	$n = strlen($s);

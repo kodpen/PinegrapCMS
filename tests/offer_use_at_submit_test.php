@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function offer_use_at_submit_row($overrides = array())
 {
 	return array_merge(array(
@@ -83,7 +85,7 @@ function test_offer_use_at_submit_gift_product_gone()
 // payment may already be taken then.
 function test_offer_use_at_submit_called_before_payment()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$check = strpos($source, 'pg_order_offer_use_check(');
 	$errors = strpos($source, '// if an error or notice exists, then send user back to previous screen');
 	pg_assert_true($check !== false, 'submit_order() checks the offers');
@@ -93,6 +95,6 @@ function test_offer_use_at_submit_called_before_payment()
 
 function test_offer_use_at_submit_gift_loop_drops_gone_product()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("if (!pg_offer_gift_line_product_gone(\$order_item) && ", $source);
 }

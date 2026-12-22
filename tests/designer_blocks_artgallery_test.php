@@ -24,6 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/designer_family_run.php');
 
 function test_designer_blocks_artgallery_family_registers()
@@ -43,7 +44,7 @@ function test_designer_blocks_artgallery_family_registers()
 // family of its own needs another prefix to reach its own group.
 function test_designer_blocks_artgallery_prefix_is_not_a_core_one()
 {
-	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, "match: ['bento-', 'marquee-', 'showcase-', 'quote-', 'gallery-', 'scroller-']") !== false, 'Creative owns gallery-');
 	pg_assert_same(0, preg_match("/'artgallery-/", $core), 'the core names no artgallery- type');
 }

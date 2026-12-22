@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function erp_stock_minimums_bin_body($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_levels.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock_levels.php');
 	$start = strpos($source, 'function ' . $function . '(');
 	pg_assert_true($start !== false, $function . ' is there');
 
@@ -47,7 +49,7 @@ function test_erp_stock_low_products_leave_the_recycle_bin_out()
 
 function test_erp_low_stock_notice_leaves_the_recycle_bin_out()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/alerts.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/alerts.php');
 	$start = strpos($source, 'function erp_alert_low_stock(');
 	pg_assert_true($start !== false, 'erp_alert_low_stock is there');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);

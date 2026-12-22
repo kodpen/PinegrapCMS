@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function booking_widget_test_at($local)
 {
 	$moment = new DateTime($local, new DateTimeZone('Europe/Istanbul'));
@@ -151,7 +153,7 @@ function test_booking_widget_ws_busy_leaves_out_skipped_days()
 
 	// The reader asks for the flag, so the pure part sees it.
 	$reflection = new ReflectionFunction('pg_booking_busy_between');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("pg_schema_has('ws_events', 'skipped')", $source, 'the widget reads ws_events.skipped where it exists');
 }
 
@@ -184,7 +186,7 @@ function test_booking_widget_ws_yearly_events()
 
 	// The reader asks for the yearly rows, so the busy times hold them.
 	$reflection = new ReflectionFunction('pg_booking_busy_between');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains('pg_booking_ws_yearly(', $source, 'the busy times hold the yearly days');
 }
 
@@ -203,7 +205,7 @@ function booking_widget_test_js_fn($js, $name)
 // with the site's today barred, and one west of it the month before.
 function test_booking_widget_calendar_today_is_the_sites()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
 	$fn = booking_widget_test_js_fn($js, 'zoneToday');
 
 	if (!pg_assert_true($fn !== '', 'pg_booking.js has zoneToday()')) {
@@ -297,8 +299,8 @@ function test_booking_widget_registered()
 {
 	$labels = pg_sw_type_labels();
 	pg_assert_true(isset($labels['booking']), 'panel label');
-	pg_assert_contains('_render_system_widget_booking(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('_render_system_widget_booking(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("{ type: 'booking',", $js, 'in SW_TYPES');
 	pg_assert_contains("case 'booking': {", $js, 'has a starter tree');
 	pg_assert_contains('booking:           SW_BOOKING_TOKEN_GROUPS', $js, 'has a token palette');
@@ -372,7 +374,7 @@ function test_booking_widget_done_text()
 // the focus on its heading.
 function test_booking_widget_start_keeps_focus()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
 	$start = strpos($js, 'Widget.prototype.start = function');
 	$body = ($start === false) ? '' : substr($js, $start, strpos($js, "\n    };\n", $start) - $start);
 

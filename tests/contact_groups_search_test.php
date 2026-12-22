@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * Runs window.pgContactGroupMatches() in Node for each pair of a group name
  * (as the cell carries it) and typed words, with the panel's pgFoldTR loaded
@@ -39,12 +41,12 @@ function contact_groups_search_test_node($pairs)
 		return null;
 	}
 
-	$backend = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$backend = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_true((bool) preg_match('/window\.pgFoldTR = function[\s\S]*?\n\};/', $backend, $fold), 'backend.src.js defines window.pgFoldTR');
 
 	$script = "var window = {}; var document = { readyState: 'loading', addEventListener: function () {} };\n"
 		. $fold[0] . "\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_groups.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_groups.js') . "\n"
 		. 'var pairs = ' . json_encode($pairs, JSON_UNESCAPED_UNICODE) . ";\n"
 		. 'console.log(JSON.stringify(pairs.map(function (p) { return window.pgContactGroupMatches(p[0], p[1]); })));';
 

@@ -20,15 +20,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_channel_look_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body of a method of the screen object in workspace.js.
 function workspace_channel_look_method($name)
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	preg_match('/\n        ' . preg_quote($name, '/') . ': function \(\) \{\n(.*?)\n        \},\n/s', $js, $match);
 
@@ -158,7 +160,7 @@ function test_workspace_channel_panes_tasks_are_cards_in_a_grid()
 	pg_assert_contains("self.taskListInto(pane, { status: self.taskStatus || 'open' });", $tasks, 'the Tasks tab draws the list the Board tab\'s List view draws');
 	pg_assert_contains("el('div', 'pg-toolbar ws-pane-toolbar mb-3')", $tasks, 'under a quiet toolbar');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("var list = el('div', 'ws-task-grid');", $js, 'the channel\'s tasks are drawn into a grid');
 	pg_assert_contains("var row = el('div', 'ws-list-row' + (task.open ? '' : ' ws-row-done'));", $js, 'each task stays one ws-list-row, so My tasks and the record window keep their rows');
 	pg_assert_same(1, substr_count($js, "'ws-task-grid'"), 'only the channel\'s tab draws the grid');
@@ -213,7 +215,7 @@ function test_workspace_channel_panes_decisions_are_one_list()
 	pg_assert_false(strpos($css, '.ws-pane-decisions > .ws-msg-note') !== false, 'no blue one on a note');
 	pg_assert_false((bool) preg_match('/\.ws-pane-decisions[^{]*\{[^}]*border-(inline-start|left)/', $css), 'no coloured start edge on the tab at all');
 	pg_assert_false((bool) preg_match('/\.ws-msg-status[^{]*\{[^}]*border-left/', $css), 'a status update in the conversation has no coloured edge');
-	$status = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace_status.js');
+	$status = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/workspace_status.js');
 	pg_assert_contains("h.el('div', 'pg-status-line ws-msg-status-line ' + TONES[info.health])", $status, 'it says its state in a status line under the text');
 	pg_assert_contains('margin-inline-start: auto;', workspace_channel_look_block($css, '.ws-pane-decisions > .ws-msg .ws-msg-meta > .btn'), 'Show in conversation ends the head line');
 	pg_assert_false((bool) preg_match('/\.ws-pane-decisions[^{]*\.btn[^{]*\{[^}]*(opacity: 0|visibility: hidden|display: none)/', $css), 'and is always shown, not only on hover');
@@ -226,7 +228,7 @@ function test_workspace_channel_panes_decisions_are_one_list()
 // The body of loadList() in workspace.js, which draws the Decisions tab.
 function workspace_channel_look_list()
 {
-	preg_match('/\n        loadList: function \(action, emptyText\) \{\n(.*?)\n        \},\n/s', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
+	preg_match('/\n        loadList: function \(action, emptyText\) \{\n(.*?)\n        \},\n/s', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
 
 	return $match[1] ?? '';
 }
@@ -240,7 +242,7 @@ function test_workspace_channel_panes_long_decision_is_folded()
 	pg_assert_contains("body.classList.add('ws-folded');", $list, 'every text starts folded for the measure');
 	pg_assert_contains('self.foldLong(bodies);', $list, 'and is measured once all are drawn');
 
-	preg_match('/\n        foldLong: function \(bodies\) \{\n(.*?)\n        \},\n/s', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
+	preg_match('/\n        foldLong: function \(bodies\) \{\n(.*?)\n        \},\n/s', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
 	$fold = $match[1] ?? '';
 	pg_assert_contains('body.scrollHeight > body.clientHeight + 2', $fold, 'a text is long when it runs past the cap');
 	pg_assert_contains("body.classList.remove('ws-folded');", $fold, 'a short one is opened again');
@@ -261,7 +263,7 @@ function test_workspace_channel_panes_long_decision_is_folded()
 
 function test_workspace_channel_panes_file_groups_are_cards()
 {
-	preg_match('/\n        drawFiles: function \(\) \{\n(.*?)\n        \},\n/s', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
+	preg_match('/\n        drawFiles: function \(\) \{\n(.*?)\n        \},\n/s', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
 	$files = $match[1] ?? '';
 
 	pg_assert_same(3, substr_count($files, "el('section', 'ws-file-group')"), 'pictures, videos and the file lists are each drawn in a group card');
@@ -297,13 +299,13 @@ function test_workspace_channel_panes_summary_is_a_card_with_edit_in_its_head()
 	$stat = workspace_channel_look_block($css, '.ws-task-time-stat');
 	pg_assert_contains('border: 1px solid', $stat, 'each figure of Time spent is a tile');
 
-	$time = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
+	$time = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
 	pg_assert_contains("h.el('div', 'card ws-task-time-card')", $time, 'the card takes its place from the layout');
 }
 
 function test_workspace_channel_panes_board_toolbar_is_chips_and_columns_cards()
 {
-	$board = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$board = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 
 	pg_assert_contains("k.el('div', 'ws-cb-chips')", $board, 'the grouping is a row of chips');
 	pg_assert_contains("var item = k.button('ws-cb-chip', t('cb_by_' + key));", $board, 'each grouping a chip');
@@ -333,7 +335,7 @@ function test_workspace_channel_panes_board_toolbar_is_chips_and_columns_cards()
 
 function test_workspace_channel_panes_memory_is_rows_under_projects()
 {
-	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
+	$memory = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 
 	pg_assert_false(strpos($memory, 'list-group') !== false, 'no list-group rows');
 	pg_assert_false(strpos($memory, 'btn btn-') !== false, 'buttons from look A only');
@@ -351,7 +353,7 @@ function test_workspace_channel_panes_memory_is_rows_under_projects()
 
 function test_workspace_channel_panes_memory_form_is_a_drawer_beside_the_list()
 {
-	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
+	$memory = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 	$start = strpos($memory, '        function form(entry, given, general) {');
 	$end = strpos($memory, "\n        }\n", (int) $start);
 
@@ -393,7 +395,7 @@ function test_workspace_channel_panes_notes_tab_has_gaps()
 
 function test_workspace_channel_look_message_has_no_bubble()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$css = workspace_channel_look_css();
 
 	pg_assert_false(strpos($js, 'ws-msg-bubble') !== false, 'no message body is marked as a bubble');

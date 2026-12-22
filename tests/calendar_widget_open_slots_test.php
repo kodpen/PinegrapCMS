@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function calendar_open_slots_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // The body of the named function, up to the next function at the same indentation.
@@ -100,11 +102,11 @@ function test_calendar_reserve_twin_matches_the_site()
 
 function test_calendar_renderers_use_the_builders()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
 	pg_assert_contains('$picker = pg_sw_calendar_picker_html($path, _pg_sw_hidden_query_inputs(array(\'calendar_id\', \'view\')), $calendars, $calendar_id, $view);', $widgets);
 	pg_assert_contains('$reserve_form = pg_sw_calendar_reserve_form_html(', $widgets);
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar.php');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'));
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar.php');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'));
 }
 
 function test_calendar_editor_wiring()

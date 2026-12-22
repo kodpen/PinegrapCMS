@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_toast_place_slice($start, $end)
 {
-	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
 	$from = strpos($js, $start);
 	pg_assert_true($from !== false, 'found: ' . $start);
 	$to = strpos($js, $end, (int) $from + strlen($start));

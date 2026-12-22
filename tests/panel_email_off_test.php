@@ -16,10 +16,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one function of output.php, up to the next one.
 function panel_email_off_test_function($name)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 
 	$from = strpos($source, 'function ' . $name . '(');
 

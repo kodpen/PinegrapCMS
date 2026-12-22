@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function forms_missing_rows_test_source($file)
 {
-	return file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // A date field holding text that is not Y-m-d reads its missing parts empty,

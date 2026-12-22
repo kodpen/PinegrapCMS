@@ -21,9 +21,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function list_screen_phone_test_css()
 {
-	return (string) pg_css_bundle_text('assets/css/backend.min.css');
+	return (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The rules of every block of the sheet opened by $media, joined.
@@ -88,7 +90,7 @@ function test_list_screen_phone_touch_outside_hides_a_title_popover()
 	// A hover popover opened by a tap (a list row's SEO score, a row
 	// button's name) has no mouse to leave on a touch screen: it stayed over
 	// the list until another one opened.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($source, 'function pgTouchHidesTitlePopovers(');
 	pg_assert_true($start !== false, 'pgTouchHidesTitlePopovers() is in backend.src.js');
 	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
@@ -152,9 +154,9 @@ function test_list_screen_phone_selection_bar_tools_never_wrap()
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $bulk), 'flex-wrap: wrap') !== false, 'a selection with bulk actions takes two rows');
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $bulk . '::after'), 'flex: 0 0 100%') !== false, 'the second row starts after the actions');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
 	pg_assert_true(strpos($js, "allLabel.className = 'pg-btn-label'") !== false, 'Select all carries its label in a span');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php'), '<span class="pg-btn-label">\' . h(lang(\'Details\'))') !== false, 'Details carries its label in a span');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php'), '<span class="pg-btn-label">\' . h(lang(\'Details\'))') !== false, 'Details carries its label in a span');
 }
 
 function test_list_screen_phone_block_value_takes_the_card_width()

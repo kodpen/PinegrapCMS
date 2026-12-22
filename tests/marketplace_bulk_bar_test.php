@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function marketplace_bulk_bar_test_update_bulk()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
 	$start = strpos($script, 'function updateBulk(');
 
 	pg_assert_true($start !== false, 'updateBulk() is there');
@@ -48,7 +50,7 @@ function test_marketplace_bulk_bar_announces_a_changed_count()
 	pg_assert_true(strpos($body, 'clearTimeout(announceTimer)') !== false && strpos($body, 'setTimeout(') !== false, 'behind a debounce');
 	pg_assert_true(strpos($body, "bulk.querySelector('#mpp-bulk-n').parentNode.textContent") !== false, "the bar's own visible text, no new string");
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
 
 	pg_assert_true(strpos($script, 'var announcedCount = selected().length;') !== false, 'the count on load is the baseline, never announced');
 }
@@ -59,7 +61,7 @@ function test_marketplace_bulk_bar_announces_a_changed_count()
 // reload and shown on the fresh page.
 function test_marketplace_bulk_accept_tells_what_was_refused_after_the_reload()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
 	$start = strpos($script, 'function acceptMany(');
 	$body = substr($script, $start, strpos($script, 'window.location.reload();', $start) - $start);
 

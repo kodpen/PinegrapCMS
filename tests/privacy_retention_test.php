@@ -360,7 +360,7 @@ function test_privacy_rule_site_chats()
 	pg_assert_contains("SELECT attachment_file_id FROM chat_messages WHERE (attachment_file_id > 0) AND (conversation_id = '\" . \$id . \"')", $one, 'the attachments go with the chat');
 
 	foreach (array('init.php', 'includes/settings/contact.php', 'includes/settings/contact.save.php', 'includes/settings/prep.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_false(stripos($source, 'chat_retention') !== false, $file . ': no Chat Retention Period');
 	}
 }

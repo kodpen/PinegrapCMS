@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -43,7 +45,7 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/designer_ai.php')) {
 function workspace_ai_step_size_source($function, $renamed, $replace)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 	$source = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	$source = preg_replace('/function ' . $function . '\(/', 'function ' . $renamed . '(', $source, 1);
 
@@ -256,7 +258,7 @@ function test_workspace_ai_step_size_load_tools()
 
 	pg_assert_same(array(), ws_ai_load_tools_groups(array('nope', array('x')), array('answer'), array())['names'], 'nothing for an unknown name');
 
-	$run = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$run = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains("if (\$name === 'load_tools') {\n        return ws_ai_load_tools_run(", $run, 'handled');
 	pg_assert_contains("'tools'       => ws_ai_tools_offered(\$row, \$state),", $run, 'every step is sent the picked tools');

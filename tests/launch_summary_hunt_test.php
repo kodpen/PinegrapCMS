@@ -17,16 +17,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 
 function launch_summary_hunt_test_page()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/launch_summary.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/launch_summary.php');
 }
 
 function launch_summary_hunt_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_launch_summary.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_launch_summary.js');
 }
 
 // The customer's page drew each line and step in the one-line list head, so
@@ -96,7 +97,7 @@ function test_launch_summary_hunt_file_line_answered_follows_files()
 	pg_assert_same(0, pg_launch_summary_answered_at(PG_LAUNCH_SUMMARY_KIND_SEVERAL, 1764000000, 0), 'a file line whose files were deleted');
 	pg_assert_same(0, pg_launch_summary_answered_at('x', -5, 0), 'nothing for a bad time');
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 	pg_assert_contains('$answered_at = pg_launch_summary_answered_at($kind, $row[\'answered_at\'], count($files));', $fn, 'the drawer reads it');
 }
 
@@ -113,7 +114,7 @@ function test_launch_summary_hunt_file_changes_hold_the_line()
 	pg_assert_true(strlen($name) <= 64, 'within the lock name limit');
 	pg_assert_false($name === pg_launch_summary_lock_name(12, 'other@localhost'), 'the database is part of the name');
 
-	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
+	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 	pg_assert_true((bool) preg_match('/function pg_launch_summary_files_add\(\$state, \$id, \$uploads\)\s*\{[\s\S]*?pg_launch_summary_line_lock\(\$id\)[\s\S]*?pg_launch_summary_files_add_held\(\$state, \$id, \$uploads\);[\s\S]*?pg_launch_summary_line_unlock\(\$id\);/', $fn), 'an upload holds the line');
 	pg_assert_true((bool) preg_match('/function pg_launch_summary_file_remove\(\$state, \$id, \$file_id\)\s*\{[\s\S]*?pg_launch_summary_line_lock\(\$id\)[\s\S]*?pg_launch_summary_file_remove_held\(\$state, \$id, \$file_id\);[\s\S]*?pg_launch_summary_line_unlock\(\$id\);/', $fn), 'a remove holds the line');
 }

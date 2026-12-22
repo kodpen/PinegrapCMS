@@ -18,16 +18,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
 
 function translations_look_test_screen()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations.php');
 }
 
 function translations_look_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
 }
 
 // A heading or a paragraph of a design is stored as inline markup, tags or

@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_form_feed_guid_detail_page_is_permalink()
 {
 	pg_assert_same(
@@ -154,8 +156,8 @@ function test_feed_pictures_xml()
 // Both form feeds read every media field through the same helpers.
 function test_feed_pictures_in_both_form_feeds()
 {
-	$designed = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
-	$classic = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
+	$designed = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	$classic = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_page.php');
 	foreach (array('designed' => $designed, 'classic' => $classic) as $name => $source) {
 		pg_assert_true(strpos($source, 'pg_sw_feed_media_field_ids(') !== false, $name . ' reads every media field');
 		pg_assert_true(strpos($source, 'pg_sw_feed_pictures_xml(pg_sw_feed_record_pictures(') !== false, $name . ' writes them with the shared builder');
@@ -270,8 +272,8 @@ function test_feed_content_encoded_xml()
 // is offered where the other roles are chosen.
 function test_feed_content_in_both_form_feeds_and_editors()
 {
-	$designed = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
-	$classic = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
+	$designed = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	$classic = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_page.php');
 	foreach (array('designed' => $designed, 'classic' => $classic) as $name => $source) {
 		pg_assert_true(strpos($source, 'pg_feed_content_field_id($') !== false, $name . ' reads the content field');
 		pg_assert_true(strpos($source, 'pg_feed_item_content_xml($') !== false, $name . ' writes it with the shared builder');
@@ -282,7 +284,7 @@ function test_feed_content_in_both_form_feeds_and_editors()
 	pg_assert_contains('selected', select_rss_field('content'), 'and shows it chosen');
 	pg_assert_contains('>' . h(lang('Content')) . ' (content)</option>', select_rss_field(''), 'labelled from the capitalised key, never ucwords()');
 	pg_assert_same('', pg_rss_field_label('nope'), 'an unknown role has no label');
-	pg_assert_contains("'description', 'media', 'content') as \$element", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php'), 'the field list offers it');
+	pg_assert_contains("'description', 'media', 'content') as \$element", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php'), 'the field list offers it');
 	$node = pg_cf_with_role(array('type' => 'input'), 'content');
 	pg_assert_same('content', $node['props']['_cf']['rss_field'], 'a template may give it');
 }
@@ -291,7 +293,7 @@ function test_feed_content_in_both_form_feeds_and_editors()
 // is checked before it is added, so a second run changes nothing.
 function test_feed_content_migration_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_rss_field_content();       // 11.0.300', $source);
 	pg_assert_contains("\",'content') \"", $source);
 	pg_assert_same(1, preg_match("/install_column_info\\('form_fields', 'rss_field'\\);\\s*\\n\\s*if \\(!is_array\\(\\\$column\\)\\) \\{\\s*\\n\\s*install_skipped\\(lang\\('form_fields.rss_field does not exist, skipped'\\)\\);\\s*\\n\\s*\\} elseif \\(stripos\\(\\(string\\) \\\$column\\['Type'\\], \"'content'\"\\)/", $source), 'checked before it is added');
@@ -330,7 +332,7 @@ function test_feed_xml_clean_drops_what_xml_cannot_carry()
 // get_page.php cleans the whole ?rss=true answer, whichever builder wrote it.
 function test_feed_xml_clean_runs_on_the_rss_answer()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_page.php');
 	pg_assert_true(
 		(bool) preg_match('~\$content = pg_feed_xml_clean\(\'<\?xml version="1\.0" encoding="utf-8" \?>\s*<rss version="2\.0"~', $source),
 		'the RSS document passes pg_feed_xml_clean()'
@@ -359,7 +361,7 @@ function test_feed_channel_names_fall_back_without_a_notice()
 		'no description: the title'
 	);
 	foreach (array('get_page.php', 'get_page_content.php') as $file) {
-		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 		pg_assert_same(false, strpos($source, 'property found for {var:1}'), $file . ' writes no notice into a feed');
 	}
 }
@@ -379,7 +381,7 @@ function test_feed_alternate_links_once_each()
 	pg_assert_true(strpos($html, '/blog?rss=true') < strpos($html, '/blog-widget?rss=true'), 'the page\'s own feed first');
 	pg_assert_same('', pg_feed_alternate_links_html(array()), 'no feed, no link');
 
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page_content.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_page_content.php');
 	pg_assert_true(
 		(bool) preg_match('~pg_regex_replacement\(pg_feed_alternate_links_html\(\$rss_feeds\)\) \. \'</head>\', \$content, 1\)~', $source),
 		'spliced once, before the head\'s end'

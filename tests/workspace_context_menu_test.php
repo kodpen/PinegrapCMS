@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_context_menu_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // The text of a function of workspace.js, from its head to the next
@@ -126,7 +128,7 @@ function test_workspace_menu_openers_announce_the_menu()
 function test_workspace_table_picker_takes_focus()
 {
 	$file = PG_FUNCTIONS_DIR . '/assets/js/workspace_table_window.js';
-	$source = is_file($file) ? (string) file_get_contents($file) : '';
+	$source = is_file($file) ? (string) pg_test_read_source($file) : '';
 
 	pg_assert_true(strpos(workspace_context_menu_source(), "'ws-table-picker'") === false, 'no floating size picker above the composer');
 	pg_assert_contains("pgUI[win.kind].on(win.node, 'shown', function () {", $source);

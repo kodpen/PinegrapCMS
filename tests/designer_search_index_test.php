@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _designer_search_index_filter($field, $value, $dynamic)
 {
 	return array('field' => $field, 'operator' => 'is equal to', 'value' => $value, 'dynamic_value' => $dynamic);
@@ -27,7 +29,7 @@ function _designer_search_index_filter($field, $value, $dynamic)
 
 function _designer_search_index_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // The body of a top-level PHP function, from its declaration to the next one.

@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -420,7 +422,7 @@ function test_ebay_privacy_request_says_where_it_came_from()
 
 function test_ebay_deletion_address_is_a_credential_endpoint_of_the_waf()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 
 	pg_assert_contains("'sms_webhook.php', 'ebay_account_deletion.php');", $waf);
 	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/ebay_account_deletion.php'), 'the address is a file at the root');

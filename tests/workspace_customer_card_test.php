@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_MCP_ENTRY')) {
 	define('PG_MCP_ENTRY', true);
 }
@@ -41,7 +43,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 function workspace_customer_card_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*(//|\*|/\*\*).*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }
@@ -168,7 +170,7 @@ function test_ws_customer_card_reads_for_the_reader()
 // row of the panel action table.
 function test_ws_channel_customer_action()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($source, "case 'ws_channel_customer':");
 
 	pg_assert_true($start !== false, 'the Workspace actions answer ws_channel_customer');
@@ -194,7 +196,7 @@ function test_ws_channel_customer_action()
 // screen that calls it.
 function test_ws_customer_card_on_the_summary_tab()
 {
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($screen, 'drawSummary: function () {');
 
 	pg_assert_true($start !== false, 'the Summary tab is drawn by drawSummary()');
@@ -206,7 +208,7 @@ function test_ws_customer_card_on_the_summary_tab()
 		pg_assert_contains('channel.customer', $body, 'only for a channel about a customer');
 	}
 
-	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_customer.js');
+	$card = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_customer.js');
 
 	pg_assert_contains("'ws_channel_customer'", (string) $card, 'the card asks the panel action');
 	pg_assert_contains('window.PGWsCustomer', (string) $card, 'and is lent to the screen');

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
 
 // Runs the cart actions in a PHP process of their own, against a fake db
@@ -298,7 +299,7 @@ function test_local_sale_deleted_product_line_keeps_its_name()
 	pg_assert_same('Blue mug', local_sale_product_label(array('name' => 'MUG-7', 'short_description' => 'Blue mug', 'product_name' => 'MUG-7')), 'the short description first');
 	pg_assert_same('MUG-7', local_sale_product_label(array('name' => 'MUG-7', 'short_description' => '', 'product_name' => 'OLD')), 'then the product code');
 
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
 	pg_assert_contains('SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,', $source, 'the cart lines read it');
 
 	$removed = local_sale_cart_test_result('remove_deleted');
@@ -357,8 +358,8 @@ function test_local_sale_gift_card_is_refused()
 	}
 
 	// The search list shows the reason in place of the stock.
-	$page = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/add_order.php');
-	$script = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
+	$page = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/add_order.php');
+	$script = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
 	pg_assert_contains("'refusal' => local_sale_product_refusal(\$row),", $page, 'the search sends the reason');
 	pg_assert_contains("price, taxable, tax_rate, gift_card", $page, 'and reads the column');
 	pg_assert_contains("if (p.refusal) {", $script, 'the list shows it');

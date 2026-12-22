@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_MENU')) {
 	define('PG_SETTINGS_MENU', true);
 }
@@ -27,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 
 function settings_seo_sharing_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // One category's entry in pg_settings_categories(), cut out of the source:

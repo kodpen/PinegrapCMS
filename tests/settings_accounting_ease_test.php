@@ -16,12 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The field names includes/settings/accounting.php posts, read as the other
 // accounting tests read them: name="…" and the first argument of the pane's
 // switch, choice and tick helpers.
 function settings_accounting_ease_test_names()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
 	preg_match_all('/\bname="([a-z0-9_]+)(?:\[\])?"|pg_accounting_settings_(?:switch|choice|tick)\(\'([a-z0-9_]+)\'/', $source, $match);
 	$names = array_values(array_filter(array_unique(array_merge($match[1], $match[2])), 'strlen'));
 	sort($names);
@@ -85,7 +87,7 @@ function test_settings_accounting_ease_web_orders_line_says_what_is_on()
 
 function test_settings_accounting_ease_every_kept_line_is_one_line()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
 	preg_match_all('/pg_accounting_help\(\$accounting_guide, \'([a-z-]+)\', .*?\), lang\(\'((?:[^\'\\\\]|\\\\.)*)\'\), lang\(\'((?:[^\'\\\\]|\\\\.)*)\'\)/', $source, $match, PREG_SET_ORDER);
 
 	// 22 calls; the tax number's has two whole texts, by the store's country,
@@ -111,6 +113,6 @@ function test_settings_accounting_ease_every_kept_line_is_one_line()
 
 function test_settings_accounting_ease_page_filter_keeps_hidden_cards_hidden()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_contains("document.querySelectorAll('#pg_settings_sections > div')).filter(function (card) {\n        return !card.classList.contains('d-none');", $js, 'a card drawn hidden is left out of the page filter');
 }

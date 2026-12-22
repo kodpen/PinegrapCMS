@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Runs the script after workspace_calls.js under node and returns what it
@@ -41,7 +42,7 @@ function workspace_calls_faults_test_run($script)
 	}
 
 	$stub = "var window = { addEventListener: function () {} }; var navigator = {}; var document = {};\n";
-	file_put_contents($file, $stub . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
+	file_put_contents($file, $stub . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js') . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -51,7 +52,7 @@ function workspace_calls_faults_test_run($script)
 
 function workspace_calls_faults_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	if (!preg_match('/\n(?:    )?function ' . preg_quote($name, '/') . '\([^)]*\) ?\n?(?:    )?\{\n(.*?)\n(?:    )?\}\n/s', $source, $match)) {
 		return '';
@@ -132,7 +133,7 @@ function test_workspace_calls_faults_who_may_not_write_joins_only()
 
 	$person = workspace_calls_faults_test_function('includes/workspace/calls.php', 'ws_call_party_person');
 	pg_assert_true(strpos($person, 'ws_can_post_channel($viewer, $channel)') !== false, 'a person\'s party for a start carries whether they may write there');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'ws_call_party_person($viewer, $channel, $action === \'ws_call_start\')') !== false, 'the start action asks it');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'ws_call_party_person($viewer, $channel, $action === \'ws_call_start\')') !== false, 'the start action asks it');
 
 	$result = workspace_calls_faults_test_run(<<<'JS'
 var channel = { id: 7, kind: 'direct', joined: true, archived: false, members: [{ id: 3 }, { id: 4 }] };
@@ -155,7 +156,7 @@ JS
 	pg_assert_true($result['readerCallable'], 'who may not write still gets the head\'s Join');
 	pg_assert_false($result['off'], 'calls off: nothing');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	preg_match_all('/PGWsCalls\.headButtons\(channel, \{([^}]*)\}/', $screen, $heads);
 
 	pg_assert_same(2, count($heads[1]), 'the channel head and the direct message head draw the call buttons');

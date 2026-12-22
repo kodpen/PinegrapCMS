@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_theme_value_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 }
 
 function test_designer_theme_value_check()
@@ -79,6 +81,6 @@ function test_designer_theme_value_check_wiring()
 	pg_assert_true(($check !== false) && ($write !== false), 'a typed value is checked before it is written');
 	pg_assert_contains("if (!_sdThemeValueOk(value, null)) return false;", $source, 'the part\'s write refuses it too');
 
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('.sd-theme-row-text.is-invalid', $css, 'a refused box is marked');
 }

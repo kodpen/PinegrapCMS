@@ -18,11 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The bodies of every top-level @media block of style_designer.css whose
 // query is exactly $query, joined.
 function designer_frame_narrow_media($query)
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 	$out = '';
 	$head = '@media ' . $query . ' {';
 	$at = 0;
@@ -64,7 +66,7 @@ function test_designer_phone_bar_and_status_bar()
 
 function test_designer_docked_bottom_panel_shut_is_one_strip()
 {
-	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	$css = pg_test_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true(preg_match('/\.sd-panel-bottom\.sd-docked:not\(\.sd-dock-open\) \.sd-bp-grid \{[^}]*flex-direction: row;[^}]*height: 28px;/', $css) === 1, 'the shut docked panel is one 28 px row');
 	pg_assert_contains(".sd-panel-bottom.sd-docked .sd-bp-quad.sd-dock-open .sd-bp-quad-body { display: block; }", $css, 'an open part still shows its body');
@@ -72,7 +74,7 @@ function test_designer_docked_bottom_panel_shut_is_one_strip()
 
 function test_designer_rails_have_no_label()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_true(strpos($js, 'sd-rail-label') === false, 'the rail draws no vertical word');
 }

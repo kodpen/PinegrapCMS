@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of workspace.js.
 function workspace_command_picker_js_test_source()
 {
@@ -222,11 +224,11 @@ function test_workspace_command_picker_js_wiring()
 	pg_assert_contains('commandPickerGroups(commands, BOOT.command_groups)', $source, 'the groups in the server\'s order');
 
 	// The server gives that order, as /help has it.
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_contains("'command_groups' => array_keys(ws_command_group_labels()),", $actions, 'BOOT carries the groups\' order');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-picker-group {', $css, 'the header has its rule');
 }

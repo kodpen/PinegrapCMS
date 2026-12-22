@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -28,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 function workspace_ai_mail_tools_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
 }
@@ -213,7 +215,7 @@ function test_workspace_ai_mail_tools_fit_counts_whole_mail()
 // Reading only: nothing sent, marked read, assigned or written.
 function test_workspace_ai_mail_tools_read_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
 
 	foreach (array('ws_mail_reply_send', 'ws_mail_send(', 'ws_mail_read_mark', 'ws_mail_conversation_set', 'ws_message_send', 'UPDATE ', 'INSERT ', 'DELETE ', 'ws_notify') as $call) {
 		pg_assert_true(strpos($source, $call) === false, 'the mail tools do not ' . $call);
@@ -237,7 +239,7 @@ function test_workspace_ai_mail_tools_draft_offer()
 // not among them yet.
 function test_workspace_ai_mail_tools_not_in_a_job()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
 
 	foreach (ws_mail_ai_tool_names() as $name) {
 		pg_assert_true(strpos($source, "'" . $name . "'") === false, 'a job does not offer ' . $name);

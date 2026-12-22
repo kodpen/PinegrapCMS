@@ -21,11 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_channel_settings_test_source($file = 'workspace.js')
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 }
 
 // One "function name(" of workspace.js up to the closing brace at its own
@@ -166,7 +167,7 @@ function test_workspace_channel_settings_frame()
 // chosen tab shows its name, the others their icon (issue #15812).
 function test_workspace_channel_settings_tabs_fit_the_drawer()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
 	$start = strpos($css, '.ws-settings-tabs {');
 	$end = strpos($css, '.ws-look-row {');
 
@@ -258,11 +259,11 @@ function test_workspace_channel_settings_agent_switch_wiring()
 	pg_assert_contains("t('agent_channel_label')", $body);
 	pg_assert_contains('data.agent_channel = agentSwitch.checked ? 1 : 0;', $body);
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_same(2, substr_count($actions, 'ws_agent_channel_set($viewer, ws_channel('), 'create and update switch it the command\'s way');
 	pg_assert_contains("\$channel = ws_action_channel(\$viewer, \$request, 'manage');", $actions, 'update is a manager\'s');
 	pg_assert_true(ws_js_strings()['agent_channel_label'] !== '', 'the switch has its words');
-	pg_assert_contains("'agent_channels' => ws_agent_channel_ready(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen says whether the column is there');
+	pg_assert_contains("'agent_channels' => ws_agent_channel_ready(),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen says whether the column is there');
 }
 
 // The Decisions tab's choice: anything but agents reads this channel.

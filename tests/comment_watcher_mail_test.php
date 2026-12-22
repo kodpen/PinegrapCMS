@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function comment_watcher_mail_test_row($user_id, $user_email, $watcher_email)
 {
 	return array('user_id' => $user_id, 'user_email_address' => $user_email, 'watcher_email_address' => $watcher_email);
@@ -61,7 +63,7 @@ function test_comment_watcher_addresses()
 // above choose the addresses.
 function test_comment_watcher_mail_sender()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	$start = strpos($source, 'function send_comment_email_to_watchers(');
 	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 1);
 	$body = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
@@ -142,7 +144,7 @@ function test_comment_watchers_under_record_view_access()
 // product review).
 function test_comment_watcher_mail_sender_access()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	$start = strpos($source, 'function send_comment_email_to_watchers(');
 	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 1);
 	$body = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
@@ -155,7 +157,7 @@ function test_comment_watcher_mail_sender_access()
 	pg_assert_contains("(\$item_type == 'submitted_form') ? pg_comment_record_view_access(\$page_id) : null", $body, 'a form record asks the record view of the thread\'s own page');
 	pg_assert_contains('pg_comment_watcher_can_view($page_folder, $user_id)', $body, 'each watcher\'s user through the page\'s own access');
 
-	$comments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
+	$comments = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 	$start = strpos($comments, 'function pg_comment_watcher_can_view(');
 	$end = ($start === false) ? false : strpos($comments, "\nfunction ", $start + 1);
 	$check = (($start === false) || ($end === false)) ? '' : substr($comments, $start, $end - $start);
@@ -185,7 +187,7 @@ function test_comment_watcher_record_live()
 // keep the e-mail page's bypass.
 function test_comment_watcher_mail_sender_record_live()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	$start = strpos($source, 'function send_comment_email_to_watchers(');
 	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 1);
 	$body = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
@@ -195,7 +197,7 @@ function test_comment_watcher_mail_sender_record_live()
 	pg_assert_true(($live !== false) && ($live < strpos($body, 'FROM watchers')), 'before the watchers are read');
 	pg_assert_contains('pg_comment_record_view_state($page_id, $item_id)', $body, 'the record view of the thread\'s own page');
 
-	$comments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
+	$comments = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 	$start = strpos($comments, 'function pg_comment_record_view_state(');
 	$end = ($start === false) ? false : strpos($comments, "\nfunction ", $start + 1);
 	$check = (($start === false) || ($end === false)) ? '' : substr($comments, $start, $end - $start);

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
 
@@ -255,7 +256,7 @@ function test_mailchimp_settings_hunt_refusal_hides_the_key()
 // job's own.
 function test_mailchimp_settings_hunt_forget_clears_switch_and_key()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
 	$at = strpos($source, 'function pg_mailchimp_settings_forget(');
 	$body = substr($source, $at, strpos($source, "\n}", $at) - $at);
 	preg_match_all('/\b(mailchimp\w*)\s*=/', $body, $match);

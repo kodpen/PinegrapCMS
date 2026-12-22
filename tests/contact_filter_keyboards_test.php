@@ -19,12 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * Each text input tag of a list screen, keyed by its name.
  */
 function contact_filter_keyboards_test_inputs($file)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	preg_match_all('/<input\b[^>]*\bname="([a-z_0-9]+)"[^>]*>/', $source, $matches, PREG_SET_ORDER);
 
 	$inputs = array();
@@ -99,13 +101,13 @@ function test_contact_filter_keyboards_email_box_unmasked()
 
 function test_contact_filter_keyboards_email_alias_permissive()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_true(preg_match('/extendAliases\(\{.*?\bemail:\s*\{(.*?)\n        \}/s', $source, $match) === 1, 'backend.src.js overrides the email alias');
 	$body = $match[1] ?? '';
 	pg_assert_true(strpos($body, "opts.regex = '[^\\\\s]*'") !== false, 'email alias: any run of non-space characters');
 	pg_assert_true(strpos($body, "placeholder: ''") !== false, 'email alias: no placeholder characters');
 
-	$min = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.min.js');
+	$min = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.min.js');
 	pg_assert_true(strpos($min, '[^\\\\s]*') !== false, 'backend.min.js carries the override');
 }

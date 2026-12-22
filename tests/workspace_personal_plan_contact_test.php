@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
 
@@ -99,17 +100,17 @@ function test_workspace_personal_plans_of_contact_read_what_the_gate_lets_throug
 
 function test_workspace_personal_plan_contact_guards()
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
 
 	pg_assert_contains('if (ws_personal_plan_can_see($user_id, $plan, $team)) {', $module, 'the plans of a contact pass the gate');
 	pg_assert_same(2, substr_count($module, '!ws_personal_plan_can_edit($user_id, $plan)'), 'naming a customer and copying are the owner\'s');
 	pg_assert_same(2, substr_count($module, 'ws_viewer_contacts_open($viewer, array('), 'a customer the person may open: naming and offering');
 	pg_assert_false(strpos($module, 'INSERT INTO ws_personal_plans') !== false, 'a copy writes nothing: the drawer saves it');
 
-	$history = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+	$history = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
 	pg_assert_contains("&& (\$viewer['history_plans'] ?? true)) {", $history, 'the history reads plans unless told not to');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_customer.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_customer.php');
 	pg_assert_contains("\$viewer['history_plans'] = false;", $api, 'the API\'s history never reads a plan');
 
 	$holders = pg_contact_holders();
@@ -144,7 +145,7 @@ function test_workspace_personal_plan_export_row()
 // the export reads plans through this function alone.
 function test_workspace_personal_plan_export_lists_whole_team_plans_alone()
 {
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
 	$start = strpos($module, 'function ws_personal_plans_export(');
 	$body = substr($module, $start, (int) strpos($module, "\n}\n", $start) - $start);
 
@@ -152,7 +153,7 @@ function test_workspace_personal_plan_export_lists_whole_team_plans_alone()
 	pg_assert_contains("if ((string) \$plan['visibility'] !== 'team') {", $body, 'and every row is held to it again');
 	pg_assert_false(strpos($body, "'me'") !== false || strpos($body, "'people'") !== false, 'no other visibility is named');
 
-	$export = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+	$export = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
 	pg_assert_contains('ws_personal_plans_export($contact_ids, $limit)', $export, 'the export lists plans by the contact');
 	pg_assert_false((bool) preg_match('/ws_personal_plan(s|_steps|_people)\b[^(_]/', $export), 'and never reads the plan tables itself');
 }

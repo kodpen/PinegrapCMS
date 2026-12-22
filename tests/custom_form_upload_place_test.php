@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function custom_form_upload_place_dir()
 {
 	$dir = sys_get_temp_dir() . '/pg_cf_place_' . getmypid() . '_' . mt_rand();
@@ -82,7 +84,7 @@ function test_custom_form_place_upload_answers_false_when_the_copy_fails()
 
 function custom_form_upload_place_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/custom_form.php');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/custom_form.php');
 }
 
 function test_custom_form_refuses_an_upload_error_code_at_validation()

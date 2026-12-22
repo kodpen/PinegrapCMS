@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_order_summary_city_line_prints_the_district_before_the_city()
 {
 	pg_assert_same('34710 Moda Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul', 'Moda'), 'district');
@@ -40,8 +42,8 @@ function test_order_summary_recipient_row_prints_the_district()
 function test_order_summary_sources_read_the_district_and_the_site_country()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$widgets = (string) file_get_contents($root . 'includes/fn/widgets.php');
-	$legal = (string) file_get_contents($root . 'includes/fn/legal_documents.php');
+	$widgets = (string) pg_test_read_source($root . 'includes/fn/widgets.php');
+	$legal = (string) pg_test_read_source($root . 'includes/fn/legal_documents.php');
 
 	pg_assert_true(substr_count($widgets, 'pg_ship_to_district_ready()') >= 2, 'widgets.php: both ship_tos queries read the district');
 	pg_assert_true(strpos($legal, 'pg_ship_to_district_ready()') !== false, 'legal_documents.php: the district is read');
@@ -72,7 +74,7 @@ function test_checkout_arrival_date_maximum_needs_a_real_date()
 
 function test_checkout_arrival_date_error_is_translated_and_coded()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/shipping.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/shipping.php');
 
 	pg_assert_true(strpos($source, "'message' => 'Sorry, the requested arrival date is not valid.'") === false, 'untranslated message');
 	pg_assert_true(strpos($source, "'code' => 'arrival_date'") !== false, 'coded so the checkout keeps it out of the address notice');
@@ -82,7 +84,7 @@ function test_checkout_arrival_date_error_is_translated_and_coded()
 
 function test_order_summary_starter_labels()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
 
 	pg_assert_true(strpos($source, "text: _sdT('Method'), cssClass: 'text-muted small mb-1'") === false, 'payment card says Method');
 	pg_assert_true(strpos($source, "text: _sdT('Estimated delivery'), cssClass: 'text-muted small mb-1'") === false, 'requested date labelled as an estimate');

@@ -117,7 +117,7 @@ function test_application_fix_input_keeps_only_allowed_answers()
 
 function test_application_juror_page_opens_only_the_links_reviews()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/application_juror.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_juror.php');
 
 	pg_assert_contains('pg_application_juror_find($aj_token)', $page, 'the token is the credential');
 	pg_assert_contains("pg_application_juror_review(\$aj_id, (int) \$aj_reviewer['id'])", $page, 'a review of this juror only');
@@ -129,11 +129,11 @@ function test_application_juror_page_opens_only_the_links_reviews()
 	pg_assert_contains('application_reviewers.id = ? AND application_reviewers.user_id = 0 AND application_reviewers.revoked_at = 0', $read, 'by the link\'s row, not removed');
 	pg_assert_contains('application_reviews.status IN (0, 1, 2)', $read, 'a conflict is not opened');
 
-	$fix = (string) file_get_contents(PG_FUNCTIONS_DIR . '/application_fix.php');
+	$fix = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
 	pg_assert_contains('pg_application_fix_find($af_token)', $fix);
 	pg_assert_true(strpos($fix, "if (\$af_state !== 'open') {") < strpos($fix, 'validate_token_field();'), 'a closed link writes nothing');
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$start = strpos($waf, 'function waf_sensitive_scripts()');
 	$list = substr($waf, $start, strpos($waf, "\n}\n", $start) - $start);
 	pg_assert_contains("'application_juror.php'", $list, 'the juror page on the sensitive allowance');
@@ -199,7 +199,7 @@ function test_application_fix_link_closes_on_a_decided_entry()
 	pg_assert_same('open', pg_application_fix_link_state(array('eligible' => 2, 'decision' => 0), 1, $now + 60, $now));
 	pg_assert_same('done', pg_application_fix_link_state(array('eligible' => 1, 'decision' => 1), 1, $now + 60, $now), 'an eligible entry still says so');
 	pg_assert_contains('AND eligible = 2 AND decision = 0', pg_test_function_source('pg_application_fix_save'), 'the save does not move a decided entry');
-	pg_assert_contains("'decided'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/application_fix.php'), 'the page has words for it');
+	pg_assert_contains("'decided'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php'), 'the page has words for it');
 }
 
 function test_application_fix_input_takes_one_answer_for_a_single_choice()
@@ -245,7 +245,7 @@ function test_application_fix_input_keeps_every_answer_of_a_multiple_pick_list()
 
 function test_application_fix_page_draws_a_multiple_pick_list_as_a_multiple_select()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/application_fix.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
 
 	pg_assert_contains('pg_application_fix_field_multiple($field)', $page);
 	pg_assert_contains('[]" multiple', $page, 'the select allows several choices, posted as a list');

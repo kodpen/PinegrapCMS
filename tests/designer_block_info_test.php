@@ -20,12 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The core from $from up to the first $to after it, asserted found.
 function designer_block_info_test_cut($from, $to)
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	$start = strpos($js, $from);
 	$end = $start === false ? false : strpos($js, $to, $start + strlen($from));
@@ -95,7 +97,7 @@ function designer_block_info_test_families()
 	$families = array();
 	foreach (array_slice(pg_designer_js_sources(), 1) as $file) {
 		$family = preg_replace('/^assets\/js\/style_designer_blocks_|\.js$/', '', $file);
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$start = strpos($js, "\n        items: [");
 		$end = $start === false ? false : strpos($js, "\n        ],", $start);
 		pg_assert_true($start !== false && $end !== false, $family . ': its items are one array');

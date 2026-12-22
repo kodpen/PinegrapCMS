@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_icon_score_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 function panel_icon_score_luminance($hex)
@@ -99,7 +101,7 @@ function test_panel_seo_list_score_orange_figure()
 // Icons drawn in a pastel fill take the theme's ink.
 function test_panel_icons_read_three_to_one()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos(panel_icon_score_rule($css, '.ws-nb-item-head > .ws-nb-item-pin'), 'color: var(--pg-primary-ink);') !== false, 'the note pin reads the primary ink');
 	pg_assert_true(strpos(panel_icon_score_rule($css, '.pg-settings-toggle-icon'), 'color: var(--pg-primary-ink);') !== false, 'the section toggle icon reads the primary ink');

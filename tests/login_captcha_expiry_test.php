@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs pg_login_captcha_check() against a stubbed session question and
 // returns the outcome and whether the question is still in the session.
 function login_captcha_expiry_test_check($pending, $answer)
@@ -69,7 +71,7 @@ function test_login_captcha_check_old_question_is_expired_even_when_right()
 // The body of pg_login_captcha_gate(), up to the next function.
 function login_captcha_expiry_test_gate_body()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	$start = strpos($source, 'function pg_login_captcha_gate(');
 
 	if ($start === false) {

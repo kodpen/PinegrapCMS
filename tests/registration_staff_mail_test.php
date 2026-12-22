@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The part of a file's source between two markers, '' when either is missing.
  *
@@ -28,7 +30,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function registration_staff_mail_part($file, $from, $to)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, $from);
 	$end = ($start === false) ? false : strpos($source, $to, $start);
 
@@ -65,7 +67,7 @@ function test_registration_staff_mail_content_host_argument()
 {
 	foreach (array('registration', 'membership') as $kind) {
 		$file = 'get_' . $kind . '_confirmation_screen_content.php';
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('function get_' . $kind . '_confirmation_screen_content($host = null)', $source, $file);
 		pg_assert_contains('$host = HOSTNAME;', $source, $file . ' default host');

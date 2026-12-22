@@ -19,13 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each sub-action has its own handler, loaded by the explorer's functions and
 // called from pg_explorer_handle().
 function test_explorer_upload_and_image_handlers_live_in_their_own_files()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 	$files = array(
 		'handle_upload.php' => array(
@@ -36,7 +37,7 @@ function test_explorer_upload_and_image_handlers_live_in_their_own_files()
 
 	foreach ($files as $file => $actions) {
 
-		$handlers = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
+		$handlers = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/' . $file);
 
 		foreach ($actions as $case => $function) {
 			pg_assert_contains('function ' . $function . '(', $handlers, $function);
@@ -121,7 +122,7 @@ function test_explorer_webp_copy_allowed()
 // engine hands the bytes back and they are stored under the .webp name.
 function test_explorer_upload_webp_not_written_over_the_upload()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
 
 	pg_assert_contains("\$image_options['write'] = false;", $source, 'the conversion is handed back');
 	pg_assert_contains('pg_image_store_converted($file_path, $webp_path, $image_report[\'data\'])', $source, 'stored under the new name');

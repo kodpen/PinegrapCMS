@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The markup from the form-adorn wrapper that holds the input with $id to
  * the end of that input's line, or '' when the input is not in one.
@@ -173,9 +175,9 @@ function test_bs6_form_adorn_wraps_the_single_add_on_fields()
 function test_bs6_form_adorn_keeps_the_input_attributes()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$gift = (string) file_get_contents($root . 'includes/forms/gift_card_form.php');
-	$mcp = (string) file_get_contents($root . 'includes/workspace/mcp.php');
-	$catalogue = (string) file_get_contents($root . 'includes/workspace/mcp_catalogue.php');
+	$gift = (string) pg_test_read_source($root . 'includes/forms/gift_card_form.php');
+	$mcp = (string) pg_test_read_source($root . 'includes/workspace/mcp.php');
+	$catalogue = (string) pg_test_read_source($root . 'includes/workspace/mcp_catalogue.php');
 
 	pg_assert_contains("'class' => 'form-ghost text-end', 'maxlength'=>'13', 'inputmode'=>'decimal', 'required'=>'required') + pg_money_mask_attributes()", $gift);
 	pg_assert_contains('pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"\' . $required . \' autocomplete="off"\' . $disabled . \'>', $mcp);
@@ -197,7 +199,7 @@ function test_bs6_form_adorn_toolbar_search_keeps_its_toolbar_class()
 	);
 
 	foreach ($files as $file => $id) {
-		$source = (string) file_get_contents($root . $file);
+		$source = (string) pg_test_read_source($root . $file);
 		$at = (int) strpos($source, $id);
 		$before = substr($source, max(0, $at - 900), 900);
 
@@ -213,7 +215,7 @@ function test_bs6_form_adorn_workspace_toolbar_searches()
 	// The Decision Timeline's search and the channel board's are the screen
 	// bar's barSearch() (tests/workspace_task_filters_test.php,
 	// tests/workspace_channel_board_tab_test.php) since their one-line bars.
-	$source = (string) file_get_contents($root . 'workspace_board_channel.js');
+	$source = (string) pg_test_read_source($root . 'workspace_board_channel.js');
 
 	pg_assert_false(strpos($source, "'input-group input-group-sm rounded-pill pg-toolbar-search'") !== false, 'the board\'s search is no input-group');
 	pg_assert_contains("k.bar.search(t('cb_search')", $source, 'the board\'s search is the bar\'s search field');
@@ -230,7 +232,7 @@ function test_bs6_form_adorn_settings_cards_keep_no_single_add_on_group()
 	$left = array('languages.php' => 1);
 
 	foreach (array('api.php', 'appearance.php', 'commerce.php', 'contact.php', 'features.php', 'firewall.php', 'languages.php', 'prep.php', 'privacy.php', 'screen.php', 'security.php', 'seo.php') as $file) {
-		$source = (string) file_get_contents($root . $file);
+		$source = (string) pg_test_read_source($root . $file);
 
 		pg_assert_same(isset($left[$file]) ? $left[$file] : 0, preg_match_all('/class="input-group[ "]/', $source), $file . ': input-groups left');
 	}
@@ -238,7 +240,7 @@ function test_bs6_form_adorn_settings_cards_keep_no_single_add_on_group()
 
 function test_bs6_form_adorn_commerce_add_ons_name_their_own_field()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/settings/commerce.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/settings/commerce.php');
 
 	// The surcharge add-on was a <label> pointing at the affiliate rate; the
 	// installment label pointed at the secret key.
@@ -258,18 +260,18 @@ function test_bs6_form_adorn_order_screens_keep_only_compound_groups()
 	$left = array('view_order.php' => 1, 'view_orders.php' => 2, 'view_order_report.php' => 0, 'view_shipping_report.php' => 0);
 
 	foreach ($left as $file => $count) {
-		$source = (string) file_get_contents($root . $file);
+		$source = (string) pg_test_read_source($root . $file);
 
 		pg_assert_same($count, preg_match_all('/class="input-group[ "]/', $source), $file . ': input-groups left');
 	}
 
-	$order = (string) file_get_contents($root . 'view_order.php');
+	$order = (string) pg_test_read_source($root . 'view_order.php');
 	pg_assert_contains('<div class="input-group number-controls">', $order);
 }
 
 function test_bs6_form_adorn_settings_row_rules_name_the_wrapper()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// The settings row shape test and the control placement know the wrapper,
 	// or a converted field drops out of the two-column row.
@@ -285,7 +287,7 @@ function test_bs6_form_adorn_settings_row_rules_name_the_wrapper()
 function test_bs6_form_adorn_designer_home_search_width_on_the_wrapper()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$css = (string) file_get_contents($root . 'assets/css/designer_home.css');
+	$css = (string) pg_test_read_source($root . 'assets/css/designer_home.css');
 
 	// The search is a look A field (.pg-input.sdh-search): its width and its
 	// full-width narrow screen rule name the field, not an old wrapper.
@@ -297,8 +299,8 @@ function test_bs6_form_adorn_designer_home_search_width_on_the_wrapper()
 function test_bs6_form_adorn_offer_tier_fields_have_names()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$offer = (string) file_get_contents($root . 'edit_offer.php');
-	$js = (string) file_get_contents($root . 'assets/js/offer_editor.js');
+	$offer = (string) pg_test_read_source($root . 'edit_offer.php');
+	$js = (string) pg_test_read_source($root . 'assets/js/offer_editor.js');
 
 	foreach (array('tierMinLabel', 'tierPercentLabel') as $key) {
 		pg_assert_contains("'" . $key . "'", $offer, 'edit_offer.php: ' . $key);
@@ -314,8 +316,8 @@ function test_bs6_form_adorn_offer_tier_fields_have_names()
 function test_bs6_form_adorn_offer_condition_and_action_fields_have_names()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	$offer = (string) file_get_contents($root . 'edit_offer.php');
-	$js = (string) file_get_contents($root . 'assets/js/offer_editor.js');
+	$offer = (string) pg_test_read_source($root . 'edit_offer.php');
+	$js = (string) pg_test_read_source($root . 'assets/js/offer_editor.js');
 
 	foreach (array('quantity', 'usageTotalLabel', 'usageCustomerLabel', 'days', 'discount', 'addGroup', 'selectGroupPlaceholder', 'addMethod') as $key) {
 		pg_assert_contains("'" . $key . "'", $offer, 'edit_offer.php: ' . $key);
@@ -337,7 +339,7 @@ function test_bs6_form_adorn_offer_condition_and_action_fields_have_names()
 // a bare input, named by its label.
 function test_workspace_template_icon_field()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/workspace_template.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/workspace_template.php');
 	$at = strpos($source, 'id="ws_tpl_icon"');
 
 	pg_assert_true($at !== false, 'the icon input');

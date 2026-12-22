@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function api_settings_layout_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/api_settings.php');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/api_settings.php');
 }
 
 function test_api_settings_has_form_and_status_columns()
@@ -67,7 +69,7 @@ function test_api_settings_summary_counts_every_row_once()
 
 function api_settings_drawer_view_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/app_drawer_view.php');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/api/app_drawer_view.php');
 }
 
 function api_settings_drawer_tab_source($tab)
@@ -108,7 +110,7 @@ function test_api_settings_drawer_advanced_fields_are_form_fields()
 
 function api_settings_new_dialog_source()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
 	$dialog = substr($source, (int) strpos($source, '<dialog class="drawer drawer-end" id="api_new"'));
 
 	return substr($dialog, 0, (int) strpos($dialog, '</dialog>'));
@@ -126,7 +128,7 @@ function test_api_settings_new_dialog_fields_are_form_fields()
 function test_api_settings_new_dialog_kind_is_a_named_choice_group()
 {
 	$dialog = api_settings_new_dialog_source();
-	$view = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
+	$view = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
 
 	pg_assert_contains('<legend class="visually-hidden">\' . lang(\'What connects to this site?\') . \'</legend>', $dialog, 'the starting points are a fieldset named by its legend');
 	pg_assert_contains('<div class="form-field form-field-card">', $view, 'each starting point is a choice card');

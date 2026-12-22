@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $steps after the Themes panel's rule-block helpers; null without Node.
 // The steps also get resolve(css, html, name): the value a variable takes
 // on an <html> ({ theme: 'dark' | 'light' | null }) after Bootstrap's own
@@ -37,7 +39,7 @@ function designer_theme_light_selector_test_run($steps)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'function _findRuleBlock(');
 	$to = ($from !== false) ? strpos($source, '// Read the current value of a single theme var', $from) : false;
 	pg_assert_true(($from !== false) && ($to !== false), 'the designer has the theme rule-block helpers');
@@ -124,7 +126,7 @@ JS
 		return;
 	}
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-5.3.8/css/bootstrap.min.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-5.3.8/css/bootstrap.min.css');
 	pg_assert_true((bool) preg_match('/\}\[data-bs-theme=dark\]\{([^}]*)\}/', $css, $block), 'Bootstrap has its dark block');
 	preg_match_all('/(--[a-z0-9-]+):/', isset($block[1]) ? $block[1] : '', $names);
 	pg_assert_same($names[1], $answer[0], 'the variables Bootstrap gives a dark value');
@@ -311,7 +313,7 @@ JS
 // count.
 function test_designer_theme_light_selector_call_sites()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	$sentinels = strpos($source, 'function _ensureBootstrapSentinels(');
 	$sentinels_end = ($sentinels !== false) ? strpos($source, '_ensureBootstrapSentinels();', $sentinels) : false;
@@ -322,7 +324,7 @@ function test_designer_theme_light_selector_call_sites()
 
 	// The writer is in the theme part (style_designer_theme.js); it reaches
 	// the core's helpers through the host of the assets panel.
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	$write = strpos($part, 'function _writeThemeVar(');
 	$write_end = ($write !== false) ? strpos($part, 'function _findThemeVarMeta(', $write) : false;
 	pg_assert_true(($write !== false) && ($write_end !== false), 'the designer has the theme variable writer');

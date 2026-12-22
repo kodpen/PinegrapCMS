@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_select2_test_header_source()
 {
-	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 	$start = strpos($source, 'function output_control_panel_header_includes(');
 	pg_assert_true($start !== false, 'header function found');
 	$end = strpos($source, "\nfunction ", $start + 1);
@@ -34,7 +36,7 @@ function test_panel_header_loads_no_select2()
 
 function test_panel_sheet_has_no_select2_rule()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true($css !== false && $css !== '', 'backend.src.css read');
 	pg_assert_false(stripos($css, 'select2') !== false, 'no select2 rule in backend.src.css');
 }

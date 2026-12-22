@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_note_list_test_source($path)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
 // Runs $body against the script in Node and answers what it printed as JSON;
@@ -154,7 +156,7 @@ function test_workspace_note_list_screen_opens_on_a_note()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
 	$notes = workspace_note_list_test_source('includes/workspace/notes.php');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($main, 'placeholder()') !== false, 'no empty pane with its own New note');
 	pg_assert_false(strpos($main, 'ws-nb-placeholder') !== false, 'no placeholder class drawn');
@@ -175,7 +177,7 @@ function test_workspace_note_list_screen_opens_on_a_note()
 function test_workspace_note_list_row_is_a_list_row()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen pg-chosen' : '')", $main, 'the open note takes the Chosen item look');
 	pg_assert_contains("item.setAttribute('aria-current', 'true');", $main, 'the open note is named to a screen reader');
@@ -248,7 +250,7 @@ function test_workspace_note_list_is_a_card_beside_the_note()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
 	$groups = workspace_note_list_test_source('assets/js/workspace_note_groups.js');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("el('section', 'pg-card ws-nb-list-card')", $main, 'the list is the look\'s card');
 	pg_assert_contains("el('h2', 'ws-nb-list-title', t('notes_list_head'))", $main, 'the head names it');
@@ -414,7 +416,7 @@ function test_workspace_notes_bar_rounder_look()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
 	$lock = workspace_note_list_test_source('assets/js/workspace_note_lock.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $main);
 	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list');", $main);

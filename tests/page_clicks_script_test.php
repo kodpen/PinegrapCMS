@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 
 // Runs `$code` in Node after `$prelude`; its `out` comes back decoded. Null
@@ -103,7 +104,7 @@ function test_page_clicks_consent_rule_is_one_on_both_sides()
 	}
 
 	// The served twin, hand-patched in frontend.min.js, on the same examples.
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	$at = strpos($min, 'statistics_not_refused_by:function(e,t){');
 	$end = ($at === false) ? false : strpos($min, 'return!o}', $at);
 	pg_assert_true(($at !== false) && ($end !== false), 'the served rule is there');
@@ -113,9 +114,9 @@ function test_page_clicks_consent_rule_is_one_on_both_sides()
 		pg_assert_same($case[2], $served[$index], 'served: ' . $case[3]);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	pg_assert_true(strpos($source, 'statistics_allowed') === false, 'no "allowed" check left: the anonymous counts ask "not refused"');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js'), 'statistics_allowed') === false, 'nor in the served script');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js'), 'statistics_allowed') === false, 'nor in the served script');
 }
 
 // The literal fold examples of the server's own test (tests/page_clicks_test.php):
@@ -159,7 +160,7 @@ function test_page_clicks_script_folds_as_the_server()
 		pg_assert_same($fixture[3], $server, 'the server: ' . $fixture[1]);
 	}
 
-	$out = page_clicks_script_test_node('var window = {};' . "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_clicks.src.js'),
+	$out = page_clicks_script_test_node('var window = {};' . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_clicks.src.js'),
 		'out = ' . json_encode($fixtures) . '.map(function (f) { return (f[0] === "url") ? window.pgClicks.foldUrl(f[1], f[2]) : window.pgClicks.foldLabel(f[1]); });');
 
 	if ($out === null) {
@@ -194,7 +195,7 @@ var window = { document: doc, location: { host: "www.example.com" }, innerWidth:
 	setTimeout: function (f) { f(); }, addEventListener: on("w"),
 	software: { statistics_not_refused: function () { return ' . json_encode($consent) . '; } } };
 ' . ($vitals ? 'window.pgVitalsSends = true;' : '') . '
-' . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_clicks.src.js') . '
+' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_clicks.src.js') . '
 function click(t) { listeners.dclick[0]({ target: t }); }
 function scrollTo(y) { window.pageYOffset = y; listeners.wscroll[0](); }
 function hide() { doc.visibilityState = "hidden"; listeners.dvisibilitychange[0](); listeners.wpagehide[0](); }';
@@ -251,7 +252,7 @@ function test_page_clicks_script_respects_a_refusal_and_counts_no_answer()
 	pg_assert_same(0, $with_vitals['beacons'], 'with the speed beacon on the page the script sends no request of its own');
 	pg_assert_true(is_array($with_vitals['taken']) && ($with_vitals['taken']['cp'] === '7'), 'the speed beacon takes its fields');
 
-	$vitals = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_vitals.src.js');
+	$vitals = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_vitals.src.js');
 	pg_assert_contains('window.pgVitalsSends = true;', $vitals, 'the speed beacon says it carries them');
 	pg_assert_contains('window.pgClicks.take()', $vitals, 'and takes them into its one request');
 }
@@ -272,7 +273,7 @@ function test_page_clicks_script_who_gets_it()
 	pg_assert_same('', pg_page_clicks_beacon_tag('', '/p', 7, 'sig'), 'no script address, no tag');
 	pg_assert_contains('defer data-u="/pinegrap/page_view.php" data-p="7" data-s="s&lt;g"', pg_page_clicks_beacon_tag('/pinegrap/assets/js/pg_clicks.min.js', '/pinegrap/page_view.php', 7, 's<g'));
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
 	pg_assert_true(strpos($page, 'pg_clicks_beacon_inject(') > strpos($page, 'pg_vitals_beacon_inject('), 'beside the speed beacon');
 	pg_assert_true(strpos($page, 'pg_clicks_beacon_inject(') < strpos($page, 'pg_experiment_click_script_for_served('), 'before the page cache');
 	pg_assert_contains("'public' => (\$access_control_type == 'public'),", $page, 'a folder open to everyone');
@@ -284,8 +285,8 @@ function test_page_clicks_script_who_gets_it()
 
 function test_page_clicks_features_card_uses_the_one_reader_and_saver()
 {
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
 
 	pg_assert_contains('id="pgset-page-clicks"', $card, 'the card');
 	pg_assert_contains("\$features_modules['page_clicks'] = array('on' => pg_page_clicks_switch_on(), 'settings' => 'pg-fold-page-clicks');", $card, 'drawn from the one reader, a row of the Modules board');

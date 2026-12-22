@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function app_key_mail_send_hunt_function($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -50,7 +52,7 @@ function test_app_key_mail_send_row_follows_the_mail_gate()
 // e-mail without approval", the opposite of what turning the switch on does.
 function test_app_key_mail_send_turkish_label_reads_as_a_permission()
 {
-	$tr = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/s.json'), true);
+	$tr = json_decode((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local/tr/s.json'), true);
 	$label = is_array($tr) ? (string) ($tr['Send e-mail without approval'] ?? '') : '';
 
 	pg_assert_true($label !== '', 'translated');

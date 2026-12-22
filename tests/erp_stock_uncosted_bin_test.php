@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_erp_stock_uncosted_count_leaves_the_recycle_bin_out()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock.php');
 	$start = strpos($source, 'function erp_stock_uncosted_count(');
 	pg_assert_true($start !== false, 'erp_stock_uncosted_count is there');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);

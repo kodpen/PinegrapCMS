@@ -115,7 +115,7 @@ function test_workspace_command_create_account_event_rights()
 
 	// Neither is special-cased: ws_change_allowed() asks the right, the
 	// ERP's read-only right and the module.
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$may = workspace_command_create_account_event_test_body($commands, 'ws_command_create_may');
 	pg_assert_false(strpos($may, 'erp_account') !== false || strpos($may, 'calendar_event') !== false, 'the catalogue\'s rule decides');
 	pg_assert_contains("if (is_array(\$viewer) && (\$parsed['kind'] !== '') && !in_array(\$parsed['kind'], ws_command_create_types_for(\$viewer), true)) {", workspace_command_create_account_event_test_body($commands, 'ws_command_create'), 'a kind outside the person\'s refused before it is read');
@@ -155,7 +155,7 @@ function test_workspace_command_create_account_erp_module_off()
 // screen's starting values, unpublished.
 function test_workspace_command_create_account_event_write()
 {
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	pg_assert_contains("return ws_command_create_card(\$viewer, \$channel, 'erp_account', \$fields, \$options);", workspace_command_create_account_event_test_body($commands, 'ws_command_account'), 'an account through the card');
 	pg_assert_contains("return ws_command_create_card(\$viewer, \$channel, 'calendar_event', \$fields, \$options);", workspace_command_create_account_event_test_body($commands, 'ws_command_event'), 'an event through the card');
 
@@ -166,7 +166,7 @@ function test_workspace_command_create_account_event_write()
 
 	pg_assert_true(in_array('erp_account', ws_quick_create_types(), true) && in_array('calendar_event', ws_quick_create_types(), true), 'the drawer\'s create takes both');
 
-	$changes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$changes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$account = workspace_command_create_account_event_test_body($changes, 'ws_change_write_erp_account');
 	pg_assert_contains('$saved = erp_account_save($data);', $account, 'the ERP\'s own save');
 	pg_assert_contains('erp_tax_number_check(', $account, 'its tax number check');
@@ -189,7 +189,7 @@ function test_workspace_command_create_account_event_incomplete()
 	pg_assert_same(array(), ws_command_create_needs('calendar_event', array('name' => 'A', 'start_time' => '2026-11-18 14:00', 'calendar_ids' => array(2))), 'all there');
 	pg_assert_same(array('title'), ws_quick_create_missing(pg_test_ws_change_types()['erp_account']['required'], array('email' => 'a@b.co')), 'an account without a name');
 
-	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$commands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 	$card = workspace_command_create_account_event_test_body($commands, 'ws_command_create_card');
 	pg_assert_contains('ws_command_create_needs($type, $given)', $card, 'the card asks both lists');
 	pg_assert_contains("'preview' => array('kind' => \$type, 'rows' => array(), 'on_sale' => '', 'missing' => \$names),", $card, 'what is missing goes to the composer');
@@ -201,10 +201,10 @@ function test_workspace_command_create_account_event_incomplete()
 	pg_assert_same(array('title', 'kind', 'is_person', 'tax_number', 'email', 'phone'), ws_quick_create_short_list('erp_account'), 'the drawer\'s new account');
 	pg_assert_true(in_array('calendar_ids', ws_quick_create_short_list('calendar_event'), true), 'the drawer\'s new event shows its calendars');
 
-	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
+	$quick = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 	pg_assert_contains("if ((\$meta['kind'] === 'ids') && ((\$meta['tag'] ?? '') === 'calendar')) {", workspace_command_create_account_event_test_body($quick, 'ws_quick_create_choices'), 'calendars offered as choices');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("} else if ((meta.kind === 'ids') && meta.choices) {", $js, 'the drawer draws the choices');
 	pg_assert_contains("var select = el('select', 'pg-input');", $js, 'as a field of the look');
 	pg_assert_contains("calendar_event: 'qc_command_title_event'", $js, 'the event card\'s title');

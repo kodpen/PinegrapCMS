@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -36,7 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
 // The body of one function of a file, up to the next top-level function.
 function assistant_right_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -68,7 +70,7 @@ function test_assistant_right_answer()
 	pg_assert_true(ws_user_may_use_assistants(array('id' => 2, 'role' => 3, 'use_assistants' => '1')), 'a user switched on');
 
 	// The sign-in query never names the column.
-	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php'), 'use_assistants'), 'not in the sign-in path');
+	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php'), 'use_assistants'), 'not in the sign-in path');
 }
 
 function test_assistant_right_places_ask_it()
@@ -102,7 +104,7 @@ function test_assistant_right_channel_line()
 	pg_assert_same('', ws_message_writer_notice(array(), array('ai' => false)), 'nothing to say');
 	pg_assert_same('Off line.', ws_message_writer_notice(array(), array('off' => 'Off line.')), 'the off line');
 	pg_assert_contains(' Off line.', ws_message_writer_notice(array('Shop bot'), array('off' => 'Off line.')), 'after the applications\' line');
-	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "ws_message_writer_notice(\$result['apps_unread'] ?? array(), \$asked)"), 'send and edit');
+	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "ws_message_writer_notice(\$result['apps_unread'] ?? array(), \$asked)"), 'send and edit');
 
 	// No request is queued: both are skipped before anything is asked.
 	$body = assistant_right_test_body('includes/workspace/messages.php', 'ws_message_ask_assistants');
@@ -123,7 +125,7 @@ function test_assistant_right_studio_tab()
 	pg_assert_false($state['more'], 'nor "Show earlier"');
 	pg_assert_same(array(array('agent' => 'ai')), $state['agents'], 'the tab stays');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
 	pg_assert_contains('el.form.hidden = off;', $script, 'no writing box');
 }
 
@@ -175,7 +177,7 @@ function test_assistant_right_user_screens()
 	pg_assert_same(false, strpos(pg_user_form_rights_cards('<rows>'), 'pg_permissions_assistants'), 'no card without the row');
 
 	foreach (array('add_user.php', 'edit_user.php', 'import_users.php') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_contains("pg_user_form_rights_cards(\$permission_ui['rows'], \$permission_ui['assistants'])", $source, $screen . ' draws the row');
 		pg_assert_contains("'assistants' =>", $source, $screen . ' passes its state');
 	}
@@ -199,7 +201,7 @@ function test_assistant_right_import()
 	pg_assert_true(pg_user_import_assistants_heading('mayuseassistants'));
 	pg_assert_false(pg_user_import_assistants_heading('email'));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_users.php');
 	pg_assert_contains('unset($column_names[$use_assistants_key]);', $source, 'no contact field');
 	pg_assert_contains('pg_user_import_use_assistants($import_cell($user_to_be_imported, $use_assistants_key), $form_assistants !== 0)', $source, 'each row its cell');
 

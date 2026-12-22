@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
@@ -323,7 +324,7 @@ function test_workspace_task_fields_routes_and_write_path()
 		pg_assert_true(!isset($route['mcp']) || $route['mcp'] !== false, $id . ' is an MCP tool');
 	}
 
-	$tasks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+	$tasks = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 
 	pg_assert_true(strpos($tasks, '$fields = ws_task_fields_check($target, $data[\'fields\']);') !== false, 'values are checked on the task\'s own update check');
 	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\']);') !== false, 'and written by ws_task_update()');
@@ -345,7 +346,7 @@ function test_workspace_task_fields_choices_keep_held_keys()
 	pg_assert_true(!in_array('s3', $keys, true), 'a key tasks still hold is not given to the new choice');
 	pg_assert_same(array('s3', 'x'), ws_task_field_held_keys(array('{"6":"s3"}', '{"6":"s3","2":4}', '{"6":"x"}', '{"6":true}', '{"7":"s9"}', 'nope'), 6), 'the held keys, each once');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 	pg_assert_true(strpos($source, 'ws_task_field_request_data($request, $field, ws_task_field_held_values($field))') !== false, 'the window passes the keys the channel\'s tasks hold');
 }
 
@@ -353,7 +354,7 @@ function test_workspace_task_fields_choices_keep_held_keys()
 // again, and the browser's blur of the removed name field must not save it.
 function test_workspace_task_fields_rename_escape_gives_up()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
 	$rename = substr($source, strpos($source, 'function rename(field, row)'), 1600);
 
 	pg_assert_true(strpos($rename, 'state.renameStop = function () {') !== false, 'Rename leaves a way to give it up');
@@ -366,8 +367,8 @@ function test_workspace_task_fields_rename_escape_gives_up()
 // wrapping into a narrow box on the card.
 function test_workspace_task_fields_long_value_stays_on_its_line()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	$rule = function ($selector) use ($css) {
 		return preg_match('/(?:^|\n)' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $m) ? $m[1] : '';
 	};
@@ -390,7 +391,7 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 // Enter is heard on the picker.
 function test_workspace_task_fields_date_picker_saves()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
 	$pick = substr($source, strpos($source, 'function pickDateTime('));
 	// pickDateTime() alone: up to the function after it.
 	$pick = substr($pick, 0, strpos($pick, "\n    function ", 10) ?: strlen($pick));
@@ -424,7 +425,7 @@ function test_workspace_task_fields_new_task_values()
 	pg_assert_same('fields_invalid:0', $new('x'), 'not an object');
 	pg_assert_true(in_array('ws_task_field_new', ws_task_field_panel_actions(), true), 'the window\'s action is answered');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_true(strpos($actions, "ws_task_field_new_check((int) \$fields['channel_id'], (string) \$request['field_values'])") !== false, 'ws_task_save checks the values before the task is made');
 	pg_assert_true(strpos($actions, "ws_task_update(\$viewer, \$made, array('fields' => \$field_values));") !== false, 'and writes them on the task\'s own write path');
@@ -435,7 +436,7 @@ function test_workspace_task_fields_new_task_values()
 // until the list was scrolled. The opened menu is brought into view.
 function test_workspace_task_fields_row_menu_in_view()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
 	$menu = substr($source, strpos($source, 'function menuOpen('));
 	$menu = substr($menu, 0, strpos($menu, "\n        function ", 10) ?: strlen($menu));
 
@@ -449,8 +450,8 @@ function test_workspace_task_fields_row_menu_in_view()
 // task page and in New task.
 function test_workspace_task_fields_picker_stays_after_save()
 {
-	$fields = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
-	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$fields = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$read = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
 	$save = substr($fields, strpos($fields, 'function save(ctx, parts, row, value, focus)'));
 	$save = substr($save, 0, strpos($save, "\n    function ", 10) ?: strlen($save));
 	$draw = substr($read, strpos($read, 'function newFieldsDraw(ctx, state)'));
@@ -472,8 +473,8 @@ function test_workspace_task_fields_picker_stays_after_save()
 // nothing.
 function test_workspace_task_fields_typing_survives_a_save()
 {
-	$fields = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
-	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$fields = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$read = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
 	$text = substr($fields, strpos($fields, 'function textControl('));
 	$text = substr($text, 0, strpos($text, "\n    function ", 10) ?: strlen($text));
 

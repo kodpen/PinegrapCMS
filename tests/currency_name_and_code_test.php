@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_currency_name_and_code_names_a_listed_currency()
 {
 	pg_assert_same(pg_currency_label('Euro') . ' (EUR)', pg_currency_name_and_code('Euro', 'EUR'), 'the name in the panel language');
@@ -41,7 +43,7 @@ function test_currency_name_and_code_is_empty_without_a_code()
 // The lookup never reads a missing row as an array.
 function test_currency_name_from_code_reads_one_value()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$start = strpos($source, 'function get_currency_name_from_code(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
@@ -54,7 +56,7 @@ function test_currency_name_from_code_reads_one_value()
 function test_currency_rows_use_name_and_code()
 {
 	foreach (array('view_order.php', 'print_order.php', 'view_visitor.php', 'view_order_report.php', 'view_visitor_report.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('pg_currency_name_and_code(get_currency_name_from_code(', $source, $file);
 		pg_assert_true(strpos($source, "get_currency_name_from_code(\$currency_code) . ' ('") === false, $file . ' builds no row of its own');

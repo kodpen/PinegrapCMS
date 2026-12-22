@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!function_exists('pg_cf_steps_script')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
 }
@@ -35,7 +37,7 @@ function _test_cf_field_errors_script()
 		$script = pg_cf_validation_script();
 		if ($script === '') {
 			// Another test drew a form first; the source holds the same text.
-			$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+			$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 			$start = strpos($source, 'function pg_cf_validation_script()');
 			$end = strpos($source, "\n}\n", (int) $start);
 			$script = (string) substr($source, (int) $start, $end - (int) $start);
@@ -94,7 +96,7 @@ function test_cf_field_errors_before_focus()
 // only where the validation script is missing.
 function test_cf_field_errors_step_next()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
 
 	pg_assert_contains('if(form.pgFieldErrors){form.pgFieldErrors(steps[k]);}else{bad.reportValidity();}', $source);
 }

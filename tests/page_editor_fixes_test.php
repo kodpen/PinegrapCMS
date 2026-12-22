@@ -19,12 +19,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function page_editor_fixes_test_source()
 {
 	static $source = null;
 
 	if ($source === null) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 
 	return $source;
@@ -91,7 +93,7 @@ function test_page_editor_fixes_unchanged_logs_nothing()
 function test_page_editor_fixes_theme_group_no_copy_paste()
 {
 	// The Themes tab's rows are drawn by its part (style_designer_theme.js).
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	pg_assert_true(strpos($src, 'sd-theme-grp-act" data-act="reset-all"') !== false, 'reset button stays');
 	pg_assert_true(strpos($src, 'sd-theme-grp-act" data-act="copy"') === false, 'no copy button');
 	pg_assert_true(strpos($src, 'sd-theme-grp-act" data-act="paste"') === false, 'no paste button');

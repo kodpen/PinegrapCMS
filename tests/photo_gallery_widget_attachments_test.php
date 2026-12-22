@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The photo condition leaves out design files and attachments.
 function test_photo_gallery_photo_sql_leaves_attachments_out()
 {
@@ -32,7 +34,7 @@ function test_photo_gallery_photo_sql_leaves_attachments_out()
 // album count, the album's first photo and the photos of the folder shown.
 function test_photo_gallery_widget_reads_photos_through_the_condition()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_photo_gallery.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_photo_gallery.php');
 	$from = strpos($source, "\nfunction _pg_gal_read(");
 	$to = strpos($source, "\n}\n", (int) $from);
 	pg_assert_true($from !== false && $to !== false, '_pg_gal_read found');

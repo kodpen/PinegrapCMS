@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
 
 // Every node of a tree, depth first, the root left out.
@@ -185,11 +186,11 @@ function test_designer_region_php_beside_placeholders()
 // the editor offers it to the same roles.
 function test_designer_region_convert_rights()
 {
-	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	pg_assert_true(preg_match('/\$_sc_read_only = array\(([^;]*)\);/s', $panel, $m) === 1, 'the read list');
 	pg_assert_true(strpos($m[1], 'from_designer_region') === false, 'not a read');
 	pg_assert_true(strpos($panel, "case 'from_designer_region':") !== false);
 
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_true(strpos($screen, "'designerRegionConvert' => ((int)\$user['role'] <= 1)") !== false, 'the screen flag');
 }

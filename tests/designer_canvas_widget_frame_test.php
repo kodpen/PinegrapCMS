@@ -23,11 +23,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_widget_frame_js()
 {
 	static $js = null;
 	if ($js === null) {
-		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+		$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	}
 	return $js;
 }
@@ -73,7 +75,7 @@ function _test_widget_frame_iframe_css()
 function _test_widget_frame_php_source($name)
 {
 	$f = new ReflectionFunction($name);
-	$lines = file($f->getFileName());
+	$lines = pg_test_read_source_lines($f->getFileName());
 	return implode('', array_slice($lines, $f->getStartLine() - 1, $f->getEndLine() - $f->getStartLine() + 1));
 }
 

@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_bs6_switch_thumb_reads_on_accent_when_checked()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".switch:not(:where(.pg-set-card *, #report_settings *)):has(input:checked) {\n  --bs-switch-indicator-bg: var(--pg-on-accent);\n}", $css, 'checked thumb, never a look switch');
 	pg_assert_contains(".switch:not(:where(.pg-set-card *, #report_settings *)):focus-within:not(:has(input:checked)) {\n  --bs-switch-indicator-bg: var(--pg-primary);\n}", $css, 'focus knob only while unchecked, never a look switch');

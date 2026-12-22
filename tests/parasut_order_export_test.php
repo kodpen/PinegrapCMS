@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function parasut_order_export_function_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($source, 'function pgParasutOrderExport(');
 	pg_assert_true($start !== false, 'pgParasutOrderExport() exists');
 	$end = strpos($source, "\n    }\n", $start);
@@ -30,7 +32,7 @@ function parasut_order_export_function_source()
 // nor reloads on a timer.
 function test_parasut_order_export_confirm_branch()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($source, "if (value == 'Export Orders For Parasut') {");
 	pg_assert_true($start !== false, 'Confirm branch');
 	$branch = substr($source, $start, strpos($source, "\n                }\n", $start) - $start);
@@ -63,7 +65,7 @@ function test_parasut_order_export_waits_for_the_zip()
 // The Confirm button carries both texts translated.
 function test_parasut_order_export_button_texts()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php');
 	pg_assert_true(strpos($source, "data-wait-text=\"' . h(lang('Preparing the export file. Please wait.')) . '\"") !== false, 'wait text');
 	pg_assert_true(strpos($source, "data-error-text=\"' . h(lang('The export file could not be created. Please try again.')) . '\"") !== false, 'error text');
 }

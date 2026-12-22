@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
@@ -101,7 +102,7 @@ function test_ws_channel_tool_list_in_claude_text()
 	pg_assert_same('a canvas, a live page, an agent question and a voice message', ws_channel_tools_claude_names());
 
 	// The lines live in the list, not written again in Claude's text.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 	pg_assert_true(strpos($source, 'POST /workspace/messages/voice') === false, 'the voice rule comes from the list');
 	pg_assert_true(strpos($source, '/canvases') === false, 'the canvas rule comes from the list');
 	pg_assert_true(strpos($source, '/workspace/channels/{channel.id}/pages') === false, 'the live page rule comes from the list');
@@ -136,7 +137,7 @@ function test_ws_channel_tool_list_in_agents_text()
 	pg_assert_contains('the request\'s channel only', $make, 'in the request\'s channel only');
 	pg_assert_contains('message.id', $make, 'under the message that asked');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
 	pg_assert_contains('ws_channel_tools_agents_lines()', $source, 'the agents\' text reads the list');
 	pg_assert_true(strpos($source, '/canvases') === false, 'the canvas rule comes from the list');
 	pg_assert_true(strpos($source, '/polls') === false, 'the agent question rule comes from the list');
@@ -168,7 +169,7 @@ function test_ws_claude_write_hold_rule()
 function test_ws_claude_write_hold_is_wired()
 {
 	$body = function ($path, $name) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 		$from = strpos($source, 'function ' . $name . '(');
 
 		pg_assert_true($from !== false, $name . ' is there');
@@ -212,7 +213,7 @@ function test_ws_channel_tool_list_card_line()
 	$keys = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $shard) {
-		$keys += (array) json_decode((string) file_get_contents($shard), true);
+		$keys += (array) json_decode((string) pg_test_read_source($shard), true);
 	}
 
 	$line = ws_channel_tools_card_line();
@@ -262,7 +263,7 @@ function test_ws_channel_tools_agent_of_reach_rows()
 	pg_assert_same(null, ws_channel_tools_agent_of($rows, 0), 'no application');
 	pg_assert_same(null, ws_channel_tools_agent_of(array(), 31), 'no row reaches the channel');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
 	$from = strpos($source, 'function ws_api_canvas_agent(');
 	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 	pg_assert_contains('ws_channel_tools_agent_of(ws_agent_reach_rows($channel)', $body, 'the canvas and live page routes read the reaching rows');

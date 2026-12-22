@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The core is a bundle of its own, and the flows screen prints it before
 // the flow canvas: workspace_flow.js reads window.PGGraphCanvas as it runs.
 function test_graph_canvas_bundled_and_printed_first()
@@ -26,7 +28,7 @@ function test_graph_canvas_bundled_and_printed_first()
 
 	pg_assert_same(array('assets/js/pg_graph_canvas.js'), isset($bundles['assets/js/pg_graph_canvas.min.js']) ? $bundles['assets/js/pg_graph_canvas.min.js'] : null, 'the core has its bundle');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 	$start = strpos($screen, 'function ws_screen_assets(');
 	$body = ($start !== false) ? substr($screen, $start, strpos($screen, "\n}\n", $start) - $start) : '';
 	$core = strpos($body, "pg_js_bundle_tags('assets/js/pg_graph_canvas.min.js')");
@@ -62,9 +64,9 @@ function test_graph_canvas_flow_canvas_keeps_no_copy()
 // draws.
 function test_graph_canvas_css_on_pgc_tokens()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
-	$css = str_replace("\r\n", "\n", (string) pg_css_bundle_text('assets/css/backend.min.css'));
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
+	$css = str_replace("\r\n", "\n", (string) pg_test_css_bundle_text('assets/css/backend.min.css'));
+	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_true((bool) preg_match('/var CLASSES = \{(.*?)\};/s', $core, $block), 'the core names its classes');
 	preg_match_all("/(\w+): '([\w-]+)'/", $block[1], $names, PREG_SET_ORDER);
@@ -113,7 +115,7 @@ var ui = { viewport: new Box(), layer: new Box(), zoomLabel: new Box() };
 ui.viewport.getBoundingClientRect = function () { return { left: 100, top: 50, width: 800, height: 600 }; };
 var state = { view: { x: 40, y: 40, k: 1 }, nodes: [] };
 JS;
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
 	$host = <<<'JS'
 var G = window.PGGraphCanvas;
 var view = G.viewport({
@@ -220,7 +222,7 @@ JS
 	pg_assert_same(array(-1, -60, 0.25), $result['fitNoStart'], 'without a start corner the middle of the bounds');
 	pg_assert_same(array(48, 223.71, 0.318), $result['fitCovered'], 'a card over the right of the viewport: the boxes fit beside it');
 	pg_assert_same(array(48, 160.13, 0.583), $result['fitCoveredMost'], 'a card leaving too little room is not reckoned with');
-	pg_assert_contains('covered: adapter.covered', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js'), 'an editor hands the core what its cards cover');
+	pg_assert_contains('covered: adapter.covered', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js'), 'an editor hands the core what its cards cover');
 	pg_assert_same(array('x' => 0, 'y' => 0, 'k' => 1), $result['revealInSight'], 'a box in sight is left where it is');
 	pg_assert_same(array('x' => -1704, 'y' => 160, 'k' => 1), $result['revealOut'], 'a box out of sight comes to the middle');
 	pg_assert_same(array('x' => -150, 'y' => -100, 'k' => 2), $result['pinch'], 'a pinch zooms about its middle');
@@ -470,7 +472,7 @@ JS
 function test_graph_canvas_texts_are_handed_over_and_translated()
 {
 	$strings = pg_graph_canvas_js_strings();
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
 	$keys = pg_test_language_map();
 
 	preg_match_all("/'(pgc_[a-z_]+)'/", $core, $matches);
@@ -485,7 +487,7 @@ function test_graph_canvas_texts_are_handed_over_and_translated()
 		pg_assert_contains("'" . $key . "'", $core, 'read by the core: ' . $key);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/graph_canvas.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/graph_canvas.php');
 
 	preg_match_all("/lang\\(\\s*(?:array\\(\\s*'string'\\s*=>\\s*)?'((?:[^'\\\\]|\\\\.)*)'/", $source, $texts);
 
@@ -496,7 +498,7 @@ function test_graph_canvas_texts_are_handed_over_and_translated()
 		pg_assert_true(is_array($keys) && array_key_exists($text, $keys), 'a Turkish key: ' . $text);
 	}
 
-	pg_assert_contains('pg_graph_canvas_js_strings()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the Workspace screen hands them over');
+	pg_assert_contains('pg_graph_canvas_js_strings()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the Workspace screen hands them over');
 }
 
 // The canvas's boxes and arrows (create()): a box carries its focus, its

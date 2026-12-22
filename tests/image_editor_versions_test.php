@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Rows of versions 1..$count of one file, oldest first.
 function image_editor_versions_rows($count)
 {
@@ -213,8 +215,8 @@ function test_image_editor_versions_canvas_conflict_answer()
 // conflict with the three buttons, the filled one first.
 function test_image_editor_versions_canvas_conflict_editor()
 {
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_versions.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_versions.js');
 
 	pg_assert_true(strpos($core, 'self.fileVersion = Number(r.version) || 0;') !== false, 'the open answer\'s version is kept');
 	pg_assert_true(strpos($core, "(r.status === 'conflict') && !to && r.newest && this.saveConflict") !== false, 'a conflict is asked, not shown as an error');

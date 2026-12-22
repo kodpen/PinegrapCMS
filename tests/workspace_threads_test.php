@@ -15,13 +15,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php');
 
 // The source of a function.
 function ws_threads_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 }
@@ -104,7 +105,7 @@ function test_ws_threads_last_one_out_concludes_by_every_door()
 	$write = ws_threads_test_source('ws_thread_conclude');
 
 	pg_assert_true(strpos($write, 'purge_at') !== false && strpos($write, 'closed_at = 0') !== false, 'it sets the purge, once');
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	$start = strpos($api, 'function ws_api_channel_members_remove(');
 	$end = ($start === false) ? false : strpos($api, "\n}\n", $start);
 

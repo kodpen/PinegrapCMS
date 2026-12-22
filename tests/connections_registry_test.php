@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -31,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 // pg_settings_categories() asks the database.
 function connections_registry_test_cards()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 	$cards = array();
 
 	preg_match_all("/\n        '([a-z_]+)' => array\(\n            'label'.*?'sections' => array\((.*?)\n            \),/s", $source, $match);
@@ -54,7 +56,7 @@ function connections_registry_test_cards()
 // rows sit behind a constant or the store's switch.
 function connections_registry_test_tools()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 	$start = strpos($source, 'function pg_settings_tool_groups(');
 	$end = strpos($source, 'function pg_settings_tool_keys(');
 

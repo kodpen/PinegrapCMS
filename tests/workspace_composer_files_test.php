@@ -22,11 +22,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 
 function workspace_composer_files_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // A function of the script's top level, up to the next one.
@@ -437,7 +438,7 @@ function test_workspace_composer_files_wiring()
 	pg_assert_contains("pasteFiles: function (files) { attach(files); }", $source, 'a note still attaches a pasted file');
 	pg_assert_contains("waiting: null,\n            waitBox: null", workspace_composer_files_test_function($source, 'makeThreadView'), 'a discussion keeps its own waiting files');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_contains("array_merge(array('accept' => ''), ws_upload_browser_rules())", $actions, 'the screen reads the server\'s lists');
 }

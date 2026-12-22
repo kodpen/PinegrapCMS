@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
 
 function test_search_index_web_request_needs_post_and_token()
@@ -35,7 +36,7 @@ function test_search_index_web_request_needs_post_and_token()
 
 function test_search_index_closes_session_before_rendering()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/update_search_index.php');
 	$read = strpos($src, "\$userid = \$_SESSION['sessionuserid']");
 	$close = strpos($src, 'session_write_close();');
 	$check = strpos($src, 'pg_user_row_runs_manager_tools(pg_session_manager_row(');
@@ -49,7 +50,7 @@ function test_search_index_closes_session_before_rendering()
 
 function test_search_audits_screen_posts_index_step()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/search_audits.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/search_audits.php');
 	pg_assert_false(strpos($src, 'fetch("update_search_index.php?continue=1", { credentials: "same-origin" })'), 'no bare GET');
 	pg_assert_contains('fetch("update_search_index.php", { method: "POST", body: indexBody, credentials: "same-origin" })', $src);
 	pg_assert_contains('indexBody.append("token", token);', $src);
@@ -57,7 +58,7 @@ function test_search_audits_screen_posts_index_step()
 
 function test_search_index_background_run_like_other_jobs()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_search_index.php');
 
 	// The Host header says nothing about who started the run: only the
 	// command line and the general job's dispatcher are background runs.
