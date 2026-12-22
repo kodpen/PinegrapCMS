@@ -805,6 +805,18 @@ function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_ty
 
 		}
 
+		// The rights behind manage_workspace are stored as 0 without it
+		// (pg_user_permission_ws_sql()), so one given alone is refused.
+		foreach ($params['permissions'] as $key => $value) {
+
+			if (($value === true) && (strpos((string)$key, 'manage_workspace_') === 0) && empty($fields['manage_workspace'])) {
+
+				return array('error' => lang(array('string' => 'The right {var:1} needs manage_workspace.', 'vars' => (string)$key)), 'field' => 'permissions');
+
+			}
+
+		}
+
 	}
 
 	return array('fields' => $fields);

@@ -466,3 +466,28 @@ function test_api_users_start_page_is_not_in_the_recycle_bin()
 	pg_assert_same('', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '2'), array(8, 9)));
 	pg_assert_same('', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '2'), array()), 'a site with no bin');
 }
+
+// The workspace rights behind manage_workspace are stored as 0 without it
+// (pg_user_permission_ws_sql()): giving one to an account that does not hold
+// it is refused, not answered 200 with the right still false.
+function test_api_users_workspace_right_needs_the_workspace()
+{
+	$offered = array('manage_workspace', 'manage_workspace_assign', 'manage_workspace_board');
+	$without = array('role' => 3, 'manage_workspace' => '0', 'manage_workspace_board' => '0');
+	$with = array('role' => 3, 'manage_workspace' => '1', 'manage_workspace_board' => '1');
+
+	$refused = api_user_fields_apply($without, array('permissions' => array('manage_workspace_board' => true)), 0, $offered, array());
+	pg_assert_same('permissions', $refused['field'] ?? '', 'the board without the Workspace');
+
+	$both = api_user_fields_apply($without, array('permissions' => array('manage_workspace_board' => true, 'manage_workspace' => true)), 0, $offered, array());
+	pg_assert_same('1', $both['fields']['manage_workspace_board'] ?? '', 'both in one request, in any order');
+
+	$held = api_user_fields_apply($with, array('permissions' => array('manage_workspace_assign' => true)), 0, $offered, array());
+	pg_assert_same('1', $held['fields']['manage_workspace_assign'] ?? '', 'the account holds the Workspace already');
+
+	$closed = api_user_fields_apply($with, array('permissions' => array('manage_workspace' => false)), 0, $offered, array());
+	pg_assert_same('0', $closed['fields']['manage_workspace'] ?? '', 'taking the Workspace away needs no other field');
+
+	$echoed = api_user_fields_apply($without, array('permissions' => array('manage_workspace' => false, 'manage_workspace_board' => false)), 0, $offered, array());
+	pg_assert_true(isset($echoed['fields']), 'the rights as GET answers them are taken back');
+}
