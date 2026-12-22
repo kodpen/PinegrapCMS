@@ -541,7 +541,7 @@
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: Bug hunts of a personal plan's roadmap steps, customer and team templates (2026-12-08; 2026-12-22, #17578): steps lost on an early Save, in two tabs or with a repeat; what read clean
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
-- pinegrap-ai-campaign-writes.md: PP4e writes: kinds campaign, contact_group and event_location (ai_campaign_kinds.php); rights, ids, the leave, the shared contact group delete, when it is checked
+- pinegrap-ai-campaign-writes.md: Change kinds campaign (a new one too), contact_group and event_location (ai_campaign_kinds.php): rights, ids, the leave, the recipients counted, who sees the groups
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
@@ -989,8 +989,9 @@
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry
 - workspace-flows-box-try.md: Trying one box of a flow's draft without running it (F4e, PR #2024, ws_flow_box_try()): answers per kind, run values, rights, panel action, read-only API route, canvas button
 - workspace-flows-buttons-look.md: The Flows screens' buttons in look A (WL3, #11360): which rank each part takes in workspace_flow.js and workspace_flow_flag.js, the filter chips as pg-seg, the compact run flag, what was left
+- workspace-flows-canvas-harness-step.md: What the flow canvas's browser harness page must bring along so a change of the screen does not leave it behind (#17863): scripts, look classes, texts; the PHP test that tells in CI
 - workspace-flows-canvas-harness.md: Browser harness of the Flows canvas (tests/js/flows_canvas.js, #3162, by hand, not in CI): what is real, how to run it, the scenarios, the result, touch emulation
-- workspace-flows-canvas-leave-focus.md: Flow canvas: an untouched blank canvas binned when left, one keepalive save as the page is left (state.leaveSent) and the box's focus after C › Add the arrow (#4318, #4319, PR #4322)
+- workspace-flows-canvas-leave-focus.md: Flow canvas: an untouched blank canvas binned when left, one keepalive save as the page is left (state.leaveSent), the focus after C, Publish and Delete (#4318, #4319, #17863)
 - workspace-flows-canvas-strip-narrow.md: The flow canvas's Canvas tools strip under 480 px of canvas width (More menu) and its width limit at every width: 8 px inside the canvas, one scrolling line, the map above it [decision: here]
 - workspace-flows-canvas-tools.md: The flow canvas's tools: the add rail and its list card; the bottom strip (Undo, Redo, zoom, Fit, Tidy, Data threads, Note, Map), its narrow shape with More under 480 px and its width limit
 - workspace-flows-canvas.md: The flow canvas (workspace_flows.php, workspace_flow.js): who sees it, panel actions, the editor from edge to edge with its floating parts, autosave, 409, focus, keys, outline, read-only

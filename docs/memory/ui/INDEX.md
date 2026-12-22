@@ -669,7 +669,7 @@
 - list-page-number.md: How a panel list screen reads its ?screen= page number (pg_list_page_number()), and why 1e400 no longer breaks the offset
 - list-period-navigator-and-clock.md: List screens: the month arrows step from the last shown month, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting (#2039, #2040, #2058)
 - list-period-order.md: List date ranges: default a month ago to today on every request (pg_list_period_state(), PR #4463), reversed range swapped; Site Log presets in calendar days
-- list-period-week.md: Week's first day (the language's own, pg_software_language_first_day()) for the list screens' period navigator (#2039) and the get_calendar() grids (#3328)
+- list-period-week.md: Week's first day (pg_software_language_first_day()): the list screens' period navigator, the get_calendar() grids and the whole weeks of the Workspace's calendars (pg_list_period_whole_weeks())
 - list-quick-edit-keyboard.md: List quick edit keys (backend.src.js cells, the list table driver): Enter, Escape, Tab to the next row, textarea and multiselect, focus past the last row, the old editor's style scope
 - list-row-keys.md: Keys in a list table driver row (pg_list_table.js Driver.prototype.key): Enter opens and Space selects only from the row itself; a row's link or button keeps Enter and Space, a field every key
 - list-row-names.md: Orders, products, submitted forms, pages and files lists: row box names, SEO links, No Image, folder access by icon and word, names and descriptions that wrap instead of a cut
@@ -968,7 +968,7 @@
 - panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens [decision: decisions-made-workspace-48.md]
 - panel-small-select-arrow.md: A small select (select.form-control.form-control-sm) keeps its longest option clear of the arrow: 1.75rem end padding, the arrow 0.5rem in
 - panel-spacing-tokens.md: B10 spacing (#5356): cards on Bootstrap 6's card padding with the header in line, menu rows inset with rounded corners, on Bootstrap 6's --bs-spacer-N scale
-- panel-stale-token-callers.md: Which api.php requests of the panel's scripts renew a stale form token by themselves (pg_token_ajax, window.pgPanelToken) and which do not; how a new request joins (#17615)
+- panel-stale-token-callers.md: Which api.php requests of the panel's scripts renew a stale form token by themselves (pgTokenFetch, pg_token_ajax, window.pgPanelToken) and which do not; how a new request joins (#17615, #17641)
 - panel-stepper-and-product-names.md: Accessible names of number steppers, catalog landmarks, the Modify Selected (Products) value boxes and the product screen fields, and the tests that pin them
 - panel-tab-rows.md: Panel tab rows say which tab is open (role=tab + aria-selected, named tabpanel) and move with the arrow keys; a hidden Bootstrap tab is also disabled
 - panel-text-size.md: Panel text in rem so it follows the browser's text size: the screens and dashboard cards converted, the boxes that grow with their text, what stays px on purpose
@@ -1205,6 +1205,7 @@
 - shipping-method-service-picker.md: The Service field of the shipping method form offers only carriers that are set up, keeps a stored service the picker does not offer, and is left out with no carrier
 - shipping-method-shared-form.md: The shipping method create and edit screens share includes/forms/shipping_method_form.php
 - shipping-zones-add-hunt.md: Bug hunt of the create screens of shipping zones, tax zones, shipping methods and ship date adjustments against their edit twins (2026-12-10): two shipping method amount faults fixed
+- short-dates-site-order.md: pg_short_time_text(): short dates in digits in the site's date order and clock (Workspace times, cart quotes, ERP invoice history); what still prints d.m
 - short-link-quick-edit-hunt.md: The bug hunt of the Short Links list quick edit (2026-12-06, #14068): the two faults fixed, what was read clean, what was left open
 - short-link-shared-form.md: The short link create and edit screens share includes/forms/short_link_form.php: what it holds, what stays in the screens
 - single-email-address-boxes.md: Panel boxes that hold one e-mail address refuse a broken one before the save writes anything, through pg_email_field_errors()
