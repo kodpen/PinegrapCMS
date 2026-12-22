@@ -1793,8 +1793,9 @@ $contributor_cards = function ($with_line = true) use ($el, $contributors, $cont
 };
 
 // The front page: the cover story, the latest, a line from the cover, the
-// editor's letter, the editors' picks, the sections, the newest issues and
-// the newsletter. Its RSS feed is the cover's list (the first list on the
+// editor's letter, the editors' picks, the ad zone, the latest letters, the
+// sections, the newest issues and the newsletter. The ad zone and the
+// letters draw their own bands, which are not there while they are empty. Its RSS feed is the cover's list (the first list on the
 // page): every live Cover story. The footer links the full feed.
 $section_tiles = array();
 foreach ($sections as $key => $s) {
@@ -1847,6 +1848,8 @@ $pages[] = array(
             )),
             $list_in($widget('home_picks'), lang('Editors\' picks')),
         )),
+        $widget('home_ads'),
+        $widget('home_letters'),
         $band(lang('Sections'), array(
             $sec_head(lang('Browse the sections')),
             $rise($el('div', 'row g-4 g-lg-5', lang('Section Tiles'), $section_tiles)),
@@ -2256,7 +2259,7 @@ $pages[] = array(
 // A paid subscription: a product charged again every month or every year
 // until the reader cancels it in My Account (the catalog's 'recurring').
 // The stories stay free to read; the subscription pays for them. With the
-// shop each plan's card carries its price and its button (a buy box);
+// shop each plan's card carries its name, its price and its button;
 // without it the cards stand and point to the contact page, and no tree
 // outside the shop's own pages links a shop page.
 $plans = array(
@@ -2289,17 +2292,17 @@ $plans = array(
         ),
     ),
 );
-// A plan's card: what it is, what it gives, and its buy box. The cards
-// come in one after the other as they scroll into view.
-$plan_card = function ($key, $featured) use ($plans, $el, $heading, $para, $link, $span, $check_list, $widget) {
+// A plan's card: its product as the shop lists it (the name, the price and
+// the button), then what it gives. The cards come in one after the other as
+// they scroll into view.
+$plan_card = function ($key, $featured) use ($plans, $el, $para, $link, $check_list, $widget) {
     $p = $plans[$key];
-    return $el('article', 'card h-100 border-0 rounded-0 p-4 p-lg-5 ' . ($featured ? 'pm-paper border-top border-primary border-3' : 'bg-body-tertiary'), $p['title'], array(
+    return $el('article', 'card h-100 border-0 rounded-0 p-4 p-lg-5 ' . ($featured ? 'pm-paper border-top border-primary border-3' : 'bg-body-tertiary'), lang('Plan Card'), array(
         $para($p['kicker'], 'pm-label mb-2'),
-        $heading('h2', $p['title'], 'pm-title h3 mb-2'),
-        $para($p['text'], 'pm-dek mb-4'),
+        $widget('subscribe_' . $key),
+        $para($p['text'], 'pm-dek mb-3'),
         $check_list($p['perks']),
-        $el('div', 'mt-auto pt-4', lang('Buy Box'), array(
-            $widget('subscribe_' . $key),
+        $el('div', 'mt-auto pt-3', lang('Questions'), array(
             $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link btn-sm px-0'),
         )),
     ), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view', 'delay' => $featured ? 150 : 0)));
@@ -3927,6 +3930,89 @@ $widgets['newsletter_band'] = array(
     )),
 );
 
+// The home page's ad zone: the ads of the ad region named magazine_home,
+// one at a time, with the arrows once there are several and the rotation
+// of the region's own slideshow settings. The band is there only while the
+// ads are on and the region has one. Marked as advertising, so nobody takes
+// an ad for a story.
+$ad_control = function ($dir, $label) use ($el, $attr, $span, $show_when) {
+    return $el('button', 'carousel-control-' . $dir, $label, array(
+        $span('', 'carousel-control-' . $dir . '-icon', lang('Icon'), array('_attrs' => array($attr('aria-hidden', 'true')))),
+        $span($label, 'visually-hidden', lang('Label')),
+    ), array_merge(array('_attrs' => array($attr('type', 'button'), $attr('data-bs-target', '#pm-home-ads'), $attr('data-bs-slide', $dir))),
+        $show_when('has_several_ads')));
+};
+$widgets['home_ads'] = array(
+    'page'   => 'home',
+    'slug'   => lang('ad-region'),
+    'config' => array(
+        'regionType'     => 'ad_region',
+        'ad_region_name' => 'magazine_home',
+    ),
+    'tree'   => $widget_root(array(
+        $el('section', 'pm-band pt-0 d-print-none', lang('Ad Zone'), array(
+            $container(array(
+                $para(lang('Advertisement'), 'pm-label mb-2'),
+                $el('div', 'carousel slide', lang('Ads'), array(
+                    $el('div', 'carousel-inner', lang('Ad List'), array(
+                        $loop(array(
+                            $el('div', 'carousel-item', lang('Ad'), array(
+                                $el('div', '', lang('Ad Content'), array(), array('text' => lang('Ad content (HTML)'), '_bindings' => array('text' => '__ad_content_html'))),
+                                $el('div', 'pm-meta mt-2', lang('Caption'), array(), array('text' => lang('Ad caption (HTML)'),
+                                    '_bindings' => array('text' => '__ad_caption_html', 'eo_visible_if' => 'ad_has_caption'))),
+                            )),
+                        )),
+                    )),
+                    $ad_control('prev', lang('Previous')),
+                    $ad_control('next', lang('Next')),
+                ), array('id' => 'pm-home-ads', '_attrs' => array($attr('data-bs-ride', '{{__ad_ride}}'),
+                    $attr('data-bs-interval', '{{__ad_interval}}'), $attr('data-bs-wrap', '{{__ad_wrap}}')))),
+            )),
+        ), array_merge(array('_attrs' => array($attr('aria-label', lang('Advertisement')))), $show_when('has_ads'))),
+    )),
+);
+
+// The latest letters: the five newest published letters under the stories
+// a visitor may open, each opening its story at the letter. The band is not
+// there before the first one.
+$widgets['home_letters'] = array(
+    'page'   => 'home',
+    'slug'   => lang('recent-comments'),
+    'config' => array(
+        'regionType'      => 'comments',
+        'mode'            => 'recent',
+        'recent_show'     => 'published',
+        'recent_page_ids' => array('{{tab:blog_post}}'),
+        'recent_limit'    => '5',
+    ),
+    'tree'   => $widget_root(array(
+        $el('section', 'pm-band pt-0', lang('Latest Letters'), array(
+            $container(array(
+                $sec_head(lang('Letters from readers')),
+                $el('div', 'row g-4 g-lg-5', lang('Letter List'), array(
+                    $loop(array(
+                        $el('div', 'col-md-6 col-lg-4', lang('Column'), array(
+                            $el('article', 'position-relative border-top pt-3 h-100', lang('Letter'), array(
+                                $el('p', 'pm-dek mb-3', lang('Excerpt'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_excerpt'))),
+                                $el('p', 'pm-meta mb-1', lang('Name Line'), array(
+                                    $span(lang('Name'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
+                                    $el('span', 'pg-hide-if-empty', lang('Time'), array(
+                                        $dot(),
+                                        $span(lang('2 hours ago'), 'pg-field-value', lang('Value'), $bind('__comment_date')),
+                                    )),
+                                )),
+                                $el('h3', 'pm-title h6 mb-0', lang('Story Title'), array(
+                                    $link(lang('Title'), '#', 'stretched-link', array(), array('_bindings' => array('href' => '__comment_url', 'text' => '__comment_thread_title'))),
+                                )),
+                            )),
+                        )),
+                    )),
+                )),
+            )),
+        ), $show_when('has_comments')),
+    )),
+);
+
 // Contact: the fields are the page's form. A letter is what readers write
 // under a story; here they write a message to the editors.
 $widgets['contact_form'] = array(
@@ -4481,8 +4567,9 @@ $shop_button = function ($text, $class = '', $extra = array()) {
     return array('type' => 'component', 'props' => array_merge(array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
         'variant' => 'primary', 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
-// A plan's buy box: its group's one product, as its price and its button;
-// the cart opens after the add. Left out on a site without the shop.
+// A plan's product, its group's only one: its name (the link to its page),
+// its price with the shop's reference price under it, and its button; the
+// cart opens after the add. Left out on a site without the shop.
 foreach ($plans as $key => $p) {
     $widgets['subscribe_' . $key] = array(
         'page'     => 'subscribe',
@@ -4503,11 +4590,21 @@ foreach ($plans as $key => $p) {
         ),
         'tree'     => $widget_root(array(
             $loop(array(
-                $el('p', 'mb-3', lang('Price'), array(
-                    $span('$6.00', 'pm-title h2 mb-0', lang('Value'), $bind('__price_formatted')),
-                    $span(' ' . $p['per'], 'pm-meta', lang('Label')),
+                $el('h2', 'pm-title h3 mb-2', lang('Plan Name'), array(
+                    $link($p['title'], '#', 'link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-grid mb-2', lang('Buy Button'), array(
+                $el('div', 'd-flex flex-wrap align-items-baseline column-gap-2 mb-3', lang('Price Line'), array(
+                    $el('div', '', lang('Price'), array(
+                        $span('$6.00', 'pm-title h2 mb-0', lang('Value'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+                            $span('', 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
+                        )),
+                    )),
+                    $span($p['per'], 'pm-meta', lang('Label')),
+                )),
+                $el('div', 'd-grid mb-4', lang('Buy Button'), array(
                     $shop_button(lang('Subscribe'), 'px-4', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
@@ -4745,7 +4842,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.4.1',
+    'version'     => '1.5.0',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',
@@ -4753,8 +4850,9 @@ return array(
     // it: a magazine's front page (pg_design_thumb_svg()).
     'thumb'       => 'magazine',
     // Turned on by Publish when they are off (pg_design_template_features()):
-    // the forms, the shop for the subscription and visitor notifications.
-    'features'    => array('forms', 'commerce', 'site_push'),
+    // the forms, the shop for the subscription, visitor notifications and
+    // the ads of the home page's ad zone.
+    'features'    => array('forms', 'commerce', 'site_push', 'ads'),
     'description' => lang('A calm long-read magazine: a cover story, issues, sections and contributors, stories set for reading and read aloud, a paid subscription, notifications of a new issue, with author submissions that editors review, schedule and publish.'),
 
     // The theme the template is made for; the operator can pick another
@@ -4769,7 +4867,7 @@ return array(
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
-        lang('A cover story, an editor\'s letter and editors\' picks on the home page, with sections, issues and contributor pages.'),
+        lang('A cover story, an editor\'s letter, editors\' picks, the latest letters and an ad zone on the home page, with sections, issues and contributor pages.'),
         lang('Stories set for long reading: a serif column, a drop cap, a pull quote and a full-width photograph.'),
         lang('Authors send stories from their desk; editors review, schedule and publish them, and answer under each story.'),
         lang('Reader accounts with letters and an inbox, an editors\' desk and The Weekend Read newsletter.'),

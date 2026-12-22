@@ -303,19 +303,20 @@ foreach ($courses as $key => $c) {
 }
 
 // ── My Courses ──────────────────────────────────────────────────────────
-// Every course with the way into its classroom; the course's folder lets
-// in whoever is enrolled, and shows the sign-in or access notice to the
-// others.
+// Every classroom by its page's name, with the way in; the course's folder
+// lets in whoever is enrolled, and shows the sign-in or access notice to the
+// others. Not the shop's cards: a course is also followed on enrolment, on a
+// site without the shop.
 $my_course_cards = array();
 foreach ($courses as $key => $c) {
     $my_course_cards[] = $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden', $c['title'], array(
+        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden', lang('Classroom'), array(
             $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('course-' . $key, 800, 450), $c['title'], 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array($subject_badge($c['subject']), $level_badge($c['level']))),
-                $heading('h3', $c['title'], 'h5 fw-bold mb-3'),
+                $heading('h3', sprintf(lang('%s: Classroom'), $c['title']), 'h5 fw-bold mb-3'),
                 $el('div', 'd-grid gap-2 mt-auto', lang('Buttons'), array(
                     $link(lang('Open the classroom'), '{{page:learn_' . $key . '}}', 'btn btn-primary'),
                     $link(lang('About the course'), '{{page:course_' . $key . '}}', 'btn btn-link btn-sm'),

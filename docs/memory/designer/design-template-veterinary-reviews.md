@@ -7,7 +7,7 @@ description: Veterinary template 1.1.0 (TR14): product reviews with stars on the
 - Product page (`shop.php`, `requires => ecommerce`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`; no `email_page` (a page naming the comment e-mail shows no product).
 - Widget `product_reviews` (newest, threaded, `max_depth` 1, 10 a page) in a `py-5 border-top` section `#vt-reviews` right under `product_detail`, fading in (`_fx` fade on view); the template's `$comment_thread()` in review words. Only a buyer writes a review (`includes/fn/reviews.php`).
 - No separate link: the reviews sit on the product page every shop card opens.
-- `features`: `forms`, `commerce` ([[design-template-features]]). Version 1.0.3 → 1.1.0; the fourth highlight names the reviews.
+- `features`: `forms`, `commerce`, and `maps` since 1.4.0 ([[design-template-features]]). Version 1.0.3 → 1.1.0; the fourth highlight names the reviews.
 
 ## Why is the walk-in queue not on the site?
 - As for the salon ([[design-template-salon-shop-map]]): `queue.php` needs `?place=<id>`, a template has no placeholder for a queue place and a fresh site has none, so any link would be dead. The PR names it under "Needs from the designer".

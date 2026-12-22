@@ -202,6 +202,11 @@ function pg_theme_list_cells(array $theme, array $quick_edit)
             return $more;
         }
 
+        // A theme sent to the Recycle Bin keeps its name (Edit Theme).
+        if (($field === 'name') && pg_folder_holds_binned_row($theme['folder'] ?? 0, pg_recycle_bin_folder_id())) {
+            return $more;
+        }
+
         return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_theme_quick_value($field, $theme));
     };
 
@@ -213,8 +218,11 @@ function pg_theme_list_cells(array $theme, array $quick_edit)
 
     $access = (string) ($theme['access_control_type'] ?? '');
 
+    // A folder in the Recycle Bin is named by its own name.
+    $theme['folder_name'] = pg_row_own_name((string) $theme['folder_name'], (int) ($theme['folder'] ?? 0));
+
     return array(
-        'name' => pg_list_cell('<a href="edit_theme_file.php?id=' . $id . '" data-pg-open>' . h($theme['name']) . '</a>', 'align-middle', $attributes('name')),
+        'name' => pg_list_cell('<a href="edit_theme_file.php?id=' . $id . '" data-pg-open>' . h(pg_row_shown_name($theme['name'], $id, $theme['folder'] ?? 0, pg_recycle_bin_folder_id())) . '</a>', 'align-middle', $attributes('name')),
         'description' => pg_list_cell(nl2br(h((string) $theme['description'])), 'align-middle', $attributes('description')),
         'folder' => pg_list_cell(pg_folder_list_name((string) $theme['folder_name']) . '<span class="badge fw-light fg-reset d-inline">(' . get_access_control_type_name($access) . ')</span>', 'align-middle text-wrap ' . $access, $attributes('folder')),
         'activated_desktop' => $check('activated_desktop'),

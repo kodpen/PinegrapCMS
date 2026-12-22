@@ -117,6 +117,7 @@ function pg_panel_actions()
         // the dashboard card's chat for every role with a seat in the
         // Workspace; the handler checks the session, the token and that gate.
         'assistant_panel_state' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_panel_state', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_talk_plans' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_plans', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_open' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_open', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_send' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_send', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_attach' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_attach', 'exempt' => true, 'token' => true, 'write' => true),

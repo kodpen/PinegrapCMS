@@ -207,10 +207,14 @@ $travel_css = implode("\n", array(
 
 return array(
     'name'        => lang('Travel Agency'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 83,
     'icon'        => 'bi-airplane',
+    // Turned on by Publish when they are off (pg_design_template_features()):
+    // the shop for the deposits and the gift cards, the forms for the
+    // destinations, the tours, the bookings and the enquiries.
+    'features'    => array('commerce', 'forms'),
     'description' => lang('A travel agency or tour operator: destinations and tours with a page each, a day-by-day itinerary and filters by region and style, booking requests and tailor-made trip enquiries the traveller follows from their account, travellers\' reviews on each tour, deposits and gift cards with the shop on, travel information, the Travel Journal, a newsletter, an inbox, a staff area and a traveller help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another

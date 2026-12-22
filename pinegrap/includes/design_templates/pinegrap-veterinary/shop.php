@@ -4,21 +4,24 @@
  *
  * Design template "Veterinary", its shop: the catalog (the Health Plans
  * group, a product for each plan of $plans that pays its year at once; the
- * Pet Care group, a product for each item of $care_products), the shop
- * page, the product page with its reviews (stars), the cart, checkout and
- * order pages and the order receipt e-mail. Included after parts.php and mail.php in the same scope; returns
- * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ * Monthly Health Plans group, the same plans charged every month until the
+ * owner cancels them under My Account; the Pet Care group, a product for
+ * each item of $care_products), the shop page, the product page with its
+ * reviews (stars), the favourites, the cart, checkout and order pages, the
+ * order receipt e-mail, and the listings of the monthly plans on the home
+ * and the health plans page. Included after parts.php and mail.php in the
+ * same scope; returns array('pages' => ..., 'widgets' => ...,
+ * 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * public pages never link them (the health plans page shows the monthly
- * price and opens the sign-up request), so a site without the shop has
- * none of them and no dead link.
+ * Every page and widget here needs the shop: the public pages stand without
+ * the two listings, and the footer and My Account link the favourites only
+ * while the shop is on, so a site without it has no dead link.
  *
- * A plan's product costs its monthly price times its months, per currency,
- * from parts.php's own $plans: the shop card and the health plans page
- * therefore name the same plan at the same rate. A plan bought online gives
- * no membership access: the reception books the first check, as for a
- * sign-up request. A plan is not shipped; the pet care products are.
+ * A plan's yearly product costs its monthly price times its months, per
+ * currency, from parts.php's own $plans, so both products name the same
+ * plan at the same rate. A plan bought online gives no membership access:
+ * the reception books the first check, as for a sign-up request. A plan is
+ * not shipped; the pet care products are.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -59,25 +62,38 @@ $plan_year_price = function ($key) use ($plans) {
     foreach ($plans[$key]['price'] as $currency => $amount) $out[$currency] = $amount * $plans[$key]['months'];
     return $out;
 };
-// A plan's "… a year" words in the shop.
-$plan_year_text = function ($key) use ($money, $plan_year_price) {
-    return sprintf(lang('%s a year'), $money($plan_year_price($key)));
+// What a plan holds, in words: the products' description and the sample
+// card's.
+$plan_words = function ($key) use ($plans) {
+    return $plans[$key]['text'] . ' ' . implode(' · ', $plans[$key]['points']) . '.';
 };
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
-// Health Plans and Pet Care groups under the site's top group, each
-// product found again by its SKU, in the order of the data.
+// Health Plans, Monthly Health Plans and Pet Care groups under the site's
+// top group, each product found again by its SKU, in the order of the data.
 $plan_products = array();
+$monthly_products = array();
 foreach ($plans as $key => $p) {
     $plan_products[] = array(
         'sku'         => $p['sku'],
         'title'       => $p['title'],
-        'description' => $p['text'] . ' ' . implode(' · ', $p['points']) . '. ' . sprintf(lang('%1$s, paid for twelve months at once.'), $plan_price($key)),
+        'description' => $plan_words($key) . ' ' . sprintf(lang('%1$s, paid for twelve months at once.'), $plan_price($key)),
         'price'       => $plan_year_price($key),
         'shippable'   => false,
         'featured'    => $p['featured'],
         'keywords'    => lang('health plan, pet plan, preventive care, vaccination, wellness exam, flea, worm'),
+    );
+    // The same plan charged every month: the owner stops it from My
+    // Subscriptions in My Account.
+    $monthly_products[] = array(
+        'sku'         => $p['sku'] . '-MONTHLY',
+        'title'       => sprintf(lang('%s, Paid Monthly'), $p['title']),
+        'description' => $plan_words($key) . ' ' . lang('Charged each month until you cancel it under My Account.'),
+        'price'       => $p['price'],
+        'shippable'   => false,
+        'recurring'   => array('period' => 'Monthly'),
+        'keywords'    => lang('monthly health plan, pet plan, subscription, preventive care, vaccination, wellness exam'),
     );
 }
 $care_shop_products = array();
@@ -96,6 +112,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('A health plan starts at your pet\'s first check: the reception calls within a working day to book it.'),
+        lang('A plan paid monthly renews until you cancel it under My Account; a year paid at once does not renew.'),
         lang('Pet care products are chosen by our vets and nurses and sent within two working days, or wait for you at the reception.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
@@ -105,6 +122,12 @@ $catalog = array(
             'title'       => lang('Health Plans'),
             'description' => lang('A year of preventive care for your pet, paid at once.'),
             'products'    => $plan_products,
+        ),
+        'plans_monthly' => array(
+            'parent'      => 'root',
+            'title'       => lang('Monthly Health Plans'),
+            'description' => lang('Preventive care for your pet, paid month by month until you cancel.'),
+            'products'    => $monthly_products,
         ),
         'care'  => array(
             'parent'      => 'root',
@@ -149,8 +172,8 @@ $shop_pages[] = array(
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body border mb-4', lang('Box'), array(
                             $heading('h3', lang('Rather pay each month?'), 'pvt-display h5 mb-2'),
-                            $para(lang('Send a sign-up request and the reception sets up the monthly payment with you at the first check.'), 'text-body-secondary mb-3'),
-                            $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-outline-primary px-4'),
+                            $para(lang('Every plan is also sold by the month on the health plans page, and renews until you cancel it under My Account.'), 'text-body-secondary mb-3'),
+                            $link(lang('See the monthly plans'), '{{page:health_plans}}', 'btn btn-outline-primary px-4'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Not sure what your pet needs?'), 'pvt-display h5 mb-2'),
@@ -171,8 +194,8 @@ $shop_pages[] = array(
     )),
 );
 
-// The shop's own pages: a product's page, the cart, the checkout and the
-// order.
+// The shop's own pages: a product's page, the cart, the checkout, the order
+// and the favourites.
 $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
     return array(
         'key'      => $key,
@@ -210,6 +233,8 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
+// The products a visitor kept with the heart of their cards.
+$shop_pages[] = $shop_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist');
 
 // The order receipt, sent to the billing address when an order is placed.
 $shop_pages[] = array_merge($mail_settings, array(
@@ -229,22 +254,42 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A product's card of a listing: an icon, its name (the link to its
-// page), the pets it is for, the sample's words, its price and Add to
-// cart.
-$shop_card = function ($icon_name, $title, $pets, $text, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $species_badges, $shop_button) {
+// The heart that keeps a product among the visitor's favourites.
+$shop_heart = function () use ($shop_button, $icon, $span) {
+    $node = $shop_button('', 'secondary', 'position-absolute top-0 end-0 m-3 z-2 rounded-circle',
+        array('btnType' => 'button', 'size' => 'sm', 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
+    $node['children'] = array(
+        $icon('bi-heart', ''),
+        $span(lang('Add to favourites'), 'visually-hidden', lang('Screen Reader Text')),
+    );
+    return $node;
+};
+
+// A product's card of a listing: an icon, its name (the link to its page),
+// its description, its price, with what it is paid for (a month, a year)
+// and the lowest price of the last 30 days while it is on offer, and Add to
+// cart. The heart keeps it among the favourites.
+$shop_card = function ($icon_name, $title, $text, $price, $unit = '', $lg = '3') use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $shop_heart) {
+    $amount = array($span($price, 'pvt-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')));
+    if ($unit !== '') $amount[] = $span($unit, 'small text-body-secondary ms-1', lang('Unit'));
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 pvt-lift', lang('Product Card'), array(
+            $shop_heart(),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $el('h3', 'pvt-display h5 mb-2 position-static', lang('Product Name'), array(
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $species_badges($pets),
-                $para($text, 'small text-body-secondary mb-0'),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'pvt-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $text), $bind('__description'))),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', '', lang('Price'), array(
+                        $el('div', '', lang('Amount'), $amount),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($price, '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -253,11 +298,11 @@ $shop_card = function ($icon_name, $title, $pets, $text, $price, $lg) use ($el, 
     ), '6', $lg);
 };
 
-// The listing of one group: every product on one page, the notice after an
+// The listing of one group on a page: every product at once, the notice after an
 // add names this shop's cart.
-$shop_listing = function ($slug, $group, $empty, $card) use ($widget_root, $row, $loop) {
+$shop_listing = function ($page_key, $slug, $group, $empty, $card) use ($widget_root, $row, $loop) {
     return array(
-        'page'     => 'shop',
+        'page'     => $page_key,
         'requires' => 'ecommerce',
         'slug'     => $slug,
         'config'   => array(
@@ -294,16 +339,26 @@ $shop_address = function ($label, $token, $extra = array()) use ($el, $bind, $ma
     ), array_merge($mail_style('margin:0 0 16px'), $extra));
 };
 
+// The sample card of the monthly plans' two listings: the plan most owners
+// choose.
+$monthly_card = $shop_card($plans['adult']['icon'], sprintf(lang('%s, Paid Monthly'), $plans['adult']['title']),
+    $plan_words('adult'), $money($plans['adult']['price']), lang('a month'));
+$monthly_empty = lang('No monthly plans on sale online right now: send a sign-up request instead.');
+
 $shop_widgets = array(
 
     // The plans and the pet care products on sale, each group in its own
     // listing. The sample cards are the plan most owners choose and the
     // dental kit.
-    'plan_catalog' => $shop_listing(lang('plan-catalog'), 'plans', lang('No health plans on sale online right now: send a sign-up request instead.'),
-        $shop_card($plans['adult']['icon'], $plans['adult']['title'], $plans['adult']['species'], $plans['adult']['text'], $plan_year_text('adult'), '3')),
-    'care_catalog' => $shop_listing(lang('care-catalog'), 'care', lang('No pet care products on sale right now: ask at the reception.'),
-        $shop_card($care_products['dental_kit']['icon'], $care_products['dental_kit']['title'], $care_products['dental_kit']['species'],
-            $care_products['dental_kit']['text'], $money($care_products['dental_kit']['price']), '3')),
+    'plan_catalog' => $shop_listing('shop', lang('plan-catalog'), 'plans', lang('No health plans on sale online right now: send a sign-up request instead.'),
+        $shop_card($plans['adult']['icon'], $plans['adult']['title'], $plan_words('adult'), $money($plan_year_price('adult')), lang('a year'))),
+    'care_catalog' => $shop_listing('shop', lang('care-catalog'), 'care', lang('No pet care products on sale right now: ask at the reception.'),
+        $shop_card($care_products['dental_kit']['icon'], $care_products['dental_kit']['title'],
+            $care_products['dental_kit']['text'], $money($care_products['dental_kit']['price']))),
+
+    // The monthly plans on the home and on the health plans page.
+    'home_plans'       => $shop_listing('home', lang('monthly-plans'), 'plans_monthly', $monthly_empty, $monthly_card),
+    'health_plan_list' => $shop_listing('health_plans', lang('health-plan-list'), 'plans_monthly', $monthly_empty, $monthly_card),
 
     // The way to the cart, beside the login region; left out without the
     // shop.
@@ -398,6 +453,15 @@ $shop_widgets = array(
         'tree'     => 'starter',
     ),
 
+    // The visitor's favourites, added with the heart of the product cards.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array('regionType' => 'wishlist', 'max_results' => 100, 'login_page_id' => '{{tab:login}}', 'shop_page_id' => '{{tab:shop}}'),
+        'tree'     => 'starter',
+    ),
+
     // The receipt: the order's number and date, its products, the totals,
     // the shipping address while something is sent, the billing address,
     // what comes next for a plan and for the products, and the way to an
@@ -444,7 +508,7 @@ $shop_widgets = array(
             $shop_address(lang('Billing Address'), '__billing_address_html'),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What comes next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('For a health plan, the reception calls within a working day to book your pet\'s first check; the plan runs for twelve months from it. Pet care products are sent within two working days, or wait for you at the reception.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('For a health plan, the reception calls within a working day to book your pet\'s first check. A plan paid monthly renews until you cancel it under My Account; a year paid at once runs for twelve months. Pet care products are sent within two working days, or wait for you at the reception.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Request an Appointment'), '{{page:appointment}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

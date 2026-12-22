@@ -268,7 +268,7 @@ function pg_delete_page_record($page_id, $user)
     // external API, a job - does not have, and answers no to everyone there.
     // For a panel caller the two are the same test on the same user.
     if (pg_folder_edit_access($page['page_folder'], $user['id'], $user['role']) == false) {
-        return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => $page['page_name'])));
+        return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_recycle_display_name('page', $page_id))));
     }
 
     if (($user['role'] == 3) && ($user['delete_pages'] == false)) {

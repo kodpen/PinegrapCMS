@@ -82,7 +82,7 @@ function _test_courses_page_keys()
 		'home', 'courses', 'instructors', 'pricing', 'about', 'faq',
 		'library', 'my_courses',
 		'enrolment', 'enrolment_view', 'assignment', 'assignment_view', 'my_assignments', 'staff_enrolments', 'staff_assignments', 'privacy',
-		'product', 'cart', 'checkout', 'order', 'email_order',
+		'product', 'favourites', 'cart', 'checkout', 'order', 'email_order',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
@@ -159,8 +159,7 @@ function test_courses_shared_parts_link_template_pages()
 function _test_courses_widget_keys()
 {
 	$d = _test_courses_load();
-	$keys = array_merge(array_keys($d['widgets']), array_keys($d['learn_widgets']), array_keys($d['study_widgets']), array('home_posts', 'login_region', 'cart_link', 'newsletter_band', 'buy_membership'));
-	foreach (array_keys($d['courses']) as $key) $keys[] = 'buy_' . $key;
+	$keys = array_merge(array_keys($d['widgets']), array_keys($d['learn_widgets']), array_keys($d['study_widgets']), array_keys($d['shop']['widgets']), array('home_posts', 'login_region', 'newsletter_band'));
 	return $keys;
 }
 
@@ -459,6 +458,14 @@ function test_courses_shop_sells_courses_and_membership()
 	pg_assert_same($d['membership']['sku'], $m['sku'], 'membership SKU');
 	pg_assert_same($d['membership']['days'], $m['membership_days'], 'membership renews by its days');
 	pg_assert_false($m['shippable'], 'membership not shipped');
+	$monthly = $groups['membership']['products'][1];
+	pg_assert_same('1', (string) _pg_tpl_recurring_columns($monthly)['recurring'], 'the monthly membership renews by itself');
+	pg_assert_same(31, $monthly['membership_days'], 'no gap after a long month');
+	pg_assert_same(2, count($groups['course_gift_cards']['products']), 'two gift cards');
+	foreach ($groups['course_gift_cards']['products'] as $p) {
+		pg_assert_same('1', _pg_tpl_gift_card_columns($p)['gift_card'], $p['sku'] . ': a gift card');
+		pg_assert_contains('^^code^^', $p['gift_card']['body'], $p['sku'] . ': the e-mail gives the code');
+	}
 	pg_assert_same('{{product_group:membership}}', $shop['widgets']['buy_membership']['config']['product_group_id'], 'buy_membership lists its group');
 
 	// Every shop page and widget needs the shop; every widget sits on the
@@ -474,7 +481,9 @@ function test_courses_shop_sells_courses_and_membership()
 		}
 	}
 	foreach ($shop['widgets'] as $key => $w) {
-		if ($w['page'] === '') continue;
+		// The cart link names no page; a course's card and line name the page
+		// they lead to and stand on two others.
+		if ($w['page'] === '' || preg_match('/^course_(card|line)_/', $key)) continue;
 		pg_assert_same(array($w['page']), isset($placed[$key]) ? $placed[$key] : array(), "widget $key placed once on its page");
 	}
 
@@ -608,3 +617,61 @@ function test_courses_pages_on_the_courses_blocks()
 	}
 }
 
+// 1.4.0: the names and prices on the pages are the products' own, with the
+// reference price; the product page carries reviews with stars and
+// questions; Favourites is reached only while the shop is on.
+function test_courses_pages_sell_through_the_shop()
+{
+	$d = _test_courses_load();
+	$shop = $d['shop'];
+	foreach (array_keys($d['courses']) as $key) {
+		foreach (array('course_card_', 'course_line_', 'buy_') as $prefix) {
+			$w = $shop['widgets'][$prefix . $key];
+			pg_assert_same(array('catalog_listing', '{{product_group:courses_' . $key . '}}', 1),
+				array($w['config']['regionType'], $w['config']['product_group_id'], $w['config']['max_results']), $prefix . $key . ': the one product of its group');
+			$json = json_encode($w['tree']);
+			foreach (array('__price_formatted', '__reference_label', '__reference_price') as $token) {
+				pg_assert_same(1, substr_count($json, '"' . $token . '"'), $prefix . $key . ": $token once");
+			}
+		}
+		pg_assert_contains(json_encode('{{page:course_' . $key . '}}'), json_encode($shop['widgets']['course_card_' . $key]['tree']), "the card opens the page of $key");
+	}
+
+	$pages = array();
+	foreach (array_merge($d['pages'], $shop['pages']) as $p) $pages[$p['key']] = $p;
+	foreach (array('home' => 'course_card_', 'courses' => 'course_card_', 'instructors' => 'course_line_', 'pricing' => 'course_line_') as $page => $prefix) {
+		foreach (array_keys($d['courses']) as $key) {
+			pg_assert_contains('"templateWidget":"' . $prefix . $key . '"', json_encode($pages[$page]['tree']), "$page places $prefix$key");
+		}
+	}
+	// A site without the shop draws no card: the courses page still leads to
+	// every course.
+	foreach (array_keys($d['courses']) as $key) {
+		pg_assert_contains(json_encode('{{page:course_' . $key . '}}'), json_encode($pages['courses']['tree']), "the courses page links $key itself");
+	}
+
+	pg_assert_true($pages['product']['comments']['rating'] && $pages['product']['comments']['login'], 'reviews with stars, signed in');
+	pg_assert_true(!isset($pages['product']['comments']['email_page']), 'no comment e-mail page beside a product');
+	pg_assert_same('questions', $shop['widgets']['product_questions']['config']['shows'], 'the second thread shows questions');
+	pg_assert_true(!isset($shop['widgets']['product_reviews']['config']['shows']), 'the first shows reviews');
+	pg_assert_same('wishlist', $shop['widgets']['wishlist']['config']['regionType']);
+	$footer = json_encode($d['shared'][2]);
+	$on = defined('ECOMMERCE') && ECOMMERCE;
+	foreach (array('{{page:favourites}}', '{{page:pricing}}#gift-cards') as $href) {
+		pg_assert_same($on, strpos($footer, json_encode($href)) !== false, "the footer links $href only with the shop");
+	}
+}
+
+// A preview draws a listing's card as often as its own limit allows, three
+// times at most.
+function test_courses_preview_draws_one_buy_box()
+{
+	$card = array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'Card'), 'children' => array());
+	$list = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'loop_area', 'props' => array(), 'children' => array($card))));
+	$ref = array('type' => 'shared_ref', 'props' => array('templateWidget' => 'w'), 'children' => array());
+	foreach (array(0 => 3, 1 => 1, 2 => 2, 12 => 3) as $most => $drawn) {
+		$config = array('regionType' => 'catalog_listing') + ($most ? array('max_results' => $most) : array());
+		$tree = _pg_tpl_preview_tree($ref, array('widgets' => array('w' => array('config' => $config, 'tree' => $list))));
+		pg_assert_same($drawn, count($tree['children']), "max_results $most: $drawn drawn");
+	}
+}

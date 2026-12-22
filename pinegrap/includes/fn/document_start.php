@@ -68,7 +68,7 @@ function pg_document_start_texts()
         'open' => lang('Show the words'),
         'close' => lang('Hide the words'),
         'leave' => lang('Leave out'),
-        'putBack' => lang('Put back'),
+        'putBack' => lang('Bring back'),
         'move' => lang('Move'),
         'moved' => lang('Moved to place {var:1} of {var:2}'),
         'heading' => lang('Heading'),
@@ -92,7 +92,7 @@ function pg_document_start_texts()
             'button' => lang('Sort it for me'), 'busy' => lang('Sorting…'),
             'line' => lang('“Sort it for me” sends this text to Pinegrap AI. Nothing is sent before it is pressed.'),
             'proposals' => lang('{var:1} proposals'), 'kind' => lang('Proposed: {var:1} instead of {var:2}'),
-            'accept' => lang('Accept'), 'leave' => lang('Leave'),
+            'accept' => lang('Accept'), 'leave' => lang('Keep the kind'),
             'short' => lang('A shorter text: {var:1} words in place of {var:2}'), 'show' => lang('Show'), 'hide' => lang('Hide'),
             'use' => lang('Use the shorter text'), 'keep' => lang('Keep mine'),
             'yours' => lang('Yours · {var:1} words'), 'proposed' => lang('Proposed · {var:1} words'),
@@ -101,8 +101,8 @@ function pg_document_start_texts()
         ),
         'kinds' => array(
             'intro' => lang('Intro'), 'text' => lang('Text'), 'cards' => lang('Cards'),
-            'questions' => lang('Questions'), 'figures' => lang('Figures'), 'testimonial' => lang('Testimonial'),
-            'table' => lang('Table'), 'prices' => lang('Prices'), 'contact' => lang('Contact'),
+            'questions' => lang('Questions'), 'figures' => lang('Figures'), 'testimonial' => lang('Client quote'),
+            'table' => lang('Table'), 'prices' => lang('Prices'), 'contact' => lang('Contact us'),
             'picture' => lang('Picture'), 'gallery' => lang('Gallery'),
         ),
         'counts' => array(
@@ -112,7 +112,7 @@ function pg_document_start_texts()
         ),
         'fields' => array(
             'title' => lang('Title'), 'text' => lang('Text'), 'question' => lang('Question'), 'answer' => lang('Answer'),
-            'value' => lang('Figure'), 'label' => lang('Label'), 'quote' => lang('Quote'), 'name' => lang('Name'),
+            'value' => lang('Value'), 'label' => lang('Label'), 'quote' => lang('Quote'), 'name' => lang('Name'),
             'role' => lang('Role'), 'alt' => lang('Alternative text'), 'cell' => lang('Cell'),
         ),
     );

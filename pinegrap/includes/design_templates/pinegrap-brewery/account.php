@@ -134,6 +134,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-cup-straw', lang('New Beer'), lang('Add a beer with its style, strength, tasting notes and picture; it appears on the beers page at once.'), '{{page:beer_new}}'),
                     $staff_shortcut('bi-calendar-event', lang('New Event'), lang('Add a taproom event with its day, start time and entry; it appears on the events page at once.'), '{{page:event_new}}'),
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the News; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the taproom page: the taproom, the ferry pier, a bus stop.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory members see.'), '{{page:staff_entry}}'),
                 ), '4'),
@@ -243,6 +244,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the taproom page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Taproom Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the taproom page.'),
+        'confirmation_page_id' => '{{tab:taproom}}',
+        'sample_records'       => $brewery['places'],
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -421,6 +432,12 @@ $account_widgets = array(
                                 $link(lang('Taproom Events'), '{{page:events}}', 'btn btn-primary px-4'),
                                 $link(lang('The Taproom'), '{{page:taproom}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        // The Beer Club term charged every quarter, with its
+                        // way to stop it.
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
+                        $el('div', 'mb-4', lang('Subscriptions'), array(
+                            $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
+                        ), $show_when('has_subscriptions')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -582,6 +599,29 @@ $account_widgets = array(
             ), '3'),
             $field('bw-staff-bio', lang('A few words'), $textarea('bw-staff-bio', 'bio', 3, false)),
             $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the taproom page's map; the coordinates put its marker
+    // on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('bw-place-name', lang('Name'), $input('bw-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('bw-place-phone', lang('Phone'), $input('bw-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('bw-place-address', lang('Address'), $input('bw-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('bw-place-hours', lang('Hours'), $input('bw-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('bw-place-lat', lang('Latitude'), $input('bw-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('bw-place-lng', lang('Longitude'), $input('bw-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('bw-place-way', lang('How to get here'), $textarea('bw-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),

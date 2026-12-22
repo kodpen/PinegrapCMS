@@ -78,7 +78,7 @@ function _test_events_page_keys()
 		'tickets', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 }
 
@@ -403,10 +403,7 @@ function test_events_tickets_catalog_and_shop_pages()
 		if ($p['key'] === 'tickets') {
 			pg_assert_false(isset($p['requires']), 'tickets page without the shop');
 			pg_assert_contains('"templateWidget":"ticket_passes"', json_encode($p['tree']), 'tickets page places the passes on sale');
-			// Each pass card registers with its pass filled in.
-			foreach ($d['passes'] as $pass) {
-				pg_assert_contains(json_encode('{{page:registration}}?pass=' . rawurlencode($pass['title'])), json_encode($p['tree']), 'register with ' . $pass['sku']);
-			}
+			pg_assert_contains(json_encode('{{page:registration}}'), json_encode($p['tree']), 'the way to register stands without the shop');
 		} else {
 			pg_assert_same('ecommerce', $p['requires'], $p['key'] . ': needs the shop');
 		}
@@ -419,7 +416,12 @@ function test_events_tickets_catalog_and_shop_pages()
 	pg_assert_same('{{product_group:tickets}}', $c['product_group_id']);
 	pg_assert_same('{{tab:product}}', $c['detail_page_id']);
 	pg_assert_same('{{tab:cart}}', $c['add_to_cart_next_page_id']);
-	pg_assert_contains('"catalog_add_to_cart"', json_encode($t['widgets']['ticket_passes']['tree']), 'Add to cart');
+	$cards = json_encode($t['widgets']['ticket_passes']['tree']);
+	pg_assert_contains('"catalog_add_to_cart"', $cards, 'Add to cart');
+	// Each pass card registers with its pass filled in: the product's name,
+	// encoded for an address.
+	pg_assert_contains(json_encode('{{page:registration}}?pass=^^__short_description^^%%url%%'), $cards, 'register with the pass of the card');
+	foreach (array('__short_description', '__description', '__price_formatted', '__reference_label', '__reference_price') as $token) pg_assert_contains('"' . $token . '"', $cards, "a pass card reads $token from its product");
 
 	// The settings keys the renderers read.
 	$cart = $t['widgets']['cart']['config'];

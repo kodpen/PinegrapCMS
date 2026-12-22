@@ -4,7 +4,7 @@ description: Phone Launch Site template 2.1.0 (TR33): Support by E-mail page, My
 ---
 
 ## What did 2.1.0 add?
-- `features`: forms and workspace; Publish switches them on. A support box lives in Workspace › Mail, so without the Workspace no mail becomes a request.
+- `features`: forms and workspace (and commerce since 2.2.0, [[design-template-launch-shop]]); Publish switches them on. A support box lives in Workspace › Mail, so without the Workspace no mail becomes a request.
 - "Support by E-mail" (`support_email`, `/support-by-email`, public, in `pinegrap-launch/requests.php` after `support`): the page header links a sample address `support@example.com` (`mailto:`); three numbered steps (the template's `$step`, write, get the number, follow and answer) rise in with `_fx` slide-up, stagger 120, beside a box "What your request's page shows" that fades in; a tertiary band "All your requests in one place" fades in with My Account and "Use the form instead".
 - Search sections `email-request` and `request-page`.
 - `_fx` is written as a prop, not with `pages_public.php`'s `$fx`: the requests test loads `requests.php` without that file.

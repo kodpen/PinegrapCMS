@@ -59,7 +59,8 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
     
     $page_type = $row['page_type'];
     $folder_id = $row['page_folder'];
-    $page_name = $row['page_name'];
+    // A page in the Recycle Bin is shown under its own name.
+    $page_name = pg_row_shown_name($row['page_name'], $_GET['page_id'], $folder_id, pg_recycle_bin_folder_id());
     // Kept here: the form name lookup below reuses $row.
     $page_style = $row['page_style'];
     

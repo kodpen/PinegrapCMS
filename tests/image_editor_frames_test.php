@@ -403,6 +403,82 @@ function test_image_editor_frames_tile_dropped_on_frame()
 	pg_assert_same(5, $r['still'], 'the frame keeps its picture');
 }
 
+// A free photo (Openverse) dragged from the side panel onto a frame fills it
+// with the photo and its credit, in one change; dropped beside the frame, or
+// on one deleted while the photo loads, it is a layer at the drop point, and a
+// press with the frame only selected adds a layer, as a site picture's does.
+// The credit leaves the frame with its photo.
+function test_image_editor_frames_free_photo_dropped_on_frame()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_glyph', '_elements', '_starts', '_frames', '_openverse') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'window.fetch = function () { return Promise.resolve({ ok: true, blob: function () { return Promise.resolve({ type: "image/jpeg" }); } }); };' . "\n"
+		. 'var frame = function () { return { id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1 }; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["photos", "sticker", "image"] }; e.tool = "photos";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var changes = 0, drops = [], said = 0;' . "\n"
+		. 'e.doc = { layers: [frame()] }; e.sel = []; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.change = function (fn) { changes++; fn(this.doc); }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.readPicture = function () { return Promise.resolve({ src: "data:image/jpeg;base64,AA", w: 800, h: 400 }); };' . "\n"
+		. 'e.picture = function (src) { return Promise.resolve({ naturalWidth: 800, naturalHeight: 400, src: src }); };' . "\n"
+		. 'e.addLayers = function (list, off, drop) { drops.push([list[0].type, drop || null]); }; e.showMessage = function () { said++; };' . "\n"
+		. 'e.viewRect = function () { return { x: 0, y: 0, w: 1000, h: 500 }; };' . "\n"
+		. 'var info = M.openverseRecord({ id: "4bc43a04-ef46-4544-a0c1-63c63f56e276", title: "Fern", creator: "Ada", license: "cc0", foreign_landing_url: "https://example.org/1", width: 800, height: 400 });' . "\n"
+		. 'var out = {}, wait = function () { return new Promise(function (r) { setTimeout(r, 10); }); };' . "\n"
+		. 'e.tileDrop = { at: [250, 50] }; var p = e.placeOpenverse(info); out.left = e.tileDrop;' . "\n"
+		. 'p.then(function () {' . "\n"
+		. '  out.settled = !!e.doc.layers[0].src; out.filled = M.clone(e.doc.layers[0]); out.shown = M.openverseCredit(e.doc.layers[0]); out.added = drops.length; out.changes = changes; out.sel = e.sel;' . "\n"
+		. '  e.tileDrop = { at: [600, 300] }; return e.placeOpenverse(info);' . "\n"
+		. '}).then(function () { return e.placeOpenverse(info); }).then(function () {' . "\n"
+		. '  e.tileDrop = { at: [250, 50] }; var gone = e.placeOpenverse(info); e.doc.layers = []; return gone;' . "\n"
+		. '}).then(function () {' . "\n"
+		. '  out.drops = drops; e.doc.layers = [Object.assign(frame(), out.filled)]; e.frameFillFrom("f1", "/site.jpg", { fileId: 5 }); return wait();' . "\n"
+		. '}).then(function () {' . "\n"
+		. '  out.replaced = e.doc.layers[0]; e.doc.layers = [Object.assign(frame(), out.filled)]; e.frameRemove("f1"); out.emptied = e.doc.layers[0]; out.said = said;' . "\n"
+		. '  console.log(JSON.stringify(out));' . "\n"
+		. '});'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['settled'], 'the promise settles once the frame is filled');
+	pg_assert_same(0, $r['added'], 'no layer over the frame');
+	pg_assert_same(1, $r['changes'], 'one undo step');
+	pg_assert_same(array('f1'), $r['sel'], 'the frame is selected');
+	pg_assert_same(null, $r['left'], 'the drop point is taken');
+	pg_assert_same('data:image/jpeg;base64,AA', $r['filled']['src'] ?? null);
+	pg_assert_same('Fern', $r['filled']['fileName'] ?? null, 'the save names the file by the photo');
+	pg_assert_same('Fern', $r['filled']['alt'] ?? null);
+	pg_assert_same('Ada', $r['shown']['creator'] ?? null, 'the frame\'s panel shows the credit');
+	pg_assert_same('https://example.org/1', $r['shown']['page'] ?? null);
+	pg_assert_same(array(
+		array('image', array('at' => array(600, 300))),
+		array('image', null),
+		array('image', array('at' => array(250, 50))),
+	), $r['drops'], 'beside the frame, a press, and a frame deleted meanwhile: a layer');
+	pg_assert_same(5, $r['replaced']['fileId'] ?? null);
+	pg_assert_false(isset($r['replaced']['credit']) || isset($r['replaced']['alt']), 'another picture does not carry the credit');
+	pg_assert_false(isset($r['emptied']['credit']) || isset($r['emptied']['alt']), 'an emptied frame has no credit');
+	pg_assert_same(0, $r['said'], 'nothing is refused');
+}
+
 // "Move the photo" through the stage's own pointer handlers (onDown(),
 // onMove(), onUp() of the core), as a mouse drags it: the photo follows the
 // drag in one undo step and the drag ends with the button.

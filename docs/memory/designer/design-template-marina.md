@@ -4,9 +4,11 @@ description: Marina template (pinegrap-marina): kinds of berth, rates as words, 
 ---
 
 ## What does it ship?
-- Home (places `home_charters`, `home_events`, `google_reviews`, `home_posts`), `berths` and one `berth_<key>` per kind (visitor, seasonal, annual, mooring, drystack), `rates`, `services`, `facilities`, `arriving`, `rules`, `about`, `faq`; `charters` (`?type=`), `boat`, `boat_new` (staff); `berth_request` (`?kind=`, `?season=`), `request_view`, `my_requests`, `staff_requests`, `privacy`, `email_reply`; `charter_enquiry` (`?boat=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`; `events` (`?kind=`), `event`, `event_new`, `event_entry` (`?event=`), `entry_view`, `my_entries`, `staff_entries`; the standard pages with the blog called News ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`; the e-mail pages.
+- Home (places `home_charters`, `home_events`, `google_reviews`, `home_posts`), `berths` and one `berth_<key>` per kind (visitor, seasonal, annual, mooring, drystack), `rates`, `services`, `facilities`, `arriving`, `rules`, `about`, `faq`; `charters` (`?type=`), `boat`, `boat_new` (staff).
+- `berth_request` (`?kind=`, `?season=`), `request_view`, `my_requests`, `staff_requests`, `privacy`, `email_reply`; `charter_enquiry` (`?boat=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`.
+- `events` (`?kind=`), `event`, `event_new`, `event_entry` (`?event=`), `entry_view`, `my_entries`, `staff_entries`; `calendar`, `calendar_event`; the standard pages with the blog called News ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`; the e-mail pages.
 - No shop and no catalog: the harbour office takes payment on arrival (only `address_book` carries `requires => ecommerce`).
-- Shared: account_bar, notice, header, footer, staff_bar, berth_band, email_header/footer. Order 105, icon `bi-life-preserver`, look `minimal`, palette `midnight` (e-mail navy `#1e3a8a`). Contact group `newsletter`. Built in #7794–#8021 and #8035.
+- Shared: account_bar, notice, header, footer, staff_bar, berth_band, email_header/footer. Look `minimal`, palette `midnight` (e-mail navy `#1e3a8a`). Contact group `newsletter`. Built in #7794–#8021 and #8035.
 
 ## Why a main file plus a folder?
 - As Construction ([[design-template-construction]]): `pinegrap-marina.php` includes `parts.php`, `mail.php`, then `pages_public`, `charters`, `requests`, `events`, `standard`, `account` in one scope, returns kept as `$…_part`. `parts.php` owns `$kinds`, `$boats`, `$seasons`, `$page`; `events.php` sets `$events`; the main file never uses those names.
@@ -22,7 +24,7 @@ description: Marina template (pinegrap-marina): kinds of berth, rates as words, 
 ## What is the pmn- look?
 - `pmn-brand`, `pmn-display`, `pmn-eyebrow`, `pmn-hero`, `pmn-lift`, `pmn-price`, `pmn-quote`, `pmn-stat`; Josefin Sans headings, Nunito Sans body. No `opacity-*` text or fixed date. Field ids `mn-`.
 - Turkish: "bağlama yeri", "şamandıra", "kara park", "bağlama talebi", "kiralık tekne", "kiralama talebi", "kiralama masası" (charter desk), "kaptan", "regata".
-- Own-look: family [[designer-blocks-marina]] (#8159), pages [[design-template-marina-pages]] (version 2.0.0).
+- Own-look: family [[designer-blocks-marina]] (#8159), pages, calendar [[design-template-marina-pages]].
 
 ## Which tests cover it?
 - `design_template_marina_test.php` (data, shared parts, `_test_mn_page_keys()`) and `…_public_`, `…_charters_`, `…_requests_` (`_test_mnr_load()`), `…_events_` (`_test_mne_load()`), `…_standard_` (`_test_mns_load()`), `…_account_test.php`; `…_assembly_test.php` (settings, pages, widgets, placeholders, `pmn-` rules, threads, samples).

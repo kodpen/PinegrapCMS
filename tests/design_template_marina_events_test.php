@@ -55,9 +55,9 @@ function test_marina_events_pages_and_widgets()
 {
 	$d = _test_mne_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('events', 'event', 'event_new', 'event_entry', 'entry_view', 'my_entries', 'staff_entries',
+	pg_assert_same(array('events', 'calendar', 'calendar_event', 'event', 'event_new', 'event_entry', 'entry_view', 'my_entries', 'staff_entries',
 		'email_entry_new', 'email_entry_received'), array_keys($d['pages']));
-	$folders = array('events' => 'public', 'event' => 'public', 'event_entry' => 'public', 'event_new' => 'private',
+	$folders = array('events' => 'public', 'calendar' => 'public', 'calendar_event' => 'public', 'event' => 'public', 'event_entry' => 'public', 'event_new' => 'private',
 		'entry_view' => 'registration', 'my_entries' => 'registration', 'staff_entries' => 'private');
 	foreach ($folders as $key => $folder) pg_assert_same($folder, $d['pages'][$key]['folder'], "$key: folder");
 	pg_assert_true(!empty($d['pages']['event_new']['noindex']), 'the staff page is not indexed');
@@ -270,4 +270,34 @@ function test_marina_events_turkish_words()
 		if (preg_match('/^[a-z-]+$/', $key)) continue;
 		if (preg_match('/\bevent entr(y|ies)\b/i', $key)) pg_assert_true(mb_stripos($map[$key], 'katılım başvuru', 0, 'UTF-8') !== false, "'$key' says katılım başvurusu");
 	}
+}
+
+// The harbour's calendar: a month of the site's calendars whose dates open
+// the calendar event page; the events page and the footer link it, and
+// Publish fills it with sample events.
+function test_marina_events_calendar()
+{
+	$d = _test_mne_load();
+	pg_assert_true(isset($d['widgets']['marina_calendar']), 'the calendar widget');
+	if (!isset($d['widgets']['marina_calendar'])) return;
+	$cal = $d['widgets']['marina_calendar'];
+	pg_assert_same('calendar_view', pg_sw_widget_kind($cal['config']), 'a calendar view');
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same('monthly', $cal['config']['default_view'], 'a month at a time');
+	pg_assert_same('monday', $cal['config']['week_start'], 'Monday first');
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id'], 'dates open the calendar event page');
+	pg_assert_true(empty($cal['config']['calendar_ids']), 'every calendar of the site');
+	pg_assert_true(trim($cal['config']['empty_message']) !== '', 'says when the month is empty');
+	pg_assert_same('starter', $cal['tree'], 'the editor\'s layout');
+	$ev = $d['widgets']['marina_calendar_event'];
+	pg_assert_same('calendar_event_view', pg_sw_widget_kind($ev['config']), 'a calendar event view');
+	pg_assert_same('starter', $ev['tree'], 'the editor\'s layout');
+	pg_assert_false($d['pages']['calendar_event']['sitemap'], 'a calendar event is out of the sitemap');
+	$json = json_encode($d['pages']['calendar']['tree']);
+	pg_assert_contains('{{page:events}}', $json, 'the calendar links the events');
+	pg_assert_contains('"_fx"', $json, 'the calendar page moves');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['events']['tree']), 'the events link the calendar');
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-marina.php');
+	pg_assert_contains('{{page:calendar}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the calendar');
+	pg_assert_true(isset($tpl['events']) && count($tpl['events']['items']) >= 3, 'sample events');
 }

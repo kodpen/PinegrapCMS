@@ -286,3 +286,11 @@ function test_cityhall_assembly_pages_on_cityhall_blocks()
 	pg_assert_same(3, substr_count($area, 'pg-cityhall-guide '), 'a guide per service');
 	pg_assert_contains('"tag":"aside"', $area, 'the department beside the services');
 }
+
+// Publish fills the empty city calendar with sample events.
+function test_cityhall_assembly_sample_events()
+{
+	$tpl = _test_cy_asm_tpl();
+	pg_assert_true(isset($tpl['events']) && count($tpl['events']['items']) >= 3, 'sample events');
+	pg_assert_true(in_array('calendars', $tpl['features'], true), 'Calendars are switched on first');
+}

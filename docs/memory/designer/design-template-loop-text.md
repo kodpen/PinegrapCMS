@@ -15,7 +15,7 @@ description: The loop text test (TG8): inside a listing's loop a paragraph, head
 - Four-word sample texts pass unseen ("Ages 18 to 64", "Renews until you cancel."); a lower count would refuse the labels. The architect's look after a template lands catches those.
 
 ## What is on the list?
-- `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 10 (16 when the test came in; Bike Shop's bike, part, accessory and voucher catalogs left with #17118, its `home_bikes` with the row bound to `__description` in #17161). Each is a catalog card whose paragraph is one product's description:
+- `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 8 (16 when the test came in; Bike Shop's bike, part, accessory and voucher catalogs left with #17118, its `home_bikes` with the row bound to `__description` in #17161). Each is a catalog card whose paragraph is one product's description:
 - Theatre (4): ticket, gift card, gift and Friends catalogs. Museum (2): membership and gift catalogs. Skiresort (2): season pass and rental catalogs. Veterinary (2): plan and care catalogs. (Planetarium's left with its bound description.)
 
 ## How does a template leave the list?

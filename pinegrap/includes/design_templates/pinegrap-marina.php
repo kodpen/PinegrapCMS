@@ -48,8 +48,10 @@
  *
  * The arriving page shows the harbour's places (the Harbour Places
  * collection) as cards with a search box, on a map once the Maps feature is
- * on. Publish switches on what the template needs ('features'): the forms
- * and the map.
+ * on. The calendar page shows the site's calendars month by month, each
+ * date opening its calendar event. Publish switches on what the template
+ * needs ('features'), the forms, the map and the calendar, and fills an
+ * empty calendar with sample events ('events').
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -215,15 +217,31 @@ $marina_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marina'),
-    'version'     => '2.1.2',
+    'version'     => '2.2.0',
     // Switched on at the first Publish where they are off: the forms the
-    // request, contact and staff pages are, and the map of the arriving
-    // page.
-    'features'    => array('forms', 'maps'),
+    // request, contact and staff pages are, the map of the arriving page
+    // and the calendars the calendar page shows.
+    'features'    => array('forms', 'maps', 'calendars'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times.
+    'events'      => array(
+        'calendar' => lang('Harbour Calendar'),
+        'items'    => array(
+            array('name' => lang('Sundowner on the Quay'), 'day' => 5, 'start' => '19:00', 'minutes' => 120,
+                'description' => lang('Music and a drink by the visitor pontoon as the boats come in. No ticket needed.')),
+            array('name' => lang('Marina Open Day'), 'day' => 12, 'start' => '10:00', 'minutes' => 420,
+                'description' => lang('Walk the pontoons, look round the boatyard and go aboard a charter boat with its skipper.')),
+            array('name' => lang('Start Sailing Day'), 'day' => 18, 'start' => '09:30', 'minutes' => 420,
+                'description' => lang('A first day on a small keelboat with an instructor, for complete beginners.')),
+            array('name' => lang('Bay Regatta'), 'day' => 26, 'start' => '10:00', 'minutes' => 480,
+                'description' => lang('Three races in the bay for club and visiting boats; the skippers\' briefing opens the day.')),
+        ),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 105,
     'icon'        => 'bi-life-preserver',
-    'description' => lang('A marina or yacht harbour: visitor, seasonal and annual berths, swinging moorings and dry stack with a page per kind and the rates as words, harbour services and facilities, arriving by sea and by land with the harbour on a map, the harbour rules, charter boats and events with a page each, berth requests, charter enquiries and event entries the skipper follows from their account with the harbour\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A marina or yacht harbour: visitor, seasonal and annual berths, swinging moorings and dry stack with a page per kind and the rates as words, harbour services and facilities, arriving by sea and by land with the harbour on a map, the harbour rules, charter boats and events with a page each, a harbour calendar, berth requests, charter enquiries and event entries the skipper follows from their account with the harbour\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -239,7 +257,7 @@ return array(
     // every template shares.
     'highlights'  => array(
         lang('Visitor, seasonal and annual berths, swinging moorings and dry stack with a page per kind, and the rates per season as words.'),
-        lang('Charter boats and events as collections: a page per boat and per event, a filter by type and kind, and samples the staff replace from a form.'),
+        lang('Charter boats and events as collections: a page per boat and per event, a filter by type and kind, samples the staff replace from a form, and a harbour calendar month by month.'),
         lang('Berth requests, charter enquiries and event entries, each with its own page, status and the harbour\'s answers, followed from the skipper\'s account.'),
         lang('Harbour services and facilities, arriving by sea and by land, the harbour rules, News, a newsletter, an inbox, a staff area and a help.'),
         lang('The harbour office, the fuel dock, the boatyard and the car park on a map on the arriving page, with their hours and the way there.'),

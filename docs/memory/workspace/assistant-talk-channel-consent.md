@@ -22,6 +22,7 @@ description: A channel's first naming of Pinegrap AI or Claude: the card only th
 ## What is a channel request told, and what may it read?
 - The channel's lines as always. After "Remember" also `ws_talk_channel_told_lines()`: the asker's talk exists, how to read it, and to decide itself whether to look. The talk's `conversation` block is never put in.
 - Pinegrap AI gets `read_talk` beside `read_channel`; Claude's `GET /workspace/claude/requests/{id}/talk` answers for it. Both resolve the talk with `ws_talk_channel_read()`: the request asked by a message the asker wrote, their choice "Remember" for the channel, their own talk with that assistant (`ws_talk_ids()` of the asker), the request open (`ws_talk_channel_read_refused()`).
+- Answers given after the asker's own plans were read are left out, and no card is read then (`assistant-own-plans.md`).
 - Another person's talk is never told or read, whatever anybody chose.
 
 ## Where is it tested?

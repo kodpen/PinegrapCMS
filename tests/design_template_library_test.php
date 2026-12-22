@@ -145,7 +145,7 @@ function _test_lb_page_keys()
 		'join', 'membership_view', 'my_memberships', 'staff_memberships', 'email_membership_new', 'email_membership_received',
 		'reserve', 'reservation_view', 'my_reservations', 'staff_reservations', 'email_reservation_new', 'email_reservation_received',
 		'friends', 'product', 'cart', 'checkout', 'order', 'email_order',
-		'room_booking', 'room_booking_view', 'my_room_bookings', 'staff_room_bookings', 'email_room_booking_new', 'email_room_booking_received',
+		'room_booking', 'book_online', 'room_booking_view', 'my_room_bookings', 'staff_room_bookings', 'email_room_booking_new', 'email_room_booking_received',
 		'contact', 'accessibility', 'volunteer', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

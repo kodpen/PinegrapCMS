@@ -132,7 +132,7 @@ function _test_mn_page_keys()
 		'charters', 'boat', 'boat_new',
 		'berth_request', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_reply',
 		'charter_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
-		'events', 'event', 'event_new', 'event_entry', 'entry_view', 'my_entries', 'staff_entries',
+		'events', 'calendar', 'calendar_event', 'event', 'event_new', 'event_entry', 'entry_view', 'my_entries', 'staff_entries',
 		'email_request_new', 'email_request_received', 'email_enquiry_new', 'email_enquiry_received',
 		'email_entry_new', 'email_entry_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

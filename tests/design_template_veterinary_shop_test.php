@@ -58,8 +58,8 @@ function test_veterinary_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_veterinary_catalog', $catalog['folder']);
-	pg_assert_same(3, count($catalog['details']), 'the Details tab');
-	pg_assert_same(array('plans', 'care'), array_keys($catalog['groups']), 'two groups');
+	pg_assert_same(4, count($catalog['details']), 'the Details tab');
+	pg_assert_same(array('plans', 'plans_monthly', 'care'), array_keys($catalog['groups']), 'three groups');
 	foreach ($catalog['groups'] as $g => $group) {
 		pg_assert_same('root', $group['parent'], "$g under the site's top group");
 		pg_assert_true($group['title'] !== '' && $group['description'] !== '', "$g: title and description");
@@ -85,6 +85,17 @@ function test_veterinary_shop_catalog_follows_the_data()
 	}
 	pg_assert_same($expect, $got, 'a product per plan in the data\'s order, at a year of its price');
 	pg_assert_same(array('VET-PLAN-ADULT'), $featured, 'the plan most owners choose is featured');
+
+	// The same plans by the month, each charged again until it is cancelled.
+	$monthly = array();
+	foreach ($catalog['groups']['plans_monthly']['products'] as $p) {
+		$monthly[$p['sku']] = $p['price'];
+		pg_assert_same(false, $p['shippable'], $p['sku'] . ': a plan is not shipped');
+		pg_assert_true(!empty($p['recurring']), $p['sku'] . ': renews');
+	}
+	$expect = array();
+	foreach ($d['plans'] as $p) $expect[$p['sku'] . '-MONTHLY'] = $p['price'];
+	pg_assert_same($expect, $monthly, 'a renewing product per plan, at its monthly price');
 
 	$skus = array();
 	$featured = 0;
@@ -129,7 +140,7 @@ function test_veterinary_shop_widgets_point_at_each_other()
 {
 	$d = _test_vts_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('plan_catalog', 'care_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('plan_catalog', 'care_catalog', 'home_plans', 'health_plan_list', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'wishlist', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -137,7 +148,8 @@ function test_veterinary_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		if ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
+		// The monthly plans sit on two public pages, whose test covers them.
+		if (isset($d['pages'][$def['page']])) pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 		$slugs[$def['slug']][] = $wk;
 	}
 	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
@@ -145,6 +157,8 @@ function test_veterinary_shop_widgets_point_at_each_other()
 	$year = array();
 	foreach ($d['plans']['adult']['price'] as $c => $amount) $year[$c] = $amount * $d['plans']['adult']['months'];
 	$listings = array(
+		'home_plans' => array('plans_monthly', $d['plans']['adult']['price']),
+		'health_plan_list' => array('plans_monthly', $d['plans']['adult']['price']),
 		'plan_catalog' => array('plans', $year),
 		'care_catalog' => array('care', $d['care']['dental_kit']['price']),
 	);
