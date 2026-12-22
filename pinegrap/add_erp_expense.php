@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 // The Currency box keeps a stored code taken off the list since (erp_invoice_form_keep_currency()).
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_expense');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_expenses.php';
@@ -398,7 +399,7 @@ if (!$_POST) {
             ' . $liveform->output_notices() . '
 
             <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '">
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 ' . (($id > 0) ? '<input type="hidden" name="id" value="' . $id . '" />' : '') . '
                 <div class="row">
                 <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -655,6 +656,11 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // Only a new expense: a change saved twice is the same change.
+    if ($id === 0) {
+        pg_form_saved_once_open('add_erp_expense');
+    }
+
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array category or till as record 1 and paid
     // from it, (string) wrote "Array" into the supplier and the description.
@@ -828,6 +834,9 @@ if (!$_POST) {
     if ($another && ($file_warning === '') && ($repeat_warning === '')) {
         $liveform_next = new liveform('add_erp_expense');
         $liveform_next->add_notice(h(lang(array('string' => 'Expense #{var:1} recorded; enter the next one below.', 'vars' => $saved_id))) . ' <a class="alert-link" href="edit_erp_expense.php?id=' . $saved_id . '">' . lang('Open the expense') . '</a>');
+        if ($id === 0) {
+            pg_form_saved_once_remember('add_erp_expense', PATH . SOFTWARE_DIRECTORY . '/add_erp_expense.php', 'add_erp_expense');
+        }
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_expense.php');
     }
 
@@ -840,6 +849,10 @@ if (!$_POST) {
 
     if ($repeat_warning !== '') {
         $liveform_view->add_warning(h(lang('The expense was saved, but it does not repeat:') . ' ' . $repeat_warning));
+    }
+
+    if ($id === 0) {
+        pg_form_saved_once_remember('add_erp_expense', PATH . SOFTWARE_DIRECTORY . '/edit_erp_expense.php?id=' . $saved_id . $send_to_query, 'edit_erp_expense');
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_expense.php?id=' . $saved_id . $send_to_query);
