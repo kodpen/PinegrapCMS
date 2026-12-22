@@ -2,13 +2,15 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * What the Commerce settings' Tax switch leaves in the carts that are open
- * when it is turned off. The checkout takes a line's tax only while Tax is
+ * What the Commerce settings' Tax switches leave in the carts that are open
+ * when they are turned off. The checkout takes a line's tax only while Tax is
  * on (update_order_item_taxes()) and its pages print a tax row only then,
  * but submit_order.php adds up what the lines hold: a cart taxed before
  * would be charged a tax no page shows, or be refused at every try because
  * the total is higher than the one shown. So the save that leaves Tax off
- * takes the stored tax off the open carts.
+ * takes the stored tax off the open carts. The Allow tax-exempt switch leaves
+ * the same behind: orders.tax_exempt, ticked while the box was offered, kept
+ * a cart without tax after the store had stopped offering it.
  *
  * Loaded by the Commerce settings save (includes/settings/commerce.save.php).
  *
@@ -54,6 +56,18 @@ function pg_open_cart_tax_statements($tax_on, $exempt_on, array $columns, $now)
                 order_items.tax_country = ''" : '') . "
             WHERE " . $open . "
                 AND ((order_items.tax_total <> 0) OR (order_items.tax <> 0))",
+            $params,
+        );
+    }
+
+    // The exemption of a VAT id VIES confirmed is no answer to the box.
+    if (!$exempt_on) {
+        $statements[] = array(
+            "UPDATE orders
+            SET orders.tax_exempt = 0
+            WHERE " . $open . "
+                AND (orders.tax_exempt = 1)" . (!empty($columns['vat_id']) ? "
+                AND (orders.vat_id = '')" : ''),
             $params,
         );
     }
