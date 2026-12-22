@@ -456,7 +456,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     $output_options .= '
                     <div class="form-field">
                         ' . $liveform->output_field(array('type'=>'radio', 'name'=>$field['id'], 'id'=>'software_option_' . $option['id'], 'value'=>$option['value'], 'checked'=>$checked, 'class'=>'radio')) . '
-                        <label for="software_option_' . $option['id'] . '"> ' . h($option['label']) . '</label>
+                        <label class="pg-text-2" for="software_option_' . $option['id'] . '"> ' . h($option['label']) . '</label>
                     </div>';
                 }
 
@@ -464,7 +464,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     '<div class="col-12 my-3 ' . $row_class . '">
                         ' . pg_submitted_form_group_hidden_field($field, $existing) . '
                         <fieldset>
-                            <legend class="form-label fs-md">' . h($field['label']) . '</legend>
+                            <legend class="form-label">' . h($field['label']) . '</legend>
                             ' . $output_options . '
                         </fieldset>
                     </div>';
@@ -497,8 +497,8 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
                     $output_options .= '
                     <div class="form-field">
-                        ' . $liveform->output_field(array('type'=>'checkbox', 'name'=>$name, 'id'=>'software_option_' . $option['id'], 'value'=>$option['value'], 'checked'=>$checked, 'class'=>'check')) . '
-                        <label for="software_option_' . $option['id'] . '"> ' . h($option['label']) . '</label>
+                        ' . $liveform->output_field(array('type'=>'checkbox', 'name'=>$name, 'id'=>'software_option_' . $option['id'], 'value'=>$option['value'], 'checked'=>$checked, 'class'=>'check pg-checkbox')) . '
+                        <label class="pg-text-2" for="software_option_' . $option['id'] . '"> ' . h($option['label']) . '</label>
                     </div>';
                 }
 
@@ -516,7 +516,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     '<div class="col-12 my-3 ' . $row_class . '">
                         ' . pg_submitted_form_group_hidden_field($field, $existing) . '
                         <fieldset>
-                            <legend class="form-label fs-md">' . h($field['label']) . '</legend>
+                            <legend class="form-label">' . h($field['label']) . '</legend>
                             ' . $output_options . '
                         </fieldset>
                     </div>';
@@ -536,11 +536,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
                     $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
-                        <div class="border rounded p-3">
+                        <div class="pg-card-inner p-4">
                             <label class="form-label">' . h($field['label']) . '</label>
                             ' . ($signature_record
                                 ? pg_signature_display($signature_record)
-                                : '<div class="fg-secondary">' . lang('Not signed') . '</div>') . '
+                                : '<div class="pg-text-2">' . lang('Not signed') . '</div>') . '
                         </div>
                     </div>';
 
@@ -550,7 +550,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 } else {
                     $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
-                        <div class="border rounded p-3">
+                        <div class="pg-card-inner p-4">
                             ' . pg_signature_field($field) . '
                             ' . $field_required . '
                         </div>
@@ -588,9 +588,9 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     // A file in the Recycle Bin still opens, but goes when the bin
                     // is emptied; a deleted one is only a note.
                     if ($attachment['state'] == 'binned') {
-                        $output_file_note = '<div class="form-text fg-warning mt-0 mb-2">' . lang('This file is in the Recycle Bin. Restore it in the File Manager or it will be lost when the bin is emptied.') . '</div>';
+                        $output_file_note = '<div class="pg-field-help fg-warning mt-0 mb-3">' . lang('This file is in the Recycle Bin. Restore it in the File Manager or it will be lost when the bin is emptied.') . '</div>';
                     } elseif ($attachment['state'] == 'deleted') {
-                        $output_file_note = '<div class="form-text fg-warning mt-0 mb-2">' . lang('The attached file was deleted from the File Manager.') . '</div>';
+                        $output_file_note = '<div class="pg-field-help fg-warning mt-0 mb-3">' . lang('The attached file was deleted from the File Manager.') . '</div>';
                     }
 
                     // If there is an existing file for this field, then output info for
@@ -601,20 +601,20 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                             ? '<div class="mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" alt="" width="240" loading="lazy"></div>'
                             : '';
                         $output_file_info .= '
-                        <div class="mb-2">
-                            <a class="btn btn-subtle theme-secondary border text-truncate" style="max-width:100%" href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank">
-                                <span class="material-icons">attach_file</span>
-                                ' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')
+                        <div class="mb-3">
+                            <a class="pg-button pg-button-quiet max-w-100" href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank">
+                                <i class="bi bi-paperclip" aria-hidden="true"></i>
+                                <span class="text-truncate">' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')</span>
                             </a>
                         </div>';
-                        $output_upload_label = '<div class="form-text mt-0 mb-1">' . lang('Replace File') . ':</div>';
+                        $output_upload_label = '<div class="pg-field-help mt-0 mb-2">' . lang('Replace File') . ':</div>';
 
                         // If this field is optional, then output delete option.
                         if ($field['required'] == 0) {
                             $output_delete_option = '
-                            <div class="form-field mt-2">
-                                <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=> $field['id'] . '_delete_file', 'id'=> $field['id'] . '_delete_file', 'value'=>'1', 'class'=>'danger no-bs')) . '</div>
-                                <label class="fg-danger" for="' . $field['id'] . '_delete_file">' . lang('Delete File') . '</label>
+                            <div class="d-flex align-items-center gap-3 mt-3">
+                                ' . $liveform->output_field(array('type'=>'checkbox', 'name'=> $field['id'] . '_delete_file', 'id'=> $field['id'] . '_delete_file', 'value'=>'1', 'class'=>'pg-switch no-bs')) . '
+                                <label class="pg-text-2 fg-danger" for="' . $field['id'] . '_delete_file">' . lang('Delete File') . '</label>
                             </div>';
                         }
                     }
@@ -627,12 +627,12 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // here was not kept, so say so next to the box.
                 if (in_array((string) $field['id'], $choose_again, true)) {
                     $file_attributes['aria-describedby'] = 'choose_again_' . $field['id'];
-                    $output_choose_again = '<div id="choose_again_' . h($field['id']) . '" class="form-text fg-warning">' . lang('The file you chose was not kept because the form was sent back. Please choose it again.') . '</div>';
+                    $output_choose_again = '<div id="choose_again_' . h($field['id']) . '" class="pg-field-help fg-warning">' . lang('The file you chose was not kept because the form was sent back. Please choose it again.') . '</div>';
                 }
 
                 $output_fields .=
                 '<div class="col-12 my-3 ' . $row_class . '">
-                    <div class="border rounded p-3">
+                    <div class="pg-card-inner p-4">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $output_file_note . $output_file_info . '
                         ' . $output_upload_label . $liveform->output_field($file_attributes) . '
@@ -678,7 +678,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'11', 'data-pg-time' => '')) . '
                         ' . $field_required . '
-                        <div class="form-text text-end">' . lang(array('string' => 'Format: {var:1}', 'vars' => array(pg_time_format_help()))) . '</div>
+                        <div class="pg-field-help">' . lang(array('string' => 'Format: {var:1}', 'vars' => array(pg_time_format_help()))) . '</div>
                     </div>';
                 break;
 
@@ -1393,19 +1393,19 @@ function pg_submitted_form_save_value($liveform, $form_id, $field, $visitor = fa
 }
 
 /**
- * One label and value line of a status column card. Pure.
+ * One label and value line of a status column card, inside its
+ * <dl class="pg-kv">. Pure.
  *
  * @param string $label  Plain text
  * @param string $value  HTML
- * @param bool   $last   The last line has no rule under it
  * @return string  HTML
  */
-function pg_submitted_form_status_row($label, $value, $last = true)
+function pg_submitted_form_status_row($label, $value)
 {
     return '
-                                            <div class="d-flex justify-content-between gap-3 py-2' . ($last ? '' : ' border-bottom') . '">
-                                                <dt class="fw-normal">' . h($label) . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break">' . $value . '</dd>
+                                            <div>
+                                                <dt>' . h($label) . '</dt>
+                                                <dd>' . $value . '</dd>
                                             </div>';
 }
 

@@ -33,5 +33,5 @@ function test_submitted_form_field_frames_sit_inside_the_column()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 	pg_assert_false(strpos($source, 'col-12 border py-3') !== false, 'no frame drawn on a grid column');
-	pg_assert_same(3, substr_count($source, '<div class="border rounded p-3">'), 'the two signature boxes and the upload field are framed inside their column');
+	pg_assert_same(3, substr_count($source, '<div class="pg-card-inner p-4">'), 'the two signature boxes and the upload field are framed inside their column');
 }

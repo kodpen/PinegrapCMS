@@ -674,11 +674,11 @@ function pg_form_reply_card($state)
     if ($address === '') {
         $body = '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
     } elseif ($conversation_url !== '') {
-        $body = '<dl class="mb-0">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+        $body = '<dl class="pg-kv">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="pg-text-meta mt-2">' . h(lang('This submission has a conversation on the site.')) . '</div>'
             . '<a class="pg-button pg-button-quiet pg-button-sm mt-3" href="' . h($conversation_url) . '" target="_blank" rel="noopener">' . h(lang('Open conversation')) . '</a>';
     } else {
-        $body = '<dl class="mb-0">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+        $body = '<dl class="pg-kv">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="mt-3"><label class="pg-field-label" for="reply_message">' . h(lang('Message')) . '</label>'
             . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
             . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'

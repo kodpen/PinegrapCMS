@@ -1051,7 +1051,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
     $body = '';
 
     if (!$rows) {
-        $body = '<p class="fg-secondary mb-0">' . lang('No revisions yet. One is recorded with every save that changes this item.') . '</p>';
+        $body = '<p class="pg-text-2 mb-0">' . lang('No revisions yet. One is recorded with every save that changes this item.') . '</p>';
     } else {
         $list = '';
 
@@ -1064,15 +1064,15 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                     <td>' . h(($row['user_username'] !== null && $row['user_username'] !== '') ? $row['user_username'] : lang('Unknown')) . '</td>
                     <td>' . h(pg_record_revision_source_label($row['source'])) . '</td>
                     <td class="text-end text-nowrap">
-                        <a class="btn btn-sm btn-text theme-secondary" href="' . h($base . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>
-                        <a class="btn btn-sm btn-outline theme-secondary" href="' . h($base . '&revision=' . $no) . '">' . lang('Load') . '</a>
+                        <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>
+                        <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($base . '&revision=' . $no) . '">' . lang('Load') . '</a>
                     </td>
                 </tr>';
         }
 
         $body =
             '<div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table pg-embedded-table fs-sm mb-0">
                     <thead><tr>
                         <th scope="col">' . lang('Revision') . '</th>
                         <th scope="col">' . lang('When') . '</th>
@@ -1092,8 +1092,8 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
     }
 
     return
-        '<div class="card my-7" id="history">
-            <div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">' . lang('History') . '</div>
+        '<div class="card pg-card my-7" id="history">
+            <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('History') . '</h2>
             <div class="card-body">' . $body . '</div>
         </div>';
 }
@@ -1133,7 +1133,7 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
 
         $out .=
             '<tr>
-                <th scope="row">' . h($row['label']) . ($row['changed'] ? ' <span class="badge theme-warning fw-light">' . lang('Changed') . '</span>' : '') . '</th>
+                <th scope="row" class="bg-transparent fw-medium align-middle">' . h($row['label']) . ($row['changed'] ? ' <span class="pg-pill pg-tone-amber">' . lang('Changed') . '</span>' : '') . '</th>
                 <td' . ($row['changed'] ? ' class="fw-semibold"' : '') . '>' . (($old !== '') ? h($old) : '-') . '</td>
                 <td>' . (($new !== '') ? h($new) : '-') . '</td>
             </tr>';
@@ -1142,9 +1142,9 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
     $no = (int) $revision['revision_no'];
 
     return
-        '<h3 class="h6 mt-7">' . lang(array('string' => 'Revision {var:1} compared with the current values', 'vars' => array($no))) . '</h3>
+        '<h3 class="pg-title-status mt-7">' . lang(array('string' => 'Revision {var:1} compared with the current values', 'vars' => array($no))) . '</h3>
         <div class="table-responsive">
-            <table class="table table-sm align-top mb-5">
+            <table class="table pg-embedded-table fs-sm mb-5">
                 <thead><tr>
                     <th scope="col">' . lang('Field') . '</th>
                     <th scope="col">' . lang(array('string' => 'Revision {var:1}', 'vars' => array($no))) . '</th>
@@ -1153,7 +1153,7 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
                 <tbody>' . $out . '</tbody>
             </table>
         </div>
-        <a class="btn btn-sm btn-solid theme-primary" href="' . h($base . '&revision=' . $no) . '">' . lang(array('string' => 'Load revision {var:1}', 'vars' => array($no))) . '</a>';
+        <a class="pg-button pg-button-quiet" href="' . h($base . '&revision=' . $no) . '">' . lang(array('string' => 'Load revision {var:1}', 'vars' => array($no))) . '</a>';
 }
 
 /**

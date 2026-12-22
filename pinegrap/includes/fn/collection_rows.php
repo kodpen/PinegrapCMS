@@ -1409,9 +1409,9 @@ function pg_coll_rows_parent_row($parent)
     if (!is_array($parent) || empty($parent['id'])) return '';
     // The line of pg_submitted_form_status_row(), which this module does not load.
     return '
-                                            <div class="d-flex justify-content-between gap-5 py-3 border-bottom">
-                                                <dt class="fw-normal">' . h(lang('Row of')) . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break"><a class="pg-link-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . (int)$parent['id'] . '">' . h((string)$parent['reference_code']) . '</a></dd>
+                                            <div>
+                                                <dt>' . h(lang('Row of')) . '</dt>
+                                                <dd><a class="pg-link-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . (int)$parent['id'] . '">' . h((string)$parent['reference_code']) . '</a></dd>
                                             </div>';
 }
 

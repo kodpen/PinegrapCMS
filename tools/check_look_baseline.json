@@ -381,10 +381,6 @@
         "button": 2,
         "tabs": 0
     },
-    "edit_submitted_form.php": {
-        "button": 1,
-        "tabs": 0
-    },
     "edit_theme_file.php": {
         "button": 4,
         "tabs": 0
@@ -676,10 +672,6 @@
         "button": 1,
         "tabs": 0
     },
-    "includes/fn/record_revisions.php": {
-        "button": 3,
-        "tabs": 0
-    },
     "includes/fn/returns.php": {
         "button": 2,
         "tabs": 0
@@ -765,10 +757,6 @@
         "tabs": 0
     },
     "includes/forms/product_group_form.php": {
-        "button": 1,
-        "tabs": 0
-    },
-    "includes/forms/submitted_form_form.php": {
         "button": 1,
         "tabs": 0
     },
