@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-campaign-writes
-description: PP4e writes: kinds campaign, contact_group and event_location (ai_campaign_kinds.php); rights, ids, the leave, the shared contact group delete, what changes.php still owes
+description: PP4e writes: kinds campaign, contact_group and event_location (ai_campaign_kinds.php); rights, ids, the leave, the shared contact group delete, when it is checked
 ---
 
 ## What do they add?
@@ -21,7 +21,7 @@ description: PP4e writes: kinds campaign, contact_group and event_location (ai_c
 ## What does a leave apply at once?
 - campaign is classed asks with ask_always and every field tier 3: a send, and what a ready campaign sends, is asked every time. contact_group and event_location are may; a delete is tier 3.
 
-## What does changes.php still owe?
-- `ws_change_check()` has no case for the three kinds yet (changes.php was held by PP4d), so a proposal is stored unchecked; every writer calls `ws_ai_campaign_check()` before it writes. The case line `case 'campaign': case 'contact_group': case 'event_location': return ws_ai_campaign_check(...)` is the next change of changes.php.
+## When is it checked?
+- When it is proposed (`ws_change_check()` asks `ws_ai_campaign_check()`, PR #17566) and by each writer before it writes.
 
 Related: pinegrap-ai-agenda-writes.md, pinegrap-ai-content-writes.md, designer/studio-assistant-design-routes.md, docs/memory/plans/pinegrap-ai-claude-parity.md

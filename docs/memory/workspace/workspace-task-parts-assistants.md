@@ -13,6 +13,7 @@ module: ws_task_files
 - Each is checked as its route checks it (`ws_ai_ws_task_parts_check()`): due time, estimate and labels by `ws_task_update_check()`; column `ws_task_set_stage_check()`; item added `ws_task_item_add_check()`; tick `ws_task_check_set_check()`; cover `ws_task_cover_check()`.
 - Refused together: `column` with `status`; a checklist part with `description`; one item both ticked and cleared (`ws_ai_ws_task_parts_clash()`, pure).
 - Written after the fields, in that order, each on the task as it is by then (`ws_ai_ws_task_parts_write()`); the cover already chosen writes nothing.
+- A tick alone is a change, and one approved late is out of date: `workspace-change-moves.md`.
 - The card shows labels by name (`ws_change_label_names()`); the record carries `__labels` and `__due_time` (`ws_change_record()`).
 
 ## How does a file get on a task?

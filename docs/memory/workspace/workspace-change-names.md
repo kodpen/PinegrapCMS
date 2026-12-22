@@ -1,0 +1,24 @@
+---
+name: workspace-change-names
+description: What a change card and its decision call their record and who reads the values: a booking's customer hidden, a channel, file or note named to its readers only
+---
+
+## Who reads a card's values?
+- `ws_change_sees()` (`includes/workspace/change_names.php`): whoever holds the kind's right; for a booking, which has none, whoever reaches that booking on the agenda. A booking not made yet: the person who asked and whoever reaches every booking. The others see that a change waits, without the customer's name.
+
+## Which decisions leave values out?
+- `ws_change_decision_private()`: contact and booking. Every member of the channel reads the decision. A contact is its tag; a booking its number, service and time (`ws_assist_up_record_label()`), else "Booking #12", and its status (`ws_change_decision_open()`). Before PR #17566 the customer's e-mail address and phone were posted (#17543).
+
+## How is a record without a tag named in the decision?
+- By the name the change gives it, else the one it held (`ws_change_name_after()`), else `ws_assist_up_record_label()`, else kind and number ("Gift Card #4"). The person's own status and quiet hours have no number. Before, a change that left the name as it was read "“” (Tax Zone) was changed" (#17548).
+- A note, a group of notes, a table's row, a flow and a message's file open to some people only: named in the person's own talk (a file also in its message's channel), by kind and number in any other channel (`ws_change_decision_named()`).
+
+## How does a card name what it is about?
+- An update without a tag names its record through `ws_change_reader_name()`, each kind behind its own gate (`ws_note_for()`, `ws_can_read_channel()`, `ws_flow_for()`, `ws_wtable_access()`, `ws_change_allowed()`); a locked note through `ws_note_lock_name()`.
+- A field holding a number points at a channel, a file, a note or a note group by `ws_change_points_to()`: its name for a reader who may see it, its number for the others (`ws_change_point_show()`); the API gives the same words. In the decision a channel and a file are tags, which each reader reads by their own rights (#17544).
+- A new kind with such a field, or without a tag, gets its line in these functions.
+
+## Where is it tested?
+- `tests/workspace_change_names_test.php`. The queries were not run against a database.
+
+Related: workspace-change-moves.md, workspace-change-proposal-display.md, workspace-create-contact-row.md, pinegrap-ai-agenda-writes.md
