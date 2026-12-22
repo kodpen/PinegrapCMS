@@ -664,10 +664,12 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // and its profiles, flowers for each occasion (the order request with the
 // occasion chosen), Our Work by kind, the customer's pages and the
 // florist's pages; at the bottom the year, the site's name and the
-// promise. Favourites is linked only while the shop is on: a visitor who is
-// not signed in has no other way to the flowers they saved.
+// promise. Favourites and the parcel's page are linked only while the shop is
+// on: a visitor who is not signed in has no other way to the flowers they
+// saved.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $occasions, $event_services, $florist, $query, $attr) {
     $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -724,7 +726,10 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $occasions
                         $link(lang('Flower Care'), '{{page:care}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array())),
+                    ), $shop_on ? array(
+                        $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
+                    ) : array())),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Florist'), 'h6 text-uppercase small fw-bold mb-3'),

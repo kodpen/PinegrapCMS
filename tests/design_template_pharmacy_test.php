@@ -128,7 +128,7 @@ function _test_rx_page_keys()
 // The pages that exist only with the shop.
 function _test_rx_shop_keys()
 {
-	return array('shop', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('shop', 'product', 'cart', 'checkout', 'order', 'favourites', 'email_order');
 }
 
 function test_pharmacy_data_hangs_together()
@@ -234,9 +234,15 @@ function test_pharmacy_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_rx_trees());
 	foreach (_test_rx_shop_keys() as $key) {
+		if ($key === 'favourites') continue;
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_rx_load();
+	// Favourites: in the footer only, and only while the shop is on (a
+	// guest's way to the saved products).
+	$footer = json_encode($d['footer']);
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($footer, '{{page:favourites}}') !== false, 'the footer links Favourites with the shop on');
+	pg_assert_same(substr_count($footer, '{{page:favourites}}'), substr_count($json, '{{page:favourites}}'), 'and no other shared part does');
 	pg_assert_contains('{{page:prescription}}', json_encode($d['header']), 'the header asks for a prescription');
 	$nodes = array();
 	_test_rx_nodes($d['header'], $nodes);

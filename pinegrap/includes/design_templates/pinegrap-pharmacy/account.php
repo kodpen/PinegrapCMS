@@ -337,6 +337,7 @@ $account_links = array(
 );
 $account_links[] = $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}');
 $account_links[] = $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url');
+if ($shop) $account_links[] = $account_link('bi-heart', lang('Favourites'), '#', '__my_account_wishlist_url');
 if ($shop) $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
 $account_links[] = $account_link('bi-shield-lock', lang('Change Password'), '#', '__change_password_url');
 $account_links[] = $account_link('bi-envelope-paper', lang('Email Preferences'), '#', '__email_preferences_url');
