@@ -137,3 +137,22 @@ function test_site_photos_fit()
 	pg_assert_same(null, pg_site_photos_fit($path, 85));
 	unlink($path);
 }
+
+/**
+ * The alternative text: the photo's title, or the band's words when the
+ * title is none or only a camera's file name.
+ */
+function test_site_photos_alt()
+{
+	pg_assert_same('Olive grove, Crete', pg_site_photos_alt(" Olive\n grove, Crete ", 'olive farm'));
+	pg_assert_same('Route 66 at dusk', pg_site_photos_alt('Route 66 at dusk', 'road'), 'a number in a title is a title');
+	pg_assert_same('Zeytinlik', pg_site_photos_alt('Zeytinlik.JPG', 'olive farm'), 'without a file\'s extension');
+	pg_assert_same('富士', pg_site_photos_alt('富士', 'mountain'), 'a short title of another script');
+
+	foreach (array('', '  ', 'IMG_2041', 'DSC_0042.jpg', 'DSCF1201', 'P1010023.JPG', '20190612_101530', 'image', 'Untitled', '-', 'PXL_20210503_1', 'DJI 0031') as $title) {
+		pg_assert_same('olive farm', pg_site_photos_alt($title, 'olive farm'), 'tells nothing: ' . $title);
+	}
+
+	pg_assert_same(120, mb_strlen(pg_site_photos_alt(str_repeat('ş', 200), 'x')), 'cut');
+	pg_assert_contains("'alt' => pg_site_photos_alt(\$record['title'], \$ask['q'])", pg_test_function_source('pg_site_photos_request'));
+}

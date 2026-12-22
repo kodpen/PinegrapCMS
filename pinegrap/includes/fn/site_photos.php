@@ -96,6 +96,28 @@ function pg_site_photos_words($text)
 }
 
 /**
+ * A photo's alternative text: its title without a file's extension, or the
+ * words it was found by when the title says nothing of what it shows (none,
+ * a number, the name a camera or a phone gave the file). Pure.
+ *
+ * @param mixed  $title
+ * @param string $words the band's search words
+ * @return string at most 120 characters
+ */
+function pg_site_photos_alt($title, $words)
+{
+    $title = is_scalar($title) ? trim((string) preg_replace('/\s+/u', ' ', (string) $title)) : '';
+    $title = (string) preg_replace('/\.(?:jpe?g|png|gif|webp|tiff?)$/i', '', $title);
+    $letters = trim((string) preg_replace('/[^\p{L}]+/u', ' ', $title));
+
+    if (($letters === '') || preg_match('/^(?:img|dsc[nf]?|p|pict?|pxl|dji|mvi|gopr|cimg|sam|scan|image|photo|picture|untitled)$/i', $letters)) {
+        $title = $words;
+    }
+
+    return trim(mb_substr($title, 0, 120));
+}
+
+/**
  * The first $n records not yet used, by id. Pure.
  *
  * @param array    $records ws_canvas_photo_search()'s photos
@@ -269,10 +291,10 @@ function pg_site_photos_request($request, $user)
 
     foreach ($in['asks'] as $ask) {
         $found = ($ask['n'] > 0) ? ws_canvas_photo_search('openverse', $ask['q'], 1, '') : array('error' => '', 'photos' => array());
-        $out[] = ($found['error'] !== '') ? array() : pg_site_photos_gather($found['photos'], $ask['n'], $used, $spare, function ($record) use ($folder, $user) {
+        $out[] = ($found['error'] !== '') ? array() : pg_site_photos_gather($found['photos'], $ask['n'], $used, $spare, function ($record) use ($ask, $folder, $user) {
             $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
 
-            return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
+            return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $ask['q']),
                 'width' => (int) $file['width'], 'height' => (int) $file['height']);
         });
     }
