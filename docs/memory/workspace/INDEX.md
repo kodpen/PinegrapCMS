@@ -192,6 +192,7 @@
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
+- assistant-task-rest-writes.md: Pinegrap AI proposes the rest of a task (PP5f): note changed or deleted, task restored or copied, checklist item made a task, repeat, hand-over, time and timer; who presses, late cards
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
@@ -424,6 +425,7 @@
 - mail-domain-warning.md: The warning before a Workspace e-mail goes to a domain that does not exist: Send anyway, Change the address, "Did you mean …?", the API's 409 unknown_domain [decision: decisions-made-workspace-23.md]
 - mail-draft-send-claim.md: Workspace e-mail draft Send claims the draft first (conditional UPDATE on sent_at, 300 s stale), so two Sends at once never mail the customer twice; release on failure and at shutdown
 - mail-drafts-app-pill.md: The Drafts view names the application an e-mail draft was kept through (MT5b): the violet pill, where its name is read, "an assistant" for a deleted application
+- mail-drafts-last-row.md: Incoming e-mail, Drafts view: what the list says once its last draft was deleted or sent, where the words come from, and how the screen's other lists become empty
 - mail-drafts-remind-hunt.md: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-12-19): the draft sent twice, "Last e-mail" moved by a draft, the Drafts view's buttons and removed mailbox; what read clean
 - mail-drafts.md: E-mail drafts kept on the server (MT3a #9516, MT3b): the ws_mail_items row, who reads and changes one, the routes and tools, the readers that leave drafts out, the E-mails screen's Drafts view
 - mail-email-fields.md: What email() gained for Workspace mail (G3a #2846, #8646): cc and bcc, the threading headers it lets through, a box's own SMTP server, and the site's mark every mail carries for the loop gate
@@ -543,6 +545,7 @@
 - personal-calendar-census-readers.md: PC1 census (2026-11-14): every reader of the Work Calendar's rows (ws_events) and of Today, which one asks whose row it is, and what each must do with a person's private plan
 - personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step [decision: here]
 - personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan [decision: here]
+- personal-plan-days-shown.md: My calendar's days in words: a plan of several days (length line, no time on later days, one list row), the rule's step, the range's title per language, the bar's title line
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: Bug hunts of a personal plan's roadmap steps, customer and team templates (2026-12-08; 2026-12-22, #17578): steps lost on an early Save, in two tabs or with a repeat; what read clean
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
@@ -551,7 +554,7 @@
 - pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids [decision: here]
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
-- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
+- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5f); the test; commands as plumbing
 - pinegrap-ai-store-writes-more.md: Change kinds commission (status) and cart_quote (made, cancelled) of ai_store_kinds.php, and the store kinds search_records reads (gift_card, commission, cart_quote): scopes, rights, always asked
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
 - pinegrap-ai-translation-writes.md: PP4f writes: change kinds glossary_term, translation_update and group_members (ai_content_more_kinds.php); rights, ids, what is always asked, the functions shared with the Site API
