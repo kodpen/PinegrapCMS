@@ -15,4 +15,4 @@ description: Decisions made, product part 277 (2026-12-22): French and Spanish a
 
 ## How did the architect settle the rest? (architect, 2026-12-22)
 - French of France with "vous"; neutral international Spanish with "usted". The catalogue names are "Français" and "Español", the week from Monday.
-- German's missing keys since 2026-11-27 are topped up in a step of their own (`plans/panel-language-german-top-up.md`).
+- German's missing keys since 2026-11-27 were topped up in a step of their own (DE10, `core/lang-pack-german.md`).
