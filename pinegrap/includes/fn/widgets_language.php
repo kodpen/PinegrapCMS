@@ -52,11 +52,16 @@ function pg_sw_language_rows()
     $path = rawurldecode($path);
 
     // pg_lang travels on the software's own requests only.
+    $params = array();
+
     if ($query !== '') {
         parse_str($query, $params);
         unset($params['pg_lang']);
         $query = http_build_query($params);
     }
+
+    // Where a sign-in page sends the visitor afterwards.
+    $send_to = (isset($params['send_to']) && is_string($params['send_to'])) ? $params['send_to'] : '';
 
     $rows = array();
     $languages = array($source => pg_tr_language_row($source));
@@ -75,15 +80,61 @@ function pg_sw_language_rows()
             $url = PATH . pg_tr_prefix($code) . '/';
         }
 
+        $row_query = $query;
+
+        if ($send_to !== '') {
+            $row_query = http_build_query(array_replace($params, array(
+                'send_to' => pg_sw_language_send_to($send_to, ($code === $source) ? '' : pg_tr_prefix($code), (string) PATH, pg_tr_prefix_map(), 'pg_tr_prefix_path'),
+            )));
+        }
+
         $rows[] = array(
             'code'    => $code,
             'label'   => pg_tr_language_label($code),
-            'url'     => pg_tr_encode_path($url) . (($query !== '') ? '?' . $query : ''),
+            'url'     => pg_tr_encode_path($url) . (($row_query !== '') ? '?' . $row_query : ''),
             'current' => ($code === $current),
         );
     }
 
     return $rows;
+}
+
+/**
+ * The address a page's send_to names, in the language of a switcher row. The
+ * sign-in page of a private page keeps the page as send_to=/fr/account; a
+ * visitor who switched to German there was signed in and sent back to the
+ * French page. Anything but a root-relative address comes back as it was.
+ *
+ * @param string   $send_to
+ * @param string   $prefix      the row's language directory, '' for the source language
+ * @param string   $base        the site's path (PATH)
+ * @param array    $prefixes    prefix => code of the enabled languages
+ * @param callable $prefix_path (decoded path, prefix) => the page's path in that language, unchanged for a file or a script
+ * @return string
+ */
+function pg_sw_language_send_to($send_to, $prefix, $base, array $prefixes, $prefix_path)
+{
+    $send_to = (string) $send_to;
+    $base = (string) $base;
+
+    if (($send_to === '') || (strpos($send_to, $base) !== 0) || (strpos($send_to, '//') === 0)) {
+        return $send_to;
+    }
+
+    $length = strcspn($send_to, '?#');
+    $path = rawurldecode(substr($send_to, 0, $length));
+    $rest = substr($path, strlen($base));
+    $segments = explode('/', $rest, 2);
+
+    if (isset($prefixes[strtolower($segments[0])])) {
+        $path = $base . (isset($segments[1]) ? $segments[1] : '');
+    }
+
+    if ($prefix !== '') {
+        $path = call_user_func($prefix_path, $path, $prefix);
+    }
+
+    return implode('/', array_map('rawurlencode', explode('/', $path))) . substr($send_to, $length);
 }
 
 /**

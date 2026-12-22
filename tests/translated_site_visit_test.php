@@ -99,3 +99,27 @@ function test_translated_site_mailed_links_carry_language()
 		pg_assert_true(preg_match('~return pg_tr_script_url\([^;]*' . preg_quote($address, '~') . '~', $source) === 1, $file . ': ' . $address);
 	}
 }
+
+// Switching the language on a sign-in page also turns the page the visitor
+// is sent back to.
+function test_translated_site_switcher_turns_send_to()
+{
+	$prefixes = array('fr' => 'fr', 'de' => 'de');
+	$pages = function ($path, $prefix) {
+		return ($path === '/pinegrap/tickets.php') ? $path : '/' . $prefix . $path;
+	};
+	$cases = array(
+		array('/fr/my-account?a=1#b', 'de', '/de/my-account?a=1#b'),
+		array('/fr/my-account', '', '/my-account'),
+		array('/my-account', 'de', '/de/my-account'),
+		array('/pinegrap/tickets.php?o=1', 'de', '/pinegrap/tickets.php?o=1'),
+		array('/fr/caf%C3%A9', 'de', '/de/caf%C3%A9'),
+		array('//evil.test/x', 'de', '//evil.test/x'),
+		array('https://evil.test/x', 'de', 'https://evil.test/x'),
+		array('', 'de', ''),
+	);
+
+	foreach ($cases as $case) {
+		pg_assert_same($case[2], pg_sw_language_send_to($case[0], $case[1], '/', $prefixes, $pages), $case[0] . ' in "' . $case[1] . '"');
+	}
+}
