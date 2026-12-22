@@ -5714,7 +5714,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     if ($membership_contact_group_name != '') {
         $membership_effects[] = lang(array(
             'string' => 'The customer is added to the "{var:1}" contact group.',
-            'vars'   => array($membership_contact_group_name)));
+            'vars'   => array(h($membership_contact_group_name))));
     }
 
     if (defined('MEMBERSHIP_EXPIRATION_WARNING_EMAIL') && MEMBERSHIP_EXPIRATION_WARNING_EMAIL == TRUE) {
