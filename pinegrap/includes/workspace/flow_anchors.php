@@ -1256,9 +1256,17 @@ function ws_flow_anchor_start($viewer, $row, $fill)
             '" . e(ws_flow_result_pack(ws_flow_anchor_start_said($trigger['kind'], $fill))) . "')");
 
     ws_flow_run_announce_started($run_id, (string) $trigger['id']);
-    ws_flow_run_refresh($run_id);
+    $text = lang(array('string' => 'flow “{var:1}” started, run {var:2}', 'vars' => array($flow['name'], $run_id)));
 
-    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started, run {var:2}', 'vars' => array($flow['name'], $run_id))), 'message_id' => 0, 'run_id' => $run_id);
+    // What the flow leaves on may have happened while the start waited in
+    // the queue: such a run ends here, before a box of it is ready.
+    if (ws_flow_leave_before_start($run_id, $graph, array($subject_type, $subject_id), ws_flow_leave_start_event_id($fill['event_payload'] ?? array()))) {
+        $text .= '; ' . lang(array('string' => 'flow run {var:1} left the flow', 'vars' => $run_id));
+    } else {
+        ws_flow_run_refresh($run_id);
+    }
+
+    return array('ok' => true, 'text' => $text, 'message_id' => 0, 'run_id' => $run_id);
 }
 
 /**
