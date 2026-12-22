@@ -1,5 +1,5 @@
 ---
-name: design-theme-dark-card-edge
+name: look-dark-card-edge
 description: The thin light edge of a card, list and menu on a dark page in the six looks without a card border (Pill, Layered, Display, Glass, Organic, Playful); why the light block is last
 ---
 
