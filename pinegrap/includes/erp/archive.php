@@ -79,6 +79,19 @@ function erp_archive_file($doc_type, $doc_id)
 }
 
 /**
+ * Whether a kept copy is in the object store and could not be fetched. The
+ * document is there, so nothing may be kept in its place. Pure.
+ *
+ * @param array|null $row   The files row, or null when nothing is kept
+ * @param string     $path  From pg_file_local_copy(), '' when it had none
+ * @return bool
+ */
+function erp_archive_copy_away($row, $path)
+{
+    return is_array($row) && ((string) $path === '') && (pg_file_storage($row) === 's3');
+}
+
+/**
  * Keeps a document's bytes. A document that already has a copy keeps it:
  * the first copy is the one that was issued.
  *
@@ -107,6 +120,20 @@ function erp_archive_store($doc_type, $doc_id, $bytes, $label, $extension = 'pdf
 
     if (($existing !== null) && !$again) {
         return $existing;
+    }
+
+    // The copy exists but the object store does not hand it over now. Today's
+    // rendering, with today's template, logo and address, would take its
+    // place for good; the caller shows it for this request alone. A receipt
+    // or a provider's copy is the same document however often it is fetched.
+    if (($existing === null) && in_array((string) $doc_type, array('invoice', 'waybill'), true)) {
+        $row = db_item("SELECT * FROM files
+            WHERE erp_doc_type = '" . escape((string) $doc_type) . "' AND erp_doc_id = '" . (int) $doc_id . "'
+            ORDER BY id DESC LIMIT 1");
+
+        if (is_array($row) && erp_archive_copy_away($row, pg_file_local_copy((int) $row['id']))) {
+            return null;
+        }
     }
 
     // erp-<type>-<number>-<random>.pdf: the prefix is what get_file.php looks

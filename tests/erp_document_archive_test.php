@@ -56,3 +56,19 @@ function test_erp_archive_move_to_today_lets_go_of_every_kept_pdf()
 	pg_assert_contains("foreach ((array) db_items(\"SELECT id, name FROM files WHERE erp_doc_type = 'invoice'", $body, 'every kept row of the invoice');
 	pg_assert_contains("erp_archive_defer('invoice'", $body, 'and a new copy is asked for');
 }
+
+// A copy moved to the object store that cannot be fetched right now is still
+// the document: a rendering of today must not be kept in its place.
+function test_erp_archive_unreachable_copy_is_not_replaced()
+{
+	$stored = array('id' => 5, 'storage' => 's3', 'storage_key' => 'files/5/erp-invoice-PGF1.pdf');
+
+	pg_assert_true(erp_archive_copy_away($stored, ''), 'in the store, not fetched');
+	pg_assert_same(false, erp_archive_copy_away($stored, '/tmp/copy.pdf'), 'fetched');
+	pg_assert_same(false, erp_archive_copy_away(array('id' => 5, 'storage' => 'local', 'storage_key' => ''), ''), 'a local file that is gone is rendered again');
+	pg_assert_same(false, erp_archive_copy_away(null, ''), 'nothing kept yet');
+
+	$body = erp_document_archive_test_body('includes/erp/archive.php', 'erp_archive_store');
+	$asked = strpos($body, 'erp_archive_copy_away(');
+	pg_assert_true(($asked !== false) && ($asked < strpos($body, 'INSERT INTO files')), 'asked before a copy is written');
+}
