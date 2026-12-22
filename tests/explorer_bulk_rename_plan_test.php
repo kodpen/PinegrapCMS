@@ -1,0 +1,125 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the File Manager's Bulk Rename plan (view_folders.php), run in
+ * Node with the drawer's own functions: which name each row ends up with,
+ * which rows cannot be applied, the order the renames are sent in, and what
+ * the toast says about a refused one.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+// Runs $code after the screen's bulkRename functions with a stubbed drawer:
+// F holds the fields, bulkRenameItems the selection; $code sets out. Null
+// when Node cannot run.
+function explorer_bulk_rename_node($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$start = strpos($source, "\n    function bulkRenameSplit(");
+	$end = strpos($source, "\n    function bulkRenameRefresh(");
+	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the plan functions are found');
+
+	$script = "var F = { rename_mode: 'replace', rename_keep_extension: true, rename_start: '1' }, catalog = false, asked = [], out = null;\n"
+		. "var bulkRenameItems = [], bulkRenameStored = {}, bulkRenameAsking = {}, L = { request_failed: 'failed' };\n"
+		. "function insideCatalog() { return catalog; }\n"
+		. "function foldText(text) { return String(text).toLowerCase(); }\n"
+		. "function toast() {}\n"
+		. "function bulkRenameRefresh() {}\n"
+		. "function api(payload, done) { asked.push(payload); done({ status: 'success', names: payload.names.map(function (name) { return name.replace(/ /g, '_'); }) }); }\n"
+		. substr($source, $start, $end - $start) . "\n"
+		. "bulkRenameField = function (id) { return (F[id] === undefined) ? '' : F[id]; };\n"
+		. "bulkRenameChecked = function (id) { return !!F[id]; };\n"
+		. $code . "\n"
+		. 'console.log(JSON.stringify(out));';
+
+	$tmp = @tempnam(sys_get_temp_dir(), 'pgbr');
+
+	if ($tmp === false) {
+		return null;
+	}
+
+	file_put_contents($tmp, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// A page name is its address: the server cleans it as the page screens do,
+// so the preview asks for it as it does for a file name.
+function test_bulk_rename_preview_cleans_page_names()
+{
+	pg_assert_same(
+		array('About_us', 'a/__/b', 'Hakkımızda', '', ''),
+		pg_explorer_rename_preview_names(array(' About us', '/a/../b', 'Hakkımızda', '///', array('x')), 'page')
+	);
+	pg_assert_same(array('Urun_photo.jpg'), pg_explorer_rename_preview_names(array('Ürün photo.jpg'), 'file'), 'a file keeps its own rule');
+}
+
+function test_bulk_rename_plan_shows_stored_page_names()
+{
+	$res = explorer_bulk_rename_node("
+		bulkRenameItems = [
+			{ kind: 'page', id: 1, name: 'about' },
+			{ kind: 'file', id: 2, name: 'price.pdf' },
+			{ kind: 'folder', id: 3, name: 'Images', parent_id: 1 }
+		];
+		F.rename_mode = 'affix'; F.rename_prefix = 'new ';
+		var first = bulkRenamePlan();
+		bulkRenameAskStored(first.filter(function (row) { return row.pending; }));
+		out = {
+			waiting: first.map(function (row) { return row.pending; }),
+			asked: asked.map(function (each) { return [each.item_kind, each.names]; }),
+			names: bulkRenamePlan().map(function (row) { return row.name; })
+		};");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false), $res['waiting'], 'a folder keeps what was typed');
+	pg_assert_same(array(array('file', array('new price.pdf')), array('page', array('new about'))), $res['asked'], 'each kind is asked by its own rule');
+	pg_assert_same(array('new_about', 'new_price.pdf', 'new Images'), $res['names']);
+}
+
+// A page and a file may be typed alike and stored apart.
+function test_bulk_rename_stored_names_are_kept_by_kind()
+{
+	$res = explorer_bulk_rename_node("
+		bulkRenameStored['page:same name'] = 'same_page';
+		bulkRenameStored['file:same name'] = 'same_file';
+		out = [
+			bulkRenameStoredName({ kind: 'page' }, 'same name'),
+			bulkRenameStoredName({ kind: 'file' }, 'same name'),
+			bulkRenameStoredName({ kind: 'folder' }, 'same name')
+		];");
+
+	if ($res !== null) {
+		pg_assert_same(array('same_page', 'same_file', 'same name'), $res);
+	}
+}

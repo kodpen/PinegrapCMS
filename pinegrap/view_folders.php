@@ -11371,8 +11371,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     var bulkRenameOffcanvas = null;
     var bulkRenameItems = [];
-    // Typed file name -> the name the server stores it under, from the
-    // preview of explorer_rename; names on their way are in the second map.
+    // Kind and typed name ("file:Ürün 1.jpg") -> the name the server stores
+    // it under, from the preview of explorer_rename; names on their way are
+    // in the second map.
     var bulkRenameStored = {};
     var bulkRenameAsking = {};
     var bulkRenameAskTimer = null;
@@ -11438,42 +11439,52 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // A file outside the catalog is stored under the name prepare_file_name()
     // makes of it: plain letters, '_' for spaces and signs, no trailing dot,
-    // at most 100 characters. Folders, pages, groups and products keep what
-    // was typed. Undefined while the server's answer is still on its way.
+    // at most 100 characters. A page is stored under the address the page
+    // screens make of it: '_' for spaces and signs, no leading slash. Folders,
+    // groups and products keep what was typed. Undefined while the server's
+    // answer is still on its way.
     function bulkRenameStoredName(item, typed) {
 
-        if ((typed === '') || (item.kind !== 'file') || insideCatalog()) { return typed; }
+        if ((typed === '') || ((item.kind !== 'file') && (item.kind !== 'page')) || insideCatalog()) { return typed; }
 
-        return Object.prototype.hasOwnProperty.call(bulkRenameStored, typed) ? bulkRenameStored[typed] : undefined;
+        var asked = item.kind + ':' + typed;
+
+        return Object.prototype.hasOwnProperty.call(bulkRenameStored, asked) ? bulkRenameStored[asked] : undefined;
     }
 
-    // Asks the server's own rule for the names not known yet; the answer
-    // redraws the preview. A failed answer does not redraw, so it is not
-    // asked again in a loop: the next change asks again.
-    function bulkRenameAskStored(names) {
+    // Asks the server's own rule for the names of the rows not known yet, one
+    // request for each kind; the answer redraws the preview. A failed answer
+    // does not redraw, so it is not asked again in a loop: the next change
+    // asks again.
+    function bulkRenameAskStored(rows) {
 
-        var missing = names.filter(function (name) { return !bulkRenameAsking[name]; }).slice(0, 500);
+        ['file', 'page'].forEach(function (kind) {
 
-        if (missing.length === 0) { return; }
+            var missing = rows.filter(function (row) {
+                return (row.item.kind === kind) && (!bulkRenameAsking[kind + ':' + row.typed]);
+            }).map(function (row) { return row.typed; }).slice(0, 500);
 
-        missing.forEach(function (name) { bulkRenameAsking[name] = true; });
+            if (missing.length === 0) { return; }
 
-        api({ type: 'explorer_rename', preview: 1, names: missing }, function (response) {
+            missing.forEach(function (name) { bulkRenameAsking[kind + ':' + name] = true; });
 
-            var names = ((response.status === 'success') && Array.isArray(response.names)) ? response.names : null;
+            api({ type: 'explorer_rename', preview: 1, item_kind: kind, names: missing }, function (response) {
 
-            missing.forEach(function (name, index) {
-                delete bulkRenameAsking[name];
-                if (names && (typeof names[index] === 'string')) { bulkRenameStored[name] = names[index]; }
+                var names = ((response.status === 'success') && Array.isArray(response.names)) ? response.names : null;
+
+                missing.forEach(function (name, index) {
+                    delete bulkRenameAsking[kind + ':' + name];
+                    if (names && (typeof names[index] === 'string')) { bulkRenameStored[kind + ':' + name] = names[index]; }
+                });
+
+                if (!names) { toast(response.message || L.request_failed, false); return; }
+
+                bulkRenameRefresh();
+
+            }, function () {
+                missing.forEach(function (name) { delete bulkRenameAsking[kind + ':' + name]; });
+                toast(L.request_failed, false);
             });
-
-            if (!names) { toast(response.message || L.request_failed, false); return; }
-
-            bulkRenameRefresh();
-
-        }, function () {
-            missing.forEach(function (name) { delete bulkRenameAsking[name]; });
-            toast(L.request_failed, false);
         });
     }
 
@@ -11550,7 +11561,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var mode = bulkRenameField('rename_mode');
         var plan = bulkRenamePlan();
         var doable = plan.filter(function (row) { return (!row.unchanged) && (!row.clash); });
-        var asked = plan.filter(function (row) { return row.pending; }).map(function (row) { return row.typed; });
+        var asked = plan.filter(function (row) { return row.pending; });
         var waiting = (asked.length > 0);
 
         // Asked once the typing pauses, not on every key.
