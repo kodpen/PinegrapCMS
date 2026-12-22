@@ -57,3 +57,14 @@ function test_lang_pack_german_has_one_word_for_a_return_invoice()
 		}
 	}
 }
+
+function test_lang_pack_german_leaves_a_joined_name_in_its_own_form()
+{
+	$wording = lang_pack_german_words_all();
+
+	// "Automatischer Dialog erstellen" and "Mehr zu Geplante Aufgaben" bend
+	// the name wrongly: it stands after a colon or in quotation marks.
+	pg_assert_same('Neu: {var:1}', $wording['Create {var:1}'] ?? null);
+	pg_assert_same('Mehr zu „{var:1}“', $wording['More for {var:1}'] ?? null);
+	pg_assert_same('{var:1}-Anwendung einrichten', $wording['Set up the {var:1} application'] ?? null);
+}
