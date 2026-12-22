@@ -159,3 +159,10 @@ function test_site_other_time_zone_waiting_send_follows_a_clock_change()
 
 	date_default_timezone_set($zone);
 }
+
+// "Unpublish N days after it ends" is N calendar days: 86400 seconds each put
+// the hour off across a clock change, and the daily check a whole day late.
+function test_site_other_time_zone_event_leaves_on_its_day()
+{
+	pg_assert_contains("strtotime(\$event['end_date_and_time'] . ' +' . (int) \$event['unpublish_days'] . ' days')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php'));
+}

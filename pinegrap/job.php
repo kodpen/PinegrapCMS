@@ -711,7 +711,8 @@ function unpublish_events() {
         }
 
         // Calculate when the event should be allowed to be unpublished.
-        $unpublish_timestamp = strtotime($event['end_date_and_time']) + ($event['unpublish_days'] * 86400);
+        // Counted in calendar days: a clock change in between keeps the hour.
+        $unpublish_timestamp = strtotime($event['end_date_and_time'] . ' +' . (int) $event['unpublish_days'] . ' days');
 
         // If the event is old enough, then unpublish it.
         if ($current_timestamp >= $unpublish_timestamp) {
