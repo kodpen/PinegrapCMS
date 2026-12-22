@@ -4291,7 +4291,7 @@
         // The side panel before the outline: a focus asked for in the side
         // (the title of a run shown) is found there before the outline's
         // drawing gives it up.
-        drawSettings();
+        drawSettings(true);
         drawOutline();
         drawProblems();
         drawMarks();
@@ -7893,7 +7893,10 @@
         return wrap;
     }
 
-    function drawSettings() {
+    // The chosen box's settings drawn again where they show: the card over
+    // the canvas, and the List view's open box. cardOnly: the card alone,
+    // for a caller that draws the List view itself or changed no box.
+    function drawSettings(cardOnly) {
         var selected = state.selected;
 
         // A box's settings drawn outside the canvas draw themselves again.
@@ -7905,6 +7908,12 @@
         if (state.embed) {
             embedSelected();
             return;
+        }
+
+        // Before the focus is given back below: a control asked for may be
+        // one of the new form.
+        if (state.outline && !cardOnly) {
+            drawOutlineForm();
         }
 
         K.clear(ui.side);
@@ -11326,8 +11335,14 @@
             }, false, t('fl_delay_at_help')));
         }
 
+        // The amount's field: with a time of day it may be 0, as its help says.
+        var amountField = function () {
+            amount.min = (until || config.time) ? '0' : '1';
+
+            return field(t(until ? 'fl_delay_before' : 'fl_delay_amount'), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
+        };
+
         amount.type = 'number';
-        amount.min = (until || config.time) ? '0' : '1';
         amount.max = '129600';
         amount.value = (config.amount === '' || config.amount === undefined) ? '' : String(config.amount);
         amount.addEventListener('input', function () {
@@ -11338,11 +11353,16 @@
             config.unit = unit.value;
             refreshNode(node);
         });
-        box.appendChild(field(t(until ? 'fl_delay_before' : 'fl_delay_amount'), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help')));
+
+        var amountShown = box.appendChild(amountField());
+
         box.appendChild(field(t('fl_delay_unit'), unit));
 
         // A time of day the wait's end moves on to, in the site's zone
-        // (ws_flow_delay_at_time()); empty for none.
+        // (ws_flow_delay_at_time()); empty for none. The change comes as the
+        // field is left or its calendar moved: only the amount's field is
+        // drawn again, or the control pressed next and the calendar would go
+        // with the form.
         var clock = dateInput('time', config.time, function (typed) {
             var was = !!config.time;
 
@@ -11350,7 +11370,10 @@
             refreshNode(node);
 
             if (was !== !!config.time) {
-                drawSettings();
+                var before = amountShown;
+
+                amountShown = before.parentNode.insertBefore(amountField(), before);
+                before.remove();
             }
         });
 
@@ -11376,13 +11399,6 @@
     function constantsFields(box, node) {
         var config = node.config;
         var list = el('div', 'wsf-constants');
-        var redraw = function () {
-            if (state.outline) {
-                drawOutline();
-            } else {
-                drawSettings();
-            }
-        };
 
         config.rows = Array.isArray(config.rows) ? config.rows : [];
         list.setAttribute('role', 'group');
@@ -11414,6 +11430,7 @@
             type.setAttribute('aria-label', t('fl_constants_type'));
             type.addEventListener('change', function () {
                 row.type = type.value;
+                value.inputMode = (row.type === 'number') ? 'decimal' : 'text';
                 refreshNode(node);
             });
             value.placeholder = t('fl_constants_value');
@@ -11423,7 +11440,7 @@
                 config.rows.splice(index, 1);
                 state.refocus = 'constants-add-' + node.id;
                 refreshNode(node);
-                redraw();
+                drawSettings();
             });
 
             line.appendChild(name);
@@ -11444,7 +11461,7 @@
             config.rows.push({ key: '', type: 'text', value: '' });
             state.refocus = 'constant-' + node.id + '-' + (config.rows.length - 1);
             refreshNode(node);
-            redraw();
+            drawSettings();
         });
         box.appendChild(add);
         box.appendChild(el('p', 'small fg-secondary', t('fl_constants_help')));
@@ -12026,13 +12043,6 @@
     function webFields(box, node) {
         var config = node.config;
         var list = el('div', 'wsf-constants');
-        var redraw = function () {
-            if (state.outline) {
-                drawOutline();
-            } else {
-                drawSettings();
-            }
-        };
 
         config.fields = Array.isArray(config.fields) ? config.fields : [];
         list.setAttribute('role', 'group');
@@ -12068,7 +12078,7 @@
                 config.fields.splice(index, 1);
                 state.refocus = 'web-add-' + node.id;
                 refreshNode(node);
-                redraw();
+                drawSettings();
             });
 
             // A name, a type and its remove button: the constants' row has
@@ -12092,7 +12102,7 @@
             config.fields.push({ key: '', type: 'text' });
             state.refocus = 'web-field-' + node.id + '-' + (config.fields.length - 1);
             refreshNode(node);
-            redraw();
+            drawSettings();
         });
         box.appendChild(add);
         box.appendChild(el('p', 'small fg-secondary', t('fl_web_fields_help')));
@@ -12469,7 +12479,7 @@
             }
 
             refreshNode(node);
-            redrawFields();
+            drawSettings();
         });
         box.appendChild(field(t('fl_rows_by'), pick, (by === 'last') ? t('fl_rows_last_help') : ((by === 'match') ? t('fl_rows_match_help') + ' ' + missing : '')));
 
@@ -12515,20 +12525,10 @@
             // Conditions name the columns of the table they were made on.
             config.where = '';
             refreshNode(node);
-            redrawFields();
+            drawSettings();
         });
         box.appendChild(field(t('fl_row_table'), pick, t('fl_rows_read_help')));
         rowByField(box, node);
-    }
-
-    // The open box's form drawn again where it is shown: in the outline,
-    // or in the side panel.
-    function redrawFields() {
-        if (state.outline) {
-            drawOutline();
-        } else {
-            drawSettings();
-        }
     }
 
     // The conditions a box keeps, a JSON list of column, op and value
@@ -12662,21 +12662,21 @@
                 // A checkbox is compared with ticked until it is chosen otherwise.
                 item.value = (next && (next.type === 'checkbox')) ? '1' : '';
                 keep();
-                redrawFields();
+                drawSettings();
             });
             op.setAttribute('aria-label', t('fl_rows_where_op'));
             op.disabled = !state.edit || !column;
             op.addEventListener('change', function () {
                 item.op = op.value;
                 keep();
-                redrawFields();
+                drawSettings();
             });
             remove.disabled = !state.edit;
             remove.addEventListener('click', function () {
                 list.splice(index, 1);
                 state.refocus = 'rows-where-add-' + node.id;
                 keep();
-                redrawFields();
+                drawSettings();
             });
 
             line.appendChild(pick);
@@ -12701,7 +12701,7 @@
             list.push({ column: first ? first.id : 0, op: first ? ((info.types[first.type] || [])[0] || '') : '', value: (first && (first.type === 'checkbox')) ? '1' : '' });
             state.refocus = 'rows-where-' + node.id + '-' + (list.length - 1);
             keep();
-            redrawFields();
+            drawSettings();
         });
         box.appendChild(add);
 
@@ -12734,7 +12734,7 @@
             config.where = '';
             config.sort = 0;
             refreshNode(node);
-            redrawFields();
+            drawSettings();
         });
         box.appendChild(field(t('fl_row_table'), pick, t('fl_rows_get_help')));
         whereFields(box, node);
@@ -13127,8 +13127,8 @@
                             edge.on = 'class_' + (parseInt(match[1], 10) - 1);
                         }
                     });
-                    state.refocus = 'ai-class-add-' + node.id;
                     changed(true);
+                    state.refocus = 'ai-class-add-' + node.id;
                     drawSettings();
                 });
                 line.appendChild(input);
@@ -13265,8 +13265,8 @@
             remove.addEventListener('click', function () {
                 config.arms.splice(index, 1);
                 state.graph.edges = splitEdgesWithout(state.graph.edges, node.id, index);
-                state.refocus = 'split-arm-add-' + node.id;
                 changed(true);
+                state.refocus = 'split-arm-add-' + node.id;
                 drawSettings();
             });
             line.appendChild(name);
@@ -13677,7 +13677,7 @@
             changed: function () { refreshNode(node); },
             redraw: function (focus) {
                 state.refocus = focus || '';
-                redrawFields();
+                drawSettings();
             }
         });
     }
@@ -13707,7 +13707,7 @@
             changed: function () { refreshNode(node); },
             redraw: function (focus) {
                 state.refocus = focus || '';
-                redrawFields();
+                drawSettings();
             }
         });
     }
@@ -13786,7 +13786,7 @@
         pick.addEventListener('change', function () {
             config.assistant = pick.value;
             refreshNode(node);
-            redrawFields();
+            drawSettings();
         });
 
         var whoField = field(t('fl_assist_who'), pick);
@@ -13868,7 +13868,7 @@
             changed: function () { refreshNode(node); },
             redraw: function (focus) {
                 state.refocus = focus || '';
-                redrawFields();
+                drawSettings();
             }
         };
     }
@@ -13891,7 +13891,7 @@
                 changed: function () { refreshNode(node); },
                 redraw: function (focus) {
                     state.refocus = focus || '';
-                    redrawFields();
+                    drawSettings();
                 }
             });
         }
@@ -13913,7 +13913,7 @@
             changed: function () { refreshNode(node); },
             redraw: function (focus) {
                 state.refocus = focus || '';
-                redrawFields();
+                drawSettings();
             }
         });
     }
@@ -13937,7 +13937,7 @@
                 config.mode = pair[0];
                 state.refocus = 'assist-kind-' + pair[0] + '-' + node.id;
                 refreshNode(node);
-                redrawFields();
+                drawSettings();
             });
             seg.appendChild(choice);
         });
@@ -13975,7 +13975,7 @@
             if (now && (now.key === key)) {
                 now.count = data.count || 0;
                 now.titles = data.titles || [];
-                redrawFields();
+                drawSettings();
             }
         }).catch(function (error) {
             var now = assistPreviews[node.id];
@@ -13983,7 +13983,7 @@
             if (now && (now.key === key)) {
                 now.count = 0;
                 now.error = (error && error.message) || t('error_generic');
-                redrawFields();
+                drawSettings();
             }
         });
     }
@@ -14061,7 +14061,7 @@
                     filter.languages = on ? filter.languages.filter(function (code) { return code !== language.code; }) : filter.languages.concat([language.code]);
                     state.refocus = 'assist-filter-language-' + node.id + '-' + language.code;
                     refreshNode(node);
-                    redrawFields();
+                    drawSettings();
                 });
                 row.appendChild(chip);
             });
@@ -14097,7 +14097,7 @@
                 return !now || (now.filters.indexOf(filter.kind) !== -1);
             });
             refreshNode(node);
-            redrawFields();
+            drawSettings();
         });
         head.appendChild(label);
 
@@ -14119,7 +14119,7 @@
                 }
 
                 state.refocus = 'assist-preview-' + node.id;
-                redrawFields();
+                drawSettings();
             });
             head.appendChild(show);
         }
@@ -14162,7 +14162,7 @@
                 config.filters.splice(index, 1);
                 state.refocus = 'assist-filter-add-' + node.id;
                 refreshNode(node);
-                redrawFields();
+                drawSettings();
             });
             chips.appendChild(chip);
         });
@@ -14203,7 +14203,7 @@
                 config.filters.push((add.value === 'translation_missing') ? { kind: add.value, days: 0, languages: [] } : { kind: add.value, days: (add.value === 'not_looked') ? lists.days : 0 });
                 state.refocus = 'assist-filter-add-' + node.id;
                 refreshNode(node);
-                redrawFields();
+                drawSettings();
             });
             group.appendChild(add);
             group.appendChild(button);
@@ -14269,7 +14269,7 @@
                 memory.tag = (pair[0] === 'tag') ? (memory.tag || '') : '';
                 state.refocus = 'assist-memory-' + pair[0] + '-' + node.id;
                 refreshNode(node);
-                redrawFields();
+                drawSettings();
             });
             seg.appendChild(choice);
         });
@@ -14324,7 +14324,7 @@
                     memory.ids.splice(index, 1);
                     state.refocus = 'assist-memory-add-' + node.id;
                     refreshNode(node);
-                    redrawFields();
+                    drawSettings();
                 });
                 chips.appendChild(chip);
             });
@@ -14350,7 +14350,7 @@
                     memory.ids.push(parseInt(add.value, 10));
                     state.refocus = 'assist-memory-add-' + node.id;
                     refreshNode(node);
-                    redrawFields();
+                    drawSettings();
                 });
                 group.appendChild(add);
                 group.appendChild(button);
@@ -15642,6 +15642,133 @@
         refocus();
     }
 
+    // The open box's form drawn again in its place, the rest of the list as
+    // it is: the scroll stays, a fold opened stays open, and the focus goes
+    // to the control asked for (state.refocus), else back to the one it was
+    // on, with its caret and the letters typed in it.
+    function drawOutlineForm() {
+        var id = state.run ? '' : outlineOpen();
+        var node = id ? nodeById(id) : null;
+        var old = node ? ui.outlineBox.querySelector('.wsf-outline-item[data-node="' + id + '"] > .wsf-form') : null;
+
+        if (!old) {
+            return;
+        }
+
+        var inside = old.contains(document.activeElement);
+        var kept = (inside && !state.refocus) ? formFocus(old, document.activeElement) : null;
+        var folds = formFolds(old);
+        var form = nodeForm(node);
+        var scrolls = [];
+
+        for (var up = old.parentNode; up; up = up.parentNode) {
+            if (up.scrollTop) {
+                scrolls.push([up, up.scrollTop]);
+            }
+        }
+
+        // The calendars of the old form's date fields go with it; the new
+        // ones are drawn at once, for the focus to find them (the kit draws
+        // a field that arrives after this turn).
+        if (window.pgFields) {
+            Array.prototype.forEach.call(old.querySelectorAll('.pg-field-native'), window.pgFields.destroy);
+        }
+
+        old.parentNode.replaceChild(form, old);
+
+        if (window.pgFields) {
+            window.pgFields.init(form);
+        }
+
+        Array.prototype.forEach.call(form.querySelectorAll('details'), function (fold) {
+            fold.open = fold.open || !!folds[foldName(fold)];
+        });
+        scrolls.forEach(function (place) { place[0].scrollTop = place[1]; });
+
+        // A control that went with the change leaves the focus to the box's
+        // heading.
+        if (inside && !(kept && formRefocus(form, kept))) {
+            state.refocus = (state.refocus ? state.refocus + ' ' : '') + 'outline-open-' + id;
+        }
+    }
+
+    function foldName(fold) {
+        var name = fold.querySelector('summary span');
+
+        return name ? name.textContent : '';
+    }
+
+    // The folds open in a form, by their names.
+    function formFolds(form) {
+        var open = {};
+
+        Array.prototype.forEach.call(form.querySelectorAll('details'), function (fold) {
+            open[foldName(fold)] = fold.open;
+        });
+
+        return open;
+    }
+
+    // What a control of a form is called, the same each time the form is
+    // drawn: its data-refocus, else its type and its label.
+    function controlName(control) {
+        // A date's typed box points at its label (aria-labelledby).
+        var by = document.getElementById(control.getAttribute('aria-labelledby') || '') || (control.labels && control.labels[0]);
+        var label = control.getAttribute('aria-label') || (by ? by.textContent : '');
+
+        return control.getAttribute('data-refocus') || [control.tagName, control.type || '', label || (control.tagName === 'BUTTON' ? control.textContent : '')].join('|');
+    }
+
+    function formControls(form, name) {
+        return Array.prototype.filter.call(form.querySelectorAll('input, select, textarea, button, summary, a[href], [contenteditable="true"], [tabindex]'), function (control) {
+            return controlName(control) === name;
+        });
+    }
+
+    // The control of a form with the focus: its name and its place among
+    // those of that name, and in a text field the letters and the caret.
+    function formFocus(form, control) {
+        var name = controlName(control);
+        var typed = (control.tagName === 'TEXTAREA') || ((control.tagName === 'INPUT') && (['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].indexOf(control.type) === -1));
+        var kept = { name: name, at: formControls(form, name).indexOf(control), typed: typed, value: typed ? control.value : '', start: null, end: null, top: control.scrollTop };
+
+        // An e-mail or number field has no caret to read.
+        if (typed) {
+            try {
+                kept.start = control.selectionStart;
+                kept.end = control.selectionEnd;
+            } catch (error) {
+                kept.start = null;
+            }
+        }
+
+        return kept;
+    }
+
+    // The focus given to the same control of the form drawn again, without
+    // a scroll. False when it is gone or cannot take it.
+    function formRefocus(form, kept) {
+        var control = formControls(form, kept.name)[kept.at];
+
+        if (!control || control.disabled) {
+            return false;
+        }
+
+        if (kept.typed && (control.value !== kept.value)) {
+            control.value = kept.value;
+        }
+
+        control.focus({ preventScroll: true });
+
+        if (kept.typed && (kept.start !== null)) {
+            control.setSelectionRange(kept.start, kept.end);
+        }
+
+        control.scrollTop = kept.top;
+
+        return document.activeElement === control;
+    }
+
     // ── Changing the graph ─────────────────────────────────────────────
 
     // The words of a box changed: its face, the outline's heading and the
@@ -15729,7 +15856,7 @@
             }
 
             drawOutline();
-            drawSettings();
+            drawSettings(true);
             drawMarks();
         }
 
@@ -17746,7 +17873,7 @@
             list.loading = false;
 
             if ((state.runs === list) && (state.panel === 'runs') && !state.run) {
-                keepFocus(drawSettings);
+                keepFocus(function () { drawSettings(true); });
             }
         });
     }
@@ -19309,7 +19436,7 @@
             list.loading = false;
 
             if ((state.counts === counts) && (counts.list === list) && (state.panel === 'counts') && !state.run) {
-                keepFocus(drawSettings);
+                keepFocus(function () { drawSettings(true); });
             }
         });
     }
@@ -19596,7 +19723,7 @@
         K.api('ws_flow_runs_list', { flow_id: state.flow.id, before_id: 0 }).then(function (data) {
             if (state.trial === trial) {
                 trial.runs = (data.runs || []).slice(0, 5);
-                keepFocus(drawSettings);
+                keepFocus(function () { drawSettings(true); });
             }
         }).catch(function () {});
     }
@@ -20080,7 +20207,7 @@
 
         state.selected = selected;
         markSelected();
-        drawSettings();
+        drawSettings(true);
 
         // An arrow chosen keeps its "+" shown.
         if (ui.edgePlus) {
