@@ -11,7 +11,7 @@ module: problem_report_send
 - Hosted and demo mode (`pg_hosted()`): no choice drawn, nothing saved, nothing sent (`pg_problem_report_allowed()`).
 
 ## What is in data/problem_report.json?
-- The only state besides the choice (`includes/fn/problem_report_send.php`): `install_id` (32 hex, `random_bytes(16)`), `id_mode`, `last_sent`, `last_try`, `last_result` (sent, refused, waiting, failed), `last_status`, `next_try`, `hold_until`; for Send feedback its own `feedback_id` and `feedback_hold_until`, never the report's (`send-feedback.md`). Written to a temporary file and renamed.
+- The only state besides the choice (`includes/fn/problem_report_send.php`): `install_id` (32 hex, `random_bytes(16)`), `id_mode`, `last_sent`, `last_try`, `last_result` (sent, refused, waiting, failed), `last_status`, `next_try`, `hold_until`; for Send feedback its own `feedback_id` and `feedback_hold_until`, never the report's (`send-feedback.md`); for the photo search `photos_id`, `photos_busy_until`, `photos_away_until` (`photo-search-route.md`). Written to a temporary file and renamed.
 - A new id when first switched on and whenever the choice moves between Anonymous and With domain; Off keeps it (`pg_problem_report_state_for_mode()`).
 
 ## When is it sent?

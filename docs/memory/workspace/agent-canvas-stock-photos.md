@@ -5,13 +5,13 @@ description: An agent's stock photo on a canvas (GO9 part 2, #14599): GET worksp
 
 ## Which routes are there?
 - `GET /workspace/canvas/photos` (`workspace:read`, tool `workspace_canvas_photos`): `source` openverse or unsplash, `q`, `page` 1 to 50; answers `source`, `page`, `more`, `photos` [{id, preview, width, height, author, license cc0|pdm|unsplash, credit}]. Openverse needs `q` (422 on `q`); Unsplash without words lists its popular photos.
-- A page the source refuses (Openverse's 400 past its last page or its keyless 240 results) is an empty page, `more` false, not 503; `more` is never true on page 50, the route's last (`ws_canvas_photo_search_read()`, #14658).
+- A page the source refuses (Openverse's 400 past its last page or its keyless 240 results) is an empty page, `more` false, not 503; Openverse's last page is 25.
 - `POST /workspace/messages/{id}/canvas/photo` (`workspace:write`, `dry_run`, tool `workspace_messages_canvas_photo`): `version`, `source`, `photo` (the id), optional whole-pixel `x`, `y`, `w`, `h` and `name`. Answers the canvas as an edit does plus `photo` {layer, source, id, credit}.
 - Both are MCP tools: a photo on the agent's canvas is an edit like the edit route, no own-words write nor a decision of the person (`api/api-mcp-no-tool-routes.md`).
 
 ## Where is a source offered?
-- Openverse always (keyless, as the panel's Free photos: CC0 and public domain only). Unsplash only where `pg_unsplash_key()` is set (Connections › Unsplash, `platform/unsplash-access-key.md`); else 422 on `source`.
-- The server asks only `api.openverse.org`, `api.unsplash.com` and `images.unsplash.com` over https (`ws_canvas_photo_host_allowed()`), 15 s timeout, an answer cap. The Unsplash key goes in the `Authorization: Client-ID` header, never in an address, an answer, an error text or a log line.
+- Openverse always (CC0 and public domain only), through the Kodpen API (`platform/photo-search-route.md`). Unsplash only where `pg_unsplash_key()` is set (Connections › Unsplash, `platform/unsplash-access-key.md`); else 422 on `source`.
+- The server asks itself only `api.openverse.org`, `api.unsplash.com` and `images.unsplash.com` over https (`ws_canvas_photo_host_allowed()`), 15 s timeout, an answer cap. The Unsplash key goes in the `Authorization: Client-ID` header, never in an address, an answer, an error text or a log line.
 - A busy source (429) or one that does not answer: 503 `service_unavailable`; a refused key says only that the source did not answer.
 
 ## What does a placed photo become?
