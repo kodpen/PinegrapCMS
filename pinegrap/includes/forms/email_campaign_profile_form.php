@@ -534,6 +534,42 @@ function pg_email_campaign_profile_import_blanked_cells($format, $write)
 }
 
 /**
+ * Whether an import row leaves the stored profile as it is, so it is neither
+ * written nor stamped as modified: a number is compared as a number, the
+ * time as the column stores it, a text without the difference of line break
+ * a spreadsheet makes. Pure.
+ *
+ * @param array $write   Column name => the value to write
+ * @param array $stored  The stored profile's row
+ * @return bool
+ */
+function pg_email_campaign_profile_import_unchanged($write, $stored)
+{
+    foreach ($write as $column => $value) {
+        if (!array_key_exists($column, $stored)) {
+            return false;
+        }
+
+        $value = (string) $value;
+        $current = (string) $stored[$column];
+
+        if (in_array($column, array('enabled', 'action_item_id', 'page_id', 'schedule_length'), true)) {
+            $same = ((int) $value === (int) $current);
+        } elseif ($column === 'schedule_time') {
+            $same = (substr(($value === '') ? '00:00:00' : $value . ':00', 0, 8) === substr(($current === '') ? '00:00:00' : $current, 0, 8));
+        } else {
+            $same = (trim(str_replace("\r\n", "\n", $value)) === trim(str_replace("\r\n", "\n", $current)));
+        }
+
+        if (!$same) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Which stored profile an import row writes over, from the profiles whose
  * name matches the row's (the column's collation, read with LIMIT 2). A
  * name two stored profiles share is refused, as is a profile an earlier row

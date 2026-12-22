@@ -89,3 +89,12 @@ function test_short_link_import_line_leaves_an_unchanged_link_alone()
 	pg_assert_same('skip', pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 0, false)['action'], 'without Replace: skipped');
 	pg_assert_same('error', pg_short_link_import_line($row, short_link_import_test_stored('', 0, 'page'), 0, true)['action'], 'a link to a page is never replaced');
 }
+
+// Excel writes a row whose cells were emptied as a line of separators; it
+// was reported as a link without a name.
+function test_short_link_import_reader_passes_over_an_emptied_row()
+{
+	$rows = pg_short_link_csv_rows("from;to;code;note;mode;expiry\n;;;;;\n/a;/b;301;;permanent;\n; ;;;;\n;;;a note;;\n");
+
+	pg_assert_same(array(3, 5), array_column($rows, 'line'), 'only the rows that hold something');
+}

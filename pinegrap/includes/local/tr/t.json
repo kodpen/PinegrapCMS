@@ -8994,6 +8994,8 @@
     "The spoken answer could not be saved.": "Sesli yanıt kaydedilemedi.",
     "The sponsorship enquiries, the guest pitches, the podcasts and episodes, the conversations and the news are kept here. Open an enquiry and press Change Status when you send a proposal or confirm it; what you write under it reaches the sender by e-mail.": "Sponsorluk talepleri, konuk önerileri, podcast'ler ve bölümler, konuşmalar ve haberler burada tutulur. Bir teklif gönderdiğinizde ya da onayladığınızda talebi açıp Durumu Değiştir'e basın; altına yazdıklarınız gönderene e-postayla ulaşır.",
     "The sponsorship enquiry could not be found.": "Sponsorluk talebi bulunamadı.",
+    "The spreadsheet dropped the leading zeros of {var:1}. Format the column as text and save the file again.": "Tablo programı {var:1} kodunun baştaki sıfırlarını attı. Sütunu metin olarak biçimlendirip dosyayı yeniden kaydedin.",
+    "The spreadsheet shortened the number {var:1}. Format the column as text and save the file again.": "Tablo programı {var:1} sayısını kısalttı. Sütunu metin olarak biçimlendirip dosyayı yeniden kaydedin.",
     "The spreadsheet shortened this tracking number. Format the column as text and save the file again.": "Tablo programı bu takip numarasını kısalttı. Sütunu metin olarak biçimlendirip dosyayı yeniden kaydedin.",
     "The square root": "Karekök",
     "The square root of the number.": "Sayının karekökü.",

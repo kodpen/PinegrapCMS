@@ -4992,6 +4992,7 @@
     "Account E-mail": "Hesap E-postası",
     "Account Header": "Hesap Başlığı",
     "Account ID": "Cari Kayıt No",
+    "Account ID {var:1} is “{var:2}” here and nothing else on the row matches it. Skip the Account ID column to add the row as a new account.": "Cari Kayıt No {var:1} burada “{var:2}” hesabına ait ve satırdaki başka hiçbir bilgi bu hesapla eşleşmiyor. Satırı yeni cari hesap olarak eklemek için Cari Kayıt No sütununu atlayın.",
     "Account Link": "Hesap Bağlantısı",
     "Account Links": "Hesap Bağlantıları",
     "Account Menu": "Hesap Menüsü",
