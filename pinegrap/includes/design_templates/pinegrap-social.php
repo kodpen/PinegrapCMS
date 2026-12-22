@@ -194,7 +194,7 @@ $social_css = implode("\n", array(
 
 return array(
     'name'        => lang('Social Community'),
-    'version'     => '1.0.5',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 78,
     'icon'        => 'bi-camera',
@@ -210,6 +210,11 @@ return array(
     'palettes'    => array('berry', 'plum', 'lavender'),
     'looks'       => array('modern-soft', 'pill'),
 
+    // What Publish switches on when it is off: the designed forms (the
+    // posts, profiles, reports and the newsletter) and the visitor
+    // notifications Notify Me asks for.
+    'features'    => array('forms', 'site_push'),
+
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
@@ -217,6 +222,7 @@ return array(
         lang('A profile per member with their picture, words and posts, the people list by topic, and saved posts followed from the account.'),
         lang('Reports from members, notes for the moderators, and a post taken off the site by its status.'),
         lang('Community guidelines, Community News, a newsletter, an inbox, a staff area and a search that finds posts, people and pages.'),
+        lang('Notifications on the visitor\'s device, asked for on the newsletter page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

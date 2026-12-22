@@ -4053,6 +4053,7 @@
     "Notifications are turned off for this site. Turn them on in the browser, or in the notification settings of the installed application.": "Bu site için bildirimler kapalı. Tarayıcıdan ya da kurulu uygulamanın bildirim ayarlarından açabilirsiniz.",
     "Notifications could not be loaded": "Bildirimler yüklenemedi",
     "Notifications could not be turned on. Please try again.": "Bildirimler açılamadı. Lütfen yeniden deneyin.",
+    "Notifications on the visitor's device, asked for on the newsletter page.": "Bülten sayfasında istenen, ziyaretçinin cihazına giden bildirimler.",
     "Notifications on this device": "Bu cihazdaki bildirimler",
     "Notifications reach this browser even while the panel is closed. Every device decides for itself.": "Panel kapalıyken de bildirimler bu tarayıcıya ulaşır. Her cihaz kendi kararını verir.",
     "Notifications, signed-in devices and push registration of the account the calls act for": "Çağrıların adına yapıldığı hesabın bildirimleri, oturum açık cihazları ve anlık bildirim kaydı",

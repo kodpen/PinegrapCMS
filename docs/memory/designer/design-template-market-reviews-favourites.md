@@ -4,7 +4,7 @@ description: Marketplace template 1.1.0 (TR6): product reviews with stars under 
 ---
 
 ## What did 1.1.0 add?
-- Product page (`shop.php`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page) in a `py-5 border-top` section `#reviews` right under `product_detail`, with a fade-in (`_fx` fade on view). The market's `$comment_thread()` in review words, as the maker reviews.
+- Product page (`shop.php`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page) in a `py-5 border-top` section `#reviews` right under `product_detail`, before the questions ([[design-template-market-listings]]), with a fade-in (`_fx` fade on view). The market's `$comment_thread()` in review words, as the maker reviews.
 - No `email_page` on the product page: a page naming the comment e-mail must show no product (`tests/comments_widget_email_pages_test.php`), as in the store.
 - Page `favourites` (`$shop_page`: public, `requires` ecommerce, noindex, out of search and sitemap) with widget `wishlist` (starter, `login_page_id`, `shop_page_id`, 100 rows) in a fading section ([[wishlist-widget]]). Hearts come from the shop and product starters ([[commerce/wishlist-heart]]).
 - `google_reviews` (home, explicit tree, no `requires`) after the promise row in the home page's "Promises" section: eyebrow "What buyers say", the rating, review cards (fade in), the Maps link and `__google_attribution`, all under `has_reviews` ([[google-reviews-widget]]).
@@ -12,7 +12,7 @@ description: Marketplace template 1.1.0 (TR6): product reviews with stars under 
 - `features`: `commerce`, `forms` ([[design-template-features]]). Version 1.0.2 → 1.1.0, a fifth highlight.
 
 ## Where is Favourites linked?
-- Only while the shop is on (`ECOMMERCE`): the footer's Help column (`{{page:favourites}}`, a guest's way in; `$shop_on` in `$footer`) and the My Account menu (`__my_account_wishlist_url`, `$shop` in `account.php`). A site without the shop has neither, so no dead link.
+- Only while the shop is on (`ECOMMERCE`): the footer's Help column (`{{page:favourites}}`, a guest's way in; `$shop_on` of parts.php) and the My Account menu (`__my_account_wishlist_url`, `$shop` in `account.php`). A site without the shop has neither, so no dead link.
 
 ## Why no testimonials beside the Google reviews?
 - The market has no sample testimonials; its reviews are the makers' and products' own threads. With Google Reviews not set up the widget draws nothing and the Promises section is as before.
