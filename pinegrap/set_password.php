@@ -188,7 +188,7 @@ $user = validate_user();
 $home_page_name = '';
 
 if ($user['home']) {
-    $home_page_name = get_page_name($user['home']);
+    $home_page_name = pg_live_page_name($user['home']);
 }
 
 $send_to = $form->get('send_to');

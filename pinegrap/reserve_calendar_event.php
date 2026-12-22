@@ -253,7 +253,7 @@ update_order_item_prices();
 apply_offers_to_cart();
 
 // send user to next page
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($calendar_event['next_page_id'])));
+header('Location: ' . URL_SCHEME . HOSTNAME . pg_cart_next_page_path($calendar_event['next_page_id']));
 
 $liveform->remove_form();
 ?>

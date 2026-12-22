@@ -166,8 +166,12 @@ if ((VISITOR_TRACKING == true) && !empty($_SESSION['software']['visitor_id'])) {
 
 include_once('liveform.class.php');
 
+// The page set to go on to; one that was deleted or lies in the Recycle Bin
+// counts as not set.
+$retrieve_order_next_page_name = pg_live_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID);
+
 // if there is a retrieve order next page set, then prepare notice for page
-if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
+if ($retrieve_order_next_page_name != '') {
     // The form the next page prints its notices from: a classic cart or
     // express order page by its type, a designer page by the cart or express
     // order widget it places; none when the page prints neither.
@@ -188,7 +192,7 @@ if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
     }
     
     // send user to next page
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path(get_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID)));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($retrieve_order_next_page_name));
     
 // else there is not a retrieve order next page set, so prepare notice for my account screen
 } else {

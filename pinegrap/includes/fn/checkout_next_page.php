@@ -9,6 +9,9 @@
  * of that type. The widgets use it when they are drawn and the handlers when
  * they redirect, so no step sends the visitor to the site's home page.
  *
+ * Also the name of any other page a stored id sends a visitor to
+ * (pg_live_page_name()): '' once it was deleted or lies in the Recycle Bin.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -100,4 +103,55 @@ function pg_checkout_next_page_staff_warning($next_page_id)
     if ((int)$next_page_id > 0) return '';
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !defined('USER_ROLE') || USER_ROLE >= 3) return '';
     return lang('This checkout step has no next page, and no page for the next step was found on the site, so shoppers cannot go on from here. Choose one in the widget\'s Next page setting.');
+}
+
+/**
+ * The name of a page a visitor can be sent to: '' when none is set, when the
+ * page was deleted or when it lies in the Recycle Bin, where it keeps its row
+ * under a parked name that answers nobody but staff.
+ *
+ * @param mixed $page_id a stored page id
+ * @return string
+ */
+function pg_live_page_name($page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || pg_recycle_page_binned($page_id)) {
+        return '';
+    }
+
+    return (string) get_page_name($page_id);
+}
+
+/**
+ * Where a visitor goes once something was added to the cart: the next page
+ * the product page, order form or event sets; when that page was deleted or
+ * lies in the Recycle Bin, the site's cart, else its express order page. The
+ * home page when no next page is set or the site has neither.
+ *
+ * @param mixed $page_id the next page's stored id
+ * @return string a path on this site
+ */
+function pg_cart_next_page_path($page_id)
+{
+    if ((int) $page_id <= 0) {
+        return PATH;
+    }
+
+    $page_name = pg_live_page_name($page_id);
+
+    if ($page_name !== '') {
+        return PATH . encode_url_path($page_name);
+    }
+
+    foreach (array('shopping cart', 'express order') as $page_type) {
+        $url = (string) get_page_type_url($page_type);
+
+        if ($url !== '') {
+            return $url;
+        }
+    }
+
+    return PATH;
 }

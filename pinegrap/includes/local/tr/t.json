@@ -7043,6 +7043,7 @@
     "The page names a terms page": "Sayfada bir şartlar sayfası seçili",
     "The page names no terms page": "Sayfada şartlar sayfası seçili değil",
     "The page now": "Sayfanın şimdiki hâli",
+    "The page of an e-mail ({var:1}) has been deleted, so the e-mail could not be drawn from it. Choose another page.": "Bir e-postanın ({var:1}) sayfası silindiği için e-posta o sayfadan hazırlanamadı. Başka bir sayfa seçin.",
     "The page of an outside box office. Leave empty when tickets are sold at our own box office.": "Dışarıdaki bir gişenin sayfası. Biletler kendi gişemizde satılıyorsa boş bırakın.",
     "The page of the venue or the ticket service. Leave empty to hide the button.": "Mekânın ya da bilet hizmetinin sayfası. Düğmeyi gizlemek için boş bırakın.",
     "The page of this change was deleted, so it cannot be applied.": "Bu değişikliğin sayfası silindi, bu yüzden uygulanamaz.",
