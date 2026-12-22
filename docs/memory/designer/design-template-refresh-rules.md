@@ -26,7 +26,7 @@ description: How a shipped design template gets a later feature (booking, calend
 
 ## Which templates carry which lists?
 - `features`: every `pinegrap-*` template but drivingschool, ferry, forum, playground, portfolio, recruitment and social, which the review found lacking nothing (drivingschool has only the `booking` key).
-- `booking`: the 24 templates that place the booking widget (`design-template-booking.md`).
+- `booking`: the 26 templates that place the booking widget (`design-template-booking.md`).
 - `palettes` and `looks`: all 55 `pinegrap-*` templates, equal to `design-template-theme-suggestions.md`, guarded by `tests/design_template_theme_suggestions_test.php`.
 
 Related: docs/memory/designer/design-template-install-gaps.md, docs/memory/designer/design-template-replace.md, docs/memory/designer/design-delete-template-parts.md

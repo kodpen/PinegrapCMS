@@ -68,8 +68,6 @@ function _test_sk_load()
 		'money'              => $money,
 		'query'              => $query,
 		'price_texts'        => array(
-			'season'  => $season_price_text('adult'),
-			'rental'  => $rental_price_text('ski_set'),
 			'lesson'  => $lesson_price_text('junior'),
 			'lodging' => $lodging_price_text('hotel'),
 		),
@@ -125,14 +123,14 @@ function _test_sk_page_keys()
 	return array_merge(array(
 		'home', 'conditions', 'passes', 'rental', 'ski_school', 'lodging', 'about', 'faq',
 		'slopes', 'slope', 'slope_new', 'lifts', 'lift_new',
-		'lesson_request', 'lesson_view', 'my_lessons', 'staff_lessons', 'privacy', 'email_reply',
+		'lesson_request', 'book_online', 'lesson_view', 'my_lessons', 'staff_lessons', 'privacy', 'email_reply',
 		'email_lesson_new', 'email_lesson_received',
 		'group_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'email_enquiry_new', 'email_enquiry_received',
 		'events', 'event', 'event_new',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	), _test_sk_shop_keys());
 }
 
@@ -281,7 +279,7 @@ function test_skiresort_price_is_written_as_the_shop_writes_it()
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
 	$rent = $d['rental_prices']['ski_set'];
 	$amount = isset($rent[$base]) ? $rent[$base] : $rent['USD'];
-	pg_assert_same(sprintf(lang('%s a day'), pg_money_text($amount, $symbol)), $d['price_texts']['rental'], 'the rental price a day');
+	pg_assert_same(pg_money_text($amount, $symbol), $d['money']($rent), 'the rental price');
 }
 
 // The page shell places the shared parts by key, the band only on pages

@@ -143,6 +143,17 @@ $gallery = array(
     'email'   => 'hello@example.com',
 );
 
+// The places of the gallery's map (the visit page): the first records of the
+// Gallery Places collection.
+$places = array(
+    array('name' => lang('The gallery'), 'address' => $gallery['address'], 'hours' => lang('Tuesday to Friday 11:00–19:00, Saturday 11:00–18:00'),
+        'phone' => $gallery['phone'], 'latitude' => '41.0261', 'longitude' => '28.9812',
+        'getting_here' => lang('Ring at the tall iron gate; the entrance is across the courtyard, beside the foundry chimney.')),
+    array('name' => lang('Old Harbour tram stop'), 'address' => lang('Harbour Street, Old Harbour'), 'hours' => lang('Trams every eight minutes'),
+        'phone' => '', 'latitude' => '41.0247', 'longitude' => '28.9789',
+        'getting_here' => lang('Leave by the harbour side and follow the wall for two minutes.')),
+);
+
 // The opening hours in three lines, the way the footer, the visit page and
 // the contact page show them. Entry is free.
 $opening_hours = array(
