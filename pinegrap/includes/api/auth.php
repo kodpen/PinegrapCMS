@@ -28,14 +28,15 @@ if (!defined('PG_API_ENTRY')) {
 
 // The authenticated application for this request, or null before authentication
 // has run. The log writer reads it, which is why a refused request still logs
-// with application zero rather than not at all.
+// with application zero rather than not at all. false takes it away again, for
+// a route run inside a panel request, which has none of its own.
 function api_current_app($app = null) {
 
 	static $current = null;
 
 	if ($app !== null) {
 
-		$current = $app;
+		$current = ($app === false) ? null : $app;
 
 	}
 
