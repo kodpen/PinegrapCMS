@@ -17272,6 +17272,11 @@ const StyleDesigner = (function () {
               __tickets_count: '2', __tickets_count_label: _sdT('{var:1} tickets').replace('{var:1}', '2'), __tickets_valid: '0',
               __tickets_state_label: _sdT('None valid'), __tickets_tone: 'secondary', __tickets_url: '#' }
         ],
+        // A request nobody answered yet, beside the preview's answered one.
+        'account.requests': [
+            { __request_number: '#T1019', __request_subject: _sdT('Change my delivery address'), __request_last_answer: '', __request_state: 'open',
+              __request_state_label: _sdT('Open'), __request_tone: 'success', __request_url: '#' }
+        ],
         // A waitlist place after the preview's signed shift.
         'account.volunteering': [
             { __volunteering_programme: _sdT('Food bank'), __volunteering_when: '12.12.2026 14:00–18:00 · ' + _sdT('Warehouse'),
@@ -32679,6 +32684,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Store credit of the member'), type: 'loop_area', icon: 'bi-wallet2', extra: { listSource: 'account.store_credit' } },
                 { label: _sdT('Orders that spent the card'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.store_credit_uses' } },
                 { label: _sdT('Tickets of the member'), type: 'loop_area', icon: 'bi-ticket-perforated', extra: { listSource: 'account.tickets' } },
+                { label: _sdT('Requests of the member'), type: 'loop_area', icon: 'bi-chat-left-text', extra: { listSource: 'account.requests' } },
                 { label: _sdT('Volunteer shifts of the member'), type: 'loop_area', icon: 'bi-person-heart', extra: { listSource: 'account.volunteering' } },
                 { label: _sdT('Products in the cart'), type: 'loop_area', icon: 'bi-cart', extra: { listSource: 'cart.items' } },
                 { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'checkout.offers' } },
@@ -45883,6 +45889,7 @@ const StyleDesigner = (function () {
             'account.store_credit': _sdT('One row for every store credit card of the signed-in member, newest first, at most 50.'),
             'account.store_credit_uses': _sdT('One row for every order that spent the store credit card the row stands in, newest first.'),
             'account.tickets':    _sdT('One row for every order of the signed-in member that holds event tickets, newest first, at most 50, with the link to its tickets page.'),
+            'account.requests':   _sdT('One row for every support request of the signed-in member, latest first, at most 50, with the link to its page.'),
             'account.volunteering': _sdT('One row for every coming volunteer shift the signed-in member signed up or waits for, in every programme, soonest first. Its buttons stay in the volunteering section.'),
             'cart.items':         _sdT('One row for every product in the visitor\'s cart, lines saved for later left out: a mini cart in the cart link, or a summary beside the cart\'s own rows.'),
             'cart.item_gift_cards': _sdT('One row for every gift card of the cart line the row stands in, one per unit: put the recipient controls in it; the cart gives them their names and values, and the recipient\'s e-mail comes back when it is deleted.'),
@@ -54384,7 +54391,7 @@ const StyleDesigner = (function () {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
                 '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
-                    esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each of the member\'s orders, bookings, subscriptions or store credit cards. The site prints the same until you change them.')) +
+                    esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each of the member\'s records, such as an order, a ticket or a support request. The site prints the same until you change them.')) +
                 '</div>';
         }
         if (!_sdSectionOpensAsList(kind, section)) return '';
@@ -56074,7 +56081,7 @@ const StyleDesigner = (function () {
         }
         var tones = function (cls, token, toneToken, names) {
             return names.map(function (t) {
-                return bound('span', 'badge text-bg-' + t + ' ' + cls, _sdT('Status'), token, _sdPartWhen(toneToken, 'eq', t));
+                return bound('span', ('badge text-bg-' + t + ' ' + cls).trim(), _sdT('Status'), token, _sdPartWhen(toneToken, 'eq', t));
             });
         };
         if (section === 'subscriptions') {
@@ -56144,6 +56151,46 @@ const StyleDesigner = (function () {
                 ])
             ])];
         }
+        // One link per order with tickets or per request: its name and a
+        // small line under it, the state badge at the end.
+        var row = function (name, url, title, line, badges) {
+            return _sdPartEl('a', 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2', name,
+                { href: '#', _bindings: { href: url } }, [
+                    _sdPartEl('span', '', _sdT('Heading'), {}, [
+                        title,
+                        _sdPartEl('span', 'd-block small text-body-secondary', _sdT('Details'), {}, line)
+                    ])
+                ].concat(badges));
+        };
+        // Between two parts of the small line, its own spaces in it.
+        var sep = function () { return _sdPartEl('span', '', _sdT('Separator'), { text: ' · ' }); };
+        if (section === 'tickets') {
+            return [_sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
+                list('account.tickets', [
+                    row(_sdT('Order'), '__tickets_url', bound('span', 'fw-semibold', _sdT('Events and products'), '__tickets_events'), [
+                        _sdPartSentence('span', '', _sdT('Order number'), '#{var:1}', '__tickets_order_no'),
+                        sep(),
+                        bound('span', '', _sdT('Order date'), '__tickets_order_date'),
+                        sep(),
+                        bound('span', '', _sdT('Number of tickets'), '__tickets_count_label')
+                    ], tones('', '__tickets_state_label', '__tickets_tone', ['success', 'secondary']))
+                ])
+            ])];
+        }
+        if (section === 'requests') {
+            return [_sdPartEl('div', 'list-group pg-sw-requests', _sdT('Requests of the member'), { _bindings: { eo_visible_if: 'has_requests' } }, [
+                list('account.requests', [
+                    row(_sdT('Request'), '__request_url', bound('span', 'fw-semibold', _sdT('Subject'), '__request_subject'), [
+                        bound('span', '', _sdT('Request number'), '__request_number'),
+                        sep(),
+                        _sdPartSentence('span', '', _sdT('Date of the last answer'), _sdT('Last answer {var:1}'), '__request_last_answer',
+                            _sdPartWhen('__request_last_answer', 'not_empty')),
+                        _sdPartEl('span', '', _sdT('Not answered yet'), Object.assign({ text: _sdT('Not answered yet') },
+                            _sdPartWhen('__request_last_answer', 'empty')))
+                    ], tones('', '__request_state_label', '__request_tone', ['success', 'warning', 'secondary']))
+                ])
+            ])];
+        }
         return [];
     }
 
@@ -56192,53 +56239,16 @@ const StyleDesigner = (function () {
         }).join('') + '</div>';
     }
 
-    // pg_support_request_account_html() with two sample requests.
+    // pg_support_request_account_html(); rows in account.requests' shape.
     /* @pg-site-output */
-    function _sdAccountRequestsHtml() {
-        var rows = [
-            { subject: _sdT('The parcel came damaged'), number: '#T1024', answer: _sdT('Last answer {var:1}').replace('{var:1}', '18.11.2026'), tone: 'warning', label: _sdT('Waiting for your answer') },
-            { subject: _sdT('Change my delivery address'), number: '#T1019', answer: _sdT('Not answered yet'), tone: 'success', label: _sdT('Open') }
-        ];
-        return '<div class="list-group pg-sw-requests">' + rows.map(function (r) {
-            return '<a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
-                + '<span><span class="fw-semibold">' + esc(r.subject) + '</span>'
-                + '<span class="d-block small text-body-secondary">' + esc(r.number) + ' · ' + esc(r.answer) + '</span></span>'
-                + '<span class="badge text-bg-' + esc(r.tone) + '">' + esc(r.label) + '</span></a>';
+    function _sdAccountRequestsHtml(rows) {
+        return '<div class="list-group pg-sw-requests">' + (rows || []).map(function (r) {
+            var answer = r.__request_last_answer !== '' ? _sdT('Last answer {var:1}').replace('{var:1}', r.__request_last_answer) : _sdT('Not answered yet');
+            return '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
+                + '<span><span class="fw-semibold">' + esc(r.__request_subject) + '</span>'
+                + '<span class="d-block small text-body-secondary">' + esc(r.__request_number) + ' · ' + esc(answer) + '</span></span>'
+                + '<span class="badge text-bg-' + esc(r.__request_tone) + '">' + esc(r.__request_state_label) + '</span></a>';
         }).join('') + '</div>';
-    }
-
-    // A new list of the member's tickets, as the tickets section draws it.
-    /* @pg-site-output */
-    function _sdAccountTicketsList(bs) {
-        var sem = function (tag, cls, name, props, kids) {
-            var p = { tag: tag, cssClass: bs ? cls : '', customName: name };
-            Object.keys(props || {}).forEach(function (k) { p[k] = props[k]; });
-            return createNode('semantic', p, kids || []);
-        };
-        var text = function (tag, cls, name, sample, token) {
-            return sem(tag, cls, name, { text: sample, _bindings: { text: token } });
-        };
-        return sem('div', 'list-group', _sdT('Tickets of the member'), {}, [createNode('loop_area', { source: 'account.tickets' }, [
-            sem('a', 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2', _sdT('Order'),
-                { href: '#', _bindings: { href: '__tickets_url' } }, [
-                sem('span', '', _sdT('Order'), {}, [
-                    text('span', 'fw-semibold', _sdT('Events and products'), _sdT('Jazz night'), '__tickets_events'),
-                    sem('span', 'd-block small text-body-secondary', _sdT('Order'), {}, [
-                        sem('span', '', '#', { text: '#' }),
-                        text('span', '', _sdT('Order number'), '12340', '__tickets_order_no'),
-                        sem('span', '', '·', { text: ' · ' }),
-                        text('span', '', _sdT('Order date'), '18.11.2026', '__tickets_order_date'),
-                        sem('span', '', '·', { text: ' · ' }),
-                        text('span', '', _sdT('Number of tickets (words)'), _sdT('{var:1} tickets').replace('{var:1}', '4'), '__tickets_count_label')
-                    ])
-                ]),
-                // The badge's colour is a condition on the tone: a class takes no value.
-                sem('span', 'badge text-bg-success', _sdT('State'), _sdPartWhen('__tickets_tone', 'eq', 'success'),
-                    [text('span', '', _sdT('State'), _sdT('{var:1} valid').replace('{var:1}', '4'), '__tickets_state_label')]),
-                sem('span', 'badge text-bg-secondary', _sdT('State'), _sdPartWhen('__tickets_tone', 'eq', 'secondary'),
-                    [text('span', '', _sdT('State'), _sdT('None valid'), '__tickets_state_label')])
-            ])
-        ])]);
     }
 
     // pg_volunteer_page_html() in the site's look (pg_volunteer_page_site_classes())
@@ -56500,7 +56510,7 @@ const StyleDesigner = (function () {
         }
         if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', '₺12,00');
         if (section === 'tickets') return _sdAccountTicketsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.tickets']));
-        if (section === 'requests') return _sdAccountRequestsHtml();
+        if (section === 'requests') return _sdAccountRequestsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.requests']));
         if (section === 'volunteering') return _sdAccountVolunteeringHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.volunteering']));
         if (section === 'referral') return _sdAccountReferralHtml();
         if (section === 'store_credit') {
@@ -76784,7 +76794,7 @@ const StyleDesigner = (function () {
                 ['__credit_kind_label',  _sdT('Source')],
                 ['__credit_reason',      _sdT('Reason')],
                 ['__credit_state',       _sdT('State (raw text)')],
-                ['__credit_state_label', _sdT('State')],
+                ['__credit_state_label', _sdT('Status')],
                 ['__credit_tone',        _sdT('State colour (success, secondary or warning)')],
                 ['__credit_balance',     _sdT('Balance')],
                 ['__credit_amount',      _sdT('Amount')],
@@ -76816,9 +76826,24 @@ const StyleDesigner = (function () {
                 ['__tickets_count',       _sdT('Number of tickets')],
                 ['__tickets_count_label', _sdT('Number of tickets (words)')],
                 ['__tickets_valid',       _sdT('Valid tickets')],
-                ['__tickets_state_label', _sdT('State')],
+                ['__tickets_state_label', _sdT('Status')],
                 ['__tickets_tone',        _sdT('State colour (success or secondary)')],
                 ['__tickets_url',         _sdT('Tickets page URL')]
+            ]
+        },
+        // The member's support requests (pg_sw_list_account_request_rows()).
+        'account.requests': {
+            label: _sdT('Requests of the member'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__request_number',      _sdT('Request number')],
+                ['__request_subject',     _sdT('Subject')],
+                ['__request_last_answer', _sdT('Date of the last answer')],
+                ['__request_state',       _sdT('State (open, waiting or closed)')],
+                ['__request_state_label', _sdT('Status')],
+                ['__request_tone',        _sdT('State colour (success, warning or secondary)')],
+                ['__request_url',         _sdT('Request page URL')]
             ]
         },
         // The member's coming volunteer shifts
@@ -76835,7 +76860,7 @@ const StyleDesigner = (function () {
                 ['__volunteering_place',       _sdT('Place')],
                 ['__volunteering_role',        _sdT('Role')],
                 ['__volunteering_state',       _sdT('State (signed, offered, asked, waiting or swap)')],
-                ['__volunteering_state_label', _sdT('State')],
+                ['__volunteering_state_label', _sdT('Status')],
                 ['__volunteering_tone',        _sdT('State colour (success, warning or info)')]
             ]
         },
@@ -77273,6 +77298,13 @@ const StyleDesigner = (function () {
         __tickets_state_label:  _sdT('{var:1} valid').replace('{var:1}', '4'),
         __tickets_tone:         'success',
         __tickets_url:          '#',
+        __request_number:      '#T1024',
+        __request_subject:     _sdT('The parcel came damaged'),
+        __request_last_answer: '18.11.2026',
+        __request_state:       'waiting',
+        __request_state_label: _sdT('Waiting for your answer'),
+        __request_tone:        'warning',
+        __request_url:         '#',
         __volunteering_programme:   _sdT('Food bank'),
         __volunteering_when:        '05.12.2026 09:00–13:00 · ' + _sdT('Warehouse'),
         __volunteering_date:        '05.12.2026',
@@ -77489,7 +77521,9 @@ const StyleDesigner = (function () {
         // The subscriptions and the store credit cards likewise.
         if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[0];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
-        if (source === 'account.tickets') return _sdAccountTicketsList(bs);
+        // The tickets and the support requests too.
+        if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
+        if (source === 'account.requests') return _sdAccountPart('requests')[0];
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
@@ -105395,6 +105429,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each order that spent the store credit card.') },
             'l:account.tickets': { v: 'l-account-orders', k: 'member event tickets qr orders account list repeat loop',
                                     d: _sdT('Repeats its row for each order of the signed-in member that holds event tickets.') },
+            'l:account.requests': { v: 'l-account-orders', k: 'member support requests help desk questions answers account list repeat loop',
+                                    d: _sdT('Repeats its row for each support request of the signed-in member.') },
             'l:account.volunteering': { v: 'l-account-orders', k: 'member volunteer volunteering shifts programme account list repeat loop',
                                     d: _sdT('Repeats its row for each coming volunteer shift of the signed-in member.') },
             'l:cart.items': { v: 'l-cart-items', k: 'cart items products basket list repeat loop',
