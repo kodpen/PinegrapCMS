@@ -1056,6 +1056,22 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
 }
 
 /**
+ * Why a join box may not start its flow, '' when it may: its channel is
+ * asked again as each newcomer starts the flow, as at publish
+ * (ws_scheduled_rule_input()): one people join, that the owner reads
+ * still. A box on any public channel names none. Pure.
+ *
+ * @param int        $channel_id the box's channel, 0 for any public one
+ * @param array|null $channel    ws_channel()
+ * @param bool       $reads      ws_can_read_channel() of the owner
+ * @return string
+ */
+function ws_flow_join_refusal($channel_id, $channel, $reads)
+{
+    return (((int) $channel_id <= 0) || ($reads && ws_scheduled_greets($channel))) ? '' : lang('Choose a channel people join.');
+}
+
+/**
  * The start key of a run an anchor starts, unique per flow
  * (ws_flow_runs.start_key): the event that started it (event:<number>-<second
  * it was queued>, ws_events_start()), the time it was due
@@ -1153,6 +1169,17 @@ function ws_flow_anchor_start($viewer, $row, $fill)
 
         if (!$checked['ok']) {
             return $fail($checked['error']);
+        }
+    }
+
+    // A join box's channel too: its newcomers are its readers' to know.
+    if ((string) $trigger['kind'] === 'join') {
+        $channel_id = (int) ws_flow_anchor_normalize('join', $trigger['config'] ?? array())['channel_id'];
+        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+        $refused = ws_flow_join_refusal($channel_id, $channel, is_array($channel) && ws_can_read_channel($viewer, $channel));
+
+        if ($refused !== '') {
+            return $fail($refused);
         }
     }
 

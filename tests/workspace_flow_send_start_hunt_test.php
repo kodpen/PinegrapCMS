@@ -87,3 +87,18 @@ function test_workspace_flow_send_start_hunt_mention_typed_as_words()
 	$after = pg_test_function_source('ws_flow_mention_after_send');
 	pg_assert_contains('ws_flow_mention_pick(ws_flow_mention_words((string) $body), ', $after);
 }
+
+// A join box's channel is asked again as each newcomer starts the flow, as a
+// mention box's is: an owner who left a private channel hears of nobody
+// joining it.
+function test_workspace_flow_send_start_hunt_join_channel_still_read()
+{
+	$private = array('id' => 4, 'kind' => 'private', 'archived_at' => 0);
+
+	pg_assert_same('', ws_flow_join_refusal(0, null, false), 'any public channel');
+	pg_assert_same('', ws_flow_join_refusal(4, $private, true));
+	pg_assert_same(lang('Choose a channel people join.'), ws_flow_join_refusal(4, $private, false), 'the owner left it');
+	pg_assert_same(lang('Choose a channel people join.'), ws_flow_join_refusal(4, null, false), 'a channel that is gone');
+	pg_assert_same(lang('Choose a channel people join.'), ws_flow_join_refusal(4, array('archived_at' => 9) + $private, true), 'archived since');
+	pg_assert_contains('ws_flow_join_refusal(', pg_test_function_source('ws_flow_anchor_start'));
+}

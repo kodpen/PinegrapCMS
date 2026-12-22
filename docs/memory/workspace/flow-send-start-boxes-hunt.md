@@ -7,6 +7,7 @@ description: Bug hunt of the boxes a flow starts and reaches people with (2026-1
 - One start, two runs: a request that died after its flow started left the start to be carried out again by a new anchor run, whose number was the key, so a second run sent everything twice. `ws_flow_anchor_start_key()`: `event:<number>-<second queued>` (the payload's `_event`, given by `ws_events_start()`, never kept in the run), `at:<anchor>:<time due>`, else `sched:<anchor run>` (a join, by hand, a chain).
 - A customer who stopped ordering was started again after their contact was merged: the key names the contact, and a merge gives the order to the one that stays. The scan now looks for the last order in the keys (`ws_flow_no_order_started_where()`).
 - A mention was looked for in the plain text, where a tagged department, person or application reads `@name` and code loses its signs: tagging the department Stok, or writing the mention in a code span, started the flow Stok. Now `ws_flow_mention_words()`.
+- A join box on a private channel went on starting its flow, newcomer's name and all, after the flow's owner had left the channel. `ws_flow_anchor_start()` asks the channel again (`ws_flow_join_refusal()`), as it does for a row and a mention box.
 - Tests: `tests/workspace_flow_send_start_hunt_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-overview.md
