@@ -172,7 +172,7 @@ $studio = array(
 // The services. Each has its own page (service_<key>); the enquiry opens
 // with the service chosen (?service=) in the service's own words.
 $services = array(
-    'commercials' => array('icon' => 'bi-badge-tv', 'title' => lang('Commercials'),
+    'commercials' => array('icon' => 'bi-tv', 'title' => lang('Commercials'),
         'summary' => lang('Television, cinema and online spots that sell a product in thirty seconds.'),
         'text'    => lang('We write the idea with you, cast it, shoot it and cut every version the media plan needs: the thirty-second spot, the six-second cut-down and the vertical edit for social media.'),
         'points'  => array(lang('Creative idea and script'), lang('Casting and locations'), lang('A cut for every screen and length'), lang('Broadcast-ready delivery'))),
