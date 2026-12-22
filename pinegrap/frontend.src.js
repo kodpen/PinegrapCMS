@@ -5860,32 +5860,11 @@ var software = {
                 software_$('#' + container_id).on('mouseenter', 'img[data-cke-saved-src]', function () {
                     var image = software_$(this);
 
-                    var src = image.attr('src');
+                    var image_name = software.inline_editing.picture_name(image.attr('src'));
 
-                    // If there is a slash in the image source,
-                    // then get image name by looking at content after last slash.
-                    if (src.indexOf('/') > -1) {
-                        var position_of_last_slash = src.lastIndexOf('/');
-
-                        var image_name = src.substring(position_of_last_slash + 1).trim();
-
-                    // Otherwise, the image name is the whole source.
-                    } else {
-                        var image_name = src.trim();
-                    }
-
-                    image_name = decodeURIComponent(image_name);
-
-                    var extension = image_name.split('.').pop().toLowerCase();
-
-                    // If the extension is a supported extension by image editor service,
+                    // If the picture is one the Artifact Canvas opens by its name,
                     // then continue to show image editor button.
-                    if (
-                        (extension == 'gif')
-                        || (extension == 'jpg')
-                        || (extension == 'jpeg')
-                        || (extension == 'png')
-                    ) {
+                    if (image_name) {
                         // If the image does not have an image id, then give it an id.
                         // This is necessary because later we will use this id in order to 
                         // hide the corresponding image editor button.
@@ -5957,7 +5936,51 @@ var software = {
 
         last_image_id: 0,
 
+        // The file name of a picture's address, or '' when the Artifact Canvas
+        // cannot open the picture: one of another host, or of another kind.
+        // A picture of the site carries its version (?v=), so the query and
+        // the fragment are cut before the address is decoded: an encoded ? or
+        // # belongs to the name.
+        picture_name: function(address) {
+            address = String(address || '').trim();
+
+            var url;
+
+            try {
+                url = new URL(address, window.location.href);
+            } catch (error) {
+                return '';
+            }
+
+            if (url.host != window.location.host) {
+                return '';
+            }
+
+            var name = address.split(/[?#]/)[0].split('/').pop();
+
+            // A percent sign that encodes nothing leaves the name as written.
+            try {
+                name = decodeURIComponent(name);
+            } catch (error) {}
+
+            return (/\.(gif|jpe?g|png)$/i).test(name) ? name : '';
+        },
+
         regions: [],
+
+        // A region's content as it is stored: without the version the page's
+        // output adds to an address of the site (?v= and the file's change
+        // time, pg_version_assets()). Stored, that version would stay when the
+        // file is replaced, and browsers would keep showing the old file.
+        without_versions: function(content) {
+            return String(content).replace(/(\s(?:src|href)=")([^"?#]+)\?v=\d{9,}(?=["#])/g, function(match, start, address) {
+                try {
+                    return (new URL(address, window.location.href).host == window.location.host) ? start + address : match;
+                } catch (error) {
+                    return match;
+                }
+            });
+        },
 
         save: function() {
             // Slide save & cancel buttons out of view, to the right.
@@ -6026,7 +6049,7 @@ var software = {
                             break;
                     }
 
-                    var content = CKEDITOR.instances[container_id].getData();
+                    var content = software.inline_editing.without_versions(CKEDITOR.instances[container_id].getData());
 
                     software_$.ajax({
                         type: 'POST',
