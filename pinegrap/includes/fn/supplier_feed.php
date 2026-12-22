@@ -315,8 +315,8 @@ function pg_supplier_feed_is_list($array)
  * @param array  $cursor      array() to start; the cursor a call returned to go on
  * @param int    $limit
  * @return array 'records' => list of flat arrays, 'cursor' => array or null
- *               when the file has ended, 'error' => '' or 'open', 'parse',
- *               'format', 'too_large', 'no_records'
+ *               when the file has ended, 'error' => '' or 'open', 'write',
+ *               'parse', 'format', 'too_large', 'no_records'
  */
 function pg_supplier_feed_read($file, $format, $record_path, $cursor, $limit)
 {
@@ -519,10 +519,10 @@ function pg_supplier_feed_utf8($value)
  */
 function pg_supplier_feed_read_csv($file, $cursor, $limit)
 {
-    $handle = pg_csv_open((string) $file);
+    $handle = pg_csv_open((string) $file, $error);
 
     if (!$handle) {
-        return array('records' => array(), 'cursor' => null, 'error' => 'open');
+        return array('records' => array(), 'cursor' => null, 'error' => $error);
     }
 
     if (isset($cursor['offset'], $cursor['separator'], $cursor['headings'])) {
