@@ -77,22 +77,22 @@ function test_workspace_ai_allowance_left_used_up()
 	pg_assert_same(0, $figures['percent_left']);
 }
 
-// The gateway did not answer after the day ended: the count starts again,
-// said as not known yet for the new day.
+// The gateway did not answer after the day ended: the new day's use is not
+// known, so no share is told.
 function test_workspace_ai_allowance_left_a_day_that_has_ended()
 {
 	$now = mktime(8, 0, 0, 12, 23, 2026);
 	$quota = workspace_ai_allowance_left_quota($now, array('resets_at' => $now - 3600, 'checked' => $now - 7200));
 	$told = ws_ai_allowance_told($quota, $now);
 
-	pg_assert_same(100, $told['left_percent']);
+	pg_assert_same(array('known', 'note'), array_keys($told), 'no figure of the new day');
+	pg_assert_same(false, $told['known']);
 	pg_assert_same($now - 3600 + 86400, ws_ai_allowance_figures($quota, $now)['resets_at'], 'the next renewal');
-	pg_assert_contains('a new day has begun', $told['note']);
-	pg_assert_contains(pg_short_time_text($now - 7200, 'date_and_time'), $told['note'], 'when it was read');
+	pg_assert_contains('A new day has begun', $told['note']);
 
 	$old = ws_ai_allowance_told(workspace_ai_allowance_left_quota($now, array('checked' => $now - PG_AI_QUOTA_TTL)), $now);
-	pg_assert_contains('last one known', $old['note'], 'an old figure of the same day');
-	pg_assert_false(strpos($old['note'], 'a new day') !== false);
+	pg_assert_same(62, $old['left_percent'], 'an old figure of the same day');
+	pg_assert_contains('last one known, from ' . pg_short_time_text($now - PG_AI_QUOTA_TTL), $old['note'], 'with when it was read');
 }
 
 function test_workspace_ai_allowance_left_offered_as_the_licence_card()

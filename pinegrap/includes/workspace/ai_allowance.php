@@ -127,7 +127,7 @@ function ws_ai_allowance_figures($quota, $now)
 
 /**
  * What the model is told of the allowance: a figure, no daily limit, or not
- * known. Counts and times are written as the site writes them. Pure but for
+ * known (nothing read yet, or a new day's figure not read yet). Counts and times are written as the site writes them. Pure but for
  * the site's number and clock settings.
  *
  * @param array|null $quota pg_ai_quota()
@@ -142,6 +142,17 @@ function ws_ai_allowance_told($quota, $now)
         return array(
             'known' => false,
             'note'  => 'The site does not know today\'s figure yet. Say so; never guess one.',
+        );
+    }
+
+    // Still due after the gateway was asked: it did not answer.
+    $old = pg_ai_quota_due($quota, $now);
+
+    // Other sites of the licence may have used the new day's tokens.
+    if ($old && ((int) $quota['resets_at'] > 0) && ($now >= (int) $quota['resets_at'])) {
+        return array(
+            'known' => false,
+            'note'  => 'A new day has begun and its figure could not be read yet. Say so and that it can be asked again in a moment; never guess one.',
         );
     }
 
@@ -163,10 +174,8 @@ function ws_ai_allowance_told($quota, $now)
         $told['renews_at'] = pg_short_time_text($figures['resets_at'], 'time');
     }
 
-    // Still due after the gateway was asked: it did not answer.
-    if (pg_ai_quota_due($quota, $now)) {
-        $note .= ' The newest count could not be read: say that this is the last one known, from ' . pg_short_time_text((int) $quota['checked'], 'date_and_time')
-            . ((((int) $quota['resets_at'] > 0) && ($now >= (int) $quota['resets_at'])) ? ', and that a new day has begun since, whose use is not known yet.' : '.');
+    if ($old) {
+        $note .= ' The newest count could not be read: say that this is the last one known, from ' . pg_short_time_text((int) $quota['checked']) . '.';
     }
 
     $told['note'] = $note . ' Every site of the licence shares this allowance, and the answer you are writing is not counted yet: say both briefly. No money, and no guess of how many questions are left.';
