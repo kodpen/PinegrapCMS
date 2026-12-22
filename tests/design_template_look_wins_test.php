@@ -27,18 +27,16 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 function _tlw_pending()
 {
 	return array(
-		'pinegrap-appstudio', 'pinegrap-architecture', 'pinegrap-bakery',
-		'pinegrap-campsite', 'pinegrap-carrental', 'pinegrap-charity', 'pinegrap-cityhall',
-		'pinegrap-clinic', 'pinegrap-construction', 'pinegrap-coworking', 'pinegrap-dealership',
-		'pinegrap-drivingschool', 'pinegrap-ferry', 'pinegrap-florist',
-		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-gym',
-		'pinegrap-hotel', 'pinegrap-launch', 'pinegrap-library', 'pinegrap-magazine',
-		'pinegrap-marina', 'pinegrap-market', 'pinegrap-museum', 'pinegrap-music',
-		'pinegrap-news', 'pinegrap-pharmacy', 'pinegrap-photo', 'pinegrap-planetarium',
-		'pinegrap-playground', 'pinegrap-podcast', 'pinegrap-portfolio', 'pinegrap-realestate',
-		'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school', 'pinegrap-skiresort',
-		'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre', 'pinegrap-travel',
-		'pinegrap-wedding', 'pinegrap-zoo',
+		'pinegrap-appstudio', 'pinegrap-architecture', 'pinegrap-bakery', 'pinegrap-carrental',
+		'pinegrap-charity', 'pinegrap-clinic', 'pinegrap-construction', 'pinegrap-coworking',
+		'pinegrap-dealership', 'pinegrap-drivingschool', 'pinegrap-ferry', 'pinegrap-florist',
+		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-gym', 'pinegrap-hotel',
+		'pinegrap-launch', 'pinegrap-magazine', 'pinegrap-market', 'pinegrap-museum',
+		'pinegrap-music', 'pinegrap-news', 'pinegrap-pharmacy', 'pinegrap-photo',
+		'pinegrap-planetarium', 'pinegrap-playground', 'pinegrap-podcast', 'pinegrap-portfolio',
+		'pinegrap-realestate', 'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school',
+		'pinegrap-skiresort', 'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre',
+		'pinegrap-travel', 'pinegrap-wedding', 'pinegrap-zoo',
 	);
 }
 
