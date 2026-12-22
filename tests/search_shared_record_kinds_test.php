@@ -215,3 +215,40 @@ function test_search_shared_kinds_both_boxes_read_the_list()
 		pg_assert_contains("ws_record_address('" . $kind . "'", $resolve, 'a tag opens the same screen: ' . $kind);
 	}
 }
+
+// Nothing of a feature switched off in Site Settings is offered, in either
+// box; a feature that is not known to be on counts as off.
+function test_search_shared_kinds_closed_feature()
+{
+	if (!function_exists('ws_record_module_on')) {
+		pg_assert_true(false, 'ws_record_module_on() is missing');
+
+		return;
+	}
+
+	$modules = array_filter(array_map(function ($entry) {
+		return $entry['module'];
+	}, ws_record_kinds()), 'strlen');
+
+	pg_assert_same(array(
+		'order' => 'ECOMMERCE', 'product' => 'ECOMMERCE', 'product_group' => 'ECOMMERCE', 'offer' => 'ECOMMERCE', 'cart_quote' => 'ECOMMERCE',
+		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
+		'form' => 'FORMS', 'calendar_event' => 'CALENDARS', 'booking' => 'CALENDARS',
+	), $modules, 'the feature of each kind');
+
+	foreach ($modules as $kind => $module) {
+		pg_assert_same(defined($module) && (constant($module) == true), ws_record_module_on($kind), $kind);
+	}
+
+	pg_assert_true(ws_record_module_on('page') && ws_record_module_on('contact'), 'a kind of no feature is always found');
+	pg_assert_contains('!ws_record_module_on($type)', pg_test_function_source('ws_ref_search'), 'the Workspace asks');
+
+	$panel = pg_test_function_source('pg_panel_backend_search');
+	pg_assert_contains('if (!ws_record_module_on($kind))', $panel, 'the panel asks');
+
+	foreach (array('ecommerce', 'forms') as $gate) {
+		pg_assert_contains("if (\$gate['" . $gate . "']) {", $panel, 'the records under the rule of the chips: ' . $gate);
+	}
+
+	pg_assert_contains("if (\$can_manage && \$gate['calendars']) {", $panel, 'calendars');
+}

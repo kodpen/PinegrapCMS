@@ -72,6 +72,8 @@ function ws_record_type_keys()
  *   on (ws_change_audit_target()), '' when the trail does not follow it;
  * - quick_edit: the record drawer edits it (ws_quick_edit_types());
  * - customer: a customer channel can be about it (ws_customer_types());
+ * - module: the constant of the site feature it belongs to, '' for none; no
+ *   search finds it while that is off (ws_record_module_on());
  * - address and search: only on the kinds the panel's search box
  *   (includes/panel/search.php) and the Workspace's (ws_ref_search()) both
  *   find. address is the kind's screen under the software directory, %d the
@@ -93,7 +95,7 @@ function ws_record_type_keys()
  * Nothing here reads the database or the reader's rights: what a given
  * person may see is still ws_ref_types() and the checks of each kind.
  *
- * @return array kind => prefixes, right, scope, change, audit, quick_edit, customer, and address and search where both boxes find it
+ * @return array kind => prefixes, right, scope, change, audit, quick_edit, customer, module, and address and search where both boxes find it
  */
 function ws_record_kinds()
 {
@@ -106,6 +108,7 @@ function ws_record_kinds()
             'audit'      => 'orders',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
             'address'    => 'view_order.php?id=%d',
             'search'     => array(
                 'from'   => 'orders LEFT JOIN contacts ON contacts.id = orders.contact_id',
@@ -126,6 +129,7 @@ function ws_record_kinds()
             'audit'      => 'products',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
             'address'    => 'edit_product.php?id=%d',
             'search'     => array(
                 'from'   => 'products',
@@ -146,6 +150,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
             'address'    => 'edit_product_group.php?id=%d',
             'search'     => array(
                 'from'   => 'product_groups',
@@ -167,6 +172,7 @@ function ws_record_kinds()
             'audit'      => 'offers',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
             'address'    => 'edit_offer.php?id=%d',
             'search'     => array(
                 'from'   => 'offers',
@@ -192,6 +198,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ECOMMERCE',
         ),
         'contact' => array(
             'prefixes'   => array('kisi', 'kişi', 'contact', 'k'),
@@ -201,6 +208,7 @@ function ws_record_kinds()
             'audit'      => 'contacts',
             'quick_edit' => true,
             'customer'   => true,
+            'module'     => '',
             'address'    => 'edit_contact.php?id=%d',
             'search'     => array(
                 'from'   => 'contacts',
@@ -222,6 +230,7 @@ function ws_record_kinds()
             'audit'      => 'user',
             'quick_edit' => false,
             'customer'   => true,
+            'module'     => '',
             'address'    => 'edit_user.php?id=%d',
             'search'     => array(
                 'from'   => 'user',
@@ -242,6 +251,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => true,
             'customer'   => true,
+            'module'     => 'ERP_ENABLED',
         ),
         'invoice' => array(
             'prefixes'   => array('fat', 'fatura', 'invoice', 'f'),
@@ -251,6 +261,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'waybill' => array(
             'prefixes'   => array('irs', 'irsaliye', 'waybill', 'i'),
@@ -260,6 +271,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'receipt' => array(
             'prefixes'   => array('makbuz', 'tahsilat', 'odeme', 'ödeme', 'receipt', 'm'),
@@ -269,6 +281,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'edoc' => array(
             'prefixes'   => array('gelen', 'ebelge', 'e-belge', 'edoc', 'e'),
@@ -278,6 +291,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'erp_quote' => array(
             'prefixes'   => array('satis', 'satış', 'satisteklifi', 'satışteklifi', 'salesquote'),
@@ -287,6 +301,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'ERP_ENABLED',
         ),
         'form' => array(
             'prefixes'   => array('form', 'basvuru', 'başvuru', 'talep'),
@@ -296,6 +311,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'FORMS',
             // A submission. The panel's search lists a form by its page, which
             // is found and opened as the kind page.
             'address'    => 'edit_submitted_form.php?id=%d',
@@ -318,6 +334,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => true,
             'customer'   => false,
+            'module'     => 'CALENDARS',
         ),
         // An appointment of the staff agenda (bookings). Every member may tag
         // one; below the managers only the staff member's own bookings
@@ -332,6 +349,7 @@ function ws_record_kinds()
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => 'CALENDARS',
             'address'    => 'edit_booking.php?id=%d',
             'search'     => array(
                 'from'   => 'bookings LEFT JOIN booking_services ON booking_services.id = bookings.service_id',
@@ -352,6 +370,7 @@ function ws_record_kinds()
             'audit'      => 'files',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => '',
             'address'    => 'view_folders.php?file=%d&window=1',
             'search'     => array(
                 'from'   => 'files',
@@ -372,6 +391,7 @@ function ws_record_kinds()
             'audit'      => 'page',
             'quick_edit' => false,
             'customer'   => false,
+            'module'     => '',
             'address'    => 'edit_page.php?id=%d',
             'search'     => array(
                 'from'   => 'page',
@@ -401,6 +421,22 @@ function ws_record_address($kind, $id, $base)
     $address = ws_record_kinds()[$kind]['address'] ?? '';
 
     return ($address === '') ? '' : $base . sprintf($address, (int) $id);
+}
+
+/**
+ * Whether the site feature a kind belongs to is on (Site Settings,
+ * Features). A closed feature's records keep their tags, but neither search
+ * box offers them, as the menu offers none of its screens. Pure but for the
+ * feature's constant.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function ws_record_module_on($kind)
+{
+    $module = ws_record_kinds()[$kind]['module'] ?? '';
+
+    return ($module === '') || (defined($module) && (constant($module) == true));
 }
 
 /**
@@ -2411,7 +2447,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         return array_slice($out, 0, $limit);
     }
 
-    if (!isset($types[$type])) {
+    if (!isset($types[$type]) || !ws_record_module_on($type)) {
         return array();
     }
 

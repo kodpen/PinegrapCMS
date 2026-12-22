@@ -14,6 +14,7 @@ description: The ten record kinds the panel's Ctrl+K box and the Workspace's sea
 - user_account: accounts of a lower role than the reader's (an administrator: every one; role 3: none). Before, a manager or designer found every account in the Workspace, an administrator's as a line with no link.
 - page, file: role 3 by the folders they may edit; nothing in the Recycle Bin. file: design files for roles 0-1 only, no document the ERP keeps, no volunteer's document; the Workspace also leaves its own folder's branch out (`ws_ref_file_search_where()`).
 - contact: role 3 by their contact groups. form (a submission): role 3 by the form page's folder. booking: the agenda's scope, no held one. order: no incomplete one. product, product_group: none in the Recycle Bin.
+- Nothing of a feature switched off in Site Settings: `module` of the kind, `ws_record_module_on()` in both boxes; the panel's form pages and calendars by the chips' gates (#17962). Bookings go with Calendars, as in the menu. Their tags still resolve.
 - The right to the kind (`ws_ref_types()`, the panel's `$can_…`) is asked before.
 - The # list, the pickers of record columns and the API's `GET /workspace/search` ask `ws_ref_search()`, so they follow.
 

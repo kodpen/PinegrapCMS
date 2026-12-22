@@ -49,8 +49,6 @@ function pg_panel_backend_search($request, $action)
     $role = (int) $user['role']; // 0=admin,1=designer,2=manager,3=user
     $can_design = ($role <= 1);
     $can_manage = ($role <= 2);
-    $can_ecommerce = ($role <= 2) || !empty($user['manage_ecommerce']);
-    $can_manage_forms = ($role <= 2) || !empty($user['manage_forms']);
     $can_contacts = ($role <= 2) || !empty($user['manage_contacts']);
 
     // Each chip is offered under the rule of the main-menu entry that opens
@@ -183,6 +181,10 @@ function pg_panel_backend_search($request, $action)
     // $columns: what the result shows; $where: a narrower condition; $tie: the
     // order of records that match equally well.
     $find = function ($kind, $columns, $where = '', $tie = '') use ($search, $words, $turkish, $reader, $rank, $per_limit) {
+        if (!ws_record_module_on($kind)) {
+            return array();
+        }
+
         $entry = ws_record_kinds()[$kind]['search'];
 
         return db_items(
@@ -245,8 +247,8 @@ function pg_panel_backend_search($request, $action)
         }
     }
 
-    // ── Calendars (manager+) ──────────────────────────────────────────────
-    if ($can_manage) {
+    // ── Calendars (manager+, while the feature is on) ─────────────────────
+    if ($can_manage && $gate['calendars']) {
         $rows = db_items(
             "SELECT id, name
              FROM calendars
@@ -273,8 +275,8 @@ function pg_panel_backend_search($request, $action)
         }
     }
 
-    // ── Forms (manager+ or manage_forms) ──────────────────────────────────
-    if ($can_manage_forms) {
+    // ── Forms (manager+ or manage_forms, feature on) ──────────────────────────────────
+    if ($gate['forms']) {
         $rows = $find('page', 'page.page_name AS name', ' AND ' . pg_form_page_sql('page'));
         foreach ($rows as $r) {
             $add('form', $r['id'], $r['name'], '', $score_fn($r['name']));
@@ -289,8 +291,8 @@ function pg_panel_backend_search($request, $action)
         }
     }
 
-    // ── E-commerce (manager+ or manage_ecommerce) ────────────────────────
-    if ($can_ecommerce) {
+    // ── E-commerce (manager+ or manage_ecommerce, feature on) ────────────────────────
+    if ($gate['ecommerce']) {
         // Products; not those in the Recycle Bin, which the catalogue lists
         // no longer show either.
         $rows = $find('product', 'products.name, products.short_description, products.image_name');
