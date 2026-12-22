@@ -11645,24 +11645,21 @@ button.no-popover:focus-visible {
    Scroll padding on the root scroller moves that line below the bar.
 
    At the bottom, the sticky save bar and the marketplace
-   bulk bar cover the control Tab brings in, so the bottom line clears them;
-   on a phone the save bar wraps two actions per row. Each predicate is its
+   bulk bar cover the control Tab brings in, so the bottom line clears them.
+   backend.src.js measures the save bar into --pg-save-bar-h: it holds one
+   row of buttons or, on a phone, up to three. Each predicate is its
    own :has(): a :has() inside a :has() is invalid and drops the whole rule. */
 html {
   scroll-padding-top: calc(var(--pg-navbar-h) + 0.5rem);
 }
 html:has(nav.buttons.navigation.position-sticky),
 html:has(.position-sticky > nav.buttons.navigation) {
-  scroll-padding-bottom: 4rem;
+  scroll-padding-bottom: calc(var(--pg-save-bar-h, 7rem) + 0.5rem);
 }
 html:has(.mpp-bulk:not(.d-none)) {
   scroll-padding-bottom: 5rem;
 }
 @media (max-width: 575.98px) {
-  html:has(nav.buttons.navigation.position-sticky),
-  html:has(.position-sticky > nav.buttons.navigation) {
-    scroll-padding-bottom: 7rem;
-  }
   html:has(.mpp-bulk:not(.d-none)) {
     scroll-padding-bottom: 7.5rem;
   }

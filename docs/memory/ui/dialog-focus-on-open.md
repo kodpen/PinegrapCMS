@@ -10,7 +10,7 @@ description: Dialogs and drawers take focus when shown (pg_ui.js focusShown()): 
 - A first field that opens a calendar on focus (`pg_fields.js`: a `pg-date-box` / `pg-time-box` / `pg-datetime-box`, or a `data-pg-date` / `-datetime` / `-time` field) leaves focus to the dialog itself: the calendar opened over the Request Pickup dialog's fields and buttons (carrier pickup bug hunt, 2026-12-02).
 - On a touch-only screen (`(hover: none) and (pointer: coarse)`) the dialog itself takes it, so the on-screen keyboard does not cover the dialog as it opens.
 - A screen's own focus on `shown` (Ctrl+K search, quick note, notifications drawer) runs first, its listener sits on the dialog, and is left alone. A screen that wants another first control marks it `autofocus`.
-- Closing gives focus back to the button that opened it (Bootstrap's own focus restoration).
+- Closing gives focus back to the button that opened it (Bootstrap's own focus restoration). Opened from a menu's item, the menu's button takes it (`focusMenuButton()`): the item is out of sight by then and focus fell to `<body>` (Orders, row menu, Cancel Order).
 
 ## Which button does the panel's confirm focus? [decision: decisions-made-product-149.md]
 - `pgConfirm()` (`assets/js/backend.src.js`) focuses a button itself on `shown`, before `focusShown()`: `pgConfirmFocusAction(variant)` names it.

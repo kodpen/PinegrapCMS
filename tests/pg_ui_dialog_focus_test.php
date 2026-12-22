@@ -84,7 +84,10 @@ function page(bootstrap, touch) {
     El.prototype.add = function (c) { c.parentNode = this; this.children.push(c); return c; };
     El.prototype.contains = function (n) { for (; n; n = n.parentNode) { if (n === this) { return true; } } return false; };
     El.prototype.closest = function (sel) {
-        for (var n = this; n; n = n.parentNode) { if (sel === '[inert]' && n.hasAttribute('inert')) { return n; } }
+        for (var n = this; n; n = n.parentNode) {
+            if (sel === '[inert]' && n.hasAttribute('inert')) { return n; }
+            if (sel === '.menu' && n.className === 'menu') { return n; }
+        }
         return null;
     };
     El.prototype.matches = function (sel) {
@@ -105,6 +108,9 @@ function page(bootstrap, touch) {
             });
         })(this);
         return found;
+    };
+    El.prototype.querySelector = function (sel) {
+        return this.children.filter(function (c) { return sel === '[data-bs-toggle="menu"]' && c.attributes['data-bs-toggle'] === 'menu'; })[0] || null;
     };
     El.prototype.focus = function (opts) { doc.activeElement = this; this.focusOptions = opts || null; };
     doc.createElement = function (tag) { return new El(tag); };
@@ -214,6 +220,26 @@ d.id = 'dlg';
 p.doc.fire('shown.bs.dialog', d);
 out.touch = focused(p);
 
+// Opened from a menu's item: the menu is shut when the dialog closes, so
+// its button takes the focus; focus a screen set itself stays; a dialog
+// opened from a plain button is the browser's own to give back.
+function fromMenu(own) {
+    var p = page(six), wrap = p.doc.body.add(p.el('div'));
+    Object.defineProperty(wrap, 'parentElement', { value: p.doc.body });
+    wrap.add(p.el('button', { id: 'more', 'data-bs-toggle': 'menu' }));
+    var menu = wrap.add(p.el('ul')), item = menu.add(p.el('button', { id: 'item' }));
+    menu.className = 'menu';
+    menu.parentElement = wrap;
+    var d = dialog(p, [p.el('button', { id: 'yes' })]);
+    p.doc.activeElement = item;
+    p.doc.fire('show.bs.dialog', d);
+    menu.hidden = true;
+    p.doc.activeElement = own ? p.doc.body.add(p.el('input', { id: 'own' })) : p.doc.body;
+    p.doc.fire('hidden.bs.dialog', d);
+    return focused(p);
+}
+out.fromMenu = [fromMenu(false), fromMenu(true)];
+
 // Bootstrap 5 moves focus itself.
 p = page(five);
 d = dialog(p, [p.el('input', { id: 'name' })]);
@@ -247,4 +273,17 @@ function test_pg_ui_focus_goes_into_a_shown_dialog()
 	pg_assert_same('pickup', isset($r['calendarBox']) ? $r['calendarBox'] : null, 'a first field that opens a calendar leaves focus on the dialog');
 	pg_assert_same('holiday', isset($r['calendarField']) ? $r['calendarField'] : null, 'a site-format date field too');
 	pg_assert_same('name', isset($r['calendarAutofocus']) ? $r['calendarAutofocus'] : null, 'an [autofocus] element still comes first');
+}
+
+function test_pg_ui_focus_returns_to_the_menu_that_opened_the_dialog()
+{
+	$r = pg_ui_dialog_focus_test_run();
+
+	if ($r === null) {
+		pg_assert_true(true, 'node is not installed');
+
+		return;
+	}
+
+	pg_assert_same(array('more', 'own'), isset($r['fromMenu']) ? $r['fromMenu'] : (isset($r['error']) ? $r['error'] : null), 'the menu\'s button takes the focus, unless a screen put it elsewhere');
 }

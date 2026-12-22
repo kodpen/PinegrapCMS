@@ -82,3 +82,20 @@ function test_status_boxes_stick_below_the_top_bar()
 		pg_assert_true(strpos($src, 'class="position-sticky" style="top:3.3rem;"') !== false, $file . ' has the 3.3rem status box');
 	}
 }
+
+// The bar's own height, one row of buttons or three on a phone: a fixed
+// padding let the focused field stop under the bar.
+function test_html_scroll_padding_follows_the_save_bar_height()
+{
+	$css = pg_scroll_padding_css();
+
+	foreach (array(
+		'html:has(nav.buttons.navigation.position-sticky)',
+		'html:has(.position-sticky > nav.buttons.navigation)',
+	) as $selector) {
+		pg_assert_same('scroll-padding-bottom: calc(var(--pg-save-bar-h, 7rem) + 0.5rem);', pg_scroll_padding_rule($css, $selector), $selector . ' has one rule, on the measured height');
+	}
+
+	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
+	pg_assert_true(strpos($js, "style.setProperty('--pg-save-bar-h', Math.ceil(height) + 'px')") !== false, 'the panel script measures the bar');
+}

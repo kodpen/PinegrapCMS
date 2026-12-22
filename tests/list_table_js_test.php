@@ -805,3 +805,60 @@ JS
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
 	pg_assert_contains("actions.querySelectorAll('[data-confirm-content]')", $js, 'the panel binds its copies');
 }
+
+// A focused part of a row or heading is scrolled clear of the columns and
+// the heading that stick over the rows; one in the clear, or larger than the
+// clear space, stays.
+function test_list_table_js_cover_shift()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var clear = { left: 100, right: 500, top: 40, bottom: 300 };
+function at(left, right, top, bottom) { return T.coverShift({ left: left, right: right, top: top, bottom: bottom }, clear); }
+console.log(JSON.stringify([at(480, 540, 50, 70), at(60, 120, 50, 70), at(200, 260, 20, 50), at(200, 260, 290, 320), at(200, 260, 50, 70), at(0, 900, 50, 70)]));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('x' => 40, 'y' => 0),
+		array('x' => -40, 'y' => 0),
+		array('x' => 0, 'y' => -20),
+		array('x' => 0, 'y' => 20),
+		array('x' => 0, 'y' => 0),
+		array('x' => 0, 'y' => 0),
+	), $result, 'under the buttons column, the name column, the heading, the foot; in the clear; a whole row');
+}
+
+// The phone's heading row is not drawn: its sort buttons take no Tab stop.
+function test_list_table_js_phone_heading_stops()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
+
+	if (preg_match('/Driver\.prototype\.headingStops = (function \(\) \{.*?\n    \});/s', $js, $match) !== 1) {
+		pg_assert_true(false, 'the driver has headingStops()');
+
+		return;
+	}
+
+	$result = list_table_js_test_node('var stops = ' . $match[1] . ";\n" . <<<'JS'
+var button = { tabIndex: 0, removeAttribute: function () { this.tabIndex = 0; } };
+var table = { tHead: { querySelectorAll: function () { return [button]; } } };
+var seen = [];
+[true, false].forEach(function (phone) {
+    stops.call({ table: table, phone: function () { return phone; } });
+    seen.push(button.tabIndex);
+});
+console.log(JSON.stringify(seen));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(-1, 0), $result, 'out of the Tab order on a phone, in it on a wide window');
+	pg_assert_same(2, substr_count($js, 'self.headingStops();') + substr_count($js, 'this.headingStops();'), 'set as the list starts and when the width crosses 768 px');
+}

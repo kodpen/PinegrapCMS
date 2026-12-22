@@ -18,5 +18,7 @@ description: Where focus goes when a panel control removes, hides or replaces th
 
 - Marketplace products bulk bar (`updateBulk()` in `assets/js/marketplace_products.js`): before the bar hides, focus inside it goes to `#mpp-select-all`, else the first row box (`ui/marketplace-products-names.md`).
 
+- Edit Product (`assets/js/product_builder.js`): Move Up and Move Down of an attribute keep the focus on the arrow (`keepMoveFocus()`); the closed Add Option form gives it to its "+"; the first picture chosen takes it from the hidden Choose from Files button (its Picture menu).
+
 ## When was it done?
 - PR "[iş] Removed lines and closed panels give focus on…" (October 2026), pinned by `tests/focus_after_removal_test.php`.
