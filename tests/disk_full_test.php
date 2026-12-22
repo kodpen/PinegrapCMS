@@ -167,3 +167,28 @@ function test_disk_full_copy_leaves_nothing()
 		pg_assert_true(strpos($source, 'pg_file_copy_new(') !== false, $file . ' copies through it');
 	}
 }
+
+// An Excel export whose held-back text did not fit in the temporary folder
+// says so; it sent the part that fitted as if it were the whole list.
+function test_disk_full_list_excel_is_not_sent_cut_off()
+{
+	$code = '$_GET["excel"] = "1"; ob_start(); pg_list_excel_capture(); $row = str_repeat("x", 99) . "\n";'
+		. ' for ($i = 0; $i < 40000; $i++) { echo $row; if ($i % 500 == 0) { ob_flush(); } }'
+		. ' ob_flush(); $GLOBALS["pg_list_excel_test"] = pg_list_excel_whole($GLOBALS["pg_list_excel"]); $GLOBALS["pg_list_excel"] = null;'
+		. ' while (ob_get_level()) { ob_end_clean(); } echo json_encode($GLOBALS["pg_list_excel_test"]);';
+
+	$short = pg_test_full_disk_run($code, array(), 100);
+
+	if ($short !== null) {
+		pg_assert_same(false, $short, 'a list that did not fit');
+		pg_assert_same(true, pg_test_full_disk_run($code, array(), 100000), 'a list that did');
+	}
+
+	// The whole way to the answer: what is still held back at the end of the
+	// request counts too, so a short list goes out as it was printed.
+	$code = '$_GET["excel"] = "1"; pg_list_excel_capture(); echo json_encode("the whole list");';
+	$answer = pg_test_full_disk_run($code, array(), 100);
+	pg_assert_true(($answer === null) || ($answer === 'the whole list'), 'a short list is sent');
+
+	pg_assert_contains('if (!pg_list_excel_whole($state)) {', pg_test_function_source('pg_list_excel_finish'), 'asked before anything is sent');
+}
