@@ -167,7 +167,7 @@ StyleDesigner.definePart('siterun', function (K) {
     }
 
     // Whether the plan names pages the site needs to work. A plan made
-    // before the kit, or handed over by the Assistant tab, names none.
+    // before the kit names none.
     function kitDue(plan) {
         return !!(plan && plan.kit && Array.isArray(plan.kit.parts) && plan.kit.parts.length && Array.isArray(plan.kit.pages));
     }
@@ -209,6 +209,113 @@ StyleDesigner.definePart('siterun', function (K) {
         if (!caps) return [];
         return caps.pages.filter(function (p) { return p && CAPS[p.cap] && CAPS[p.cap].first === p.key && p.name && p.address; })
             .map(function (p) { return { name: String(p.name), address: String(p.address) }; });
+    }
+
+    // ── A run in a design that has pages (the Assistant tab's) ──
+
+    // The template widgets a tree places, those inside its shared
+    // components too: { kind, origin }, the origin '<template>/<widget>',
+    // the kind only of a widget on the page itself (a sign-in window in a
+    // shared header is on every page). `shared` is the editor's cache by id.
+    function widgetsOf(tree, shared) {
+        var out = [];
+        var seen = {};
+        (function walk(top, inside) {
+            walkAll(top, function (n) { return refId(n) > 0; }).forEach(function (n) {
+                var id = refId(n);
+                var c = shared ? shared[id] : null;
+                if (seen[id] || !c) return;
+                seen[id] = true;
+                var cfg = null;
+                try { cfg = JSON.parse(c.system_region_config || 'null'); } catch (e) { cfg = null; }
+                if (cfg) out.push({ kind: inside ? '' : String(cfg.regionType || ''), origin: String(cfg.template_origin || '') });
+                if (c.tree) walk(c.tree, true);
+            });
+        })(tree);
+        return out;
+    }
+
+    // The design's tabs as the kit's request names them
+    // (pg_site_held_tabs()): a saved page by its id, read by the server; an
+    // unsaved one with the template page it opened from and its widgets.
+    function tabRows(pages, treeOf, shared) {
+        return (Array.isArray(pages) ? pages : []).map(function (p) {
+            var row = { tab: String(p.key), id: p.page_id > 0 ? p.page_id : 0, name: String(p.page_name || ''), title: String(p.page_title || '') };
+            if (!row.id) {
+                row.key = String(p.tplKey || '');
+                row.from = widgetsOf(treeOf(p), shared);
+            }
+            return row;
+        });
+    }
+
+    // The plan beside the design's own pages (`rows`: tabRows()): a
+    // capability the design has is not made again. `there` keeps its page:
+    // the menus lead to it, or the buttons of the plan page standing for
+    // it (`index`, -1 for none). plan.held is what the server read of the
+    // saved pages; an unsaved tab is told by its template.
+    function beside(plan, rows) {
+        var caps = capsOf(plan);
+        if (!caps) return plan;
+        var there = [];
+        caps.keys.forEach(function (key) {
+            var first = CAPS[key] ? CAPS[key].first : '';
+            var from = String((caps.templates && caps.templates[key]) || '');
+            var keys = caps.pages.filter(function (p) { return p && p.cap === key; }).map(function (p) { return p.key; }).concat(first);
+            var open = from === '' ? [] : rows.filter(function (r) {
+                return !r.id && (r.key === '' || keys.indexOf(r.key) !== -1) && r.from.some(function (w) { return w.origin.indexOf(from + '/') === 0; });
+            });
+            // Its first page, else the page standing for it, else any.
+            var at = (plan.held && plan.held[key]) || open.filter(function (r) { return r.key === first; })[0] || open.filter(function (r) { return r.key === ''; })[0] || open[0];
+            if (!at) return;
+            var index = (caps.stands && caps.stands[first] !== undefined) ? parseInt(caps.stands[first], 10) : -1;
+            there.push({ cap: key, name: String(at.title || (caps.names && caps.names[key]) || at.name), address: String(at.name), index: index });
+        });
+        if (!there.length) return plan;
+        var gone = function (key) { return there.some(function (t) { return t.cap === key; }); };
+        var stands = {};
+        Object.keys(caps.stands || {}).forEach(function (k) {
+            if (!there.some(function (t) { return CAPS[t.cap].first === k; })) stands[k] = caps.stands[k];
+        });
+        return Object.assign({}, plan, {
+            there: there,
+            capabilities: Object.assign({}, caps, {
+                keys: caps.keys.filter(function (k) { return !gone(k); }),
+                pages: caps.pages.filter(function (p) { return p && !gone(p.cap); }),
+                stands: stands
+            })
+        });
+    }
+
+    // The plan with no address an unsaved tab has: the server kept them
+    // apart from the saved pages only. `moved` gives each changed plan
+    // page's old address its new one, for its sketch page.
+    function apart(plan, names) {
+        var taken = {};
+        var moved = {};
+        var give = function (p) {
+            var base = String((p && p.address) || '');
+            var address = base;
+            for (var n = 2; base && taken[address]; n++) address = base.slice(0, 60 - String(n).length - 1).replace(/-+$/, '') + '-' + n;
+            taken[address] = true;
+            return address === base ? p : Object.assign({}, p, { address: address });
+        };
+        names.forEach(function (n) { if (n) taken[String(n).toLowerCase()] = true; });
+        var out = Object.assign({}, plan, { pages: plan.pages.map(function (p) {
+            var made = give(p);
+            if (made !== p) moved[p.address] = made.address;
+            return made;
+        }) });
+        if (kitDue(plan)) out.kit = Object.assign({}, plan.kit, { pages: plan.kit.pages.map(give) });
+        if (capsOf(plan)) out.capabilities = Object.assign({}, plan.capabilities, { pages: plan.capabilities.pages.map(give) });
+        return { plan: out, moved: moved };
+    }
+
+    // The page the design has already for the capability plan page `index`
+    // is about; '' for none.
+    function thereAt(plan, index) {
+        var t = ((plan && plan.there) || []).filter(function (x) { return x.index === index && index >= 0; })[0];
+        return t ? t.address : '';
     }
 
     // What came of the plan's capabilities, from the tabs the kit's
@@ -438,8 +545,11 @@ StyleDesigner.definePart('siterun', function (K) {
 
     // The address of the form the visitors of plan page `index` fill in
     // when the page stands for a capability (start a topic, request a
-    // booking); '' for none or when the form's page did not come.
+    // booking); '' for none or when the form's page did not come. For a
+    // capability the design had already, the page it has.
     function entryAddress(plan, index, tabs) {
+        var there = thereAt(plan, index);
+        if (there) return there;
         var cap = capAt(plan, index);
         var entry = cap ? CAPS[cap].entry : '';
         if (!entry) return '';
@@ -541,13 +651,22 @@ StyleDesigner.definePart('siterun', function (K) {
         host = h;
         var plan = given || take();
         if (!plan || !Array.isArray(plan.pages) || !plan.pages.length) return false;
+        var tabs = (given && Array.isArray(K.pages)) ? K.pages.slice() : [];
+        if (tabs.length) {
+            var set = apart(beside(plan, tabRows(tabs, K._pgTreeOf, K.sharedCache)), tabs.filter(function (p) { return !(p.page_id > 0); }).map(function (p) { return p.page_name; }));
+            plan = set.plan;
+            host.pages().forEach(function (sp) {
+                var to = sp.details ? set.moved[sp.details.address] : '';
+                if (to) sp.details.address = to;
+            });
+        }
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        var more = capsMenu(plan);
+        var more = capsMenu(plan).concat((plan.there || []).filter(function (t) { return t.index < 0; }).map(function (t) { return { name: t.name, address: t.address }; }));
         m.header = m.header.concat(more);
         m.footer = m.footer.concat(more);
-        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -690,6 +809,8 @@ StyleDesigner.definePart('siterun', function (K) {
                     var at = run.plan.pages.indexOf(c.it.plan);
                     var kind = listAt(run.plan, at);
                     if (kind) spotBox(c.page.boxes, kind, R);
+                    // The design has the list this page is about.
+                    else if (thereAt(run.plan, at)) keepWidgets(c.page.boxes, at, {}, R);
                     else keepWidgets(c.page.boxes, at, owners(run.plan.pages, R), R);
                 }
                 return api.auto(buildHost(), c.frame);
@@ -731,6 +852,10 @@ StyleDesigner.definePart('siterun', function (K) {
         draw();
         var plan = run.plan;
         if (capsOf(plan)) plan = Object.assign({}, plan, { kit: Object.assign({}, plan.kit, { capabilities: plan.capabilities }) });
+        // The pages the design had before the run, still open: the server
+        // makes none of them again.
+        var had = run.tabs.filter(function (p) { return K.pages.indexOf(p) !== -1; });
+        if (had.length) plan = Object.assign({}, plan, { kit: Object.assign({}, plan.kit, { tabs: tabRows(had, K._pgTreeOf, K.sharedCache) }) });
         host.kit(plan, run.shared).then(function (r) {
             if (!run || run.end || run.tok !== tok) return;
             if (!r || !r.ok) { finish('rose', (r && r.message) || _sdT('The pages the site needs could not be added.'), true); return; }
@@ -987,6 +1112,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, tabRows: tabRows, beside: beside, apart: apart, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
     };
 });

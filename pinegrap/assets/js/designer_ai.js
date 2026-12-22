@@ -3472,7 +3472,8 @@
 
         siteSay('<div class="sd-ai-site-wait" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>' + esc(t('site_planning')) + '</div>');
 
-        b.post('site_plan', { text: text, name: b.design() }).then(null, function () {
+        // The design's id tells the plan which capabilities it has already.
+        b.post('site_plan', { text: text, name: b.design(), design: (window.sdDesign && window.sdDesign.styleId) || 0 }).then(null, function () {
             throw new Error(t('site_lost'));
         }).then(function (resp) {
             if (!resp || resp.status !== 'success' || !resp.plan || !Array.isArray(resp.plan.pages)) {
@@ -3488,7 +3489,12 @@
 
             siteSay('');
 
-            return b.siteBuild({ brief: resp.plan.brief || {}, pages: resp.plan.pages, theme: resp.plan.theme || {} }, el.site).then(function (r) {
+            // The pages the site needs to work and what the description asks
+            // for, as the plan screen's "Make my site" hands them over; they
+            // are not drawn, so they take none of the drafts counted above.
+            var run = resp.plan.run || {};
+
+            return b.siteBuild({ brief: resp.plan.brief || {}, pages: resp.plan.pages, theme: resp.plan.theme || {}, kit: run.kit || null, capabilities: run.capabilities || null, held: run.held || {} }, el.site).then(function (r) {
                 if (!r || !r.ok) {
                     throw new Error((r && r.message) || t('site_failed'));
                 }

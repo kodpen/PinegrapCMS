@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sketch_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_capability.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_held.php');
 
 // Pages one plan may hold: as many as a brief may ask for.
 define('PG_SITE_PLAN_PAGES', 12);
@@ -450,9 +451,10 @@ function pg_site_plan_messages($brief, $language)
  * run, what making the plan would take. off is true when Pinegrap AI is
  * not there, so the window can show the start disabled. The Studio's
  * Assistant tab sends a description (text) instead of a brief; the
- * answer gives the brief asked with.
+ * answer gives the brief asked with and, as no plan screen follows, the
+ * kit and the capabilities ready for the run (plan.run).
  *
- * @param array $request brief, or text and name
+ * @param array $request brief, or text, name and design (the open design's id)
  * @param array $user    validate_user()
  * @return array the JSON answer
  */
@@ -528,6 +530,14 @@ function pg_site_plan_request($request, $user)
     $caps = pg_site_capability_asked($pages, isset($answer['capabilities']) ? $answer['capabilities'] : null);
     $more = pg_site_capability_needs($caps, $shop_on);
     $kit = pg_site_plan_kit($in['brief'], $pages, $site, $more);
+    $made = pg_site_capability($caps, isset($answer['cannot']) ? $answer['cannot'] : null, $pages, $kit, $site);
+    $run = null;
+
+    if (!isset($request['brief'])) {
+        $design = isset($request['design']) ? (int) $request['design'] : 0;
+        $run = pg_site_plan_run($pages, $kit, $made);
+        $run['held'] = $made['caps'] ? pg_site_held(pg_site_held_saved($design), 'pg_design_template')['caps'] : array();
+    }
 
     return array(
         'status' => 'success',
@@ -540,14 +550,65 @@ function pg_site_plan_request($request, $user)
             'kit'          => $kit,
             // The legal pages: found, missing or not needed, by rule.
             'legal'        => pg_site_legal(pg_site_kit_resolve_parts(array_merge(pg_site_plan_kit_parts($in['brief'], $pages, $shop_on), $more))),
-            'capabilities' => pg_site_capability($caps, isset($answer['cannot']) ? $answer['cannot'] : null, $pages, $kit, $site),
-        ),
+            'capabilities' => $made,
+        ) + ($run !== null ? array('run' => $run) : array()),
         'drafts' => array(
             'cap'  => $cap,
             'left' => max(0, $cap - (int) $take['count']),
             'run'  => pg_site_plan_cost($pages),
         ),
     );
+}
+
+/**
+ * The plan's kit and capabilities as the plan screen's "Make my site" hands
+ * them to the run (kitPlan() and capsPlan(), assets/js/designer_describe.js),
+ * for a plan no screen follows: the rows a plan page stands for left out,
+ * 'stands' the plan page's place in the plan. Pure.
+ *
+ * @param array      $pages pg_site_plan_pages()
+ * @param array|null $kit   pg_site_plan_kit()
+ * @param array      $caps  pg_site_capability()
+ * @return array kit (parts, pages, stands) or null, capabilities (keys,
+ *               names, templates, pages, stands, cannot)
+ */
+function pg_site_plan_run($pages, $kit, $caps)
+{
+    $index = array_flip(array_column($pages, 'address'));
+    $stands = function ($list) use ($index) {
+        return array_map(function ($address) use ($index) {
+            return $index[$address];
+        }, array_intersect_key($list, array_filter($list, function ($address) use ($index) {
+            return isset($index[$address]);
+        })));
+    };
+    $rows = function ($list, $stood, $fields) {
+        $out = array();
+        foreach ($list as $r) {
+            if (!isset($stood[$r['key']])) {
+                $out[] = array_intersect_key($r, array_flip($fields));
+            }
+        }
+        return $out;
+    };
+    $run = array('kit' => null);
+
+    if (is_array($kit)) {
+        $stood = $stands($kit['stands']);
+        $run['kit'] = array('parts' => $kit['parts'], 'pages' => $rows($kit['rows'], $stood, array('key', 'name', 'address')), 'stands' => $stood);
+    }
+
+    $stood = $stands($caps['stands']);
+    $run['capabilities'] = array(
+        'keys'      => array_column($caps['caps'], 'key'),
+        'names'     => array_column($caps['caps'], 'name', 'key'),
+        'templates' => array_column($caps['caps'], 'template', 'key'),
+        'pages'     => $rows($caps['rows'], $stood, array('key', 'cap', 'name', 'address')),
+        'stands'    => $stood,
+        'cannot'    => $caps['cannot'],
+    );
+
+    return $run;
 }
 
 /**
