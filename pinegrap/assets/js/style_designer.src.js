@@ -30498,7 +30498,10 @@ const StyleDesigner = (function () {
                 e.stopPropagation();
                 clearTimeout(_sdOptSearchT);
                 _sdOptSearchT = 0;
-                if (this.value) { this.value = ''; mark(); _sdOptSearchRun(''); } else this.blur();
+                if (this.value) { this.value = ''; mark(); _sdOptSearchRun(''); return; }
+                // To the open tab under it, never to the page's top.
+                var tab = document.querySelector('#sd-props-head .sd-otab[aria-selected="true"]');
+                if (_sdFocusSeen(tab)) tab.focus(); else this.blur();
                 return;
             }
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
@@ -38128,6 +38131,192 @@ const StyleDesigner = (function () {
         return _SD_MAIL_STYLES[kind] + (own ? ';' + own : '');
     }
 
+    // ========================= FOCUS ACROSS A REDRAW =========================
+    // The Options panel and the Overview write their markup again after a
+    // change, which takes the focused control out of the page: the next Tab
+    // would start at the page's top. What had the focus is noted before the
+    // draw and its new copy takes the focus once the running handler is
+    // done, unless something else has it by then. Only after a key: a
+    // pointer moves the focus itself.
+    var _sdFocusByKey = false;
+    var _sdFocusTab = 0;
+    var _sdFocusStops = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
+
+    function _sdFocusKeysInit() {
+        document.addEventListener('keydown', function (e) {
+            _sdFocusByKey = true;
+            _sdFocusTab = 0;
+            if (e.key !== 'Tab') return;
+            // A field's change event runs while Tab leaves it.
+            _sdFocusTab = e.shiftKey ? -1 : 1;
+            setTimeout(function () { _sdFocusTab = 0; }, 0);
+        }, true);
+        document.addEventListener('pointerdown', function () { _sdFocusByKey = false; }, true);
+    }
+
+    function _sdFocusSeen(el) { return !!el && el.getClientRects().length > 0; }
+
+    // Runs `give` after the redraw when `root` holds the focus now.
+    function _sdFocusHold(root, take, give) {
+        var at = document.activeElement;
+        if (!_sdFocusByKey || !root || !at || at === root || !root.contains(at)) return;
+        var kept = take(at);
+        var tab = _sdFocusTab;
+        Promise.resolve().then(function () {
+            var now = document.activeElement;
+            if (now && now !== document.body && now.isConnected) return;
+            var el = give(kept);
+            if (!el) return;
+            el.focus({ preventScroll: true });
+            if (tab) _sdFocusStep(el, tab);
+        });
+    }
+
+    // The control Tab was on its way to: the one after (`dir` 1) or before
+    // `el` in the page.
+    function _sdFocusStep(el, dir) {
+        var all = Array.prototype.filter.call(document.querySelectorAll(_sdFocusStops), function (n) {
+            return n.tabIndex >= 0 && _sdFocusSeen(n);
+        });
+        var next = all[all.indexOf(el) + dir];
+        if (next) next.focus();
+    }
+
+    // A window drawn over the studio without a native <dialog>: Tab and
+    // Shift+Tab stay in `win` (not with `open`, a panel beside the page),
+    // and a click on its blank part leaves the focus in it. The function
+    // returned gives the focus back to what had it before the window; it is
+    // called before the window is taken out.
+    function _sdWinKeep(win, open) {
+        var back = document.activeElement;
+        win.tabIndex = -1;
+        win.style.outline = 'none';
+        if (!open) win.addEventListener('keydown', function (e) {
+            if (e.key !== 'Tab') return;
+            var all = Array.prototype.filter.call(win.querySelectorAll(_sdFocusStops), function (n) { return n.tabIndex >= 0 && _sdFocusSeen(n); });
+            if (!all.length) { e.preventDefault(); return; }
+            var i = all.indexOf(document.activeElement);
+            if (i !== -1 && i !== (e.shiftKey ? 0 : all.length - 1)) return;
+            if (i === -1 && document.activeElement !== win) return;
+            e.preventDefault();
+            all[e.shiftKey ? all.length - 1 : 0].focus();
+        });
+        return function () {
+            var at = document.activeElement;
+            if (at && at !== document.body && !win.contains(at)) return;
+            if (back && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
+            else _sdTreeFocusSel();
+        };
+    }
+
+    // Where a control of the Options panel stands: its id, its card, its
+    // row's label (never its own name, which holds the value) and what it
+    // writes.
+    function _sdPropsFocusTake(el) {
+        // An option of a colour list closes with it: the list's button.
+        var list = el.closest('.sd-cp-menu');
+        if (list) el = list.parentNode.querySelector('.sd-cp-trigger') || el;
+        var card = el.closest('.sd-card');
+        var row = el.closest('.sd-prop-row, .sd-sp-row');
+        return {
+            head: !!el.closest('#sd-props-head'),
+            id: el.id || '',
+            card: card ? (card.getAttribute('data-sd-key') || card.getAttribute('data-sd-card') || '') : '',
+            row: row ? _sdPropsFocusLabel(row) : '',
+            sig: _sdPropsFocusSig(el),
+            tag: el.tagName,
+            cls: el.classList[0] || '',
+            at: _sdPropsFocusLike(row || card || el.closest('#sd-props-head, #sd-properties'), el.tagName).indexOf(el)
+        };
+    }
+
+    function _sdPropsFocusLabel(row) {
+        var l = row.querySelector('.sd-prop-label, .sd-sp-label');
+        return l ? l.textContent.trim() : '';
+    }
+
+    function _sdPropsFocusSig(el) {
+        return el.tagName + '.' + (el.classList[0] || '') + Array.prototype.filter.call(el.attributes, function (a) {
+            return /^data-(?!bs-|sd-len|pg-)/.test(a.name);
+        }).map(function (a) { return '|' + a.name + '=' + a.value; }).sort().join('');
+    }
+
+    function _sdPropsFocusLike(box, tag) {
+        return box ? Array.prototype.filter.call(box.querySelectorAll(tag), function (n) { return n.tabIndex >= 0 && _sdFocusSeen(n); }) : [];
+    }
+
+    // The control drawn in the place of `k` (_sdPropsFocusTake()): the same
+    // one, else its row's (a reset dot goes with the value it reset), else
+    // its card's head, else the open tab.
+    function _sdPropsFocusFind(k) {
+        var root = document.getElementById(k.head ? 'sd-props-head' : 'sd-properties');
+        var same = k.id ? document.getElementById(k.id) : null;
+        if (same && _sdFocusSeen(same)) return same;
+        var card = null, row = null;
+        if (root && k.card) {
+            card = Array.prototype.filter.call(root.querySelectorAll('.sd-card'), function (c) {
+                return (c.getAttribute('data-sd-key') || c.getAttribute('data-sd-card')) === k.card && _sdFocusSeen(c);
+            })[0] || null;
+        }
+        if (root && k.row) {
+            row = Array.prototype.filter.call((card || root).querySelectorAll('.sd-prop-row, .sd-sp-row'), function (r) {
+                return _sdPropsFocusLabel(r) === k.row && _sdFocusSeen(r);
+            })[0] || null;
+        }
+        var box = row || (k.row ? null : (card || (k.card ? null : root)));
+        var like = _sdPropsFocusLike(box, k.tag);
+        var hit = like.filter(function (n) { return _sdPropsFocusSig(n) === k.sig; });
+        if (hit.length) return hit.indexOf(like[k.at]) !== -1 ? like[k.at] : hit[0];
+        if (row) {
+            var inRow = Array.prototype.filter.call(row.querySelectorAll(_sdFocusStops), function (n) { return n.tabIndex >= 0 && _sdFocusSeen(n); });
+            hit = inRow.filter(function (n) { return k.cls && n.tagName === k.tag && n.classList.contains(k.cls); })[0] || inRow[0];
+            if (hit) return hit;
+        }
+        if (k.head && like.length) return like[Math.min(Math.max(k.at, 0), like.length - 1)];
+        hit = card ? card.querySelector('.sd-sect-hdr') : null;
+        if (_sdFocusSeen(hit)) return hit;
+        hit = document.querySelector('#sd-props-head .sd-otab[aria-selected="true"]');
+        if (_sdFocusSeen(hit)) return hit;
+        // Nothing is selected and the panel is empty: the Overview's row.
+        hit = document.querySelector('#sd-tree-list li[tabindex="0"]');
+        return _sdFocusSeen(hit) ? hit : null;
+    }
+
+    // The Overview's row with the focus, or the row of the button in it.
+    function _sdTreeFocusTake(el) {
+        var list = document.getElementById('sd-tree-list');
+        var li = el.closest('li');
+        return {
+            node: li ? li._sdNode : null,
+            body: !!li && li.classList.contains('sd-tree-body-row'),
+            sel: !!li && li.classList.contains('active'),
+            at: _sdTreeRowsSeen(list).indexOf(li)
+        };
+    }
+
+    function _sdTreeRowsSeen(list) {
+        return Array.prototype.filter.call(list.querySelectorAll('li[data-nid]'), function (r) { return r._sdNode && _sdFocusSeen(r); });
+    }
+
+    // The row in its place after the redraw: the selected element's when the
+    // focus was on the selected row (a copy or a paste selects what it
+    // made), else the same element's, else the row that came up in its place
+    // after a deletion.
+    function _sdTreeFocusFind(k) {
+        var list = document.getElementById('sd-tree-list');
+        if (!list) return null;
+        var row = null;
+        if (k.body) row = list.querySelector(':scope > .sd-tree-body-row');
+        else if (k.sel && selectedNode && selectedNode !== tree) row = _sdTreeRowOf(list, selectedNode);
+        if (!_sdFocusSeen(row)) row = k.node ? _sdTreeRowOf(list, k.node) : null;
+        if (!_sdFocusSeen(row)) {
+            var rows = _sdTreeRowsSeen(list);
+            row = rows[Math.min(Math.max(k.at, 0), rows.length - 1)] || list.querySelector(':scope > .sd-tree-body-row');
+        }
+        if (row) _sdTreeFocusStop(list, row);
+        return row;
+    }
+
     // ========================= TREE VIEW & HTML GEN =========================
     function renderTree() {
         var list = document.getElementById('sd-tree-list');
@@ -44335,6 +44524,8 @@ const StyleDesigner = (function () {
         _sdPaletteRefresh();
         _sdPropsA11yInit(panel);
         _sdControlsInit(panel);
+        _sdFocusHold(panel, _sdPropsFocusTake, _sdPropsFocusFind);
+        _sdFocusHold(document.getElementById('sd-props-head'), _sdPropsFocusTake, _sdPropsFocusFind);
         // Several elements: a kind of its own, so their tab is kept for
         // the same kinds selected again (_sdMcKind()).
         var _kind = selectedNodes.length > 1 ? _sdMcKind(selectedNodes.map(_sdPanelKind)) : _sdPanelKind(selectedNode);
@@ -68091,7 +68282,11 @@ const StyleDesigner = (function () {
             document.addEventListener('keydown', function(e) {
                 if (e.key !== 'Escape') return;
                 var open = document.querySelector('#sd-properties .sd-cp-menu:not([hidden])');
-                if (open) { open.hidden = true; e.stopPropagation(); }
+                if (!open) return;
+                var trig = open.contains(document.activeElement) ? open.parentNode.querySelector('.sd-cp-trigger') : null;
+                open.hidden = true;
+                if (trig) trig.focus();
+                e.stopPropagation();
             });
         }
 
@@ -110675,6 +110870,7 @@ const StyleDesigner = (function () {
             initAssetsPanel();
             initBottomPanel();
             initKeyboard();
+            _sdFocusKeysInit();
             initZoomBlock();
             initPanelResizes();
             initPanelDocking();

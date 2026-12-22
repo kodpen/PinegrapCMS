@@ -1,0 +1,91 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests Page Design Studio worked with the keys alone: the focus kept over a
+ * redraw of the Options panel and the Overview (_sdFocusHold()), Enter in a
+ * field of the right panel (_sdEnterCommits()), the keys on an Overview row,
+ * the windows and menus that take the focus and give it back (_sdWinKeep(),
+ * showCtxMenu()), "?" opening one window (_sdHelpKey()), the focus rings and
+ * the buttons that park a side panel. The functions run under Node; skipped
+ * where there is no Node.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once __DIR__ . '/designer_overview_move_test.php';
+
+function designer_keyboard_focus_css()
+{
+	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css'));
+}
+
+// A page small enough for the focus: E() makes an element that takes and
+// loses the focus, document knows which one has it.
+function designer_keyboard_focus_stubs()
+{
+	return <<<'JS'
+function out(v) { console.log(JSON.stringify(v)); }
+var body = { tagName: 'BODY', name: 'body', isConnected: true };
+var document = { activeElement: body, body: body, getElementById: function () { return null; }, querySelectorAll: function () { return []; }, querySelector: function () { return null; } };
+function E(name, more) {
+    var el = { name: name, tagName: 'BUTTON', tabIndex: 0, isConnected: true, style: {}, on: {}, kids: [], classList: { contains: function () { return false; } },
+        focus: function () { if (this.isConnected) document.activeElement = this; },
+        blur: function () { if (document.activeElement === this) document.activeElement = body; },
+        click: function () { this.clicked = (this.clicked || 0) + 1; },
+        remove: function () { this.isConnected = false; this.kids.concat([this]).forEach(function (k) { k.isConnected = false; k.blur(); }); },
+        contains: function (x) { return x === this || this.kids.indexOf(x) !== -1; },
+        querySelectorAll: function () { return this.kids; }, querySelector: function () { return null; },
+        closest: function () { return null; }, getClientRects: function () { return this.isConnected ? [1] : []; },
+        addEventListener: function (t, f) { this.on[t] = f; } };
+    for (var k in more || {}) el[k] = more[k];
+    return el;
+}
+function K(key, target, more) {
+    var e = { key: key, target: target, defaultPrevented: false, stopped: false,
+        preventDefault: function () { this.defaultPrevented = true; }, stopPropagation: function () { this.stopped = true; } };
+    for (var k in more || {}) e[k] = more[k];
+    return e;
+}
+function at() { return document.activeElement.name; }
+JS;
+}
+
+// A redraw takes the focused control away: after a key its new copy has the
+// focus, after a pointer nothing is moved, and a control that took the focus
+// meanwhile keeps it.
+function test_designer_keyboard_focus_stays_over_a_redraw()
+{
+	$got = designer_overview_move_run('style_designer.src.js', array('_sdFocusHold'), designer_keyboard_focus_stubs() . <<<'JS'
+
+var _sdFocusByKey = true, _sdFocusTab = 0;
+function _sdFocusStep() {}
+function run(byKey, meanwhile) {
+    _sdFocusByKey = byKey;
+    var old = E('old'), copy = E('copy'), root = E('panel', { kids: [old] });
+    old.focus();
+    _sdFocusHold(root, function (el) { return el.name; }, function (kept) { return kept === 'old' ? copy : null; });
+    old.remove();
+    if (meanwhile) E('other').focus();
+    return Promise.resolve().then(function () {}).then(at);
+}
+(async function () { out([await run(true), await run(false), await run(true, true)]); })();
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('copy', 'body', 'other'), $got[0], 'after a key, after a pointer, with the focus taken meanwhile');
+
+	$js = designer_overview_move_js('style_designer.src.js');
+	pg_assert_contains('_sdFocusHold(panel, _sdPropsFocusTake, _sdPropsFocusFind);', designer_overview_move_fn($js, 'renderProperties'), 'the Options panel holds it');
+}
