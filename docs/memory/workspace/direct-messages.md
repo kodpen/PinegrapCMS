@@ -4,17 +4,17 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 ---
 
 ## What is a direct message?
-- Owner (2026-11-29, poll 274): a talk between two people of the team is a `ws_channels` row of kind `direct` whose two members are its people (`includes/workspace/direct.php`). No name, topic, owner, department or contact; both members `member` with notify `all`. Value added by step 11.0.294; `ws_direct_ready()` keeps the code silent until then.
+- Owner (2026-11-29, poll 274): a talk between two people of the team is a `ws_channels` row of kind `direct` whose two members are its people (`includes/workspace/direct.php`). No name, topic, owner or contact; both members `member` with notify `all`. Value added by step 11.0.294; `ws_direct_ready()` keeps the code silent until then.
 - On while the chat is on: `ws_direct_on()` = the probe and `pg_chat_enabled()`, never the Workspace's switch. The team is `ws_rights()['member']`.
 
 ## Who talks, and how is the pair's row found?
 - `ws_direct_can_pair()` (pure): two different accounts, both of the team.
 - `ws_direct_open($viewer, $user_id)` finds the row whose members are exactly the two (`ws_direct_pair_ids()`, oldest first) or makes it. Two made at once: the higher id is deleted while it holds no line.
-- `ws_directs_for($viewer)`: the person's direct messages holding a line, newest first, with the other person's brief (`ws_person_brief()`), unread count and `read_only`. At most 200.
+- `ws_directs_for($viewer)`: the person's direct messages holding a line, newest first, the other person's brief (`ws_person_brief()`), unread count, `read_only`. At most 200.
 
 ## What are the gates?
 - `ws_can_read_channel()`: membership, `ws_direct_on()`, no application but the own API session (`api/api-workspace-directs.md`); no inspection.
-- `ws_can_post_channel()`: also not archived and the other person still of the team and not disabled (`ws_direct_reachable()`; `ws_rights()` alone still calls a disabled account a member), else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
+- `ws_can_post_channel()`: also not archived and the other person on the team, not disabled (`ws_direct_reachable()`), else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
 - These gates live in `access.php`: the panel frame loads it without the module (`panel_frame_workspace_test`).
 - Actions: `ws_direct_action_classes()` classes each action as `message`, `item` or `manage`; only `message` answers, the rest say "A direct message takes messages only.", an action not classed too. Checked in `ws_action_channel()` by `ws_action_current()`, and before the switch of `ws_handle_action()` for item/manage actions naming a direct message by `channel_id` or `message_id` (`ws_direct_request_refusal()`).
 - `message`: send, edit/delete one's own, react, forward, files and groups, file edits, the files list, saved replies, notify choice, search, sync, calls, person card. Pins, highlights, checklist ticks and new documents are refused.
