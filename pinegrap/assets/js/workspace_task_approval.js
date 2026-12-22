@@ -51,6 +51,14 @@
         withdrawn: 'bi-slash-circle fg-secondary'
     };
 
+    // The words of a form not sent yet, by task: the page draws its parts
+    // again after every save, a sent link and a second opening, and the form
+    // comes back as it was left. Sent or cancelled, they go.
+    var drafts = {};
+
+    // The part drawn last: an answer that comes after a redraw is drawn there.
+    var shown = null;
+
     // Today as the date field reads it, in the reader's own time.
     function today() {
         var now = new Date();
@@ -64,12 +72,18 @@
         var el = h.el;
         var wrap = el('div', 'ws-task-approvals');
 
-        function changed(approvals) {
+        function changed(approvals, focus) {
             if (approvals) {
                 task.approvals = approvals;
             }
 
-            draw();
+            draw(focus);
+        }
+
+        // The part of this task on the page now, this one or the one a
+        // redraw put in its place.
+        function current() {
+            return (shown && (shown.id === task.id)) ? shown.changed : changed;
         }
 
         function person(item, who) {
@@ -103,7 +117,7 @@
                     again.disabled = true;
                     h.api('ws_approval_guest_resend', { approval_id: item.id, guest_id: who.guest_id, task_id: task.id }).then(function (data) {
                         h.toast(t('apv_guest_resent'));
-                        changed(data.approvals);
+                        current()(data.approvals);
                     }).catch(function (error) {
                         again.disabled = false;
                         h.fail(error);
@@ -168,11 +182,12 @@
                 return node;
             };
 
-            var subject = input('text', 255, task.title);
-            var name = input('text', 60);
-            var mail = input('email', 255);
+            var draft = drafts[task.id] || (drafts[task.id] = { title: task.title });
+            var subject = input('text', 255, draft.title);
+            var name = input('text', 60, draft.name);
+            var mail = input('email', 255, draft.mail);
             var text = el('textarea', 'pg-input pg-input-sm');
-            var date = h.dateField(input('text', 10), 'date');
+            var date = h.dateField(input('text', 10, draft.date), 'date');
             var grid = el('div', 'row g-3');
             var nameCell = el('div', 'sm:col-5');
             var mailCell = el('div', 'sm:col-7');
@@ -180,6 +195,7 @@
             mail.autocomplete = 'off';
             text.rows = 3;
             text.maxLength = 3000;
+            text.value = draft.text || '';
             date.min = today();
 
             nameCell.appendChild(field(t('apv_guest_name'), name));
@@ -197,13 +213,31 @@
             var cancel = h.button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
             var send = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', t('tap_send'), 'bi-send');
 
+            function keep() {
+                draft.title = subject.value;
+                draft.name = name.value;
+                draft.mail = mail.value;
+                draft.text = text.value;
+                draft.date = date.value;
+            }
+
+            box.addEventListener('input', keep);
+            box.addEventListener('change', keep);
+
             cancel.addEventListener('click', function () {
+                delete drafts[task.id];
                 box.remove();
                 ask.classList.remove('d-none');
+                ask.focus();
             });
 
+            // Still on its way since before the page was drawn again.
+            send.disabled = !!draft.sending;
+
             send.addEventListener('click', function () {
+                keep();
                 send.disabled = true;
+                draft.sending = true;
                 h.api('ws_task_approval_create', {
                     task_id: task.id,
                     title: subject.value,
@@ -214,9 +248,16 @@
                     closes_time: '18:00'
                 }).then(function (data) {
                     h.toast(t('tap_sent'));
-                    changed(data.approvals);
+                    delete drafts[task.id];
+                    current()(data.approvals, true);
                 }).catch(function (error) {
+                    draft.sending = false;
                     send.disabled = false;
+
+                    if (!box.isConnected) {
+                        current()();
+                    }
+
                     h.fail(error);
                 });
             });
@@ -228,7 +269,7 @@
             return { node: box, focus: function () { name.focus(); } };
         }
 
-        function draw() {
+        function draw(focus) {
             var data = task.approvals;
 
             h.clear(wrap);
@@ -249,17 +290,27 @@
             if (data.can_ask) {
                 var ask = lookButton(h, 'pg-button pg-button-quiet pg-button-sm mt-3', t('tap_ask'), 'bi-envelope-paper');
 
-                ask.addEventListener('click', function () {
+                var open = function () {
                     var opened = form(ask);
 
                     ask.classList.add('d-none');
                     wrap.appendChild(opened.node);
-                    opened.focus();
-                });
+
+                    return opened;
+                };
+
+                ask.addEventListener('click', function () { open().focus(); });
                 wrap.appendChild(ask);
+
+                if (drafts[task.id]) {
+                    open();
+                } else if (focus) {
+                    ask.focus();
+                }
             }
         }
 
+        shown = { id: task.id, changed: changed };
         draw();
 
         return wrap;
