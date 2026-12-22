@@ -57,3 +57,14 @@ function test_product_access_without_a_folder_writes_no_row()
 	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date)) {", $source);
 	pg_assert_true(strpos($source, "if (\$line['send_to_page'])") > strpos($source, 'INSERT INTO aclfolder'), 'the start page is still set');
 }
+
+// An ended recurring profile leaves the access row with rights 0 and its old
+// end date. Buying again starts today, not from the date that was taken away.
+function test_product_access_taken_away_adds_no_days_to_a_new_purchase()
+{
+	pg_assert_same('', pg_order_folder_access_running_end('0', '2027-03-01'), 'access taken away');
+	pg_assert_same('', pg_order_folder_access_running_end('', ''), 'no row yet');
+	pg_assert_same('2027-03-01', pg_order_folder_access_running_end('1', '2027-03-01'), 'access that runs');
+	pg_assert_same('2027-01-21', pg_order_extended_until(pg_order_folder_access_running_end('0', '2027-03-01'), 30, 1, '2026-12-22'), 'thirty days from today');
+	pg_assert_contains('pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date),', pg_test_access_grants_function('pg_order_complete_line_folder_access'));
+}

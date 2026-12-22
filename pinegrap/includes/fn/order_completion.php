@@ -1984,6 +1984,21 @@ function pg_order_folder_access_extends($rights, $expiration_date)
 }
 
 /**
+ * The end a new purchase adds its days to: the row's own only while the row
+ * gives private access (1). A row whose access was taken away (rights 0,
+ * a recurring profile that ended) keeps its old date, and days counted from
+ * it gave back what was taken. Pure.
+ *
+ * @param string $rights          aclfolder_rights, '' for no row
+ * @param string $expiration_date the row's expiration date, '' for no row
+ * @return string
+ */
+function pg_order_folder_access_running_end($rights, $expiration_date)
+{
+    return ((string) $rights === '1') ? (string) $expiration_date : '';
+}
+
+/**
  * Takes an order line's quantity off its product's stock, when the product
  * tracks stock and has some, marks it out of stock when this sale emptied it
  * (once: notification and page cache), and announces the change
@@ -2267,7 +2282,7 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
                 (aclfolder_user = '$user_id')
                 AND (aclfolder_folder = '$private_folder')");
 
-        $new_expiration_date = $line['private_days'] ? pg_order_extended_until($expiration_date, $line['private_days'], $line['quantity'], date('Y-m-d')) : '';
+        $new_expiration_date = $line['private_days'] ? pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date), $line['private_days'], $line['quantity'], date('Y-m-d')) : '';
 
         db(
             "INSERT INTO aclfolder (
