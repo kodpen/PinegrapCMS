@@ -97,9 +97,7 @@ function ws_ai_module_reads_catalogue()
         'translation_progress'  => $kind('translations', '', 'translations.pages.get', 'translations:read', array(), 'one page\'s translation progress in each language (id: the page)'),
         'translation_strings'   => $kind('translations', 'translations.strings.list', '', 'translations:read', array('language' => 'language', 'search' => 'search', 'status' => 'status', 'of' => 'page_id'), 'translated strings of a language (language needed; of_id: a page)'),
         'glossary'              => $kind('translations', 'translations.glossary.list', '', 'translations:read', array('language' => 'language'), 'the translation glossary'),
-        'translation_updates'   => $kind('translations', 'translations.updates.list', 'translations.updates.get', 'translations:read', array('language' => 'language', 'status' => 'status'), 'source changes waiting to be translated again (language needed for a list)'),
-        'translation_jobs'      => $kind('translations', 'translations.jobs.list', '', 'translations:read', array('status' => 'status'), 'translation jobs'),
-        'translation_job_items' => $kind('translations', 'translations.jobs.items', '', 'translations:read', array('of' => '{id}'), 'a translation job\'s items (of_id: the job)'),
+        'translation_updates'   => $kind('translations', 'translations.updates.list', 'translations.updates.get', 'translations:read', array('language' => 'language', 'status' => 'status'), 'a language\'s translation jobs, waiting, running, done or failed, with their counts (language needed for a list)'),
 
         // ── Calendars and bookings ──
         'calendars'             => $kind('calendars', 'calendars.list', '', 'calendars:read', array(), 'the site\'s calendars'),

@@ -290,6 +290,17 @@ function test_workspace_ai_module_reads_bookings_of_the_asker()
 	pg_assert_same(array(), workspace_ai_module_reads_callerless(array('bookings')), 'every booking read is given the asker');
 }
 
+// No kind is one only another application may read: the translation jobs are
+// Claude's queue, refused to everyone else, so read_module told every person
+// that they may not open them in the panel.
+function test_workspace_ai_module_reads_no_kind_of_another_application()
+{
+	$areas = array_values(array_unique(array_column(ws_ai_module_reads_catalogue(), 'area')));
+
+	pg_assert_same(array(), workspace_ai_module_reads_callerless(array_values(array_diff($areas, array('workspace', 'plans')))), 'no read asks which application calls');
+	pg_assert_contains('translation_updates', implode(' ', array_keys(ws_ai_module_reads_catalogue())), 'the updates of every engine stay');
+}
+
 // The application's scope is checked first; then the person's.
 function test_workspace_ai_module_reads_scope_order()
 {
