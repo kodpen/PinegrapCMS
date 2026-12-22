@@ -716,7 +716,7 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
         log_activity(
             lang(array(
                 'string' => 'page ({var:1}) was changed on the page list: {var:2} from "{var:3}" to "{var:4}"',
-                'vars' => array($page['page_name'], $columns[$field]['label'], $shown($was), $shown((string) $value)),
+                'vars' => array(pg_row_shown_name($page['page_name'], $page['page_id'], $page['page_folder'], pg_recycle_bin_folder_id()), $columns[$field]['label'], $shown($was), $shown((string) $value)),
             )),
             $_SESSION['sessionusername'] ?? '');
     }
