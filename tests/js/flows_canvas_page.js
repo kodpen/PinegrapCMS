@@ -48,6 +48,16 @@
         return node ? node.textContent.replace(/\s+/g, ' ').trim() : '';
     }
 
+    // The words a screen reader has of an element: those of its parts marked
+    // aria-hidden (a count drawn again as a number) are left out.
+    function spoken(node) {
+        var copy = node.cloneNode(true);
+
+        Array.prototype.forEach.call(copy.querySelectorAll('[aria-hidden="true"]'), function (part) { part.remove(); });
+
+        return words(copy);
+    }
+
     function shown(node) {
         return !!node && !!node.getClientRects().length && (getComputedStyle(node).visibility !== 'hidden');
     }
@@ -56,7 +66,7 @@
         records.forEach(function (record) {
             Array.prototype.forEach.call(record.addedNodes, function (node) {
                 if ((node.nodeType === 1) && node.classList.contains('toast')) {
-                    harness.toasts.push({ text: words(node), tone: (/(?:^|\s)bg-([a-z]+)/.exec(node.className) || [])[1] || '' });
+                    harness.toasts.push({ text: words(node), tone: (/(?:^|\s)pg-toast-([a-z]+)/.exec(node.className) || [])[1] || '' });
                 }
             });
         });
@@ -354,7 +364,7 @@
 
         return {
             save: words(document.querySelector('#ws-root .wsf-save')),
-            problems: problems ? { text: words(problems), disabled: problems.disabled } : null,
+            problems: problems ? { text: spoken(problems), disabled: problems.disabled } : null,
             problemList: Array.prototype.map.call(document.querySelectorAll('#wsf-pop-problems .wsf-problem:not(.wsf-warning) .wsf-problem-text'), words),
             zoom: words(document.querySelector('#ws-root .wsf-zoom-label')),
             canvas: shown(document.querySelector('#ws-root .pgc-stage')),

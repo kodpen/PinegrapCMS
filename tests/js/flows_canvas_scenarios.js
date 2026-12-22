@@ -8,13 +8,14 @@
  * outline, saving), then what the flows screen adds (palette, box forms,
  * problems, publish, read-only access, the ⋯ menu, runs).
  *
- * A scenario is { name, run(h), fixture, width, height, touch }: run gets
+ * A scenario is { name, run(h), fixture, width, height, touch, motion }: run gets
  * the driver of flows_canvas.js (h: open, click, drag, press, moveTo,
  * release, key, type, wheel, pinch, dropFrom, answer, leave, hide, blur,
  * waitFor, until, settle, probe, state, saves, store, t, and the checks ok,
  * same, near, need, eventually); fixture names the store's fixture
  * (flows_canvas_store.js, draft by default); width and height the window
- * (1440 x 900); touch makes it a touch screen.
+ * (1440 x 900); touch makes it a touch screen; motion keeps the fades of
+ * dialogs and toasts, which are off otherwise.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -190,6 +191,17 @@ module.exports = [
             h.near('+ zooms in', (await h.probe('view')).k, 0.3, 1e-6);
             await h.key('-');
             h.near('- zooms out', (await h.probe('view')).k, 0.25, 1e-6);
+
+            // The chosen box's card lies over the canvas's right: Fit keeps
+            // the boxes clear of it, and takes the whole canvas once it closes.
+            await h.key('0');
+
+            const card = await h.probe('rect', SIDE);
+            const beside = await h.probe('boxes');
+
+            h.ok('0 fits beside the open card', !!card && beside.every((box) => box.inside && (box.screen.right <= card.left)), { card: card, boxes: beside.map((box) => box.screen) });
+            await h.key('Escape');
+            await h.waitFor('Esc closes the card', (harness, side) => !harness.rect(side), 3000, SIDE);
             await h.key('0');
 
             const again = await h.probe('view');
@@ -1057,7 +1069,7 @@ module.exports = [
             await h.open();
             await pick(h, 'delay_1');
 
-            const fields = await h.page(() => Array.prototype.map.call(document.querySelectorAll('#wsf-side .form-label'), (label) => label.textContent.trim()));
+            const fields = await h.page(() => Array.prototype.map.call(document.querySelectorAll('#wsf-side .pg-field-label'), (label) => label.textContent.trim()));
 
             h.ok('Time of day and If the moment has passed are offered', (fields.indexOf(h.t('fl_delay_time')) !== -1) && (fields.indexOf(h.t('fl_delay_passed')) !== -1), fields);
             h.ok('the box says when it ends', (await h.page(() => document.querySelector('#ws-root [data-node="delay_1"]').textContent)).indexOf(h.t('fl_delay_at_time', h.t('fl_delay_until_before', h.t('fl_delay_day'), '2026-12-01 18:30'), '09:00')) !== -1);
@@ -1553,6 +1565,27 @@ module.exports = [
     },
 
     {
+        name: 'an answer that comes while its question still fades: the focus goes to the status after Publish, to the list\'s search after Delete',
+        motion: true,
+        run: async (h) => {
+            await h.open('?flow=8');
+            await pick(h, 'task_1');
+            await h.key('ArrowRight');
+            await saveNumber(h, 1);
+            await h.click({ text: h.t('fl_publish'), within: BAR });
+            await h.answer(h.t('fl_publish_do', 3));
+            await h.waitFor('published', (harness, text) => harness.state().status === text, 3000, h.t('fl_status_live', 3));
+            await h.eventually('the status has the focus', (harness) => harness.focused() && (harness.focused().refocus === 'status'), 2000);
+
+            await h.click({ label: h.t('fl_more'), within: BAR });
+            await h.click({ text: h.t('fl_bin'), within: BAR });
+            await h.answer(h.t('fl_bin'));
+            await h.waitFor('the flow list shown', () => !!document.querySelector('#ws-root .wsf-nothing'), 3000);
+            await h.eventually('the list\'s search has the focus', (harness) => harness.focused() && (harness.focused().refocus === 'flows-search'), 2000);
+        }
+    },
+
+    {
         name: 'a flow the person may only run is drawn read-only: no palette, no moving, no removing',
         run: async (h) => {
             await h.open('?flow=9');
@@ -1677,7 +1710,7 @@ module.exports = [
             h.same('it says how to start', await h.page(() => document.querySelector('#ws-root .wsf-flows-none .ws-empty-screen-text').textContent), h.t('fl_none_build_text'));
             h.ok('no head row, no search over the empty list', await h.page(() => document.querySelector('#ws-root .wsf-flow-scroll').classList.contains('d-none') && document.querySelector('#ws-root .wsf-flows-tools').classList.contains('d-none')));
             h.ok('no box to add, no flow tools', !state.name && !state.problems && (await h.page(() => !document.querySelector('#ws-root .wsf-palette button'))), state);
-            h.ok('New flow offered', !!(await h.probe('find', { text: h.t('fl_new'), within: BAR })));
+            h.ok('New flow offered on its card, not a second time in the bar', !!(await h.probe('find', { text: h.t('fl_new'), within: '#ws-root .wsf-flows-none' })) && !(await h.probe('find', { text: h.t('fl_new'), within: BAR })));
             h.same('the address names no flow', state.search, '');
             h.same('only the list asked', h.store.calls.map((call) => call.action).filter((action) => action !== 'ws_tick'), ['ws_bootstrap', 'ws_flow_list']);
         }
@@ -1690,7 +1723,7 @@ module.exports = [
             await h.click({ text: h.t('fl_new'), within: BAR });
             await h.until('created', () => h.store.callsOf('ws_flow_create').length === 1, 3000);
             await h.settle();
-            h.same('named as an untitled flow, no box', h.store.callsOf('ws_flow_create')[0].data, { name: h.t('fl_untitled'), graph: { v: 1, nodes: [], edges: [], notes: [], frames: [] } });
+            h.same('named as an untitled flow, no box', h.store.callsOf('ws_flow_create')[0].data, { name: h.t('fl_untitled'), graph: { v: 1, nodes: [], edges: [], notes: [], frames: [], leave: [] } });
 
             const state = await h.state();
 

@@ -6,8 +6,8 @@
  * assets/js/workspace_flow.js), run by hand, not by CI. It serves the flows
  * screen on a local port as the panel prints it: the panel's stylesheets,
  * Bootstrap's scripts and pgUI, the #ws-config block and the bundles the
- * screen loads (ws_screen_assets()), each from its sources (--min: the
- * built .min.js). Its panel actions are answered by a store held in memory
+ * screen loads (output_header(), ws_screen_assets()), each from its sources
+ * (--min: the built .min.js). Its panel actions are answered by a store held in memory
  * (flows_canvas_store.js); the texts, the bundles' sources, the canvas's
  * settings and the graph rules come from the product's PHP
  * (flows_canvas_server.php). A headless Chromium is driven through the
@@ -15,15 +15,18 @@
  * scenario of flows_canvas_scenarios.js gets a browser context and a store
  * of its own, and one PASS or FAIL line.
  *
- * The screen's other scripts (the date fields, a voice message's text,
- * backend.min.js and the main menu's Workspace list) are left out: the
- * canvas does not use them.
+ * The panel's own script (backend.min.js) comes with it, since the screen's
+ * notices are drawn by its pgToast(). The screen's other scripts (the date
+ * fields, the picker, a voice message's text and the main menu's Workspace
+ * list) are left out: the canvas does without them.
  *
  * Needs Node 18 or later, PHP (PG_PHP, else php on the PATH) and Chromium
  * or Chrome (PG_CHROMIUM, else the usual places and the PATH).
  *
- * Usage:  node tests/js/flows_canvas.js [filter] [--min] [--motion] [--dark] [--shots=<dir>] [--verbose]
+ * Usage:  node tests/js/flows_canvas.js [filter] [--part=<n>/<of>] [--min] [--motion] [--dark] [--shots=<dir>] [--verbose]
  *         filter    only the scenarios whose name holds it
+ *         --part    every <of>th scenario from the <n>th on, so that a run can
+ *                   be shared between processes (--part=1/4 ... --part=4/4)
  *         --min     the built .min.js bundles instead of their sources
  *         --motion  with the fades of dialogs and toasts (the page is told
  *                   the person prefers reduced motion otherwise)
@@ -54,11 +57,16 @@ const scenarios = require('./flows_canvas_scenarios.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const PANEL = path.join(ROOT, 'pinegrap');
 
+// The panel's own script, in the page's head (output_header()): pgToast(),
+// which workspace.js draws its notices with, is in it.
+const PANEL_BUNDLE = 'assets/js/backend.min.js';
+
 // The bundles the flows screen prints, in its order (ws_screen_assets()).
 const SCREEN_BUNDLES = ['assets/js/workspace.min.js', 'assets/js/workspace_palette.min.js', 'assets/js/pg_graph_canvas.min.js', 'assets/js/workspace_flow.min.js'];
 
 const ARGS = process.argv.slice(2);
 const FILTER = ARGS.filter((arg) => !arg.startsWith('--'))[0] || '';
+const PART = ARGS.find((arg) => arg.startsWith('--part='));
 const MIN = ARGS.includes('--min');
 const VERBOSE = ARGS.includes('--verbose');
 const SHOTS = (ARGS.find((arg) => arg.startsWith('--shots=')) || '').slice('--shots='.length);
@@ -209,24 +217,27 @@ function screenConfig(base, setup, store) {
 }
 
 // workspace_flows.php as output_header() and ws_screen_assets() print it,
-// the probe of flows_canvas_page.js first.
+// the probe of flows_canvas_page.js before the panel's own script.
+// software_backend_user is false: the panel's background calls (online,
+// sitemap, update) are not the screen's and stay unsent.
 function screenPage(base, setup, store) {
     const json = JSON.stringify(screenConfig(base, setup, store)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
-    const scripts = [];
-
-    SCREEN_BUNDLES.forEach((bundle) => {
-        (MIN ? [bundle] : setup.bundles[bundle]).forEach((file) => scripts.push(file));
-    });
+    const sources = (bundle) => MIN ? [bundle] : setup.bundles[bundle];
+    const scripts = [].concat(...SCREEN_BUNDLES.map(sources));
 
     return '<!DOCTYPE html>\n<html lang="en" data-bs-theme="' + (DARK ? 'dark' : 'light') + '">\n<head>\n<meta charset="utf-8">\n'
         + '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Flows</title>\n'
+        + '<script>var path = "' + base + '/", software_directory = "pinegrap", software_system_language = "en", software_token = "' + store.token + '", software_user_role = 0, '
+        + 'software_backend_user = false, software_user_manage_ecommerce = false, software_update_check_needed = false, help_url = "", translate = {};</script>\n'
         + '<style>@layer colors, config, root, reboot, layout, content, forms, components, vendor, custom, helpers, utilities;</style>\n'
         + '<link rel="stylesheet" href="' + base + '/pinegrap/assets/lib/bootstrap-6/css/bootstrap.min.css">\n'
         + '<style>@import url("' + base + '/pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css") layer(vendor);</style>\n'
+        + '<script src="' + base + '/pinegrap/assets/lib/Jquery/jquery.min.js"></script>\n'
         + '<script type="module" src="' + base + '/pinegrap/assets/js/pg_bs6_bridge.js"></script>\n'
         + '<script src="' + base + '/pinegrap/assets/js/pg_ui.js"></script>\n'
         + (MIN ? ['assets/css/backend.min.css'] : setup.styles['assets/css/backend.min.css']).map((file) => '<link rel="stylesheet" href="' + base + '/pinegrap/' + file + '">\n').join('')
         + '<script src="' + base + '/harness/page.js"></script>\n'
+        + sources(PANEL_BUNDLE).map((file) => '<script src="' + base + '/pinegrap/' + file + '"></script>\n').join('')
         + '</head>\n<body class="workspace workspace_flows">\n'
         + '<main id="content" class="container-fluid p-0"><div class="ws-shell"><div class="ws-shell-main"><div class="row"><div class="col-12">'
         + '<div id="ws-root"><div class="ws-empty">Loading…</div></div></div></div></div></div></main>\n'
@@ -410,15 +421,15 @@ class Chromium {
     }
 
     // A page in a browser context of its own; touch: a touch screen (a
-    // coarse pointer, no hover).
-    async page(width, height, touch) {
+    // coarse pointer, no hover); motion: with fades.
+    async page(width, height, touch, motion) {
         const context = (await this.send('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId;
         const target = (await this.send('Target.createTarget', { url: 'about:blank', browserContextId: context })).targetId;
         const session = (await this.send('Target.attachToTarget', { targetId: target, flatten: true })).sessionId;
         const page = new Page(this, session, context);
 
         this.sessions.set(session, page);
-        await page.start(width, height, touch);
+        await page.start(width, height, touch, motion);
 
         return page;
     }
@@ -499,13 +510,13 @@ class Page {
         return this.browser.send(method, params, this.session);
     }
 
-    async start(width, height, touch) {
+    async start(width, height, touch, motion) {
         this.touchScreen = !!touch;
         await Promise.all([this.send('Page.enable'), this.send('Runtime.enable'), this.send('Log.enable')]);
         await this.send('Emulation.setDeviceMetricsOverride', { width: width, height: height, deviceScaleFactor: 1, mobile: false });
         // Dialogs and toasts appear at once without their fades, unless
-        // --motion asks for them.
-        await this.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: MOTION ? 'no-preference' : 'reduce' }] });
+        // --motion or the scenario asks for them.
+        await this.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: (MOTION || motion) ? 'no-preference' : 'reduce' }] });
 
         if (touch) {
             await this.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
@@ -1056,7 +1067,7 @@ async function runScenario(scenario, index, context) {
 
     context.server.mount(base, { store: store, page: () => screenPage(base, context.setup, store) });
 
-    const page = await context.browser.page(width, height, !!scenario.touch);
+    const page = await context.browser.page(width, height, !!scenario.touch, !!scenario.motion);
     const h = driver(page, store, context.setup, context.server.origin + base + '/pinegrap/workspace_flows.php');
     let stopped = '';
 
@@ -1077,7 +1088,14 @@ async function runScenario(scenario, index, context) {
 }
 
 async function main() {
-    const chosen = scenarios.filter((scenario) => !FILTER || (scenario.name.indexOf(FILTER) !== -1));
+    const part = PART ? /^--part=([1-9]\d*)\/([1-9]\d*)$/.exec(PART) : null;
+
+    if (PART && (!part || (Number(part[1]) > Number(part[2])))) {
+        stop('--part takes <n>/<of>, as --part=1/4.');
+    }
+
+    const chosen = scenarios.filter((scenario) => !FILTER || (scenario.name.indexOf(FILTER) !== -1))
+        .filter((scenario, index) => !part || ((index % Number(part[2])) === Number(part[1]) - 1));
 
     if (!chosen.length) {
         stop('No scenario matches ' + JSON.stringify(FILTER) + '.');
@@ -1092,7 +1110,7 @@ async function main() {
         stop(error.message);
     }
 
-    const missing = SCREEN_BUNDLES.filter((bundle) => !setup.bundles[bundle] || (MIN && !fs.existsSync(path.join(PANEL, bundle))));
+    const missing = [PANEL_BUNDLE].concat(SCREEN_BUNDLES).filter((bundle) => !setup.bundles[bundle] || (MIN && !fs.existsSync(path.join(PANEL, bundle))));
 
     if (missing.length) {
         stop('Not in pg_js_bundles() or not built: ' + missing.join(', '));
