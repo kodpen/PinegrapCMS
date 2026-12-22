@@ -878,6 +878,8 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
 
     $fields = ws_talk_canvas_op_fields();
     $out = array();
+    // The names the call gives to the layers it adds.
+    $added = array();
 
     foreach ($ops as $n => $op) {
         $name = is_string($op['op'] ?? null) ? $op['op'] : '';
@@ -1028,22 +1030,35 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
 
         // The layer of the outline the op names: by its id, else its name.
         $id = '';
+        $called = $clean['layer'] ?? '';
 
         if (isset($clean['layer'])) {
-            $id = isset($asked['layers'][$clean['layer']]) ? $clean['layer'] : (string) array_search($clean['layer'], (array) $asked['layers'], true);
-            $id = isset($asked['layers'][$id]) ? $id : '';
+            $named = isset($asked['layers'][$called]) ? array($called) : array_map('strval', array_keys((array) $asked['layers'], $called, true));
+
+            if (count($named) > 1) {
+                return $refuse('more than one layer is named "' . $called . '" (' . implode(', ', array_slice($named, 0, 10)) . '); name it by its id.');
+            }
+
+            if ($named && ($named[0] !== $called) && isset($added[$called])) {
+                return $refuse('"' . $called . '" is both a layer of the canvas (' . $named[0] . ') and one these operations add; name the first by its id, or give the new one a name of its own.');
+            }
+
+            // Sent on by its id: the canvas takes the first layer of a name,
+            // which may be one this outline does not hold.
+            $id = $named ? $named[0] : '';
+            $clean['layer'] = ($id !== '') ? $id : $called;
         }
 
         // A layer of the outline outside the layers chosen.
         if (($id !== '') && (($asked['scope'] ?? '') === 'selection') && !in_array($id, (array) $asked['chosen'], true)) {
-            return $refuse('the layer "' . $clean['layer'] . '" is outside the layers the person chose; change only those.');
+            return $refuse('the layer "' . $called . '" is outside the layers the person chose; change only those.');
         }
 
         // A step the layer's kind does not show: never reported as done.
         $kind = ($id !== '') ? (string) ($asked['kinds'][$id] ?? '') : '';
 
         if (($kind !== '') && ($name === 'text') && ($kind !== 'text')) {
-            return $refuse('the layer "' . $clean['layer'] . '" is a ' . $kind . ' layer, not a text.');
+            return $refuse('the layer "' . $called . '" is a ' . $kind . ' layer, not a text.');
         }
 
         if (($kind !== '') && ($name === 'style')) {
@@ -1051,7 +1066,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
 
             foreach (array_keys($clean) as $key) {
                 if (!in_array($key, array('op', 'layer'), true) && !in_array($key, $shown, true)) {
-                    return $refuse('"' . $key . '" does not apply to the ' . $kind . ' layer "' . $clean['layer'] . '"; it takes ' . implode(', ', $shown) . '.');
+                    return $refuse('"' . $key . '" does not apply to the ' . $kind . ' layer "' . $called . '"; it takes ' . implode(', ', $shown) . '.');
                 }
             }
         }
@@ -1064,6 +1079,10 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
             }
 
             $clean = array_merge($clean, $looks['looks']);
+        }
+
+        if (($name === 'add') && isset($clean['name'])) {
+            $added[$clean['name']] = true;
         }
 
         $out[] = $clean;

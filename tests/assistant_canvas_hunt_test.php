@@ -55,3 +55,25 @@ function test_assistant_canvas_hunt_not_kept()
 	pg_assert_contains('ws_talk_canvas_ops_keep(', $run);
 	pg_assert_true(strpos($run, 'ws_talk_canvas_ops_keep(') < strpos($run, "['canvas_done']"), 'told as done only after they are kept');
 }
+
+// A layer named by its name goes to the canvas by its id: the canvas would
+// take the first layer of that name, one outside the outline included.
+function test_assistant_canvas_hunt_layer_by_name()
+{
+	$asked = assistant_canvas_hunt_asked(array(array('l1', 'text', 'Title'), array('l2', 'rect', 'Card'), array('l5', 'rect', 'Card'), array('l7', 'text', str_repeat('Uzun ', 18))));
+	$run = function ($ops) use ($asked) { return ws_talk_canvas_ops_check($ops, $asked); };
+
+	pg_assert_same('l1', $run(array(array('op' => 'remove', 'layer' => 'Title')))['operations'][0]['layer'] ?? null);
+	pg_assert_same('l5', $run(array(array('op' => 'remove', 'layer' => 'l5')))['operations'][0]['layer'] ?? null, 'an id stays');
+	pg_assert_same('l7', $run(array(array('op' => 'remove', 'layer' => $asked['layers']['l7'])))['operations'][0]['layer'] ?? null, 'a name the block shows cut');
+
+	$two = $run(array(array('op' => 'remove', 'layer' => 'Card')));
+	pg_assert_false($two['ok'], 'two layers of that name');
+	pg_assert_contains('l2, l5', $two['error']);
+
+	// A new layer given the name of one the canvas has: which is meant is unknown.
+	$new = array('op' => 'add', 'type' => 'text', 'text' => 'Yaz', 'name' => 'Title');
+	pg_assert_false($run(array($new, array('op' => 'style', 'layer' => 'Title', 'size' => 40)))['ok']);
+	$new['name'] = 'Headline';
+	pg_assert_same('Headline', $run(array($new, array('op' => 'style', 'layer' => 'Headline', 'size' => 40)))['operations'][1]['layer'] ?? null, 'a layer the answer added keeps its name');
+}
