@@ -529,13 +529,13 @@ function pg_tr_job_run_server($job_id, $budget = 20)
             break;
         }
 
-        if (!$answers && ($error !== '') && !$lasting) {
-            // Nothing came back: the quota or the network. The job stops
-            // here rather than burning through every batch with the same
-            // error; the next run picks it up again.
+        // The quota or the network, before any answer came or midway: what
+        // came is written below, the texts not reached stay waiting.
+        $passing = ($error !== '') && !$lasting;
+
+        if ($passing) {
             db("UPDATE translation_jobs SET error = '" . e(mb_substr($error, 0, 2000)) . "' WHERE id = '" . (int) $job_id . "'");
             $result['error'] = $error;
-            break;
         }
 
         // A lasting error after other texts went through (a text Google
@@ -543,6 +543,10 @@ function pg_tr_job_run_server($job_id, $budget = 20)
 
         foreach ($by_id as $id => $string) {
             if (!isset($answers[$id])) {
+                if ($passing) {
+                    continue;
+                }
+
                 pg_tr_job_item_done($job_id, $id, 'failed', ($error !== '') ? $error : 'no answer');
                 $result['failed']++;
                 continue;
@@ -557,6 +561,12 @@ function pg_tr_job_run_server($job_id, $budget = 20)
                 pg_tr_job_item_done($job_id, $id, 'failed', $accepted['error']);
                 $result['failed']++;
             }
+        }
+
+        if ($passing) {
+            // The job stops here rather than burning through every batch
+            // with the same error; the next run picks it up again.
+            break;
         }
 
         $slowest = max($slowest, microtime(true) - $batch_started);
