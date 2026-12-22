@@ -9,7 +9,7 @@ module: software_languages
 - Its wording is `includes/local/fr/<shard>.json`, written in eight steps (#17477 to #17517), terms and marks from [[lang-pack-french-terms]].
 
 ## How complete is it, and how are later keys added?
-- On 2026-12-22: 88,863 of 88,863 Turkish keys, `lang_pack.php fr --check` 0 problems. A key a later PR adds shows in English until a top-up.
+- On 2026-12-22: 88,937 of 89,051 Turkish keys (the rest are sample texts of the design templates), `lang_pack.php fr --check` 0 problems. A key a later PR adds shows in English until a top-up.
 - `php tools/lang_pack.php fr --missing > <file>`, translate, `php tools/tr_add.php --lang=fr --from=<file.json>` ([[lang-pack-translating]]). A sentence that names a button quotes the French label the panel shows.
 - `tests/lang_pack_french_test.php` stops a top-up that brings back a second word for a settled term, “ ”, a straight apostrophe, a plain space before a mark, a capital month or day, or a translated slash command.
 
@@ -26,8 +26,9 @@ module: software_languages
 ## What did the screens show at 1440 and 390 px?
 - Opened: the dashboard, all twenty Site Settings panes, View Order, View Orders, All My Pages, the designer, a Workspace channel, products, offers, users, contacts, the installer. Every button, tab and table head was measured against the English panel.
 - Shortened because they broke a line or left their box: "Team and working hours", "Closes again", "Email Gift Card", "Save and Keep Editing", the Google Analytics "Tag off · figures not connected" badge.
+- Second look, 75 screens (#17867): the words with a second meaning ("Return Visit"=Visite de retour, "Came back"=Personnes revenues, "No box"=Aucune boîte mail), a label in {var:N} after a colon ("Aperçu : Agence"), the weekday first on Today and the Decision Timeline, and on a phone the Accounts toolbar, My calendar's bar and the "Next up" tags.
 - Left: "Visitors and privacy" takes two lines in the Site Settings menu; the designer's three palette tabs are cut with an ellipsis, as in English.
 
 ## What is still wrong?
 - "Start" is one key for a beginning ("Début") and for the button that starts the designer's tour; the button wants a key of its own.
-- The dashboard's "Up next" card draws "Form" in a small fixed tile; "Formulaire" touches its edges.
+- Edit Product's tax rate help writes the rate with a point ("8.25 %"): `format_tax_rate()` is put into the sentence as it is stored.
