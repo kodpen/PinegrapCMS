@@ -81,14 +81,27 @@ function test_ws_ai_store_attribute_option_lines()
 	pg_assert_same(array(array('label' => '12: Medium')), ws_ai_store_attribute_options(array('12: Medium'), false), 'a new attribute takes labels only');
 }
 
-// An option is removed by its id or its label, folded as the screen folds
-// it; one the attribute does not have is refused, not dropped.
+// An option is removed by its label, folded as the screen folds it, or by
+// its id with its label; one the attribute does not have is refused, not
+// dropped, and so is an id alone: the card would show a number.
 function test_ws_ai_store_attribute_removals()
 {
 	$current = workspace_ai_store_attribute_offer_test_current();
 
-	pg_assert_same(array(11, 12, 13), ws_ai_store_attribute_removals(array('11', '#12: M', 'KIRMIZI'), $current), 'by id, by id with its label, by label');
+	pg_assert_same(array(12, 13), ws_ai_store_attribute_removals(array('#12: M', 'KIRMIZI'), $current), 'by id with its label, by label');
+	pg_assert_same(lang(array('string' => 'Name the option to remove with its label: {var:1}.', 'vars' => '11: S')), ws_ai_store_attribute_removals(array('11'), $current), 'an id alone');
+	pg_assert_same(lang(array('string' => 'The attribute has no option {var:1}.', 'vars' => '12: L')), ws_ai_store_attribute_removals(array('12: L'), $current), 'an option renamed since');
 	pg_assert_same(lang(array('string' => 'The attribute has no option {var:1}.', 'vars' => 'XL')), ws_ai_store_attribute_removals(array('XL'), $current), 'an option it lacks');
+}
+
+// A label that is a number (a shoe size) is that option, whatever other
+// option has the number as its id.
+function test_ws_ai_store_attribute_removals_by_a_number_label()
+{
+	$sizes = array(array('id' => 38, 'label' => '40'), array('id' => 39, 'label' => '38'), array('id' => 40, 'label' => '39'));
+
+	pg_assert_same(array(39), ws_ai_store_attribute_removals(array('38'), $sizes), 'size 38, not the option with the id 38');
+	pg_assert_same(array(38), ws_ai_store_attribute_removals(array('38: 40'), $sizes), 'the option with the id 38');
 }
 
 // An update's plan, without a name to look up: options renamed, added and

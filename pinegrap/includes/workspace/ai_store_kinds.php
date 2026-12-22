@@ -209,7 +209,7 @@ function ws_ai_store_kinds()
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its id or label); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -780,8 +780,11 @@ function ws_ai_store_attribute_options($lines, $with_ids)
 }
 
 /**
- * The ids of the options remove_options names, each by its id ("13",
- * "13: M") or its label. Pure.
+ * The ids of the options remove_options names, each by its label or as
+ * search_records gives it ("13: M"). A label is looked for first: a size 38
+ * is the option called 38, never the one whose id is 38. An id alone is
+ * refused, since the card would show a number for what goes, and so is an
+ * id whose option has another label by now. Pure.
  *
  * @param mixed $lines
  * @param array $current the attribute's options (id, label)
@@ -795,14 +798,28 @@ function ws_ai_store_attribute_removals($lines, $current)
         $line = trim((string) $line);
         $id = 0;
 
-        if (preg_match('/^#?(\d+)(?:\s*[:=].*)?$/u', $line, $match)) {
-            $id = (int) $match[1];
-        } else {
+        foreach ((array) $current as $option) {
+            if (pg_product_attribute_form_label_taken($line, array((string) $option['label']))) {
+                $id = (int) $option['id'];
+                break;
+            }
+        }
+
+        if (($id <= 0) && preg_match('/^#?(\d+)(?:\s*[:=]\s*(.*))?$/u', $line, $match)) {
             foreach ((array) $current as $option) {
-                if (pg_product_attribute_form_label_taken($line, array((string) $option['label']))) {
-                    $id = (int) $option['id'];
-                    break;
+                if ((int) $option['id'] !== (int) $match[1]) {
+                    continue;
                 }
+
+                if (!isset($match[2])) {
+                    return lang(array('string' => 'Name the option to remove with its label: {var:1}.', 'vars' => (int) $option['id'] . ': ' . (string) $option['label']));
+                }
+
+                if (pg_product_attribute_form_label_taken($match[2], array((string) $option['label']))) {
+                    $id = (int) $option['id'];
+                }
+
+                break;
             }
         }
 

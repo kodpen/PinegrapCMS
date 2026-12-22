@@ -100,6 +100,7 @@
     "Name the file, with its extension.": "Dosyaya uzantısıyla birlikte bir ad verin.",
     "Name the folder to read and, to move mail after reading, the folder it goes to.": "Okunacak klasörü ve postalar okunduktan sonra taşınacaksa taşınacağı klasörü yazın.",
     "Name the main thing first, then where it is": "Önce asıl şeyi, sonra nerede olduğunu yazın",
+    "Name the option to remove with its label: {var:1}.": "Kaldırılacak seçeneği etiketiyle yazın: {var:1}.",
     "Name the order with #.": "Siparişi # ile belirtin.",
     "Name the people to add with @.": "Eklenecek kişileri @ ile yazın.",
     "Name the people who will visit it and what each of them comes to find; the pages follow from that list.": "Siteyi kimlerin ziyaret edeceğini ve her birinin ne aradığını yazın; sayfalar bu listeden çıkar.",
