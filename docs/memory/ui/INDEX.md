@@ -63,6 +63,7 @@
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
 - bell-titles.md: A bell row's short title says what happened and with what ("New order #SP-1044"), the brief text under it; a Workspace title's name and verb; the push banner keeps the sentence (#8897) [decision: decisions-made-panel-4.md]
 - binned-folder-kept-on-edit.md: Edit Page and Edit Theme keep a page or theme in a binned folder when another field changes; one sent to the Recycle Bin itself takes no other folder until it is restored (#17409)
+- binned-row-name-kept.md: Edit Page, Edit Theme and the Pages and Themes lists show a page or theme in the Recycle Bin under its own name, never pgbin_<id>_, and refuse another name until it is restored
 - booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left; the owner's answer on No-show, Done and late cancels [decision: decisions-made-product-257.md]
 - booking-agenda-start-rules.md: Booking agenda and API: No-show and Done only from the booking's start; a booking past its end is cancelled without a message to the customer (owner 2026-12-19) [decision: here]
 - booking-agenda.md: Booking agenda (view_bookings.php, edit_booking.php, #6231): views, who sees what, staff-made bookings, status moves, cancel reason, audit, search
