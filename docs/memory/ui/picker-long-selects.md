@@ -20,6 +20,6 @@ module: picker
 - `'required' => true` puts the mark on the text box, never on the hidden input, which a browser does not check. The box takes the field's id, so a script that sets `required` by id (`change_email_campaign_profile_action()`) keeps working.
 - On a phone the box is read-only while its sheet is used, and a browser does not check a read-only box: the server's check is the one that counts.
 
-Tests: `tests/picker_long_selects_test.php`, `tests/catalog_bin_test.php`.
+Tests: `tests/picker_long_selects_test.php`, `tests/catalog_bin_test.php`, `tests/main_informations_cards_test.php` (the posted names).
 
 Related: docs/memory/ui/picker-registry.md, docs/memory/ui/picker-product-kind.md, docs/memory/ui/picker-erp-account-kind.md
