@@ -321,6 +321,18 @@ function test_api_commissions_recurring_profile_present()
 	pg_assert_same(false, $profile['disabled_by_cancel'], 'a site whose database update has not run yet');
 }
 
+// A store-run subscription's profile earns per paid renewal and its count is
+// not read, as the profiles screen's "Follows paid renewals" says.
+function test_api_commissions_recurring_profile_that_follows_renewals()
+{
+	pg_assert_contains('AS store_run', api_commission_recurring_profile_select(), 'read as the screen reads it');
+
+	$profile = api_commission_recurring_profile_present(api_commissions_test_profile_row(array('store_run' => '1', 'number_of_commissions' => '12')));
+
+	pg_assert_same(true, $profile['follows_renewals']);
+	pg_assert_same(false, api_commission_recurring_profile_present(api_commissions_test_profile_row())['follows_renewals'], 'written by the calendar');
+}
+
 function test_api_commissions_recurring_profiles_list_filters()
 {
 	pg_assert_same(array(), api_commission_recurring_profiles_where(array('limit' => 50)), 'no filter');

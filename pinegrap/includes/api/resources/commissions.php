@@ -334,6 +334,7 @@ function api_commissions_update($params) {
 function api_commission_recurring_profile_select() {
 
 	return "SELECT recurring_commission_profiles.*, orders.order_number,
+			" . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions')) . " AS store_run,
 			contacts.id AS affiliate_contact_id, contacts.affiliate_name,
 			created_user.user_username AS created_username,
 			last_modified_user.user_username AS last_modified_username
@@ -372,6 +373,9 @@ function api_commission_recurring_profile_present($row) {
 		// How many commissions the profile writes in all; null is without
 		// limit (0 on the screen, shown as Unlimited).
 		'commission_limit'     => ($limit > 0) ? $limit : null,
+		// One commission per paid renewal of a store-run subscription, not by
+		// the calendar; commission_limit is not read then.
+		'follows_renewals'     => !empty($row['store_run']),
 		'order_id'             => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
 		'order_number'         => ($order_number !== '') ? $order_number : null,
 		'order_item_id'        => ((int)$row['order_item_id'] > 0) ? (int)$row['order_item_id'] : null,
@@ -401,6 +405,7 @@ function api_commission_recurring_profile_schema() {
 		'start_date'           => 'string',
 		'period'               => 'string',
 		'commission_limit'     => 'integer?',
+		'follows_renewals'     => 'boolean',
 		'order_id'             => 'integer?',
 		'order_number'         => 'string?',
 		'order_item_id'        => 'integer?',

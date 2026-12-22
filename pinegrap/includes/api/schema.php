@@ -3175,7 +3175,7 @@ function api_schema() {
 			'handler' => 'api_commission_recurring_profiles_list',
 			'returns' => array('list' => 'CommissionRecurringProfile'),
 			'summary' => 'Recurring commission profiles',
-			'description' => 'The profiles a recurring commission is written from: made at checkout for a recurring product bought with an affiliate\'s code; while enabled, the daily check writes one commission per period (monthly or yearly) from its start date, commission_limit times (null: without limit). Money is in minor units. Cursor paged and ordered by last change, so updated_since picks up the ones switched since the last sync. Read only.',
+			'description' => 'The profiles a recurring commission is written from: made at checkout for a recurring product bought with an affiliate\'s code; while enabled, the daily check writes one commission per period (monthly or yearly) from its start date, commission_limit times (null: without limit). With follows_renewals true (a subscription the store itself renews) one is written per paid renewal order instead, and commission_limit is not read. Money is in minor units. Cursor paged and ordered by last change, so updated_since picks up the ones switched since the last sync. Read only.',
 			'details' => 'The profile is made by the checkout and switched on its own screen: enabled is switched on the profiles screen; disabled_by_cancel marks one the order\'s cancellation switched off. affiliate_contact_id is the affiliate\'s record under GET /customers/{id}.',
 			'params'  => array(
 				array('name' => 'affiliate_code', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Only the profiles of this affiliate.'),

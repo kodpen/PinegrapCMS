@@ -13,7 +13,9 @@ module: commission_list
 - `commissions:write` is the group's write side, given in the commerce ceiling beside `commissions:read`: the screen and its edit open to the same people.
 
 ## What do the recurring profile routes answer?
-- `GET /commissions/recurring-profiles` and `/{id}` (`commissions.recurring_profiles.*`, `commissions:read`), object `CommissionRecurringProfile`: the `recurring_commission_profiles` row, the order number, the affiliate's name and contact id (the same code lookup as a commission). `commission_limit` is `number_of_commissions`, null for 0 (Unlimited on the screen); `disabled_by_cancel` false where the column is not there yet. Filters `affiliate_code`, `enabled`, `order_id`, `updated_since`; cursor on (`last_modified_timestamp`, id) like `GET /commissions`. Read only: a profile is made by the checkout and switched on its own screen.
+- `GET /commissions/recurring-profiles` and `/{id}` (`commissions.recurring_profiles.*`, `commissions:read`), object `CommissionRecurringProfile`: the `recurring_commission_profiles` row, the order number, the affiliate's name and contact id (the screen's join, `commerce/commission-list-affiliate-join.md`).
+- `commission_limit` is `number_of_commissions`, null for 0 (Unlimited on the screen); `disabled_by_cancel` false where the column is not there yet. `follows_renewals` is the screen's "Follows paid renewals" (`store_run`): one commission per paid renewal order, `commission_limit` not read; without it a client counted such a profile by the calendar.
+- Filters `affiliate_code`, `enabled`, `order_id`, `updated_since`; cursor on (`last_modified_timestamp`, id) like `GET /commissions`. Read only: a profile is made by the checkout and switched on its own screen.
 - The profile routes are declared before `commissions.get`; `{id}` matches digits only, so `recurring-profiles` never falls into it.
 
 ## Which events?
