@@ -59,9 +59,14 @@
     // The part drawn last: an answer that comes after a redraw is drawn there.
     var shown = null;
 
-    // Today as the date field reads it, in the reader's own time.
-    function today() {
-        var now = new Date();
+    // The first day a deadline can be, as the date field reads it, in the
+    // reader's own time: it falls at 18:00 of its day and has to be more than
+    // a minute away (ws_approval_deadline_problem()), so today, then tomorrow.
+    function firstDay(now) {
+        if ((now.getHours() * 60 + now.getMinutes()) >= (18 * 60 - 2)) {
+            now = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        }
+
         var pad = function (value) { return (value < 10 ? '0' : '') + value; };
 
         return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
@@ -196,7 +201,7 @@
             text.rows = 3;
             text.maxLength = 3000;
             text.value = draft.text || '';
-            date.min = today();
+            date.min = firstDay(new Date());
 
             nameCell.appendChild(field(t('apv_guest_name'), name));
             mailCell.appendChild(field(t('apv_guest_email'), mail));
@@ -317,6 +322,7 @@
     }
 
     window.PGWsTaskApproval = {
-        drawer: drawer
+        drawer: drawer,
+        firstDay: firstDay
     };
 })();

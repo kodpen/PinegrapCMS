@@ -177,3 +177,16 @@ JS
 	pg_assert_same(0, $out['closed'], 'sent: the form on the page closes');
 	pg_assert_same('tap_ask', $out['focus'], 'the focus is on the button that opens it');
 }
+
+// The deadline is 18:00 of the day chosen: from then on today is a day the
+// server refuses, so the calendar starts at tomorrow.
+function test_workspace_task_approval_first_day()
+{
+	$out = workspace_task_approval_node("out = [A.firstDay(new Date(2026, 11, 22, 9, 0)), A.firstDay(new Date(2026, 11, 22, 17, 57)), A.firstDay(new Date(2026, 11, 22, 17, 58)), A.firstDay(new Date(2026, 11, 31, 20, 0))];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-22', '2026-12-22', '2026-12-23', '2027-01-01'), $out, 'today until the deadline is a minute away, then tomorrow');
+}
