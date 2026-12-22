@@ -67,6 +67,16 @@ function optimize_image($file_id, $mode = 'optimize', $limits = array()) {
             'message' => lang('Sorry, we could not find that file.'));
     }
 
+    // Checked here, not only on the screens: the dashboard's and the design
+    // file list's links reach this through optimize.php with an id alone.
+    $refusal = pg_optimize_refusal($file, pg_files_include_erp_document(array($file['id'])), pg_recycle_file_binned($file['id']));
+
+    if ($refusal !== '') {
+        return array(
+            'status' => 'error',
+            'message' => $refusal);
+    }
+
     $file['type'] = mb_strtolower($file['type']);
 
     if (!in_array($file['type'], pg_optimizable_image_types(), true)) {

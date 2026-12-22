@@ -2472,6 +2472,31 @@ function pg_optimize_unsupported_message($name, $type)
 }
 
 /**
+ * Why optimize_image() may not write over a file at all: a document the ERP
+ * module keeps (pg_files_include_erp_document()) or a file waiting in the
+ * Recycle Bin, a folder inside it included.
+ *
+ * @param array $file   the files row: id, name
+ * @param bool  $erp    the row is an ERP document
+ * @param bool  $binned the row is in the Recycle Bin
+ * @return string plain text, '' when the file may be written
+ */
+function pg_optimize_refusal($file, $erp, $binned)
+{
+    if ($erp) {
+        return lang('ERP documents are read-only in the file manager.');
+    }
+
+    if ($binned) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+
+        return pg_recycle_binned_message($file['name'], $file['id']);
+    }
+
+    return '';
+}
+
+/**
  * The answer for a picture the image optimizer left alone, by the reason
  * pg_process_image_file() gave. Each reason is a different thing to do
  * about it, so each gets its own sentence; one catch-all sentence sends

@@ -65,3 +65,24 @@ function test_optimize_image_answers_through_the_helper()
 	pg_assert_contains("pg_optimize_failure_message(\$report['reason'], \$file['name'])", $source);
 	pg_assert_true(strpos($source, 'image optimization service') === false, 'no service sentence');
 }
+
+// A document the ERP module keeps and a file in the Recycle Bin are never
+// written over, whichever screen names them: refused before the file is read.
+function test_optimize_refuses_erp_documents_and_binned_files()
+{
+	$file = array('id' => 7, 'name' => 'pgbin_7_photo.jpg');
+
+	pg_assert_same('', pg_optimize_refusal($file, false, false), 'an ordinary file');
+	pg_assert_same(lang('ERP documents are read-only in the file manager.'), pg_optimize_refusal($file, true, false), 'an ERP document');
+	pg_assert_same(lang('ERP documents are read-only in the file manager.'), pg_optimize_refusal($file, true, true), 'the document rule comes first');
+
+	$binned = pg_optimize_refusal($file, false, true);
+	pg_assert_contains('photo.jpg', $binned, 'names the file');
+	pg_assert_true(strpos($binned, 'pgbin_') === false, 'by its own name');
+	pg_assert_contains('holiday.png', pg_optimize_refusal(array('id' => 8, 'name' => 'holiday.png'), false, true), 'a file inside a binned folder keeps its name');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/optimize_image.php');
+	$gate = strpos($source, 'pg_optimize_refusal($file, pg_files_include_erp_document(array($file[\'id\'])), pg_recycle_file_binned($file[\'id\']))');
+	pg_assert_true($gate !== false, 'optimize_image() asks');
+	pg_assert_true($gate < strpos($source, 'pg_process_image_file('), 'before the file is written');
+}
