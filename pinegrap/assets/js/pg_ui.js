@@ -809,6 +809,53 @@
     document.addEventListener('shown.bs.dialog', focusShown);
     document.addEventListener('shown.bs.drawer', focusShown);
 
+    // A dialog or drawer opened from a menu's item (a list row's Cancel
+    // Order): the menu is shut by the time the window closes, so the browser
+    // cannot give the focus back to the item and leaves it on <body>. The
+    // button that opens the menu takes it. A screen that puts the focus
+    // somewhere itself is left alone.
+    var menuButtons = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+    function menuButtonOf(el) {
+        var menu = el && el.closest ? el.closest('.menu') : null, button = null;
+        // A flyout's own button sits in a menu that is shut too: one level up.
+        while (menu && menu.parentElement) {
+            button = menu.parentElement.querySelector('[data-bs-toggle="menu"]') || button;
+            menu = menu.parentElement.closest('.menu');
+        }
+        return button;
+    }
+
+    function rememberMenuButton(event) {
+        var el = event && event.target, button;
+        if (version() !== 6 || !el || el.tagName !== 'DIALOG' || !menuButtons) {
+            return;
+        }
+        button = menuButtonOf(document.activeElement) || menuButtonOf(event.relatedTarget);
+        if (button) {
+            menuButtons.set(el, button);
+        } else {
+            menuButtons['delete'](el);
+        }
+    }
+
+    function focusMenuButton(event) {
+        var el = event && event.target, active = document.activeElement, button;
+        if (!el || !menuButtons || !menuButtons.has(el)) {
+            return;
+        }
+        button = menuButtons.get(el);
+        menuButtons['delete'](el);
+        if ((!active || active === document.body || !canFocus(active)) && canFocus(button)) {
+            button.focus({ preventScroll: true });
+        }
+    }
+
+    ['dialog', 'drawer'].forEach(function (kind) {
+        document.addEventListener('show.bs.' + kind, rememberMenuButton);
+        document.addEventListener('hidden.bs.' + kind, focusMenuButton);
+    });
+
     // The body of a dialog that is not full screen scrolls inside its height
     // limit (backend.src.css). While it is open and its body has more than it
     // shows, the dialog carries pg-dialog-scrolls and its foot draws a line.
