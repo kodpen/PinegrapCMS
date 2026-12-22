@@ -99,5 +99,59 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
         return '“' . $name . '” (' . $kind['label'] . ')';
     }
 
-    return $kind['label'] . (((int) $record_id > 0) ? ' #' . (int) $record_id : '');
+    // The person's own status and quiet hours are one of each, not numbered.
+    $numbered = ((int) $record_id > 0) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+
+    return $kind['label'] . ($numbered ? ' #' . (int) $record_id : '');
+}
+
+/**
+ * Whether a decision may name a record by the name it holds. A note, a
+ * group of notes, a table's row, a flow and a message's file open to some
+ * people only, and the decision is read by the whole channel: they are named
+ * in the person's own talk, a file also in the channel its message is in.
+ *
+ * @param array      $viewer  the person who applies the change
+ * @param string     $type
+ * @param array|null $record
+ * @param array|null $channel where the decision is posted
+ * @return bool
+ */
+function ws_change_decision_named($viewer, $type, $record, $channel)
+{
+    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file'), true)) {
+        return true;
+    }
+
+    if (((string) $type === 'message_file') && ((int) ($record['channel_id'] ?? 0) > 0) && ((int) $record['channel_id'] === (int) ($channel['id'] ?? 0))) {
+        return true;
+    }
+
+    return ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+}
+
+/**
+ * The name of a record once a change is made: the one the change gives it,
+ * else, where $named, the one it held. Pure.
+ *
+ * @param array      $kind   the kind (ws_change_types())
+ * @param string     $type
+ * @param array      $values field => new value
+ * @param array|null $record the record before the change
+ * @param bool       $named  ws_change_decision_named()
+ * @return string
+ */
+function ws_change_name_after($kind, $type, $values, $record, $named)
+{
+    $row = $named ? (array) $record : array();
+
+    foreach ((array) $values as $name => $value) {
+        $column = (string) (ws_change_field($kind, (string) $name)[3] ?? '');
+
+        if (is_scalar($value)) {
+            $row[($column !== '') ? $column : (string) $name] = $value;
+        }
+    }
+
+    return ws_change_record_name($type, $row, $kind);
 }

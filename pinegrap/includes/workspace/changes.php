@@ -2310,14 +2310,15 @@ function ws_change_recycle_ready()
  *
  * @param string $type
  * @param array  $row column => value
+ * @param array|null $kind the kind's entry of ws_change_types(), read when null
  * @return string
  */
-function ws_change_record_name($type, $row)
+function ws_change_record_name($type, $row, $kind = null)
 {
-    $types = ws_change_types();
+    $kind = ($kind === null) ? (ws_change_types()[$type] ?? array()) : $kind;
     $parts = array();
 
-    foreach ($types[$type]['names'] ?? array() as $column) {
+    foreach ($kind['names'] ?? array() as $column) {
         $value = trim(strip_tags((string) ($row[$column] ?? '')));
 
         if ($value === '') {
@@ -4678,8 +4679,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
 
-    $named = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $named);
+    $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, $record, $channel));
     $body = $decision['body'];
 
     if (function_exists('ws_ai_voice')) {
@@ -4757,12 +4758,14 @@ function ws_change_told_job($change)
  * @param array  $done      the writer's answer: ok, id, binned, invoice_id
  * @param string $label     what a record without a tag or a name is called
  *                          (ws_assist_up_record_label())
+ * @param bool   $named     whether the name the record holds may be posted
+ *                          (ws_change_decision_named())
  * @return array body (the translated sentence), lines (the value lines)
  */
-function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '')
+function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true)
 {
     $record_id = (int) $record_id;
-    $tag = ws_change_decision_name($types[$type], $type, ws_change_record_name($type, $values), $record_id, $label);
+    $tag = ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, $named), $record_id, $label);
 
     if ($type === 'setting') {
         $tag = ws_change_setting_heading(array_keys($values));
@@ -4821,7 +4824,17 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
                 break;
             }
 
-            $tag = '“' . ws_change_record_name($type, $record) . '” (' . $types[$type]['label'] . ' #' . $record_id . ')';
+            $name = $named ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
+            $tag = $types[$type]['label'] . ' #' . $record_id;
+            $tag = ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
+
+            if (empty($lines)) {
+                $sentence = !empty($done['binned'])
+                    ? '{var:1} was moved to the Recycle Bin on Claude\'s proposal.'
+                    : '{var:1} was deleted on Claude\'s proposal.';
+                break;
+            }
+
             $sentence = !empty($done['binned'])
                 ? '{var:1} was moved to the Recycle Bin on Claude\'s proposal. It held: {var:2}'
                 : '{var:1} was deleted on Claude\'s proposal. It held: {var:2}';

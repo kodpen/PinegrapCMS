@@ -72,3 +72,61 @@ function test_workspace_change_names_who_sees()
 	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
 	pg_assert_contains('if (!$sees && ws_change_decision_private($type)) {', $map, 'nor is the customer\'s name the card\'s title');
 }
+
+// A change that leaves the name as it is names the record it was made on; a
+// kind without a name goes by its label, else by its number.
+function test_workspace_change_names_decision_of_a_change()
+{
+	$types = array(
+		'zone'  => array('label' => 'Tax Zone', 'tag' => '', 'names' => array('name'), 'fields' => array('name' => array('text', 100, 'Name', 'name'), 'rate' => array('text', 10, 'Tax rate', 'tax_rate'))),
+		'card'  => array('label' => 'Gift Card', 'tag' => '', 'names' => array(), 'fields' => array('note' => array('text', 100, 'Note', 'note'))),
+		'group' => array('label' => 'Note group', 'tag' => '', 'names' => array('name'), 'fields' => array('position' => array('int', array(1, 9), 'Place', ''))),
+	);
+	$record = array('id' => 4, 'name' => 'Marmara', 'tax_rate' => '18');
+	$decide = function ($type, $action, $fields, $record, $label = '', $named = true) use ($types) {
+		return ws_change_decision_text($types, $type, $action, $fields, array_column($fields, 'to', 'name'), $record, 4, array('ok' => true), $label, $named)['body'];
+	};
+	$rate = array(array('name' => 'rate', 'from' => '18', 'to' => '20'));
+	$name = array(array('name' => 'name', 'from' => 'Marmara', 'to' => 'Ege'));
+
+	pg_assert_contains('“Marmara” (Tax Zone)', $decide('zone', 'update', $rate, $record));
+	pg_assert_contains('“Ege” (Tax Zone)', $decide('zone', 'update', $name, $record), 'a new name stands for the old one');
+	pg_assert_contains('“Ege” (Tax Zone)', $decide('zone', 'create', $name, null));
+	pg_assert_contains('“Marmara” (Tax Zone #4)', $decide('zone', 'delete', array(array('name' => 'name', 'from' => 'Marmara', 'to' => null)), $record));
+
+	$note = array(array('name' => 'note', 'from' => '', 'to' => 'Sent'));
+	pg_assert_contains('Gift Card #4', $decide('card', 'update', $note, array('id' => 4)), 'by its number');
+	pg_assert_contains('“#4 · 100 TL” (Gift Card)', $decide('card', 'update', $note, array('id' => 4), '#4 · 100 TL'), 'by its label');
+
+	pg_assert_same('Your status', ws_change_decision_name(array('label' => 'Your status', 'tag' => ''), 'own_status', '', 5), 'the person\'s own has no number');
+
+	// What only some people may open is not named to a whole channel.
+	$place = array(array('name' => 'position', 'from' => null, 'to' => 1));
+	pg_assert_contains('Note group #4', $decide('group', 'update', $place, $record, '', false));
+	$deleted = $decide('group', 'delete', array(), $record, '', false);
+	pg_assert_contains('Note group #4', $deleted);
+	pg_assert_false(strpos($deleted, 'Marmara') !== false);
+	pg_assert_same(lang(array('string' => '{var:1} was deleted on Claude\'s proposal.', 'vars' => 'Note group #4')), $deleted, 'and nothing it held is announced');
+	pg_assert_contains('“Marmara” (Note group)', $decide('group', 'update', $place, $record), 'in the person\'s own talk it is');
+
+	foreach (array('““', '“”') as $empty) {
+		pg_assert_false(strpos($decide('card', 'update', $note, array('id' => 4)), $empty) !== false);
+	}
+}
+
+// Where a decision may name a record only some people open: the person's own
+// talk, and a message's file in the channel the message stands in.
+function test_workspace_change_names_open()
+{
+	$viewer = array('id' => 5);
+	$channel = array('id' => 8, 'kind' => 'public', 'created_by' => 5);
+
+	pg_assert_true(ws_change_decision_named($viewer, 'tax_zone', array(), $channel));
+
+	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file') as $type) {
+		pg_assert_false(ws_change_decision_named($viewer, $type, array('channel_id' => 9), $channel), $type);
+	}
+
+	pg_assert_true(ws_change_decision_named($viewer, 'message_file', array('channel_id' => 8), $channel), 'a file of this channel');
+	pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source('ws_change_decision_named'));
+}
