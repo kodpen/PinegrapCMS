@@ -11,7 +11,7 @@ description: Guest link Sign and accept under the quote's row lock (#11860): one
 - `erp.quote.signed` and the Site Log line come only after the commit.
 
 ## Which changes send the customer back to read the quote again?
-- The form posts `d`, `erp_quote_shown_hash()` of the quote it printed: what the signature binds (`erp_signature_document_hash_quote()`) plus the notes, which stand above the form and carry the terms. The panel's Sign form posts the same.
+- The form posts `d`, `erp_quote_shown_hash()` of the quote it printed: what the signature binds (`erp_signature_document_hash_quote()`), the notes above the form included. The panel's Sign form posts the same.
 - Before, the notes were left out: terms changed on the panel while the page was open were signed unread.
 
 ## What does a second press show?
