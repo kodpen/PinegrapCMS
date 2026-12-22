@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_form.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_till');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_cash.php';
@@ -54,7 +55,7 @@ if (!$_POST) {
     ' . $liveform->output_notices() . '
 
     <form name="form" action="add_erp_till.php" method="post">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 ' . erp_till_form_cards($liveform, false, false) . '
@@ -83,6 +84,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_till');
 
     // Every field of the form is one value. One posted as an array counts as
     // not given: (string) wrote "Array" into the name, bank or IBAN.
@@ -149,5 +151,6 @@ if (!$_POST) {
     $liveform_list = new liveform('erp_cash');
     $liveform_list->add_notice(lang('The till has been opened.'));
 
+    pg_form_saved_once_remember('add_erp_till', PATH . SOFTWARE_DIRECTORY . '/erp_cash.php', 'erp_cash');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');
 }
