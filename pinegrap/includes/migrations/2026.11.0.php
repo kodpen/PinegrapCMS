@@ -330,6 +330,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_perf_stats_key();         // 11.0.341
 	upgrade_2026_11_0_screen_read_indexes();    // 11.0.342
 	upgrade_2026_11_0_block_rule_fixes_earlier(); // 11.0.343
+	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
 
 }
 
@@ -11732,5 +11733,33 @@ function upgrade_2026_11_0_block_rule_fixes_earlier() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
 	pg_designer_block_rule_fixes_run();
+
+}
+
+// 11.0.344 - The returns of an invoice are found through an index: every read
+// of what was given back asks by parent_invoice_id, which had none, so each
+// one read the whole table. The index also holds the columns those reads
+// filter by and sum (doc_type, status, grand_total), so they never open the
+// invoice itself. No column and no row is changed. The index is waited for
+// only while it is missing and this pass's budget is spent.
+function upgrade_2026_11_0_erp_returns_index() {
+
+	if (!install_table_exists('erp_invoices')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'erp_invoices')));
+
+		return;
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('erp_invoices', 'idx_parent_invoice')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_invoices.idx_parent_invoice')));
+
+	}
+
+	install_add_index('erp_invoices', 'idx_parent_invoice', 'INDEX idx_parent_invoice (parent_invoice_id, doc_type, status, grand_total)');
+
+	install_note(lang('The returns of an ERP invoice are read through an index of their own. No record is changed.'));
 
 }

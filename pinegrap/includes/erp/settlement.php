@@ -74,10 +74,13 @@ function erp_invoice_status_label($status)
  * A return document has nothing to collect against it; it is the credit.
  * Neither has a draft, which is not a document yet.
  *
- * @param array|int $invoice  Invoice row (needs id), or its id
+ * @param array|int $invoice   Invoice row (needs id), or its id
+ * @param int|null  $returned  What its returns give back, for a caller that
+ *                             has read it for many invoices at once
+ *                             (erp_invoices_returned_totals()); null reads it
  * @return int  Kurus. Never negative: an over-covered invoice reads as closed.
  */
-function erp_invoice_open_amount($invoice)
+function erp_invoice_open_amount($invoice, $returned = null)
 {
     if (!is_array($invoice)) {
         $invoice = db_item("SELECT id, doc_type, grand_total, paid_total, status FROM erp_invoices
@@ -100,9 +103,40 @@ function erp_invoice_open_amount($invoice)
 
     $open = (int) $invoice['grand_total']
         - (int) $invoice['paid_total']
-        - erp_invoice_returned_total((int) ($invoice['id'] ?? 0));
+        - (($returned === null) ? erp_invoice_returned_total((int) ($invoice['id'] ?? 0)) : (int) $returned);
 
     return ($open > 0) ? $open : 0;
+}
+
+/**
+ * What the returns of several invoices give back, with one query for all of
+ * them: erp_invoice_returned_total() for a list.
+ *
+ * @param array $invoices  Invoice rows (each needs id)
+ * @return array  Invoice id => kurus; an invoice with no live return is not in it
+ */
+function erp_invoices_returned_totals($invoices)
+{
+    $ids = array();
+    foreach ((array) $invoices as $invoice) {
+        $ids[(int) $invoice['id']] = (int) $invoice['id'];
+    }
+    unset($ids[0]);
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $totals = array();
+    foreach ((array) db_items("SELECT parent_invoice_id, SUM(grand_total) AS returned FROM erp_invoices
+        WHERE parent_invoice_id IN (" . implode(',', $ids) . ")
+          AND doc_type = 'return'
+          AND status <> 'cancelled'
+        GROUP BY parent_invoice_id") as $row) {
+        $totals[(int) $row['parent_invoice_id']] = (int) $row['returned'];
+    }
+
+    return $totals;
 }
 
 /**

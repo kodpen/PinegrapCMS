@@ -8203,6 +8203,7 @@
     "The return window must be a whole number of days, 0 for no returns, or empty.": "İade süresi gün olarak bir tam sayı (iade yoksa 0) olmalı ya da boş bırakılmalıdır.",
     "The returned items come to": "İade edilen ürünlerin tutarı",
     "The returns could not be read: {var:1}": "İadeler okunamadı: {var:1}",
+    "The returns of an ERP invoice are read through an index of their own. No record is changed.": "Bir ERP faturasının iadeleri kendi indeksinden okunur. Hiçbir kayıt değişmez.",
     "The review date could not be saved.": "İnceleme tarihi kaydedilemedi.",
     "The review invitation after a survey answer": "Anket yanıtından sonraki yorum daveti",
     "The review on Google Maps": "Google Maps'te yorum",
