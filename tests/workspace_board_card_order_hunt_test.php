@@ -100,3 +100,28 @@ function test_workspace_board_card_order_hidden_cards_are_not_numbered()
 	pg_assert_same(true, strpos(board_card_order_php('board_place.php', 'ws_board_place'), 'ws_board_place_drop_writes(') !== false, 'on a channel\'s Board');
 	pg_assert_same(true, strpos(board_card_order_php('board_place.php', 'ws_board_mine'), 'ws_board_place_drop_writes(') !== false, 'and under "Mine"');
 }
+
+// The text of a function of the board's script, up to the next one.
+function board_card_order_js($name)
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$start = strpos($js, '    function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($js, "\n    function ", $start + 10);
+
+	return substr($js, $start, (($end === false) ? strlen($js) : $end) - $start);
+}
+
+function test_workspace_board_card_order_a_reading_waits_for_the_card_in_hand()
+{
+	// The reading after a drop drew the board anew under a card just picked
+	// up: Enter then opened the task instead of putting the card down.
+	pg_assert_contains('if (self.drag || self.lifted) {', board_card_order_js('load'), 'the answer waits while a card is in hand');
+	pg_assert_contains('released(self);', board_card_order_js('cardNode'), 'and is drawn when the mouse lets the card go');
+	pg_assert_contains('released(self);', board_card_order_js('putBack'), 'or the keyboard gives it up');
+	pg_assert_contains('released(self);', board_card_order_js('cardKey'), 'or puts it down where it stood');
+}

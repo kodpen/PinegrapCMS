@@ -270,6 +270,8 @@
 
         var mine = ++self.serial;
 
+        self.late = null;
+
         if (self.filter) {
             self.filter.refresh();
         }
@@ -318,21 +320,43 @@
                 return;
             }
 
-            self.data = data;
-            self.stamp = data.stamp;
-            drawFigures(self, data.figures);
-            draw(self);
-
-            if (!self.source) {
-                automations(self, data.automations);
-                boardShare(self, data.share);
-                boardTaskFields(self, data.task_fields);
+            // A card in hand is not drawn away: the answer waits for it.
+            if (self.drag || self.lifted) {
+                self.late = function () { take(self, data); };
+                return;
             }
+
+            take(self, data);
         }).catch(function (error) {
             if (self === board) {
                 k.fail(error);
             }
         });
+    }
+
+    // The board drawn as the answer has it.
+    function take(self, data) {
+        self.data = data;
+        self.stamp = data.stamp;
+        drawFigures(self, data.figures);
+        draw(self);
+
+        if (!self.source) {
+            automations(self, data.automations);
+            boardShare(self, data.share);
+            boardTaskFields(self, data.task_fields);
+        }
+    }
+
+    // The card in hand is let go: what waited for that is drawn.
+    function released(self) {
+        var late = self.late;
+
+        self.late = null;
+
+        if (late && (self === board)) {
+            late();
+        }
     }
 
     function timelineOn(self) {
@@ -1089,6 +1113,7 @@
                 self.drag = null;
                 placeOff(self);
                 self.columnNodes.forEach(function (node) { node.classList.remove('ws-cb-drop'); });
+                released(self);
             });
         }
 
@@ -2038,12 +2063,14 @@
                         say(self, t('cb_dropped', columns[lifted.target].title));
                         place(self, item, columnIndex, lifted.target, after, before);
                     } else {
+                        released(self);
                         say(self, t('cb_cancel_move'));
                     }
                 } else if (lifted.target !== columnIndex) {
                     say(self, t('cb_dropped', columns[lifted.target].title));
                     move(self, item, columnIndex, lifted.target);
                 } else {
+                    released(self);
                     say(self, t('cb_cancel_move'));
                 }
             } else if (event.key === 'Escape' || event.key === 'Tab') {
@@ -2104,6 +2131,7 @@
         card.classList.remove('ws-cb-lifted');
         markTarget(self, -1);
         placeOff(self);
+        released(self);
         say(self, t('cb_cancel_move'));
     }
 
@@ -3500,6 +3528,8 @@
             body: pane,
             drag: null,
             lifted: null,
+            // What waits for the card in hand to be let go (released()).
+            late: null,
             // Files dragged over a card (fileOver) and the cards whose
             // dropped files are on their way, by card key.
             fileOver: null,
