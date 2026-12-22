@@ -4174,6 +4174,7 @@
     "Connected for a mailbox": "Posta kutusu için bağlı",
     "Connected for another purpose": "Başka bir amaçla bağlı",
     "Connected on {var:1}": "{var:1} tarihinde bağlandı",
+    "Connected services keep calling the old address: give them the new webhook and return addresses shown on Connections and on the marketplace accounts.": "Bağlı hizmetler eski adresi aramayı sürdürür: Bağlantılar'da ve pazaryeri hesaplarında gösterilen yeni webhook ve dönüş adreslerini onlara verin.",
     "Connected sign-in accounts": "Bağlı giriş hesapları",
     "Connected sign-ins": "Bağlı girişler",
     "Connected to Paraşüt as {var:1}; company {var:2}.": "Paraşüt'e {var:1} olarak bağlandı; firma {var:2}.",

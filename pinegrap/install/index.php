@@ -5632,10 +5632,11 @@ else {
 
 		// A backup restored on another address: its campaigns waiting to be sent hold the
 		// address they were made on in their stored links.
-		if ((pg_install_writes_new_site_state($install_new_site_language) == false)
+		$install_address_moved = (pg_install_writes_new_site_state($install_new_site_language) == false)
 			&& is_array($install_old_address)
-			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH)
-		) {
+			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH);
+
+		if ($install_address_moved == true) {
 
 			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
 
@@ -6532,6 +6533,15 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
+		// A backup restored on another address: what still holds the old one.
+		$install_result_moved = array();
+
+		if ($install_address_moved == true) {
+
+			$install_result_moved = array_map('h', pg_address_move_lines($install_old_address['hostname'], pg_address_move_left($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'])));
+
+		}
+
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.
 		$output_install_result = pg_install_ui_result(
@@ -6539,10 +6549,10 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_details,
 			$install_admin_message,
 			$output_install_buttons,
-			array(
+			array_merge($install_result_moved, array(
 				$install_result_email,
 				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
-			)
+			))
 		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,

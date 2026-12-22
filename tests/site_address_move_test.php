@@ -101,3 +101,83 @@ function test_site_address_move_is_called()
 	pg_assert_true(($read !== false) && ($read < $write), 'a restore reads the backup\'s address before it is replaced');
 	pg_assert_true(strpos($install, 'pg_address_move_campaigns(') > $write, 'and moves the campaigns after');
 }
+
+function site_address_move_left($changes = array())
+{
+	return array_merge(array('replace' => array(), 'open' => array(), 'passkeys' => 0, 'push' => 0, 'followers' => 0, 'services' => 0, 'search_console' => false), $changes);
+}
+
+function test_site_address_move_says_what_is_left()
+{
+	if (!function_exists('pg_address_move_lines')) {
+		pg_assert_true(false, 'pg_address_move_lines() is there');
+		return;
+	}
+
+	pg_assert_same(array(), pg_address_move_lines('test.example.com', site_address_move_left()), 'nothing left, nothing said');
+
+	$lines = pg_address_move_lines('test.example.com', site_address_move_left(array('replace' => array('Page Regions' => 3, 'Ads' => 1), 'open' => array('Menu Items' => 2))));
+	pg_assert_same(2, count($lines), 'one line for each way to change it');
+	pg_assert_true(strpos($lines[0], 'test.example.com') !== false, 'the old address is named');
+	pg_assert_true(strpos($lines[0], 'Page Regions (3), Ads (1)') !== false, 'with the places and their counts');
+	pg_assert_true(strpos($lines[1], 'Menu Items (2)') !== false, 'a menu is opened by hand');
+
+	foreach (array('passkeys', 'push', 'followers', 'services') as $kind) {
+		pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array($kind => 4)))), $kind . ' has a line');
+	}
+
+	pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array('search_console' => true)))), 'Search Console has a line');
+}
+
+function test_site_address_move_search_console_property()
+{
+	if (!function_exists('pg_address_move_property_covers')) {
+		pg_assert_true(false, 'pg_address_move_property_covers() is there');
+		return;
+	}
+
+	pg_assert_true(pg_address_move_property_covers('', 'www.shop.test'), 'no property linked');
+	pg_assert_true(pg_address_move_property_covers('sc-domain:shop.test', 'www.shop.test'), 'a name under the domain');
+	pg_assert_true(pg_address_move_property_covers('sc-domain:shop.test', 'shop.test:8080'), 'the domain itself');
+	pg_assert_false(pg_address_move_property_covers('sc-domain:shop.test', 'myshop.test'), 'another domain with the same end');
+	pg_assert_false(pg_address_move_property_covers('http://test.example.com/', 'www.shop.test'), 'the old address');
+	pg_assert_true(pg_address_move_property_covers('https://www.shop.test/', 'www.shop.test'), 'the new address');
+}
+
+function test_site_address_move_finds_the_old_host()
+{
+	if (!function_exists('pg_address_move_where')) {
+		pg_assert_true(false, 'pg_address_move_where() is there');
+		return;
+	}
+
+	list($where, $values) = pg_address_move_where(array('a', 'b'), 'Test.example.com:8000');
+	pg_assert_same(4, count($values), 'two values a column');
+	pg_assert_same(4, substr_count($where, '?'), 'as many placeholders');
+
+	$pattern = '~' . $values[1] . '~';
+	foreach (array('http://test.example.com:8000/a', 'http:\\/\\/test.example.com:8000\\/a"', '//test.example.com:8000', 'http://test.example.com:8000.') as $found) {
+		pg_assert_same(1, preg_match($pattern, $found), $found . ' is found');
+	}
+	foreach (array('http://test.example.com/a', 'http://test.example.com:80001/', 'x@test.example.com:8000') as $other) {
+		pg_assert_same(0, preg_match($pattern, $other), $other . ' is not');
+	}
+}
+
+function test_site_address_move_is_said()
+{
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$install = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_true(strpos($save, 'pg_address_move_lines(') !== false, 'Site Settings > General says what is left');
+	pg_assert_true(strpos($install, 'pg_address_move_lines(') !== false, 'and so does the end of a restore');
+}
+
+function test_settings_window_prints_each_message_on_its_own_line()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	pg_assert_true(strpos($js, "return (list && list.length) ? list.join('\\n') : '';") !== false, 'the messages stay apart');
+	pg_assert_true(strpos($js, "String(text).split('\\n').forEach(function (line, index) {") !== false, 'and each gets a line');
+	pg_assert_same(0, substr_count($js, "response.errors.join(' '), true, words("), 'errors too');
+}
