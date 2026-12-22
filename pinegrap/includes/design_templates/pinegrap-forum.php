@@ -13,8 +13,8 @@
  * the docs, which members contribute and moderators review: their sections
  * (?section=) and each guide with its feedback; the blog, every post with a
  * search and each post with its comments; a form to report a post; the
- * guidelines, the questions and answers, about, contact and the legal
- * pages; the sign-in and account pages, with the member's own topics, the
+ * guidelines, the questions and answers, about, contact, the newsletter
+ * with the device's notifications under it, and the legal pages; the sign-in and account pages, with the member's own topics, the
  * guides they sent and the review of each, and their inbox; the
  * moderators' dashboard, every topic, the docs desk, the reported posts,
  * the staff directory and the page that writes a blog post; the e-mails
@@ -61,6 +61,7 @@
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
  *   {{folder:<key>}}                id of that template folder
+ *   {{contact_group:<key>}}         id of the contact group the template makes
  *   {{site_name}}, {{site_email}}, {{year}}
  * See includes/design_templates/hello-pinegrap.php for widgets, shared
  * components and 'requires'.
@@ -1434,6 +1435,8 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr) {
                     $link(lang('FAQ'), '{{page:faq}}', $plain),
                     $link(lang('About the community'), '{{page:about}}', $plain),
                     $link(lang('Contact us'), '{{page:contact}}', $plain),
+                    $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
+                    $link(lang('Notifications'), '{{page:newsletter}}#notifications', $plain),
                 )),
                 $column(lang('Your account'), 'col-6 col-md-3 col-lg-2', array(
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
@@ -3217,6 +3220,83 @@ $pages[] = array(
     )),
 );
 
+// The palette's Notify Me block (style_designer_blocks_push.js): one
+// notification on this device when the community announces something, with
+// Stop once they are on. The section stays hidden until pg_site_push.js
+// finds the browser can take them and the site's Visitor notifications are
+// on (pg_site_push_block_inject()); its states are the block's own, the
+// words the community's.
+$notify_me = function () use ($el, $heading, $para, $icon, $attr, $container) {
+    $status = $attr('role', 'status');
+    $button = function ($text, $class, $mark) use ($el, $attr) {
+        return $el('button', $class, $text, array(), array('text' => $text, '_attrs' => array($attr('type', 'button'), $attr($mark, ''))));
+    };
+    return $el('section', 'pf-band pf-tint', lang('Notifications'), array(
+        $container(array(
+            $el('div', 'col-lg-7 mx-auto text-center', lang('Content'), array(
+                $icon('bi-bell', 'text-primary mb-3 fs-2 d-inline-block'),
+                $heading('h2', lang('Know when something new is announced'), 'pf-sec-title mb-2'),
+                $para(lang('One notification on this device when the moderators post an announcement. No e-mail address; stop whenever you like.'), 'text-body-secondary mb-0'),
+                $el('div', 'mt-4', lang('Before Subscribing'), array(
+                    $button(lang('Turn on notifications'), 'btn btn-primary px-4', 'data-pg-push-on'),
+                ), array('_attrs' => array($attr('data-pg-push-ask', '')))),
+                $el('div', 'mt-4', lang('Notifications On'), array(
+                    $para(lang('Notifications are on.'), 'fw-semibold mb-2', array('_attrs' => array($status))),
+                    $button(lang('Stop'), 'btn btn-sm btn-secondary px-3', 'data-pg-push-stop'),
+                ), array('_attrs' => array($attr('data-pg-push-done', ''), $attr('hidden', '')))),
+                $para(lang('Notifications are blocked for this site in your browser. Allow them in the settings of the browser, then reload the page.'), 'small text-body-secondary mt-4 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-blocked', ''), $status, $attr('hidden', '')))),
+                $para(lang('Notifications could not be turned on. Please try again.'), 'small text-danger-emphasis mt-3 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-failed', ''), $status, $attr('hidden', '')))),
+            )),
+        )),
+    ), array('id' => 'notifications', '_attrs' => array($attr('data-pg-push', ''), $attr('hidden', ''))));
+};
+
+// The newsletter: its page owns the form. What is sent adds the address to
+// the newsletter's contact group, and the subscriber gets the welcome
+// e-mail. The device's notifications stand under it, the footer's
+// #notifications.
+$pages[] = array(
+    'key'              => 'newsletter',
+    'name'             => lang('newsletter'),
+    'folder'           => 'public',
+    'title'            => lang('Newsletter'),
+    'meta_description' => lang('The best answers, the new guides and the community\'s announcements in one e-mail a month.'),
+    'form'             => array(
+        'form_name'            => lang('Newsletter'),
+        'confirmation_message' => lang('Thank you! You are on our list.'),
+        'contact_group_id'     => '{{contact_group:newsletter}}',
+        'confirm_email'        => 1,
+        'confirm_subject'      => lang('Welcome to our newsletter'),
+        'confirm_page_id'      => '{{tab:email_newsletter_welcome}}',
+    ),
+    'tree'             => $page(array(
+        $page_header(lang('Newsletter'), lang('The best answers, the new guides and the community\'s announcements in one e-mail a month.')),
+        $band(lang('Content'), array(
+            $row(array(
+                $col(array(
+                    $el('div', 'card card-body p-4', lang('Form Card'), array($widget('newsletter_form'))),
+                ), '', '7'),
+                $col(array(
+                    $side_card(lang('In Every Issue'), lang('In every issue'), array(
+                        $check_list(array(
+                            lang('The topics that helped the most people'),
+                            lang('Guides members wrote that month'),
+                            lang('Announcements, and what changed in the community'),
+                        )),
+                    ), 'pf-card mb-4'),
+                    $side_card(lang('Replies to Your Topics'), lang('Waiting for a reply?'), array(
+                        $para(lang('You do not need the newsletter for that: replies to the topics you started or follow come to you by e-mail at once.'), 'small mb-3'),
+                        $link(lang('My topics'), '{{page:my_topics}}', 'btn btn-sm btn-secondary'),
+                    ), 'pf-card'),
+                ), '', '5'),
+            ), '4'),
+        ), 'pf-band pt-0'),
+        $notify_me(),
+    )),
+);
+
 // The legal pages: sample text, each with a note to adapt it.
 $pages[] = array(
     'key'              => 'privacy',
@@ -3228,7 +3308,7 @@ $pages[] = array(
         $sample_note(),
         $prose('your-data', lang('Your Data'), lang('Your data'), array(
             lang('When you open an account, we keep your name, your e-mail address and the settings you choose. What you post, the topics, replies, guides and feedback, is public and kept with your account; reports and messages to the moderators are seen only by the moderators.'),
-            lang('We use your e-mail address to sign you in, to answer you and to tell you about replies to the topics you follow. We never sell it or give it to advertisers.'),
+            lang('We use your e-mail address to sign you in, to answer you, to tell you about replies to the topics you follow and, if you ask for it, to send the newsletter. We never sell it or give it to advertisers.'),
             lang('The site uses the cookies it needs to keep you signed in and to remember your choices. You can see and change your account data from My Account, and ask us to delete it through the contact page.'),
         )),
     )),
@@ -3956,6 +4036,18 @@ $pages[] = array_merge($mail_settings, array(
         $mail_para(lang('Someone wrote on a page you follow: a reply under a topic, feedback under a guide, a comment under a blog post or an answer from the moderators in your conversation. Read it below and answer on the page.')),
         $widget('email_comment'),
         $mail_system,
+    )),
+));
+// The newsletter's welcome, sent to a new subscriber.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_newsletter_welcome',
+    'name'  => lang('email-newsletter-welcome'),
+    'title' => lang('Newsletter Welcome E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('Welcome to our newsletter')),
+        $mail_para(lang('Thank you for joining. Once a month we write about the topics that helped the most people, the new guides and what is announced in the community.')),
+        $mail_button(lang('Read the forum'), '{{page:forum}}'),
+        $mail_small(lang('Changed your mind? Every e-mail we send has a link to unsubscribe.')),
     )),
 ));
 // A message under a guide sent to the docs: to its author, to whoever
@@ -5358,6 +5450,21 @@ $widgets['contact_form'] = array(
     )),
 );
 
+// The newsletter's form: the address and the consent.
+$widgets['newsletter_form'] = array(
+    'page'   => 'newsletter',
+    'slug'   => 'form',
+    'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+    'tree'   => $widget_root(array(
+        $heading('h2', lang('Join our newsletter'), 'pf-sec-title mb-3'),
+        $field('pf-newsletter-email', lang('Your e-mail address'), $input('pf-newsletter-email', 'email', 'email', 'email', true, array('contact_field' => 'email_address'))),
+        $agree('pf-newsletter-consent', 'consent', lang('I would like the community\'s newsletter by e-mail. I can unsubscribe at any time.')),
+        $captcha(),
+        $submit(lang('Subscribe')),
+        $loop(array()),
+    )),
+);
+
 // ── The blog ────────────────────────────────────────────────────────────
 
 // The Blog Posts form, on New Blog Post (the moderators' page, so no
@@ -6261,7 +6368,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.4.1',
+    'version'     => '1.5.0',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',
@@ -6279,6 +6386,12 @@ return array(
     'palettes'    => array('pine', 'nordic', 'aurora'),
     'looks'       => array('minimal', 'pill'),
 
+    // The switches of Site Settings › Features the pages work with: the
+    // forms (topics, guides, reports, messages, the newsletter) and the
+    // visitor notifications the newsletter page asks for. Publish switches
+    // on those that are off.
+    'features'    => array('forms', 'site_push'),
+
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
@@ -6294,6 +6407,16 @@ return array(
         'public'       => array('name' => 'public', 'parent' => 'root', 'access' => 'public'),
         'registration' => array('name' => 'registration', 'parent' => 'root', 'access' => 'registration'),
         'private'      => array('name' => 'private', 'parent' => 'root', 'access' => 'private'),
+    ),
+
+    // Made (or found again) when the template is opened: the subscribers of
+    // the newsletter, who leave it by themselves.
+    'contact_groups' => array(
+        'newsletter' => array(
+            'name'         => lang('Community Newsletter'),
+            'description'  => lang('The addresses left on the newsletter form of the community.'),
+            'subscription' => true,
+        ),
     ),
 
     'pages'       => $pages,

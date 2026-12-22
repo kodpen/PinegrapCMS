@@ -305,7 +305,7 @@ function test_site_capability_switches_have_their_block()
 		$tpl = _tpl_threads_tpl($item['template']);
 		$out = pg_site_capability_template($cap, $tpl, true, array('home'));
 		$json = json_encode(array($out['pages'], $out['widgets']));
-		foreach (array('maps' => '"data-pg-map"', 'site_push' => '"data-pg-push"') as $name => $mark) {
+		foreach (array('maps' => '"data-pg-map"', 'site_push' => '"data-pg-push"', 'ads' => '"ad_region"') as $name => $mark) {
 			$wanted = isset($tpl['features']) && in_array($name, $tpl['features'], true) && strpos($json, $mark) !== false;
 			pg_assert_same($wanted, in_array($name, $out['features'], true), "$cap: $name only with its block");
 		}
@@ -321,6 +321,20 @@ function test_site_capability_switches_have_their_block()
 	}
 	$out = pg_site_capability_template('events', $tpl, false);
 	pg_assert_same(array('forms', 'calendars', 'maps'), $out['features'], 'the map with its page, still no notifications');
+
+	// A site that adds only a forum gets neither the notifications of the
+	// template's newsletter page nor an ad zone of its home page; a page of
+	// the capability that places the ad widget brings the ads.
+	$tpl = _tpl_threads_tpl('pinegrap-forum');
+	pg_assert_true(in_array('site_push', $tpl['features'], true), 'the template asks for notifications');
+	$tpl['features'][] = 'ads';
+	$zone = array('config' => array('regionType' => 'ad_region', 'ad_region_name' => 'forum_home'), 'tree' => 'starter', 'slug' => 'ads');
+	$tpl['widgets']['ad_zone'] = array('page' => 'home') + $zone;
+	$out = pg_site_capability_template('forum', $tpl, false, array('home'));
+	pg_assert_same(array('forms'), $out['features'], 'a forum alone switches on its forms only');
+	$tpl['widgets']['ad_zone'] = array('page' => 'forum') + $zone;
+	$out = pg_site_capability_template('forum', $tpl, false, array('home'));
+	pg_assert_same(array('forms', 'ads'), $out['features'], 'the ads with the page that places them');
 }
 
 // The courses capability makes neither the courses' own pages nor their
