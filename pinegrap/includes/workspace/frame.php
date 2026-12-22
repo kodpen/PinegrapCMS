@@ -406,7 +406,10 @@ function ws_mail_menu_pinned($user_id)
 
 /**
  * Whether the E-mails place is in the reader's list: a box writes into a
- * channel, one of its routes' included, that they may read.
+ * channel, one of its routes' included, that they may read, or a channel
+ * they may read holds conversations of a box since removed or moved, which
+ * stay where they are and open nowhere else when the channel is a mailbox's
+ * own room.
  *
  * @param array $viewer
  * @return bool
@@ -417,6 +420,8 @@ function ws_mail_list_visible($viewer)
         return false;
     }
 
+    $asked = array();
+
     foreach ((array) db_items("SELECT id, channel_id, settings FROM ws_mail_boxes ORDER BY id LIMIT 50") as $box) {
         $channel_ids = array((int) $box['channel_id']);
 
@@ -426,10 +431,19 @@ function ws_mail_list_visible($viewer)
 
         foreach (array_unique($channel_ids) as $channel_id) {
             $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+            $asked[$channel_id] = true;
 
             if ($channel && ws_can_read_channel($viewer, $channel)) {
                 return true;
             }
+        }
+    }
+
+    foreach ((array) db_values("SELECT DISTINCT channel_id FROM ws_mail_conversations") as $channel_id) {
+        $channel = (((int) $channel_id > 0) && !isset($asked[(int) $channel_id])) ? ws_channel((int) $channel_id) : null;
+
+        if ($channel && ws_can_read_channel($viewer, $channel)) {
+            return true;
         }
     }
 

@@ -443,3 +443,16 @@ function test_workspace_mail_list_reads_no_row_alone()
 	pg_assert_true(strpos($screen, 'ws_mail_list_hold_channels($viewer);') < strpos($screen, 'ws_mail_list_visible($viewer)'), 'the screen reads its channels before the first question about one');
 	pg_assert_contains("if (!in_array(\$filters['view'], array('blocked', 'drafts'), true)) {\n    \$list = ws_mail_list(", $screen, 'no conversations are read for the views that draw none');
 }
+
+// Removing a mailbox leaves its conversations where they are: the tab stays
+// while one of them can be read, else a room's mail would open nowhere.
+function test_workspace_mail_list_visible_without_a_box()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	$body = substr($source, strpos($source, 'function ws_mail_list_visible('), strpos($source, 'function ws_mail_list_where(') - strpos($source, 'function ws_mail_list_visible('));
+	$boxes = strpos($body, 'FROM ws_mail_boxes');
+	$kept = strpos($body, 'SELECT DISTINCT channel_id FROM ws_mail_conversations');
+
+	pg_assert_true(($boxes !== false) && ($kept !== false) && ($boxes < $kept), 'the boxes first, then the channels that hold conversations');
+	pg_assert_contains('!isset($asked[(int) $channel_id])', $body, 'a channel a box named is not asked again');
+}
