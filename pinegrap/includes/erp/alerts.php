@@ -12,7 +12,8 @@
  *     other products that have dropped to or below their minimum, since the
  *     last notice, from the ERP's scheduled job.
  *   - Quotes about to run out: the open quotes whose date comes within the
- *     days the store chose, from the same job (8.58).
+ *     days the store chose, from the same job (8.58), and those that ran
+ *     out while the job stood still, as ended.
  *   - An order that was due its automatic invoice and did not get one, with
  *     the reason (erp_auto_invoice_for_order()).
  *   - A product sold at a loss on a channel over the last 30 days, once per
@@ -395,20 +396,85 @@ function erp_alert_low_stock_plan()
 }
 
 /**
+ * How many days back the quotes that ran out while the job stood still are
+ * announced: a site switched off for months does not ring about every old
+ * quote.
+ */
+const ERP_ALERT_QUOTE_ENDED_DAYS = 21;
+
+/** What the quote notice carries for its days ahead when its quotes have ended. */
+const ERP_ALERT_QUOTE_ENDED = 'ended';
+
+/**
+ * The last days of quotes no run could announce: those after the day the job
+ * last finished and before today, at most ERP_ALERT_QUOTE_ENDED_DAYS back. A
+ * run on a day looks at the quotes valid until that day, so a job that ran
+ * yesterday or today missed none. Pure but for the site's zone.
+ *
+ * @param int $last_run when the job last finished, 0 for never
+ * @param int $now
+ * @return array [first day, last day], Y-m-d; empty when none was missed
+ */
+function erp_alert_quote_ended_window($last_run, $now)
+{
+    if ((int) $last_run <= 0) {
+        return array();
+    }
+
+    $today = date('Y-m-d', (int) $now);
+    $first = max(
+        date('Y-m-d', strtotime(date('Y-m-d', (int) $last_run) . ' +1 day')),
+        date('Y-m-d', strtotime($today . ' -' . ERP_ALERT_QUOTE_ENDED_DAYS . ' days'))
+    );
+    $last = date('Y-m-d', strtotime($today . ' -1 day'));
+
+    return (strcmp($first, $last) <= 0) ? array($first, $last) : array();
+}
+
+/**
+ * The bell row of the quotes one run announces. title is the number of
+ * quotes, form_id the first of them (named when it is the only one) and
+ * order_total the days the notice looked ahead, or ERP_ALERT_QUOTE_ENDED for
+ * quotes whose last day has passed. Pure.
+ *
+ * @param int[]  $ids
+ * @param string $when
+ * @return array create_notification()'s properties, empty for no quotes
+ */
+function erp_alert_quote_notice(array $ids, $when)
+{
+    if (empty($ids)) {
+        return array();
+    }
+
+    return array(
+        'action' => 'erp_quote_expiry',
+        'type' => 'warning',
+        'title' => (string) count($ids),
+        'form_id' => (int) $ids[0],
+        'order_total' => (string) $when,
+        'user' => 'system',
+    );
+}
+
+/**
  * The open quotes that run out within the days the store chose, today
- * included, in one notice.
+ * included, in one notice; and those that ran out while the job stood still
+ * (erp_alert_quote_ended_window()), in a notice of their own that says so.
  *
  * A quote is announced once (erp_quotes.expiry_notified_at); opening it
  * again, or changing the date of an open one, clears the stamp
  * (includes/erp/quotes.php), so it is announced again when its new date
  * comes near. Run from the ERP's hourly job.
  *
- * @return array ['ran' => bool, 'count' => int, 'notification_id' => int,
+ * @return array ['ran' => bool, 'count' => int (both notices),
+ *               'notification_id' => int (of those about to run out),
+ *               'ended' => int, 'ended_notification_id' => int,
  *               'followups' => int (opened, erp_quote_expiry_followup_on())]
  */
 function erp_alert_quote_expiry()
 {
-    $result = array('ran' => false, 'count' => 0, 'notification_id' => 0, 'followups' => 0);
+    $result = array('ran' => false, 'count' => 0, 'notification_id' => 0, 'ended' => 0, 'ended_notification_id' => 0, 'followups' => 0);
     $settings = erp_alert_settings();
 
     if (!$settings['quote_expiry'] || !function_exists('erp_quotes_ready') || !erp_quotes_ready()
@@ -418,13 +484,52 @@ function erp_alert_quote_expiry()
 
     $result['ran'] = true;
 
+
+    // When the job last finished: its completion marker, as its plain row is
+    // also stamped for a run that did not reach its end. This run writes its
+    // own only once it is over.
+    $runs = pg_cron_last_runs();
+    $ended = erp_alert_quote_ended_window((int) ($runs['erp_stock_alert_job_done'] ?? 0), time());
+
+    // All of them at once: the next run no longer looks back.
+    if (!empty($ended)) {
+        $announced = erp_alert_quote_announce($ended[0], $ended[1], ERP_ALERT_QUOTE_ENDED, 0);
+        $result['ended'] = $announced['count'];
+        $result['ended_notification_id'] = $announced['notification_id'];
+        $result['count'] += $announced['count'];
+        $result['followups'] += $announced['followups'];
+    }
+
     $days = (int) $settings['quote_expiry_days'];
     list($today, $last) = erp_quote_expiry_window(date('Y-m-d'), $days);
 
+    $announced = erp_alert_quote_announce($today, $last, (string) $days, 200);
+    $result['notification_id'] = $announced['notification_id'];
+    $result['count'] += $announced['count'];
+    $result['followups'] += $announced['followups'];
+
+    return $result;
+}
+
+/**
+ * Announce the open quotes valid until a day of a stretch that were not
+ * announced yet: one bell row, the stamp and, when switched on, their
+ * follow-ups.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @param string $when  erp_alert_quote_notice()'s
+ * @param int    $limit The most quotes of one run, 0 for all
+ * @return array ['count' => int, 'notification_id' => int, 'followups' => int]
+ */
+function erp_alert_quote_announce($first, $last, $when, $limit)
+{
+    $result = array('count' => 0, 'notification_id' => 0, 'followups' => 0);
+
     $rows = (array) db_items("SELECT id, full_number, account_id, valid_until, created_by FROM erp_quotes
-        WHERE status = 'open' AND valid_until BETWEEN '" . escape($today) . "' AND '" . escape($last) . "' AND expiry_notified_at = 0
-        ORDER BY valid_until ASC, id ASC
-        LIMIT 200");
+        WHERE status = 'open' AND valid_until BETWEEN '" . escape($first) . "' AND '" . escape($last) . "' AND expiry_notified_at = 0
+        ORDER BY valid_until ASC, id ASC" . (((int) $limit > 0) ? "
+        LIMIT " . (int) $limit : ''));
 
     if (empty($rows)) {
         return $result;
@@ -435,25 +540,44 @@ function erp_alert_quote_expiry()
         $ids[] = (int) $row['id'];
     }
 
-    // title is the number of quotes, form_id the first of them (named when
-    // it is the only one) and order_total the days the notice looked ahead.
     $result['count'] = count($ids);
-    $result['notification_id'] = erp_alert_create(array(
-        'action' => 'erp_quote_expiry',
-        'type' => 'warning',
-        'title' => (string) count($ids),
-        'form_id' => $ids[0],
-        'order_total' => (string) $days,
-        'user' => 'system',
-    ), false);
+    $result['notification_id'] = erp_alert_create(erp_alert_quote_notice($ids, $when), false);
 
     db("UPDATE erp_quotes SET expiry_notified_at = UNIX_TIMESTAMP() WHERE id IN (" . implode(', ', $ids) . ")");
 
     if (erp_quote_expiry_followup_on()) {
-        $result['followups'] = erp_quote_expiry_followups($rows);
+        $result['followups'] = erp_quote_expiry_followups($rows, $when === ERP_ALERT_QUOTE_ENDED);
     }
 
     return $result;
+}
+
+/**
+ * The Workspace follow-up of a quote whose last day passed unannounced: the
+ * one of a quote about to run out (erp_quote_followup_input()), but saying it
+ * has run out and due today, as a task already past its day is reminded of
+ * nothing. Pure.
+ *
+ * @param array  $quote      id, full_number, valid_until, created_by
+ * @param int    $channel_id the customer's channel, 0 for none
+ * @param string $day_time   H:MM, the day's reminder time
+ * @param string $today      Y-m-d
+ * @return array|null null when there is nobody to open it as or no date
+ */
+function erp_alert_quote_ended_followup_input($quote, $channel_id, $day_time, $today)
+{
+    $input = erp_quote_followup_input($quote, $channel_id, $day_time);
+
+    if ($input === null) {
+        return null;
+    }
+
+    $number = trim((string) ($quote['full_number'] ?? ''));
+
+    $input['title'] = lang(array('string' => 'Sales quote {var:1} has run out', 'vars' => array(($number !== '') ? $number : '#' . (int) $quote['id'])));
+    $input['due_date'] = (string) $today;
+
+    return $input;
 }
 
 /**
@@ -466,9 +590,10 @@ function erp_alert_quote_expiry()
  * and the bell row is all that is left.
  *
  * @param array[] $quotes id, full_number, account_id, valid_until, created_by
+ * @param bool    $ended  their last day has passed
  * @return int how many were opened
  */
-function erp_quote_expiry_followups($quotes)
+function erp_quote_expiry_followups($quotes, $ended = false)
 {
     if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('pg_load_user_row')) {
         return 0;
@@ -503,7 +628,9 @@ function erp_quote_expiry_followups($quotes)
             }
         }
 
-        $input = erp_quote_followup_input($quote, $channel_id, WS_TASK_REMIND_DAY_TIME);
+        $input = $ended
+            ? erp_alert_quote_ended_followup_input($quote, $channel_id, WS_TASK_REMIND_DAY_TIME, date('Y-m-d'))
+            : erp_quote_followup_input($quote, $channel_id, WS_TASK_REMIND_DAY_TIME);
 
         if ($input === null) {
             continue;

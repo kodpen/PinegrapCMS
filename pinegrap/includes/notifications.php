@@ -1131,9 +1131,11 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the number of open quotes about to run out, form_id the
 		// first of them (named when it is the only one) and order_total the
-		// days the notice looked ahead (includes/erp/alerts.php).
+		// days the notice looked ahead, or 'ended' for quotes whose last day
+		// had passed when it was written (includes/erp/alerts.php).
 		$count    = (int) $notification['title'];
 		$quote_id = (int) ($notification['form_id'] ?? 0);
+		$ended    = ((string) ($notification['order_total'] ?? '') === 'ended');
 		$days     = (int) ($notification['order_total'] ?? 0);
 		$number   = '';
 
@@ -1141,11 +1143,19 @@ function pg_notification_display($notification, $reader_role = null)
 			$number = (string) db_value("SELECT full_number FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1");
 		}
 
-		$display['title']       = lang('Quotes about to expire');
-		$display['description'] = ($number !== '')
-			? lang(array('string' => 'Quote {var:1} expires within {var:2} days.', 'vars' => array(h($number), $days)))
-			: lang(array('string' => '{var:1} quote(s) expire within {var:2} days.', 'vars' => array($count, $days)));
-		$display['url']         = ($number !== '') ? 'edit_erp_quote.php?id=' . $quote_id : 'erp_quotes.php?state=open';
+		if ($ended) {
+			$display['title']       = lang('Quotes have expired');
+			$display['description'] = ($number !== '')
+				? lang(array('string' => 'Quote {var:1} has expired.', 'vars' => array(h($number))))
+				: lang(array('string' => '{var:1} quote(s) have expired.', 'vars' => array($count)));
+		} else {
+			$display['title']       = lang('Quotes about to expire');
+			$display['description'] = ($number !== '')
+				? lang(array('string' => 'Quote {var:1} expires within {var:2} days.', 'vars' => array(h($number), $days)))
+				: lang(array('string' => '{var:1} quote(s) expire within {var:2} days.', 'vars' => array($count, $days)));
+		}
+
+		$display['url']         = ($number !== '') ? 'edit_erp_quote.php?id=' . $quote_id : 'erp_quotes.php?state=' . ($ended ? 'expired' : 'open');
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
