@@ -22,7 +22,10 @@
  *   PGWsMyTasks.parts.done(task, helpers, onChange, tick)
  *   PGWsMyTasks.parts.menu(node, task, helpers, onChange)
  *   PGWsMyTasks.parts.menuTask(item, blockers) -> what taskMenu() reads
- *   PGWsMyTasks.parts.refocus(container) after rows were drawn again
+ *   PGWsMyTasks.parts.mark(task, helpers, onChange) -> done, or the state of
+ *     a task the reader may not change
+ *   PGWsMyTasks.parts.refocus(container, kind) after rows were drawn again;
+ *     kind 'today' for Today's card, else the rows of taskRows()
  *
  * The server sends each task's group (due_group: overdue, today, week,
  * later, none) worked out on the reader's day (ws_task_due_group(),
@@ -189,6 +192,8 @@
             node.appendChild(h.icon('bi-check-circle', 'ws-mt-done-tick'));
         }
 
+        node.setAttribute('aria-label', h.t('mark_done') + ': ' + task.title);
+
         node.addEventListener('click', function (event) {
             var focused = (document.activeElement === node);
 
@@ -270,15 +275,17 @@
 
     // ── The focus after a Mark done ────────────────────────────────────
 
-    // Which list a row stands in: "With a notification", My Tasks' own, or
-    // the rows of taskRows().
+    // Which list a row stands in: "With a notification", My Tasks' own,
+    // Today's card, or the rows of taskRows().
     function listKind(node) {
-        return node.closest('.ws-mt-noticed') ? 'noticed' : (node.closest('.ws-mt-list') ? 'list' : 'rows');
+        return node.closest('.ws-mt-noticed') ? 'noticed' : (node.closest('.ws-mt-list') ? 'list' : (node.closest('.ws-today-task') ? 'today' : 'rows'));
     }
+
+    var ROWS = '.ws-mt-row, .ws-list-row, .ws-today-task';
 
     // The rows a keyboard reaches: those of an open group.
     function shownRows(box) {
-        return Array.prototype.filter.call(box.querySelectorAll('.ws-mt-row, .ws-list-row'), function (item) {
+        return Array.prototype.filter.call(box.querySelectorAll(ROWS), function (item) {
             var rows = item.closest('.ws-mt-rows');
 
             return !rows || !rows.hidden;
@@ -286,7 +293,7 @@
     }
 
     function rowPlace(node) {
-        var item = node.closest('.ws-mt-row, .ws-list-row');
+        var item = node.closest(ROWS);
         var box = item && (item.closest('.ws-mt-list') || item.parentNode);
 
         return box ? shownRows(box).indexOf(item) : -1;
@@ -313,7 +320,10 @@
         var rows = shownRows(box);
 
         if (rows.length) {
-            rows[Math.min(wanted.at, rows.length - 1)].focus();
+            var next = rows[Math.min(wanted.at, rows.length - 1)];
+
+            // Today's row is no button itself: the one that opens the task is.
+            (next.querySelector('.ws-today-task-open') || next).focus();
         }
     }
 
@@ -794,9 +804,10 @@
             madeBy: madeBy,
             agentChannel: agentChannel,
             done: doneButton,
+            mark: doneMark,
             menu: rowMenu,
             menuTask: menuTask,
-            refocus: function (container) { restoreFocus(container, 'rows'); }
+            refocus: function (container, kind) { restoreFocus(container, kind || 'rows'); }
         }
     };
 })();

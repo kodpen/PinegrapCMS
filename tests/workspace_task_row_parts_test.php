@@ -59,6 +59,7 @@ Node.prototype = {
 	querySelectorAll: function (selector) {
 		return this.children.reduce(function (found, child) { return found.concat(child.has(selector) ? [child] : [], child.querySelectorAll(selector)); }, []);
 	},
+	querySelector: function (selector) { return this.querySelectorAll(selector)[0] || null; },
 	contains: function (other) { while (other && (other !== this)) { other = other.parentNode; } return !!other; },
 	focus: function () { document.activeElement = this; },
 	get textContent() { return this.text + this.children.map(function (child) { return child.textContent; }).join(''); }
@@ -184,6 +185,42 @@ JS
 	pg_assert_same('body', $out['mouse'] ?? null, 'a press that held no focus moves none');
 }
 
+// Today's card: its rows hold the circle beside the button that opens the
+// task, which takes the focus once the card is drawn again.
+function test_workspace_task_row_parts_mark_done_on_today()
+{
+	$out = workspace_task_row_parts_test_node(<<<'JS'
+var card = new Node('div', 'ws-today-rows');
+document.body.appendChild(card);
+function today(ids) {
+	document.activeElement = document.body;
+	card.children = [];
+	ids.forEach(function (id) {
+		var row = new Node('div', 'ws-today-row ws-today-task'), open = new Node('button', 'ws-today-task-open');
+		open.id = 'open ' + id;
+		row.mark = P.mark({ id: id, title: 'T', can_edit: true, open: true }, h, function () { today([2]); });
+		row.appendChild(row.mark);
+		row.appendChild(open);
+		card.appendChild(row);
+	});
+	P.refocus(card, 'today');
+}
+today([1, 2]);
+card.children[0].mark.focus();
+card.children[0].mark.on.click({ stopPropagation: function () {} });
+answers.pop()[0]({}); await settle();
+out = { focus: document.activeElement.id || document.activeElement.tag, still: shape(P.mark({ id: 3, can_edit: false, open: true, status_label: 'To do' }, h, null)) };
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('open 2', $out['focus'] ?? null, 'the next task');
+	pg_assert_same(array('ws-mt-done is-still', 'To do', '', array('bi-circle')), $out['still'] ?? null, 'a task the reader may not change shows its state');
+}
+
 function test_workspace_task_row_parts_menu_and_its_people()
 {
 	$out = workspace_task_row_parts_test_node(<<<'JS'
@@ -229,6 +266,14 @@ function test_workspace_task_row_parts_are_built_nowhere_else()
 	foreach (array('stage', 'notes', 'files') as $part) {
 		pg_assert_contains('PGWsMyTasks.parts.' . $part . '(item, k', $card, 'a Board card places ' . $part);
 	}
+
+	pg_assert_same(1, preg_match('/\n        homeDue: function \(data\) \{\n(.*?)\n        \},\n/s', workspace_task_row_parts_test_source('workspace.js'), $due));
+
+	foreach (array('mark', 'priority') as $part) {
+		pg_assert_contains('parts.' . $part . '(task, helpers', $due[1], 'Today\'s card places ' . $part);
+	}
+
+	pg_assert_same(0, preg_match('/ws_task_status|pg-tone-/', $due[1]), 'and draws none of its own');
 
 	$all = workspace_task_row_parts_test_source('workspace.js') . workspace_task_row_parts_test_source('workspace_my_tasks.js') . workspace_task_row_parts_test_source('workspace_board_channel.js');
 

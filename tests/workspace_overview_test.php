@@ -148,7 +148,7 @@ function test_workspace_overview_cards_act_from_the_page()
 	$calendar = workspace_overview_test_method('homeCalendar');
 	$waiting = workspace_overview_test_method('homeWaiting');
 
-	pg_assert_contains("api('ws_task_status', { task_id: task.id, status: 'done' })", $due, 'a task is ticked off from the overview');
+	pg_assert_contains('parts.mark(task, helpers, function () { self.showHome(false); })', $due, 'a task is ticked off from the overview');
 	pg_assert_contains("taskDrawer.open(task.id", $due, 'the rest of the row opens it');
 	pg_assert_contains('/^https?:/i.test(item.meeting_url)', $calendar, 'a meeting link is followed only when it is a web address');
 	pg_assert_contains("call.rel = 'noopener noreferrer';", $calendar);

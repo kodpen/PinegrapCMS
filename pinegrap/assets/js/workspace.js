@@ -15320,6 +15320,8 @@
             grid.appendChild(self.homeAbout(data));
             page.appendChild(grid);
             body.appendChild(page);
+            // After a Mark done from the keyboard, the next task has the focus.
+            window.PGWsMyTasks.parts.refocus(page, 'today');
         },
 
         // The latest decisions, unfiltered, as the dashboard's Activity line:
@@ -15558,8 +15560,8 @@
         },
 
         // The person's tasks due today or before, the earliest first; with
-        // none, the ones coming up. Each is ticked off from here, as in the
-        // task lists, or opened. Under them how many are open, overdue and
+        // none, the ones coming up. Each is ticked off from here, with the
+        // task lists' own Mark done and priority (PGWsMyTasks.parts), or opened. Under them how many are open, overdue and
         // pressing, as the dashboard's chips; the pressing one links to the
         // pressing list (?urgent=1).
         homeDue: function (data) {
@@ -15567,6 +15569,8 @@
             var card = todayCard('due', t('home_due'), 'bi-check2-square', 'S', 'team', CFG.urls.tasks, t('my_tasks'));
             var list = (data.due && data.due.length) ? data.due : data.tasks;
             var rows = el('div', 'ws-today-rows');
+            var parts = window.PGWsMyTasks.parts;
+            var helpers = rowHelpers();
 
             card.node.classList.add('ws-today-due');
             self.homeCount(card, data.tasks_due || 0);
@@ -15580,31 +15584,10 @@
             }
 
             list.forEach(function (task) {
-                var hot = (task.priority === 'urgent' || task.priority === 'high');
-                var row = el('div', 'ws-today-row ws-today-task' + (hot ? ' ws-today-task-' + task.priority : ''));
-                var done = el('input', 'check ws-today-done');
+                var row = el('div', 'ws-today-row ws-today-task');
+                var priority = parts.priority(task, helpers);
 
-                done.type = 'checkbox';
-                done.title = t('mark_done');
-                done.setAttribute('aria-label', t('mark_done') + ': ' + task.title);
-                done.addEventListener('change', function () {
-                    if (!done.checked) {
-                        return;
-                    }
-
-                    done.disabled = true;
-                    row.classList.add('ws-today-task-done');
-                    api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
-                        toast(t('task_saved'), 'success');
-                        self.showHome(false);
-                    }).catch(function (error) {
-                        done.checked = false;
-                        done.disabled = false;
-                        row.classList.remove('ws-today-task-done');
-                        fail(error);
-                    });
-                });
-                row.appendChild(done);
+                row.appendChild(parts.mark(task, helpers, function () { self.showHome(false); }));
 
                 var open = button('ws-today-task-open');
                 var text = el('span', 'ws-today-row-text');
@@ -15613,8 +15596,9 @@
                 var head = el('span', 'ws-today-task-head');
                 head.appendChild(el('span', 'ws-today-row-title', task.title));
 
-                if (hot) {
-                    head.appendChild(el('span', 'pg-pill ws-priority ' + (task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber'), (BOOT.priorities || {})[task.priority] || task.priority));
+                if (priority) {
+                    priority.classList.add('ws-priority');
+                    head.appendChild(priority);
                 }
 
                 text.appendChild(head);
@@ -30313,7 +30297,8 @@
         // the same rows as a list (My Tasks has rows of its own). filters:
         // status (open, closed, all), and from the board's toolbar q, priority, person, mine,
         // figure (one of the board's figures: its tasks, open or closed),
-        // onChange (a task changed: the view is drawn again).
+        // onChange (a task changed: the view is drawn again), onClear (the
+        // list is narrowed: takes the filters off, offered when none is left).
         taskListInto: function (body, filters) {
             var self = this;
             var list = el('div', 'ws-task-grid');
@@ -30353,7 +30338,12 @@
             function draw(data, pressed) {
                 var older = tasks.length - pressed;
 
-                taskRows(list, tasks, redraw);
+                if (!tasks.length && filters.onClear) {
+                    clear(list);
+                    list.appendChild(barEmptyFound(t('tasks_found_none'), filters.onClear));
+                } else {
+                    taskRows(list, tasks, redraw);
+                }
 
                 if (foot) {
                     foot.remove();

@@ -58,7 +58,7 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 define('STAGES', $argv[2] === '1');
 $GLOBALS['asked'] = 0;
 
-function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function lang($text) { return is_array($text) ? ($text['string'] ?? 'en') : $text; }
 function pg_short_time_text($timestamp) { return date('H:i', (int) $timestamp); }
 function e($text) { return str_replace("'", "''", (string) $text); }
 
@@ -147,6 +147,8 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/list_period.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
