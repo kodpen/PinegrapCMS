@@ -1659,6 +1659,8 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     $destination = rtrim($destination, '/\\') . '/';
     $staging_parent = rtrim(isset($options['staging']) ? (string) $options['staging'] : PG_FUNCTIONS_DIR . '/data/temp', '/\\');
 
+    pg_extract_archive_sweep($staging_parent, $destination, array_keys($entries));
+
     if (!is_dir($staging_parent)) {
         @mkdir($staging_parent, 0755, true);
     }
@@ -1900,6 +1902,35 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     }
 
     return array('ok' => true, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'copied' => $failure['copied'], 'unchanged' => $failure['unchanged'], 'files' => $written);
+}
+
+/**
+ * Removes what a killed update or rollback left: its working folder in the
+ * staging parent, which holds the whole unpacked package, and the new files
+ * still waiting next to their targets. A folder younger than
+ * PG_UPDATE_REPLACING_MAX may belong to a run going on and stays.
+ *
+ * @param string $staging_parent no trailing slash
+ * @param string $destination    ends with a slash
+ * @param array  $entries        the package's entry names
+ * @return void
+ */
+function pg_extract_archive_sweep($staging_parent, $destination, array $entries)
+{
+    foreach ((array) @scandir($staging_parent) as $name) {
+        $path = $staging_parent . '/' . $name;
+
+        if (preg_match('/^(update_stage_[0-9a-f]{12}|rollback_\d{14}_[0-9a-f]{8})$/', (string) $name)
+            && is_dir($path) && !is_link($path) && ((int) @filemtime($path) < time() - PG_UPDATE_REPLACING_MAX)) {
+            pg_backup_delete_tree($path);
+        }
+    }
+
+    foreach ($entries as $entry) {
+        if (is_file($destination . $entry . PG_UPDATE_BESIDE_SUFFIX)) {
+            @unlink($destination . $entry . PG_UPDATE_BESIDE_SUFFIX);
+        }
+    }
 }
 
 /**

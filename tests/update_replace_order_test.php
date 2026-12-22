@@ -263,6 +263,44 @@ function test_update_write_order_version_list_last()
 	), pg_update_write_order($changed, true));
 }
 
+// What a killed run left behind goes at the start of the next one: its
+// unpacked package, a rollback's folder and the new files still waiting next
+// to their targets. A folder young enough to be another run's stays.
+function test_extract_archive_removes_what_a_killed_run_left()
+{
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage/update_stage_0123456789ab/pinegrap', 0755, true);
+	mkdir($base . '/stage/update_stage_ba9876543210', 0755, true);
+	mkdir($base . '/stage/rollback_20260101000000_01234567', 0755, true);
+	mkdir($base . '/stage/update_stage_notours', 0755, true);
+	file_put_contents($base . '/stage/update_stage_0123456789ab/pinegrap/a.php', 'left');
+	file_put_contents($base . '/root/pinegrap/same.php', 'same');
+	file_put_contents($base . '/root/pinegrap/same.php.pg-new', 'left');
+
+	foreach (array('update_stage_0123456789ab', 'rollback_20260101000000_01234567', 'update_stage_notours') as $name) {
+		touch($base . '/stage/' . $name, time() - PG_UPDATE_REPLACING_MAX - 60);
+	}
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/same.php', 'same');
+	$zip->close();
+
+	clearstatcache();
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same(array('update_stage_ba9876543210', 'update_stage_notours'), array_values(array_diff(scandir($base . '/stage'), array('.', '..'))));
+	pg_assert_same(array('same.php'), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))));
+
+	pg_test_replace_cleanup($base);
+}
+
 // Too little free disk refuses before anything is written.
 function test_extract_archive_refuses_without_disk_space()
 {
