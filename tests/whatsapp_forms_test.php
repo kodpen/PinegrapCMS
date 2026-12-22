@@ -101,6 +101,28 @@ function test_whatsapp_forms_decide()
 	pg_assert_false(pg_whatsapp_form_settings_decide($post, $decision['row'], $offered, $fields)['changed']);
 }
 
+function test_whatsapp_forms_redraw_choice()
+{
+	$offered = whatsapp_forms_test_offered();
+	$stored = array('on' => false, 'phone_field' => 13, 'template' => 'form_thanks|tr', 'vars' => array('body:1' => 'field:11'));
+	pg_assert_same($stored, pg_whatsapp_form_redraw_choice($stored, array(), $offered), 'no refused save: the stored choice');
+	pg_assert_same($stored, pg_whatsapp_form_redraw_choice($stored, array('type' => 'custom form'), $offered), 'a refused save that did not draw the section');
+
+	$posted = array(
+		'wa_form_card' => '1',
+		'wa_form_on' => '1',
+		'wa_form_phone_field' => '',
+		'wa_form_template' => 'form_thanks|tr',
+		pg_whatsapp_choice_var_name('wa_form', 'form_thanks|tr', 1) => 'reference_code',
+	);
+	pg_assert_same(array('on' => true, 'phone_field' => 0, 'template' => 'form_thanks|tr', 'vars' => array('body:2' => 'reference_code')), pg_whatsapp_form_redraw_choice($stored, $posted, $offered), 'switched on without a number field: drawn as typed');
+
+	unset($posted['wa_form_on']);
+	pg_assert_false(pg_whatsapp_form_redraw_choice(array('on' => true) + $stored, $posted, $offered)['on'], 'switched off: an unticked switch is not posted');
+
+	pg_assert_same(array('body:1' => 'field:11'), pg_whatsapp_form_redraw_choice($stored, $posted, array())['vars'], 'a template no longer approved keeps its values');
+}
+
 function test_whatsapp_forms_values()
 {
 	pg_assert_same(array('field:11' => 'Ann', 'field:15' => 'red, blue'), pg_whatsapp_form_values(array(
@@ -128,7 +150,7 @@ function test_whatsapp_forms_wiring()
 	pg_assert_contains("if (empty(\$mail['fee_owed'])) {\n        pg_whatsapp_form_message(\$page_id, \$form_id);", $mails, 'held while a fee is owed');
 
 	$page_form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
-	pg_assert_contains('pg_whatsapp_form_section_html($page_id)', $page_form);
+	pg_assert_contains('pg_whatsapp_form_section_html($page_id, $posted)', $page_form, 'a refused save draws the choice as typed');
 	pg_assert_contains('pg_whatsapp_form_save($page_id, $_POST, USER_ID);', $page_form);
 
 	pg_assert_contains('pg_whatsapp_form_errors($_POST[\'type\'], (int) $_POST[\'id\'], $_POST)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php'));

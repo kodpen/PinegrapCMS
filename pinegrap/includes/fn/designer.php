@@ -9173,9 +9173,76 @@ function pg_design_template_suggestions_unknown($tpl)
     return $bad;
 }
 
-// A page name nobody uses yet: the template's own, else with -2, -3 … A
+/**
+ * A page name as a template's page gets it: plain letters, a space as a
+ * dash ("menü" is "menu", "bilans de santé" is "bilans-de-sante"), so its
+ * address reads the same when it is copied. A name in plain letters already
+ * stays as it is, and the slashes of a name in parts are kept. '' for a name
+ * with no letter the Latin alphabet has. Pure.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function pg_design_template_plain_name($name)
+{
+    $name = is_scalar($name) ? trim((string)$name) : '';
+    if (preg_match('~^[A-Za-z0-9._\-\[\]/]*$~', $name)) return $name;
+    $parts = array();
+    foreach (explode('/', $name) as $part) {
+        $part = pg_ascii_file_name(preg_replace('/\s+/', '-', trim($part)));
+        if ($part !== '') $parts[] = $part;
+    }
+    return implode('/', $parts);
+}
+
+/**
+ * The name a template's page asks for: its `name` in plain letters, else
+ * its key. Opening the template, Publish onto a site that has pages and the
+ * widget gallery all read it here. Pure.
+ *
+ * @param array $page an entry of the template's `pages`
+ * @return string
+ */
+function pg_design_template_page_name($page)
+{
+    foreach (array('name', 'key') as $field) {
+        $name = isset($page[$field]) ? pg_design_template_plain_name($page[$field]) : '';
+        if ($name !== '') return $name;
+    }
+    return 'page';
+}
+
+/**
+ * The names a template's pages open with, key => name, in the pages' order:
+ * the one each asks for (pg_design_template_page_name()), numbered when the
+ * site or an earlier page of the template has it. $keep: the names as they
+ * are written, for a design carried from another site, whose pages keep
+ * their addresses. Pure when $is_free is.
+ *
+ * @param array         $pages   the template's pages
+ * @param bool          $keep
+ * @param callable|null $is_free function (string $name): bool, whether the
+ *                               site has no use of the name; null asks it
+ * @return array
+ */
+function pg_design_template_open_names($pages, $keep = false, $is_free = null)
+{
+    $taken = array();
+    $names = array();
+    foreach ($pages as $p) {
+        $key  = (string)$p['key'];
+        $base = $keep ? (isset($p['name']) ? $p['name'] : $key) : pg_design_template_page_name($p);
+        $name = _pg_tpl_unique_page_name($base, $taken, $is_free);
+        $taken[mb_strtolower($name, 'UTF-8')] = true;
+        $names[$key] = $name;
+    }
+    return $names;
+}
+
+// A page name nobody uses yet: the one given, else with -2, -3 … A
 // bracketed suffix (get_unique_name()) would be part of the address.
-function _pg_tpl_unique_page_name($base, $taken)
+// $is_free: whether the site has no use of a name; null asks the site.
+function _pg_tpl_unique_page_name($base, $taken, $is_free = null)
 {
     $base = trim((string)$base);
     if ($base === '') $base = 'page';
@@ -9183,7 +9250,7 @@ function _pg_tpl_unique_page_name($base, $taken)
         $name = ($n === 1) ? $base : $base . '-' . $n;
         $lower = mb_strtolower($name, 'UTF-8');
         if (isset($taken[$lower])) continue;
-        if (!check_name_availability(array('name' => $name))) continue;
+        if (!($is_free ? call_user_func($is_free, $name) : check_name_availability(array('name' => $name)))) continue;
         return $name;
     }
     return $base . '-' . time();
@@ -10278,12 +10345,16 @@ function _pg_tpl_widget_row($origin, $name, $tree, $cfg, $user_id, &$used = null
  * page keyed 'home', else the first - and is set only while the site has no
  * home page outside the recycle bin; a site that has one keeps it.
  *
+ * $keep_names: the pages keep the names the template writes
+ * (pg_design_template_open_names()).
+ *
  * Returns array('ok' => true, ...payload) or array('ok' => false, 'error' => text).
  */
-function pg_design_template_prepare($template_id, $user)
+function pg_design_template_prepare($template_id, $user, $keep_names = false)
 {
     $tpl = pg_design_template($template_id);
     if (!$tpl) return array('ok' => false, 'error' => lang('The template could not be found.'));
+    if ($keep_names) $tpl['keep_page_names'] = true;
     return pg_design_template_prepare_from(pg_design_template_opened($tpl, $user), $user);
 }
 
@@ -10317,14 +10388,7 @@ function pg_design_template_prepare_from($tpl, $user)
 
     // Page names, then the addresses the links use and the keys the tabs
     // open under.
-    $taken = array();
-    $names = array();
-    foreach ($tpl_pages as $p) {
-        $key  = (string)$p['key'];
-        $name = _pg_tpl_unique_page_name(isset($p['name']) ? $p['name'] : $key, $taken);
-        $taken[mb_strtolower($name, 'UTF-8')] = true;
-        $names[$key] = $name;
-    }
+    $names = pg_design_template_open_names($tpl_pages, !empty($tpl['keep_page_names']));
     $site_name = (defined('ORGANIZATION_NAME') && trim((string)ORGANIZATION_NAME) !== '') ? (string)ORGANIZATION_NAME : lang('My Site');
     $tab_prefix = 'tpl' . substr(md5(uniqid('', true)), 0, 6) . '_';
     // The template's folders, then its own product groups and products (a
@@ -10859,6 +10923,8 @@ function _pg_tpl_clean_starter($tree, $prefix)
  *                    else its first page - the site's home page
  *   look      string the design's look (pg_design_looks()); left out: none
  *   palette   string its colour palette (pg_design_palettes()); left out: none
+ *   keep_names bool  the pages keep the names the template writes, accented
+ *                    letters included (a design carried from another site)
  *   seo       bool   score the pages now, as the editor's save does (default).
  *                    Scoring renders each page, the cart widget included,
  *                    which opens an order for whoever is asking; a caller
@@ -10887,7 +10953,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         }
     }
 
-    $tp = pg_design_template_prepare($template_id, $user);
+    $tp = pg_design_template_prepare($template_id, $user, !empty($opts['keep_names']));
     if (empty($tp['ok'])) {
         return array('ok' => false, 'error' => isset($tp['error']) ? $tp['error'] : lang('An error occurred'));
     }

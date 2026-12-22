@@ -3744,9 +3744,7 @@ function submit_order($type) {
         unset($_SESSION['ecommerce']['order_id']);
         $liveform->remove_form($type_value);
 
-        $next_page_url = URL_SCHEME . HOSTNAME . PATH . get_page_name($next_page_id);
-        $next_page_url .= (strpos($next_page_url, '?') === false ? '?' : '&') . 'order_id=' . $completed_order_id;
-        header('Location: ' . $next_page_url);
+        header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $completed_order_id));
         exit();
     }
 
@@ -5075,11 +5073,7 @@ function submit_order($type) {
     // remove liveform because software does not need it anymore
     $liveform->remove_form($type_value);
 
-    // send user to next page (with ?order_id=N for the order_view widget)
-    $next_page_url = URL_SCHEME . HOSTNAME . PATH . get_page_name($next_page_id);
-    if ($completed_order_id > 0) {
-        $next_page_url .= (strpos($next_page_url, '?') === false ? '?' : '&')
-                       . 'order_id=' . $completed_order_id;
-    }
-    header('Location: ' . $next_page_url);
+    // send user to next page (with ?order_id=N for the order_view widget), or
+    // to the site's receipt page when that page is gone
+    header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $completed_order_id));
 }

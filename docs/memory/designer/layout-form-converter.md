@@ -13,7 +13,8 @@ module: layout_convert
 | Piece | Becomes |
 |---|---|
 | `$messages`, `$system`, `$attributes`, `<form>` tags | nothing: the widget draws the form and injects Messages |
-| `$field['N']['label']` / `['information']` | the row's text, as markup (translatable like any text) |
+| `h($field['N']['label'])`, or raw in an older layout | the row's label, always as text ([[layout-field-labels-escaped]]) |
+| `$field['N']['information']` | the row's text, as markup (translatable like any text) |
 | `h($submit_button_label)` | `opts.submit_label`, else `lang('Submit')` |
 | `if ($captcha_question)` block | the palette CAPTCHA element (`_bindings.section = captcha`) inside the block's single wrappers |
 | `if ($office_use_only)` | kept; the rows' `office_use_only` goes to `_cf`, the renderer hides them |
@@ -36,4 +37,4 @@ module: layout_convert
 - [[layout-form-converter-editor]].
 
 ## Tests?
-- `tests/layout_form_convert_test.php`: the starter support form (1023), choice fieldsets, select/date/missing rows added, the insert point and signature, generated part and unknown PHP, all 11 starter custom form layouts with no PHP left.
+- `tests/layout_form_convert_test.php`: the starter support form (1023), choice fieldsets, select/date/missing rows added, the insert point and signature, generated part and unknown PHP, all 11 starter form layouts with no PHP left.

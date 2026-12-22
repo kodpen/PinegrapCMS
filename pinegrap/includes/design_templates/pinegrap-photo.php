@@ -228,9 +228,15 @@ $photo_css = implode("\n", array(
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
 ));
 
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
     'features'    => array('forms', 'commerce', 'maps'),
@@ -239,8 +245,8 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Portrait session'), 'minutes' => 60, 'price' => 12000),
-            array('name' => lang('Family session'), 'minutes' => 90, 'price' => 18000),
+            array('name' => lang('Portrait session'), 'minutes' => 60, 'price' => $booking_price($package_prices['portrait'])),
+            array('name' => lang('Family session'), 'minutes' => 90, 'price' => $booking_price($package_prices['family'])),
         ),
         'staff'    => array('hours' => array(
             2 => array(array('10:00', '19:00')),

@@ -1094,7 +1094,9 @@ var PgDesignerPublish = (function () {
     }
 
     // The save in flight: the Publish button turns into a progress label,
-    // the rows and the other actions wait.
+    // the rows and the other actions wait. The Publish button only looks and
+    // reads as off (a second press is turned down by `saving`): `disabled`
+    // would take the keyboard focus from it.
     function busy(on) {
         var root = el();
         if (!root) return;
@@ -1114,9 +1116,12 @@ var PgDesignerPublish = (function () {
                 delete go._sdpLabel;
             }
             go.setAttribute('aria-busy', on ? 'true' : 'false');
+            go.classList.toggle('disabled', on);
+            if (on) go.setAttribute('aria-disabled', 'true');
+            else go.removeAttribute('aria-disabled');
         }
         root.querySelectorAll('[data-sdp-act], [data-sdp-more] > button, [data-sdp-list] input').forEach(function (n) {
-            if (on) n.disabled = true;
+            if (on && n !== go) n.disabled = true;
         });
         if (!on) {
             root.querySelectorAll('[data-sdp-act], [data-sdp-more] > button, [data-sdp-list] input').forEach(function (n) { n.disabled = false; });

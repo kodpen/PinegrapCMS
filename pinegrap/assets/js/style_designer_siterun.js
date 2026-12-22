@@ -412,15 +412,20 @@ StyleDesigner.definePart('siterun', function (K) {
 
     // The photos found (one list a spot, {id, url, alt}) in the spots'
     // pictures, a band with fewer photos than pictures taking them in turn;
-    // every mark taken away. The ids used and how many bands kept their
-    // samples, one that asked for none included.
+    // every mark taken away. The ids used, how many bands that asked kept
+    // their samples (`missed`) and how many past the first PHOTO_BANDS,
+    // which are not searched for, did (`past`).
     function photoFill(spots, photos) {
         var used = [];
         var missed = 0;
+        var past = 0;
         spots.forEach(function (s, i) {
             delete s.root.props._sketchPhoto;
             var list = (Array.isArray(photos) && Array.isArray(photos[i]) ? photos[i] : []).filter(function (ph) { return ph && typeof ph.url === 'string' && ph.url; });
-            if (!list.length) { if (s.slots.length) missed++; return; }
+            if (!list.length) {
+                if (s.slots.length) { if (i < PHOTO_BANDS) missed++; else past++; }
+                return;
+            }
             s.slots.forEach(function (slot, j) {
                 var ph = list[j % list.length];
                 if (ph.id && used.indexOf(String(ph.id)) === -1) used.push(String(ph.id));
@@ -443,7 +448,38 @@ StyleDesigner.definePart('siterun', function (K) {
                 }
             });
         });
-        return { used: used, missed: missed };
+        return { used: used, missed: missed, past: past };
+    }
+
+    // Whether the answer says that searching stopped before its end
+    // (`stopped`: 'busy', 'down' or another reason, '' for none;
+    // pg_site_photos_request()).
+    function photoStopped(res) {
+        return !!(res && res.status === 'success' && res.stopped);
+    }
+
+    // Why a filled page still has sample pictures (photoFill()'s counts),
+    // [] when it has none: 'stopped' when photos could not be searched,
+    // now or earlier in the run (`stopped`), or the request failed; 'none'
+    // found; 'past' the bands a page may ask for, left unsaid beside the
+    // first.
+    function photoWhy(got, res, stopped) {
+        if (got.missed && (stopped || !(res && res.status === 'success'))) return ['stopped'];
+        return (got.missed ? ['none'] : []).concat(got.past ? ['past'] : []);
+    }
+
+    // The last line's words on the pages that keep sample pictures: `rows`
+    // is [{name, why}] in the run's order, one sentence a reason.
+    function samplesLine(rows) {
+        var of = function (why) { return loose((rows || []).filter(function (r) { return r.why === why; }).map(function (r) { return r.name; })); };
+        var none = of('none');
+        var past = of('past');
+        var stopped = of('stopped');
+        return [
+            none ? _sdT('{var:1} keeps sample pictures: no free photo was found for them.', none) : '',
+            past ? _sdT('Some sample pictures stay on {var:1}: free photos are searched for the first {var:2} picture sections of a page.', [past, PHOTO_BANDS]) : '',
+            stopped ? _sdT('Sample pictures stay on {var:1}: free photos cannot be searched right now. Try again later.', stopped) : ''
+        ].filter(Boolean).join(' ');
     }
 
     // The built fingerprint of each band the photos changed, taken again
@@ -667,7 +703,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var more = capsMenu(plan).concat((plan.there || []).filter(function (t) { return t.index < 0; }).map(function (t) { return { name: t.name, address: t.address }; }));
         m.header = m.header.concat(more);
         m.footer = m.footer.concat(more);
-        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, asked: {}, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, unchecked: false, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, tabs: tabs, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], noPhotos: false, banner: null, step: '', tok: 0, end: null, building: null, asked: {}, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], caps: null, later: [], left: null, unchecked: false, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -780,16 +816,20 @@ StyleDesigner.definePart('siterun', function (K) {
             var done = function (res) {
                 if (!mine()) return;
                 answered('photos');
+                // The next pages' searches would stop too: the run asks for
+                // no more photos.
+                if (photoStopped(res)) run.noPhotos = true;
                 var found = res && res.status === 'success' ? res.photos : null;
                 var got = photoFill(spots, drawn ? bannerMerge(found, drawn, spots.length) : found);
                 photoFp(tree, spots, ai.fp);
                 run.photoIds = run.photoIds.concat(got.used);
-                if (got.missed) run.samples.push(host.name(c.page));
+                photoWhy(got, res, run.noPhotos).forEach(function (why) { run.samples.push({ name: host.name(c.page), why: why }); });
                 if (ai.drawPage) ai.drawPage(p);
                 write();
             };
             var find = function () {
                 if (!mine()) return;
+                if (run.noPhotos) { done({ status: 'success', photos: [] }); return; }
                 run.step = 'photos';
                 draw();
                 var ask = photoAsk(spots, run.photoIds);
@@ -1068,9 +1108,9 @@ StyleDesigner.definePart('siterun', function (K) {
         // form is drawn but saves and sends nothing.
         var pages = loose(run.loose);
         var forms = pages ? ' ' + _sdT('The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.', pages) : '';
-        // A page whose picture bands found no free photo keeps the samples.
-        var samples = loose(run.samples);
-        if (samples) forms += ' ' + _sdT('{var:1} keeps sample pictures: no free photo was found for them.', samples);
+        // A page whose picture bands got no free photo keeps the samples.
+        var samples = samplesLine(run.samples);
+        if (samples) forms += ' ' + samples;
         // What became of the home page's banner, once it was asked for.
         if (run.banner) forms += ' ' + bannerLine(run.banner);
         if (run.end.tone === 'teal') {
@@ -1146,6 +1186,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, tabRows: tabRows, beside: beside, apart: apart, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, tabRows: tabRows, beside: beside, apart: apart, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoStopped: photoStopped, photoWhy: photoWhy, samplesLine: samplesLine, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
     };
 });

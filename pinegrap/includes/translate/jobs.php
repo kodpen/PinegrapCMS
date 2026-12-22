@@ -32,8 +32,9 @@ define('PG_TR_JOB_STALE', 86400);
  * SEO fields and what it references; 'records:14' the records of one custom
  * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
- * 'product_group:3', 'offer:2' and 'form:14' one item of the catalog or one
- * form, opened by its save (pg_tr_owner_auto_saved()).
+ * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
+ * 'shipping_method:6' and 'contact_group:8' one item, opened by its save
+ * (pg_tr_owner_auto_saved()).
  *
  * @return array of array(owner_type, owner_id); empty for all
  */
@@ -51,9 +52,8 @@ function pg_tr_scope_owners($scope)
         return array(array('file', (int) $m[1]));
     }
 
-    // One product, product group, offer or form, opened by its save
-    // (pg_tr_owner_auto_saved()).
-    if (preg_match('/^(product|product_group|offer|form):(\d+)$/', (string) $scope, $m)) {
+    // One item, opened by its save (pg_tr_owner_auto_saved()).
+    if (preg_match('/^(' . implode('|', pg_tr_saved_owner_types()) . '):(\d+)$/', (string) $scope, $m)) {
         return array(array($m[1], (int) $m[2]));
     }
 
@@ -103,8 +103,8 @@ function pg_tr_scope_extract($scope, $deadline = 0, $from = 0)
         return array('pages' => 0, 'segments' => $segments);
     }
 
-    // One catalog item or form, read again on its own.
-    if (preg_match('/^(product|product_group|offer|form):(\d+)$/', (string) $scope, $m)) {
+    // One item of a group, read again on its own.
+    if (preg_match('/^(' . implode('|', pg_tr_saved_owner_types()) . '):(\d+)$/', (string) $scope, $m)) {
         return array('pages' => 0, 'segments' => pg_tr_extract_owner($m[1], (int) $m[2]));
     }
 

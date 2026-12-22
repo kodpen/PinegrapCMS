@@ -228,6 +228,10 @@ function pg_problem_report_state_path()
  *             apart from the report's own
  * feedback_id Send feedback's own installation id, 32 hex, '' until the
  *             first feedback; never the report's install_id
+ * photos_id   the free photo search's own installation id (photo_route.php),
+ *             32 hex, '' until the first search; never one of the two above
+ * photos_busy_until, photos_away_until  until when a photo search asks
+ *             nothing (busy) or asks the photo source itself (away)
  *
  * @param mixed $state
  * @return array
@@ -235,16 +239,20 @@ function pg_problem_report_state_path()
 function pg_problem_report_state_normalize($state)
 {
     $state = is_array($state) ? $state : array();
-    $id = (isset($state['install_id']) && is_string($state['install_id']) && (preg_match('/\A[0-9a-f]{32}\z/', $state['install_id']) === 1)) ? $state['install_id'] : '';
+    $hex = function ($key) use ($state) {
+        return (isset($state[$key]) && is_string($state[$key]) && (preg_match('/\A[0-9a-f]{32}\z/', $state[$key]) === 1)) ? $state[$key] : '';
+    };
+    $id = $hex('install_id');
     $result = (isset($state['last_result']) && in_array($state['last_result'], array('sent', 'refused', 'waiting', 'failed'), true)) ? $state['last_result'] : '';
     $out = array(
         'install_id'  => $id,
         'id_mode'     => ($id === '') ? 0 : pg_problem_report_mode_value(isset($state['id_mode']) ? $state['id_mode'] : 0),
         'last_result' => $result,
-        'feedback_id' => (isset($state['feedback_id']) && is_string($state['feedback_id']) && (preg_match('/\A[0-9a-f]{32}\z/', $state['feedback_id']) === 1)) ? $state['feedback_id'] : '',
+        'feedback_id' => $hex('feedback_id'),
+        'photos_id'   => $hex('photos_id'),
     );
 
-    foreach (array('last_sent', 'last_try', 'last_status', 'next_try', 'hold_until', 'feedback_hold_until') as $key) {
+    foreach (array('last_sent', 'last_try', 'last_status', 'next_try', 'hold_until', 'feedback_hold_until', 'photos_busy_until', 'photos_away_until') as $key) {
         $out[$key] = (isset($state[$key]) && is_numeric($state[$key])) ? max(0, (int) $state[$key]) : 0;
     }
 

@@ -99,9 +99,15 @@ $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs
   .pbs-ride { transition: none; }
 }';
 
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Bike Shop'),
-    'version'     => '1.0.1',
+    'version'     => '1.0.2',
     'framework'   => 'bootstrap5',
     'order'       => 147,
     'icon'        => 'bi-bicycle',
@@ -123,9 +129,9 @@ return array(
     // the fitting studio's hours (parts.php's $opening_hours).
     'booking'     => array(
         'services' => array(
-            array('name' => $fit_kinds['basic']['title'], 'minutes' => 60, 'price' => (int)round($fit_prices['basic']['USD'] * 100)),
-            array('name' => $fit_kinds['full']['title'], 'minutes' => 150, 'price' => (int)round($fit_prices['full']['USD'] * 100)),
-            array('name' => $fit_kinds['cleat']['title'], 'minutes' => 30, 'price' => (int)round($fit_prices['cleat']['USD'] * 100)),
+            array('name' => $fit_kinds['basic']['title'], 'minutes' => 60, 'price' => $booking_price($fit_prices['basic'])),
+            array('name' => $fit_kinds['full']['title'], 'minutes' => 150, 'price' => $booking_price($fit_prices['full'])),
+            array('name' => $fit_kinds['cleat']['title'], 'minutes' => 30, 'price' => $booking_price($fit_prices['cleat'])),
         ),
         'staff' => array('hours' => array(
             2 => array(array('10:00', '17:00')),

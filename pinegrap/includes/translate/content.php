@@ -4,6 +4,7 @@
  *
  * Front-end translation - the texts that do not live in a page's tree: the
  * catalog (products, product groups, attributes and their options), the
+ * bookable services, the shipping methods and the mailing lists, the
  * custom forms (title, confirmation message, field labels and options) and
  * the records of those a list or detail widget includes in the translation,
  * the texts a system widget's settings hold and the custom HTML blocks of the
@@ -43,6 +44,24 @@ function pg_tr_owner_groups()
             'label' => lang('Products, product groups and offers'),
             'icon'  => 'bi-bag',
             'types' => array('product', 'product_group', 'attribute', 'offer'),
+        ),
+        // The rows a visitor reads by name and description
+        // (pg_tr_named_row_specs()): the services of the booking widget, the
+        // checkout's shipping methods, the lists of E-mail Preferences.
+        'services' => array(
+            'label' => lang('Bookable services'),
+            'icon'  => 'bi-calendar-check',
+            'types' => array('booking_service'),
+        ),
+        'shipping' => array(
+            'label' => lang('Shipping methods'),
+            'icon'  => 'bi-truck',
+            'types' => array('shipping_method'),
+        ),
+        'lists' => array(
+            'label' => lang('Mailing Lists'),
+            'icon'  => 'bi-envelope',
+            'types' => array('contact_group'),
         ),
         // The forms, and the records of those a list or detail widget
         // includes in the translation (pg_tr_extract_form_records()).
@@ -1421,11 +1440,97 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
 }
 
 /**
- * Reads one product, product group, offer or form again, as its save left
- * it, and replaces only its own uses: the rest of the catalog or the forms
- * is not read. A disabled or deleted one keeps no uses.
+ * The owner types whose rows a visitor reads by a name and a description,
+ * with the table and the rows a visitor is offered: a service open to
+ * booking (as pg_booking_widget_data() reads them), an enabled shipping
+ * method, a contact group that is a mailing list of E-mail Preferences.
  *
- * @param string $owner_type product | product_group | offer | form
+ * @return array owner type => array(table, condition)
+ */
+function pg_tr_named_row_specs()
+{
+    return array(
+        'booking_service' => array('booking_services', 'enabled = 1 AND length_minutes > 0'),
+        'shipping_method' => array('shipping_methods', "status = 'enabled'"),
+        'contact_group'   => array('contact_groups', 'email_subscription = 1'),
+    );
+}
+
+/**
+ * The read of the rows of one of these types a visitor is offered, or of the
+ * one with $owner_id (none when it is closed or gone). Pure.
+ *
+ * @param string $owner_type a key of pg_tr_named_row_specs()
+ * @param int    $owner_id   0 for all of them
+ * @return string SQL, '' for another type
+ */
+function pg_tr_named_rows_sql($owner_type, $owner_id = 0)
+{
+    $specs = pg_tr_named_row_specs();
+
+    if (!isset($specs[$owner_type])) {
+        return '';
+    }
+
+    return 'SELECT id, name, description FROM ' . $specs[$owner_type][0] . ' WHERE ' . $specs[$owner_type][1]
+        . (((int) $owner_id > 0) ? " AND id = '" . (int) $owner_id . "'" : '') . ' ORDER BY id';
+}
+
+/**
+ * The segments of one of these rows: its name, then its description. Pure.
+ *
+ * @param array $row name, description
+ * @return array
+ */
+function pg_tr_named_row_segments($row)
+{
+    $position = 0;
+
+    return array_merge(
+        pg_tr_field_segments('name', trim((string) ($row['name'] ?? '')), $position),
+        pg_tr_field_segments('description', trim((string) ($row['description'] ?? '')), $position)
+    );
+}
+
+/**
+ * Reads the rows of one of these types and replaces the uses of the type, or
+ * only those of the row with $owner_id. Nothing is touched while the shop is
+ * off (shipping methods) or the table is not there yet.
+ *
+ * @param string $owner_type a key of pg_tr_named_row_specs()
+ * @param int    $owner_id   0 for all of them
+ * @return array('owners' => int, 'segments' => int)
+ */
+function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
+{
+    $summary = array('owners' => 0, 'segments' => 0);
+    $specs = pg_tr_named_row_specs();
+
+    if (!isset($specs[$owner_type]) || !pg_schema_has($specs[$owner_type][0])
+        || (($owner_type === 'shipping_method') && (!defined('ECOMMERCE') || !ECOMMERCE))) {
+        return $summary;
+    }
+
+    $by_owner = array();
+
+    foreach ((array) db_items(pg_tr_named_rows_sql($owner_type, $owner_id)) as $row) {
+        $by_owner[(int) $row['id']] = pg_tr_named_row_segments($row);
+    }
+
+    $by_owner = array_filter($by_owner);
+    $summary['owners'] = count($by_owner);
+    $summary['segments'] = pg_tr_store_owner_type($owner_type, $by_owner, 'content', array(), ((int) $owner_id > 0) ? array((int) $owner_id) : null);
+
+    return $summary;
+}
+
+/**
+ * Reads one product, product group, offer, form, bookable service, shipping
+ * method or mailing list again, as its save left it, and replaces only its
+ * own uses: the rest of its group is not read. A disabled or deleted one
+ * keeps no uses.
+ *
+ * @param string $owner_type one of pg_tr_saved_owner_types()
  * @param int    $owner_id
  * @return int segments written
  */
@@ -1439,6 +1544,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
 
     if ($owner_type === 'form') {
         return pg_tr_store_owner_type('form', pg_tr_form_owner_segments($owner_id), 'content', array(), array($owner_id));
+    }
+
+    if (isset(pg_tr_named_row_specs()[$owner_type])) {
+        return pg_tr_extract_named_rows($owner_type, $owner_id)['segments'];
     }
 
     if (!in_array($owner_type, array('product', 'product_group', 'offer'), true) || !defined('ECOMMERCE') || !ECOMMERCE) {

@@ -139,6 +139,14 @@ function pg_tr_activity_scope_label($scope, $groups, $page_names)
         return (string) $groups['forms']['label'];
     }
 
+    // One bookable service, shipping method or mailing list, opened by its
+    // save.
+    foreach (array('booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists') as $type => $group) {
+        if (preg_match('/^' . $type . ':\d+$/', $scope) && isset($groups[$group])) {
+            return (string) $groups[$group]['label'];
+        }
+    }
+
     // A page no longer among the translatable ones, or a scope not known.
     return lang('One page');
 }

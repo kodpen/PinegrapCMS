@@ -181,7 +181,7 @@ function test_restaurant_private_views_read_the_form()
 		'__edit_url', 'can_edit');
 	foreach (array('enquiry_detail', 'my_enquiries_list', 'staff_enquiries_list', 'email_enquiry_admin', 'email_enquiry_client') as $key) {
 		foreach (array_keys(_test_rtpd_tokens($w[$key]['tree'])) as $t) {
-			pg_assert_true(in_array($t, $fields, true) || in_array($t, $system, true), "$key reads $t, a field of the form");
+			pg_assert_true(in_array(preg_replace('/__file_name$/', '', $t), $fields, true) || in_array($t, $system, true), "$key reads $t, a field of the form");
 		}
 		pg_assert_same('{{tab:private_enquiry}}', $w[$key]['config']['custom_form_page_id'], "$key reads the enquiry form");
 	}

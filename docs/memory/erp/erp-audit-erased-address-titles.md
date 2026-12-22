@@ -1,0 +1,27 @@
+---
+name: erp-audit-erased-address-titles
+description: Personal data erasure and the ERP audit trail, second part: the e-mail address in the 7 "was e-mailed to" log lines, the account's earlier titles, what the erase screen says was not cleaned
+module: privacy
+---
+
+## Which log lines carry an e-mail address?
+- Seven sentences, in `erp_audit_mail_sentence_keys()`: the reconciliation letter (it is also the account's statement), and invoice, quote and purchase order, each from the screen and through the API (an API send writes both). A test compares the list with the code: a new "… was e-mailed to {var:2}" line goes into it.
+- Every address of such a line becomes the person token, the value the erasure writes to the account's e-mail and to `erp_document_mails`.
+- The letter is found by the account's title, a document by its number. Both must be no other account's; otherwise the line stays.
+- "Accountant pack for … sent to …" names the accountant and no account: not touched.
+
+## Which earlier titles are found?
+- The trail keeps no title change with its before and after. Changing an account announces no event, and the account screen logs "erp account (new title) was changed": the new title alone, no id, no old title.
+- What the account's own rows do carry: the opening title (`erp.account.created`), and "ERP account #5 (title) was changed through the API" (`erp_audit_numbered_account_sentence_keys()`), whose id says whose title it is. These titles and the present one are collected first, then replaced by exact match.
+- A title only the account screen gave, between two others, stays in the trail: no row ties it to the account, and guessing could rewrite another person's line.
+- A line with the account's id is rewritten even when another account has the same title.
+
+## What does the erase screen say?
+- Under the kept records, when an ERP account or a line of the trail is among them: notes written by hand and lines that may belong to another account with the same title are not cleaned (`pg_privacy_erase_left_note()`).
+- Architect (2026-12): both are left on purpose; a person looks at them.
+
+## What is left?
+- The person's address in a line about a company account's document: the trail is searched by the person's own accounts only. `erp_document_mails` does replace it there.
+- A document that is gone, or whose number another account's document has too.
+
+Related: docs/memory/erp/erp-audit-erased-person.md, docs/memory/erp/erp-audit-trail.md

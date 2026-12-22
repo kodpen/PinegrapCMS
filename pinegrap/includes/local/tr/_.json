@@ -2927,6 +2927,7 @@
     "{var:1} was not sent: send pictures (JPG, PNG, GIF, WebP), PDF, office documents or ZIP files.": "{var:1} gönderilmedi: resim (JPG, PNG, GIF, WebP), PDF, ofis belgesi veya ZIP dosyası gönderin.",
     "{var:1} was not told the answer to its question: it is not set up or not allowed in this channel.": "{var:1} sorusunun cevabını alamadı: kurulu değil ya da bu kanalda izinli değil.",
     "{var:1} was not written: the books are locked up to {var:2}.": "{var:1} yazılmadı: defterler {var:2} dahil kilitli.",
+    "{var:1} was refunded on this order after you opened this screen, so this refund was not made. Check what is left and refund again if it is still due.": "Siz bu ekranı açtıktan sonra bu siparişte {var:1} iade edildi, bu yüzden bu iade yapılmadı. Kalan tutara bakın; hâlâ gerekiyorsa yeniden iade edin.",
     "{var:1} was refunded to the card, and return invoices cover {var:2}. Choose the lines that came back.": "Karta {var:1} iade edildi, iade faturaları {var:2} tutarını karşılıyor. Geri gelen kalemleri seçin.",
     "{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.": "{var:1} iade edildi, iade faturaları {var:2} tutarını karşılıyor. Geri gelen kalemleri seçin.",
     "{var:1} was removed, and its connections were ended.": "{var:1} kaldırıldı ve bağlantıları sonlandırıldı.",

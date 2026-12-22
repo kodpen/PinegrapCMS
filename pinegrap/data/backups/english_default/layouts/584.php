@@ -8,7 +8,7 @@
     <div class="col-sm-6">
     <!-- first_name -->
     <div class="form-group">
-        <label for="270"><?=$field['270']['label']?></label>
+        <label for="270"><?=h($field['270']['label'])?></label>
         <input type="text" name="270" id="270" class="form-control">
     </div>
     </div>
@@ -16,7 +16,7 @@
     <div class="col-sm-6">
     <!-- last_name -->
     <div class="form-group">
-        <label for="271"><?=$field['271']['label']?></label>
+        <label for="271"><?=h($field['271']['label'])?></label>
         <input type="text" name="271" id="271" class="form-control">
     </div>
     </div>
@@ -24,7 +24,7 @@
     <div class="col-sm-6">
     <!-- email -->
     <div class="form-group">
-        <label for="272"><?=$field['272']['label']?></label>
+        <label for="272"><?=h($field['272']['label'])?></label>
         <input type="email" name="272" id="272" class="form-control">
     </div>
     </div>
@@ -32,7 +32,7 @@
     <div class="col-sm-6">
     <!-- phone -->
     <div class="form-group">
-        <label for="273"><?=$field['273']['label']?></label>
+        <label for="273"><?=h($field['273']['label'])?></label>
         <input type="text" name="273" id="273" class="form-control">
     </div>
     </div>
@@ -40,7 +40,7 @@
     <div class="col-sm-9">
     <!-- event -->
     <div class="form-group">
-        <label for="275"><?=$field['275']['label']?></label>
+        <label for="275"><?=h($field['275']['label'])?></label>
         <input type="text" name="275" id="275" class="form-control">
     </div>
     </div>
@@ -48,7 +48,7 @@
     <div class="col-sm-3">
     <!-- tickets -->
     <div class="form-group">
-        <label for="274"><?=$field['274']['label']?></label>
+        <label for="274"><?=h($field['274']['label'])?></label>
         <input type="text" name="274" id="274" class="form-control">
     </div>
     </div>

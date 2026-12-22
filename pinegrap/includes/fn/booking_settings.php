@@ -1218,6 +1218,30 @@ function pg_booking_settings_save_services($rows, $new, $now)
 }
 
 /**
+ * The services a save made, renamed, described anew or opened or closed.
+ * Pure.
+ *
+ * @param array $before service id => booking_services row
+ * @param array $after  the same, read again after the save
+ * @return int[]
+ */
+function pg_booking_settings_services_changed(array $before, array $after)
+{
+    $changed = array();
+
+    foreach ($after as $id => $row) {
+        foreach (array('name', 'description', 'enabled') as $column) {
+            if (!isset($before[$id]) || ((string) $before[$id][$column] !== (string) $row[$column])) {
+                $changed[] = (int) $id;
+                break;
+            }
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * Write the staff posted by the Staff card, by user id, and add the user
  * picked to be added with the weekly hours the add drawer showed and every
  * enabled service.

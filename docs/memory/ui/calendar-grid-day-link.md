@@ -16,10 +16,11 @@ module: calendar
 - A new event starts unpublished on purpose (`workflow/decisions-made-product-20.md`).
 
 ## How is the filter row laid out?
-- From 768 px: the date buttons and the filters share a row from xl up (`xl:col-4` / `xl:col-8`), stacked below xl; the selects are `md:col-6` / `md:col-2` / `md:col-4`, then `lg:col-5` / `lg:col-3` / `lg:col-4`. Before, the Status select was cut to "-T" at 390 px and to 73 px at 1024 px.
-- Below 768 px (issue #13290): two rows with the shared toolbar's classes (`screen-toolbar-phone-rows.md`), no styles of its own. `.pg-toolbar-head`: the stepper and the month's name; in Weekly the week's short range (`pg_list_period_heading($week, null, true)`, "30 Kas – 6 Ara 2026") beside it, the long dates `d-none md:d-block` above the stepper as before.
+- From 768 px: the date buttons and the filters share a row from xl up (`xl:col-4` / `xl:col-8`), stacked below xl; Calendar, View and Status are `col-auto` at every width, as wide as their values, and wrap when they do not fit. Until #18004 they were shares of the row (5 + 3 + 4 columns), which at a 24 px browser text size cut "Monthly" to "Monthl" and "-All-" to "-Al".
+- At a large text size on a phone the month's name or the week's range goes under the stepper (`flex-wrap` on `.pg-toolbar-head`), and the Status value under its label (`flex-wrap` on the input group, `w-auto` on the select). Before, the month pushed the page sideways and the week was broken to one letter a line.
+- Below 768 px (issue #13290): two rows with the shared toolbar's classes (`screen-toolbar-phone-rows.md`), no styles of its own. `.pg-toolbar-head`: the stepper and the month's name; in Weekly the week's short range (`pg_list_period_heading($week, null, true)`, "30 Kas – 6 Ara 2026") beside it, or under it where it does not fit, the long dates `d-none md:d-block` above the stepper as before.
 - The filter form is `.pg-toolbar-tools`: Calendar, View and Status `col-auto`, as wide as their values, one line scrolling sideways (`gx-0`, `md:justify-content-end`, as `justify-content-end` would push the overflow out of reach).
-- Before, the head took four rows, 233 px at 360 px (Weekly 271 px); now 121 px (Weekly 125 px; at 320 px the short range wraps to three lines, 146 px). The panel has no daily view: Monthly and Weekly only.
+- Before, the head took four rows, 233 px at 360 px (Weekly 271 px); now 121 px. The panel has no daily view: Monthly and Weekly only.
 - The month grid's width is not changed: 745 px, scrolling in its frame.
 
 Related: docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/calendar-view-date.md, docs/memory/ui/look-icon-buttons.md

@@ -206,16 +206,23 @@ $coworking_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
 ));
 
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Coworking'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Meeting room'), 'minutes' => 60, 'price' => 2500),
-            array('name' => lang('Day desk'), 'minutes' => 480, 'price' => 3000),
+            array('name' => $spaces['boardroom']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['boardroom']['price'])),
+            array('name' => $spaces['huddle']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['huddle']['price'])),
+            array('name' => lang('Day desk'), 'minutes' => 480, 'price' => $booking_price($plans['day']['price'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '18:00')),

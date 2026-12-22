@@ -87,6 +87,11 @@ function pg_shipping_method_save($shipping_method_id, $columns, $zone_ids, $excl
 
     pg_announce($created ? 'shipping_method.created' : 'shipping_method.updated', array('id' => $shipping_method_id, 'name' => (string) ($columns['name'] ?? '')));
 
+    // Translate on save: the name and description go to the engine.
+    if (function_exists('pg_tr_owner_auto_saved')) {
+        pg_tr_owner_auto_saved('shipping_method', $shipping_method_id, (int) $user_id);
+    }
+
     return $shipping_method_id;
 }
 

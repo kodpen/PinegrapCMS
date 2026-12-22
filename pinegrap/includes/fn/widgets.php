@@ -217,12 +217,38 @@ function pg_sw_submitter_name_sql($alias)
 // Whether a form's own field named $name overrides the standard field of that
 // name. The rule is the other way round for the classic registry's names (a
 // standard field beats a same-named form field, as on the classic screens).
-// submitter_name is widget-only and newer than forms that may already have a
-// field called that, so their field keeps printing what it printed before.
-// style_designer.js keeps the same list in _SW_FORM_FIELD_WINS.
+// These are newer than forms that may already have a field called that, so
+// their field keeps printing what it printed before: submitter_name is
+// widget-only, order_number and paid tell of the order a form was paid with,
+// and a form that asks the visitor for an order number shows the answer.
+// style_designer.js keeps submitter_name in _SW_FORM_FIELD_WINS; it does not
+// offer the other two as record fields, so they need no entry there.
 function pg_sw_form_field_wins($name)
 {
-    return in_array(mb_strtolower((string)$name, 'UTF-8'), array('submitter_name'), true);
+    return in_array(mb_strtolower((string)$name, 'UTF-8'), array('submitter_name', 'order_number', 'paid'), true);
+}
+
+// The standard fields a classic form view's layout reads for a form with
+// $form_fields (rows with name and type): those whose name a field of the
+// form's own takes (pg_sw_form_field_wins()) are left out, so the layout's
+// ^^order_number^^ falls through to the form's field. $any_case is for the
+// list view, whose layout names are matched in lower case. A saved filter or
+// sort order names a standard field outright and reads the full list.
+function pg_form_view_standard_fields($standard_fields, $form_fields, $any_case = false)
+{
+    $own = array();
+    foreach ($form_fields as $field) {
+        if (isset($field['type']) && $field['type'] === 'information') continue;
+        $name = (string)$field['name'];
+        $own[$any_case ? mb_strtolower($name, 'UTF-8') : $name] = true;
+    }
+    $kept = array();
+    foreach ($standard_fields as $standard_field) {
+        $name = $standard_field['value'];
+        if (isset($own[$name]) && pg_sw_form_field_wins($name)) continue;
+        $kept[] = $standard_field;
+    }
+    return $kept;
 }
 
 // The identifiers a form's own fields answer to in a widget template, as a
@@ -415,6 +441,7 @@ function _pg_sw_badge_html($row, $badge_column, $label_column)
 function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array(), $extra_fields = array())
 {
     if (!is_string($template) || $template === '') return $template;
+    if (is_array($custom) && $custom) $template = pg_sw_file_link_names($template, $custom);
     if (!preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/', $template, $variables, PREG_SET_ORDER)) {
         return $template;
     }
@@ -1063,9 +1090,14 @@ function pg_sw_sweep_tokens($html)
 // is how "&" becomes "&amp;amp;". A field that holds several values (a
 // multi-select, a check box group) has them joined the way the classic screens
 // join them.
+//
+// A file upload's value is the file's address; its name stands beside it under
+// the same identifiers with pg_sw_file_name_suffix() added (cv__file_name),
+// unless the form has a field of that very name.
 function pg_sw_index_form_data($data_rows)
 {
     $index = array();
+    $file_names = array();
     if (!is_array($data_rows)) return $index;
 
     foreach ($data_rows as $data_row) {
@@ -1075,7 +1107,9 @@ function pg_sw_index_form_data($data_rows)
 
         // A file upload keeps its file name in `files`, not in form_data.data,
         // and what a reader wants from it is an address they can open.
+        $file_name = '';
         if ($type === 'file upload' && !empty($data_row['file_name'])) {
+            $file_name = (string)$data_row['file_name'];
             $value = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . $data_row['file_name'];
             $type  = '';
         }
@@ -1102,6 +1136,7 @@ function pg_sw_index_form_data($data_rows)
         $keys = array_unique(array_map(function ($k) { return mb_strtolower(trim($k), 'UTF-8'); }, $keys));
         foreach ($keys as $key) {
             if ($key === '') continue;
+            if ($file_name !== '') $file_names[$form_id][$key . pg_sw_file_name_suffix()][] = $file_name;
             if (isset($index[$form_id][$key]) && $index[$form_id][$key]['data'] !== '') {
                 $index[$form_id][$key]['data'] .= ', ' . $value;
             } else {
@@ -1118,7 +1153,64 @@ function pg_sw_index_form_data($data_rows)
         }
     }
 
+    foreach ($file_names as $form_id => $names) {
+        foreach ($names as $key => $list) {
+            if (isset($index[$form_id][$key])) continue;
+            $index[$form_id][$key] = array('data' => implode(', ', $list), 'type' => '', 'wysiwyg' => 0, 'translate' => 0);
+        }
+    }
+
     return $index;
+}
+
+// What a file upload field's identifier ends with when it names the file
+// instead of its address.
+function pg_sw_file_name_suffix()
+{
+    return '__file_name';
+}
+
+// A link bound to one file upload field for both its address and its words
+// prints the file's name as the words: designs saved before the name had an
+// identifier of its own bind it that way, and the address was printed twice.
+// _apply_bindings() marks such a link data-pg-bind="href:cv;text:cv". Only the
+// first words that name the field change; the link's attributes, a picture in
+// it, links bound to another kind of field and markup typed by hand stay as
+// they are.
+function pg_sw_file_link_names($template, $custom)
+{
+    if (strpos($template, 'data-pg-bind="') === false) return $template;
+    $suffix = pg_sw_file_name_suffix();
+    $any = false;
+    foreach ($custom as $key => $unused) {
+        if (substr((string)$key, -strlen($suffix)) === $suffix) {
+            $any = true;
+            break;
+        }
+    }
+    if (!$any) return $template;
+
+    $out = preg_replace_callback(
+        '/(<a\s[^>]*>)(.*?)(<\/a>)/is',
+        function ($m) use ($custom, $suffix) {
+            if (!preg_match('/\shref="\^\^([^"^]+)\^\^"/i', $m[1], $href)) return $m[0];
+            if (!preg_match('/\sdata-pg-bind="([^"]*)"/i', $m[1], $bind)) return $m[0];
+            $field = $href[1];
+            $pairs = explode(';', $bind[1]);
+            if (!in_array('href:' . $field, $pairs, true) || !in_array('text:' . $field, $pairs, true)) return $m[0];
+            if (!isset($custom[mb_strtolower($field, 'UTF-8') . $suffix])) return $m[0];
+            $parts = preg_split('/(<[^>]*>)/', $m[2], -1, PREG_SPLIT_DELIM_CAPTURE);
+            foreach ($parts as $i => $part) {
+                $at = ($i % 2 === 0) ? strpos($part, '^^' . $field . '^^') : false;
+                if ($at === false) continue;
+                $parts[$i] = substr_replace($part, $suffix, $at + 2 + strlen($field), 0);
+                break;
+            }
+            return $m[1] . implode('', $parts) . $m[3];
+        },
+        $template
+    );
+    return is_string($out) ? $out : $template;
 }
 
 // "Açıklama Alanı" → "aciklama_alani". Turkish letters and the common accents
@@ -3882,6 +3974,8 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
 //                             ^^__not_found_message^^ is the same value under
 //                             the name the catalog and calendar widgets use
 //   ^^{form_field.name}^^   — value from form_data
+//   ^^{form_field.name}__file_name^^ — a file upload's name; the field itself
+//                                   is the file's address
 //   ^^{form_field.name}__label^^  — when show_field_labels is on, the field's
 //                                   label as a separate token
 //
@@ -5156,12 +5250,20 @@ function _pg_member_site_name()
     return defined('ORGANIZATION_NAME') ? (string)ORGANIZATION_NAME : '';
 }
 
-// Front-end address of a page id, '' when the page is gone.
+// Front-end address of a page id, '' when the page is gone or lies in the
+// Recycle Bin: it keeps its row there under a parked name, which answers 410.
+// Each id is read once per request.
 function _pg_member_page_url($page_id)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return '';
-    $name = pg_page_name_for_link($page_id);
+    static $names = array();
+    if (!isset($names[$page_id])) {
+        $names[$page_id] = (string)db_value(
+            "SELECT page_name FROM page WHERE page_id = '" . $page_id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1"
+        );
+    }
+    $name = $names[$page_id];
     if ($name === '') return '';
     return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($name);
 }
