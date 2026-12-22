@@ -891,14 +891,10 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
  */
 function pg_booking_agenda_contact_id($booking)
 {
-    $email = trim((string) ($booking['email'] ?? ''));
+    $id = pg_contact_of_address($booking['email'] ?? '');
 
-    if ($email !== '') {
-        $id = (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($email) . "' ORDER BY id LIMIT 1");
-
-        if ($id > 0) {
-            return $id;
-        }
+    if ($id > 0) {
+        return $id;
     }
 
     if ((int) ($booking['user_id'] ?? 0) > 0) {

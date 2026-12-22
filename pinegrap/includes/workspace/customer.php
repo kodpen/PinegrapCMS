@@ -1686,9 +1686,9 @@ function ws_lead_email_pick($rows)
 
 /**
  * The contact a submission comes from: the one the form tied it to, else
- * the newest contact with the address the submission gives. 0 when there
- * is none. A second contact with the same address is left to the contacts
- * screen's duplicates and merge.
+ * the contact with the address the submission gives, the oldest of several
+ * (pg_contact_of_address()). 0 when there is none. A second contact with
+ * the same address is left to the contacts screen's duplicates and merge.
  *
  * @param array $submission ws_lead_submission_of()
  * @return int
@@ -1707,11 +1707,7 @@ function ws_lead_contact_find($submission)
         WHERE d.form_id = '" . (int) ($submission['form_id'] ?? 0) . "' AND (ff.type = 'email address' OR ff.contact_field = 'email_address')
         ORDER BY d.id"));
 
-    if ($address === '') {
-        return 0;
-    }
-
-    return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id DESC LIMIT 1");
+    return pg_contact_of_address($address);
 }
 
 /**
