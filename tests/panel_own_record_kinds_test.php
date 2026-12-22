@@ -32,9 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-// The stored rows of the panel's own kinds: table => rows, each with the
-// type it is answered as. Two rows no search may offer are among them: a
-// short link in the Recycle Bin and one with no name.
+// The stored rows of the panel's own kinds: table => rows.
 function panel_own_record_kinds_test_rows()
 {
 	return array(
@@ -92,9 +90,14 @@ function panel_own_record_kinds_test_ask($role, $search, $modules = array('CALEN
 				foreach (\panel_own_record_kinds_test_rows() as $table => $rows) {
 					if (!preg_match("/FROM " . $table . "\s+WHERE/", $sql)) { continue; }
 					State::$queries[$table][] = preg_replace("/\s+/", " ", str_replace($table . ".", "", $sql));
-					return array_values(array_filter($rows, function ($row) use ($sql) {
+					preg_match_all("/(\w+) AS (\w+)/", $sql, $named, PREG_SET_ORDER);
+					$rows = array_filter($rows, function ($row) use ($sql) {
 						return !isset($row["cregion_designer_type"]) || (strpos($sql, "cregion_designer_type = \'" . $row["cregion_designer_type"] . "\'") !== false);
-					}));
+					});
+					return array_values(array_map(function ($row) use ($named) {
+						foreach ($named as $name) { $row += isset($row[$name[1]]) ? array($name[2] => $row[$name[1]]) : array(); }
+						return $row;
+					}, $rows));
 				}
 				return array();
 			}
@@ -184,4 +187,89 @@ function test_panel_own_kinds_queries()
 	}
 
 	pg_assert_contains("name <> ''", $queries['short_links'][0], 'a link with no name is not offered');
+}
+
+// Every kind of the panel's box is described once: the shared ones in
+// ws_record_kinds(), its own in ws_panel_record_kinds(), with the same parts.
+function test_panel_own_kinds_one_list()
+{
+	$own = ws_panel_record_kinds();
+	pg_assert_same(array('menu', 'calendar', 'email_campaign', 'style', 'common_region', 'design_region', 'login_region', 'short_link'), array_keys($own), 'the kinds');
+	pg_assert_same(array(), array_intersect(array_keys($own), array_keys(ws_record_kinds())), 'no kind in both lists');
+
+	$shared = array('form' => 'page', 'user' => 'user_account');
+
+	foreach (pg_panel_search_types() as $type) {
+		pg_assert_true(isset(ws_searched_record_kind($shared[$type] ?? $type)['search']), $type . ' is searched by a list');
+	}
+
+	pg_assert_same(array(), array_values(array_diff(array_keys($own), pg_panel_search_types())), 'each has its place in the order');
+	pg_assert_same(array(), ws_searched_record_kind('nope'), 'no such kind');
+
+	foreach ($own as $kind => $entry) {
+		pg_assert_same(array('from', 'id', 'title', 'names', 'exact', 'people', 'detail'), array_keys($entry['search']), $kind);
+		pg_assert_true(in_array($entry['role'], array(1, 2), true), $kind . ': its role');
+
+		foreach ((array) $entry['address'] as $address) {
+			pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . strtok($address, '?')), $kind . ': its screen is there');
+		}
+	}
+
+	$panel = pg_test_function_source('pg_panel_backend_search');
+
+	foreach (array('menus', 'calendars', 'email_campaign_profiles', 'style', 'cregion', 'login_regions', 'short_links') as $table) {
+		pg_assert_same(0, preg_match('/FROM ' . $table . '\b/', $panel), 'the search names no table ' . $table);
+	}
+
+	foreach (array($panel, pg_test_function_source('pg_panel_search_address')) as $source) {
+		pg_assert_false(strpos($source, 'edit_') !== false, 'nor an edit screen');
+	}
+}
+
+// They are the panel's own: no list of the Workspace takes one in.
+function test_panel_own_kinds_not_in_the_workspace()
+{
+	$rights = array('ecommerce', 'contacts', 'users', 'erp', 'erp_cash', 'forms', 'calendars', 'emails', 'designs');
+	$viewer = array('id' => 1, 'role' => 0, 'member' => true) + array_fill_keys($rights, true);
+	$own = array_keys(ws_panel_record_kinds());
+
+	pg_assert_same(array(), array_intersect($own, array_keys(ws_ref_types($viewer))), 'the search, its # list and the pickers');
+	pg_assert_same(array(), array_intersect($own, ws_record_type_keys()), 'the record kinds');
+	pg_assert_same(array(), array_intersect($own, ws_tag_type_keys()), 'the tags');
+	pg_assert_same(array(), array_intersect($own, ws_customer_types()), 'the customer kinds');
+
+	foreach ($own as $kind) {
+		pg_assert_same(array(), ws_ref_search($viewer, $kind, 'yildiz', 8), $kind . ': asked by name, nothing is found');
+	}
+
+	foreach (array('ws_ref_types', 'ws_record_type_keys', 'ws_ref_search', 'ws_palette_search', 'ws_api_search') as $function) {
+		pg_assert_false(strpos(pg_test_function_source($function), 'ws_panel_record_kinds') !== false, $function . '() does not read the panel\'s list');
+	}
+}
+
+// Which rows are left out: a screen that would refuse the record.
+function test_panel_own_kinds_scope()
+{
+	$reader = array('id' => 9, 'role' => 2);
+
+	foreach (array('menu', 'calendar', 'style', 'login_region') as $kind) {
+		pg_assert_same('', ws_record_search_scope($kind, $reader), $kind . ': every one');
+	}
+
+	pg_assert_same(" AND cregion.cregion_designer_type = 'no'", ws_record_search_scope('common_region', $reader));
+	pg_assert_same(" AND cregion.cregion_designer_type = 'yes'", ws_record_search_scope('design_region', $reader));
+	pg_assert_contains(" AND short_links.name <> ''", ws_record_search_scope('short_link', $reader));
+
+	// What asks the database is read from source.
+	$source = pg_test_function_source('ws_record_search_scope');
+	pg_assert_contains("pg_schema_has('short_links', 'recycled') ? \" AND short_links.recycled = '0'\"", $source, 'no short link of the Recycle Bin, which its screen refuses');
+	pg_assert_contains('pg_profile_flow_left_sql(pg_profile_flow_converted())', $source, 'a profile that is a flow now, only for who may open flows');
+}
+
+function test_panel_own_kinds_address_by_column()
+{
+	pg_assert_same('/p/edit_system_style.php?id=7', ws_record_address('style', 7, '/p/', 'system'));
+	pg_assert_same('/p/edit_custom_style.php?id=7', ws_record_address('style', 7, '/p/', 'custom'));
+	pg_assert_same('/p/view_styles.php', ws_record_address('style', 7, '/p/', 'other'), 'no edit screen: the list');
+	pg_assert_same('/p/edit_menu.php?id=7', ws_record_address('menu', 7, '/p/'));
 }
