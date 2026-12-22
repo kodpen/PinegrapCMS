@@ -38,6 +38,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *         cells    the column is JSON whose contact links are re-pointed
  *                  value by value (workflow table rows,
  *                  pg_contact_wtable_cells_moved());
+ *         flow     the column is JSON a Workspace flow goes on with after a
+ *                  wait: the ids in it that name a contact are re-pointed
+ *                  while it is open (pg_contact_holders_move_flow());
  *         groups   merge_contacts()'s own contact group and opt-in step;
  *         keep     left as it is: the consent log is proof of what that
  *                  record answered;
@@ -69,6 +72,13 @@ function pg_contact_holders()
         'ws_refs'                      => array('column' => 'ref_id', 'type' => array('ref_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
         'ws_approvals'                 => array('column' => 'record_id', 'type' => array('record_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
         'ws_ai_changes'                => array('column' => 'record_id', 'type' => array('record_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
+        // A flow run about a contact, and what an open one goes on with: its
+        // context, the values its boxes gave and the starts still queued.
+        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
+        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
+        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'none'),
+        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
+        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'none'),
         'ws_mail_conversations'        => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'none'),
         'ws_events'                    => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'ws_personal_plans'            => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
@@ -145,7 +155,7 @@ function pg_contact_holders_move($merged_ids, $keep_id)
     foreach (pg_contact_holders() as $key => $holder) {
         $table = isset($holder['table']) ? $holder['table'] : $key;
 
-        if (!in_array($holder['merge'], array('move', 'one', 'cells', 'drop'), true) || !pg_schema_has($table, $holder['column'])) {
+        if (!in_array($holder['merge'], array('move', 'one', 'cells', 'flow', 'drop'), true) || !pg_schema_has($table, $holder['column'])) {
             continue;
         }
 
@@ -165,6 +175,11 @@ function pg_contact_holders_move($merged_ids, $keep_id)
 
         if ($holder['merge'] === 'cells') {
             pg_contact_holders_move_wtable_cells($merged_ids, $keep_id, $table);
+            continue;
+        }
+
+        if ($holder['merge'] === 'flow') {
+            pg_contact_holders_move_flow($merged_ids, $keep_id, $table, $holder['column']);
             continue;
         }
 
@@ -222,6 +237,164 @@ function pg_contact_wtable_cells_moved(array $types, array $cells, array $merged
     }
 
     return $changed ? $cells : null;
+}
+
+/**
+ * Whether an event's own id is a contact's, as ws_events_record_of() reads
+ * it (tests/contact_holders_test.php lays the two against each other). The
+ * contact screens merge without the Workspace's files. Pure.
+ *
+ * @param string $event
+ * @return bool
+ */
+function pg_contact_event_names_contact($event)
+{
+    return (strpos((string) $event, 'customer.') === 0) || ((string) $event === 'contact_group.joined');
+}
+
+/**
+ * An event's payload with every id naming a merged contact pointed at the
+ * contact that stays: contact_id, customer_id (store credit, subscriptions,
+ * referrals), the event's own id when it is about a contact, a record named
+ * by its type, and the links in a workflow table row's cells. A number kept
+ * as text stays text. Pure.
+ *
+ * @param string $event
+ * @param array  $payload
+ * @param array  $merged_ids  the contacts merged away
+ * @param int    $keep_id     the contact that stays
+ * @return array|null  the payload, or null when nothing changed
+ */
+function pg_contact_flow_payload_moved($event, array $payload, array $merged_ids, $keep_id)
+{
+    $merged_ids = array_map('intval', $merged_ids);
+    $keys = array('contact_id', 'customer_id');
+    $changed = false;
+
+    if (pg_contact_event_names_contact($event)) {
+        $keys[] = 'id';
+    }
+
+    if (($payload['record_type'] ?? '') === 'contact') {
+        $keys[] = 'record_id';
+    }
+
+    foreach ($keys as $key) {
+        $value = $payload[$key] ?? null;
+
+        if ((is_int($value) || (is_string($value) && ctype_digit($value))) && in_array((int) $value, $merged_ids, true)) {
+            $payload[$key] = is_string($value) ? (string) (int) $keep_id : (int) $keep_id;
+            $changed = true;
+        }
+    }
+
+    if (is_array($payload['cells'] ?? null)) {
+        $cells = pg_contact_wtable_cells_moved(array(), $payload['cells'], $merged_ids, $keep_id);
+
+        if ($cells !== null) {
+            $payload['cells'] = $cells;
+            $changed = true;
+        }
+    }
+
+    return $changed ? $payload : null;
+}
+
+/**
+ * A flow run's context with the merged contacts pointed at the contact that
+ * stays: the customer it was started for (customer) and what the event that
+ * started it carried (event_payload), which a run started by another flow's
+ * box holds without a subject. Pure.
+ *
+ * @param array $context
+ * @param array $merged_ids  the contacts merged away
+ * @param int   $keep_id     the contact that stays
+ * @return array|null  the context, or null when nothing changed
+ */
+function pg_contact_flow_context_moved(array $context, array $merged_ids, $keep_id)
+{
+    $changed = false;
+
+    foreach (array('customer' => '', 'event_payload' => (string) ($context['event'] ?? '')) as $part => $event) {
+        $moved = is_array($context[$part] ?? null) ? pg_contact_flow_payload_moved($event, $context[$part], $merged_ids, $keep_id) : null;
+
+        if ($moved !== null) {
+            $context[$part] = $moved;
+            $changed = true;
+        }
+    }
+
+    return $changed ? $context : null;
+}
+
+/**
+ * Re-points the contacts named inside the JSON a flow still goes on with,
+ * so a run that waits finds the contact that stays. A run's context is read
+ * while the run is open, or failed (its box may be tried again); a finished
+ * run keeps what it was started with. The values of a box are read once it
+ * is done, and a queued start or event until it is taken. Rows are narrowed
+ * by the text JSON writes for an id, then decided in PHP.
+ *
+ * @param int[]  $merged_ids  the contacts merged away, none of them the one that stays
+ * @param int    $keep_id     the contact that stays
+ * @param string $table       ws_flow_runs | ws_flow_run_steps | ws_scheduled_queue | ws_events_in
+ * @param string $column      its JSON column
+ * @return void
+ */
+function pg_contact_holders_move_flow(array $merged_ids, $keep_id, $table, $column)
+{
+    $open = array(
+        'ws_flow_runs'       => "status IN ('running', 'waiting', 'failed')",
+        'ws_flow_run_steps'  => "status = 'done' AND run_id IN (SELECT id FROM ws_flow_runs WHERE status IN ('running', 'waiting', 'failed'))",
+        'ws_scheduled_queue' => "status IN ('waiting', 'taken')",
+        'ws_events_in'       => "taken_at = 0",
+    );
+
+    if (!isset($open[$table])) {
+        return;
+    }
+
+    $where = array();
+    $values = array();
+
+    foreach ($merged_ids as $merged_id) {
+        foreach (array('%:' . (int) $merged_id . ',%', '%:' . (int) $merged_id . '}%', '%:"' . (int) $merged_id . '"%') as $like) {
+            $where[] = $column . " LIKE ?";
+            $values[] = $like;
+        }
+    }
+
+    $result = db_q("SELECT id, " . $column . " AS kept" . (($table === 'ws_events_in') ? ', event' : '') . "
+        FROM " . $table . " WHERE " . $open[$table] . " AND (" . implode(' OR ', $where) . ")", $values) or output_error(lang('Query failed.'));
+    $rows = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[] = $row;
+    }
+
+    foreach ($rows as $row) {
+        $kept = json_decode((string) $row['kept'], true);
+
+        if (!is_array($kept)) {
+            continue;
+        }
+
+        if ($table === 'ws_flow_runs') {
+            $kept = pg_contact_flow_context_moved($kept, $merged_ids, $keep_id);
+        } elseif ($table === 'ws_events_in') {
+            $kept = pg_contact_flow_payload_moved((string) $row['event'], $kept, $merged_ids, $keep_id);
+        } else {
+            $part = ($table === 'ws_flow_run_steps') ? 'data' : 'payload';
+            $moved = is_array($kept[$part] ?? null) ? pg_contact_flow_payload_moved((string) ($kept['event'] ?? ''), $kept[$part], $merged_ids, $keep_id) : null;
+            $kept = ($moved === null) ? null : array_merge($kept, array($part => $moved));
+        }
+
+        $json = ($kept === null) ? false : json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+
+        if ($json !== false) {
+            db_q("UPDATE " . $table . " SET " . $column . " = ? WHERE id = ? AND " . $open[$table], array($json, (string) $row['id'])) or output_error(lang('Query failed.'));
+        }
+    }
 }
 
 /**
