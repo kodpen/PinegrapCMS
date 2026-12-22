@@ -36,7 +36,7 @@ description: What My Notes costs to open, measured on a seeded sandbox (step SQ3
 ## What is left?
 - The page's 67 queries are the panel's and the Workspace list's (`nav.php`), shared by every Workspace screen. Read twice there: the person's `user` row, their status row (`ws_person_status_get()`), and the user-role folder rights count.
 - `ws_direct_switch_url()` (`nav.php`) asks the e-document settings' three queries to know whether Settings opens.
-- `aclfolder` has no index: each read of a person's folder rights scans it.
+- `aclfolder` has `idx_user_folder` since 11.0.342 (`data/screen-read-indexes.md`).
 - A tag of a discussion still reads its `ws_threads` row and its parent channel one by one.
 
 ## What would a report have had to hold?
