@@ -2459,6 +2459,7 @@
     "map": "harita",
     "map goes with table_id, an existing table.": "map, table_id ile, yani var olan bir tabloyla gönderilir.",
     "map, directions, address, dark-sky site, bus stop": "harita, yol tarifi, adres, karanlık gökyüzü alanı, otobüs durağı",
+    "map, directions, address, market stall, route": "harita, yol tarifi, adres, pazar tezgâhı, güzergâh",
     "map, directions, branch, location, nearest": "harita, yol tarifi, şube, konum, en yakın",
     "map, directions, branches, address, bus, tram, parking": "harita, yol tarifi, şubeler, adres, otobüs, tramvay, otopark",
     "map, directions, how to find us, parking, airport, marina, ferry": "harita, yol tarifi, bize nasıl ulaşılır, otopark, havalimanı, marina, vapur",

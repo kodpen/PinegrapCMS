@@ -15,9 +15,11 @@
  * Every figure comes from parts.php ($bakery, $oven, $opening_hours,
  * $pickup, $categories, $bakes, $cakes, $cake_sizes, $flavours, $fillings,
  * $wholesale_ranges, $figures, $testimonials), so a change made there
- * reaches every page here. No page here links a shop page: the template
- * stands on a site without the shop, and a cake is ordered through the
- * cake order form.
+ * reaches every page here. The bakes, the whole cakes and their prices are
+ * the shop's own listings (shop.php), left out without the shop; only the
+ * ordering page links the shop, while it is on, so the template stands on a
+ * site without it, and a cake is ordered through the cake order form. The
+ * visit page shows the map of the bakery's places.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -208,33 +210,13 @@ $home_hero = $el('section', 'pbk-hero py-5 overflow-hidden', lang('Bakery (Fresh
     )),
 ));
 
-// Menu: Tabs for the counter: a tab per kind of bake with its bakes, their
-// badges and the price of one, two columns to a tab, and the way to the
-// kind's section of the daily bake. The tabs are buttons, so a bake's
-// name sits right under the section's h2.
-$counter_item = function ($b) use ($el, $heading, $para, $span, $diet_tags, $money) {
-    $kids = array(
-        $el('div', 'd-flex align-items-baseline gap-2', lang('Item Head'), array(
-            $heading('h3', $b['name'], 'h6 fw-semibold mb-0'),
-            $el('div', 'flex-grow-1 border-bottom border-secondary-subtle', lang('Leader')),
-            $span($money($b['price']), 'pbk-price fw-semibold text-nowrap', lang('Price')),
-        )),
-        $para($b['summary'], 'small text-body-secondary mb-0 mt-1'),
-    );
-    $badges = array();
-    foreach ($b['tags'] as $t) $badges[] = $span($diet_tags[$t], 'badge bg-body text-body-emphasis border', lang('Badge'));
-    if ($badges) $kids[] = $el('div', 'd-flex flex-wrap gap-1 mt-2', lang('Tags'), $badges);
-    return $el('div', 'py-2', $b['name'], $kids);
-};
+// Menu: Tabs for the counter: a tab per kind of bake with its bakes as the
+// shop sells them, two columns to a tab, and the way to the kind's section
+// of the daily bake. Without the shop a tab keeps its words and the link.
 $counter_tabs = array();
 $counter_panes = array();
 $n = 0;
 foreach ($categories as $key => $c) {
-    $items = array();
-    foreach ($bakes as $b) {
-        if ($b['category'] === $key) $items[] = $counter_item($b);
-    }
-    $half = (int)ceil(count($items) / 2);
     $pane = 'bky-counter-' . $key;
     $counter_tabs[] = $el('li', 'nav-item', $c['title'], array(
         $el('button', 'nav-link d-flex align-items-center gap-2' . ($n === 0 ? ' active' : ''), lang('Tab Button'), array(
@@ -244,10 +226,8 @@ foreach ($categories as $key => $c) {
             $attr('role', 'tab'), $attr('aria-controls', $pane), $attr('aria-selected', $n === 0 ? 'true' : 'false')))),
     ), array('_attrs' => array($attr('role', 'presentation'))));
     $counter_panes[] = $el('div', 'tab-pane fade' . ($n === 0 ? ' show active' : ''), $c['title'], array(
-        $row(array(
-            $col(array_slice($items, 0, $half), '6'),
-            $col(array_slice($items, $half), '6'),
-        ), '4', '', 'g-lg-5'),
+        $para($c['text'], 'text-body-secondary text-center mb-4'),
+        $widget('counter_' . $key),
         $link(lang('See what is baked'), '{{page:bakes}}#bky-cat-' . $key, 'd-inline-block small fw-semibold link-primary mt-3'),
     ), array('id' => $pane, '_attrs' => array($attr('role', 'tabpanel'), $attr('tabindex', '0'))));
     $n++;
@@ -374,8 +354,8 @@ $public_pages[] = array(
 );
 
 // ── The daily bake ──────────────────────────────────────────────────────
-// A section per kind of bake with its bakes and prices, then the words on
-// what the badges mean and how to order ahead.
+// A section per kind of bake with its bakes from the shop, then the words
+// on what a bake is made without or holds and how to order ahead.
 $bake_cols = array();
 foreach (array_keys($categories) as $key) $bake_cols[] = $col(array($bake_section($key)), '6', '', '', '12');
 $tag_items = array();
@@ -386,7 +366,7 @@ $public_pages[] = array(
     'name'             => lang('daily-bake'),
     'folder'           => 'public',
     'title'            => lang('The Daily Bake'),
-    'meta_description' => lang('Sourdough, rye and focaccia, croissants and buns, cakes by the slice and fruit tarts, baked every morning, with prices.'),
+    'meta_description' => lang('Sourdough, rye and focaccia, croissants and buns, cakes by the slice and fruit tarts, baked every morning; order ahead and collect.'),
     'tree'             => $page(array(
         $page_header(lang('The Daily Bake'), lang('What comes out of the oven every morning. Come early for the buns, or order ahead and collect.'), array(
             $link(lang('How Ordering Works'), '{{page:how_to_order}}', 'btn btn-primary px-4 mt-3'),
@@ -401,7 +381,7 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $heading('h2', lang('Allergies and ingredients'), 'pbk-display h3 mb-3'),
-                        $para(lang('Every bake is made in one kitchen where flour, nuts, eggs, milk and sesame are used, so we cannot promise any bake is free from traces. The badges say what a bake is made without or holds:'), 'text-body-secondary mb-3'),
+                        $para(lang('Every bake is made in one kitchen where flour, nuts, eggs, milk and sesame are used, so we cannot promise any bake is free from traces. Each bake\'s description says what it is made without or holds:'), 'text-body-secondary mb-3'),
                         $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Badges'), $tag_items),
                         $para(lang('Ask at the counter for the full list of ingredients of any bake.'), 'small text-body-secondary mb-0'),
                     ), '', '6'),
@@ -417,8 +397,7 @@ $public_pages[] = array(
 
 // ── Celebration cakes ───────────────────────────────────────────────────
 // The cakes, each opening the cake order with it chosen; then Bakery: Cake
-// Sizes: each size drawn to scale with how many it serves and the price it
-// starts at, the sponges and the fillings a cake order chooses from, and
+// Sizes: each size drawn to scale with how many it serves, the sponges and the fillings a cake order chooses from, and
 // how far ahead to ask. The cakes grow in one by one, so do the sizes.
 // The layers of each size's drawing, from the top down.
 $size_layers = array(
@@ -435,13 +414,9 @@ foreach ($cake_sizes as $key => $s) {
         $el('div', 'h-100 p-4 rounded-4 bg-body-tertiary', lang('Size Card'), array(
             $el('div', 'pg-bakery-cake mb-3', lang('Drawing'), $layers, array('_attrs' => array($attr('aria-hidden', 'true')))),
             $heading('h3', $s['title'], 'h5 fw-bold mb-1'),
-            $el('div', 'd-flex align-items-center gap-2 text-body-secondary mb-3', lang('Servings'), array(
+            $el('div', 'd-flex align-items-center gap-2 text-body-secondary', lang('Servings'), array(
                 $icon('bi-people'),
                 $span($s['servings'], '', lang('Text')),
-            )),
-            $el('div', 'd-flex flex-wrap align-items-baseline gap-2', lang('Price'), array(
-                $span(lang('Starting from'), 'small text-body-secondary', lang('Text')),
-                $span($money($s['price']), 'pbk-price fs-4 fw-bold', lang('Price')),
             )),
         )),
     ));
@@ -470,6 +445,15 @@ $public_pages[] = array(
                 $fx($row($cake_cards_all, '4'), array('effect' => 'scale', 'trigger' => 'view', 'duration' => 700, 'stagger' => 150)),
             )),
         ), $searchable('bky-cakes', lang('birthday cake, wedding cake, custom cake, prices'))),
+        // The whole cakes the shop sells; the way to order one stands
+        // without it.
+        $el('section', 'py-5 bg-body-tertiary', lang('Whole Cakes'), array(
+            $container(array(
+                $fx($section_header(lang('Ready in two days'), lang('Whole cakes to collect'), lang('Order and Collect'), '{{page:how_to_order}}'), $fade_in),
+                $para(lang('The cakes above at their smallest size, collected at the counter two days after you order. For another size or words on the cake, send a cake order.'), 'text-body-secondary mb-4'),
+                $widget('whole_cakes'),
+            )),
+        ), $searchable('bky-whole-cakes', lang('buy a cake, cake prices, whole cake, birthday cake'))),
         $el('section', 'py-5 border-top', lang('Bakery (Cake Sizes)'), array(
             $container(array(
                 $fx($row(array(
@@ -533,9 +517,7 @@ $order_ways = array(
 $order_way_tiles = array();
 foreach ($order_ways as $w) $order_way_tiles[] = $feature_tile($w['icon'], $w['title'], $w['text']);
 
-// With the shop on, the page leads to it: the one public page that links a
-// shop page, so the shared parts and the other pages stand without it.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+// With the shop on, the page leads to it.
 $order_more = $shop_on
     ? array($link(lang('Order for pickup'), '{{page:shop}}', 'btn btn-primary px-4 mt-3'))
     : array();
@@ -622,6 +604,57 @@ $public_pages[] = array(
     )),
 );
 
+// ── The map of places ───────────────────────────────────────────────────
+// The "Map of places" block of the palette (Locations: Map of Places)
+// drawn with its own structure, classes and data attributes.
+// assets/js/pg_map.js fills it on the site from the page's form list (the
+// Bakery Places collection, the bakery_places widget): a card per
+// place with its address, hours, phone and directions, and a map once Site
+// Settings › Features › Maps is on; until then the still picture leaves and
+// the cards take the row. The sample card is the canvas's only; the page
+// drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $bakery) {
+    $p = $bakery['places'][0];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $p['name'], 'h6 mb-1'),
+        $para($p['address'], 'mb-1'),
+        $para($p['hours'], 'mb-1 text-body-secondary small'),
+        $link($p['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'bky-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'bky-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 // ── Visit the bakery ────────────────────────────────────────────────────
 
 $ways_here = array(
@@ -637,7 +670,7 @@ $public_pages[] = array(
     'name'             => lang('visit'),
     'folder'           => 'public',
     'title'            => lang('Visit the Bakery'),
-    'meta_description' => lang('Where the bakery is, its opening hours and how to reach it on foot, by bike or by car.'),
+    'meta_description' => lang('Where the bakery and its market stall are, on a map, with the opening hours and how to reach them on foot, by bike or by car.'),
     'tree'             => $page(array(
         $page_header(lang('Visit the Bakery'), $bakery['region'] . '.'),
         $el('section', 'py-5', lang('Address'), array(
@@ -664,7 +697,14 @@ $public_pages[] = array(
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         ), $searchable('bky-address', lang('address, map, directions, opening hours, where'))),
-        $el('section', 'py-5 bg-body-tertiary', lang('How to Get Here'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('On the map'), array(
+            $container(array(
+                $section_header(lang('Where to find us'), lang('On the map')),
+                $map_block(),
+                $widget('bakery_places'),
+            )),
+        ), $searchable('bky-places-map', lang('map, directions, address, market stall, route'))),
+        $el('section', 'py-5', lang('How to Get Here'), array(
             $container(array(
                 $section_header(lang('On the way'), lang('How to get here')),
                 $row($way_tiles, '4'),
@@ -772,7 +812,39 @@ $public_pages[] = array(
 
 // The home page's lists: its classes (home_classes) come with the classes,
 // its notes (home_posts) and the Google reviews (google_reviews) with the
-// standard pages; this part places no widget of its own.
-$public_widgets = array();
+// standard pages, and the shop's listings with shop.php. This part places
+// the visit page's places.
+$public_widgets = array(
+    // The places under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every place on one page.
+    'bakery_places' => array(
+        'page'   => 'visit',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places on the map yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $bakery['places'][0]['name'], 'pbk-display h6 mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($bakery['places'][0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '3', '', 'mt-1'),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

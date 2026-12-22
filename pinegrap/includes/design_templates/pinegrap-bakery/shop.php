@@ -3,24 +3,26 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Bakery", its pickup shop: the catalog (the Bakery Shop
- * group with the Breads, Pastries, Cakes, Gift Boxes and Baking Classes
- * groups), the shop page, the product page with its reviews, the cart,
- * checkout and order pages and the order receipt e-mail. Included after parts.php and mail.php in the
- * same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ * group with a group per kind of bake, the Celebration Cakes, Gift Boxes
+ * and Baking Classes groups), the shop page, the listings the home, the
+ * daily bake and the celebration cakes place, the product page with its
+ * reviews, the customer's favourites, the cart, checkout and order pages
+ * and the order receipt e-mail. Included after parts.php and mail.php in the same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * record pages never link them, so a site without the shop has none of
- * them and no dead link.
+ * Every page and widget here needs the shop: the footer and the ordering
+ * page link them only while it is on, so a site without the shop has none
+ * of them and no dead link.
  *
  * The prices are parts.php's own ($bakes, $cakes, $baking_classes): the
- * pages write them with $money(), the products are made from the same
- * figures, so the page and the cart show one amount. A cake bought here is
+ * products are made from them once, and the pages list the products, so a
+ * price changed in the catalog changes everywhere. A cake bought here is
  * its smallest size; any other size or words on it go through the cake
  * order. Bakes, cakes and gift boxes are collected: the pickup day is the
  * checkout's requested arrival date and the place a pickup shipping method,
  * both set up by the store in its shipping settings (the template creates
  * none). A class place is never collected (shippable false), so an order
- * of class places alone skips the shipping step.
+ * of class places alone skips the shipping step; it gives a ticket with its
+ * code for each person ('gives_tickets', while Tickets is on).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -59,7 +61,8 @@ $bake_product = function ($key) use ($bakes, $categories, $diet_tags) {
     return array(
         'sku'         => 'BAKERY-' . strtoupper($key),
         'title'       => $b['name'],
-        'description' => $b['summary'],
+        // What it is made without or holds stands beside the words.
+        'description' => $b['summary'] . ' ' . implode(' · ', $tags) . '.',
         'price'       => $b['price'],
         'shippable'   => true,
         'featured'    => false,
@@ -90,8 +93,6 @@ foreach ($cakes as $key => $c) {
         'keywords'    => $occasions[$c['occasion']] . ', ' . lang('celebration cake, whole cake, pickup'),
     );
 }
-// The whole cakes of the day, beside the slices the counter sells.
-$cake_products = array_merge($cake_products, $bake_group(array('cake')));
 
 $box_products = array();
 foreach ($gift_boxes as $key => $g) {
@@ -106,8 +107,8 @@ foreach ($gift_boxes as $key => $g) {
     );
 }
 
-// A place in a baking class: nothing to collect, the place is confirmed by
-// e-mail.
+// A place in a baking class: nothing to collect; a ticket with its code for
+// each person, and the day is agreed by e-mail.
 $class_products = array();
 foreach ($baking_classes as $key => $c) {
     $class_products[] = array(
@@ -116,6 +117,7 @@ foreach ($baking_classes as $key => $c) {
         'description' => $c['summary'] . ' ' . lang('We write to agree the class day after the order.'),
         'price'       => $c['price'],
         'shippable'   => false,
+        'gives_tickets' => true,
         'featured'    => false,
         'keywords'    => $levels[$c['level']] . ', ' . lang('baking class, workshop, gift'),
     );
@@ -139,26 +141,40 @@ $shop_groups = array(
         'parent'      => 'bakery_shop',
         'sort_order'  => 2,
         'title'       => $categories['pastry']['title'],
-        'description' => $categories['pastry']['text'] . ' ' . $categories['tart']['text'],
-        'products'    => $bake_group(array('pastry', 'tart')),
+        'description' => $categories['pastry']['text'],
+        'products'    => $bake_group(array('pastry')),
+    ),
+    'bk_slices' => array(
+        'parent'      => 'bakery_shop',
+        'sort_order'  => 3,
+        'title'       => $categories['cake']['title'],
+        'description' => $categories['cake']['text'],
+        'products'    => $bake_group(array('cake')),
+    ),
+    'bk_tarts' => array(
+        'parent'      => 'bakery_shop',
+        'sort_order'  => 4,
+        'title'       => $categories['tart']['title'],
+        'description' => $categories['tart']['text'],
+        'products'    => $bake_group(array('tart')),
     ),
     'bk_cakes' => array(
         'parent'      => 'bakery_shop',
-        'sort_order'  => 3,
-        'title'       => lang('Cakes'),
-        'description' => lang('Celebration cakes sold whole at their smallest size, and the cakes of the day by the slice.'),
+        'sort_order'  => 5,
+        'title'       => lang('Celebration Cakes'),
+        'description' => lang('Celebration cakes sold whole at their smallest size, collected two days after the order.'),
         'products'    => $cake_products,
     ),
     'bk_boxes' => array(
         'parent'      => 'bakery_shop',
-        'sort_order'  => 4,
+        'sort_order'  => 6,
         'title'       => lang('Gift Boxes'),
         'description' => lang('Boxes and tins filled the morning you collect them: a present, or breakfast for the family.'),
         'products'    => $box_products,
     ),
     'bk_classes' => array(
         'parent'      => 'bakery_shop',
-        'sort_order'  => 5,
+        'sort_order'  => 7,
         'title'       => lang('Baking Classes'),
         'description' => lang('A place at the long table, bought for yourself or as a gift.'),
         'products'    => $class_products,
@@ -171,7 +187,7 @@ $catalog = array(
         $pickup['bakes'],
         $pickup['window'],
         lang('A cake is sold at its smallest size; for another size or words on it, send a cake order.'),
-        lang('A class place is confirmed by e-mail with the class day; nothing is collected.'),
+        lang('A class place is a ticket with a code for each person; we write to agree the class day, and nothing is collected.'),
         lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups'  => $shop_groups,
@@ -184,7 +200,7 @@ $sample_product = $shop_groups['bk_breads']['products'][0];
 $shop_steps = array(
     $step(1, lang('Choose your bakes'), lang('Bread, pastries, a whole cake or a gift box; a class place for yourself or as a present.')),
     $step(2, lang('Choose the day'), lang('At the checkout, pick the day you collect: order by 14:00 for the next day, two days ahead for a cake.')),
-    $step(3, lang('Collect at the counter'), lang('Your order waits with your name on it between 10:00 and 18:00; we mail class places with the class day.')),
+    $step(3, lang('Collect at the counter'), lang('Your order waits with your name on it between 10:00 and 18:00; the receipt links the ticket of a class place.')),
 );
 
 $shop_pages[] = array(
@@ -255,6 +271,13 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
     'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                                 'notify_email' => '{{site_email}}'),
 ));
+// The customer's saved products.
+$shop_pages[] = array_merge($shop_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist'), array(
+    'tree' => $page(array(
+        $page_header(lang('Favourites'), lang('The bakes, cakes and classes you saved with the heart.')),
+        $el('section', 'py-5', lang('Favourites'), array($container(array($widget('wishlist')))), array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800))),
+    ), false),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -278,7 +301,79 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
-$shop_widgets = array(
+// A Bootstrap button component: Add to cart, which the listing wraps in the
+// form that adds the product.
+$shop_button = function ($text, $variant, $class = '', $extra = array()) {
+    return array('type' => 'component', 'props' => array_merge(array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
+        'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
+};
+
+// The price before an offer, or the lowest price of the last 30 days while
+// the product is on one; both words are empty otherwise and the line goes.
+$shop_reference = function ($price) use ($el, $span, $bind) {
+    return $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+        $span($price, '', lang('Price'), $bind('__reference_price')),
+    ));
+};
+
+// A product as a line of the menu: its name (the link to its page) and its
+// price with a rule between them, its description and Add to cart.
+$shop_line = function ($p, $tag, $md) use ($el, $link, $span, $col, $bind, $money, $shop_button, $shop_reference) {
+    $price = $money($p['price']);
+    return $col(array(
+        $el('article', 'h-100 d-flex flex-column py-2', lang('Bake'), array(
+            $el('div', 'd-flex align-items-baseline gap-2', lang('Item Head'), array(
+                $el($tag, 'h6 fw-semibold mb-0', lang('Product Name'), array(
+                    $link($p['title'], '#', 'link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                )),
+                $el('div', 'flex-grow-1 border-bottom border-secondary-subtle', lang('Leader')),
+                $span($price, 'pbk-price fw-semibold text-nowrap', lang('Price'), $bind('__price_formatted')),
+            )),
+            $shop_reference($price),
+            $el('div', 'small text-body-secondary mt-1 mb-2', lang('Description'), array(), array_merge(array('text' => $p['description']), $bind('__description'))),
+            $el('div', 'mt-auto', lang('Buy Line'), array(
+                $shop_button(lang('Add to cart'), 'outline-primary', '', array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
+            )),
+        )),
+    ), $md, '', '', '12');
+};
+
+// The listing of one group, every product on one page; the notice after an
+// add names this shop's cart.
+$shop_listing = function ($page_key, $slug, $group, $gutter, $card) use ($widget_root, $row, $loop) {
+    return array(
+        'page'     => $page_key,
+        'requires' => 'ecommerce',
+        'slug'     => $slug,
+        'config'   => array(
+            'regionType'               => 'catalog_listing',
+            'product_group_id'         => '{{product_group:' . $group . '}}',
+            'group_navigation'         => 'none',
+            'items_per_page'           => 24,
+            'order_by_field'           => 'sort_order',
+            'order_by_direction'       => 'ASC',
+            'detail_page_id'           => '{{tab:product}}',
+            'add_to_cart_stay_on_page' => true,
+            'add_to_cart_next_page_id' => '{{tab:cart}}',
+            'empty_message'            => lang('Nothing on sale here right now.'),
+        ),
+        'tree'     => $widget_root(array($row(array($loop(array($card))), $gutter))),
+    );
+};
+
+// Each kind of bake on its own section of the daily bake and in its tab of
+// the home page, and the whole cakes on the celebration cakes page.
+$shop_listings = array();
+foreach (array('bread' => 'bk_breads', 'pastry' => 'bk_pastries', 'cake' => 'bk_slices', 'tart' => 'bk_tarts') as $cat => $group) {
+    $sample = $shop_groups[$group]['products'][0];
+    $shop_listings['bakes_' . $cat]   = $shop_listing('bakes', lang('catalog') . '-' . $cat, $group, '2', $shop_line($sample, 'h3', ''));
+    $shop_listings['counter_' . $cat] = $shop_listing('home', lang('catalog') . '-' . $cat, $group, '4', $shop_line($sample, 'h3', '6'));
+}
+$shop_listings['whole_cakes'] = $shop_listing('cakes', lang('catalog'), 'bk_cakes', '4', $shop_line($cake_products[0], 'h3', '4'));
+
+$shop_widgets = array_merge($shop_listings, array(
 
     // The products on sale, in the editor's listing layout: the Bakery
     // Shop's groups open in place. The notice after an add links this
@@ -362,6 +457,19 @@ $shop_widgets = array(
             'reply'     => true,
             'watch'     => true,
         )),
+    ),
+    // The customer's saved products, on the Favourites page.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array(
+            'regionType'    => 'wishlist',
+            'max_results'   => 100,
+            'login_page_id' => '{{tab:login}}',
+            'shop_page_id'  => '{{tab:shop}}',
+        ),
+        'tree'     => 'starter',
     ),
     'cart' => array(
         'page'     => 'cart',
@@ -449,12 +557,12 @@ $shop_widgets = array(
             ), array_merge($mail_style('margin:0 0 16px'), $show_when('has_shipping'))),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Your order waits at the counter with your name on it on the day you chose, between 10:00 and 18:00; bring this number. For a class place we write within a day to agree the class day.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Your order waits at the counter with your name on it on the day you chose, between 10:00 and 18:00; bring this number. The ticket of a class place, with its code, is on your order\'s page; we write within a day to agree the class day.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('View your order'), '{{page:order}}?order_id=^^__order_id^^'),
             $mail_para(lang('A question about your order? Reply to this e-mail or call us:') . ' ' . $bakery['phone'], 'small mb-0', 'margin:0;font-size:13px'),
         )),
     ),
-);
+));
 
 return array('pages' => $shop_pages, 'widgets' => $shop_widgets, 'catalog' => $catalog);

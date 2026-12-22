@@ -30,11 +30,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_widget_map.php');
 function _test_dtwm_known()
 {
 	return array(
-		'pinegrap-bakery|bakes|product_cards'              => 'catalog products drawn as hand-built cards',
-		'pinegrap-bakery|bakes|product_price'              => 'a catalog product\'s price written by hand',
-		'pinegrap-bakery|cakes|product_price'              => 'a catalog product\'s price written by hand',
-		'pinegrap-bakery|home|product_cards'               => 'catalog products drawn as hand-built cards',
-		'pinegrap-bakery|home|product_price'               => 'a catalog product\'s price written by hand',
 		'pinegrap-bookshop|home|product_cards'             => 'catalog products drawn as hand-built cards',
 		'pinegrap-boutique|home|product_cards'             => 'catalog products drawn as hand-built cards',
 		'pinegrap-boutique|home|product_price'             => 'a catalog product\'s price written by hand',
@@ -103,7 +98,7 @@ function _test_dtwm_known()
 // How many entries the list held when the test came in.
 function _test_dtwm_known_start()
 {
-	return 67;
+	return 62;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no
