@@ -170,3 +170,64 @@ function test_site_kit_links_stay_inside()
 	pg_assert_true(strpos(json_encode($account['widgets']['login_region']['tree']), '{{page:inbox}}') === false, 'the menu drops the inbox');
 	pg_assert_same(array(), pg_site_kit_template($hello, array('search'))['shared'], 'no e-mail page, no e-mail frame');
 }
+
+// The h1 texts of a tree, in order.
+function _site_kit_h1s($node)
+{
+	$out = array();
+	foreach (_tpl_threads_nodes($node) as $n) {
+		if (isset($n['props']['tag']) && $n['props']['tag'] === 'h1') $out[] = isset($n['props']['text']) ? $n['props']['text'] : '';
+	}
+	return $out;
+}
+
+// The h1 count of the editor's starter of a widget kind, read from the
+// text of its case.
+function _site_kit_starter_h1s($js, $kind)
+{
+	$at = strpos($js, "case '" . $kind . "':", strpos($js, 'function _buildStarterTree('));
+	$body = substr($js, $at, 60000);
+	if (preg_match('/\n            case \'[a-z_]+\': \{/', $body, $m, PREG_OFFSET_CAPTURE, 10)) $body = substr($body, 0, $m[0][1]);
+	return preg_match_all("/tag: 'h1'/", $body);
+}
+
+// Cart, checkout, order, profile, e-mail preferences and address book hold
+// a widget whose starter prints no h1: the kit gives each a page header
+// with its title. A page with a heading, its own or its widget's, gets no
+// second one.
+function test_site_kit_every_page_has_one_h1()
+{
+	$kit = pg_site_kit_template(_site_kit_hello(), array_keys(pg_site_kit_parts()));
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$headed = array('cart', 'checkout', 'order', 'profile', 'email_preferences', 'address_book');
+	foreach ($kit['pages'] as $p) {
+		if (in_array($p['key'], pg_site_kit_email_pages(), true)) continue;
+		$own = _site_kit_h1s($p['tree']);
+		$refs = array();
+		_pg_site_kit_widget_refs($p['tree'], $refs);
+		$widget = 0;
+		foreach ($refs as $ref) {
+			$w = $kit['widgets'][$ref];
+			$widget += is_array($w['tree']) ? count(_site_kit_h1s($w['tree'])) : _site_kit_starter_h1s($js, pg_sw_widget_kind($w['config']));
+		}
+		if (in_array($p['key'], $headed, true)) {
+			pg_assert_same(array($p['title']), $own, $p['key'] . ': its title is its h1');
+			pg_assert_same(0, $widget, $p['key'] . ': its widget prints none');
+			$first = $p['tree']['children'][0]['children'][0];
+			pg_assert_same('header', isset($first['props']['tag']) ? $first['props']['tag'] : '', $p['key'] . ': in a page header above the widget');
+		} else {
+			pg_assert_true(count($own) + min(1, $widget) === 1, $p['key'] . ': one h1, the page\'s or its widget\'s');
+		}
+	}
+}
+
+// A page the plan renames shows the new name as its heading too.
+function test_site_kit_heading_follows_the_plan_name()
+{
+	$kit = pg_site_kit_template(_site_kit_hello(), array('shop'));
+	$plan = array('pages' => array(array('key' => 'cart', 'name' => 'My Basket', 'address' => 'basket')), 'stands' => array());
+	$made = _site_kit_pages_by_key(pg_site_kit_for_plan($kit, $plan, array()));
+	pg_assert_same('My Basket', $made['cart']['title']);
+	pg_assert_same(array('My Basket'), _site_kit_h1s($made['cart']['tree']));
+	pg_assert_same(array($made['checkout']['title']), _site_kit_h1s($made['checkout']['tree']), 'a page the plan does not name keeps its title');
+}
