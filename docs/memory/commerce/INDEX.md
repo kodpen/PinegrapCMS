@@ -299,6 +299,7 @@
 - import-decimal-cells.md: Product, contact and user imports read weight, dimensions, commission rate limit and affiliate commission rate with either decimal separator, as the screens do
 - import-products-hunt.md: Import Products bug hunt (2026-12-06, PR #14076): long rows, backslash cells, contact group access, spaced codes, rows without a code, .xlsx without cell references
 - installment-boxes-custom-layout.md: The instalment boxes (.installment_box, Iyzipay) of old custom checkout layouts: script in frontend.src.js, works where the browser refuses storage (#18039), how to try it on a sandbox
+- installment-options-answer.md: get_installment_options (api.php, the installment boxes of custom checkout layouts, Iyzipay): the checked iyzico reply, no warnings when it fails, amounts by installment count
 - iyzico-driver-hunt.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - iyzipay-sdk-php71-patch.md: includes/iyzipay-php (iyzico SDK 2.0.59, asks for PHP 7.4) patched for 7.1: typed properties dropped, \stdClass in the refund mapper; why, what is left, what an SDK update re-applies
 - iyzipay-sdk-php85-patch.md: includes/iyzipay-php 2.0.59 kept quiet on PHP 8.4/8.5: nullable parameters marked, curl_close() guarded; why no update, what an update re-applies (#9485)
@@ -394,6 +395,7 @@
 - offer-use-at-submit.md: The checkout's submit asks again whether the offers an order uses still hold (dates, usage limit, code), under a lock per limited offer and single-use key code (pg_order_offer_use_check(), PR #11414) [decision: decisions-made-schema-69.md]
 - offline-payment-hunt.md: Bug hunt of cash on delivery, bank transfer and orders on account (2026-12-22, PR #17593): what the unpaid transfer sweep leaves out, credit limit, collection and payment name fixes, what read clean
 - one-sale-same-figures-hunt.md: Bug hunt (2026-12-22, PR #17981): one sale's count, total, tax, refund and profit read in every report, screen, export and API answer; what was fixed, what differs on purpose, what was not tried
+- open-cart-tax-switches.md: Tax or Allow tax-exempt switched off while carts are open: the Commerce save takes the stored tax and the ticked exemption off them (pg_open_cart_tax_clear()), which carts are left alone and why
 - order-access-account.md: An order that sells private folder access opens the buyer's account with auto-registration off too (#17809); the checkout's line, and the notice when no account could take it [decision: decisions-made-product-283.md]
 - order-access-contact.md: Whose membership an order renews: the contact of the account the order went to, not the contact made at checkout (pg_order_rights_contact_id())
 - order-address-postcode-note.md: The order screen's warning-only note when a Turkish postcode belongs to another province than the address's state (pg_shipping_postcode_province())
@@ -506,6 +508,7 @@
 - orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1) [decision: here]
 - orders-list-quick-filters.md: All Orders quick filters (Awaiting payment, To ship, Shipped, Delivered): SQL held equal to the pills by an SQLite test, counts over the other filters (#11208) [decision: decisions-made-panel-15.md]
 - orders-list-state-filter.md: The orders list's Billing and Shipping State filters join states by code inside the address's own country (pg_order_list_state_join()), since a state code is unique only per country
+- orders-paged-list.md: Commerce > Orders reads its rows in batches on the server (list table driver); its rights, search, sort, bulk choice over the whole range, and the range that ended in an error
 - orders-table-columns.md: Real column names of orders and order_items (tax, shipping, user_id, order_date, no SKU column), optional columns, status enum, and the shape the external API returns for an order.
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059) [decision: here]
