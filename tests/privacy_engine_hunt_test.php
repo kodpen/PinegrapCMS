@@ -146,3 +146,28 @@ function test_privacy_erase_takes_the_contacts_own_picture()
 	pg_assert_contains("isset(\$leaving_uses[\$table])", $used, 'rows of a table that go are left out');
 	pg_assert_contains('_pg_record_files_used_elsewhere(', pg_test_function_source('pg_record_files_named'), 'every place is asked');
 }
+
+// A gift card line of an order keeps the sender's name and message and the
+// recipient's address beside the card it issues: an erasure replaces them as
+// it does on the card, and the export gives them with the line.
+function test_privacy_gift_card_lines_are_erased_and_exported()
+{
+	$tables = pg_privacy_erase_tables();
+
+	pg_assert_same(
+		array('find' => array('order_id' => 'order_ids', 'recipient_email_address' => 'emails'), 'action' => 'anonymise', 'fields' => array('from_name' => '', 'message' => '', 'recipient_email_address' => '')),
+		$tables['order_item_gift_cards'] ?? null,
+		'the entry'
+	);
+
+	// The buyer's part and the recipient's part, on both tables.
+	foreach (array('gift_cards', 'order_item_gift_cards') as $table) {
+		pg_assert_contains("_pg_privacy_erase_gift_parts('" . $table . "'", pg_test_function_source('_pg_privacy_erase_apply_' . $table), $table);
+	}
+
+	$parts = pg_test_function_source('_pg_privacy_erase_gift_parts');
+	pg_assert_contains("array(array('order_id' => 'order_ids'), array('from_name', 'message'))", $parts, 'a card bought keeps its recipient');
+	pg_assert_contains("array(array('recipient_email_address' => 'emails'), array('recipient_email_address'))", $parts, 'a card received keeps the sender');
+
+	pg_assert_contains('FROM order_item_gift_cards WHERE', pg_test_function_source('pg_privacy_export_collect'), 'the export reads the lines');
+}

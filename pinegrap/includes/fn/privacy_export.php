@@ -932,6 +932,23 @@ function pg_privacy_export_collect(array $found)
     }
 
     $sections['order_items'] = _pg_privacy_export_select("SELECT * FROM order_items WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id", $order_ids);
+
+    // What a gift card line says: who it is from, its message and where it
+    // goes, also before a card is issued from it.
+    if ($sections['order_items']['rows'] && pg_schema_has('order_item_gift_cards', 'order_id')) {
+        $gifts = array();
+
+        foreach (db_items("SELECT id, order_item_id, quantity_number, from_name, recipient_email_address, message, delivery_date FROM order_item_gift_cards WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_item_id, quantity_number, id LIMIT " . ($limit * 20)) as $row) {
+            $gifts[(int) $row['order_item_id']][] = $row;
+        }
+
+        foreach ($sections['order_items']['rows'] as $index => $row) {
+            if (isset($gifts[(int) $row['id']])) {
+                $sections['order_items']['rows'][$index]['gift_cards'] = $gifts[(int) $row['id']];
+            }
+        }
+    }
+
     $sections['ship_tos'] = _pg_privacy_export_select("SELECT * FROM ship_tos WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id", $order_ids);
 
     if (pg_schema_has('order_documents', 'order_id')) {

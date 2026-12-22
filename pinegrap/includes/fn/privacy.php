@@ -903,6 +903,13 @@ function pg_privacy_erase_tables()
             'message'                 => '',
             'recipient_email_address' => '',
         )),
+        // The order line a card is issued from holds the same three, also
+        // before the order is paid (_pg_privacy_erase_apply_order_item_gift_cards()).
+        'order_item_gift_cards' => array('find' => array('order_id' => 'order_ids', 'recipient_email_address' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+            'from_name'               => '',
+            'message'                 => '',
+            'recipient_email_address' => '',
+        )),
         // The person's store credit is voided and no longer names their
         // account (_pg_privacy_erase_apply_store_credit()); the cards stay
         // with the orders that spent them.
@@ -1284,6 +1291,7 @@ function pg_privacy_erase_labels()
         'shipment_labels'              => lang('Shipping labels'),
         'ad_conversion_events'         => lang('Ad service events'),
         'gift_cards'                   => lang('Gift cards'),
+        'order_item_gift_cards'        => lang('Gift card details on order lines'),
         'store_credit'                 => lang('Store credit'),
         'subscriptions'                => lang('Subscriptions'),
         'erp_accounts'                 => lang('Current accounts'),
@@ -2656,6 +2664,28 @@ function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $nam
  */
 function _pg_privacy_erase_apply_gift_cards($where, array $fields, array $scope, $name)
 {
+    _pg_privacy_erase_gift_parts('gift_cards', $fields, $scope, $name);
+}
+
+/**
+ * The order line a gift card is issued from loses the same parts.
+ */
+function _pg_privacy_erase_apply_order_item_gift_cards($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_gift_parts('order_item_gift_cards', $fields, $scope, $name);
+}
+
+/**
+ * The two parts of a table that holds gift cards: the sender's name and
+ * message of the cards the person bought, the address of those sent to them.
+ *
+ * @param string $table
+ * @param array  $fields  the entry's columns this site has
+ * @param array  $scope
+ * @param string $name
+ */
+function _pg_privacy_erase_gift_parts($table, array $fields, array $scope, $name)
+{
     $parts = array(
         array(array('order_id' => 'order_ids'), array('from_name', 'message')),
         array(array('recipient_email_address' => 'emails'), array('recipient_email_address')),
@@ -2666,7 +2696,7 @@ function _pg_privacy_erase_apply_gift_cards($where, array $fields, array $scope,
         $part_fields = array_intersect_key($fields, array_flip($part[1]));
 
         if (($part_where !== '') && $part_fields) {
-            _pg_privacy_erase_write('gift_cards', $part_where, $part_fields, $name);
+            _pg_privacy_erase_write($table, $part_where, $part_fields, $name);
         }
     }
 }
