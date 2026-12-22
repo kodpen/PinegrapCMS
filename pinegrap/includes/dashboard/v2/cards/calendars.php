@@ -61,6 +61,18 @@ function pg_dashboard_v2_calendar_event_url(array $event)
     return $url;
 }
 
+/**
+ * An occurrence's start time. An event's date and time are the site's: read
+ * in the person's own zone, the time stood beside the site's day.
+ *
+ * @param int $start
+ * @return string plain text
+ */
+function pg_dashboard_v2_calendar_time($start)
+{
+    return get_absolute_time(array('timestamp' => $start, 'type' => 'time', 'timezone_type' => 'site', 'format' => 'plain_text'));
+}
+
 function pg_dashboard_v2_card_calendars($user, $period, $compare)
 {
     if (!defined('CALENDARS') || (CALENDARS !== true) || (validate_calendars_access($user, true) == false)) {
@@ -123,7 +135,7 @@ function pg_dashboard_v2_card_calendars($user, $period, $compare)
             'text' => (string) $event['name'],
             'note' => $all_day
                 ? lang('All day')
-                : get_absolute_time(array('timestamp' => $start, 'type' => 'time', 'format' => 'plain_text')),
+                : pg_dashboard_v2_calendar_time($start),
             'url'  => pg_dashboard_v2_calendar_event_url($event),
         );
     }
