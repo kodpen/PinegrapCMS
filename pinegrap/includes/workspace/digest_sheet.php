@@ -185,7 +185,8 @@ function ws_digest_sheet_order_rows($kind, $orders, $now)
  * questions with their age, the oldest WS_DIGEST_SHEET_NAMED of each, then
  * how many more. Pure.
  *
- * @param array[] $approvals  title, message_id, created_at
+ * @param array[] $approvals  title ('' when it is not for every reader of
+ *                            the digest), message_id, created_at
  * @param array[] $questions  message_id, created_at
  * @param int     $now
  * @return array[]
@@ -779,6 +780,20 @@ function ws_digest_sheet_orders($asker, $now)
 }
 
 /**
+ * May an approval's title stand on the sheet? Only what everybody who reads
+ * the digest's channel may read: a public channel's, or that channel's own.
+ * Pure.
+ *
+ * @param array|null $channel           the approval's channel
+ * @param int        $digest_channel_id
+ * @return bool
+ */
+function ws_digest_sheet_title_shown($channel, $digest_channel_id)
+{
+    return is_array($channel) && (((string) ($channel['kind'] ?? '') === 'public') || ((int) ($channel['id'] ?? 0) === (int) $digest_channel_id));
+}
+
+/**
  * Approvals and agent questions waiting for the asker's answer, in the
  * channels the assistant may tell of for them.
  *
@@ -796,9 +811,13 @@ function ws_digest_sheet_waiting($asker, $now, $agent = 'ai')
     $made = $ids ? (array) db_items("SELECT id, created_at FROM ws_approvals WHERE id IN (" . implode(',', $ids) . ")") : array();
     $made = array_column($made, 'created_at', 'id');
 
+    $digest_channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
+
     foreach ($waiting as $approval) {
-        if (ws_digest_sheet_channel($asker, (int) $approval['channel']['id'], $agent)) {
-            $approvals[] = array('title' => (string) $approval['title'], 'message_id' => (int) $approval['message_id'], 'created_at' => (int) ($made[(int) $approval['id']] ?? $now));
+        $channel = ws_digest_sheet_channel($asker, (int) $approval['channel']['id'], $agent);
+
+        if ($channel) {
+            $approvals[] = array('title' => ws_digest_sheet_title_shown($channel, $digest_channel_id) ? (string) $approval['title'] : '', 'message_id' => (int) $approval['message_id'], 'created_at' => (int) ($made[(int) $approval['id']] ?? $now));
         }
     }
 

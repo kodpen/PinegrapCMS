@@ -171,3 +171,18 @@ function test_workspace_digest_sheet_mail_somebody_can_answer()
 	pg_assert_same(1, count($rows), 'the removed mailbox has no row');
 	pg_assert_same(array(1, 1, 'Support'), array((int) $rows[0]['box_id'], (int) $rows[0]['count'], (string) $rows[0]['name']), 'the open one with its name');
 }
+
+// Everybody who reads the digest's channel reads its lines: what an approval
+// of another closed channel is about stays in that channel.
+function test_workspace_digest_sheet_private_approval_keeps_its_title()
+{
+	pg_assert_true(ws_digest_sheet_title_shown(array('id' => 4, 'kind' => 'public'), 9), 'a public channel');
+	pg_assert_true(ws_digest_sheet_title_shown(array('id' => 9, 'kind' => 'private'), 9), 'the digest\'s own channel');
+	pg_assert_false(ws_digest_sheet_title_shown(array('id' => 4, 'kind' => 'private'), 9), 'another private channel');
+	pg_assert_false(ws_digest_sheet_title_shown(array('id' => 4, 'kind' => 'thread'), 9), 'a discussion of a few');
+	pg_assert_false(ws_digest_sheet_title_shown(null, 9), 'no channel');
+
+	$row = ws_digest_sheet_waiting_rows(array(array('title' => '', 'message_id' => 40, 'created_at' => 0)), array(), 3 * 86400)[0];
+	pg_assert_same('An approval asked for waits for an answer: 3 days.', $row['facts'], 'the wait alone');
+	pg_assert_same('<#message:40>', $row['tag'], 'its tag opens for whoever may read it');
+}
