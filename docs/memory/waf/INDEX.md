@@ -57,6 +57,7 @@
 - waf-country-restriction.md: Firewall country restriction (waf_handle_country()): place in waf_run(), allow/block, unknown country, exemptions (panel sign-in for anyone, other panel scripts for staff only), save guard.
 - waf-csp-builtin-and-reporter.md: Built-in CSP policy (learning mode), waf_csp_policy() allowlist rule for new panel external resources, standalone csp_report.php collector and its storage.
 - waf-db-guard-connection-failures.md: includes/db_guard.php rules: no fatal on DB connect error, only transient errors trip, guard runs before functions.php, circuit breaker with probing.
+- waf-event-attributes.md: Which browser events the rule xss-handler knows (waf_event_attributes()): every one, by name or by an open family, never "on" plus any letters; how to add one
 - waf-fail2ban-log.md: data/firewall.log fail2ban line format (path= on every line, the rule on BAN), which code paths write it, ip= is always the visitor address, rotation; a line for every new deny path.
 - waf-false-positives-and-reference.md: view_waf_log.php likely false positive evidence and Allow/Remove actions, and the stored waf_reference() number shown on block pages.
 - waf-geo-country-lookup.md: pg_geo_country() (includes/geo.php): edge header, server module or the site's DB-IP database, trust rules, no network call on a request; how data/geo is fetched, built and kept (includes/fn/geo.php).
@@ -84,6 +85,7 @@
 - waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187) [decision: decisions-made-waf.md]
 - waf-settings-save-and-release.md: Firewall save acts at once: rewrites the ban mirror; Addresses › "See the bans" drawer lists automatic bans with Release; Sensitivity moves only the signature threshold [decision: decisions-made-waf-2.md]
 - waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless' [decision: decisions-made-waf-2.md]
+- waf-signed-form.md: A customer's SMS Twilio posts as a form was refused by the signature scan and banned Twilio's address: a form whose provider signature verifies is left out of the scan (waf_form_is_signed())
 - waf-subresource-sign-in-fetches.md: A sub-resource fetch (image, style, script, font, media) of a protected file answers 403, never the sign-in redirect; such a fetch of a sign-in screen is not counted as sensitive (#1989) [decision: decisions-made-files.md, decisions-made-waf.md]
 - waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750). [decision: here]
 - waf-unlisted-public-proxy.md: A public proxy Trusted Proxies does not list: the finding, the staff-only state file, the Add this proxy to Trusted Proxies box, the System Status tile, not counted while it stands (#9326) [decision: decisions-made-waf-2.md]

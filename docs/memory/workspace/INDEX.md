@@ -509,6 +509,7 @@
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): Try error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers and their data terms, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md]
+- my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
@@ -610,10 +611,12 @@
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
+- task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
 - tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word [decision: here]
 - tasks-merge-census.md: MC6 census of the task screens (2026-12-22): My Tasks, a channel's Board tab, the task card, the task drawer: what each has, what is one already, which code builds it
+- template-screen-long-names.md: Channel template screen on a phone: the "After these tasks" toggles end a long name in an ellipsis, a card in a writing box wraps its name (#17914)
 - thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, nothing restyled on .ws-app, rows held out of layout after the first drag, agent lines fitted at release, measurements
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
@@ -749,7 +752,7 @@
 - workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles [decision: decisions-made-workspace-61.md]
 - workspace-board-design-rules.md: The rules every new channel Board part keeps (one card, status fixed and column free, built once and shown everywhere, Flows not rule tables, API parity) and what is never built on the board [decision: decisions-made-workspace-55.md]
 - workspace-board-ease-drawing.md: The drawing (removed, built by BE1 to BE3) of a card's "⋯" and menu, the cover box, a file dropped on a card, the first labels, phone; six boards with numbered lists [decision: decisions-made-workspace-68.md]
-- workspace-board-file-drop.md: A file dropped on a channel Board card (BE2, #15180): which drags and cards take it, the ring and the cover place, the upload as "Add a file", the cover, the toast with "Undo"
+- workspace-board-file-drop.md: A file dropped on a card of a channel's Board or My Tasks' Board (#15180): which drags and cards take it, the ring and cover place, the upload, the cover, "Undo"
 - workspace-board-import-api.md: The Trello import in the external API: POST /workspace/board-imports stages the export with the choices, /{id}/run writes a batch a call; no MCP, the run lock
 - workspace-board-import-trello.md: A Trello board's JSON export read as a new channel's board (BD6 first part): the reader, the stage, the preview's answer, limits, what maps to what, what is left out
 - workspace-board-import-write.md: A staged Trello board written as a new channel (BD6 second part): the New channel window's row and dialog, the columns over the statuses and the 12-column count, the batches, finish, the summary line
@@ -787,7 +790,7 @@
 - workspace-channel-board-columns.md: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
 - workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column [decision: here]
 - workspace-channel-board-drawing.md: The drawing of a channel's Board tab (BM1 to BM5, built): one sheet of four boards, the board view, the list view, the Automations drawer, phone width
-- workspace-channel-board-list-read.md: What the List view of a channel's Board tab and the Tasks tab of a room without a board read: up to 500 tasks, with "Who", "Only mine" and "Label" as conditions of the read
+- workspace-channel-board-list-read.md: What a channel's Board tab reads (Board view, its four figures, List view), and the Tasks tab of a room without a board: up to 500 tasks, with "Who", "Only mine" and "Label" as conditions of the read
 - workspace-channel-board-look.md: Channel Board tab look (BM3 #11670): the four figures as filters, column heads with the work limit, task cards with labels, column chip and field line, due chip, drop place [decision: decisions-made-workspace-51.md]
 - workspace-channel-board-rules-archived.md: An archived channel's board rules (Automations): shown read-only, every change refused, not run when a task event comes, no new flow made a rule of it [decision: here]
 - workspace-channel-board-rules.md: The rules of a channel's board on the server (BM4 #11567): the four ready rules, which flows are the rules, a rule made, published, resumed and paused, the gate, the panel actions
@@ -1036,6 +1039,7 @@
 - workspace-flows-from-table.md: Run from a workflow table (F6c-a #3145, F6c-b, decision #3122): rows compiled into a draft flow (ws_flow_from_wtable()), rights; Run's optional customer, one open run per flow and contact [decision: decisions-made-workspace-2.md]
 - workspace-flows-layout-down.md: A flow laid out top to bottom (#15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
 - workspace-flows-leave.md: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, events offered, a run's subject from its event, the hook by idx_subject, status left, the name window's part
+- workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
 - workspace-flows-mcp-box-writes.md: The MCP box with a tool that asks first (F8c-1 #3144, canvas F8c-2 #3321): asks the flow's owner in a channel, waits on approval:<id>, calls once with their own account and the approved arguments
 - workspace-flows-mcp-box.md: The MCP box of flows (F8a #3000, F8b #3028 canvas, answer 5): step kind mcp runs a connected server's tool through ws_mcp_tool_call() with the owner's account, its answer an output; asking first: F8c
@@ -1065,6 +1069,7 @@
 - workspace-flows-records-box.md: A list's new posts mailed by themselves to a contact group (records box, contact group, ready flow); features D1 to D13 checked against the code with their PRs [decision: here]
 - workspace-flows-records-window.md: The flow box Read the records of a list (list_records, #9978): the feed's pick, a page open to everyone, the window of only new records (ws_scheduled_runs.started_at), a record's date, left out, Try [decision: here]
 - workspace-flows-references.md: The reference check of a flow (D4, PR #2305): bad_reference for {{node.*}} of a missing, later or field-less box; a warning for a box that may not run, unless a fallback is written
+- workspace-flows-retry-return-arrows.md: A flow box tried again or skipped by hand on a later round of a return arrow (#17823): which skipped rows are taken back and at which pass, what Skip runs, why a run must not lose its first pass
 - workspace-flows-retry-skip.md: A failed box of a flow run tried again on its own (3d, PR #2275, retry/retry_after) or by hand or skipped (F5a, PR #2098, ws_flow_step_mend()): which boxes, owner only, double click, routes, canvas
 - workspace-flows-return-arrow-canvas.md: Return arrows on the flow canvas (#15787): made by drawing to a box before, the count row, dashed round its boxes with a ↺ n pill, the List view line, a box's pass in a run
 - workspace-flows-return-arrows.md: Flow arrows that lead back (#15630): the back count on an arrow, what the graph check refuses (bad_return), the walk of the returned boxes at passes 1..n, values read at a pass
@@ -1310,6 +1315,7 @@
 - workspace-task-board-events.md: workspace.task.updated (changed[]) and workspace.board.changed (a column, label or task field made, changed, moved, removed), start_date and parent in task payloads, the board stamp, the Trello hush
 - workspace-task-command.md: The /task (/görev) command in the composer: Enter on its preview card creates the task (same text, card on screen, no leave clash), the / picker finds every Turkish and English name, /help is listed
 - workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast [decision: decisions-made-workspace-70.md]
+- workspace-task-description-box-kept.md: The task page's open description box stays with its words while a label, a cover, a field or a note is saved (#17681): redraw() carries it, which file tags it takes, what still drops it
 - workspace-task-due-clears-reminder.md: Clearing a Workspace task's due date clears its reminder, due time and "Remind on every repeat"; a new reminder without a date is still refused; the line the task page and the drawer show [decision: here]
 - workspace-task-duplicate.md: "Duplicate" in a task's menu (BD9): opens New task filled from the task, nothing written until Create the task; what is copied, the ws_task_duplicate panel action, what BD3 and BD5 still wire
 - workspace-task-fields-new-task.md: The "New task" window draws the channel's task fields part (TF2); values are checked when typed and written with the new task [decision: here]

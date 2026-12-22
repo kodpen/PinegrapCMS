@@ -281,6 +281,7 @@
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-280.md: Decisions made, product part 280 (2026-12-22): what an ERP clerk without the contacts right sees of a contact: the linked one in full, the linking search and an unlinked one by name and company only
 - decisions-made-product-281.md: Decisions made, product part 281 (2026-12-22, architect): contact import and consent, membership days on a cancel, a flow's e-mail to a marketplace buyer, the live theme's file, a member's own upload
+- decisions-made-product-282.md: Decisions made, product part 282 (2026-12-22): the File Manager refuses to delete the site's live theme, on its own, in a selection or with its folder
 - decisions-made-product-283.md: Decisions made, product part 283 (2026-12-22): an order that sells private folder access opens the account whatever the checkout's switch says; a quiz form gives its grants only to those who pass
 - decisions-made-product-284.md: Decisions made, product part 284 (2026-12-22, architect): four record kinds join the Translations screen; the booking widget's e-mail sentence and manage link; an erasure and ERP log lines
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units

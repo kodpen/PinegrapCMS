@@ -489,7 +489,7 @@
 - sheet-formulas-2-hunt.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
 - sheet-import-door-safety.md: The spreadsheet import door's guards from the bug hunt (#10619): reader by content, the CSV written row by row, waiting workbooks swept by age
 - sheet-import-upload.md: How the CSV-only importers take .xlsx, .ods and .xls (pg_sheet_import_upload(), OS2a #10523); the sheet question, also on Products > Import and the bank import (OS2c)
-- sheet-read-dates-numbers.md: How the sheet reader counts dates (1904 workbooks, Excel's days before 1900-03-01), writes an .xls number, and how the import CSV survives the importers' backslash escape (#13545)
+- sheet-read-dates-numbers.md: Dates in and out of a workbook (1904 count, Excel's days before 1900-03-01, a date before 1900 as text), how the reader writes an .xls number, the import CSV's backslash escape (#13545)
 - sheet-reader-differences.md: The sheet reader's .xls fixes to excel_reader2.php (SST, memory), .xlsx parts found through the relationships, its deliberate differences from PHPExcel, its tests
 - sheet-reader-html-table.md: Why the importers read a workbook-named file that is an HTML table (a bank's ".xls" statement), the order its character set is chosen in, what stays out [decision: here]
 - sheet-reader-html.md: The sheet reader's HTML table (pg_sheet_html_rows()): a bank's "export to Excel" that is HTML under .xls/.xlsx/.ods, read by its content; rows, cells, charset, safety and ceilings

@@ -551,6 +551,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-281.md: Does a flow's e-mail to the record's person reach a marketplace order's buyer? (architect, 2026-12-22, #17817)
 - decisions-made-product-281.md: May the live theme's file go to the Recycle Bin? (architect, 2026-12-22, #17780)
 - decisions-made-product-281.md: May a member open the file they sent with their own record? (architect, 2026-12-22, #17755)
+- decisions-made-product-282.md: May the site's live theme be sent to the bin from the File Manager? (architect, 2026-12-22)
 - decisions-made-product-283.md: What happens when private folder access is bought without an account? (owner, 2026-12-22, agent channel poll, message 5243, #17809)
 - decisions-made-product-283.md: Does a quiz form give its grants to a visitor who did not pass? (owner, 2026-12-22, agent channel poll, message 5289, #17885)
 - decisions-made-product-283.md: How is a quiz question with several right options read? (architect, 2026-12-22, #17884)
