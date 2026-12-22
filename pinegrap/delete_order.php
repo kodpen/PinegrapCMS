@@ -32,7 +32,8 @@ function delete_order($request) {
 
     pg_audit_record('delete', 'orders', (int) $order['id'], $audit_before);
 
-    // Its bell rows (new order, sold beyond stock, its returns) and their
+    // Its bell rows (new order, sold beyond stock, its returns, the automatic
+    // invoice it did not get) and their
     // read marks.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('order_id', (int) $order['id']);
