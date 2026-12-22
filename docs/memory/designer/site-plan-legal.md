@@ -13,7 +13,7 @@ module: site_legal
 - The others: a site page whose name, folded as an address, holds a word of the item (`gizlilik`, `cerez`, `iade`, `cayma`, `satici`, `erisilebilirlik`, their English words).
 - A KVKK or terms row not set but with a page recognised by its name has it as `suggest`; the screen starts that row answered "It is at…" that page.
 - A page in the Recycle Bin counts nowhere (rows, picker, settings, the checkout page the Terms Page is written to), nor a checkout row whose page is gone or binned: a deleted policy read "Already there" before.
-- `pg_site_legal_rows()` is pure; `pg_site_legal_site()` reads the site (pages by name, at most `PG_SITE_LEGAL_PICK` = 500, also the picker's list).
+- `pg_site_legal_rows()` is pure; `pg_site_legal_site()` reads the site (pages by name, at most `PG_SITE_LEGAL_PICK` = 500, also the picker's list). A site with more: a second query adds the pages the settings name and those named after an item (`pg_site_legal_pages_sql()`); a KVKK page past the first 500 read "Missing" and "Make it" wrote over it.
 
 ## What does the plan screen show?
 - "Legal pages" under the kit's rows: a row an item, needed ones first; a pill Already there (teal, with "On the page /…" or the switch's place), Missing (amber), Not needed (gray).

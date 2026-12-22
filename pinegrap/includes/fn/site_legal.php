@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Site pages the "It is at" picker lists at most.
+// Site pages the legal check reads by name order, and reads again by the
+// items' words on a site that has more.
 define('PG_SITE_LEGAL_PICK', 500);
 
 /**
@@ -183,8 +184,41 @@ function pg_site_legal_checkout_sql($table, $terms, $bin)
 }
 
 /**
+ * The query for the site's pages the check reads: the first by name, or,
+ * with $set, the pages of these ids and then the pages whose name holds an
+ * item's word or its name in the panel's language. Pure but for lang().
+ *
+ * @param int[]      $bin pg_recycle_bin_folder_ids()
+ * @param int[]|null $set the pages the settings name
+ * @return string
+ */
+function pg_site_legal_pages_sql($bin, $set = null)
+{
+    $where = "page_name <> ''" . pg_designer_not_binned_sql_for($bin, 'page_folder');
+    $order = 'page_name';
+
+    if (is_array($set)) {
+        $ids = implode(',', array_map('intval', array_merge(array(0), $set)));
+        $names = pg_site_legal_names();
+        $like = array();
+
+        foreach (pg_site_legal_items() as $key => $item) {
+            foreach ($item['page'] ? array_merge($item['words'], array(pg_site_plan_address($names[$key]))) : array() as $word) {
+                $like[$word] = "page_name LIKE '%" . e(str_replace('-', '%', $word)) . "%'";
+            }
+        }
+
+        $where .= " AND (page_id IN ($ids) OR " . implode(' OR ', $like) . ')';
+        $order = "page_id IN ($ids) DESC, page_name";
+    }
+
+    return "SELECT page_id, page_name FROM page WHERE $where ORDER BY $order LIMIT " . PG_SITE_LEGAL_PICK;
+}
+
+/**
  * What the site holds for the check: its pages by id (name order, at most
- * PG_SITE_LEGAL_PICK), the KVKK notice page, the first checkout page's
+ * PG_SITE_LEGAL_PICK; on a site that has more, besides these the pages the
+ * settings name and those named after an item), the KVKK notice page, the first checkout page's
  * Terms Page (express order, then order preview) and the legal documents
  * switch. A page in the Recycle Bin is not on the site: it is no answer,
  * and neither is a checkout page's row whose page is gone or there.
@@ -195,20 +229,27 @@ function pg_site_legal_site()
 {
     $pages = array();
     $bin = pg_recycle_bin_folder_ids();
-
-    foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_name <> ''" . pg_designer_not_binned_sql_for($bin, 'page_folder') . " ORDER BY page_name LIMIT " . PG_SITE_LEGAL_PICK) as $row) {
-        $pages[(int) $row['page_id']] = (string) $row['page_name'];
-    }
-
     $terms = 0;
 
     foreach (array('express_order_pages', 'order_preview_pages') as $table) {
         $terms = $terms ?: (int) db_value(pg_site_legal_checkout_sql($table, true, $bin));
     }
 
+    $kvkk = defined('ECOMMERCE_KVKK_PAGE_ID') ? (int) ECOMMERCE_KVKK_PAGE_ID : 0;
+    $rows = db_items(pg_site_legal_pages_sql($bin));
+    $rows = is_array($rows) ? $rows : array();
+    $more = count($rows) >= PG_SITE_LEGAL_PICK ? db_items(pg_site_legal_pages_sql($bin, array($kvkk, $terms))) : array();
+
+    foreach (array_merge($rows, is_array($more) ? $more : array()) as $row) {
+        $pages[(int) $row['page_id']] = (string) $row['page_name'];
+    }
+    if ($more) {
+        uasort($pages, 'strcasecmp');
+    }
+
     return array(
         'pages'     => $pages,
-        'kvkk'      => defined('ECOMMERCE_KVKK_PAGE_ID') ? (int) ECOMMERCE_KVKK_PAGE_ID : 0,
+        'kvkk'      => $kvkk,
         'terms'     => $terms,
         'documents' => defined('ECOMMERCE_LEGAL_DOCUMENTS') && ECOMMERCE_LEGAL_DOCUMENTS,
     );

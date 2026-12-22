@@ -147,3 +147,27 @@ function test_site_legal_setup_leaves_out_the_bin()
 	pg_assert_same(array('terms'), $out['keys']);
 	pg_assert_same(array('table' => 'express_order_pages', 'id' => 7), $out['on'], 'a checkout page binned since the run gives way to the site\'s');
 }
+
+// A site of more pages than the picker lists: the page a setting names and a
+// page named after an item are read all the same, so the owner's own KVKK
+// page is not called missing (and written over by "Make it in this design").
+function test_site_legal_site_reads_past_the_picker()
+{
+	$out = _site_legal_site_run(array('kvkk' => 9001, 'express' => array(array(9004, 9002))),
+		'for ($i = 1; $i <= 600; $i++) { $GLOBALS["t"]["page"][$i] = array(sprintf("blog-%04d", $i), 1); }
+	$GLOBALS["t"]["page"] += array(9001 => array("data-notice", 1), 9002 => array("our-sale-rules", 1), 9003 => array("privacy-policy", 1), 9004 => array("order", 1), 9005 => array("wholesale", 1));
+	$s = pg_site_legal_site();
+	$out = array("count" => count($s["pages"]), "last" => array_slice(array_values($s["pages"]), -3));
+	foreach (pg_site_legal_rows(array("data" => true, "shop" => true), $s) as $r) { $out["rows"][$r["key"]] = $r["page"] ? $r["page"]["id"] : 0; }
+	return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(9001, $out['rows']['kvkk'], 'the KVKK page set in the settings');
+	pg_assert_same(9002, $out['rows']['terms'], 'the checkout\'s Terms Page');
+	pg_assert_same(9003, $out['rows']['privacy'], 'a page recognised by its name');
+	pg_assert_same(503, $out['count'], 'the picker\'s pages and those three');
+	pg_assert_same(array('data-notice', 'our-sale-rules', 'privacy-policy'), $out['last'], 'in name order');
+}
