@@ -119,7 +119,7 @@ $support_pages[] = array(
         'notify_subject'       => lang('New support request: ^^app^^ – ^^subject^^'),
         'notify_page_id'       => '{{tab:email_ticket_new}}',
         'confirm_email'        => 1,
-        'confirm_subject'      => lang('We received your support request'),
+        'confirm_subject'      => lang('I received your support request'),
         'confirm_page_id'      => '{{tab:email_ticket_received}}',
     ),
     'tree'             => $page(array(
@@ -638,7 +638,7 @@ $support_widgets = array(
     ),
     'email_ticket_client' => $mail_detail('email_ticket_received', 'support', lang('The support request could not be found.')) + array(
         'tree' => $widget_root(array(
-            $mail_heading(lang('We received your support request')),
+            $mail_heading(lang('I received your support request')),
             $mail_greeting(),
             $mail_para(lang('Thank you for writing. I read every request myself and answer within two working days.')),
             $mail_ticket(),

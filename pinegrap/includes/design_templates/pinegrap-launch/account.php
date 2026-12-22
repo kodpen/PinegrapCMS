@@ -193,9 +193,9 @@ $sample_posts = array(
     ),
     array(
         'title'       => lang('Trade in your old phone instead of keeping it in a drawer'),
-        'summary'     => lang('A quote within two working days, credit off your new Orbit, and the old phone repaired or recycled.'),
+        'summary'     => lang('A quote within a working day, credit off your new Orbit, and the old phone repaired or recycled.'),
         'content'     => $post_body(array(
-            lang('Tell us the model and the condition of your old phone and send two photos; a quote comes back within two working days.'),
+            lang('Tell us the model and the condition of your old phone and send two photos; a quote comes back within a working day.'),
             lang('Accept it and the credit comes off your new Orbit. We collect the old phone when the new one is delivered.'),
             lang('Phones that still work are repaired and sold again; the rest are taken apart so their materials are used again.'),
         )),
