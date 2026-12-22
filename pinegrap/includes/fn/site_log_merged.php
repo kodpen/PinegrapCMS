@@ -484,7 +484,11 @@ function pg_site_log_merged_entries(array $source, array $terms, $selection, $ty
     $entries = array();
     $total = 0;
 
-    if (($type === '') || ($type === 'site')) {
+    // Rows picked from the files alone ask the table for nothing.
+    $picks_files = ($selection !== null) && ($selection['mode'] === 'ids') && $selection['ids']
+        && (min($selection['ids']) >= pg_site_log_error_first_id('installation_directory'));
+
+    if ((($type === '') || ($type === 'site')) && !$picks_files) {
         $rows = pg_site_log_merged_rows($source, $terms, $selection, $after, $need, $counts);
 
         if ($rows === false) {
@@ -545,6 +549,13 @@ function pg_site_log_merged_page(array $source, array $terms, $cursor, $batch, a
 
     $keys = pg_site_log_list_sort_keys();
     $selection = (isset($source['selection']) && is_array($source['selection'])) ? $source['selection'] : null;
+
+    // Rows picked one by one stay selected when a type button is pressed:
+    // they are the rows asked for, whatever type the list shows.
+    if (($selection !== null) && ($selection['mode'] === 'ids')) {
+        $type = '';
+    }
+
     $data = ($cursor === null) ? null : pg_list_table_cursor_decode($source, $cursor);
     $compare = pg_site_log_merged_compare($source['levels']);
     $by_time = (count($source['levels']) === 1) && ($source['levels'][0]['sort'] === 'time');

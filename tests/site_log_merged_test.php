@@ -181,6 +181,13 @@ function test_site_log_merged_export_of_picked_rows()
 	$page = pg_site_log_merged_page($scope['source'], $scope['terms'], null, 100, $range, 'warn', $entries);
 	pg_assert_same(array((string) $picked[1], (string) $picked[0]), site_log_merged_test_ids($page), 'the picked entries, in the list\'s order');
 
+	// A type button leaves the picked rows selected, so they are written
+	// whatever type the list shows.
+	foreach (array('error', 'site') as $type) {
+		$page = pg_site_log_merged_page($scope['source'], $scope['terms'], null, 100, $range, $type, $entries);
+		pg_assert_same(array((string) $picked[1], (string) $picked[0]), site_log_merged_test_ids($page), 'the picks under the type ' . $type);
+	}
+
 	$scope = pg_list_view_export_scope($source, array('mode' => 'condition', 'search' => 'text', 'params' => array(), 'except' => $picked, 'as_of' => time()), '');
 	pg_assert_same(array('text'), $scope['terms']);
 	$page = pg_site_log_merged_page($scope['source'], $scope['terms'], null, 100, $range, 'warn', $entries);
