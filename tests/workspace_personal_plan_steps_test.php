@@ -106,6 +106,18 @@ function test_workspace_personal_plan_step_save_writes_the_mark_the_drawer_shows
 	pg_assert_same(0, ws_personal_plan_step_done_at($orphan_done, false, $now, $live), 'and cleared from it');
 }
 
+// A task in the bin is a deleted one to the drawer (its step is ticked there
+// again), so the save reads the live tasks alone, as the drawer does.
+function test_workspace_personal_plan_step_save_counts_a_binned_task_as_deleted()
+{
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
+	$save = substr($module, (int) strpos($module, 'function ws_personal_plan_steps_save('));
+	$save = substr($save, 0, (int) strpos($save, "\n}\n"));
+
+	pg_assert_same(1, preg_match('/SELECT id FROM ws_tasks WHERE [^;]*ws_task_live_sql\(\)/', $save), 'the tick of a step whose task is in the bin is saved');
+	pg_assert_same(0, preg_match('/task_id = [^0]/', $save), 'and its tie stays, for a restore');
+}
+
 // Two tabs of one plan: the save of the one opened first removes what was
 // removed in it, not the step the other tab added since.
 function test_workspace_personal_plan_step_save_keeps_what_another_tab_added()

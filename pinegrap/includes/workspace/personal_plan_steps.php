@@ -310,10 +310,11 @@ function ws_personal_plan_steps_save($viewer, $plan_id, $steps, $known = null)
         return array('error' => lang(array('string' => 'A roadmap keeps at most {var:1} steps.', 'vars' => WS_PERSONAL_PLAN_STEP_MAX)));
     }
 
-    // The tied tasks that still exist: a step whose task was deleted is
-    // ticked in the drawer again and its mark is saved.
+    // The tied tasks that still exist: a step whose task was deleted, or is
+    // in the bin, is ticked in the drawer again and its mark is saved. The
+    // tie stays, so a restored task is followed again.
     $tied = array_values(array_unique(array_filter(array_map('intval', array_column($existing, 'task_id')))));
-    $live = empty($tied) ? array() : array_map('intval', array_column((array) db_items("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', $tied) . ")"), 'id'));
+    $live = empty($tied) ? array() : array_map('intval', array_column((array) db_items("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', $tied) . ") AND " . ws_task_live_sql()), 'id'));
 
     foreach ($clean['steps'] as $position => $step) {
         $old = $existing[$step['id']] ?? null;

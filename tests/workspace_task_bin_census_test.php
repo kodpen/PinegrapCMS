@@ -37,7 +37,6 @@ function workspace_task_bin_census_allowed()
 		'includes/workspace/guests.php::ws_guest_messages'               => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',
 		'includes/workspace/notify.php::ws_inbox_reach_lost'             => 'a lost channel takes the inbox lines of its binned tasks too, so a restore never shows them to who lost it',
 		'includes/workspace/notify.php::ws_inbox_reach_regained'         => 'a regained channel gives back the inbox lines of its binned tasks too',
-		'includes/workspace/personal_plan_steps.php::ws_personal_plan_steps_save' => 'a step keeps its tie to a binned task, so a restore brings the tie back',
 		'includes/workspace/task_fields.php::ws_task_field_held_values'  => 'a binned task\'s field values count, as a restore brings them back',
 		'includes/workspace/task_fields.php::ws_task_field_value_count'  => 'a binned task\'s field values count, as a restore brings them back',
 		'includes/workspace/task_time.php::ws_task_time_unlink'          => 'a removed invoice frees the time of every task it held, a binned one too',
