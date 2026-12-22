@@ -231,7 +231,8 @@ function pg_import_redirect_destination($kind, $id)
         $page_name = (string) db_value("SELECT page.page_name
             FROM form_item_view_pages
             JOIN page ON page.page_id = form_item_view_pages.page_id
-            WHERE form_item_view_pages.custom_form_page_id = '" . (int) $record['page_id'] . "' AND form_item_view_pages.collection = 'a'
+            WHERE form_item_view_pages.custom_form_page_id = '" . (int) $record['page_id'] . "' AND form_item_view_pages.collection = 'a'"
+            . pg_designer_not_binned_sql('page.page_folder') . "
             ORDER BY form_item_view_pages.page_id LIMIT 1");
 
         if ($page_name === '') {

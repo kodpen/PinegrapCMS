@@ -82,3 +82,11 @@ function test_import_product_redirect_skips_the_bin()
 	pg_assert_same(array('destination_type' => 'product', 'product_id' => 5, 'page_id' => 9), $run(array('page_id' => '9')), 'the live product page');
 	pg_assert_true(is_string($run(null)) && ($run(null) !== ''), 'none outside the bin: a reason, no redirect');
 }
+
+// The record page an imported record's redirect names is looked up by its
+// form; a record page in the bin is passed over the same way.
+function test_import_record_redirect_skips_the_bin()
+{
+	$body = page_type_live_links_test_body('includes/import/write_redirect.php', 'pg_import_redirect_destination');
+	pg_assert_same(1, preg_match("/FROM form_item_view_pages.*?collection = 'a'\"\s*\. pg_designer_not_binned_sql\('page\.page_folder'\)/s", $body), 'the bin is left out');
+}
