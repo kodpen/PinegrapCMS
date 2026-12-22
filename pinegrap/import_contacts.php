@@ -95,7 +95,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
-            <form name="form" action="import_contacts.php" method="post" class="product_form" enctype="multipart/form-data">
+            <form id="import_contacts_form" name="form" action="import_contacts.php" method="post" class="product_form" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
@@ -154,15 +154,9 @@ if (!$_POST) {
                             </div>
                         </div>
                     </div>
-                    <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
-                        <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
-                            <div class="container">
-                                <div class="btn-group flex-wrap justify-content-center">
-                                    <button type="submit" name="submit_import" value="Import" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">file_upload</span><span class="pg-btn-label">' . lang('Import Contacts') . '</span></button>
-                                </div>
-                            </div>
-                        </nav>
-                    </div>
+                    ' . pg_save_bar('
+                                    <button type="submit" name="submit_import" value="Import" class="btn my-1 btn-solid theme-success"><i class="bi bi-upload me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Import Contacts')) . '</span></button>', array('after' => '
+                                <p class="small fg-secondary mt-2 mb-0" id="import_contacts_status" role="status" aria-live="polite"></p>')) . '
                 </div>
             </form>
             <script>
@@ -189,6 +183,31 @@ if (!$_POST) {
                         ticks[i].addEventListener("change", count);
                     }
                     count();
+                })();
+                (function () {
+                    // The form is sent once: the first submit goes, any later
+                    // one is cancelled until the page leaves. A file of
+                    // thousands of rows runs longer than the window guard\'s
+                    // 3 seconds with nothing sent to the browser; a second
+                    // press would import every contact again. The button is
+                    // never disabled, so its value travels.
+                    var import_contacts_sent = false;
+                    var form = document.getElementById("import_contacts_form");
+                    var status = document.getElementById("import_contacts_status");
+                    window.addEventListener("submit", function (event) {
+                        if (event.target !== form) { return; }
+                        if (import_contacts_sent) { event.preventDefault(); return; }
+                        if (event.defaultPrevented) { return; }
+                        import_contacts_sent = true;
+                        form.setAttribute("aria-busy", "true");
+                        if (status) { status.textContent = "' . escape_javascript(lang('Importing…')) . '"; }
+                    });
+                    window.addEventListener("pageshow", function (event) {
+                        if (!event.persisted) { return; }
+                        import_contacts_sent = false;
+                        form.removeAttribute("aria-busy");
+                        if (status) { status.textContent = ""; }
+                    });
                 })();
             </script>
         </div>

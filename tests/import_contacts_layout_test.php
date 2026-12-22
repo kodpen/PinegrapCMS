@@ -22,7 +22,7 @@ function test_import_contacts_uses_the_wide_layout()
 
 	$form = strpos($source, 'col-12 lg:col-8 2xl:col-9 order-1');
 	$status = strpos($source, 'col-12 lg:col-4 2xl:col-3 order-2');
-	$bar = strpos($source, 'col-12 order-3 position-sticky');
+	$bar = strpos($source, 'pg_save_bar(');
 	pg_assert_true(($form !== false) && ($status !== false) && ($bar !== false), 'form column, status column and save bar');
 	pg_assert_true(($form < $status) && ($status < $bar), 'status column after the form column, so it stacks below it');
 	pg_assert_contains('<div class="position-sticky" style="top:3.3rem;">', $source, 'status box sticks below the top bar');
