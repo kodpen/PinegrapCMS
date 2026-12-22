@@ -47079,11 +47079,17 @@ button.pg-var-chip:focus-visible {
    row"): a 44 px picture, the name over a grey line, "quantity × price",
    the shipped quantity over the ordered one, the total. A heading row names
    the columns once per list; the gift cards and forms bought with a line
-   sit under it. On a phone a line is two rows: name and total, then the
-   shipped quantity. The shipment card's own classes only place its parts.
+   sit under it. In a narrow list a line is two rows: name and total, then
+   the shipped quantity. The columns are rem, so the list's width in rem
+   decides, not the window's in px: large text needs the two rows sooner.
+   The shipment card's own classes only place its parts.
    ========================================================================== */
 @layer custom {
 
+.pg-line-list,
+.pg-shipment-fields {
+  container: pg-order-box / inline-size;
+}
 .pg-line-list {
   --pg-line-cols: 44px minmax(0, 1fr) 8rem 7rem;
   margin: 20px 0 0;
@@ -47236,10 +47242,9 @@ button.pg-var-chip:focus-visible {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 575.98px) {
-  .pg-line-list,
-  .pg-line-list-ship {
-    --pg-line-cols: 44px minmax(0, 1fr) auto;
+@container pg-order-box (max-width: 40rem) {
+  .pg-line-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
   }
   .pg-line-head {
     display: none;
