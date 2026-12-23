@@ -216,30 +216,12 @@ function ws_canvas_ai_photo_find_all($ops)
 }
 
 /**
- * Why an open canvas cannot take one of the photos found, '' when it takes
- * them: it reads a free photo's pixels in the browser, which may ask only
- * Openverse for them (the panel's connect-src). Pure.
- *
- * @param array $found ws_canvas_ai_photo_find_all()'s
- * @return string
- */
-function ws_canvas_ai_photo_unread($found)
-{
-    foreach ($found as $n => $photo) {
-        if (($photo['source'] === 'openverse') && (strncmp((string) $photo['record']['full'], 'https://api.openverse.org/', 26) !== 0)) {
-            return 'Operation ' . $n . ': an open canvas cannot read the photo "' . $photo['record']['id'] . '" from its source; take one whose id begins with openverse:. Nothing was changed.';
-        }
-    }
-
-    return '';
-}
-
-/**
  * The open canvas's step a photo becomes: a picture added as the Photos
  * panel's pick makes it, with its size, credit and alt text. An Unsplash
- * photo keeps the address the API returned; an Openverse photo carries the
- * addresses the canvas reads its pixels from (photo.full, else photo.thumb)
- * and becomes a picture of the canvas, kept as a file on Save. Pure.
+ * photo keeps the address the API returned; another free photo carries its
+ * id, by which the canvas asks the site for its pixels
+ * (pg_image_editor_action_free_photo()), and becomes a picture of the
+ * canvas, kept as a file on Save. Pure.
  *
  * @param array  $op     the add operation of type photo, its fields checked
  * @param string $source
@@ -269,8 +251,6 @@ function ws_canvas_ai_photo_step($op, $source, $record)
     if ($source === 'unsplash') {
         $step['src'] = (string) $record['src'];
     } else {
-        $step['photo']['full'] = (string) $record['full'];
-        $step['photo']['thumb'] = (string) $record['thumb'];
         $step['fileName'] = $picture['fileName'];
     }
 

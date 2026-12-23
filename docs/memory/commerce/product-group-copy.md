@@ -7,6 +7,7 @@ module: variant_set_copy
 ## Which code copies a product group?
 - `duplicate_product_group.php` (Duplicate Product Group, also opened by the variant set Duplicate button on the product screen) can copy subgroups and products too.
 - The Catalog Manager's copy and paste calls `pg_catalog_copy_group()` (`includes/explorer/catalog_pages.php`): subgroups are copied, products are linked by reference, never duplicated.
+- A pasted copy is named `<name> [n]` (`pg_catalog_copy_name()`): cut before the number to 100 characters, and the copy of `Shoes [1]` is `Shoes [2]`; its address counts the same way.
 
 ## Which groups is a product copy linked to?
 - Only the new groups. `duplicate_product()` copies every `products_groups_xref` row of the original, so `duplicate_product_group.php` deletes the fresh copy's rows right after the call and then links it to each new group it was in. A product met again in the same run reuses its copy and keeps its links.

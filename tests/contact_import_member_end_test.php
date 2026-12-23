@@ -1,0 +1,51 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests of a member's end date in Import Contacts: which dates are read, and
+ * a member's row whose date cannot be read.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+
+function test_contact_import_member_end_dates_read()
+{
+	foreach (array('2026-12-31', '2026/12/31', '2026-12-31 00:00:00') as $cell) {
+		pg_assert_same(array('value' => '2026-12-31', 'problem' => ''), pg_contact_import_value('expiration_date', $cell, 0, 'End'), $cell);
+	}
+
+	foreach (array('', '0000-00-00') as $cell) {
+		pg_assert_same(array('value' => '0000-00-00', 'problem' => ''), pg_contact_import_value('expiration_date', $cell, 0, 'End'), 'no end: "' . $cell . '"');
+	}
+}
+
+function test_contact_import_member_end_unreadable()
+{
+	$names = array(0 => 'first_name', 1 => 'member_id', 2 => 'expiration_date');
+
+	foreach (array('12/31/26', 'Dec 31, 2020', '2026-02-30') as $cell) {
+		pg_assert_contains($cell, pg_contact_import_member_end_problem(array('Ada', 'M1', $cell), $names), $cell . ' is named');
+	}
+
+	pg_assert_same('', pg_contact_import_member_end_problem(array('Ada', 'M1', '2026-12-31'), $names), 'a date');
+	pg_assert_same('', pg_contact_import_member_end_problem(array('Ada', 'M1', ''), $names), 'no end');
+	pg_assert_same('', pg_contact_import_member_end_problem(array('Ada', ' ', '12/31/26'), $names), 'no member');
+	pg_assert_same('', pg_contact_import_member_end_problem(array('Ada', '12/31/26'), array(0 => 'first_name', 1 => 'expiration_date')), 'no member column');
+	pg_assert_same('', pg_contact_import_member_end_problem(array('Ada', 'M1'), array(0 => 'first_name', 1 => 'member_id')), 'no end column');
+}
+
+function test_contact_import_member_end_screen()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
+
+	pg_assert_contains("switch ((\$member_end_problem === '') ? \$_POST['import_mode'] : '') {", $source, 'such a row makes no contact');
+}

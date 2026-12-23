@@ -3870,8 +3870,9 @@
   overflow-y: auto;
 }
 
-/* Free photos (Openverse) in the Photos mode: photo tiles in two columns,
-   the creator's name under each; a tile is busy while its photo loads. */
+/* Free photos in the Photos mode: photo tiles in two columns, the creator's
+   name under each, or its whole credit where the photo asks for one; a tile
+   is busy while its photo loads. */
 
 .pgie-ovgrid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3881,6 +3882,18 @@
   display: flex;
   flex-direction: column;
   aspect-ratio: auto;
+}
+
+.pgie-ovcell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pgie-ovcell .pgie-credit {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .pgie .pgie-ovtile.pgie-busy {

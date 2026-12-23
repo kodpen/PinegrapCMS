@@ -81,6 +81,14 @@ if ($form_ids === null) {
     output_error(lang('Too many forms are selected. Select fewer forms and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// Rows picked that the list no longer holds are counted aloud.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+$bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $form_ids);
+
+if ($bulk_gone_text !== '') {
+    $liveform->add_warning(h($bulk_gone_text));
+}
+
 // if at least one form was selected
 if ($form_ids) {
     $number_of_forms = 0;
@@ -122,7 +130,7 @@ if ($form_ids) {
     }
     
 // else no forms were selected
-} else {
+} elseif ($bulk_gone_text === '') {
     $liveform->mark_error('no_forms_selected_error', lang('No forms were deleted because none were selected.'));
 }
 

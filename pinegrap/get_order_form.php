@@ -69,6 +69,11 @@ function get_order_form($properties) {
                 (products_groups_xref.product_group = '$product_group_id')
                 AND (products.enabled = '1')
             ORDER BY products_groups_xref.sort_order, products.name");
+
+        // Without a Product Name its Product ID / SKU is the name on the form.
+        foreach ($products as $key => $product) {
+            $products[$key]['short_description'] = pg_product_store_name($product['short_description'], $product['name']);
+        }
     }
     
     // If there is at least one product to output, then get discounted product prices,

@@ -215,11 +215,17 @@ if (!$_POST) {
         }
     }
     
+    // get file handle for uploaded CSV file
+    if ($liveform->check_form_errors() == false) {
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+        if (!$handle) {
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        }
+    }
+
     // if an error does not exist
     if ($liveform->check_form_errors() == false) {
-        // get file handle for uploaded CSV file
-        $handle = pg_csv_open($_FILES['file']['tmp_name']);
-
         // The header line says which separator the file uses (Excel in
         // Turkish writes ';').
         $separator = pg_csv_read_separator($handle);

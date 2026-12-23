@@ -142,3 +142,21 @@ function test_collections_rows_delete_history_load_and_restore()
 	pg_assert_true(strpos($source, 'pg_coll_rows_revision_load($liveform, $form_id, $page_id, $values, $fill)') !== false, 'Load fills the rows editors');
 	pg_assert_true(strpos($source, 'pg_coll_rows_revision_restore($form_id, $page_id, $values)') !== false, 'the restore writes the rows');
 }
+
+// The rows added after the revision are not in its list, so its save deletes
+// them: they are counted and the notice says so before the save.
+function test_collections_rows_delete_revision_names_rows_added_since()
+{
+	$current = array(_collections_rows_delete_row('a1'), _collections_rows_delete_row('b2'), _collections_rows_delete_row('n9'));
+
+	$keep = pg_coll_rows_revision_keep('b2, x5', $current);
+	pg_assert_same(2, $keep['added'] ?? null, 'a1 and n9 came after the revision');
+	pg_assert_same(0, pg_coll_rows_revision_keep('n9, b2, a1', $current)['added'] ?? null, 'every row is listed');
+	pg_assert_same(3, pg_coll_rows_revision_keep('', $current)['added'] ?? null, 'a revision without rows');
+
+	pg_assert_same(array(), pg_coll_rows_revision_notes('Steps', array('lost' => 0, 'added' => 0)));
+	$notes = pg_coll_rows_revision_notes('A & B', array('lost' => 1, 'added' => 2));
+	pg_assert_same(2, count($notes));
+	pg_assert_contains('A &amp; B', $notes[0], 'the label is escaped');
+	pg_assert_contains('deleted for good when you save', pg_coll_rows_revision_notes('Steps', array('lost' => 0, 'added' => 1))[0]);
+}

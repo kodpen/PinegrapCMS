@@ -35,6 +35,19 @@ function test_application_programs_period_state_follows_status_and_dates()
 	pg_assert_same('open', pg_application_period_state(array('status' => 1, 'opens_at' => 0, 'closes_at' => 0), 5));
 }
 
+// The list and the programme's head say what an applicant meets: "Open" stood
+// there after the closing time while the form refused every entry.
+function test_application_programs_status_pill_follows_the_period()
+{
+	$program = array('status' => 1, 'opens_at' => 1000, 'closes_at' => 2000);
+
+	pg_assert_contains(lang('Planned'), pg_application_program_status_pill($program, 999));
+	pg_assert_contains('>' . lang('Open') . '<', pg_application_program_status_pill($program, 1999));
+	pg_assert_contains(lang('Closed'), pg_application_program_status_pill($program, 2000));
+	pg_assert_contains(lang('Draft'), pg_application_program_status_pill(array('status' => 0) + $program, 1500));
+	pg_assert_contains(lang('Closed'), pg_application_program_status_pill(array('status' => 2) + $program, 1500));
+}
+
 function test_application_programs_a_saved_draft_is_finished_until_the_close()
 {
 	pg_assert_false(pg_application_period_refuses('open', false));

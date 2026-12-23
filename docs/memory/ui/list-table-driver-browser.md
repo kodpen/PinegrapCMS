@@ -5,7 +5,7 @@ description: List table driver in the browser (assets/js/pg_list_table.js): sele
 
 ## What does the browser part do?
 - `assets/js/pg_list_table.js` (bundle `pg_list_table.min.js`) starts every `.pg-list-table[data-pg-list-table]`; `root.pgListTable` is the driver, `PGListTable.init(scope)` starts injected markup.
-- Selection by record id (`PGListTable.Selection`, pure, Node test `tests/list_table_js_test.php`): click, Ctrl/Cmd toggles, Shift range from the anchor, arrows and Space, Ctrl+A the whole condition (`as_of` the server's now: `clockOffset()`) with Ctrl+click exceptions; the bar's "Tümünü seç" does the same, "Tümünü kaldır" while all is selected (`allSelected()`, Node test).
+- Selection by record id (`PGListTable.Selection`, pure, Node test `tests/list_table_js_test.php`): click, Ctrl/Cmd toggles, Shift range from the anchor, arrows and Space, Ctrl+A the whole condition (as counted: `list-table-select-all.md`) with Ctrl+click exceptions; the bar's "Tümünü seç" does the same, "Tümünü kaldır" while all is selected (`allSelected()`, Node test).
 - Replacing 2+ selected rows offers "Önceki seçimi geri al" for 10 s, a button of its own: `is-empty` follows the count only, so × hides the count and bulk actions at once. A row's link, button or field keeps its click; double-click or Enter clicks `a[data-pg-open]`, else the first real link.
 - The screen hears `pg-list-table:selection` on the root (`count`, resolver `payload`); its bulk buttons may go in `.pg-list-table-actions`.
 - Rows load by an IntersectionObserver on the foot and "Daha fazla göster"; a later request wins.

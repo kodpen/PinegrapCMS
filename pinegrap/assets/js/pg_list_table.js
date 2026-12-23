@@ -92,13 +92,15 @@
 
     /**
      * Either a set of ids, or the whole list by its condition less the
-     * exceptions, as of a moment (Unix seconds).
+     * exceptions, as of a moment (Unix seconds) and up to the highest id
+     * counted then, in a list that cannot say when a row was made.
      */
     function Selection() {
         this.all = false;
         this.ids = {};
         this.except = {};
         this.asOf = 0;
+        this.upTo = 0;
         this.anchor = null;
     }
 
@@ -119,6 +121,7 @@
             ids: keys(this.ids),
             except: keys(this.except),
             asOf: this.asOf,
+            upTo: this.upTo,
             anchor: this.anchor
         };
     };
@@ -130,6 +133,7 @@
         this.ids = {};
         this.except = {};
         this.asOf = snapshot.asOf || 0;
+        this.upTo = snapshot.upTo || 0;
         this.anchor = (snapshot.anchor === undefined) ? null : snapshot.anchor;
         snapshot.ids.forEach(function (id) { self.ids[id] = true; });
         snapshot.except.forEach(function (id) { self.except[id] = true; });
@@ -152,6 +156,7 @@
         this.ids = {};
         this.except = {};
         this.asOf = 0;
+        this.upTo = 0;
         this.anchor = null;
     };
 
@@ -216,11 +221,15 @@
         this.anchor = anchor;
     };
 
-    /** Ctrl+A: every row of the condition, as of now (Unix seconds). */
-    Selection.prototype.selectAll = function (now) {
+    /**
+     * Ctrl+A: every row of the condition as it was counted, at a moment
+     * (Unix seconds) and up to an id (0 when the list has a creation time).
+     */
+    Selection.prototype.selectAll = function (moment, upTo) {
         this.clear();
         this.all = true;
-        this.asOf = Math.floor(now);
+        this.asOf = Math.floor(moment);
+        this.upTo = upTo || 0;
     };
 
     /**
@@ -243,7 +252,13 @@
             return { ids: keys(this.ids) };
         }
 
-        return { condition: condition, except: keys(this.except), as_of: this.asOf };
+        var payload = { condition: condition, except: keys(this.except), as_of: this.asOf };
+
+        if (this.upTo > 0) {
+            payload.up_to = this.upTo;
+        }
+
+        return payload;
     };
 
     // ------------------------------------------------------------------
@@ -892,7 +907,10 @@
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
         this.next = root.getAttribute('data-pg-list-next') || null;
         this.total = parseInt(root.getAttribute('data-pg-list-total'), 10) || 0;
-        this.clockOffset = clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
+        // When the total was counted, on the server's clock, and the highest
+        // id in it: what Select all stands for, however long the list is open.
+        this.counted = Date.now() / 1000 + clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
+        this.newest = parseInt(root.getAttribute('data-pg-list-newest'), 10) || 0;
         this.search = '';
         this.filters = {};
         this.widthHeld = false;
@@ -2144,7 +2162,8 @@
     /**
      * Ctrl+A or the select all button: the whole list by its condition (a
      * Ctrl+click then leaves a row out), or the rows a list printed whole
-     * shows.
+     * shows. The whole list is the rows counted: one made while the list was
+     * open is in neither the count nor the action.
      */
     Driver.prototype.selectAll = function () {
         if (this.browser) {
@@ -2152,9 +2171,10 @@
 
             this.replace(function () { this.selectIds(shown); });
         } else {
-            var now = Date.now() / 1000 + this.clockOffset;
+            var counted = this.counted;
+            var newest = this.newest;
 
-            this.replace(function () { this.selectAll(now); });
+            this.replace(function () { this.selectAll(counted, newest); });
         }
     };
 
@@ -2885,6 +2905,8 @@
 
         if (typeof answer.total === 'number') {
             this.total = answer.total;
+            this.counted = answer.now || (Date.now() / 1000);
+            this.newest = answer.newest || 0;
         }
 
         answer.rows.forEach(function (data) {
