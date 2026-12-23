@@ -19,6 +19,7 @@ module: shipment_lookup
 
 ## How does a visitor get back to the shop?
 - The site's name (Site Settings, SEO title, else the host) stands above the heading as a link to the home page, before and after a lookup (`pg_shipment_lookup_home()`). Opened from a page in another language (`?pg_lang=`), it leads to that language's home page. Before, the page had no link at all.
+- The Turkish text of "Track Your Shipment" (footer link and heading) is "Kargonuzu Takip Edin", formal like the rest of the footer. A template writes it into the footer at installation, so a site set up earlier keeps its old words.
 
 ## How is it limited?
 - Per visitor address (10 an hour) and per e-mail address (10 failed lookups a day): `guest-shipment-lookup-limits.md`.

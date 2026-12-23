@@ -230,3 +230,12 @@ function test_shipment_lookup_home_follows_the_language()
 	pg_assert_same(array('name' => 'Radhaus', 'url' => '/shop/en/'), pg_shipment_lookup_home('Radhaus', 'example.test', '/shop/', '/shop/en/'));
 	pg_assert_same(array('name' => 'example.test', 'url' => '/'), pg_shipment_lookup_home('', 'example.test', '/', ''));
 }
+
+// The Turkish footer link and heading speak to the visitor formally, as the
+// rest of a Turkish shop's footer does.
+function test_shipment_lookup_turkish_title_is_formal()
+{
+	$texts = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/t.json'), true);
+
+	pg_assert_same('Kargonuzu Takip Edin', $texts['Track Your Shipment'] ?? null);
+}
