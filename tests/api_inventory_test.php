@@ -169,3 +169,29 @@ function test_api_inventory_item_target_names_what_is_wrong()
 	pg_assert_same('sku', api_inventory_item_target(array('sku' => array('505')))['error'], 'a list is no sku, and no PHP warning');
 	pg_assert_same('missing', api_inventory_item_target(array('barcode' => array('505')))['error'], 'a list is no barcode');
 }
+
+// A level sent again as it stands moves no stamp, so the row is not updated at
+// all and nothing is announced: a nightly push of the whole stock used to put
+// every product under updated_since and send one inventory.changed each.
+function test_api_inventory_stamp_moves_only_with_a_change()
+{
+	$sql = api_inventory_stamp_sql("'50'", true);
+
+	pg_assert_same("timestamp = IF(inventory <> '1' OR inventory_quantity <> ('50')"
+		. " OR out_of_stock <> IF(('50') <= 0, '1', '0'), UNIX_TIMESTAMP(), timestamp)", $sql);
+
+	pg_assert_true(strpos(api_inventory_stamp_sql('inventory_quantity', false), "inventory <> '1'") === false, 'an adjust never switches tracking on');
+}
+
+// The stamp reads the row as it was, so it is assigned before the columns it
+// compares.
+function test_api_inventory_stamp_is_assigned_first()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/inventory.php');
+
+	$apply = substr($source, strpos($source, 'function api_inventory_apply('));
+
+	pg_assert_true(strpos($apply, 'SET " . api_inventory_stamp_sql($quantity_sql') !== false, 'the total');
+	pg_assert_true(strpos($apply, 'SET " . ($moved ? "timestamp = UNIX_TIMESTAMP()" : api_inventory_stamp_sql(') !== false, 'stock per location');
+	pg_assert_true(strpos($apply, 'if (!$changed) {') < strpos($apply, "pg_announce('inventory.changed'"), 'an unchanged level is not announced');
+}

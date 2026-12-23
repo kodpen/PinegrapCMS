@@ -358,6 +358,19 @@ function api_inventory_bulk($params) {
 
 }
 
+// The stamp of a stock write: moved only when the write changes the level, the
+// out of stock flag or, for a set ($tracks), tracking. MySQL reads the
+// columns as the assignments before it left them, so it goes first in the SET
+// list. With nothing changed the UPDATE touches no row, which is how the
+// caller knows, also with a sale landing between its read and its write. Pure.
+function api_inventory_stamp_sql($quantity_sql, $tracks) {
+
+	return "timestamp = IF(" . ($tracks ? "inventory <> '1' OR " : '')
+		. "inventory_quantity <> (" . $quantity_sql . ")"
+		. " OR out_of_stock <> IF((" . $quantity_sql . ") <= 0, '1', '0'), UNIX_TIMESTAMP(), timestamp)";
+
+}
+
 // One product, one change. Answers status 'ok' with the new stock,
 // 'not_found', 'bundle' for a bundle (its stock is its components'), or
 // 'not_tracked' when an adjust was aimed at a product that does not track
@@ -436,7 +449,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	// out_of_stock is assigned FIRST, and the order is load bearing. MySQL
+	// out_of_stock is assigned before the quantity, and the order is load bearing. MySQL
 	// applies the assignments in an UPDATE from left to right and a later one
 	// sees the values the earlier ones wrote, so computing the flag after
 	// inventory_quantity had been set would apply the adjustment a second time
@@ -447,7 +460,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	// is the integrator saying this product has countable stock, so they do not
 	// have to ask for tracking separately. An adjust never switches it on - see
 	// above.
-	$tracking_sql = ($op === 'set') ? "inventory = '1'," : '';
+	$tracking_sql = ($op === 'set') ? "inventory = '1'" : 'inventory = inventory';
 
 	// A dry run stops on this line. Everything above it is a check - the product
 	// exists, and it tracks stock unless this is a set - and everything below it
@@ -494,21 +507,27 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			'quantity' => isset($stock_rows[$location_id]) ? (int)$stock_rows[$location_id] : 0
 		);
 
+		$moved = ((int)$change['delta'] !== 0) || ((int)$product['inventory'] !== 1);
+
 		pg_catalog_query("UPDATE products
-			SET " . pg_stock_out_flag_sql('inventory_quantity') . ",
-			    timestamp = UNIX_TIMESTAMP()
+			SET " . ($moved ? "timestamp = UNIX_TIMESTAMP()" : api_inventory_stamp_sql('inventory_quantity', false)) . ",
+			    " . pg_stock_out_flag_sql('inventory_quantity') . "
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
+
+		$changed = $moved || (mysqli_affected_rows(db::$con) > 0);
 
 	} else {
 
 		pg_catalog_query("UPDATE products
-			SET " . pg_stock_out_flag_sql($quantity_sql) . ",
+			SET " . api_inventory_stamp_sql($quantity_sql, $op === 'set') . ",
+			    " . pg_stock_out_flag_sql($quantity_sql) . ",
 			    inventory_quantity = " . $quantity_sql . ",
 			    " . $tracking_sql . "
-			    timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
+
+		$changed = (mysqli_affected_rows(db::$con) > 0);
 
 	}
 
@@ -524,6 +543,28 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			'string' => 'Stock for product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 			'vars'   => array($product['name'], $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
+
+	}
+
+	$answer = array(
+		'status' => 'ok',
+		'inventory' => array(
+			'id'           => (int)$row['id'],
+			'tracked'      => ((int)$row['inventory'] === 1),
+			'quantity'     => (int)$row['inventory_quantity'],
+			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
+			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
+		) + (($stock_location === null) ? array() : array(
+			'location_id'       => $stock_location['id'],
+			'location_quantity' => $stock_location['quantity']
+		))
+	);
+
+	// A level sent again as it stands is no event: a push of the whole stock
+	// would tell every subscriber, and the marketplaces, of every product.
+	if (!$changed) {
+
+		return $answer;
 
 	}
 
@@ -580,19 +621,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	return array(
-		'status' => 'ok',
-		'inventory' => array(
-			'id'           => (int)$row['id'],
-			'tracked'      => ((int)$row['inventory'] === 1),
-			'quantity'     => (int)$row['inventory_quantity'],
-			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
-			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
-		) + (($stock_location === null) ? array() : array(
-			'location_id'       => $stock_location['id'],
-			'location_quantity' => $stock_location['quantity']
-		))
-	);
+	return $answer;
 
 }
 
