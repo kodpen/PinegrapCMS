@@ -20,7 +20,7 @@ module: mail_link_landing
 - `feedback.php` (its states), `set_password.php` with a used link, `track_shipment.php`, `reserve_calendar_event.php` for an ended event, `privacy_download.php`, `support_request.php`, `short_link_gone.php` (drawn in the site's design).
 
 ## What was not looked at?
-- The page a review or back-in-stock link opens after the product was disabled or deleted, the order receipt link for a guest, membership renewal links, `view_email_campaign.php`.
+- The page a review or back-in-stock link opens after the product was disabled or deleted, the order receipt link for a guest, membership renewal links, `view_email_campaign.php`. The unsubscribe link after the address changed is issue #18405.
 
 Test: `tests/mail_link_landing_test.php`, `tests/cart_link_note_test.php`, `tests/event_tickets_page_test.php`.
 
