@@ -109,3 +109,9 @@ function test_month_figures_printed_orders_list_names_its_period()
 	pg_assert_contains('<p class="d-none pg-print-block', substr($orders, (int) $start, (int) $end - (int) $start), 'a line for paper above the figures');
 	pg_assert_contains("lang('Period')) . ': ' . \$output_date_range_time", substr($orders, (int) $start, (int) $end - (int) $start), 'the period as the button bar names it');
 }
+
+// Profit and loss takes returned units off, Profitability counts them.
+function test_month_figures_profitability_says_what_its_units_count()
+{
+	pg_assert_contains("lang('Units are the ones sold; returned units are not taken off.')", _month_figures_source('erp_profitability.php'), 'under the tables');
+}
