@@ -12,7 +12,7 @@ module: order_access_account
 - Membership days that reached no account were told to nobody: the bell and View Order say so now.
 - The checkout asks whoever has an account to sign in first, and names what the account already holds without an end.
 - The receipt offered the download while it was not open, and after a cancel (`order-access-after-sale.md`).
-- A closed page says the day the access ended and links to the order (#18455). My Account lists the bought access with its last day.
+- A page closed after bought days says the day they ended and links to the order; the page of an ended membership links to its order too. My Account lists the bought access with its last day.
 - The text part of a mail lost the address of a button (`core/mail-page-addresses.md`).
 
 ## What read clean?

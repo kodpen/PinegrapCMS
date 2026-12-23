@@ -9,7 +9,9 @@ module: order_access_account
 - A cancelled order prints "This order was cancelled." in place of every product message.
 
 ## What does a page closed after the bought time say?
-- `pg_order_access_ended_message()` (folder) and `pg_order_access_membership_ended_message()`, called by `get_page.php`: the day it ended and a link to the last order that sold it, from which it is bought again. A private file still prints the old text (#18620).
+- A private folder's page: `pg_order_access_ended_message()`, called by `get_page.php`: the day it ended and a link to the last order that sold it, from which it is bought again.
+- A members' page: `pg_membership_page_ended_message()` (`membership-one-year-hunt.md`) with the same link after the account page's. The link (`pg_order_access_order_link_html()`) carries the class `pg-error-link`: a designed error page drops every other link (`designer/error-page-widget.md`).
+- A private file still prints the old text (#18620).
 
 ## Where does the buyer see the last day?
 - My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". A site's own saved layout prints it only when it uses the variable; the Account widget does not yet (#18621).

@@ -617,20 +617,6 @@ function pg_order_access_ended_message($folder_id, $user_id)
 }
 
 /**
- * The same for a page that asks for a membership.
- *
- * @param mixed $expiration_date the account's membership end, Y-m-d
- * @param int   $user_id
- * @return string HTML
- */
-function pg_order_access_membership_ended_message($expiration_date, $user_id)
-{
-    list($number, $url) = pg_order_access_last_order($user_id, 'products.membership_renewal > 0');
-
-    return pg_order_access_ended_html($expiration_date, $number, $url, pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
-}
-
-/**
  * The account's newest order holding a product of a kind.
  *
  * @param int    $user_id
@@ -660,41 +646,39 @@ function pg_order_access_last_order($user_id, $product_sql)
 }
 
 /**
- * The message itself: a membership's when an account address is given, a
- * folder's otherwise. Pure but for lang() and the site's date format.
+ * The message itself. Pure but for lang() and the site's date format.
  *
  * @param mixed  $until        Y-m-d; a date that is no date is left out
  * @param string $order_number
  * @param string $order_url    '' for no order
- * @param string $account_url
  * @return string HTML
  */
-function pg_order_access_ended_html($until, $order_number, $order_url, $account_url = '')
+function pg_order_access_ended_html($until, $order_number, $order_url)
 {
     $date = preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/', (string) $until)
         ? prepare_form_data_for_output((string) $until, 'date', false)
         : '';
 
-    if ($account_url !== '') {
-        $text = lang(array('string' => 'This page is for members. Your membership ended on {var:1}.', 'vars' => array($date)));
-    } elseif ($date !== '') {
-        $text = lang(array('string' => 'Your access to this page ended on {var:1}.', 'vars' => array($date)));
-    } else {
-        $text = lang('Your access to this page has ended.');
-    }
+    $text = ($date !== '')
+        ? lang(array('string' => 'Your access to this page ended on {var:1}.', 'vars' => array($date)))
+        : lang('Your access to this page has ended.');
 
-    $links = '';
+    return h($text) . (($order_url !== '') ? ' ' . pg_order_access_order_link_html($order_number, $order_url) : '');
+}
 
-    if ($order_url !== '') {
-        $links .= ' <a href="' . h($order_url) . '">'
-            . h(lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))) . '</a>.';
-    }
-
-    if ($account_url !== '') {
-        $links .= ' <a href="' . h($account_url) . '">' . h(lang('My Account')) . '</a>.';
-    }
-
-    return h($text) . $links;
+/**
+ * The link from an ended access to the order that sold it, marked as the one
+ * a designed error page keeps (pg_sw_error_message_html()). Pure but for
+ * lang().
+ *
+ * @param string $order_number
+ * @param string $order_url
+ * @return string HTML
+ */
+function pg_order_access_order_link_html($order_number, $order_url)
+{
+    return '<a class="pg-error-link" href="' . h($order_url) . '">'
+        . h(lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))) . '</a>.';
 }
 
 /**

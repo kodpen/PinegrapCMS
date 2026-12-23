@@ -38,17 +38,25 @@ function pg_sw_error_context($message = null, $code = null)
 }
 
 // The software's message as HTML for the ^^__error_message^^ token: its words
-// alone, and of its links only the one marked `pg-error-link`, which leads on
-// from this very message (an ended membership's to the account page) and which
-// no link of the widget stands in for. Pure.
+// alone, and of its links only those marked `pg-error-link`, which lead on
+// from this very message (an ended membership's to the account page and to
+// the order) and which no link of the widget stands in for. Pure.
 function pg_sw_error_message_html($message)
 {
     $text = function ($html) {
-        return h(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8'))));
+        return h(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8')));
     };
-    if (!preg_match('~^(.*?)<a class="pg-error-link" href="([^"<>]*)">(.*?)</a>(.*)$~s', (string)$message, $m)) return $text($message);
-    $link = '<a class="pg-error-link" href="' . h(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8')) . '">' . $text($m[3]) . '</a>';
-    return trim($text($m[1]) . ' ' . $link . ' ' . $text($m[4]));
+    // Text, a link's address and its words by turns.
+    $parts = preg_split('~<a class="pg-error-link" href="([^"<>]*)">(.*?)</a>~s', (string)$message, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $html = '';
+    foreach ($parts as $i => $part) {
+        if ($i % 3 === 1) {
+            $html .= '<a class="pg-error-link" href="' . h(html_entity_decode($part, ENT_QUOTES, 'UTF-8')) . '">' . trim($text($parts[$i + 1])) . '</a>';
+        } elseif ($i % 3 === 0) {
+            $html .= $text($part);
+        }
+    }
+    return trim($html);
 }
 
 // The designed page carrying an error page widget that draws the site's
