@@ -15,7 +15,7 @@ description: What the Artifact Canvas made of one scene on 2026-12-23: an SVG in
 - Words written at the top level without a class: 11 of 14 become text layers, but the split is still cut.
 - Works today, by hand: the art as one layer, then `add` for the words alone with `layers: "split"`, then the art that lies over them. Art whole, 11 of 14 words. CQ3 makes this one call.
 - `scene-plain.svg`, the same scene by the recipe without a filter: that way the art is 0.12 % off and 14 of 14 words are text layers. The server's painter draws it (art 0.32 % off) and its English picture too, in 0.4 s each; a drawing with a filter it leaves to a browser.
-- The canvas's own layers alone: a tidy flat card. No arms, no volume, no light from a side, no glow. Refused: a layer's blur, a see-through stop, a centre off the middle, an inner shade. Weight 800 became 700 and looks sent with `add` were dropped, both without a word.
+- The canvas's own layers alone, as an agent may add them (text, rectangle, ellipse, line, icon): a tidy flat card. No arms, no volume, no light from a side, no glow. Refused: a layer's blur, a see-through stop, a centre off the middle, an inner shade. Weight 800 became 700 and looks sent with `add` were dropped, both without a word.
 - A 3D render (WebGL) opened from Files as a JPEG, nine words laid on it, saved over: it stays a JPEG, 50 KB to 68 KB.
 
 ## Do the words reach a page in another language?
