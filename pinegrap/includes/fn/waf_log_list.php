@@ -101,30 +101,18 @@ function pg_waf_log_list_request_actions($group)
 
 /**
  * The filters, each checked: a value that is not one of the choices (or not
- * one value: ?range[]=x) counts as not given. The search is made valid UTF-8
- * and keeps its first 200 characters.
+ * one value: ?range[]=x) counts as not given. The search is cut and repaired
+ * by pg_log_search_term().
  *
  * @param array $input range, category, search
  * @return array range ('7' when not given), category, search
  */
 function pg_waf_log_list_filters(array $input)
 {
-    $search = (isset($input['search']) && is_scalar($input['search'])) ? (string) $input['search'] : '';
-
-    // A byte that is no UTF-8 character becomes '?', and the cut falls on a
-    // character: htmlspecialchars() prints an invalid string as nothing,
-    // json_encode() refuses it (the list's parameters) and the search's
-    // /u split finds no word in it, so the events went unfiltered.
-    if (!mb_check_encoding($search, 'UTF-8')) {
-        $search = mb_convert_encoding($search, 'UTF-8', 'UTF-8');
-    }
-
-    $search = mb_substr(trim($search), 0, 200, 'UTF-8');
-
     return pg_log_filters_checked($input, array(
         'range'    => pg_log_periods(),
         'category' => pg_waf_log_list_categories(),
-    ), pg_waf_log_list_defaults()) + array('search' => $search);
+    ), pg_waf_log_list_defaults()) + array('search' => pg_log_search_term(isset($input['search']) ? $input['search'] : ''));
 }
 
 /**

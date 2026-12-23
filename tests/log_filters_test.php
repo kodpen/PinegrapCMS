@@ -55,7 +55,8 @@ function test_log_filters_hidden()
 	pg_assert_contains('value="&quot;&gt;"', pg_log_filters_hidden(array('search' => '">'), $defaults, 'range'), 'escaped');
 }
 
-// The search box of a log's list is the shared one.
+// The search box of a log's list is the shared one, and a search in the
+// address is cut and repaired by one function.
 function test_log_screens_share_the_search()
 {
 	foreach (array('view_log.php' => 'view_log', 'view_audit_log.php' => 'view_audit_log') as $file => $list) {
@@ -63,6 +64,13 @@ function test_log_screens_share_the_search()
 
 		pg_assert_contains("pg_list_table_search_box('" . $list . "')", $source, $file);
 		pg_assert_false(strpos($source, 'data-pg-list-search') !== false, $file . ': no box by hand');
+	}
+
+	foreach (array('view_performance_log.php', 'includes/fn/waf_log_list.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('pg_log_search_term(', $source, $file);
+		pg_assert_false(strpos($source, 'mb_convert_encoding(') !== false, $file . ': no repair of its own');
 	}
 }
 

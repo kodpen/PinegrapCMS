@@ -1650,27 +1650,29 @@ function pg_log_clear_allowed($mass_deletion, $role)
 }
 
 /**
- * A log screen's search term from the request: trimmed and cut to $max
- * characters. The cut counts characters, so a multi-byte letter is never
- * split (a broken byte sequence is printed back by h() as an empty box).
+ * A log screen's search term from the request: made valid UTF-8, trimmed
+ * and cut to $max characters. A byte that is no UTF-8 character becomes '?'
+ * and the cut counts characters, so no letter is split: h() prints an
+ * invalid string as an empty box, json_encode() refuses it and the search's
+ * /u split finds no word in it, so the rows went unfiltered.
  *
- * @param mixed $value The request value; anything but a string is no term.
+ * @param mixed $value The request value; an array or null is no term.
  * @param int   $max   The most characters kept.
  * @return string
  */
 function pg_log_search_term($value, $max = 200)
 {
-    if (!is_string($value)) {
+    if (!is_scalar($value)) {
         return '';
     }
 
-    $value = trim($value);
+    $value = (string) $value;
 
-    if (mb_strlen($value, 'UTF-8') > $max) {
-        $value = mb_substr($value, 0, $max, 'UTF-8');
+    if (!mb_check_encoding($value, 'UTF-8')) {
+        $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
     }
 
-    return $value;
+    return mb_substr(trim($value), 0, $max, 'UTF-8');
 }
 function get_number_of_contacts($contact_group, $require_email = false)
 {
