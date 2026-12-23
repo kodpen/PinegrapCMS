@@ -138,8 +138,10 @@ function test_workspace_find_old_task_by_number()
 		pg_assert_same(0, ws_task_number_asked($typed), json_encode($typed) . ' is no task number');
 	}
 
-	pg_assert_same(array('(' . ws_text_like_sql('t.title', 'T-41') . " OR t.id = '41')"), ws_tasks_filters_sql(array('status' => 'all', 'search' => 'T-41'))['where'], 'a title that holds it stays');
-	pg_assert_same(array(ws_text_like_sql('t.title', '41')), ws_tasks_filters_sql(array('status' => 'all', 'search' => '41'))['where']);
+	$source = pg_test_function_source('ws_palette_tasks');
+
+	pg_assert_contains("'ids'        => array(\$number),", $source, 'the search box asks for it, through the list that keeps hidden tasks out');
+	pg_assert_contains("array_column(\$tasks, null, 'id')", $source, 'once, when its title holds the number too');
 }
 
 // The Tasks group reads on past the tasks the person may not see.

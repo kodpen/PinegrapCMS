@@ -356,7 +356,23 @@ function ws_palette_channels($viewer, $query, $limit)
 }
 
 /**
- * The tasks whose title holds the words, of those the person may see
+ * The task a search asks for by its number, as the screens write it: "T-41",
+ * in the language of the screen or in English, since a number copied into an
+ * e-mail keeps the letter it was written with. Pure but for the language.
+ *
+ * @param string $query
+ * @return int 0 when the words are no task number
+ */
+function ws_task_number_asked($query)
+{
+    $letters = array_unique(array('T', 'G', 'A', lang('T')));
+
+    return preg_match('/^(?:' . implode('|', array_map('preg_quote', $letters)) . ')-([1-9][0-9]{0,8})$/iu', trim((string) $query), $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * The tasks whose title holds the words, and the task whose number was typed
+ * before them, of those the person may see
  * (ws_tasks_list() asks ws_can_see_task() of each).
  *
  * @param array  $viewer
@@ -367,8 +383,18 @@ function ws_palette_channels($viewer, $query, $limit)
  */
 function ws_palette_tasks($viewer, $query, $channel_id, $limit)
 {
+    $number = ws_task_number_asked($query);
     $tasks = array();
     $after = null;
+
+    if ($number > 0) {
+        $tasks = ws_tasks_list($viewer, array(
+            'scope'      => ((int) $channel_id > 0) ? 'channel' : 'all',
+            'channel_id' => (int) $channel_id,
+            'status'     => 'all',
+            'ids'        => array($number),
+        ));
+    }
 
     // The list drops the tasks the person may not see after reading them: it
     // is read on from where it ended until there are lines enough.
@@ -382,6 +408,9 @@ function ws_palette_tasks($viewer, $query, $channel_id, $limit)
             'after'      => $after,
         ), $after));
     } while (!empty($after) && (count($tasks) < $limit));
+
+    // The one typed by its number may hold it in its title too.
+    $tasks = array_values(array_column($tasks, null, 'id'));
 
     $channels = array();
     $out = array();

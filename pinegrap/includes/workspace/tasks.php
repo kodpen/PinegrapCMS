@@ -39,21 +39,6 @@ function ws_task_number($task_id)
 }
 
 /**
- * The task a search asks for by its number, as the screens write it: "T-41",
- * in the language of the screen or in English, since a number copied into an
- * e-mail keeps the letter it was written with. Pure but for the language.
- *
- * @param string $query
- * @return int 0 when the words are no task number
- */
-function ws_task_number_asked($query)
-{
-    $letters = array_unique(array('T', 'G', 'A', lang('T')));
-
-    return preg_match('/^(?:' . implode('|', array_map('preg_quote', $letters)) . ')-([1-9][0-9]{0,8})$/iu', trim((string) $query), $match) ? (int) $match[1] : 0;
-}
-
-/**
  * @return array status => label
  */
 function ws_task_statuses()
@@ -1768,11 +1753,9 @@ function ws_tasks_filters_sql($filters)
     }
 
     // Case and the dotted or dotless i ignored, as the messages' search
-    // finds them (ws_text_like_sql()). A task's number finds the task too.
+    // finds them (ws_text_like_sql()).
     if (!empty($filters['search'])) {
-        $number = ws_task_number_asked((string) $filters['search']);
-        $title = ws_text_like_sql('t.title', (string) $filters['search']);
-        $where[] = ($number > 0) ? '(' . $title . " OR t.id = '" . $number . "')" : $title;
+        $where[] = ws_text_like_sql('t.title', (string) $filters['search']);
     }
 
     // How pressing: one priority, or "hot" for urgent and high together.
