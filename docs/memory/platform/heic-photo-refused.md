@@ -1,6 +1,6 @@
 ---
 name: heic-photo-refused
-description: A HEIC/HEIF phone photo is refused with what to do at the doors that take pictures alone (product pictures, the editor's Image dialog, the file picker, a launch summary answer); read from its bytes, never its name.
+description: A HEIC phone photo is refused with what to do at the doors that take pictures alone (product pictures, editor Image dialog, picker, launch summary); read from its bytes
 module: image, picker, editor, launch_summary
 ---
 
