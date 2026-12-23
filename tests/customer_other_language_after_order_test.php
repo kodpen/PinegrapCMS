@@ -148,3 +148,17 @@ function test_customer_other_language_invoice_mail()
 	customer_other_language_test_order('erp_mail_invoice_defaults', array('erp_mail_invoice_lang(', 'erp_mail_invoice_kind(', 'erp_mail_default_message('), 'the subject and the text');
 	customer_other_language_test_order('erp_mail_invoice_send', array('erp_mail_invoice_attachment(', 'erp_mail_invoice_lang(', 'erp_mail_invoice_html(', 'email(array('), 'the document outside, the figures inside');
 }
+
+// A subscription the payment service ended is told by the job, which has no
+// page language.
+function test_customer_other_language_subscription_ended()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+	$start = (int) strpos($source, 'pg_order_mail_lang($language, function ()');
+	pg_assert_true($start > 0, 'held');
+	$rest = substr($source, $start);
+
+	pg_assert_contains("pg_tr_email(get_page_content(\$recurring_profile['recurring_profile_disabled_email_page_id']", $rest);
+	pg_assert_contains("'subject' => \$subject,", $rest);
+	pg_assert_contains('SELECT legal_acceptance FROM orders WHERE id = ', $source, 'read from the order');
+}

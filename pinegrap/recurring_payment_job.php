@@ -246,7 +246,16 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
 
                     require_once(dirname(__FILE__) . '/get_page_content.php');
                     
-                    $body = get_page_content($recurring_profile['recurring_profile_disabled_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+                    // In the language the subscription was ordered in: the job has none.
+                    $language = array('legal_acceptance' => pg_schema_has('orders', 'legal_acceptance')
+                        ? db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $recurring_profile['order_id'] . "'")
+                        : null);
+
+                    list($subject, $body) = pg_order_mail_lang($language, function () use ($recurring_profile) {
+                        return array(
+                            pg_tr_text((string) $recurring_profile['recurring_profile_disabled_email_subject']),
+                            pg_tr_email(get_page_content($recurring_profile['recurring_profile_disabled_email_page_id'], '', '', 'preview', true)));
+                    });
                     
                     // The profile is off now, so no later run sends this again:
                     // the queue tries an e-mail the mail server refused.
@@ -255,7 +264,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                         'bcc' => ECOMMERCE_EMAIL_ADDRESS,
                         'from_name' => ORGANIZATION_NAME,
                         'from_email_address' => EMAIL_ADDRESS,
-                        'subject' => $recurring_profile['recurring_profile_disabled_email_subject'],
+                        'subject' => $subject,
                         'format' => 'html',
                         'body' => $body,
                         'source' => 'order:' . (int) $recurring_profile['order_id'],
