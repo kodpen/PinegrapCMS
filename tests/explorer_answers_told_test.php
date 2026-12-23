@@ -498,3 +498,26 @@ function test_explorer_undo_of_a_move_names_what_moved()
 	pg_assert_same(0, $res[1], 'nothing moved, nothing to undo');
 	pg_assert_same(2, $res[2], 'an answer without the list names all');
 }
+
+// The catalogue's details panel says where a binned group's restore puts it.
+function test_explorer_catalog_details_say_where_a_restore_goes()
+{
+	$res = explorer_answers_told_node(array('renderCatalogPreview', 'itemKey'), "
+		var bin = true, state = { binEntries: { 'group:5': { origin_name: 'Shop <gone>' }, 'product:5': { origin_name: '' } } };
+		var L = { bin_restores_to: 'Restores to' }, path = '/';
+		var document = { getElementById: function () { return null; } };
+		function esc(text) { return String(text).replace(/</g, '&lt;'); }
+		function insideCatalogBin() { return bin; }
+		function isVariantSet() { return false; } function itemTypeLabel() { return 't'; } function priceRangeLabel() { return ''; }
+		function outOfStock() { return false; } function moneyLabel() { return '1'; } function currentSendTo() { return ''; } function loadCatalogPages() {}
+		function html(kind) { var pane = { querySelectorAll: function () { return []; } }; renderCatalogPreview({ kind: kind, id: 5, name: 'n', counts: {}, edit_url: 'x' }, pane); return pane.innerHTML; }
+		var all = [html('group'), html('product')]; bin = false; all.push(html('group')); told(all);");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_contains('<span>Restores to</span><span>Shop &lt;gone></span>', $res[0]);
+	pg_assert_false(strpos($res[1], 'Restores to'), 'a product keeps its groups');
+	pg_assert_false(strpos($res[2], 'Restores to'), 'not outside the bin');
+}

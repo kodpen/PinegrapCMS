@@ -7393,6 +7393,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item.address_name) { row(L.address, esc(item.address_name)); }
         if (item.modified) { row(L.last_modified, esc(item.modified)); }
 
+        // The group a restore puts a binned group under, and why when that is
+        // not the one it came from. A product names none: it keeps its groups.
+        if (insideCatalogBin()) { row(L.bin_restores_to, esc((state.binEntries[itemKey(item)] || {}).origin_name || '')); }
+
         var groups = '';
 
         if ((item.kind === 'product') && (item.groups) && (item.groups.length > 0)) {
