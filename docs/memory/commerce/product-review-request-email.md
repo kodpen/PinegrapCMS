@@ -27,9 +27,10 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 - `delete_order()` cancels the order's `ready`/`paused` `order_abandoned` and `order_review_request` campaigns.
 - `process_order_cancellation()`, in the request whose write cancelled the order (staff may cancel after shipping), calls `pg_review_request_cancel()`. A restored order gets no new request: the cancelled row ends it.
 - `pg_return_refund()`, once refunded returns gave back every unit of the order (`pg_return_order_fully_refunded()`; owner decision #7202: no purchase is left), calls it too; a partly refunded order keeps its request (#10651).
+- Shipment undone: `mistake-put-right-hunt.md`.
 
 ## How does Comment Moderation filter reviews?
 - `view_comments.php`: `pg_filter_select('verified')` beside the sort menu: All comments / Verified purchases (`verified_order_id > 0`) / Not verified (`= 0`), `?verified=` '' / yes / no, kept in `$_SESSION['software']['comments']['verified']` (`pg_review_verified_filter_sql()`). Only with the review columns.
 
 ## Where are the tests?
-- `tests/reviews_test.php` (address, fields, items, filter, pins for trigger, lock, once-per-order, cancel, delete, screens); `tests/mail_merge_hrefs_test.php`.
+- `tests/reviews_test.php` (also pins trigger, lock, once-per-order, cancel, delete); `tests/mail_merge_hrefs_test.php`.

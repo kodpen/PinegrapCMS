@@ -4059,6 +4059,7 @@
     "Nothing was sent. To post it as a message, start it with two slashes: {var:1}. {var:2} lists every command.": "Hiçbir şey gönderilmedi. Mesaj olarak göndermek için iki eğik çizgiyle başlayın: {var:1}. {var:2} tüm komutları listeler.",
     "Nothing was sent: data/problem_report.json cannot be written.": "Hiçbir şey gönderilmedi: data/problem_report.json yazılamıyor.",
     "Nothing was sold in this period.": "Bu dönemde satış yapılmadı.",
+    "Nothing was stopped: no message of the SMS campaign waits any more.": "Hiçbir şey durdurulmadı: SMS kampanyasının bekleyen iletisi kalmadı.",
     "Nothing was unpacked: the web server cannot write these paths in {var:1}: {var:2}. Give the web server's user write permission on them, or delete them over FTP, and run it again.": "Hiçbir şey açılmadı: web sunucusu {var:1} içindeki şu yollara yazamıyor: {var:2}. Web sunucusunun kullanıcısına bunlarda yazma izni verin ya da bunları FTP ile silin ve yeniden çalıştırın.",
     "Nothing was uploaded.": "Hiçbir şey yüklenmedi.",
     "Nothing was uploaded. The request was {var:1} and this server accepts at most {var:2} in one upload. Send fewer files at a time, or raise post_max_size and upload_max_filesize on the server.": "Hiçbir şey yüklenmedi. İstek {var:1} boyutundaydı, bu sunucu ise tek yüklemede en fazla {var:2} kabul ediyor. Aynı anda daha az dosya gönderin veya sunucuda post_max_size ve upload_max_filesize değerlerini yükseltin.",
