@@ -140,3 +140,14 @@ function test_products_import_weekly_unchanged_rows()
 	pg_assert_true(($queue !== false) && ($queue < $side), 'queued either way');
 	pg_assert_contains('$product_unchanged_count ++;', $source, 'counted apart');
 }
+
+// An import stopped between a product and its address left a product whose
+// page could not be opened: both are written by one statement.
+function test_products_import_weekly_new_product_has_its_address()
+{
+	$source = import_products_weekly_test_source();
+	$address = strpos($source, "\$insert_columns .= ', address_name';");
+
+	pg_assert_true(($address !== false) && ($address < strpos($source, 'INSERT INTO products (')), 'the address is part of the insert');
+	pg_assert_same(false, strpos($source, 'UPDATE products SET address_name'), 'and no second statement');
+}

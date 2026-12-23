@@ -1305,6 +1305,25 @@ if (!$_POST) {
                     $insert_values .= "'1'";
                 }
                 
+                // The product's address goes into the same statement, so that an
+                // import stopped at any point leaves no product without one: its
+                // page could not be opened, and importing the file again did not
+                // repair it. The address name of the file, else the short
+                // description, else the product ID; a column the file does not
+                // have reads empty.
+                $address_name = pg_products_import_row_value($row, isset($address_name_key) ? $address_name_key : null);
+
+                if ($address_name === '') {
+                    $address_name = pg_products_import_row_value($row, isset($short_description_key) ? $short_description_key : null);
+                }
+
+                if ($address_name === '') {
+                    $address_name = (string) $row[$name_key];
+                }
+
+                $insert_columns .= ', address_name';
+                $insert_values .= ", '" . escape(prepare_catalog_item_address_name($address_name)) . "'";
+
                 // Insert row into products table
                 $query = "
                     INSERT INTO products (
@@ -1337,38 +1356,6 @@ if (!$_POST) {
 
                 pg_price_history_queue($product_id, 'import');
                 
-                $address_name = '';
-
-                // A column the file does not have reads empty: its key
-                // variable is only set for the columns in the header.
-                $address_name_cell = pg_products_import_row_value($row, isset($address_name_key) ? $address_name_key : null);
-                $short_description_cell = pg_products_import_row_value($row, isset($short_description_key) ? $short_description_key : null);
-                $name_cell = pg_products_import_row_value($row, isset($name_key) ? $name_key : null);
-
-                // if the address name is NOT blank then use that value for the address name
-                if ($address_name_cell != '') {
-                    $address_name = $address_name_cell;
-
-                // else if the short description is NOT blank then use that value
-                } elseif ($short_description_cell != '') {
-                    $address_name = $short_description_cell;
-
-                // else if the name is NOT blank then use that value
-                } elseif ($name_cell != '') {
-                    $address_name = $name_cell;
-
-                // else use the product id
-                } else {
-                    $address_name = $product_id;
-                }
-                
-                // prepare the address name for the database
-                $address_name = prepare_catalog_item_address_name($address_name);
-                
-                // update the product's address name
-                $query = "UPDATE products SET address_name = ? WHERE id = ?";
-                $result = db_q($query, array((string) $address_name, (string) $product_id)) or output_error('Query failed.');
-
                 pg_audit_record('create', 'products', $product_id);
 
                 // If a submit form field column exists, then update those fields.
