@@ -547,6 +547,8 @@ function erp_purchase_order_set_status($order_id, $to)
  */
 function erp_purchase_order_document_source($order)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+
     $account = db_item("SELECT * FROM erp_accounts WHERE id = '" . (int) $order['account_id'] . "' LIMIT 1");
     $account = is_array($account) ? $account : array();
 
@@ -564,7 +566,7 @@ function erp_purchase_order_document_source($order)
         'parent_invoice_id' => 0,
         'currency' => (string) $order['currency'],
         'exchange_rate' => (float) $order['exchange_rate'],
-        'exchange_rate_date' => (string) $order['issue_date'],
+        'exchange_rate_date' => erp_invoice_form_rate_origin($order)['rate_date'],
         'grand_total_base' => (int) $order['grand_total_base'],
         'is_internet_sale' => 0,
         'payment_method' => '',
