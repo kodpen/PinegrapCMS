@@ -27,5 +27,12 @@ module: lang, mail
 - Bell rows (records and keys, worded when read), ERP notices, operation alerts, the daily digest and the job's staff e-mails: the job has no page language, so they take the panel's.
 - Form reply, back in stock, a moved event, the receipt from a payment message.
 
+## Which language does a cancelled order's or a return's e-mail speak?
+- The cancellation (`_send_order_cancellation_email()`) and the four return e-mails (`pg_return_send_request_mail()`, `…_decision_mail()`, `…_label_mail()`, `…_refund_mail()`): `pg_order_mail_lang()`, the order's own language. Subject, reasons, carrier, amounts and the products' names (`pg_return_mail_lines()`) are worded inside it.
+- An order that keeps no language (an old one, one made in the panel, through the Site API or at the counter): the site's source language.
+- A return the customer asks for on the site (`order_returns.source` `customer`): its request e-mail goes through `pg_site_lang($build, true)`, the page they asked from. One recorded by staff or an application takes the order's.
+- The cancellation reads `legal_acceptance` itself: its caller's row does not carry it.
+- Before (#18827) all five came in the language of the request that sent them, Turkish from a Turkish panel for an order placed in English.
+
 ## What was left?
 - A language kept per form sender, booking or member would need a column.
