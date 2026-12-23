@@ -18,6 +18,8 @@
 
 function get_email_preferences($properties = array()) {
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+
     // No page id when the site has no email preferences page: the screen is
     // then drawn without page properties (get_email_preferences_screen()).
     $page_id = isset($properties['page_id']) ? $properties['page_id'] : 0;
@@ -43,18 +45,8 @@ function get_email_preferences($properties = array()) {
         $email_address = $row['user_email'];
         $contact_id = $row['user_contact'];
 
-        // get contact information
-        $query =
-            "SELECT opt_in
-            FROM contacts
-            WHERE id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        
-        // A user without a contact record (an administrator created in the control
-        // panel) has no opt-in setting yet, so the box starts unchecked.
-        $opt_in = is_array($row) ? $row['opt_in'] : '';
-    
+        $address_proven = pg_email_account_proven(pg_session_user_id($_SESSION));
+
     // else user is not logged in
     } else {
         // If an id was not passed in the query string, then the visitor did not come to this page
@@ -89,8 +81,13 @@ function get_email_preferences($properties = array()) {
             exit();
         }
         
-        $opt_in = db_value("SELECT opt_in FROM contacts WHERE id = '" . $contact_id . "'");
+        $address_proven = true;
     }
+
+    // A user without a contact record (an administrator created in the control
+    // panel) starts with the boxes unticked.
+    $opt_in = pg_email_opt_in_shown((int) $contact_id, $email_address, $address_proven);
+    $lists_shown = pg_email_lists_shown((int) $contact_id, $email_address, $address_proven);
 
     // The SMS box beside the opt-in, while SMS is on and the contact has a
     // mobile number. Its answer lives in the consent log, so it starts from
@@ -108,7 +105,7 @@ function get_email_preferences($properties = array()) {
     if (!$form->field_in_session('token')) {
         $form->set('email_address', 'value', $email_address);
 
-        if ($opt_in == 1) {
+        if ($opt_in) {
             $form->set('opt_in', 'value', 1);
         }
 
@@ -134,34 +131,10 @@ function get_email_preferences($properties = array()) {
     // Loop through the contact groups in order to remove ones that should
     // not be shown to the user.
     foreach ($contact_groups as $key => $contact_group) {
-        // assume that we should not output contact group, until we find out otherwise
-        $show_contact_group = false;
-        
-        // if contact group's e-mail subscription type is open, then we should output contact group
-        if ($contact_group['email_subscription_type'] == 'open') {
-            $show_contact_group = true;
-            
-        // else contact group's e-mail subscription type is closed
-        } else {
-            // check if contact is in this contact group
-            $query =
-                "SELECT contact_id
-                FROM contacts_contact_groups_xref
-                WHERE
-                    (contact_id = ?)
-                    AND (contact_group_id = ?)";
-            $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            
-            // if contact is in this contact group, then we should output contact group
-            if (mysqli_num_rows($result) > 0) {
-                $show_contact_group = true;
-            }
-        }
-
         // If we should not show this contact group, then remove it from the array,
         // so the contact group will not be passed to the layout, and move to
         // to the next contact group.
-        if (!$show_contact_group) {
+        if (($contact_group['email_subscription_type'] != 'open') && !isset($lists_shown[(int) $contact_group['id']])) {
             unset($contact_groups[$key]);
             continue;
         }
@@ -171,35 +144,10 @@ function get_email_preferences($properties = array()) {
         $contact_groups[$key]['name'] = pg_tr_data_text((string) $contact_group['name']);
         $contact_groups[$key]['description'] = pg_tr_data_text((string) $contact_group['description']);
 
-        // If the form has not been submitted yet, then determine if this contact group
-        // should be checked or not.
-        if (!$form->field_in_session('token')) {
-            // check if contact is in this contact group
-            $query =
-                "SELECT contact_id
-                FROM contacts_contact_groups_xref
-                WHERE
-                    (contact_id = ?)
-                    AND (contact_group_id = ?)";
-            $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            
-            // if contact is in this contact group
-            if (mysqli_num_rows($result) > 0) {
-                // check if contact is opted-in to contact group
-                $query =
-                    "SELECT opt_in
-                    FROM opt_in
-                    WHERE
-                        (contact_id = ?)
-                        AND (contact_group_id = ?)";
-                $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                
-                // if an opt-in record was not found or opt-in is 1, then contact is opted-in
-                if ((mysqli_num_rows($result) == 0) || ($row['opt_in'] == 1)) {
-                    $form->set('contact_group_' . $contact_group['id'], 'value', 1);
-                }
-            }
+        // Until the form is submitted, a list is ticked while its mail reaches
+        // the person.
+        if (!$form->field_in_session('token') && !empty($lists_shown[(int) $contact_group['id']])) {
+            $form->set('contact_group_' . $contact_group['id'], 'value', 1);
         }
     }
 

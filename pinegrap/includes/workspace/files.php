@@ -893,7 +893,7 @@ function ws_store_file_bytes($channel, $original_name, $extension, $binary, $use
 
     $stored_path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    if (file_exists($stored_path) || !pg_file_write_whole($stored_path, $binary)) {
+    if (file_exists($stored_path) || !pg_photo_write_new($stored_path, $binary)) {
         return array('ok' => false, 'error' => lang('The file could not be saved.'));
     }
 

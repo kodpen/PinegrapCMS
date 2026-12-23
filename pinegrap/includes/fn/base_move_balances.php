@@ -510,6 +510,17 @@ function pg_base_move_order_cards_rate(array $order, $rate)
 {
     $placed = ((string) $order['status'] !== 'incomplete');
     $order_id = (int) $order['id'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    // A request of the old base that completed a market's order rebased its
+    // rate; the cards are used at the rate the checkout worked them out at.
+    $completed = pg_base_move_completed($order_id);
+
+    if (($completed !== null) && (pg_base_move_old_request() !== null)) {
+        $rate = ($completed['rate'] > 0) ? $completed['rate'] : null;
+    }
+
     $cards = db_values("SELECT gift_card_id FROM applied_gift_cards WHERE order_id = '" . $order_id . "' AND givex = '0' AND amount = 0 AND new_balance = 0");
     $cards = is_array($cards) ? array_map('intval', $cards) : array();
 
@@ -528,6 +539,10 @@ function pg_base_move_order_cards_rate(array $order, $rate)
         }
 
         pg_base_move_applied_refresh($order_id);
+
+        if (!$placed && ($rate !== null)) {
+            $rate = pg_base_move_market_cart_rate($order_id, $rate);
+        }
     }
 
     // The request counts the order in the old base and its cards are in the

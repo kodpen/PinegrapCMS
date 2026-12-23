@@ -18,6 +18,7 @@ description: Repeating ERP expenses (4.96) and invoices (4.93): what may repeat,
 
 ## What follows an invoice a run issued?
 - The stock counts, the automatic e-mail (erp-invoice-mail.md), the kept PDF; no run sends an e-document. Test the issue mode on dev with automatic e-mail off.
+- A line's tax rate: its product's of the day, or the stored one (erp-recurring-invoice-tax-rate.md).
 - A foreign-currency document takes the rate recorded for its day; a draft may wait for one, an issued invoice or an expense cannot be written without it.
 
 ## How is a recurrence stopped or restarted?

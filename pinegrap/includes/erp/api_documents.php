@@ -1142,11 +1142,18 @@ function erp_api_order_invoice_check($order, $field = null)
     }
 
     if (((int) ($order['erp_account_id'] ?? 0) <= 0)
-        && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $order['contact_id'] . "' AND contact_id > 0 LIMIT 1") <= 0)
-        && (((int) $order['contact_id'] <= 0) || (erp_account_data_from_contact((int) $order['contact_id']) === null))) {
-        api_fail_validation(((int) $order['contact_id'] > 0)
-            ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
-            : lang('This order is not linked to a contact, so there is no account to bill.'), $field);
+        && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $order['contact_id'] . "' AND contact_id > 0 LIMIT 1") <= 0)) {
+        $opens = ((int) $order['contact_id'] > 0) ? erp_account_data_for_contact((int) $order['contact_id'], $order) : null;
+
+        if ($opens === null) {
+            api_fail_validation(((int) $order['contact_id'] > 0)
+                ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
+                : lang('This order is not linked to a contact, so there is no account to bill.'), $field);
+        }
+
+        if (erp_account_address_too_long($opens['address'])) {
+            api_fail_validation(erp_notice_sentence('account_address_long', array(erp_account_address_max())), $field);
+        }
     }
 
     $built = erp_order_lines($order, $items, null, true);
@@ -1193,7 +1200,7 @@ function erp_api_invoice_recurrences_ready()
 function erp_api_invoice_recurrence_select()
 {
     return "SELECT r.id, r.source_invoice_id, r.account_id, r.every_months, r.day_of_month, r.next_date, r.end_date,
-            r.mode, r.grand_total, r.currency, r.occurrences, IFNULL(l.id, 0) AS last_invoice_id, r.last_error, r.status,
+            r.mode, r.form_data, r.grand_total, r.currency, r.occurrences, IFNULL(l.id, 0) AS last_invoice_id, r.last_error, r.status,
             r.stopped_at, r.created_at, r.updated_at,
             a.title AS account_title, s.full_number AS source_number, l.full_number AS last_number
         FROM erp_invoice_recurrences r
@@ -1202,6 +1209,7 @@ function erp_api_invoice_recurrence_select()
         LEFT JOIN erp_invoices l ON l.id = r.last_invoice_id";
 }
 
+// The rows as erp_invoice_recurrences_today() completes them.
 function erp_api_invoice_recurrence_present($row)
 {
     return array(
@@ -1216,7 +1224,7 @@ function erp_api_invoice_recurrence_present($row)
         'end_date' => erp_api_date($row['end_date']),
         'mode' => (string) $row['mode'],
         'currency' => (string) $row['currency'],
-        'grand_total' => api_money($row['grand_total']),
+        'grand_total' => api_money($row['next_total']),
         'occurrences' => (int) $row['occurrences'],
         'last_invoice_id' => (int) $row['last_invoice_id'],
         'last_number' => (string) ($row['last_number'] ?? ''),
@@ -1263,7 +1271,7 @@ function erp_api_invoice_recurrence_answer($id, $status = 200)
         api_fail_not_found(lang('Repeating invoice'));
     }
 
-    api_ok(erp_api_invoice_recurrence_present($row), $status);
+    api_ok(erp_api_invoice_recurrence_present(erp_invoice_recurrences_today(array($row))[0]), $status);
 }
 
 function erp_api_invoice_recurrences_list($params)
@@ -1284,7 +1292,7 @@ function erp_api_invoice_recurrences_list($params)
 
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (erp_invoice_recurrences_today($page['rows']) as $row) {
         $out[] = erp_api_invoice_recurrence_present($row);
     }
 

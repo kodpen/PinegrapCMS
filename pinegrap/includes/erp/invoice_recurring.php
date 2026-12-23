@@ -8,7 +8,9 @@
  * same sales invoice every month, every three months or every year. A
  * recurrence is started from an issued invoice typed in the ERP and keeps
  * what the next one is made of - the account, the currency, the lines at
- * their prices, the note - and when it is due (next_date). Each one that has
+ * their prices, the note - and when it is due (next_date). A line started at
+ * its product's tax rate takes the rate the product has on the day
+ * (erp_invoice_recurring_line_today()). Each one that has
  * come due is written through the invoice module's own doors: as a draft for
  * the operator to check and issue (the default), or issued straight away
  * with the next number (erp_invoice_create_manual()), in which case the
@@ -123,6 +125,202 @@ function erp_invoice_recurring_source_stops($status)
 }
 
 /**
+ * The tax rates a line may follow its product in. A mark of its own for
+ * each: '<rate>_follows' on the line kept in form_data.
+ *
+ * @return string[]
+ */
+function erp_invoice_recurring_rate_fields()
+{
+    return array('tax_rate', 'tax2_rate');
+}
+
+/**
+ * Whether two tax rates are the same at the places a line stores.
+ *
+ * @param mixed $one
+ * @param mixed $other
+ * @return bool
+ */
+function erp_invoice_recurring_same_rate($one, $other)
+{
+    return number_format((float) $one, 3, '.', '') === number_format((float) $other, 3, '.', '');
+}
+
+/**
+ * A line of a repeat being started, marked in each tax rate that is its
+ * product's: it follows the product from then on. A line without a product,
+ * or at a rate typed by hand, is not marked. Pure.
+ *
+ * @param array      $line
+ * @param array|null $rates  The product's rates of the day by field
+ *                           (tax_rate, tax2_rate); null when it is gone, a
+ *                           field left out when the product has no such rate
+ * @return array
+ */
+function erp_invoice_recurring_mark_line($line, $rates)
+{
+    foreach (erp_invoice_recurring_rate_fields() as $field) {
+        if (((int) ($line['product_id'] ?? 0) > 0) && isset($rates[$field]) && erp_invoice_recurring_same_rate($line[$field] ?? 0, $rates[$field])) {
+            $line[$field . '_follows'] = true;
+        }
+    }
+
+    return $line;
+}
+
+/**
+ * A repeat's line as today's invoice takes it: a marked tax rate is the
+ * product's of the day, or the stored one when that cannot be read; the
+ * rest is copied. The marks are left out. Pure.
+ *
+ * @param array      $line
+ * @param array|null $rates  See erp_invoice_recurring_mark_line()
+ * @return array ['line' => array, 'unread' => bool]  unread: a marked rate had to stay the stored one
+ */
+function erp_invoice_recurring_line_today($line, $rates)
+{
+    $unread = false;
+
+    foreach (erp_invoice_recurring_rate_fields() as $field) {
+        if (!empty($line[$field . '_follows'])) {
+            if (isset($rates[$field])) {
+                $line[$field] = (float) $rates[$field];
+            } else {
+                $unread = true;
+            }
+        }
+
+        unset($line[$field . '_follows']);
+    }
+
+    return array('line' => $line, 'unread' => $unread);
+}
+
+/**
+ * Whether a line keeps a tax rate that is not its product's today. Pure.
+ *
+ * @param array      $line
+ * @param array|null $rates  See erp_invoice_recurring_mark_line()
+ * @return bool
+ */
+function erp_invoice_recurring_rate_differs($line, $rates)
+{
+    foreach (erp_invoice_recurring_rate_fields() as $field) {
+        if (((int) ($line['product_id'] ?? 0) > 0) && empty($line[$field . '_follows']) && isset($rates[$field])
+            && !erp_invoice_recurring_same_rate($line[$field] ?? 0, $rates[$field])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The rates of a line's product, as the invoice form fills them in when it
+ * is picked (erp_product_line_rate()); a product keeps no second tax rate.
+ *
+ * @param array $line
+ * @param int   $account_id
+ * @param array $products    erp_product_rate_rows()
+ * @return array|null
+ */
+function erp_invoice_recurring_product_rates($line, $account_id, $products)
+{
+    $product = $products[(int) ($line['product_id'] ?? 0)] ?? null;
+
+    return is_array($product) ? array('tax_rate' => erp_product_line_rate($product, (int) $account_id)['rate']) : null;
+}
+
+/**
+ * The product ids on a repeat's lines.
+ *
+ * @param array $lines
+ * @return int[]
+ */
+function erp_invoice_recurring_product_ids($lines)
+{
+    return array_values(array_unique(array_filter(array_map('intval', array_column((array) $lines, 'product_id')))));
+}
+
+/**
+ * What a repeat says about the lines written at their stored rate because
+ * their product could not be read, '' when there are none.
+ *
+ * @param string[] $names  The lines' descriptions
+ * @return string
+ */
+function erp_invoice_recurring_unread_text($names)
+{
+    if (empty($names)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1}: no tax rate could be read from the product, so the stored rate was used.',
+        'vars' => erp_invoice_recurring_short(implode(', ', $names)),
+    ));
+}
+
+/**
+ * Names short enough to leave the sentence round them whole in last_error.
+ *
+ * @param string $text
+ * @return string
+ */
+function erp_invoice_recurring_short($text)
+{
+    return (mb_strlen($text) > 100) ? (mb_substr($text, 0, 99) . '…') : $text;
+}
+
+/**
+ * Running repeats with what their next invoice comes to today: next_total,
+ * at today's rate for the lines that follow their product, and rate_differs,
+ * whether a line keeps a rate that is not its product's. A stopped repeat,
+ * and one no rate of which has moved, keeps the source invoice's total.
+ *
+ * @param array $rows  erp_invoice_recurrences rows: status, account_id, form_data, grand_total
+ * @return array
+ */
+function erp_invoice_recurrences_today($rows)
+{
+    $lines = array();
+    $ids = array();
+
+    foreach ($rows as $key => $row) {
+        $data = ((string) $row['status'] === 'active') ? json_decode((string) ($row['form_data'] ?? ''), true) : null;
+        $lines[$key] = (is_array($data) && is_array($data['lines'] ?? null)) ? $data['lines'] : array();
+        $ids = array_merge($ids, erp_invoice_recurring_product_ids($lines[$key]));
+    }
+
+    $products = $ids ? erp_product_rate_rows($ids) : array();
+
+    foreach ($rows as $key => $row) {
+        $today = array();
+        $moved = false;
+        $differs = false;
+
+        foreach ($lines[$key] as $line) {
+            $rates = erp_invoice_recurring_product_rates($line, (int) $row['account_id'], $products);
+            $taken = erp_invoice_recurring_line_today($line, $rates)['line'];
+            $differs = $differs || erp_invoice_recurring_rate_differs($line, $rates);
+
+            foreach (erp_invoice_recurring_rate_fields() as $field) {
+                $moved = $moved || !erp_invoice_recurring_same_rate($line[$field] ?? 0, $taken[$field] ?? 0);
+            }
+
+            $today[] = $taken;
+        }
+
+        $built = $moved ? erp_manual_lines_build($today) : null;
+        $rows[$key]['rate_differs'] = $differs;
+        $rows[$key]['next_total'] = (is_array($built) && ($built['error'] === '')) ? (int) $built['totals']['grand_total'] : (int) $row['grand_total'];
+    }
+
+    return $rows;
+}
+
+/**
  * The recurrence started from an invoice that is still running, or null.
  *
  * @param int $invoice_id
@@ -159,7 +357,8 @@ function erp_invoice_recurrence($id)
 }
 
 /**
- * The recurrences for the list, with their account and invoices.
+ * The recurrences for the list, with their account and invoices, and what
+ * the next invoice comes to (erp_invoice_recurrences_today()).
  *
  * @param bool $active_only
  * @return array
@@ -170,7 +369,7 @@ function erp_invoice_recurrences($active_only = true)
         return array();
     }
 
-    return (array) db_items("SELECT r.*, a.title AS account_title,
+    return erp_invoice_recurrences_today((array) db_items("SELECT r.*, a.title AS account_title,
             s.full_number AS source_number, s.status AS source_status, l.id AS last_id, l.full_number AS last_number, l.status AS last_status
         FROM erp_invoice_recurrences r
         LEFT JOIN erp_accounts a ON a.id = r.account_id
@@ -178,7 +377,7 @@ function erp_invoice_recurrences($active_only = true)
         LEFT JOIN erp_invoices l ON l.id = r.last_invoice_id
         " . ($active_only ? "WHERE r.status = 'active'" : "") . "
         ORDER BY (r.status = 'active') DESC, r.next_date ASC, r.id DESC
-        LIMIT 500");
+        LIMIT 500"));
 }
 
 /**
@@ -390,6 +589,12 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
 
     if (empty($lines)) {
         return $fail(lang('The invoice has no lines to repeat.'));
+    }
+
+    $products = erp_product_rate_rows(erp_invoice_recurring_product_ids($lines));
+
+    foreach ($lines as $index => $line) {
+        $lines[$index] = erp_invoice_recurring_mark_line($line, erp_invoice_recurring_product_rates($line, (int) $invoice['account_id'], $products));
     }
 
     $data = array(
@@ -642,7 +847,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
     }
 
     db("UPDATE erp_invoice_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_invoice_id = '" . (int) $saved['invoice_id'] . "',
-            last_error = '" . escape(mb_substr(erp_invoice_recurring_skipped_text($skipped), 0, 255)) . "'
+            last_error = '" . escape(mb_substr(trim($saved['note'] . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255)) . "'
         WHERE id = '" . (int) $id . "'");
 
     if (!erp_tx_commit()) {
@@ -667,14 +872,29 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
  *
  * @param array  $recurrence
  * @param string $date  Y-m-d
- * @return array ['success' => bool, 'invoice_id' => int, 'error' => string, 'log' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'error' => string, 'log' => string,
+ *               'note' => string]  note: what the repeat says beside an invoice that was written
  */
 function erp_invoice_recurring_make($recurrence, $date)
 {
     $data = json_decode((string) $recurrence['form_data'], true);
 
     if (!is_array($data)) {
-        return array('success' => false, 'invoice_id' => 0, 'error' => lang('The recurrence\'s lines could not be read.'), 'log' => '');
+        return array('success' => false, 'invoice_id' => 0, 'error' => lang('The recurrence\'s lines could not be read.'), 'log' => '', 'note' => '');
+    }
+
+    $lines = (array) ($data['lines'] ?? array());
+    $ids = erp_invoice_recurring_product_ids($lines);
+    $products = $ids ? erp_product_rate_rows($ids) : array();
+    $unread = array();
+
+    foreach ($lines as $index => $line) {
+        $today = erp_invoice_recurring_line_today($line, erp_invoice_recurring_product_rates($line, (int) $recurrence['account_id'], $products));
+        $data['lines'][$index] = $today['line'];
+
+        if ($today['unread']) {
+            $unread[] = (string) ($line['description'] ?? '');
+        }
     }
 
     $base = erp_base_currency();
@@ -709,5 +929,6 @@ function erp_invoice_recurring_make($recurrence, $date)
         'invoice_id' => (int) ($saved['invoice_id'] ?? 0),
         'error' => (string) ($saved['error'] ?? ''),
         'log' => lang($log),
+        'note' => erp_invoice_recurring_unread_text($unread),
     );
 }

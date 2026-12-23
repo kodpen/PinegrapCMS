@@ -554,6 +554,28 @@ function pg_label_fetch_format($info, $account, $made = '')
 
 
 /**
+ * The recipient as one name, for a carrier whose address has no field for
+ * the company: the person, then the company, so that a cut keeps the
+ * person. Pure.
+ *
+ * @param mixed $recipient the shipment's recipient (name, company)
+ * @param int   $length    the longest name the carrier takes, in characters
+ * @return string
+ */
+function pg_label_recipient_name($recipient, $length)
+{
+    $parts = array();
+
+    foreach (array('name', 'company') as $name) {
+        if (is_array($recipient) && isset($recipient[$name]) && is_scalar($recipient[$name]) && (trim((string) $recipient[$name]) !== '')) {
+            $parts[] = trim((string) $recipient[$name]);
+        }
+    }
+
+    return rtrim(mb_substr(implode(' - ', $parts), 0, $length, 'UTF-8'), ' -');
+}
+
+/**
  * The recipient's district (ilçe) for a carrier that asks for one: the
  * district entered at checkout (ship_tos.district), else the city, which
  * held the district before that column existed. Pure.

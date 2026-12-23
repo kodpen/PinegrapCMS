@@ -890,6 +890,12 @@ function erp_account_form_check_formats($liveform, $country_code = '')
         $liveform->mark_error('tax_number', $tax['error']);
     }
 
+    // The box stops typing at the limit, but one filled from a contact's two
+    // address lines can come longer.
+    if (erp_account_address_too_long($liveform->get_field_value('address'))) {
+        $liveform->mark_error('address', lang(array('string' => 'The address can be at most {var:1} characters long.', 'vars' => array(erp_account_address_max()))));
+    }
+
     $postcode = trim((string) $liveform->get_field_value('postcode'));
 
     if (($postcode !== '') && ($country !== '') && function_exists('erp_edoc_postcode_valid') && !erp_edoc_postcode_valid($postcode, $country)) {

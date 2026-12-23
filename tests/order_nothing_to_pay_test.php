@@ -212,6 +212,39 @@ function test_order_nothing_to_pay_names_no_payment_method()
 	}
 }
 
+// The Order View widget names it by the same rule: its card, its two values
+// and the flag a layout shows the card by come from one variable.
+function test_order_nothing_to_pay_order_view_names_no_payment_method()
+{
+	$source = pg_test_function_source('_render_system_widget_order_view');
+	pg_assert_contains('$payment_method_raw = pg_order_payment_method_shown($order);', $source);
+	pg_assert_contains("'has_payment_method'       => \$payment_method_raw !== ''", $source);
+}
+
+// The payment card goes with its method: its label would stand over nothing.
+// A box that says anything else than the payment is left alone, and so is
+// one with a condition of its own.
+function test_order_nothing_to_pay_order_view_drops_the_payment_card()
+{
+	$text = function ($token) { return array('type' => 'content', 'props' => array('text' => 'x', '_bindings' => array('text' => $token)), 'children' => array()); };
+	$box  = function ($children, $flag = '') {
+		return array('type' => 'semantic', 'props' => array('tag' => 'div') + ($flag !== '' ? array('_bindings' => array('eo_visible_if' => $flag)) : array()), 'children' => $children);
+	};
+	$flag = function ($node) { return isset($node['props']['_bindings']['eo_visible_if']) ? $node['props']['_bindings']['eo_visible_if'] : ''; };
+
+	$link = array('type' => 'content', 'props' => array('_bindings' => array('href' => '__invoice_url')), 'children' => array());
+	$tree = $box(array($text('__order_total'), $box(array($box(array($text('__payment_method_pretty'), $box(array($text('__card_type')), 'has_card_type'))), $link))));
+	pg_ov_stamp_payment_card($tree);
+	pg_assert_same('', $flag($tree), 'the page');
+	pg_assert_same('', $flag($tree['children'][1]), 'a column with a link too');
+	pg_assert_same('has_payment_method', $flag($tree['children'][1]['children'][0]), 'the card');
+
+	$own = $box(array($text('__payment_method')), 'has_transaction_id');
+	pg_ov_stamp_payment_card($own);
+	pg_assert_same('has_transaction_id', $flag($own));
+	pg_assert_contains('pg_ov_stamp_payment_card($tree_decoded);', pg_test_function_source('_render_system_widget_order_view'));
+}
+
 // The checkout stores no payment method for such an order: it is dropped once
 // nothing sends the visitor back any more, before the order is completed. A
 // payment service's return keeps its method. Print Order names older orders'

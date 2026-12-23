@@ -1317,6 +1317,7 @@
 - page-conditions.md: W18: an element outside a widget shown by visit facts (signed in, cart) or the page's record (found, allow-listed values); stored-body markers decided per request, cache, editor
 - page-designer-retired.md: The legacy page designer (page_designer.php) retired in 2026.11.0: the owner's decision, where each of its jobs went, what was removed and kept, the rules that stay, what is left [decision: decisions-made-product-2.md, decisions-made-product-40.md]
 - page-draft-copies.md: Copy, Paste and Duplicate of draft pages in the File Manager: refused out of and into the Drafts folder as Move is, folder copies skip a draft, which other page copies stay drafts.
+- page-draft-to-live-hunt.md: One page from draft to live with two people: whose settings and draft state stay when a tab saves a page a colleague changed, and which settings a new version puts on the live page
 - page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies. [decision: here]
 - page-experiments-hunt.md: The bug hunts in page experiments (A/B tests) (2026-12-11 #15110, 2026-12-18): what was fixed, what was read clean, the issues opened, what is left
 - page-experiments-model.md: Page experiments model: the three tables (11.0.153), statuses and moves, the weighted draw, the pg_exp bucket cookie, which requests never join [decision: here]

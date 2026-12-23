@@ -178,6 +178,11 @@ function test_order_currency_prints_as_kept()
 	pg_assert_contains('pg_order_prints_as_kept($row, $base, pg_market_pricing())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php'), 'the receipt and the account');
 	pg_assert_contains('pg_order_prints_as_kept($order_charged, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_invoice_print.php'), 'the print page');
 	pg_assert_contains('pg_order_prints_as_kept($row, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_entity_fields.php'), 'the order fields');
+	pg_assert_contains('pg_order_prints_as_kept($order_charged, ', pg_test_function_source('_render_system_widget_order_view'), 'the Order View widget');
+	pg_assert_same(array('charged_currency' => '', 'market_id' => 0), pg_order_kept_in(0), 'no order');
+	foreach (array('order_invoice_print.php', 'includes/fn/widgets.php', 'includes/fn/widgets_entity_fields.php') as $file) {
+		pg_assert_contains('pg_order_kept_in(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' reads the market too');
+	}
 }
 
 // The orders list prints an order in base as before (an order in another

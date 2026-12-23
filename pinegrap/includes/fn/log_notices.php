@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a log screen (Performance Log, Firewall Log, 404 Log, Site Log,
- * Sends) shows when it could not be read: the notice of a read the database
- * did not finish, the notice of a table the upgrade has not created yet, and
+ * Sends, Audit trail) shows when it could not be read: the notice of a read
+ * the database did not finish, the notice of a table the upgrade has not created yet, and
  * the dash in place of a list. A figure that was not read is a dash too,
  * never a zero, which would read as the period's. Every function here is
  * pure.

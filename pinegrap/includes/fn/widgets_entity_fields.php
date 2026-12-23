@@ -518,6 +518,7 @@ function pg_sw_entity_order_read($id)
 
     // The currency the order's amounts are kept in (pg_sw_entity_money_in_order()).
     $columns['charged_currency'] = true;
+    $columns['market_id'] = true;
 
     $select = array();
     foreach (array_keys($columns) as $column) {
@@ -572,16 +573,12 @@ function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offere
 // $row (an order_items row) with the name and the date range of the event
 // the line reserved, as the classic receipt prints them ('' each when it
 // reserved none or calendars are off), and its order's charged_currency
-// (read once a request per order) for the line's amounts.
+// and market_id (pg_order_kept_in()) for the line's amounts.
 function pg_sw_entity_order_line_event($row)
 {
-    static $charged = array();
     $order_id = isset($row['order_id']) ? (int)$row['order_id'] : 0;
     if ($order_id > 0 && function_exists('pg_order_charged_ready') && pg_order_charged_ready()) {
-        if (!isset($charged[$order_id])) {
-            $charged[$order_id] = (string)db_value("SELECT charged_currency FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
-        }
-        $row['charged_currency'] = $charged[$order_id];
+        $row = pg_order_kept_in($order_id) + $row;
     }
 
     $row['event_name'] = '';

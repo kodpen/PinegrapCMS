@@ -1098,8 +1098,12 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     $account_id = (int) ($order['erp_account_id'] ?? 0);
+    $long_address = '';
     if ($account_id <= 0) {
-        $account_id = erp_account_for_contact((int) $order['contact_id'], (int) ($options['created_by'] ?? 0), $order);
+        $account_id = erp_account_for_contact((int) $order['contact_id'], (int) ($options['created_by'] ?? 0), $order, $long_address);
+    }
+    if ($long_address !== '') {
+        return $fail(erp_notice_key('account_address_long', array(erp_account_address_max())));
     }
     if ($account_id <= 0) {
         // Two different situations, and telling them apart is the difference

@@ -187,7 +187,7 @@ function test_update_payment_return_goes_on()
 // payment service stop on the old table.
 function test_update_product_form_read_on_old_table()
 {
-	foreach (array('shopping_cart.php', 'express_order.php', 'cart_action.php') as $file) {
+	foreach (array('includes/fn/cart_form_reads.php', 'express_order.php', 'cart_action.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("(pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules')", $source, $file);

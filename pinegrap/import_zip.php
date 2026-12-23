@@ -568,7 +568,7 @@ if (!$_POST) {
             $not_stored = '';
             $file_id = 0;
 
-            if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
+            if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
                 log_activity(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $name)));
                 $not_stored = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($entry_name)));
             } else {

@@ -19,5 +19,5 @@ module: order_currency
 - In the code only: the catalog's price filter, minimum order, legal documents, Book With, the shipping method widget, the return's amounts, the cart quote page (it prints no money).
 
 ## What is left?
-- The classic `<cart></cart>` region converts a market cart's subtotal twice (#18496); the Order View widget does not ask `pg_order_prints_as_kept()` (#18497).
+- The classic `<cart></cart>` region converts a market cart's subtotal twice (#18496).
 - Not walked: sorting in a market, quantity prices, the receipt e-mail as sent, a refund through a payment service, a subscription's renewal, a booking or event ticket priced in EUR, a quote's prices, a click from an e-mail link.

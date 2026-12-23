@@ -17,9 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-function _shipment_timeline_address($ship_date, $delivery_date, $shipped_quantity = 0, $parcels = array())
+function _shipment_timeline_address($ship_date, $delivery_date, $shipped_quantity = 0, $parcels = array(), $lines = array())
 {
 	return array(
+		'lines'            => $lines,
 		'ship_date'        => $ship_date,
 		'delivery_date'    => $delivery_date,
 		'shipped_quantity' => $shipped_quantity,
@@ -80,18 +81,80 @@ function test_shipment_timeline_shipped_quantity_without_parcel()
 	pg_assert_true($steps['delivered']['estimate'], 'delivered estimate');
 }
 
-// The earliest delivered_at among the parcels is the delivered day.
-function test_shipment_timeline_earliest_delivered_at()
+function _shipment_timeline_line($quantity, $shipped = null)
 {
+	return array(
+		'quantity'              => $quantity,
+		'shipped_quantity'      => (int) $shipped,
+		'show_shipped_quantity' => ($shipped === null) ? 0 : 1,
+	);
+}
+
+// One address, three parcels: Delivered only when the last one arrived, on
+// its day.
+function test_shipment_timeline_delivered_when_every_parcel_is()
+{
+	$sent = mktime(8, 0, 0, 6, 8, 2026);
 	$late = mktime(10, 0, 0, 6, 12, 2026);
 	$early = mktime(9, 0, 0, 6, 10, 2026);
-	$steps = pg_shipment_timeline_steps(array(_shipment_timeline_address('2026-06-08', '2026-06-11', 1, array(
-		array('shipped_at' => mktime(8, 0, 0, 6, 8, 2026), 'delivered_at' => $late),
-		array('shipped_at' => mktime(8, 0, 0, 6, 8, 2026), 'delivered_at' => 0),
-		array('shipped_at' => mktime(8, 0, 0, 6, 9, 2026), 'delivered_at' => $early),
-	))));
-	pg_assert_same($early, $steps['delivered']['ts']);
-	pg_assert_false($steps['delivered']['estimate'], 'delivered is a record');
+	$parcels = array(
+		array('shipped_at' => $sent, 'delivered_at' => $late),
+		array('shipped_at' => $sent, 'delivered_at' => 0),
+		array('shipped_at' => $sent, 'delivered_at' => $early),
+	);
+	$steps = pg_shipment_timeline_steps(array(_shipment_timeline_address('2026-06-08', '2026-06-11', 1, $parcels)));
+	pg_assert_same(strtotime('2026-06-11'), $steps['delivered']['ts'], 'one on its way: the estimate stays');
+	pg_assert_true($steps['delivered']['estimate'], 'one on its way');
+	pg_assert_same(array(2, 3), array($steps['delivered']['arrived'], $steps['delivered']['parcels']), 'how many arrived');
+
+	$parcels[1]['delivered_at'] = $early;
+	$steps = pg_shipment_timeline_steps(array(_shipment_timeline_address('2026-06-08', '2026-06-11', 1, $parcels)));
+	pg_assert_same($late, $steps['delivered']['ts'], 'the last parcel\'s day');
+	pg_assert_false($steps['delivered']['estimate'], 'all arrived');
+}
+
+// Two addresses: one that waits, for its parcel or for its shipping, holds
+// the step back.
+function test_shipment_timeline_delivered_waits_for_every_address()
+{
+	$at = mktime(9, 0, 0, 6, 10, 2026);
+	$here = _shipment_timeline_address('2026-06-08', '2026-06-11', 0, array(array('shipped_at' => $at, 'delivered_at' => $at)), array(_shipment_timeline_line(1)));
+
+	$steps = pg_shipment_timeline_steps(array($here, _shipment_timeline_address('2026-06-08', '2026-06-13', 0, array(array('shipped_at' => $at, 'delivered_at' => 0)), array(_shipment_timeline_line(1)))));
+	pg_assert_true($steps['delivered']['estimate'], 'the other parcel is on its way');
+	pg_assert_same(array(1, 2), array($steps['delivered']['arrived'], $steps['delivered']['parcels']));
+
+	$steps = pg_shipment_timeline_steps(array($here, _shipment_timeline_address('2026-06-08', '2026-06-13', 0, array(), array(_shipment_timeline_line(1)))));
+	pg_assert_true($steps['delivered']['estimate'], 'the other address has not been shipped');
+
+	$steps = pg_shipment_timeline_steps(array($here, _shipment_timeline_address('2026-06-08', '2026-06-13')));
+	pg_assert_false($steps['delivered']['estimate'], 'an address without a line waits for nothing');
+}
+
+// A line with quantity left to ship holds it back; one that keeps no shipped
+// quantity went with its address's parcel.
+function test_shipment_timeline_delivered_waits_for_the_quantity_left()
+{
+	$at = mktime(9, 0, 0, 6, 10, 2026);
+	$parcels = array(array('shipped_at' => $at, 'delivered_at' => $at));
+	$delivered = function ($shipped, $lines) use ($parcels) {
+		$steps = pg_shipment_timeline_steps(array(_shipment_timeline_address('2026-06-08', '2026-06-11', $shipped, $parcels, $lines)));
+		return !$steps['delivered']['estimate'];
+	};
+	pg_assert_false($delivered(1, array(_shipment_timeline_line(3, 1))), 'one of three sent');
+	pg_assert_false($delivered(2, array(_shipment_timeline_line(2, 2), _shipment_timeline_line(1, 0))), 'a line not sent at all');
+	pg_assert_true($delivered(3, array(_shipment_timeline_line(3, 3))), 'all sent');
+	pg_assert_true($delivered(0, array(_shipment_timeline_line(3))), 'only a tracking number was entered');
+}
+
+// The line under the step: from the first parcel that arrived until the step
+// is a record.
+function test_shipment_timeline_delivered_note()
+{
+	pg_assert_same('1 of 2 parcels delivered', pg_shipment_delivered_note(array('ts' => 5, 'estimate' => true, 'arrived' => 1, 'parcels' => 2)));
+	pg_assert_same('2 of 2 parcels delivered, the rest is still to be shipped', pg_shipment_delivered_note(array('ts' => 5, 'estimate' => true, 'arrived' => 2, 'parcels' => 2)));
+	pg_assert_same('', pg_shipment_delivered_note(array('ts' => 5, 'estimate' => true, 'arrived' => 0, 'parcels' => 2)), 'none arrived yet');
+	pg_assert_same('', pg_shipment_delivered_note(array('ts' => 5, 'estimate' => false, 'arrived' => 2, 'parcels' => 2)), 'delivered');
 }
 
 // Two addresses: the shipped one's real day wins over the other's earlier estimate.
@@ -125,6 +188,7 @@ function test_shipment_timeline_order_view_uses_helper()
 {
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
 	pg_assert_contains('pg_shipment_timeline_steps(', $source);
+	pg_assert_contains('pg_shipment_delivered_note(', $source);
 	pg_assert_false(strpos($source, '($shipping_ts > $_today_ts)') !== false, 'no date comparison left');
 	pg_assert_false(strpos($source, '($delivery_ts > $_today_ts)') !== false, 'no date comparison left');
 }

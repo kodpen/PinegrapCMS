@@ -786,7 +786,7 @@ if ($action != 'import') {
             // A failed write leaves the old file under its own name and its
             // row as it was; the item is reported as not imported instead of
             // a row with a missing or cut-off file.
-            if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
+            if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
                 log_activity(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $name)));
 
                 // The disk file first, so the row never names a file that is

@@ -2233,15 +2233,22 @@ function pg_shipping_postcode_province_text($province)
  * quantity ("Mark Shipped" writes the quantity and no parcel). Its day is its
  * earliest parcel shipped_at, else its ship_date. The earliest shipped address
  * wins; with none shipped, the earliest ship_date of all is the estimate.
- * Delivered is the earliest parcel delivered_at, else the earliest
- * delivery_date as an estimate.
+ *
+ * Delivered is a fact when every parcel of the order has a delivered_at and
+ * nothing is left to ship: its day is the last parcel's. Left to ship is a
+ * line that keeps a shipped quantity below its own, and an address with
+ * lines that has not been shipped at all; a line that keeps no shipped
+ * quantity went with its address's parcel. Until then the step is the
+ * earliest delivery_date as an estimate.
  *
  * @param  array $addresses each: ship_date, delivery_date (Y-m-d, '' or
  *                          '0000-00-00'), shipped_quantity (int), parcels
  *                          (rows with shipped_at, delivered_at unix ints, 0
- *                          when unknown)
- * @return array shipped => {ts, estimate}, delivered => {ts, estimate}; ts 0
- *               is no step
+ *                          when unknown), lines (rows with quantity,
+ *                          shipped_quantity, show_shipped_quantity)
+ * @return array shipped => {ts, estimate}, delivered => {ts, estimate,
+ *               arrived, parcels} (how many of the order's parcels arrived);
+ *               ts 0 is no step
  */
 function pg_shipment_timeline_steps($addresses)
 {
@@ -2260,8 +2267,11 @@ function pg_shipment_timeline_steps($addresses)
 
     $shipped_real = 0;
     $shipped_estimate = 0;
-    $delivered_real = 0;
+    $delivered_last = 0;
     $delivered_estimate = 0;
+    $parcel_count = 0;
+    $arrived = 0;
+    $left_to_ship = false;
 
     foreach ((array) $addresses as $address) {
         if (!is_array($address)) {
@@ -2275,23 +2285,65 @@ function pg_shipment_timeline_steps($addresses)
         $parcel_shipped = 0;
         foreach ($parcels as $parcel) {
             $parcel_shipped = $earliest($parcel_shipped, isset($parcel['shipped_at']) ? (int) $parcel['shipped_at'] : 0);
-            $delivered_real = $earliest($delivered_real, isset($parcel['delivered_at']) ? (int) $parcel['delivered_at'] : 0);
+            $parcel_count++;
+            $delivered_at = isset($parcel['delivered_at']) ? (int) $parcel['delivered_at'] : 0;
+            if ($delivered_at > 0) {
+                $arrived++;
+                $delivered_last = max($delivered_last, $delivered_at);
+            }
         }
 
         $shipped = !empty($parcels) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
         if ($shipped) {
             $shipped_real = $earliest($shipped_real, ($parcel_shipped > 0) ? $parcel_shipped : $ship_day);
         }
+
+        $lines = isset($address['lines']) ? (array) $address['lines'] : array();
+        if (!$shipped && !empty($lines)) {
+            $left_to_ship = true;
+        }
+        foreach ($lines as $line) {
+            if (!empty($line['show_shipped_quantity']) && (int) $line['quantity'] > (int) $line['shipped_quantity']) {
+                $left_to_ship = true;
+            }
+        }
     }
+
+    $delivered = ($arrived > 0) && ($arrived === $parcel_count) && !$left_to_ship;
 
     return array(
         'shipped'   => ($shipped_real > 0)
             ? array('ts' => $shipped_real, 'estimate' => false)
             : array('ts' => $shipped_estimate, 'estimate' => true),
-        'delivered' => ($delivered_real > 0)
-            ? array('ts' => $delivered_real, 'estimate' => false)
-            : array('ts' => $delivered_estimate, 'estimate' => true),
+        'delivered' => array(
+            'ts'       => $delivered ? $delivered_last : $delivered_estimate,
+            'estimate' => !$delivered,
+            'arrived'  => $arrived,
+            'parcels'  => $parcel_count,
+        ),
     );
+}
+
+/**
+ * The line under the order view timeline's Estimated delivery step once a
+ * part of the order has arrived: how many of its parcels did.
+ *
+ * @param  array  $delivered pg_shipment_timeline_steps()['delivered']
+ * @return string '' before the first parcel arrives and once the step is a fact
+ */
+function pg_shipment_delivered_note($delivered)
+{
+    $arrived = isset($delivered['arrived']) ? (int) $delivered['arrived'] : 0;
+    $parcels = isset($delivered['parcels']) ? (int) $delivered['parcels'] : 0;
+
+    if (empty($delivered['estimate']) || $arrived < 1) {
+        return '';
+    }
+    if ($arrived >= $parcels) {
+        return lang(array('string' => '{var:1} of {var:2} parcels delivered, the rest is still to be shipped', 'vars' => array($arrived, $parcels)));
+    }
+
+    return lang(array('string' => '{var:1} of {var:2} parcels delivered', 'vars' => array($arrived, $parcels)));
 }
 
 /**

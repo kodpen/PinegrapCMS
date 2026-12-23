@@ -19,7 +19,7 @@ Only `charged_currency` and `charged_rate`; no total, line, refund or modificati
 
 ## Which orders count as old?
 - Those with an id below the highest one when the move was opened, and `order_date` at or before that second. By id, as an imported marketplace order carries an older date; by date, as a cart made before may be ordered after.
-- An order priced before the move and completed after it is left out here: it gets its code at its completion (`base-currency-move-in-flight.md`).
+- An order priced before the move and completed after it is left out here: it gets its code or rate at its completion (`base-currency-move-in-flight.md`, `base-currency-move-priced-before.md`).
 
 ## What happens to carts?
 - An open cart keeps no code: it is priced again when read (`market_cart.php`). A donation and an offer's line keep their old figure: the catalogue's part (BC5) decides.
