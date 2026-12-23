@@ -283,7 +283,7 @@ function ws_wtable_api_routes()
             'returns'      => 'WorkspaceTableColumn',
             'summary'      => 'Change a column of a workflow table',
             'description'  => 'Renames a column, changes its options or moves it (position); its type stays (type_fixed). A rename is written into every formula of the table that names the column (the dry run lists them in formulas, by id). A name that would make a formula work out something else is refused with 409 name_changes_formula, one that would make a formula longer than ' . $limits['formula'] . ' characters with 409 name_formula_too_long, both naming the formula columns. A refused value answers 422 validation_failed naming the field.',
-            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. Cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
+            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. choices: a choice rows still hold is not taken away: 409 choices_held names it with its rows; give them another choice first. Record kinds: cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
             'params'       => array_merge(array($id, $column_id), $column_fields, array(
                 array('name' => 'position', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Where the column stands among the table\'s columns, counted from 1; the others close up around it. Cells and formulas stay: they name columns by id and name.'),
             )),
@@ -1035,6 +1035,9 @@ function ws_api_wtable_message($code)
         case 'key_not_unique':
             return lang('The column cannot be the key while rows are empty in it or repeat a value.');
 
+        case 'choices_held':
+            return lang('Rows still hold a choice this would take away: give those rows another choice first.');
+
         case 'key_type':
             return lang('Only a text or number column can be the key.');
 
@@ -1091,6 +1094,11 @@ function ws_api_wtable_refused($result, $what)
             // The formula columns a rename would change, by name.
             if (!empty($result['formula_names'])) {
                 $message .= ' ' . lang(array('string' => 'Formulas: {var:1}.', 'vars' => implode(', ', (array) $result['formula_names'])));
+            }
+
+            // The status choices rows still hold, with how many do.
+            if (!empty($result['choices'])) {
+                $message .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_lost_text($result['choices'])));
             }
 
             api_fail(409, $code, $message, $field);

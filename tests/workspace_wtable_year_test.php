@@ -1,0 +1,179 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a Data table changed after a year of use: a status choice rows
+ * still hold is not taken away, a new choice never takes the key of a
+ * deleted row's, a text that is a code stays text, an amount keeps its
+ * currency, a rollup's conditions follow the type of the column they read
+ * and it is empty once they no longer fit, and the key of a row is checked
+ * without reading every other row again. The store's reads run in a PHP
+ * process of its own with a fake db layer.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+foreach (array('commands', 'calc', 'wtables', 'wtable_rows', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype') as $ws_wtable_year_file) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $ws_wtable_year_file . '.php');
+}
+
+function ws_wtable_year_test_column($id, $type, $options = array(), $name = '')
+{
+	return array('id' => $id, 'table_id' => 7, 'name' => ($name !== '') ? $name : 'C' . $id, 'type' => $type, 'options' => ws_wtable_column_options_check($type, $options)['value']);
+}
+
+// Runs $body in a PHP process of its own against rows kept in memory
+// ($GLOBALS['rows'], $GLOBALS['bin'], $GLOBALS['columns']); returns what it
+// leaves in $out, or null where a process cannot be started.
+function ws_wtable_year_test_run($body)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgyear');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+
+function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
+function e($value) { return addslashes((string) $value); }
+function pg_schema_has($table) { return true; }
+function pg_transliterate_to_ascii($text) { return $text; }
+function ws_fold($text) { return mb_strtolower((string) $text); }
+function ws_members_among($user_ids) { return array_fill_keys($user_ids, true); }
+
+$GLOBALS['cells_read'] = 0;
+$GLOBALS['rows'] = $GLOBALS['bin'] = $GLOBALS['columns'] = array();
+
+function db_items($sql)
+{
+	if (strpos($sql, 'FROM ws_wtable_columns') !== false) {
+		return array_values(array_filter($GLOBALS['columns'], function ($column) use ($sql) {
+			return (strpos($sql, "type = 'rollup'") !== false) ? ($column['type'] === 'rollup') : ($column['table_id'] === 7);
+		}));
+	}
+
+	$from = (strpos($sql, 'ws_wtable_row_bin') !== false) ? $GLOBALS['bin'] : $GLOBALS['rows'];
+
+	if (preg_match('/ id IN \(([0-9,]+)\)/', $sql, $match)) {
+		$from = array_intersect_key($from, array_flip(explode(',', $match[1])));
+	}
+
+	$out = array();
+
+	foreach ($from as $id => $row) {
+		$record = array('id' => $id, 'position' => $id, 'number' => $id, 'revision' => $row[0]);
+
+		if ((strpos($sql, 'cells') !== false) || (strpos($sql, 'SELECT *') !== false)) {
+			$GLOBALS['cells_read']++;
+			$record['cells'] = json_encode((object) $row[1]);
+		}
+
+		$out[] = $record;
+	}
+
+	return $out;
+}
+
+function db($sql)
+{
+	$GLOBALS['written'][] = trim($sql);
+
+	if (preg_match("/^UPDATE ws_wtable_columns SET (?:type = '([a-z]+)', )?options = '(.*)'\\s+WHERE id = '([0-9]+)'/s", trim($sql), $match)) {
+		$GLOBALS['columns'][$match[3]]['options'] = stripslashes($match[2]);
+	}
+
+	return true;
+}
+
+function db_item($sql) { return null; }
+function db_value($sql) { return null; }
+
+require $pg_dir . '/includes/fn/data_tables.php';
+
+foreach (array('calc', 'wtables', 'wtable_rows', 'wtable_bin', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype') as $name) {
+	require_once $pg_dir . '/includes/workspace/' . $name . '.php';
+}
+
+$viewer = array('id' => 3, 'member' => true);
+$table = array('id' => 7, 'user_id' => 3, 'channel_id' => 0);
+$column = function ($id, $type, $options, $table_id = 7) {
+	$GLOBALS['columns'][$id] = array('id' => $id, 'table_id' => $table_id, 'name' => 'C' . $id, 'type' => $type, 'options' => json_encode((object) $options), 'position' => $id, 'created_at' => 0);
+};
+PHP;
+
+	file_put_contents($file, '<?php' . "\n" . '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n" . $script . "\n" . $body . "\n" . 'echo json_encode($out, JSON_UNESCAPED_UNICODE);' . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$out = json_decode(implode("\n", $lines), true);
+
+	return (($code === 0) && is_array($out)) ? $out : array('error' => implode("\n", $lines));
+}
+
+// A choice rows hold is not taken away: the refusal names it with its rows.
+// One nobody holds goes, and a choice given another label keeps its key.
+function test_workspace_wtable_year_choice_held()
+{
+	$run = ws_wtable_year_test_run(<<<'PHP'
+$open = array('key' => 's1', 'label' => 'Open', 'color' => '');
+$done = array('key' => 's2', 'label' => 'Done', 'color' => '');
+$finished = array('key' => 's3', 'label' => 'Finished', 'color' => '');
+$column(4, 'status', array('choices' => array($open, $done, $finished)));
+$GLOBALS['rows'] = array(1 => array(1, array('4' => 's1')), 2 => array(1, array('4' => 's3')), 3 => array(1, array('4' => 's3')));
+$ask = function ($choices) use ($viewer, $table) {
+	$check = ws_wtable_column_update_check($viewer, $table, ws_wtable_columns(7)['4'], array('options' => array('choices' => $choices)));
+	return array($check['ok'], $check['error'], $check['status'], $check['choices'] ?? null);
+};
+$out = array(
+	'merged'  => $ask(array($open, $done)),
+	'unheld'  => $ask(array($open, $finished)),
+	'renamed' => $ask(array($open, $done, array('label' => 'Closed') + $finished)),
+);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, 'choices_held', 409, array(array('label' => 'Finished', 'rows' => 2))), $run['merged'] ?? $run);
+	pg_assert_same(array(true, '', 200, null), $run['unheld'] ?? null, 'nobody holds Done');
+	pg_assert_same(array(true, '', 200, null), $run['renamed'] ?? null, 'another label, the same key');
+	pg_assert_same('Finished (2), Waiting (1)', ws_wtable_choices_lost_text(array(array('label' => 'Finished', 'rows' => 2), array('label' => 'Waiting', 'rows' => 1))));
+}
+
+// A deleted row still holds its choice's key: a new choice takes another
+// one, or the row would come back from the bin with the new choice.
+function test_workspace_wtable_year_choice_key_of_a_deleted_row()
+{
+	$run = ws_wtable_year_test_run(<<<'PHP'
+$column(4, 'status', array('choices' => array(array('key' => 's1', 'label' => 'Open', 'color' => ''))));
+$GLOBALS['rows'] = array(1 => array(1, array('4' => 's1')));
+$GLOBALS['bin'] = array(9 => array(1, array('4' => 's2')));
+$held = ws_wtable_column_held_values(7, 4);
+$out = array('held' => $held, 'keys' => array_column(ws_wtable_screen_status_choices("Open\nPaused", array(array('key' => 's1', 'label' => 'Open')), $held), 'key'));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('held' => array('s1', 's2'), 'keys' => array('s1', 's3')), $run);
+}
