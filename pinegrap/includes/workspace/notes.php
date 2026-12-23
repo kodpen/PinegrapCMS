@@ -3112,7 +3112,8 @@ function ws_note_folders_ready()
 /**
  * The "Notes" folder inside the Workspace folder, made when missing.
  * config.ws_notes_folder_id remembers it, so a rename in the file manager
- * does not make a second.
+ * does not make a second. Only asked when a file is about to be written, so
+ * one that lies in the Recycle Bin is taken out of it.
  *
  * @param int $user_id who is making it, when it is made
  * @return int 0 when it cannot be had
@@ -3120,12 +3121,17 @@ function ws_note_folders_ready()
 function ws_notes_folder_id($user_id = 0)
 {
     $stored = (int) db_value("SELECT ws_notes_folder_id FROM config");
+    $place = ws_folder_place($stored);
 
-    if (($stored > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $stored . "'") > 0)) {
+    if ($place === 'live') {
         return $stored;
     }
 
     $root = ws_root_folder_id($user_id);
+
+    if ($place === 'bin') {
+        return ws_folder_take_out($stored, $root, $user_id);
+    }
 
     if ($root <= 0) {
         return 0;
@@ -3142,12 +3148,14 @@ function ws_notes_folder_id($user_id = 0)
 
 /**
  * A note's folder; made on its first file, with the access of those who may
- * read the note.
+ * read the note. One in the Recycle Bin is not answered to a reader; for a
+ * file to be written it is taken out.
  *
  * @param array $note
  * @param int   $user_id who is making it
  * @param bool  $create
- * @return int 0 when there is none (and none was to be made)
+ * @return int 0 when there is none (and none was to be made), or when it
+ *             could not be taken out of the Recycle Bin (ws_folder_fault())
  */
 function ws_note_folder_id($note, $user_id = 0, $create = true)
 {
@@ -3157,7 +3165,9 @@ function ws_note_folder_id($note, $user_id = 0, $create = true)
 
     $folder_id = (int) db_value("SELECT folder_id FROM ws_notes WHERE id = '" . (int) $note['id'] . "'");
 
-    if (($folder_id > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $folder_id . "'") > 0)) {
+    $place = ws_folder_place($folder_id);
+
+    if ($place === 'live') {
         return $folder_id;
     }
 
@@ -3166,6 +3176,10 @@ function ws_note_folder_id($note, $user_id = 0, $create = true)
     }
 
     $parent = ws_notes_folder_id($user_id);
+
+    if ($place === 'bin') {
+        return ws_folder_take_out($folder_id, $parent, $user_id);
+    }
 
     if ($parent <= 0) {
         return 0;
@@ -3247,16 +3261,17 @@ function ws_note_readers_of($note, $shares, $members)
  * Brings the view access to a note's folder in step with who may read the
  * note: given to whoever is missing it, taken from whoever no longer may.
  * The folder belongs to the note, so a view right given there by hand is
- * taken too; edit rights are never touched (ws_folder_revoke()).
+ * taken too; edit rights are never touched (ws_folder_revoke()). A folder in
+ * the Recycle Bin follows too: it comes back with its rights.
  *
  * @param array $note
  * @param bool  $gone the note is being deleted: nobody keeps access
  */
 function ws_note_folder_sync($note, $gone = false)
 {
-    $folder_id = ws_note_folder_id($note, 0, false);
+    $folder_id = ws_note_folders_ready() ? (int) db_value("SELECT folder_id FROM ws_notes WHERE id = '" . (int) $note['id'] . "'") : 0;
 
-    if ($folder_id <= 0) {
+    if (ws_folder_place($folder_id) === 'gone') {
         return;
     }
 
@@ -3325,10 +3340,11 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
         return $fail(lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(ws_upload_max_bytes() / 1048576))));
     }
 
+    ws_folder_fault('');
     $folder_id = ws_note_folder_id($note, $viewer['id']);
 
     if ($folder_id <= 0) {
-        return $fail(lang('The file could not be saved.'));
+        return $fail((ws_folder_fault() !== '') ? ws_folder_fault() : lang('The file could not be saved.'));
     }
 
     $stored_name = function_exists('prepare_file_name') ? prepare_file_name($original_name) : preg_replace('/[^A-Za-z0-9._-]/', '_', $original_name);
