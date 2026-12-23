@@ -2218,7 +2218,7 @@ function ws_flow_run_contact_check($viewer, $contact_id)
         return ws_flow_refusal(lang('That customer could not be found.'), 422, 'contact_id');
     }
 
-    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'subject' => array('type' => 'contact', 'id' => $contact_id, 'name' => ws_flow_contact_name($row)));
+    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'subject' => array('type' => 'contact', 'id' => $contact_id, 'name' => pg_contact_heading_name($row)));
 }
 
 /**

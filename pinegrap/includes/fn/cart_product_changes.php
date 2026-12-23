@@ -4,7 +4,8 @@
  *
  * A product that changed while it was in a cart: the lines whose product was
  * deleted, taken off sale or moved to the Recycle Bin, a product that became
- * shippable or no longer is, a required product that cannot be bought. Used
+ * shippable or no longer is, a required product that cannot be bought, a
+ * price the shop changed. Used
  * by update_order_item_prices() and check_quantity()
  * (includes/fn/ecommerce.php) and by the checkout. Loaded by its callers.
  *
@@ -309,4 +310,148 @@ function pg_cart_take_unshipped_lines($order_id)
             }
         }
     }
+}
+
+/**
+ * Whether the pricing of the cart meets a price the shopper has to be told
+ * of: the product's price moved, up or down, since the line was last priced.
+ * Not a line saved for later (it is in no total), and not what changes
+ * without the shop doing anything: another market, currency or account, or a
+ * member's agreed price on a line just added at the list price. Pure.
+ *
+ * @param array      $line       price, saved, product_price (the list price
+ *                               in the cart's money)
+ * @param int|string $price      the price the line gets now
+ * @param bool       $agreed     $price is the member's agreed price
+ * @param bool       $comparable the cart was last priced for the same market,
+ *                               currency and account (pg_cart_priced_as())
+ * @return bool
+ */
+function pg_cart_line_price_moved($line, $price, $agreed, $comparable)
+{
+    $before = (int) ($line['price'] ?? 0);
+
+    if (!$comparable || ((int) ($line['saved'] ?? 0) !== 0) || ($before === (int) $price)) {
+        return false;
+    }
+
+    return !($agreed && ($before === (int) ($line['product_price'] ?? 0)));
+}
+
+/**
+ * Whether the cart was last priced for the same market, currency and account
+ * as now, and marks it as priced so. A cart this session has not priced yet
+ * (one opened again by its link) is comparable where no market prices it.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_cart_priced_as($order_id)
+{
+    $order_id = (int) $order_id;
+    $market = pg_market_cart($order_id);
+    $now = implode('|', array(
+        (int) ($market['market_id'] ?? 0),
+        (string) ($market['code'] ?? ''),
+        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '',
+        defined('USER_ID') ? (int) USER_ID : 0,
+    ));
+    $before = $_SESSION['ecommerce']['priced_as'][$order_id] ?? null;
+    $_SESSION['ecommerce']['priced_as'] = array($order_id => $now);
+
+    return ($before === null) ? ($market === null) : ($before === $now);
+}
+
+/**
+ * Keeps a line's moved price until a cart or checkout page tells the shopper
+ * (pg_cart_price_change_notices()), as pg_cart_gone_line_keep() does for a
+ * line that was taken off. Moved twice, it is told from the price last seen.
+ *
+ * @param int   $order_id
+ * @param int   $order_item_id
+ * @param array $line product_name, short_description
+ * @param int   $from minor units, in the cart's money
+ * @param int   $to
+ * @return void
+ */
+function pg_cart_price_change_keep($order_id, $order_item_id, $line, $from, $to)
+{
+    $name = trim((string) ($line['short_description'] ?? ''));
+
+    if ($name === '') {
+        $name = trim((string) ($line['product_name'] ?? ''));
+    }
+
+    if ($name === '') {
+        $name = lang('an item');
+    }
+
+    $kept = $_SESSION['ecommerce']['price_changes'][(int) $order_id][(int) $order_item_id] ?? null;
+
+    $_SESSION['ecommerce']['price_changes'][(int) $order_id][(int) $order_item_id] = array(
+        'name' => $name,
+        'from' => is_array($kept) ? (int) $kept['from'] : (int) $from,
+        'to' => (int) $to,
+    );
+}
+
+/**
+ * The moved prices kept for this order, without one that came back to what
+ * it was. They are forgotten, those of an earlier cart too.
+ *
+ * @param int $order_id
+ * @return array order item id => name, from, to
+ */
+function pg_cart_price_changes_take($order_id)
+{
+    $kept = $_SESSION['ecommerce']['price_changes'][(int) $order_id] ?? array();
+    unset($_SESSION['ecommerce']['price_changes']);
+
+    return array_filter(is_array($kept) ? $kept : array(), function ($change) {
+        return ($change['from'] !== $change['to']);
+    });
+}
+
+/**
+ * What the shopper reads about the prices that moved, a sentence a product.
+ * HTML. Told where a cart or checkout page is drawn, which prices the cart
+ * here first: a sent form keeps them for the page after it, and an order
+ * being paid completes as it was sent.
+ *
+ * @param int $order_id
+ * @return string[]
+ */
+function pg_cart_price_change_notices($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_ended_notices.php');
+
+    if (((int) $order_id <= 0)
+        || !pg_cart_ended_looks($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''))) {
+        return array();
+    }
+
+    update_order_item_prices();
+
+    $changes = pg_cart_price_changes_take($order_id);
+
+    if (!$changes) {
+        return array();
+    }
+
+    // The amounts are in the cart's own money.
+    $display = pg_order_display_begin($order_id);
+    $notices = array();
+
+    foreach ($changes as $change) {
+        $notice = lang(array('string' => 'The price of {var:1} has changed from {var:2} to {var:3}. Please check the total before you continue.', 'vars' => array(
+            h($change['name']),
+            prepare_price_for_output($change['from'], false, '', 'html'),
+            prepare_price_for_output($change['to'], false, '', 'html'),
+        )));
+        $notices[$notice] = $notice;
+    }
+
+    pg_order_display_end($display);
+
+    return array_values($notices);
 }

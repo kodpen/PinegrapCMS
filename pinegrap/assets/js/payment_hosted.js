@@ -136,16 +136,17 @@
         }
     }
 
+    // '' while the checkout has the methods switched off: nothing is due.
     function chosenMethod(form) {
         var radio = form.querySelector('input[name="payment_method"]:checked');
 
         if (radio) {
-            return radio.value;
+            return radio.disabled ? '' : radio.value;
         }
 
         var single = form.querySelector('input[type="hidden"][name="payment_method"]');
 
-        return single ? single.value : '';
+        return (single && !single.disabled) ? single.value : '';
     }
 
     function value(form, name) {

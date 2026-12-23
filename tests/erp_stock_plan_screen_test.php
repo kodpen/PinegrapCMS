@@ -158,3 +158,17 @@ function test_erp_stock_plan_screen_sql_tracked_only()
 
 	pg_assert_true(strpos(erp_stock_plan_screen_sql('', false), 'p.bundle') === false, 'no bundle column before bundles');
 }
+
+// A product off sale is not ordered again: it stays in the list with its
+// stock, but New purchase order leaves it out, as the low stock bell does.
+function test_erp_stock_plan_screen_off_sale_not_ordered()
+{
+	$rows = array(
+		array('product_id' => 1, 'supplier_id' => 7, 'supplier_name' => 'A', 'quantity' => 5, 'enabled' => '1'),
+		array('product_id' => 2, 'supplier_id' => 7, 'supplier_name' => 'A', 'quantity' => 9, 'enabled' => '0'),
+		array('product_id' => 3, 'supplier_id' => 8, 'supplier_name' => 'B', 'quantity' => 4, 'enabled' => '0'),
+	);
+
+	pg_assert_same(array(array('supplier_id' => 7, 'name' => 'A', 'quantities' => array(1 => 5))), erp_stock_plan_supplier_orders($rows));
+	pg_assert_contains("lang('Not on sale')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_plan.php'), 'the list says it is off sale');
+}

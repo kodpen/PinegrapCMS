@@ -9176,6 +9176,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         $stock = ($field === 'inventory_quantity');
+        $audit_before = pg_audit_fetch('products', $product_id);
 
         pg_pb_update_row('products', $change, 'id', $product_id, $stock ? array('inventory_quantity' => (int) $current['inventory_quantity']) : array());
 
@@ -9184,6 +9185,8 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             return pg_pb_quick_stock_changed_answer(
                 db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'"));
         }
+
+        pg_audit_record('update', 'products', $product_id, $audit_before);
 
         if ($field === 'price') {
             pg_price_history_record($product_id, 'panel');

@@ -76,7 +76,9 @@ function pg_local_order_lines($rows)
  *
  * @param int $contact_id
  * @param int $account_id  read only when no contact is given
- * @return array|null  contact_id, account_id, label
+ * @return array|null  contact_id, account_id, label (what the API answers: it
+ *                     ends at the company, a key that may not read contacts
+ *                     is told no address), name (what the panel shows)
  */
 function pg_local_order_customer($contact_id, $account_id)
 {
@@ -84,12 +86,14 @@ function pg_local_order_customer($contact_id, $account_id)
     $account_id = (int) $account_id;
     $erp = local_sale_erp_on();
     $label = '';
+    $name = '';
 
     if ($contact_id > 0) {
-        $contact = db_item("SELECT id, first_name, last_name, company FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
+        $contact = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
         if ($contact) {
-            $person = trim(trim((string) $contact['first_name']) . ' ' . trim((string) $contact['last_name']));
-            $label = ($person !== '') ? $person : ((trim((string) $contact['company']) !== '') ? trim((string) $contact['company']) : ('#' . $contact_id));
+            $name = pg_contact_heading_name($contact);
+            $label = pg_contact_heading_name(array_merge($contact, array('email_address' => '')));
+            $label = ($label !== '') ? $label : ('#' . $contact_id);
             // The account the contact is linked to, when it has one; the ERP
             // opens one from the card otherwise, at invoicing.
             $account_id = $erp ? (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1") : 0;
@@ -112,7 +116,7 @@ function pg_local_order_customer($contact_id, $account_id)
         return null;
     }
 
-    return array('contact_id' => $contact_id, 'account_id' => $account_id, 'label' => $label);
+    return array('contact_id' => $contact_id, 'account_id' => $account_id, 'label' => $label, 'name' => ($name !== '') ? $name : $label);
 }
 
 /**
@@ -673,7 +677,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'method' => $pay_method,
         'till_name' => '',
         'received' => max(0, (int) ($input['received'] ?? 0)),
-        'who' => $customer ? (string) ($customer['label'] ?? '') : '',
+        'who' => $customer ? (string) ($customer['name'] ?? $customer['label'] ?? '') : '',
         'invoice' => null,
         'receipt' => null,
         'receipts' => array(),

@@ -178,8 +178,8 @@ function test_reviews_purchase_change_refreshes()
 		return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 	};
 
-	pg_assert_contains('pg_review_refresh_order(', $source('process_order_cancellation'), 'cancellation');
-	pg_assert_contains('pg_review_refresh_order(', $source('pg_order_restore_cancelled'), 'restore');
+	pg_assert_contains('pg_review_refresh_order(', $source('process_order_cancellation_locked'), 'cancellation');
+	pg_assert_contains('pg_review_refresh_order(', $source('pg_order_restore_cancelled_locked'), 'restore');
 	pg_assert_contains('pg_review_refresh_products(', $source('pg_return_refund'), 'a refunded return');
 }
 
@@ -479,7 +479,7 @@ function test_reviews_request_cancel()
 	pg_assert_contains("email_campaigns.status = 'paused'", $source, 'only one not sent yet');
 	pg_assert_contains('email_campaigns.order_id', $source);
 
-	$cancellation = new ReflectionFunction('process_order_cancellation');
+	$cancellation = new ReflectionFunction('process_order_cancellation_locked');
 	$lines = file($cancellation->getFileName());
 	$source = implode('', array_slice($lines, $cancellation->getStartLine() - 1, $cancellation->getEndLine() - $cancellation->getStartLine() + 1));
 

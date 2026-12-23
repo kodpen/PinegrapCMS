@@ -3023,6 +3023,26 @@ var software = {
 
     },
 
+    // The value of the state pick list's option that a filled state names, by its
+    // code or its name (case and accents ignored), or '' when none does.
+
+    state_option: function(list, state) {
+
+        var fold = function(text) {
+            return String(text || '').replace(/[\u0130I\u0131]/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        };
+
+        var options = software_$.makeArray(list.options);
+
+        var found = software_$.grep(options, function(option) {
+            return option.value === state;
+        })[0] || software_$.grep(options, function(option) {
+            return state && (fold(option.text) === fold(state) || fold(option.value) === fold(state));
+        })[0];
+
+        return found ? found.value : '';
+    },
+
     // Deals with updating state field pick list options or text box field when a country is
     // selected based on whether country has states or not.  It also updates zip code to be required
     // or not based on the country.
@@ -3048,10 +3068,43 @@ var software = {
         var zip_code_required = software_$('#' + zip_code_id + '_required');
         var address_labels = properties.address_labels ? software.address_labels(properties) : null;
 
+        var previous_country = country_pick_list.val();
+        var state_typed_at = 0;
+
+        // A state the browser or a password manager writes into the text box
+        // after the pick list took over is chosen in the pick list.
+        state_text_box.on('input change', function(event) {
+
+            if (event.type == 'input') {
+                state_typed_at = Date.now();
+            }
+
+            if (state_pick_list.attr('name') && state_text_box.val()) {
+                var filled = software.state_option(state_pick_list[0], state_text_box.val());
+
+                if (filled !== '' && filled !== state_pick_list.val()) {
+                    state_pick_list.val(filled).trigger('change');
+                }
+            }
+        });
+
         // When the user changes the country pick list, then update state and zip code.
         country_pick_list.change(function() {
 
             var selected_country = country_pick_list.val();
+            var uses_pick_list = !first_time && !!state_pick_list.attr('name');
+            var state = '';
+
+            // A state filled together with the country (within a second before
+            // it, or while no country was selected) is kept; a state of the
+            // country left behind is not.
+            if (first_time || selected_country === previous_country) {
+                state = (uses_pick_list ? state_pick_list : state_text_box).val();
+            } else if (!uses_pick_list && (!previous_country || Date.now() - state_typed_at < 1000)) {
+                state = state_text_box.val();
+            }
+
+            previous_country = selected_country;
 
             // If a country has been selected and the selected country has states,
             // then show pick list for the state.
@@ -3066,12 +3119,7 @@ var software = {
                     state_pick_list.append('<option value="' + software.h(state.code) + '">' + software.h(state.name) + '</option>');
                 });
 
-                // If this is the first time this function is running during
-                // the initial page load, then select the option in the pick list
-                // based on the value in the text box.
-                if (first_time) {
-                    state_pick_list.val(state_text_box.val());
-                }
+                state_pick_list.val(software.state_option(state_pick_list[0], state));
 
                 // Update the field names so that the correct value will be submitted.
                 state_text_box.attr('name', '');
@@ -3082,21 +3130,18 @@ var software = {
                     state_pick_list.attr('required', true);
                 }
 
-                state_text_box_label.fadeOut(function() {
-                    state_pick_list_label.fadeIn();
-                });
-                
-                state_text_box.fadeOut(function() {
-                    state_pick_list.fadeIn();
-                });
+                // At once, not faded: a browser that fills the address fills the
+                // control the country brought only while it can be seen.
+                state_text_box_label.hide();
+                state_pick_list_label.show();
+                state_text_box.hide();
+                state_pick_list.show();
 
             // Otherwise the selected country does not have states, so show text box field.
             } else {
 
-                // If this is not the first time this function has run,
-                // then clear the state text box value.
                 if (!first_time) {
-                    state_text_box.val('');
+                    state_text_box.val(state);
                 }
 
                 // Update the field names so that the correct value will be submitted.
@@ -3105,13 +3150,10 @@ var software = {
 
                 state_pick_list.attr('required', false);
 
-                state_pick_list_label.fadeOut(function() {
-                    state_text_box_label.fadeIn();
-                });
-
-                state_pick_list.fadeOut(function() {
-                    state_text_box.fadeIn();
-                });
+                state_pick_list_label.hide();
+                state_text_box_label.show();
+                state_pick_list.hide();
+                state_text_box.show();
             }
 
             // If the country is required and the visitor has selected a country and the country

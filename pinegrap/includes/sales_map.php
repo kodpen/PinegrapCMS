@@ -932,7 +932,7 @@ function pg_sales_map_sort_by_total($a, $b)
         return ($a['count'] < $b['count']) ? 1 : -1;
     }
 
-    return strcmp((string) $a['name'], (string) $b['name']);
+    return pg_geo_label_compare($a['name'], $b['name']);
 }
 
 // Colour steps for a map, as key => 1..4.

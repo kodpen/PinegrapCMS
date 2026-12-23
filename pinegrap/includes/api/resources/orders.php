@@ -977,6 +977,13 @@ function api_orders_update($params) {
 
 		}
 
+		// Another cancellation or a restore of the order did not end in time.
+		if ($outcome['status'] === 'busy') {
+
+			api_fail(409, 'order_busy', pg_order_cancel_busy_message(), 'status');
+
+		}
+
 		if ($outcome['status'] === 'error') {
 
 			api_fail_server();
@@ -997,6 +1004,12 @@ function api_orders_update($params) {
 		if ($restore_refusal === 'refunded') {
 
 			api_fail(409, 'order_refunded', pg_order_restore_refunded_message(), 'status');
+
+		}
+
+		if ($restore_refusal === 'busy') {
+
+			api_fail(409, 'order_busy', pg_order_cancel_busy_message(), 'status');
 
 		}
 

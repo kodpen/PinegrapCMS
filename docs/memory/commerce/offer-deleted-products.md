@@ -24,7 +24,7 @@ description: What an offer does once the product or product group it names is de
 
 ## And a deleted product or group in a result, or a deleted product group in a condition?
 - Those ids stay stored and give nothing at checkout. `_pg_offer_is_incomplete()` counts a result whose product or group no longer exists, and a group condition with no group left, as Incomplete; the chips say "?".
-- Edit Offer asks for a product or group on such a result as soon as it opens (`actionClientError()`, `offer_editor.js`). A record in the Recycle Bin still exists and changes nothing.
+- Edit Offer asks for a product or group on such a result as soon as it opens (`actionClientError()`, `offer_editor.js`). A record in the Recycle Bin still exists and is not Incomplete; a gift off sale or in the bin is not given (`product-off-sale-hunt.md`).
 
 Tests: `tests/offer_required_product_deleted_test.php`.
 

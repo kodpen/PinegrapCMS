@@ -186,16 +186,6 @@ function test_workspace_flow_counts_at_fold()
 	pg_assert_same(array(), ws_flow_counts_at_fold(null, 'passed'));
 }
 
-// A contact's name as a run about them is listed: the name, else the
-// company, else the e-mail address.
-function test_workspace_flow_counts_contact_name()
-{
-	pg_assert_same('Ayşe Demir', ws_flow_contact_name(array('first_name' => 'Ayşe', 'last_name' => 'Demir', 'company' => 'Kodpen', 'email_address' => 'a@example.com')));
-	pg_assert_same('Kodpen', ws_flow_contact_name(array('first_name' => '', 'last_name' => '', 'company' => ' Kodpen ', 'email_address' => 'a@example.com')));
-	pg_assert_same('a@example.com', ws_flow_contact_name(array('first_name' => '', 'last_name' => '', 'company' => '', 'email_address' => 'a@example.com')));
-	pg_assert_same('', ws_flow_contact_name(array()));
-}
-
 // The runs list of a count carries, per run, the box's pass and the name
 // of the contact it is about, read only for the contacts the person reads.
 function test_workspace_flow_counts_runs_list_lines()

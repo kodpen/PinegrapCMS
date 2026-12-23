@@ -5876,6 +5876,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
     $allow_new = pg_comments_allow_new($page_id, $post_type, $post_id, $settings['allow_new']);
 
+    // The page of a switched-off product or product group (410) keeps the
+    // comments, as the classic block does: no form, no invitation to sign
+    // in, nothing to watch. $allow_new stays the thread's own setting, which
+    // the staff's open-or-close button shows and changes.
+    $item_off = (pg_comment_catalog_item_state($post_type, $post_id) !== '');
+    $takes_new = $allow_new && !$item_off;
+
     // A review of a product comes only from somebody who bought it, as on
     // the classic block (includes/fn/reviews.php): a visitor is asked to
     // sign in, a customer with no purchase left to review is told why.
@@ -5883,7 +5890,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // visitor's own draws no form anyway.
     $review_refusal = '';
 
-    if (!$questions && $allow_new && $audience['session'] && !$is_staff && pg_review_gate_applies($post_type, $post_id)) {
+    if (!$questions && $takes_new && $audience['session'] && !$is_staff && pg_review_gate_applies($post_type, $post_id)) {
         $review_refusal = (string) pg_review_eligibility($signed_in ? $user_id : 0, $post_type, $post_id)['refusal'];
     }
 
@@ -5895,7 +5902,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
     $record_editor = ($record !== null) && ($user_id > 0) && ((int) $record['form']['form_editor_user_id'] === $user_id);
     $name_mode = pg_comments_widget_name_mode($signed_in, $role, $folder_access, $record_editor, $settings['select_name']);
-    $watching_on = ($settings['watcher_email_page_id'] > 0);
+    $watching_on = ($settings['watcher_email_page_id'] > 0) && !$item_off;
 
     // The form state is read before the draw: the Messages node uses the
     // whole comment form entry up when it prints an error, and the comment a
@@ -5918,7 +5925,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $token = $audience['session'] ? get_token_field() : '';
 
     $facts = array(
-        'allow_new' => $allow_new,
+        'allow_new' => $takes_new,
         'signed_in' => $signed_in,
         'require_login' => $settings['require_login'],
         'search_index' => $search,

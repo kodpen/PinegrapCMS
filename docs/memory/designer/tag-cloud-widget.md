@@ -8,7 +8,7 @@ description: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in
 - Keywords stay on products and pages (`tag_cloud_keywords`, `_xref`), read per request. No Messages block, no edit chip.
 
 ## Which keywords, in which order?
-- `pg_tcw_keywords()`, as the classic region: the 25 used most by the page's catalog items (through the xref, joined rather than the classic OR of every item) when the page searches them, else by the site's pages. `pg_tcw_rows()` sorts them as the classic `sort()` does (keyword, then count).
+- `pg_tcw_keywords()`, as the classic region: the 25 used most by the page's catalog items (through the xref, joined rather than the classic OR of every item) when the page searches them, else by the site's pages. `pg_tcw_rows()` and the classic region order them with `pg_geo_label_compare()`.
 - Pages count only in folders the visitor may view, as site search: `pg_tcw_page_keyword_counts()` ([[tag-cloud-widget-hunt]]).
 
 ## What if the page is built with the Search Results widget?

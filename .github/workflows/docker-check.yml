@@ -7,7 +7,9 @@
 # in the cron container.
 #
 # Building compiles several PHP extensions, so pull requests run it only when
-# something the images are made of changed; every push to development runs it.
+# something the images are made of changed; every push to development runs it,
+# unless its merge train ran it on the same commit
+# (docs/memory/workflow/ci-landing-checked.md).
 #
 # tools/ is tracked on the development branch only; on main and the release
 # branches the check is skipped and the job still reports.
@@ -35,11 +37,28 @@ jobs:
   docker:
     name: build and run the compose stack
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@v7
 
+      # Not every merge train runs this workflow: only one that did, on
+      # exactly this commit, makes the push skip it.
+      - name: Was the commit checked on its merge train?
+        id: landing
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/development' && !github.event.forced }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if timeout 120 php tools/ci_landing_checked.php --workflow=docker-check.yml "--sha=$GITHUB_SHA" \
+            '--job=build and run the compose stack' --jobs=1 \
+            '--step=Build, install and check (tools/check_docker.sh)'; then
+            echo "checked=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build, install and check (tools/check_docker.sh)
-        if: ${{ hashFiles('tools/check_docker.sh') != '' }}
+        if: ${{ steps.landing.outputs.checked != 'true' && hashFiles('tools/check_docker.sh') != '' }}
         run: bash tools/check_docker.sh english_default 8089

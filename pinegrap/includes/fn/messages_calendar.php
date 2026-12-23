@@ -194,7 +194,7 @@ function pg_messages_calendar_bucket($entries, $days)
     $known = array_flip(array_column($days, 'date'));
 
     usort($entries, function ($a, $b) {
-        return ((int) $a['at'] <=> (int) $b['at']) ?: strcmp((string) ($a['title'] ?? ''), (string) ($b['title'] ?? ''));
+        return ((int) $a['at'] <=> (int) $b['at']) ?: pg_geo_label_compare((string) ($a['title'] ?? ''), (string) ($b['title'] ?? ''));
     });
 
     $out = array();

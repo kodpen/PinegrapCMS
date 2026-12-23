@@ -1766,8 +1766,8 @@ function ws_order_ref_customer($row)
 }
 
 /**
- * What a contact tag shows a reader who may open the contact: the person's
- * name, else the company, else the e-mail address; beside a name the
+ * What a contact tag shows a reader who may open the contact: its name
+ * (pg_contact_heading_name()); beside a person's name the
  * company, else the address, never the label a second time. Every one of
  * these columns may be NULL, which reads as empty. Pure.
  *
@@ -1776,12 +1776,11 @@ function ws_order_ref_customer($row)
  */
 function ws_contact_ref_text($row)
 {
-    $name = trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
     $company = trim((string) ($row['company'] ?? ''));
     $email = trim((string) ($row['email_address'] ?? ''));
 
-    $label = ($name !== '') ? $name : (($company !== '') ? $company : $email);
-    $meta = (($name !== '') && ($company !== '')) ? $company : $email;
+    $label = pg_contact_heading_name($row);
+    $meta = (($label !== $company) && ($company !== '')) ? $company : $email;
 
     return array('label' => $label, 'meta' => ($meta !== $label) ? $meta : '');
 }
@@ -1802,8 +1801,8 @@ function ws_contact_ref_text($row)
  */
 function ws_cart_quote_ref($row, $now, $base)
 {
-    $person = trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
-    $customer = ($person !== '') ? $person : trim((string) ($row['company'] ?? ''));
+    // Read without the e-mail address: the store's right alone does not show it.
+    $customer = pg_contact_heading_name($row);
     $lines = lang(array('string' => '{var:1} item(s)', 'vars' => array((int) ($row['line_count'] ?? 0))));
 
     return array(

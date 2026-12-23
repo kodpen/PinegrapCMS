@@ -552,6 +552,17 @@ function pg_design_theme_links($look, $palette, $framework = 'bootstrap5', $vari
     return $html;
 }
 
+// The print stylesheet of a page whose stylesheets ($theme_links,
+// pg_design_theme_links()) do not carry the print block of themes/base.css:
+// a classic style, or a design with no look and no variables. '' for the rest.
+function pg_design_print_link($theme_links)
+{
+    if (strpos((string)$theme_links, 'id="pg-theme-base"') !== false) return '';
+    $url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '')
+        . '/assets/css/site_print.css?v=' . (int)@filemtime(PG_FUNCTIONS_DIR . '/assets/css/site_print.css');
+    return '<link rel="stylesheet" id="pg-site-print" media="print" href="' . h($url) . '">';
+}
+
 // A look's or palette's display name, for lists; '' for none.
 function pg_design_look_label($look)
 {

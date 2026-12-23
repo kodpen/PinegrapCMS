@@ -3276,13 +3276,18 @@ if (!$_POST) {
         // gift cards paid is still flagged, as on every cancellation). An
         // order another request cancelled meanwhile answers 'already'.
         if ($new_refunded_total >= (int)$order_row['total']) {
-            process_order_cancellation(
+            $response = process_order_cancellation(
                 $order_id,
                 lang('The full amount was refunded.'),
                 true,                                           // admin context (page is admin-gated)
                 (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
                 false                                           // no void: the money is back already
             );
+
+            // Another cancellation or a restore did not end in time.
+            if ($response['status'] == 'busy') {
+                $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
+            }
         }
 
         // One line for the refund, the cancellation it caused included.
@@ -3453,11 +3458,13 @@ if (!$_POST) {
         // Status, the cancellation bookkeeping, an unfinished refund flag and
         // the gift cards the cancellation expired: one path with the external
         // API's status change (pg_order_restore_cancelled()). False when
-        // another request restored the order in the meantime, or when its
-        // money went back in full ($restore_refusal 'refunded').
+        // another request restored the order in the meantime, when its
+        // money went back in full ($restore_refusal 'refunded'), or when a
+        // cancellation or a restore under way did not end in time ('busy').
         $restore_refusal = '';
         if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
-            $liveform->mark_error('_error', ($restore_refusal === 'refunded') ? h(pg_order_restore_refunded_message()) : lang('Only cancelled orders can be restored.'));
+            $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message());
+            $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 

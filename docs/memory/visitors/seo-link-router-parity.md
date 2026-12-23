@@ -11,7 +11,8 @@ module: link_resolve
 ## Which pages and files lead nowhere though they exist?
 - A page in an archived folder or in the Recycle Bin (`gone_pages`): `get_page.php` answers 410 to a visitor. Before, the bin was reported as `link_to_private` and an archived folder passed.
 - A file in the Recycle Bin (`gone_files`): `get_file.php` asks a visitor to sign in.
-- Both are SEO-pass keys only: the prototype viewer's `pg_link_maps_for_items()` has none and answers as before.
+- A product or product group that is not on sale, the Recycle Bin included (`gone_products`, `gone_product_groups`): its address answers 410. Before, a link to it passed.
+- Filled by the SEO pass and the designer's AI check only: the prototype viewer's `pg_link_maps_for_items()` has none and answers as before.
 
 ## When does a path after a page name work?
 - Only after a catalog, catalog detail, form list view or system-layout page: `get_page.php` looks any other page up by the whole name and answers 404, so `/events/2026` on a custom calendar view or `/contact/` on a custom page is broken. Same in the browser twin `assets/js/pg_link_resolve.js`.

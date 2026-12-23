@@ -1290,7 +1290,15 @@ class liveform {
         }
     }
 
+    // An error of a field that holds a refused e-mail address also names the
+    // letters at fault (pg_email_address_error_text()). A password is never
+    // read: its letters must not be printed.
     function mark_error($field, $error_message = '') {
+        if (is_string($error_message) && ($error_message !== '') && !self::is_request_only($field)
+            && (stripos((string) $field, 'password') === false) && function_exists('pg_email_address_error_text')) {
+            $error_message = pg_email_address_error_text($error_message, $this->get_field_value($field));
+        }
+
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error'] = TRUE;
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_message'] = $this->defuse_message($error_message);
     }

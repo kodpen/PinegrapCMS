@@ -24,7 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The longest a quiet range is looked ahead for its end, in days: a week of
- * days off and the range after them.
+ * days off and the range after them. Each holiday or day of leave known adds
+ * a day.
  */
 define('PG_QUIET_HOURS_LOOKAHEAD_DAYS', 8);
 
@@ -75,9 +76,10 @@ function pg_quiet_hours_decode($value)
  * @param DateTimeZone $zone
  * @param int          $workdays the working weekdays, bit 0 Monday
  * @param int          $moment
+ * @param array        $off      holidays and leave, 'YYYY-MM-DD' => true
  * @return bool
  */
-function pg_quiet_hours_at($setting, $zone, $workdays, $moment)
+function pg_quiet_hours_at($setting, $zone, $workdays, $moment, $off = array())
 {
     $local = new DateTime('@' . (int) $moment);
     $local->setTimezone($zone);
@@ -86,6 +88,10 @@ function pg_quiet_hours_at($setting, $zone, $workdays, $moment)
     $workdays = (int) $workdays & 127;
 
     if (!empty($setting['off_days']) && ($workdays > 0) && !($workdays & (1 << ((int) $local->format('N') - 1)))) {
+        return true;
+    }
+
+    if (!empty($setting['off_days']) && !empty($off[$local->format('Y-m-d')])) {
         return true;
     }
 
@@ -107,9 +113,11 @@ function pg_quiet_hours_at($setting, $zone, $workdays, $moment)
  *                                    counts as UTC
  * @param int               $workdays the working weekdays, bit 0 Monday
  * @param int               $now
+ * @param array             $off      holidays and leave, 'YYYY-MM-DD' => true,
+ *                                    read only with off_days on
  * @return int
  */
-function pg_quiet_hours_left($setting, $zone, $workdays, $now)
+function pg_quiet_hours_left($setting, $zone, $workdays, $now, $off = array())
 {
     $setting = pg_quiet_hours_decode($setting);
 
@@ -127,7 +135,7 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
 
     $now = (int) $now;
 
-    if (!pg_quiet_hours_at($setting, $zone, $workdays, $now)) {
+    if (!pg_quiet_hours_at($setting, $zone, $workdays, $now, $off)) {
         return 0;
     }
 
@@ -140,12 +148,13 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
     $day->setTimezone($zone);
     $day->setTime(0, 0);
     $candidates = array();
+    $ahead = PG_QUIET_HOURS_LOOKAHEAD_DAYS + (empty($setting['off_days']) ? 0 : count((array) $off));
 
-    foreach ((array) $zone->getTransitions($day->getTimestamp(), $day->getTimestamp() + (PG_QUIET_HOURS_LOOKAHEAD_DAYS + 2) * 86400) as $transition) {
+    foreach ((array) $zone->getTransitions($day->getTimestamp(), $day->getTimestamp() + ($ahead + 2) * 86400) as $transition) {
         $candidates[] = (int) $transition['ts'];
     }
 
-    for ($i = 0; $i <= PG_QUIET_HOURS_LOOKAHEAD_DAYS; $i++) {
+    for ($i = 0; $i <= $ahead; $i++) {
         $date = clone $day;
         $date->modify('+' . $i . ' day');
         $date->setTime(0, 0);
@@ -157,7 +166,7 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
     sort($candidates);
 
     foreach ($candidates as $moment) {
-        if (($moment > $now) && !pg_quiet_hours_at($setting, $zone, $workdays, $moment)) {
+        if (($moment > $now) && !pg_quiet_hours_at($setting, $zone, $workdays, $moment, $off)) {
             return $moment - $now;
         }
     }

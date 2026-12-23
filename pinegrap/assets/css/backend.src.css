@@ -26641,7 +26641,8 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-board-cell {
   position: relative;
-  padding: .3rem .3rem 1.4rem;
+  /* The foot holds the load bar and its figure, below the last item. */
+  padding: .3rem .3rem 2rem;
   min-height: 5rem;
 }
 .ws-board-cell.ws-drop {
@@ -33817,10 +33818,23 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 /* Who changed the note last gives way first on a narrow card. */
 .ws-nb-page > .ws-nb-doc-head .pg-doc-head-meta {
-    flex: 0 1 auto;
+    flex: 0 10000000000 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+/* Beside the list on a turned tablet the head has 420 to 600 px: the tile
+   goes, as on a phone, and the rules stand closer, so the name is read. */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+    .ws-nb-page > .ws-nb-doc-head .pg-doc-head-tile {
+        display: none;
+    }
+    .ws-nb-page > .ws-nb-doc-head .pg-doc-head-sep {
+        margin: 0 4px;
+    }
+    .ws-nb-page > .ws-nb-doc-head .pg-doc-head-space {
+        min-width: 0;
+    }
 }
 .ws-nb-page .ws-nb-tools {
     top: var(--pg-navbar-h);
@@ -34732,16 +34746,22 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-cb-s-cancelled .ws-cb-title {
     text-decoration: line-through;
 }
+/* The number, its marks and the priority chip on one line; in a narrow card
+   the chip loses its flag, and goes under a number that is still too long. */
 .ws-cb-card-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: .35rem;
+    container: ws-cb-top / inline-size;
     margin-bottom: .15rem;
     color: var(--pg-fg-2);
     font-size: .7rem;
 }
 .ws-cb-number {
+    flex: none;
     font-weight: 600;
+    white-space: nowrap;
 }
 .ws-cb-card-end {
     display: inline-flex;
@@ -34757,6 +34777,11 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     padding: 1px 8px;
     border-radius: 999px;
     font-weight: var(--pg-weight-strong);
+}
+@container ws-cb-top (max-width: 9.5rem) {
+    .ws-cb-priority > .bi {
+        display: none;
+    }
 }
 .ws-cb-priority-urgent {
     background: var(--pg-danger-bg-subtle);
@@ -35081,7 +35106,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     border-radius: var(--ws-cb-radius);
 }
 .ws-pane-board .ws-cb-card-top {
-    gap: 7px;
+    gap: 5px 7px;
     margin-bottom: 5px;
     font-size: var(--pg-text-meta);
 }
@@ -45284,10 +45309,12 @@ textarea.pg-campaign-text {
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);
 }
+/* The sparkline goes under its figure when the cell has no room beside it. */
 .pg-figure-strip-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-width: 0;
 }
 .pg-figure-strip-line > .pg-figure-value {
@@ -45330,10 +45357,6 @@ textarea.pg-campaign-text {
 @media (max-width: 575.98px) {
   .pg-figure-strip-cell {
     padding: 10px 12px;
-  }
-  .pg-figure-strip-line {
-    flex-wrap: wrap;
-    row-gap: 4px;
   }
 }
 
@@ -47968,6 +47991,18 @@ button.pg-var-chip:focus-visible {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Down to its smallest width before the save state gives anything. */
+  flex-shrink: 100000;
+}
+/* A note's head (My Notes, a channel note's windows) has no slot, so its
+   name keeps a width it is read at on a tablet and a small window; a shorter
+   name keeps its own width where the browser knows calc-size(). */
+@media (min-width: 640px) and (max-width: 1439.98px) {
+  .ws-nb-page .pg-doc-head-name,
+  .ws-cn-head-window .pg-doc-head-name {
+    min-width: 7.5rem;
+    min-width: calc-size(max-content, min(size, 7.5rem));
+  }
 }
 .pg-doc-head-name.is-renamable {
   cursor: text;
@@ -47992,10 +48027,12 @@ button.pg-var-chip:focus-visible {
   font-size: var(--pg-text-meta);
   white-space: nowrap;
 }
-/* The save state: a 6 px dot and its words. */
+/* The save state: a 6 px dot and its words. Once the name is at its smallest
+   width the words are cut from their end, the time first; the dot stays. */
 .pg-doc-head-state {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 6px;
   align-items: center;
   gap: 6px;
   margin-left: 12px;
@@ -48006,7 +48043,13 @@ button.pg-var-chip:focus-visible {
 .pg-doc-head-state[hidden] {
   display: none;
 }
+.pg-doc-head-state-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pg-doc-head-dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;

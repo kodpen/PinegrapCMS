@@ -94,8 +94,10 @@ function pg_tcw_rows($keywords, $page_name, $translate = null)
     $max = (int)$list[0]['count'];
     $min = (int)$list[count($list) - 1]['count'];
     $step = ($max !== $min) ? 100 / ($max - $min) : 1;
-    // The classic region's own sort: by keyword, then by count.
-    sort($list);
+    // The classic region's own order: the alphabet of the page's language.
+    usort($list, function ($a, $b) {
+        return pg_geo_label_compare($a['keyword'], $b['keyword'], true);
+    });
 
     $base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$page_name) . '?query=';
     $rows = array();

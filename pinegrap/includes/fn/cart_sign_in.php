@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A guest's cart at the sign-in (connect_user_to_order.php): whether it joins
- * the account.
+ * the account, and which address its shipping forms start with after it.
  *
- * Loaded by connect_user_to_order.php.
+ * Loaded by connect_user_to_order.php, the shipping forms and
+ * cart_link_owner.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,4 +30,181 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_order_joins_at_sign_in($order)
 {
     return is_array($order) && ((int) ($order['user_id'] ?? 0) === 0);
+}
+
+/**
+ * A short form of an address (a ship_tos or address_book row) to tell whether
+ * it is still the same one; '' for none, that is without a street line. Pure.
+ *
+ * @param array|null|false $row
+ * @return string
+ */
+function pg_guest_address_print($row)
+{
+    if (!is_array($row) || (trim((string) ($row['address_1'] ?? '')) === '')) {
+        return '';
+    }
+
+    $values = array();
+
+    foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country', 'address_type', 'phone_number') as $field) {
+        $values[] = trim((string) ($row[$field] ?? ''));
+    }
+
+    return md5(implode("\n", $values));
+}
+
+/**
+ * The recipients of a guest's order whose address the guest typed, each with
+ * the short form of the account's saved address of the same name at the
+ * sign-in. An address that came with a cart opened through its link is not
+ * the guest's. Pure.
+ *
+ * @param array $recipients ship_tos rows, each with 'saved' (address_book row or null)
+ * @param array $from_link  recipient id => pg_guest_address_print() at the opening
+ * @return array recipient id => pg_guest_address_print() of the saved address
+ */
+function pg_guest_addresses_typed($recipients, $from_link)
+{
+    $typed = array();
+
+    foreach ((array) $recipients as $recipient) {
+        $id = (int) ($recipient['id'] ?? 0);
+        $print = pg_guest_address_print($recipient);
+
+        if (($id > 0) && ($print !== '') && ($print !== (string) ($from_link[$id] ?? ''))) {
+            $typed[$id] = pg_guest_address_print($recipient['saved'] ?? null);
+        }
+    }
+
+    return $typed;
+}
+
+/**
+ * Whether the order's billing e-mail names somebody other than the account
+ * that signs in: a browser several people use. Pure.
+ *
+ * @param string $billing_email
+ * @param string $account_email
+ * @return bool
+ */
+function pg_guest_order_of_another($billing_email, $account_email)
+{
+    $billing_email = trim((string) $billing_email);
+
+    return ($billing_email !== '') && (strcasecmp($billing_email, trim((string) $account_email)) !== 0);
+}
+
+/**
+ * Notes, when a guest's order joins the account, the recipients whose address
+ * the guest typed: their forms keep it (pg_checkout_saved_address()).
+ *
+ * @param array $order   orders row: id, billing_email_address
+ * @param array $account id, email
+ * @return void
+ */
+function pg_guest_addresses_note($order, $account)
+{
+    unset($_SESSION['ecommerce']['guest_addresses']);
+
+    if (pg_guest_order_of_another($order['billing_email_address'] ?? '', $account['email'] ?? '')) {
+        return;
+    }
+
+    $recipients = array();
+
+    foreach ((array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . (int) $order['id'] . "'") as $recipient) {
+        $recipient['saved'] = pg_account_saved_address((int) $account['id'], $recipient['ship_to_name']);
+        $recipients[] = $recipient;
+    }
+
+    $link = $_SESSION['ecommerce']['link_addresses'] ?? array();
+    $typed = pg_guest_addresses_typed($recipients, ((int) ($link['order_id'] ?? 0) === (int) $order['id']) ? (array) $link['recipients'] : array());
+
+    if ($typed !== array()) {
+        $_SESSION['ecommerce']['guest_addresses'] = array('order_id' => (int) $order['id'], 'user_id' => (int) $account['id'], 'recipients' => $typed);
+    }
+}
+
+/**
+ * Notes the recipients' addresses of a cart opened through its link: whoever
+ * built the cart typed them, not the visitor.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_guest_addresses_from_link($order_id)
+{
+    $prints = array();
+
+    foreach ((array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . (int) $order_id . "'") as $recipient) {
+        $prints[(int) $recipient['id']] = pg_guest_address_print($recipient);
+    }
+
+    $_SESSION['ecommerce']['link_addresses'] = array('order_id' => (int) $order_id, 'recipients' => $prints);
+}
+
+/**
+ * The account's address book entry for a recipient's name, null when none.
+ *
+ * @param int    $user_id
+ * @param string $ship_to_name
+ * @return array|null
+ */
+function pg_account_saved_address($user_id, $ship_to_name)
+{
+    if (((int) $user_id <= 0) || (trim((string) $ship_to_name) === '')) {
+        return null;
+    }
+
+    $result = db_q("SELECT * FROM address_book WHERE user = ? AND ship_to_name = ? LIMIT 1", array((string) (int) $user_id, (string) $ship_to_name));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * The saved address a recipient's shipping form starts with, for a signed-in
+ * customer; null when it starts with the recipient's own (ship_tos). The one
+ * rule of the checkout's shipping forms: the address book entry of the same
+ * name, except while the address was typed by the customer as a guest, before
+ * they signed in, and the entry is still the one of that moment. A step the
+ * customer submits after it, or an edit in the address book, changes the
+ * entry, and it is used again.
+ *
+ * @param int    $ship_to_id
+ * @param string $ship_to_name
+ * @param int    $user_id
+ * @return array|null address_book row
+ */
+function pg_checkout_saved_address($ship_to_id, $ship_to_name, $user_id)
+{
+    $saved = pg_account_saved_address($user_id, $ship_to_name);
+
+    if ($saved === null) {
+        return null;
+    }
+
+    return pg_guest_address_stands($_SESSION['ecommerce'] ?? array(), $ship_to_id, $user_id, $saved) ? null : $saved;
+}
+
+/**
+ * Whether the address a guest typed for the recipient still goes before the
+ * account's saved one. Pure.
+ *
+ * @param array $cart       $_SESSION['ecommerce']: order_id, guest_addresses
+ * @param int   $ship_to_id
+ * @param int   $user_id
+ * @param array $saved      address_book row
+ * @return bool
+ */
+function pg_guest_address_stands($cart, $ship_to_id, $user_id, $saved)
+{
+    $note = $cart['guest_addresses'] ?? null;
+
+    return is_array($note)
+        && ((int) $note['order_id'] === (int) ($cart['order_id'] ?? 0))
+        && ((int) $note['user_id'] === (int) $user_id)
+        && isset($note['recipients'][(int) $ship_to_id])
+        && ($note['recipients'][(int) $ship_to_id] === pg_guest_address_print($saved));
 }

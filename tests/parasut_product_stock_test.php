@@ -223,7 +223,7 @@ function test_parasut_product_stock_marketplace_cancel_is_told_by_its_user()
 
 	pg_assert_contains('process_order_cancellation($order_id, $reason, true, 0, false, true)', $cancel);
 
-	$shop = parasut_product_stock_test_source('includes/fn/ecommerce.php', 'process_order_cancellation');
+	$shop = parasut_product_stock_test_source('includes/fn/ecommerce.php', 'process_order_cancellation_locked');
 
 	pg_assert_contains("cancelled_by        = '\" . (int) \$user_id . \"',", $shop);
 	pg_assert_contains('pg_order_stock_put_back($order_id, $stock_source)', $shop, 'the shop\'s cancel puts back through the recorded put-back');

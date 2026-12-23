@@ -286,3 +286,303 @@ function pg_form_picker_empty_reason($role, $forms)
         ? lang('No form yet.')
         : lang('No form is in a folder you may edit. A manager gives you the folder on your user account.');
 }
+
+/**
+ * Which column of the file fills which field of the form, by the headings,
+ * and the headings that fill none. The import and the question about the
+ * file's dates read it alike.
+ *
+ * @param int   $page_id    the custom form's page
+ * @param array $columns    the heading row
+ * @param array $rows_kinds pg_coll_field_kinds() of the form
+ * @return array 'fields' => list of id, name, type, wysiwyg, multiple,
+ *               options and key (the column's index), 'unknown', 'repeated'
+ *               and 'rows' => lists of headings, 'status_key' => the
+ *               export's status column or false
+ */
+function pg_submitted_form_import_map($page_id, $columns, $rows_kinds)
+{
+    $fields = array();
+    // Headings that name no field of the form, named in the result.
+    $unknown_headings = array();
+    // Headings of a field an earlier column already fills, left out.
+    $repeated_headings = array();
+    // Headings of a rows field: its codes would make the record take
+    // over another record's rows, so the column is left out.
+    $rows_headings = array();
+    $mapped_field_ids = array();
+
+    // A file the export wrote starts with the record's own columns
+    // (status, reference code…): they fill no field, even one of the same
+    // name, and the status column says whether the record is complete.
+    $fixed_columns = pg_submitted_form_import_fixed_columns($columns);
+    $status_key = $fixed_columns ? array_search('status', pg_submitted_form_export_columns(), true) : false;
+
+    // loop through all column field names in order to determine which columns have valid field names
+    foreach ($columns as $key => $field_name) {
+        if ($key < $fixed_columns) {
+            continue;
+        }
+
+        // A space after the separator ("name, city") is no part of the
+        // field's name: the column was left out.
+        $field_name = trim((string) $field_name);
+
+        // get field id from field name if a field exists
+        $query =
+            "SELECT
+                id,
+                name,
+                type,
+                wysiwyg,
+                multiple
+            FROM form_fields
+            WHERE
+                (page_id = ?)
+                AND (name = ?)
+            ORDER BY id";
+        $result = db_q($query, array((string) $page_id, (string) $field_name)) or output_error('Query failed.');
+
+        // The name matches by the column's collation (no case, no
+        // diacritics): a 'klasör' heading must fill the 'klasör' field,
+        // not a 'klasor' field read first. An information block is
+        // filled by no column.
+        $matches = array();
+        while ($match = mysqli_fetch_assoc($result)) {
+            $matches[] = $match;
+        }
+        $row = pg_submitted_form_import_field($matches, $field_name);
+
+        // One column fills a field: a second column of the same field
+        // would add its value next to the first one's.
+        if ($row && pg_coll_is_rows_field($row['id'], $rows_kinds)) {
+            $rows_headings[] = $field_name;
+
+        } elseif ($row && isset($mapped_field_ids[$row['id']])) {
+            $repeated_headings[] = $field_name;
+
+        // if a field was found, then add to fields array
+        } elseif ($row) {
+            $field_id = $row['id'];
+            $mapped_field_ids[$field_id] = true;
+            
+            // A check box group's or multiple pick list's option values
+            // keep an option holding a comma one item.
+            $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list')) ? pg_submitted_form_option_values($field_id) : array();
+
+            $fields[] =
+                array(
+                    'options' => $options,
+                    'id' => $field_id,
+                    'name' => $row['name'],
+                    'type' => $row['type'],
+                    'wysiwyg' => $row['wysiwyg'],
+                    'multiple' => $row['multiple'],
+                    'key' => $key
+                );
+        } else {
+            $unknown_headings[] = $field_name;
+        }
+    }
+
+    return array(
+        'fields'     => $fields,
+        'unknown'    => $unknown_headings,
+        'repeated'   => $repeated_headings,
+        'rows'       => $rows_headings,
+        'status_key' => $status_key,
+    );
+}
+
+/**
+ * Whether a cell is stored as a date that would be another day with day and
+ * month the other way round: 05.04.2026, but not 29.10.2026, 05.05.2026 or
+ * a date written year first. Pure but for DATE_FORMAT.
+ *
+ * @param mixed  $cell
+ * @param string $type the form field's type
+ * @return bool
+ */
+function pg_submitted_form_import_date_two_ways($cell, $type)
+{
+    if (!in_array($type, array('date', 'date and time'), true)) {
+        return false;
+    }
+
+    $text = trim(pg_csv_formula_unguard((string) $cell));
+    $turned = preg_replace('/^([0-9]{1,2})(\s*[-,\/.]\s*)([0-9]{1,2})(?=\s*[-,\/.]\s*[0-9]{4})/', '$3$2$1', $text);
+    $read = pg_submitted_form_import_value($text, $type);
+    $other = pg_submitted_form_import_value($turned, $type);
+
+    return ((string) $read !== '') && ((string) $other !== '') && ($read !== $other);
+}
+
+/**
+ * Whether a date column of the file holds a date that can be read both ways
+ * (pg_submitted_form_import_date_two_ways()). Reads no further than the
+ * first one. Pure but for $types.
+ *
+ * @param iterable $rows  the file's rows, the headings first
+ * @param callable $types headings => column index => type of the field it fills
+ * @return bool
+ */
+function pg_submitted_form_import_reads_two_ways($rows, $types)
+{
+    $columns = null;
+
+    foreach ($rows as $row) {
+        if ($columns === null) {
+            $columns = $types($row);
+            continue;
+        }
+
+        foreach ($columns as $key => $type) {
+            if (pg_submitted_form_import_date_two_ways($row[$key] ?? '', $type)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The tables of an uploaded file, each as its rows with the headings first:
+ * one for a CSV file, one a sheet for a workbook, whose sheet is chosen
+ * after the upload. A file that cannot be read gives none.
+ *
+ * @param string $path the file on disk
+ * @param string $name its name
+ * @return Generator of iterables of rows
+ */
+function pg_submitted_form_import_tables($path, $name)
+{
+    $kind = pg_sheet_import_content_kind($path, $name);
+
+    if ($kind === '') {
+        $handle = pg_csv_open($path, $error);
+
+        if ($handle) {
+            $separator = pg_csv_read_separator($handle);
+            $rows = function () use ($handle, $separator) {
+                while ($row = pg_submitted_form_import_row($handle, $separator)) {
+                    yield $row;
+                }
+            };
+            yield $rows();
+            fclose($handle);
+        }
+
+        return;
+    }
+
+    foreach (array_keys(pg_sheet_names($path, $kind, $error)) as $sheet) {
+        $rows = function () use ($path, $kind, $sheet) {
+            $started = false;
+
+            foreach (pg_sheet_rows($path, $kind, $error, $sheet) as $cells) {
+                $row = array_map('pg_sheet_cell_text', $cells);
+                // The first row with text is the header (pg_sheet_import_csv()).
+                $started = $started || !pg_csv_row_blank($row);
+
+                if ($started) {
+                    yield $row;
+                }
+            }
+        };
+        yield $rows();
+    }
+}
+
+/**
+ * Answers the screen's question about the posted file and form in JSON and
+ * ends the request: 'two_ways' says whether the file has dates for the form
+ * that can be read both ways. The token is checked here, as a refusal must
+ * be JSON as well. A form the user may not edit answers no.
+ *
+ * @return void
+ */
+function pg_submitted_form_import_answer_dates()
+{
+    $session_token = (string) ($_SESSION['software']['token'] ?? '');
+    $token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
+    header('Content-Type: application/json; charset=utf-8');
+
+    if (($session_token === '') || !hash_equals($session_token, $token)) {
+        http_response_code(403);
+        echo json_encode(array('status' => 'error', 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')));
+        exit();
+    }
+
+    $upload = (isset($_FILES['file']) && is_array($_FILES['file'])) ? $_FILES['file'] : array();
+
+    if (!is_string($upload['tmp_name'] ?? null) || !is_uploaded_file($upload['tmp_name'])) {
+        http_response_code(400);
+        echo json_encode(array('status' => 'error', 'code' => 'file', 'message' => lang('Please select a file.')));
+        exit();
+    }
+
+    $page_id = is_string($_POST['custom_form_page_id'] ?? null) ? (int) $_POST['custom_form_page_id'] : 0;
+    $folder = db_value("SELECT page.page_folder FROM page WHERE (page.page_id = '" . $page_id . "') AND " . pg_form_page_sql('page'));
+    $two_ways = false;
+
+    if ($folder && check_edit_access((int) $folder)) {
+        $types = function ($columns) use ($page_id) {
+            return array_column(pg_submitted_form_import_map($page_id, $columns, pg_coll_field_kinds($page_id))['fields'], 'type', 'key');
+        };
+
+        foreach (pg_submitted_form_import_tables($upload['tmp_name'], (string) $upload['name']) as $rows) {
+            if (pg_submitted_form_import_reads_two_ways($rows, $types)) {
+                $two_ways = true;
+                break;
+            }
+        }
+    }
+
+    echo json_encode(array('status' => 'success', 'two_ways' => $two_ways));
+    exit();
+}
+
+/**
+ * The script that shows the date order's line (#submitted_form_import_dates),
+ * printed after the form.
+ *
+ * @return string HTML
+ */
+function pg_submitted_form_import_dates_script()
+{
+    return '<script>
+                // Asks the server whether the chosen file has dates for the
+                // chosen form that can be read both ways, and shows the line
+                // that names the date order. Without an answer it is shown:
+                // it is true of any file.
+                (function () {
+                    var box = document.getElementById("file");
+                    var picker = document.getElementById("custom_form_page_id");
+                    var line = document.getElementById("submitted_form_import_dates");
+                    var asked = 0;
+                    var ask = function () {
+                        var turn = ++asked;
+                        var file = (box.files && box.files.length) ? box.files[0] : null;
+                        line.hidden = true;
+                        if (!file || (picker.value === "")) { return; }
+                        var data = new FormData();
+                        data.append("token", box.form.elements.token.value);
+                        data.append("read_dates", "1");
+                        data.append("custom_form_page_id", picker.value);
+                        data.append("file", file, file.name);
+                        fetch("import_submitted_forms.php", { method: "POST", body: data, credentials: "same-origin" }).then(function (response) {
+                            return response.json();
+                        }).then(function (answer) {
+                            if (turn === asked) { line.hidden = (answer.two_ways === false); }
+                        }).catch(function () {
+                            if (turn === asked) { line.hidden = false; }
+                        });
+                    };
+                    box.addEventListener("change", ask);
+                    picker.addEventListener("change", ask);
+                    // A file the browser put back on return to the page.
+                    window.addEventListener("pageshow", ask);
+                })();
+            </script>';
+}

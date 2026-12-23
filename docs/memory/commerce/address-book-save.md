@@ -14,7 +14,7 @@ module: shipping
 - Before the bug hunt of customer accounts, a refused classic step, or an express order update with a half-typed recipient, overwrote the saved address with the broken one.
 
 ## Does an address book edit reach an open order?
-- Not by itself: the order's recipient (`ship_tos`) keeps what was posted. The next time a shipping form is drawn without typed values, it is filled from the address book row of the same name (classic step, express order, shipping address widget), so the customer sees and posts the edited address.
+- Not by itself: the order's recipient (`ship_tos`) keeps what was posted. The next time a shipping form is drawn without typed values, it is filled from the address book row of the same name (classic step, express order, shipping address widget), so the customer sees and posts the edited address. An address typed as a guest before the sign-in goes first (`guest-typed-address.md`).
 - The district lives on the recipient only (the address book has none) and is taken from the order's recipient.
 - A renamed or removed address book row stays in the session's ship to pick list until the session ends; picking it gives an empty form.
 

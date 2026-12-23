@@ -506,11 +506,15 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
                     $cells[$date]['minutes'] += $minutes;
                 }
 
+                $placed = ws_calendar_event_days($event, strtotime($date . ' 00:00:00'));
+
+                // The hour stands on the first day only: on the later days
+                // it would be the day's midnight.
                 $cells[$date]['events'][] = array(
                     'id'    => (int) $event['id'],
                     'kind'  => (string) $event['kind'],
                     'title' => (string) $event['title'],
-                    'time'  => ((int) $event['all_day'] === 1) ? '' : date('H:i', max((int) $event['starts_at'], strtotime($date . ' 00:00:00'))),
+                    'time'  => (((int) $event['all_day'] === 1) || $placed['continues']) ? '' : date('H:i', (int) $event['starts_at']),
                     'minutes' => $minutes,
                     'meeting_url' => (string) ($event['meeting_url'] ?? ''),
                 );
@@ -1188,25 +1192,7 @@ function ws_event_contact_of($viewer, $event)
         return array('id' => 0, 'label' => '', 'hidden' => true);
     }
 
-    return array('id' => $contact_id, 'label' => ws_event_contact_label($row), 'hidden' => false);
-}
-
-/**
- * A contact's name for a plan item: first and last name, else the company,
- * else the e-mail address.
- *
- * @param array $row first_name, last_name, company, email_address
- * @return string
- */
-function ws_event_contact_label($row)
-{
-    $name = pg_contact_display_name($row['first_name'] ?? '', $row['last_name'] ?? '');
-
-    foreach (array('company', 'email_address') as $column) {
-        $name = ($name !== '') ? $name : trim((string) ($row[$column] ?? ''));
-    }
-
-    return $name;
+    return array('id' => $contact_id, 'label' => pg_contact_heading_name($row), 'hidden' => false);
 }
 
 /**

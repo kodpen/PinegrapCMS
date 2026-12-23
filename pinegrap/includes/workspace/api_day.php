@@ -149,7 +149,7 @@ function ws_api_plan_item_contact_names($rows, $open, $scopes)
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
-        $out[$id] = isset($named[$id]) ? ws_event_contact_label($row) : null;
+        $out[$id] = isset($named[$id]) ? pg_contact_heading_name($row) : null;
     }
 
     return $out;

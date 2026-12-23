@@ -801,6 +801,9 @@ function pg_addr_throttled()
  * A value longer than its box's maxlength is cut as the box would cut it:
  * set by a script it would be posted whole and cut by the column on save,
  * unseen.
+ * An address the browser fills in by itself asks for nothing: its input
+ * event is trusted too, but carries no inputType (Firefox:
+ * insertReplacementText), and the list would open over the filled boxes.
  * The list is an ARIA combobox: arrow keys, Enter, Escape.
  *
  * @return string
@@ -828,6 +831,7 @@ fetch(C.url,{method:"POST",body:b,credentials:"same-origin",headers:{"X-Requeste
 .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.ok)done(j);}).catch(function(){});}
 function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
+function typed(ev){return ev.isTrusted&&!!ev.inputType&&ev.inputType!=="insertReplacementText";}
 function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;v=String(v);if(el.maxLength>0&&v.length>el.maxLength)v=v.slice(0,el.maxLength).replace(/\s+$/,"");el.value=v;fire(el,"input");fire(el,"change");}
 function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
 for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
@@ -851,7 +855,7 @@ li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});li
 list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
 function choose(k){var it=items[k];clearTimeout(timer);++seq;close();if(!it)return;
 post(f,{action:"fill",id:it.id,lang:document.documentElement.lang||""},function(j){if(j.boxes)fill(f,p,j.boxes);});}
-inp.addEventListener("input",function(ev){if(!ev.isTrusted)return;clearTimeout(timer);var q=inp.value.trim();if(q.length<3){++seq;close();return;}
+inp.addEventListener("input",function(ev){if(!typed(ev)){if(ev.isTrusted){clearTimeout(timer);++seq;close();}return;}clearTimeout(timer);var q=inp.value.trim();if(q.length<3){++seq;close();return;}
 timer=setTimeout(function(){var my=++seq,c=f.elements[p+"country"],cv=(c&&c.value&&/^[A-Za-z]{2}$/.test(c.value))?c.value:"";
 post(f,{action:"suggest",q:q,country:cv,lang:document.documentElement.lang||""},function(j){if(my===seq&&document.activeElement===inp)show(j.suggestions||[]);});},300);});
 inp.addEventListener("keydown",function(ev){if(list.hidden)return;var len=list.children.length;

@@ -23,6 +23,8 @@
  *     itself; the designer marks a wrapper, never picks the token.
  *   • `__link_label` — a sentinel the catalog renderer expands into
  *     `__link_label_0`, `__link_label_1`, … one per bound node.
+ *   • `__item_remove_label` — the same for a cart row's remove link
+ *     (_eo_name_remove_link()).
  *   • `__item_qty_label` — the express order writes it into a cart row's
  *     quantity box that has no name of its own.
  *
@@ -73,6 +75,7 @@ $exempt_suffix = '_inner_html';   // written by the section-binding pass
 $exempt_exact  = array(
 	'__link_label',       // sentinel, expands per bound node
 	'__item_qty_label',   // written by _eo_name_unlabelled_walk()
+	'__item_remove_label', // written by _eo_name_remove_link()
 );
 
 $root = isset($argv[1]) ? rtrim($argv[1], '/\\') : dirname(__DIR__) . '/pinegrap';

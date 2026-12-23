@@ -2142,8 +2142,8 @@ function erp_stock_plan_row_matches(array $row, array $filters)
 
 /**
  * Per supplier, the products the plan would order and how many: what one
- * press of New purchase order sends. A product with no supplier or nothing
- * to order is left out. A supplier with more products than one purchase
+ * press of New purchase order sends. A product with no supplier, nothing to
+ * order or off sale (enabled '0') is left out. A supplier with more products than one purchase
  * order holds (ERP_MANUAL_MAX_LINES) gets one press per order's worth, as
  * the form keeps only that many lines. Sorted by supplier id. Pure.
  *
@@ -2158,7 +2158,7 @@ function erp_stock_plan_supplier_orders(array $rows)
         $supplier = (int) $row['supplier_id'];
         $quantity = (int) $row['quantity'];
 
-        if (($supplier <= 0) || ($quantity <= 0)) {
+        if (($supplier <= 0) || ($quantity <= 0) || ((string) ($row['enabled'] ?? '1') !== '1')) {
             continue;
         }
 

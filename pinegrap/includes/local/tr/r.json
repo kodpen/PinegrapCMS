@@ -1412,6 +1412,7 @@
     "Remove this term from the glossary?": "Bu terim sözlükten kaldırılsın mı?",
     "Remove webhook": "Webhook'u kaldır",
     "Remove {var:1}": "{var:1} satırını sil",
+    "Remove {var:1} from the cart": "{var:1} ürününü sepetten kaldır",
     "Remove {var:1} from the channel": "{var:1} kişisini kanaldan çıkar",
     "Remove {var:1} from the dashboard": "{var:1} öğesini panodan kaldır",
     "Remove {var:1} from the flow": "{var:1} sayfasını akıştan çıkar",
