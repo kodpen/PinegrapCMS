@@ -1074,6 +1074,17 @@ function test_subscription_renewal_order_after_the_base_currency_moved()
 	pg_assert_same('', pg_subscription_renewal_charged_code(array(), $first), 'a row without a currency stays in base');
 	pg_assert_same('EUR', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), array('charged_currency' => 'EUR') + $first), 'a market order keeps its own');
 
+	// The move of the base (base_move_orders.php) writes the old code and its
+	// own rate on the first order: the renewal is in that currency, at the
+	// rate of its day, not a copy of the first order's columns.
+	$moved = array('charged_currency' => 'TRY', 'charged_rate' => '0.02500000') + $first;
+	pg_assert_same('TRY', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), $moved));
+	pg_assert_same(
+		array('market_id' => 0, 'charged_currency' => 'TRY', 'charged_rate' => '0.02300000'),
+		pg_subscription_renewal_currency_columns($moved, pg_order_charged_pair('TRY', 'EUR', 0.023, 0)),
+		'the renewal\'s day, not the move\'s rate'
+	);
+
 	pg_assert_same(
 		array('market_id' => 0, 'charged_currency' => 'TRY', 'charged_rate' => '0.02000000'),
 		pg_subscription_renewal_currency_columns($first, array('currency' => 'TRY', 'rate' => '0.02000000')),

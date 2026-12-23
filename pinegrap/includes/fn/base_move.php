@@ -226,6 +226,56 @@ function pg_base_move_refusal()
 }
 
 /**
+ * Whether a save changes the base currency against a move under way. The
+ * save the move was opened for, from its old base to its new one, does not.
+ * Pure.
+ *
+ * @param array|null $move
+ * @param string     $now    the base's code before the save
+ * @param string     $after  the base's code after it
+ * @return bool
+ */
+function pg_base_move_save_refused($move, $now, $after)
+{
+    $now = pg_order_currency_code($now);
+    $after = pg_order_currency_code($after);
+
+    if (!pg_base_move_is_open($move) || ($now === $after)) {
+        return false;
+    }
+
+    return ($now !== $move['old']) || ($after !== $move['new']);
+}
+
+/**
+ * Why a currency cannot be saved while the shop moves to another base: the
+ * save would make another currency the base, or give the base another code.
+ * '' when it may be saved.
+ *
+ * @param int   $currency_id  0 for a new one
+ * @param array $values       code, base (0/1)
+ * @param array $kept         columns the save does not write
+ * @return string  plain text
+ */
+function pg_base_move_save_refusal($currency_id, array $values, array $kept = array())
+{
+    $move = pg_base_move_decode((string) pg_base_move_read());
+
+    if (!pg_base_move_is_open($move)) {
+        return '';
+    }
+
+    $base = db_item("SELECT id, code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1");
+    $now = is_array($base) ? (string) $base['code'] : '';
+    $is_base = is_array($base) && ((int) $base['id'] === (int) $currency_id);
+    $becomes = ((int) ($values['base'] ?? 0) === 1) && !in_array('base', $kept, true);
+
+    return pg_base_move_save_refused($move, $now, ($is_base || $becomes) ? (string) ($values['code'] ?? '') : $now)
+        ? pg_base_move_open_text($move)
+        : '';
+}
+
+/**
  * A new record. Pure.
  *
  * @param string $old

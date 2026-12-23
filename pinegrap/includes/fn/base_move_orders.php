@@ -60,7 +60,9 @@ function pg_base_move_orders_start()
 }
 
 /**
- * The currency and rate an order gets, null when it stays as it is. Pure.
+ * The currency and rate an order gets, null when it stays as it is. An old
+ * order whose rate was never known keeps it and is answered as such
+ * (unknown), to be counted. Pure.
  *
  * @param array $row    status, type, order_date, currency_code,
  *                      charged_currency, charged_rate, paying (a payment was
@@ -123,7 +125,7 @@ function pg_base_move_order_values(array $row, array $move, $known = 0.0)
         $kind = 'unknown';
     }
 
-    if (($code === pg_order_currency_code($row['charged_currency'] ?? '')) && ($rate === $stored)) {
+    if (($kind !== 'unknown') && ($code === pg_order_currency_code($row['charged_currency'] ?? '')) && ($rate === $stored)) {
         return null;
     }
 
@@ -151,6 +153,12 @@ function pg_base_move_orders_writes(array $rows, array $move, $known)
             continue;
         }
 
+        $counts[$values['kind']] = ($counts[$values['kind']] ?? 0) + 1;
+
+        if (($values['currency'] === (string) $row['charged_currency']) && ((float) $values['rate'] === (float) $row['charged_rate'])) {
+            continue;
+        }
+
         $was = array('charged_currency' => (string) $row['charged_currency'], 'charged_rate' => (string) $row['charged_rate']);
 
         if ((string) $row['status'] === 'incomplete') {
@@ -167,7 +175,6 @@ function pg_base_move_orders_writes(array $rows, array $move, $known)
         }
 
         $writes[$key]['ids'][] = (int) $row['id'];
-        $counts[$values['kind']] = ($counts[$values['kind']] ?? 0) + 1;
     }
 
     return array('writes' => array_values($writes), 'counts' => $counts);
@@ -298,7 +305,7 @@ function pg_base_move_orders_day_rate(array $row, array $move)
 function pg_base_move_orders_log(array $move, array $counts)
 {
     return pg_log_lang(array(
-        'string' => 'Move from {var:1} to {var:2}, orders: {var:3} marked as {var:1} at the rate {var:4}, {var:5} of them carts with a payment under way; {var:6} in another currency given a rate to {var:2}, {var:7} already in {var:2}, {var:8} without a known rate.',
+        'string' => 'Move from {var:1} to {var:2}, orders: {var:3} marked as {var:1} at the rate {var:4}, {var:5} of them carts with a payment started; {var:6} in another currency given a rate to {var:2}, {var:7} already in {var:2}, {var:8} without a known rate.',
         'vars' => array(
             $move['old'],
             $move['new'],

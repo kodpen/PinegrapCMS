@@ -241,36 +241,45 @@ function pg_order_charged_for($code, $order_date)
 }
 
 /**
+ * The move to another base currency under way (base_move.php), null when
+ * none is. Read once a request.
+ *
+ * @return array|null
+ */
+function pg_order_open_move()
+{
+    static $read = null;
+    static $move = null;
+
+    if ($read === null) {
+        $read = true;
+        $move = function_exists('pg_config_text') ? pg_base_move_decode(pg_config_text('base_currency_move')) : null;
+        $move = pg_base_move_is_open($move) ? $move : null;
+    }
+
+    return $move;
+}
+
+/**
  * An order the move to another base currency has not reached yet
  * (base_move_orders.php), as the move will leave it; any other order as it
  * is. Asks for the move only for an order without a charged currency whose
- * row says which order it is and when it was placed, once a request.
+ * row says which order it is and when it was placed.
  *
  * @param array $order  id, status, order_date, charged_currency
  * @return array
  */
 function pg_order_in_move($order)
 {
-    static $read = null;
-    static $move = null;
-
     if (!is_array($order) || !isset($order['id'], $order['status'], $order['order_date'])
-        || (pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '') !== '')) {
-        return $order;
-    }
-
-    if ($read === null) {
-        $read = true;
-        $move = pg_base_move_decode(pg_config_text('base_currency_move'));
-    }
-
-    if (!pg_base_move_is_open($move)) {
+        || (pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '') !== '')
+        || (pg_order_open_move() === null)) {
         return $order;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_orders.php');
 
-    return pg_base_move_order_read($order, $move);
+    return pg_base_move_order_read($order, pg_order_open_move());
 }
 
 /**
@@ -357,7 +366,9 @@ function pg_order_card_rate_for($order_id)
         return 1.0;
     }
 
-    $order = db_item("SELECT id, status, order_date, charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+    // While the base moves, whether the order was placed before it counts.
+    $placed = (pg_order_open_move() === null) ? '' : 'id, status, order_date, ';
+    $order = db_item("SELECT " . $placed . "charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
 
     return $order ? pg_order_card_rate($order) : 1.0;
 }

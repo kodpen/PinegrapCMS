@@ -159,7 +159,7 @@ function test_base_move_third_currency_rate_is_rebased()
 	$move = base_move_test_move();
 
 	pg_assert_same(array('currency' => 'TRY', 'rate' => '0.02000000', 'kind' => 'third'), pg_base_move_order_values(base_move_test_order(array('charged_currency' => 'TRY', 'charged_rate' => '0.02500000')), $move));
-	pg_assert_same(null, pg_base_move_order_values(base_move_test_order(array('charged_currency' => 'TRY', 'charged_rate' => '0.00000000')), $move), 'a rate that was not known stays not known');
+	pg_assert_same(array('currency' => 'TRY', 'rate' => '0.00000000', 'kind' => 'unknown'), pg_base_move_order_values(base_move_test_order(array('charged_currency' => 'TRY', 'charged_rate' => '0.00000000')), $move), 'a rate that was not known stays not known');
 
 	// 0.00000001 at 0.1 is under what the column keeps, 9e9 at 10 above it:
 	// not known, never cut and never left in the old base.
@@ -233,6 +233,7 @@ function test_base_move_orders_writes()
 		base_move_test_order(array('id' => '7')),
 		base_move_test_order(array('id' => '6', 'order_date' => '2000')),
 		base_move_test_order(array('id' => '5', 'status' => 'incomplete', 'paying' => '1')),
+		base_move_test_order(array('id' => '4', 'charged_currency' => 'GBP')),
 	), base_move_test_move(), function () {
 		return 0;
 	});
@@ -241,7 +242,7 @@ function test_base_move_orders_writes()
 	pg_assert_same(array(9, 7), $built['writes'][0]['ids']);
 	pg_assert_same(array('charged_currency' => '', 'charged_rate' => '0.00000000'), $built['writes'][0]['was']);
 	pg_assert_same('incomplete', $built['writes'][2]['was']['status']);
-	pg_assert_same(array('old' => 2, 'third' => 1, 'paying' => 1), $built['counts']);
+	pg_assert_same(array('old' => 2, 'third' => 1, 'paying' => 1, 'unknown' => 1), $built['counts'], 'an order without a known rate is counted, not written');
 
 	// No total among what is written.
 	foreach ($built['writes'] as $write) {
@@ -401,6 +402,26 @@ function test_base_move_start_is_refused()
 
 	foreach (array('', null, 'x', '0', '0.00000000', '-1', '0.000000001', '10000000000') as $rate) {
 		pg_assert_true(pg_base_move_start_error('USD', 'EUR', $rate, null) !== '', 'rate ' . var_export($rate, true));
+	}
+}
+
+// One change of the base at a time; the save the move belongs to goes on.
+function test_base_move_refuses_a_second_change_of_the_base()
+{
+	$move = base_move_test_move();
+
+	pg_assert_same(false, pg_base_move_save_refused($move, 'USD', 'EUR'), 'the save of this move');
+	pg_assert_same(true, pg_base_move_save_refused($move, 'USD', 'TRY'), 'another one before it was saved');
+	pg_assert_same(true, pg_base_move_save_refused($move, 'EUR', 'TRY'), 'a second change');
+	pg_assert_same(true, pg_base_move_save_refused($move, 'EUR', 'USD'), 'back');
+	pg_assert_same(true, pg_base_move_save_refused($move, 'EUR', 'EUX'), 'the base gets another code');
+	pg_assert_same(false, pg_base_move_save_refused($move, 'EUR', 'eur'), 'the base stays');
+	pg_assert_same(false, pg_base_move_save_refused(base_move_test_move(array('finished' => 5)), 'EUR', 'TRY'), 'the move is over');
+	pg_assert_same(false, pg_base_move_save_refused(null, 'USD', 'EUR'), 'no move');
+
+	// Every door asks before it writes, for the message, and the save itself.
+	foreach (array('/edit_currency.php', '/add_currency.php', '/includes/fn/currency_list_edit.php', '/includes/api/resources/store_currencies.php', '/includes/fn/store_currencies.php') as $file) {
+		pg_assert_contains('pg_base_move_save_refusal(', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file);
 	}
 }
 
