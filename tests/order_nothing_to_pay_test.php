@@ -194,3 +194,20 @@ function test_order_nothing_to_pay_runs_the_paid_steps_after_the_gift_card_part(
 	pg_assert_true(pg_order_gift_card_short_paid_runs_steps(array('paid_at' => 1765000000, 'total' => 1000)), 'the card payment had arrived');
 	pg_assert_false(pg_order_gift_card_short_paid_runs_steps(array('paid_at' => 0, 'total' => 1000)), 'the transfer is still awaited');
 }
+
+// The receipt, its plain-text e-mail and the customer's order screen name no
+// payment method nobody pays with; a recurring line is still charged.
+function test_order_nothing_to_pay_names_no_payment_method()
+{
+	$free = array('id' => 2, 'total' => 0, 'payment_method' => 'Offline Payment');
+
+	pg_assert_same('', pg_order_payment_method_shown($free, false), 'nothing to transfer');
+	pg_assert_same('Offline Payment', pg_order_payment_method_shown(array('total' => 1000) + $free, false), 'a sum to pay');
+	pg_assert_same('Credit/Debit Card', pg_order_payment_method_shown(array('payment_method' => 'Credit/Debit Card') + $free, true), 'a recurring charge is due');
+	pg_assert_same('Offline Payment', pg_order_payment_method_shown(array('payment_method' => 'Offline Payment'), false), 'a row without its total');
+
+	foreach (array('get_order_receipt.php', 'get_order_receipt_in_plain_text.php', 'get_view_order_screen_content.php') as $file) {
+		$source = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		pg_assert_contains('$payment_method = pg_order_payment_method_shown(', $source, $file);
+	}
+}
