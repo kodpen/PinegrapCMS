@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 // The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
     define('PG_CALENDAR_EVENT_MAX_NUMBER', 999999999);
@@ -1018,6 +1020,81 @@ function pg_calendar_event_stored_spots($calendar_event_id, $recurrence_number)
 }
 
 /**
+ * Why "Manage Reservations Separately" cannot be changed.
+ *
+ * @return string
+ */
+function pg_calendar_event_form_separate_locked_text()
+{
+    return lang('Places of this event are sold, so this cannot be changed.');
+}
+
+/**
+ * Refuses a changed "Manage Reservations Separately" while places of the
+ * event are sold: marks the error and puts the stored value back into the
+ * form, everything else typed stays.
+ *
+ * @param liveform $liveform
+ * @param int      $calendar_event_id
+ */
+function pg_calendar_event_form_separate_check($liveform, $calendar_event_id)
+{
+    $stored = (string) (int) db_value("SELECT separate_reservations FROM calendar_events WHERE id = '" . (int) $calendar_event_id . "'");
+
+    if (!pg_calendar_event_separate_change_ok($stored, $liveform->get_field_value('separate_reservations'), pg_calendar_event_places_sold($calendar_event_id))) {
+        $liveform->assign_field_value('separate_reservations', $stored);
+        $liveform->mark_error('separate_reservations', pg_calendar_event_form_separate_locked_text());
+    }
+}
+
+/**
+ * The "Manage Reservations Separately" switch with its label and, while it
+ * is locked, the reason. A disabled box posts nothing, and neither does an
+ * unticked one, so a locked switch has the stored value beside it in a
+ * hidden field.
+ *
+ * @param liveform $liveform
+ * @param bool     $edit     the edit screen, whose script follows the switch
+ * @param bool     $locked   places of the event are sold
+ * @return string  HTML
+ */
+function pg_calendar_event_form_separate_field($liveform, $edit, $locked)
+{
+    $attributes = array('type' => 'checkbox', 'id' => 'separate_reservations', 'name' => 'separate_reservations', 'value' => '1', 'class' => 'no-bs', 'feedback_id' => 'separate_reservations-feedback');
+
+    if ($edit) {
+        $attributes['onclick'] = 'toggle_calendar_event_recurrence()';
+    }
+
+    $feedback = $liveform->field_feedback('separate_reservations', 'separate_reservations-feedback');
+    $hidden = '';
+
+    if ($locked) {
+        // The refusal is the same sentence, so it is not printed twice.
+        if ($feedback === '') {
+            $attributes['aria-describedby'] = 'separate_reservations-help';
+            $feedback = '<div class="form-text" id="separate_reservations-help">' . h(pg_calendar_event_form_separate_locked_text()) . '</div>';
+        }
+
+        $hidden = '<input type="hidden" name="separate_reservations" value="' . (((int) $liveform->get_field_value('separate_reservations') === 1) ? '1' : '0') . '">';
+    }
+
+    // The switch around the box draws the invalid frame; the box's own inline
+    // red border would be a second, square one inside it.
+    $box = str_replace(' style="border: red 1px solid"', '', $liveform->output_field($attributes));
+
+    if ($locked) {
+        $box = preg_replace('/^<input /', '<input disabled ', $box);
+    }
+
+    return '
+                                                            <div class="form-field">
+                                                                <div class="switch">' . $box . '</div>
+                                                                <label class="" for="separate_reservations">' . lang('Manage Reservations Separately for each Repeating Instance') . '</label>' . $feedback . '
+                                                            </div>' . $hidden;
+}
+
+/**
  * The form's two columns: the form column (main information, schedule,
  * locations, reservations) and the status column (publishing and the
  * calendars), then the script that sets the repeat rows. The screens print
@@ -1188,7 +1265,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         </div>';
     }
 
-    $separate_reservations_attributes = array('type' => 'checkbox', 'id' => 'separate_reservations', 'name' => 'separate_reservations', 'value' => '1', 'class' => 'no-bs');
+    $separate_reservations_locked = false;
     $number_of_initial_spots_row_display = 'block';
     $output_number_of_remaining_spots_row = '';
     $product_id = 0;
@@ -1197,7 +1274,14 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
     // managed repeating instances, so toggle_calendar_event_recurrence()
     // shows them then; the remaining spots of this instance are editable.
     if ($edit) {
-        $separate_reservations_attributes['onclick'] = 'toggle_calendar_event_recurrence()';
+        // While places are sold the switch shows what is stored, also when the
+        // form comes back from a refused save.
+        $separate_reservations_locked = pg_calendar_event_places_sold($calendar_event_id);
+
+        if ($separate_reservations_locked) {
+            $liveform->assign_field_value('separate_reservations', (string) (int) db_value("SELECT separate_reservations FROM calendar_events WHERE id = '" . (int) $calendar_event_id . "'"));
+        }
+
         $number_of_initial_spots_row_display = 'none';
         $output_number_of_remaining_spots_row = '
                                                                         <div class="col-12 md:col-3 my-3" id="number_of_remaining_spots_row" style="display:block;">
@@ -1433,11 +1517,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                 <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(59px, 0px);"></div>
                                                 <div class="popover-body">
                                                     <div class="row">
-                                                        <div class="col-12 my-3" id="separate_reservations_row" style="display: none">
-                                                            <div class="form-field">
-                                                                <div class="switch">' . $liveform->output_field($separate_reservations_attributes) . '</div>
-                                                                <label class="" for="separate_reservations">' . lang('Manage Reservations Separately for each Repeating Instance') . '</label>
-                                                            </div>
+                                                        <div class="col-12 my-3" id="separate_reservations_row" style="display: none">' . pg_calendar_event_form_separate_field($liveform, $edit, $separate_reservations_locked) . '
                                                         </div>
                                                         <div class="col-12 my-3">
                                                             <div class="form-field">

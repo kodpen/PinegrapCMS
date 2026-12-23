@@ -53,7 +53,7 @@
 - duplicate-menu-hunt.md: Bug hunt of Duplicate Menu (duplicate_menu.php, includes/fn/menu_duplicate.php), 2026-12-06, #14025: two faults fixed, what read clean, what was left
 - files-type-column-width.md: files.type is four characters wide, so long extensions are stored cut (webmanifest as webm); the file manager, picker and image editor lists check the name; which views still read the column
 - filter-on-form-data-rows.md: A filter on a submitted form's answers is an EXISTS condition, never a join: a check box group keeps one form_data row per ticked box.
-- form-reply-helpers.md: includes/fn/form_reply.php: the reply mark (a comments row with page_id 0 on a submission), "answered", the write, the read, and the readers of comments that leave replies out
+- form-reply-helpers.md: includes/fn/form_reply.php: the reply mark (a comments row with page_id 0 on a submission), "answered", the write, the read, and the readers of comments that leave replies out [decision: decisions-made-product-303.md]
 - form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test [decision: decisions-made-schema-58.md]
 - innodb-conversion-marker.md: How pg_innodb_convert_table() remembers a MyISAM-to-InnoDB conversion that died, and why an aborted table survives the next table's conversion
 - menu-tree-queries.md: Classic menus (get_menu_content(), get_menu_sequence()) read a menu once per request through pg_menu_tree(): two queries, printing order, children counted across menus, what the output must keep

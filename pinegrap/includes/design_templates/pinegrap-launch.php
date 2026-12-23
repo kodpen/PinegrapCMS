@@ -160,6 +160,10 @@ $launch_css = implode("\n", array(
     // of one width, so the prices of a list line up.
     '.plx-figure{font-family:var(--pg-font-heading);letter-spacing:-.03em;font-variant-numeric:tabular-nums}',
     '.plx-price{font-variant-numeric:tabular-nums}',
+    // The Buy buttons of the comparison stand three beside each other on a
+    // phone too. Under 20rem of window (320 px at the usual text size, 480
+    // at 24 px) they give up their side padding, so the word fits.
+    '@media (max-width:19.99rem){.plx-column-buy{padding-inline:.5rem!important}}',
     // A product's description in a card: its last paragraph adds no gap.
     '.plx-card-text>:last-child{margin-bottom:0}',
     // The launch band: a glow of the palette's two colours from its corners.
@@ -214,7 +218,7 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.2.2',
+    'version'     => '2.2.3',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',

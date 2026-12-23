@@ -472,3 +472,4 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_entry.php');

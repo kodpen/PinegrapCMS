@@ -46,7 +46,7 @@ function test_cart_remove_link_of_a_design()
 	pg_assert_contains('href="^^__item_remove_url^^"', $html);
 
 	pg_assert_contains('aria-label="^^__item_remove_label^^"', _crl_link('Remove'), 'the word alone');
-	pg_assert_contains('aria-label="Take it out: ^^__item_name^^"', _crl_link('Take it out'), 'other words stay in the name');
+	pg_assert_contains('aria-label="Take it out: ^^__item_short_description^^"', _crl_link('Take it out'), 'other words stay in the name');
 	pg_assert_contains('aria-label="^^__item_remove_label^^"', _crl_link(array(_crl_icon()), array(), 'button'), 'a button');
 
 	$own = _crl_link(array(_crl_icon()), array(array('name' => 'aria-label', 'value' => 'Bin')));
@@ -69,4 +69,20 @@ function test_cart_remove_link_built_in_rows()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
 	pg_assert_contains("aria-label=\"' . h(pg_sw_remove_label(\$title)) . '\">'\n          .       '<i class=\"bi bi-x-lg\" aria-hidden=\"true\"></i>'", $source, 'the rows without a design');
 	pg_assert_contains("'^^__item_remove_label^^'         => h(pg_sw_remove_label(\$title))", $source, 'the token of a design\'s row');
+}
+
+// The cart's rows: the same names, and the picture says the store's name
+// where a design bound it to the product's code.
+function test_cart_remove_link_cart_widget()
+{
+	$link = array('type' => 'content', 'props' => array('contentType' => 'link', 'text' => 'Remove', '_bindings' => array('action' => 'remove_from_cart')), 'children' => array());
+	_apply_shopping_cart_bindings($link, array());
+	pg_assert_contains('aria-label="^^__item_remove_label^^"', _render_tree_node($link, 0, 0));
+
+	$picture = array('type' => 'content', 'props' => array('contentType' => 'image', '_bindings' => array('src' => '__item_image', 'alt' => '__item_name')), 'children' => array());
+	_apply_shopping_cart_bindings($picture, array());
+	pg_assert_same('__item_short_description', $picture['props']['_bindings']['alt']);
+
+	$classic = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	pg_assert_same(1, preg_match('/\$output_remove = [^\n]*aria-label="\' \. h\(pg_sw_remove_label\(/', $classic), 'the classic express order page');
 }

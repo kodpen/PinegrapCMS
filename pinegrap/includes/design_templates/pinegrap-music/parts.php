@@ -479,7 +479,7 @@ $check_list = function ($items, $class = 'list-unstyled mb-0') use ($el, $icon, 
     foreach (array_values($items) as $n => $text) {
         $children[] = $el('li', 'd-flex gap-2 ' . ($n === $last ? 'mb-0' : 'mb-2'), lang('List Item'), array(
             $icon('bi-check2', 'text-primary'),
-            $span($text, '', lang('Text')),
+            $span($text, 'tpl-large-fit', lang('Text')),
         ));
     }
     return $el('ul', $class, lang('Check List'), $children);

@@ -59,6 +59,10 @@ function get_my_account($properties) {
     $store_credit = pg_credit_account_view(USER_ID, (string) get_page_type_url('view order'), time());
     $reward_points_credit = $store_credit['convert'];
 
+    // The access the account bought, with its last day.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $bought_access = pg_order_access_bought(USER_ID, date('Y-m-d'));
+
     // The link to a request about the person's personal data (privacy_request.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
@@ -427,6 +431,7 @@ function get_my_account($properties) {
         'reward_points_credit' => $reward_points_credit,
         'store_credit' => $store_credit,
         'privacy_request' => $privacy_request,
+        'bought_access' => $bought_access,
         'my_account_profile_url' => get_page_type_url('my account profile'),
         'first_name' => $first_name,
         'last_name' => $last_name,

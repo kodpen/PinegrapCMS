@@ -6,6 +6,7 @@ description: The merge train judges a commit's checks by the newest run of each 
 
 ## Which check runs decide whether a head is green?
 - The newest run of each check name, the highest run id, completed as success, neutral or skipped; the channel report jobs of [[merge-train]] left out. An older run of the same name, failed or cancelled, decides nothing. A run without a name always counts.
+- A run that was only skipped decides only when every run of its name was skipped. A draft marked ready within seconds starts its skipped run and the real one together, and the skipped one can get the higher id: a red check then read as green (#18616). A red result stays red after a later skipped run, since the commit is the same: push a fix or re-run the check.
 - `merge_train_gating_runs()` in `tools/merge_train.php` does the picking, so the same reading holds in `merge_train_checks_green()`, `merge_train_checks_state()`, a train's state for `--wait` and the eligible time ([[merge-train-order]]).
 
 ## Why?

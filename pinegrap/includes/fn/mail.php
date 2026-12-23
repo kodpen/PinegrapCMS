@@ -75,7 +75,8 @@ function convert_html_to_text($html)
     $content = preg_replace('/(<ol[^>]*>|<\/ol>)/i', "\n\n", $content);
     $content = preg_replace('/<link[^>]*>/i', '', $content);
     $content = preg_replace('/<li[^>]*>/i', "\n*", $content);
-    $content = preg_replace('/<a href="([^"]+)"[^>]*>(.+?)<\/a>/i', '\\2 (\\1)', $content);
+    // The href may follow other attributes: a button's class comes first.
+    $content = preg_replace('/<a\s(?:[^>]*?\s)?href=(["\'])(.+?)\1[^>]*>(.+?)<\/a>/i', '\\3 (\\2)', $content);
     $content = preg_replace('/<hr[^>]*>/i', "\n-------------------------\n", $content);
     $content = preg_replace('/(<table[^>]*>|<\/table>)/i', "\n\n", $content);
     $content = preg_replace('/(<tr[^>]*>|<\/tr>)/i', "\n", $content);

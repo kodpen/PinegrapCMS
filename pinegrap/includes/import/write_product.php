@@ -129,7 +129,7 @@ function pg_import_write_product($item, $import)
     $group_ids = array();
 
     foreach ((array) ($data['categories'] ?? array()) as $path) {
-        $group_ids[] = pg_import_product_category($path, $mapped, $user_id);
+        $group_ids[] = pg_import_product_category($path, $mapped, $user_id, $notes);
     }
 
     $group_ids = array_values(array_unique(array_filter($group_ids)));
@@ -187,6 +187,10 @@ function pg_import_write_product($item, $import)
 
     if (!empty($created['errors']) || !$created['product_ids']) {
         return array('result' => 'failed', 'id' => 0, 'reason' => (string) ($created['errors'][0]['message'] ?? lang('The product group could not be created.')));
+    }
+
+    if ($created['parent_note'] !== '') {
+        $notes[] = $created['parent_note'];
     }
 
     foreach ($created['product_ids'] as $index => $product_id) {
@@ -415,16 +419,28 @@ function pg_import_product_media()
 
 /**
  * The product group of a category path, each step found by its name under
- * the one above (the mapped group, else the top) or made there.
+ * the one above (the mapped group, else the top) or made there. A mapped
+ * group that is gone or in the Recycle Bin by now is not used: the path
+ * starts at the top, which is a note.
  *
  * @param string[] $path
  * @param int      $mapped
  * @param int      $user_id
+ * @param string[] $notes   grows by that note, once an item
  * @return int
  */
-function pg_import_product_category($path, $mapped, $user_id)
+function pg_import_product_category($path, $mapped, $user_id, &$notes)
 {
-    $parent = ($mapped > 0) ? $mapped : (int) pg_catalog_group_top_id();
+    $open = pg_catalog_open_parent(($mapped > 0) ? $mapped : pg_catalog_group_top_id());
+    $parent = $open['id'];
+
+    if ($open['reason'] !== '') {
+        $note = lang(array('string' => 'The group chosen for this import is gone or in the Recycle Bin: the categories are under {var:1}.', 'vars' => array((string) $open['live'][$parent]['name'])));
+
+        if (!in_array($note, $notes, true)) {
+            $notes[] = $note;
+        }
+    }
 
     foreach ($path as $name) {
         $name = mb_substr(trim((string) $name), 0, 100);

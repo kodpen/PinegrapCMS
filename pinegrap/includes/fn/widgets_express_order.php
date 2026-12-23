@@ -1079,7 +1079,7 @@ function _eo_name_remove_link(&$node)
         $attrs[] = $attr;
     }
     $attrs[] = array('name' => 'aria-label', 'value' => ($words === '' || $words === lang('Remove'))
-        ? '^^__item_remove_label^^' : $words . ': ^^__item_name^^');
+        ? '^^__item_remove_label^^' : $words . ': ^^__item_short_description^^');
     $node['props']['_attrs'] = $attrs;
 }
 

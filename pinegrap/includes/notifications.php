@@ -264,7 +264,7 @@ function pg_notification_visible($notification, $rights)
 	// way back: for whoever manages the orders (includes/fn/returns.php).
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
-	// found no account to go to (pg_order_access_notify()).
+	// or membership found no account to go to (pg_order_access_notify()).
 	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits')) {
 
 		// An API caller's rights also say whether its scopes hold
@@ -929,11 +929,11 @@ function pg_notification_display($notification, $reader_role = null)
 	} elseif ($action == 'access_waits') {
 
 		// title is the order number (pg_order_access_notify()). The order
-		// screen names the folders and says why.
+		// screen names what waits and says why.
 		$number = h($notification['title']);
-		$display['title']   = lang('An order sold folder access, but no account could be given it.');
+		$display['title']   = lang('An order sold access, but no account could be given it.');
 		$display['details'] = lang('Order Number') . ': #' . $number;
-		$display['short']   = lang(array('string' => 'Folder access waits #{var:1}', 'vars' => array($number)));
+		$display['short']   = lang(array('string' => 'Access waits #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('Give the access by hand; the order says why.');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';

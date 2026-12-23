@@ -295,10 +295,10 @@ $shop_widgets = array(
             $row(array($loop(array(
                 $col(array(
                     $el('div', 'card h-100', lang('Deposit Card'), array(
-                        $el('div', 'card-body d-flex align-items-center justify-content-between gap-3', lang('Card Body'), array(
+                        $el('div', 'card-body d-flex align-items-center justify-content-between gap-3 tpl-large-wrap', lang('Card Body'), array(
                             $link(sprintf(lang('Shoot Deposit: %s'), $packages['mini']['title']), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
-                            $shop_price($package_deposits['mini'], '', 'text-end flex-shrink-0'),
+                            $shop_price($package_deposits['mini'], '', 'text-end flex-shrink-0 tpl-large-fit'),
                         )),
                     )),
                 ), '6', '4'),

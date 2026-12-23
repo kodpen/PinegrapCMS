@@ -32,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * array(type, column, label). Types: text, number, money (minor units,
  * given in units with two decimals), bool (1 or 0), time (a unix time,
  * given as Y-m-d H:i), day (a DATE column, the zero date as none), answers
- * (a submitted form's text answers, one "name: answer" a line). A column
+ * (a submitted form's answers, one "name: answer" a line). A column
  * starting with "__" is one ws_change_record() or this box's reader
  * (ws_step_record_get_read()) gives beside the row. A
  * card's digits, a booking's manage link and an address of a visitor's
@@ -426,6 +426,12 @@ function ws_step_record_get_do($owner, $action)
     $page_id = ($kind === 'form') ? (int) ($action['page_id'] ?? 0) : 0;
     $fields = ws_flow_form_answer_fields($page_id);
 
+    // The change box's own list holds only the answers it may rewrite; a
+    // reader gets the choices, boxes and dates too.
+    if (($kind === 'form') && ($row !== null)) {
+        $row['__answers'] = ws_flow_form_answers_named(ws_flow_form_answer_fields((int) $row['page_id']), ws_flow_form_answer_rows($id));
+    }
+
     if (($page_id > 0) && ($row !== null)) {
         if ((int) $row['page_id'] === $page_id) {
             $row['__form_answers'] = ws_flow_form_answer_rows($id);
@@ -545,7 +551,7 @@ function ws_flow_form_answer_fields_of($page_ids)
  * name, or a number, behind it. Pure.
  *
  * @param array[] $rows form_fields rows in the form's order
- * @return array[] field id => id, label, type, kind (number for a number), several
+ * @return array[] field id => id, name, label, type, kind (number for a number), several
  */
 function ws_flow_form_answer_fields_pick($rows)
 {
@@ -579,6 +585,7 @@ function ws_flow_form_answer_fields_pick($rows)
 
         $out[(int) $row['id']] = array(
             'id'      => (int) $row['id'],
+            'name'    => $name,
             'label'   => $shown,
             'type'    => (string) $row['type'],
             'kind'    => (($kind === 'number') || in_array($design, array('rating', 'scale'), true)) ? 'number' : '',
@@ -655,6 +662,30 @@ function ws_flow_form_answer_text($field, $values)
     }
 
     return implode(', ', $out);
+}
+
+/**
+ * A submission's answers under their fields' names, for the one text of all
+ * answers: an unanswered field is there and empty, a field without a name is
+ * left out, the first of two of one name counts. Pure.
+ *
+ * @param array[] $fields ws_flow_form_answer_fields()
+ * @param array   $values ws_flow_form_answer_rows()
+ * @return string[] field name => text
+ */
+function ws_flow_form_answers_named($fields, $values)
+{
+    $out = array();
+
+    foreach ($fields as $id => $field) {
+        $name = (string) $field['name'];
+
+        if (($name !== '') && !isset($out[$name])) {
+            $out[$name] = ws_flow_form_answer_text($field, (array) ($values[$id] ?? array()));
+        }
+    }
+
+    return $out;
 }
 
 /**

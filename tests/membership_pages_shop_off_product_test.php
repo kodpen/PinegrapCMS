@@ -82,6 +82,19 @@ function test_mpsop_ended_membership_without_an_account_page_has_no_link()
 	pg_assert_false(strpos($message, '<a ') !== false, 'no link');
 }
 
+function test_mpsop_ended_membership_leads_to_the_order_that_sold_it()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php';
+	$message = pg_membership_page_ended_message('2026-12-11', '/my-account', '1002', '/view-order?id=4&a=1');
+
+	pg_assert_contains('</a>. <a class="pg-error-link" href="/view-order?id=4&amp;a=1">', $message, 'after the account page');
+	pg_assert_contains('1002', $message, 'the order number');
+	pg_assert_same($message, pg_sw_error_message_html($message), 'a designed error page keeps both links');
+
+	$message = pg_membership_page_ended_message('2026-12-11', '', '1002', '/view-order?id=4');
+	pg_assert_same(1, substr_count($message, '<a '), 'the order alone');
+}
+
 function test_mpsop_only_the_page_says_the_date()
 {
 	pg_assert_true(pg_membership_page_view(array()), 'the page');

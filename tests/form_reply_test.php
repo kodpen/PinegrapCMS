@@ -375,3 +375,40 @@ function test_form_reply_card_error_and_rows()
 	pg_assert_contains('mehmet&lt;', $gone['card'], 'the stored name of a deleted account');
 	pg_assert_false(strpos($gone['card'], 'Unknown') !== false, 'not Unknown while a name is stored');
 }
+
+// A colleague's reply written after the card was drawn is found; an older
+// one, the person's own and a card that did not say what it showed are not.
+function test_form_reply_newer_by_a_colleague()
+{
+	$rows = array(
+		array('id' => '9', 'created_user_id' => '4', 'created_username' => 'ayse'),
+		array('id' => '8', 'created_user_id' => '3', 'created_username' => 'mehmet'),
+	);
+
+	pg_assert_same('9', pg_form_reply_newer($rows, '8', 3)['id'], 'a colleague answered meanwhile');
+	pg_assert_same('9', pg_form_reply_newer($rows, '0', 3)['id'], 'the card showed no reply');
+	pg_assert_same(null, pg_form_reply_newer($rows, '9', 3), 'the card showed it');
+	pg_assert_same(null, pg_form_reply_newer(array($rows[0]), '8', 4), 'the person\'s own reply');
+	pg_assert_same('8', pg_form_reply_newer($rows, '7', 4)['id'], 'a colleague\'s reply under the person\'s own');
+	pg_assert_same(null, pg_form_reply_newer($rows, null, 3), 'nothing said');
+	pg_assert_same(null, pg_form_reply_newer($rows, 'x', 3), 'not a number');
+	pg_assert_same(null, pg_form_reply_newer(array(), '0', 3), 'no reply');
+}
+
+// The card posts the newest reply it shows, and the screen asks before it
+// mails.
+function test_form_reply_card_says_which_reply_it_showed()
+{
+	$card = form_reply_test_card(array('rows' => array(
+		array('id' => '12', 'message' => 'New', 'created_timestamp' => time() - 60, 'created_username' => 'ayse'),
+		array('id' => '5', 'message' => 'Old', 'created_timestamp' => time() - 3600, 'created_username' => 'ayse'),
+	)));
+	pg_assert_contains('<input type="hidden" name="reply_seen" value="12">', $card['form']);
+
+	$first = form_reply_test_card(array());
+	pg_assert_contains('<input type="hidden" name="reply_seen" value="0">', $first['form'], 'no reply yet');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$asks = strpos($screen, 'pg_form_reply_newer(');
+	pg_assert_true(($asks !== false) && ($asks < strpos($screen, 'pg_form_reply_send($id')), 'the screen asks before it mails');
+}
