@@ -16,6 +16,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // address is not handed to another site as a referrer.
@@ -88,6 +89,8 @@ if (($pg_sc_state === 'open') || ($pg_sc_state === 'failed')) {
         . '<input type="hidden" name="k" value="' . h((string) $pg_sc_source['k']) . '"/>'
         . '<button type="submit" class="btn btn-solid theme-primary">' . h(lang('Update my card')) . '</button>'
         . '</form>';
+} else {
+    $pg_sc_content .= pg_mail_link_way_on_html();
 }
 
 print output_header_secure(array('title' => lang('Update your card')))

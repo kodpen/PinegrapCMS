@@ -1560,6 +1560,7 @@
     "Event form and page": "Etkinlik formu ve sayfası",
     "Event hall": "Etkinlik salonu",
     "Event is full": "Etkinlik dolu",
+    "Event is over": "Etkinlik sona erdi",
     "Event kind": "Etkinlik türü",
     "Event location": "Etkinlik konumu",
     "Event location ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Etkinlik konumu ({var:1}), {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",

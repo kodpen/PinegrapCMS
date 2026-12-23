@@ -101,6 +101,19 @@ function erp_quote_link_runs_until(array $quote)
 }
 
 /**
+ * What the page says of a quote past its valid until day.
+ *
+ * @param string $date the day as the page writes it, '' when there is none
+ * @return string
+ */
+function erp_quote_link_expired_text($date)
+{
+    return ((string) $date !== '')
+        ? lang(array('string' => 'This quote was valid until {var:1}. Please ask us for a new one.', 'vars' => (string) $date))
+        : lang('This quote can no longer be accepted through this link.');
+}
+
+/**
  * Where a link stands now, against the quote as it is now.
  *
  *   revoked   a newer link replaced it, or staff took it back
