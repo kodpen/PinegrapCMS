@@ -7,7 +7,7 @@ module: cart_sign_in
 ## Which address does a shipping form start with?
 - `pg_checkout_saved_address()` (`includes/fn/cart_sign_in.php`) is the one rule: a signed-in customer's address book entry of the recipient's name, or null for the recipient's own (`ship_tos`).
 - It answers null while the address was typed as a guest before the sign-in and the entry is still the one of that moment. A submitted step or an edit in the address book changes the entry, and it is used again. Nothing changes for an address typed while signed in.
-- Values already in the form's session still go first, as before.
+- Values already in the form's session go first. At sign-in, the personal fields kept in the checkout form are cleared when the order's e-mail is not the account's (`pg_checkout_form_without_person()`); with no e-mail on one of the two, the session goes on whole.
 
 ## Who reads it?
 - The classic shipping step (`get_shipping_address_and_arrival.php`), the classic express order page (`get_express_order.php`), the Shipping Address widget (`_pg_sa_start_values()`), the Express Order widget (`_eo_prefill_shipping_fields()`).
