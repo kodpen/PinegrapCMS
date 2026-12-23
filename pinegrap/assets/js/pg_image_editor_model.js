@@ -5503,6 +5503,455 @@
             + (defs || '') + fill + bodies.join('') + '</svg>';
     }
 
+    // -- An SVG layer's whole picture --
+
+    // Elements that draw nothing where they stand, and those whose outline
+    // has corners or ends that stand out of it.
+    var SVG_UNDRAWN = ['defs', 'style', 'title', 'desc', 'metadata', 'clipPath', 'mask', 'marker', 'symbol', 'pattern', 'filter', 'linearGradient', 'radialGradient'];
+    var SVG_SHAPES = ['path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'text'];
+    var SVG_MARKED = ['path', 'line', 'polyline', 'polygon'];
+    var SVG_PASSED = ['stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'font-size', 'marker-start', 'marker-mid', 'marker-end'];
+    var SVG_FONT_SIZES = { 'xx-small': 9, 'x-small': 10, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
+    var SVG_VISITS = 20000;
+
+    // Markup text with its entities as the letters they stand for; a
+    // numbered one as any letter, as text is only counted here.
+    function svgDecode(text) {
+        var named = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+        return String(text).replace(/&(?:(lt|gt|quot|apos|amp)|#[0-9a-fA-FxX]+);/g, function (all, name) { return name ? named[name] : '_'; });
+    }
+
+    // Markup as a tree of { name, attrs, kids, text }. The kept markup is
+    // written by a serializer, so it is well formed.
+    function svgTree(text) {
+        var root = { name: '', attrs: {}, kids: [], text: '' }, open = [root], last = 0, m;
+        var re = /<(\/?)([A-Za-z_][\w:.-]*)([^"'<>]*(?:"[^"]*"[^"'<>]*|'[^']*'[^"'<>]*)*)>/g;
+        var add = function (s) {
+            if (s) {
+                open[open.length - 1].kids.push({ name: '#text', attrs: {}, kids: [], text: svgDecode(s) });
+            }
+        };
+
+        text = String(text || '').replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function (all, s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); });
+
+        while ((m = re.exec(text)) !== null) {
+            add(text.slice(last, m.index));
+            last = re.lastIndex;
+
+            if (m[1]) {
+                if (open.length > 1) {
+                    open.pop();
+                }
+                continue;
+            }
+
+            var node = { name: m[2].replace(/^.*:/, ''), attrs: {}, kids: [], text: '' }, at = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, a;
+
+            while ((a = at.exec(m[3])) !== null) {
+                node.attrs[a[1]] = svgDecode((a[2] === undefined) ? a[3] : a[2]);
+            }
+
+            open[open.length - 1].kids.push(node);
+
+            if (!/\/\s*$/.test(m[3])) {
+                open.push(node);
+            }
+        }
+
+        return root;
+    }
+
+    // Style declarations as { property: value }.
+    function svgStyle(text) {
+        var out = {};
+
+        String(text || '').split(';').forEach(function (d) {
+            var at = d.indexOf(':'), v = (at > 0) ? d.slice(at + 1).replace(/!\s*important/i, '').trim() : '';
+
+            if (v) {
+                out[d.slice(0, at).trim().toLowerCase()] = v;
+            }
+        });
+
+        return out;
+    }
+
+    // The rules of a style sheet as [{ tag, id, classes, style }], by what
+    // the last part of each selector names: what it hangs on (a parent, a
+    // state) is not checked, so a rule may count where it does not apply,
+    // which only makes a picture larger.
+    function svgRules(css) {
+        var out = [], re = /([^{}]+)\{([^{}]*)\}/g, m;
+
+        css = String(css || '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+        while ((m = re.exec(css)) !== null) {
+            var style = svgStyle(m[2]);
+
+            m[1].split(',').forEach(function (s) {
+                var part = s.trim().split(/[\s>+~]+/).pop() || '', plain = part.replace(/\[[^\]]*\]|::?[\w-]+(?:\([^)]*\))?/g, '');
+                var name = /^(?:\*|[A-Za-z][\w-]*)?/.exec(plain)[0], rest = plain.slice(name.length), ids = rest.match(/#[\w-]+/g) || [];
+
+                if (part && /^(?:[#.][\w-]+)*$/.test(rest)) {
+                    out.push({ tag: (name === '*') ? '' : name, id: ids.length ? ids[0].slice(1) : '', classes: (rest.match(/\.[\w-]+/g) || []).map(function (c) { return c.slice(1); }), style: style });
+                }
+            });
+        }
+
+        return out;
+    }
+
+    // A length in user units: em of the font size, a percentage of whole;
+    // null when it is none.
+    function svgUnits(value, em, whole) {
+        var m = /^\s*([-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:e[-+]?[0-9]+)?)\s*(px|pt|pc|in|cm|mm|em|rem|ex|ch|%)?\s*$/i.exec(String(value));
+        var unit = { px: 1, pt: 4 / 3, pc: 16, 'in': 96, cm: 96 / 2.54, mm: 96 / 25.4, em: em, rem: 16, ex: em / 2, ch: em / 2, '%': whole / 100 };
+
+        return m ? Number(m[1]) * (m[2] ? unit[m[2].toLowerCase()] : 1) : null;
+    }
+
+    // The ids a value's url()s name.
+    function svgUrls(value) {
+        var out = [], re = /url\(\s*["']?#([^"')\s]+)/g, m;
+
+        while ((m = re.exec(String(value))) !== null) {
+            out.push(m[1]);
+        }
+
+        return out;
+    }
+
+    // How far a drawing paints out of its geometry box vb, to each side, in
+    // vb's units: [x, y]. A stroke's half with its square ends and pointed
+    // corners, markers, a filter's blur and offset inside its region, letters
+    // wider or taller than their line. It answers at least what is painted,
+    // never less: what cannot be told from the markup counts as larger.
+    //
+    // Each element's reach is worked out from the bottom up and taken
+    // through its transform, so a turned stroke counts as it lies; the boxes
+    // inside are no larger than vb, which bounds what is a share of a box.
+    // per is the units of vb one pixel of the board takes, across and down,
+    // for a stroke that keeps its width. pg_image_draw_svg_reach() is its
+    // twin.
+    function svgReach(markup, defs, rootId, vb, per) {
+        var byId = {}, rules = [], outer = [0, 0], left = SVG_VISITS, whole = Math.hypot(vb.w, vb.h) / Math.SQRT2;
+        var index = function (n) {
+            if (n.attrs.id && !Object.prototype.hasOwnProperty.call(byId, n.attrs.id)) {
+                byId[n.attrs.id] = n;
+            }
+
+            if (n.name === 'style') {
+                rules = rules.concat(svgRules(n.kids.map(function (k) { return k.text; }).join('')));
+            }
+
+            n.kids.forEach(index);
+        };
+        var has = function (list, v) { return list.indexOf(v) >= 0; };
+        var most = function (a, b) { return [Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
+        var target = function (id) { return Object.prototype.hasOwnProperty.call(byId, id) ? byId[id] : null; };
+        // Every value a property may have on n: its style attribute's, else
+        // those of the rules that name it, else its attribute's.
+        var values = function (n, name, style) {
+            var out = [], classes;
+
+            if (style[name] !== undefined) {
+                return [style[name]];
+            }
+
+            classes = String(n.attrs['class'] || '').split(/\s+/);
+            rules.forEach(function (r) {
+                if ((r.style[name] !== undefined) && (!r.tag || (r.tag === n.name)) && (!r.id || (r.id === n.attrs.id)) && r.classes.every(function (c) { return has(classes, c); })) {
+                    out.push(r.style[name]);
+                }
+            });
+
+            return (out.length || (n.attrs[name] === undefined)) ? out : [n.attrs[name]];
+        };
+        // What n passes on: the properties its children take from it, its
+        // font size as a number.
+        var passed = function (n, from) {
+            var style = svgStyle(n.attrs.style), out = {}, em = 0;
+
+            SVG_PASSED.forEach(function (name) {
+                var own = values(n, name, style).filter(function (v) { return v !== 'inherit'; });
+
+                out[name] = own.length ? own : (from[name] || []);
+            });
+            out['font-size'].forEach(function (v) {
+                var size = SVG_FONT_SIZES[v] || svgUnits(v, from.em, from.em);
+
+                em = Math.max(em, (size === null) ? from.em : size);
+            });
+            // A size in em or % is taken once, not again by each child.
+            out.em = out['font-size'].length ? em : from.em;
+            out['font-size'] = out['font-size'].length ? [String(out.em)] : [];
+
+            return out;
+        };
+        var largest = function (list, none, em) {
+            return list.length ? Math.max.apply(null, list.map(function (v) {
+                var u = svgUnits(v, em, whole);
+
+                return (u === null) ? none : Math.max(0, u);
+            })) : none;
+        };
+        // A marker's farthest corner from the point it stands on.
+        var marker = function (n, width) {
+            var a = n.attrs, mw = svgUnits(a.markerWidth, 16, whole), mh = svgUnits(a.markerHeight, 16, whole), b = svgNumbers(a.viewBox), sx = 1, sy = 1;
+
+            mw = (mw === null) ? 3 : mw;
+            mh = (mh === null) ? 3 : mh;
+
+            if ((b.length !== 4) || !(b[2] > 0) || !(b[3] > 0)) {
+                b = [0, 0, mw, mh];
+            } else {
+                sx = mw / b[2];
+                sy = mh / b[3];
+
+                if (!/none/.test(a.preserveAspectRatio || '')) {
+                    sx = sy = Math.min(sx, sy);
+                }
+            }
+
+            if (!(sx > 0) || !(sy > 0)) {
+                return 0;
+            }
+
+            // The viewport around the view box, however it is aligned in it.
+            var rx = svgNumbers(a.refX)[0] || 0, ry = svgNumbers(a.refY)[0] || 0, ox = mw / sx - b[2], oy = mh / sy - b[3];
+            var dx = Math.max(Math.abs(b[0] - ox - rx), Math.abs(b[0] + b[2] + ox - rx)) * sx, dy = Math.max(Math.abs(b[1] - oy - ry), Math.abs(b[1] + b[3] + oy - ry)) * sy;
+
+            // One that is not cut to its viewport may draw past it.
+            return Math.hypot(dx, dy) * ((a.markerUnits === 'userSpaceOnUse') ? 1 : width) * (/visible|auto/.test(a.overflow || svgStyle(a.style).overflow || '') ? 2 : 1);
+        };
+        // reach after the filter f, on an element no larger than ext; its
+        // region cuts it. A filter that paints where nothing was fills its
+        // region.
+        var filtered = function (f, reach, ext, m) {
+            var a = f.attrs, k = (a.primitiveUnits === 'objectBoundingBox') ? ext : [1, 1], add = [0, 0], fills = false;
+            var list = [['x', -0.1], ['y', -0.1], ['width', 1.2], ['height', 1.2]].map(function (r) {
+                var n = svgNumbers(a[r[0]]);
+
+                return n.length ? (/%/.test(a[r[0]]) ? n[0] / 100 : n[0]) : r[1];
+            });
+
+            f.kids.forEach(function (p) {
+                var q = p.attrs, s, blur = [0, 0], by = [0, 0];
+
+                if ((p.name === 'feGaussianBlur') || (p.name === 'feDropShadow')) {
+                    s = svgNumbers(q.stdDeviation);
+                    s = s.length ? s : [(p.name === 'feDropShadow') ? 2 : 0];
+                    blur = [3 * s[0], 3 * ((s[1] === undefined) ? s[0] : s[1])];
+                }
+
+                if ((p.name === 'feOffset') || (p.name === 'feDropShadow')) {
+                    s = (p.name === 'feDropShadow') ? 2 : 0;
+                    by = ['dx', 'dy'].map(function (d) { var n = svgNumbers(q[d]); return Math.abs(n.length ? n[0] : s); });
+                } else if ((p.name === 'feMorphology') && (q.operator === 'dilate')) {
+                    s = svgNumbers(q.radius);
+                    by = [s[0] || 0, ((s[1] === undefined) ? s[0] : s[1]) || 0];
+                } else if (p.name === 'feDisplacementMap') {
+                    s = Math.abs(svgNumbers(q.scale)[0] || 0);
+                    by = [s, s];
+                } else if (p.name === 'feConvolveMatrix') {
+                    s = svgNumbers(q.order);
+                    s = s.length ? s : [3];
+                    by = [s[0], (s[1] === undefined) ? s[0] : s[1]];
+                }
+
+                add = [add[0] + (Math.max(0, blur[0]) + Math.max(0, by[0])) * k[0], add[1] + (Math.max(0, blur[1]) + Math.max(0, by[1])) * k[1]];
+                fills = fills || has(['feFlood', 'feTurbulence', 'feTile', 'feDiffuseLighting', 'feSpecularLighting'], p.name)
+                    || ((p.name === 'feColorMatrix') && (svgNumbers(q.values)[19] > 0)) || ((p.name === 'feComposite') && (svgNumbers(q.k4)[0] > 0))
+                    || ((p.name === 'feComponentTransfer') && p.kids.some(function (c) { return c.name === 'feFuncA'; }));
+            });
+
+            if (a.filterUnits === 'userSpaceOnUse') {
+                // The region's place is known only on the whole drawing.
+                if (fills && a.width && a.height) {
+                    var r = ['x', 'y', 'width', 'height'].map(function (d, i) { return svgUnits((a[d] === undefined) ? '-10%' : a[d], 16, (i % 2) ? vb.h : vb.w) || 0; });
+
+                    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (c) {
+                        var at = apply(m, r[0] + c[0] * r[2], r[1] + c[1] * r[3]);
+
+                        outer = most(outer, [Math.max(vb.x - at[0], at[0] - vb.x - vb.w), Math.max(vb.y - at[1], at[1] - vb.y - vb.h)]);
+                    });
+                }
+
+                return [reach[0] + add[0], reach[1] + add[1]];
+            }
+
+            var limit = [Math.max(-list[0], list[0] + list[2] - 1, 0) * ext[0], Math.max(-list[1], list[1] + list[3] - 1, 0) * ext[1]];
+
+            return fills ? limit : [Math.min(reach[0] + add[0], limit[0]), Math.min(reach[1] + add[1], limit[1])];
+        };
+        // The letters of the longest line under a text: a tspan with an x
+        // starts another.
+        var letters = function (n) {
+            var run = 0, top = 0;
+            var walk = function (k) {
+                if (k.name === '#text') {
+                    run += Array.from(k.text.replace(/\s+/g, ' ')).length;
+                    top = Math.max(top, run);
+                    return;
+                }
+
+                run = (k.attrs.x !== undefined) ? 0 : run;
+                k.kids.forEach(walk);
+            };
+
+            n.kids.forEach(walk);
+
+            return top;
+        };
+        // The largest font size in a text; own is what the text passes on.
+        var tallest = function (n, own) {
+            return n.kids.reduce(function (em, k) { return (k.name === '#text') ? em : Math.max(em, tallest(k, passed(k, own))); }, own.em);
+        };
+        // How far an element's own stroke and markers stand out of it.
+        var painted = function (n, from, style) {
+            var out = [0, 0], width = largest(from['stroke-width'], 1, from.em);
+
+            if (from.stroke.some(function (v) { return !/^\s*(none|transparent)\s*$/i.test(v); }) && (width > 0)) {
+                var half = width / 2, grow = 1;
+
+                if (has(from['stroke-linecap'], 'square') && (n.name !== 'rect')) {
+                    grow = Math.SQRT2;
+                }
+
+                if (has(['path', 'polyline', 'polygon', 'text', 'tspan'], n.name) && (!from['stroke-linejoin'].length || from['stroke-linejoin'].some(function (v) { return !/^(round|bevel)$/.test(v); }))) {
+                    grow = Math.max(grow, largest(from['stroke-miterlimit'], 4, from.em));
+                }
+
+                if (values(n, 'vector-effect', style).indexOf('non-scaling-stroke') >= 0) {
+                    outer = most(outer, [half * grow * per[0], half * grow * per[1]]);
+                } else {
+                    out = [half * grow, half * grow];
+                }
+            }
+
+            if (has(SVG_MARKED, n.name)) {
+                ['marker-start', 'marker-mid', 'marker-end'].forEach(function (name) {
+                    from[name].forEach(function (v) {
+                        svgUrls(v).forEach(function (id) {
+                            var r = target(id) ? marker(target(id), width) : 0;
+
+                            out = most(out, [r, r]);
+                        });
+                    });
+                });
+            }
+
+            return out;
+        };
+        // n's reach in its parent's units; ext the size of vb there, m the
+        // matrix from there to vb.
+        var walk = function (n, from, ext, m, depth) {
+            if ((n.name === '#text') || has(SVG_UNDRAWN, n.name) || (depth > 40) || (--left < 0)) {
+                return [0, 0];
+            }
+
+            var t = svgTransform(n.attrs.transform), det = t[0] * t[3] - t[1] * t[2], style = svgStyle(n.attrs.style), own = passed(n, from), out = [0, 0];
+
+            if (Math.abs(det) < 1e-12) {
+                return out;
+            }
+
+            ext = [(Math.abs(t[3]) * ext[0] + Math.abs(t[2]) * ext[1]) / Math.abs(det), (Math.abs(t[1]) * ext[0] + Math.abs(t[0]) * ext[1]) / Math.abs(det)];
+            m = mul(m, t);
+
+            if (has(SVG_SHAPES, n.name) || (n.name === 'tspan') || (n.name === 'textPath')) {
+                out = painted(n, own, style);
+            }
+
+            if (n.name === 'use') {
+                var to = target(String(n.attrs.href || n.attrs['xlink:href'] || '').replace(/^\s*#/, '').trim()), k = [1, 1], b, inside;
+
+                if (to) {
+                    b = svgNumbers(to.attrs.viewBox);
+
+                    if ((to.name === 'symbol') && (b.length === 4) && (b[2] > 0) && (b[3] > 0)) {
+                        k = ['width', 'height'].map(function (d, i) {
+                            var v = svgUnits((n.attrs[d] !== undefined) ? n.attrs[d] : ((to.attrs[d] !== undefined) ? to.attrs[d] : '100%'), own.em, i ? vb.h : vb.w);
+
+                            return Math.max(1e-6, (v || 0) / b[2 + i]);
+                        });
+
+                        if (!/none/.test(to.attrs.preserveAspectRatio || '')) {
+                            k = /slice/.test(to.attrs.preserveAspectRatio || '') ? [Math.max(k[0], k[1]), Math.max(k[0], k[1])] : [Math.min(k[0], k[1]), Math.min(k[0], k[1])];
+                        }
+                    }
+
+                    b = mul(m, mul(translate(svgUnits(n.attrs.x || 0, own.em, vb.w) || 0, svgUnits(n.attrs.y || 0, own.em, vb.h) || 0), scale(k[0], k[1])));
+                    inside = [ext[0] / k[0], ext[1] / k[1]];
+                    (to.name === 'symbol' ? to.kids : [to]).forEach(function (c) {
+                        var r = walk(c, (to.name === 'symbol') ? passed(to, own) : own, inside, b, depth + 1);
+
+                        out = most(out, [r[0] * k[0], r[1] * k[1]]);
+                    });
+                }
+            } else {
+                n.kids.forEach(function (c) { out = most(out, walk(c, own, ext, m, depth + 1)); });
+            }
+
+            if (n.name === 'text') {
+                var em = tallest(n, own);
+
+                // A line's box may be a guess from its letters: half a size
+                // each, on either side.
+                out = [out[0] + em * (1 + letters(n)) / 2, out[1] + em / 2];
+            }
+
+            var filters = values(n, 'filter', style), before = out;
+
+            filters.forEach(function (v) {
+                var now = before, re = /url\([^)]*\)|(blur|drop-shadow)\(((?:[^()]|\([^()]*\))*)\)/gi, f, s;
+
+                while ((f = re.exec(v)) !== null) {
+                    if (!f[1]) {
+                        s = target(svgUrls(f[0])[0]);
+                        now = (s && (s.name === 'filter')) ? filtered(s, now, ext, m) : now;
+                        continue;
+                    }
+
+                    s = f[2].replace(/[a-z-]+\([^()]*\)|#[0-9a-f]+/gi, ' ').trim().split(/\s+/).map(function (u) { return svgUnits(u, own.em, 0); }).filter(function (u) { return u !== null; });
+                    s = (f[1].toLowerCase() === 'blur') ? [0, 0, s[0] || 0] : s;
+                    now = [now[0] + Math.abs(s[0] || 0) + 3 * (s[2] || 0), now[1] + Math.abs(s[1] || 0) + 3 * (s[2] || 0)];
+                }
+
+                // The largest of the filters a rule may give; the only one
+                // may also cut.
+                out = (filters.length > 1) ? most(out, now) : now;
+            });
+
+            return [Math.abs(t[0]) * out[0] + Math.abs(t[2]) * out[1], Math.abs(t[1]) * out[0] + Math.abs(t[3]) * out[1]];
+        };
+        var tree = svgTree(String(defs || '') + String(markup || '')), body = svgTree(markup), root = { name: 'svg', attrs: rootId ? { id: String(rootId) } : {}, kids: [], text: '' };
+        var from = { em: 16 }, out = [0, 0];
+
+        index(tree);
+        SVG_PASSED.forEach(function (name) { from[name] = []; });
+        from = passed(root, from);
+        body.kids.forEach(function (n) { out = most(out, walk(n, from, [vb.w, vb.h], [1, 0, 0, 1, 0, 0], 0)); });
+
+        return most(out, outer).map(function (v) { return isFinite(v) ? Math.min(v, 1e6) : 0; });
+    }
+
+    // An SVG layer as it is painted: its box and its view box grown alike
+    // to all sides by what it paints out of them, so the matrix stays the
+    // layer's own (svgMatrix()) and a moving layer keeps one picture.
+    // Handles, hits and alignment keep the layer's box. An SVG imported
+    // whole ends at its frame, as a browser ends an SVG file.
+    // pg_image_draw_svg_frame() is its twin.
+    function svgFrame(l, defs, rootId) {
+        var vb = l.vb, r = l.imported ? [0, 0] : svgReach(l.markup, defs, rootId, vb, [vb.w / l.w, vb.h / l.h]), gx = r[0] * l.w / vb.w, gy = r[1] * l.h / vb.h;
+
+        return {
+            x: l.x - gx, y: l.y - gy, w: l.w + 2 * gx, h: l.h + 2 * gy,
+            vb: { x: vb.x - r[0], y: vb.y - r[1], w: vb.w + 2 * r[0], h: vb.h + 2 * r[1] }
+        };
+    }
+
     // -- SVG import (Import in the top bar, pg_image_editor_svg.js) --
 
     // New ids for an imported SVG's ids, none of them already in the
@@ -5598,7 +6047,8 @@
     var SVG = {
         svgLength: svgLength, svgNumbers: svgNumbers, svgRoot: svgRoot, svgTransform: svgTransform, svgOwnBox: svgOwnBox,
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
-        svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit
+        svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
+        svgReach: svgReach, svgFrame: svgFrame
     };
 
     // ---- motion (pg_image_editor_motion.js) ----
