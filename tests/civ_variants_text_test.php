@@ -12,7 +12,9 @@
  * page shows: the strike-through price block while an offer lowers the
  * price (_civ_price_shown()), the short description as the photo's alt
  * text (_civ_image_alt()), and a rich text's value inside the markup the
- * design wrapped around it. The browser fetches the changed script again.
+ * design wrapped around it. A pick is said in a role="status" region (name,
+ * price to pay, "Out of stock"), and a combination no product has shows its
+ * notice beside the control. The browser fetches the changed script again.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -57,6 +59,7 @@ function civ_variants_text_test_variant($id, $option)
 		'price_formatted'           => civ_variants_text_test_block(true),
 		'price_range'               => civ_variants_text_test_block(true),
 		'price_block_html'          => civ_variants_text_test_block(true),
+		'price_text'                => '₺299,95',
 		'original_price_formatted'  => '&#8378;399,95',
 		'discount_amount_formatted' => '&#8378;100,00',
 		'reference_price'           => '₺349,95',
@@ -80,10 +83,16 @@ function civ_variants_text_test_variant($id, $option)
 // $replies in the order asked. $options: 'variants' (fields of variant 1 or
 // 2 to change, by id), 'rich' (elements the server drew with markup around
 // the value: the binding, the tag and its kids, each a text or an element
-// with tag, attrs and kids) and 'picks' (the options picked one after the
-// other, '72' by default). Prints what each element was given after the
+// with tag, attrs and kids), 'picks' (the options picked one after the
+// other, '72' by default) and 'placed' (true: the select stands in the block
+// of a Variant Attribute node, with no picker around it) and 'buttons' (true:
+// buttons for the options 71 and 72 stand beside the select, 71 lit as the
+// server draws it, and the picks are made on them). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
-// refresh; a rich element also its markup. Null when there is no Node.
+// refresh; a rich element also its markup; what the status region says and
+// the notice, with the class of the element holding it; which buttons are
+// lit. Null when there is
+// no Node.
 function civ_variants_text_test_run($replies, $options = array())
 {
 	if (!function_exists('exec')) {
@@ -113,6 +122,7 @@ function civ_variants_text_test_run($replies, $options = array())
 		'default_product_id' => 1,
 		'default_selection'  => array('7' => 71),
 		'api_url'            => '/software/api.php',
+		'labels'             => array('no_match' => 'Nothing fits.', 'out_of_stock' => 'Sold out'),
 	);
 
 	$script = <<<'JS'
@@ -187,10 +197,19 @@ Object.defineProperty(El.prototype, 'textContent', {
 	get: function () { return this.raw !== null ? this.raw : this.childNodes.map(function (c) { return c.nodeType === 3 ? c.nodeValue : c.textContent; }).join(''); },
 	set: function (v) { this.writes.push('text:' + v); this.empty(); if (String(v) !== '') this.appendChild(new Text(v)); }
 });
+Object.defineProperty(El.prototype, 'className', {
+	get: function () { return this.attrs['class'] || ''; },
+	set: function (v) { this.attrs['class'] = String(v); }
+});
 Object.defineProperty(El.prototype, 'children', { get: function () { return this.childNodes.filter(function (c) { return c.nodeType === 1; }); } });
 Object.defineProperty(El.prototype, 'firstChild', { get: function () { return this.childNodes[0] || null; } });
 Object.defineProperty(El.prototype, 'nextSibling', { get: nextSibling });
 El.prototype.appendChild = function (c) { c.parentNode = this; this.childNodes.push(c); return c; };
+El.prototype.remove = function () {
+	if (!this.parentNode) return;
+	this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1);
+	this.parentNode = null;
+};
 El.prototype.contains = function (n) {
 	for (; n; n = n.parentNode) { if (n === this) return true; }
 	return false;
@@ -237,8 +256,16 @@ var doc = {
 // The widget as the server draws it: the form, the picker and one element
 // per binding.
 var form = body.appendChild(new El('form', { 'data-pg-civ-form': '1' }));
-var picker = form.appendChild(new El('div', { 'class': 'pg-civ-variant-picker', 'data-pg-civ-group-id': '5' }));
-var select = picker.appendChild(new El('select', { 'class': 'pg-civ-variant-attr', 'data-pg-civ-attr': '7' }));
+var picker = PLACED ? form : form.appendChild(new El('div', { 'class': 'pg-civ-variant-picker', 'data-pg-civ-group-id': '5' }));
+var wrap = picker.appendChild(new El('div', { 'class': 'pg-civ-variant-attr-wrap', 'data-pg-civ-attr-wrap': '7' }));
+var select = wrap.appendChild(new El('select', { 'class': 'pg-civ-variant-attr', 'data-pg-civ-attr': '7' }));
+var radios = {};
+if (BUTTONS) ['71', '72'].forEach(function (oid) {
+	var r = wrap.appendChild(new El('input', { type: 'radio', 'class': 'btn-check pg-civ-variant-attr-radio', id: 'o_' + oid, 'data-pg-civ-attr-mirror': '7' }));
+	r.type = 'radio'; r.id = 'o_' + oid; r.value = oid; r.checked = oid === '71';
+	r.label = wrap.appendChild(new El('label', { 'class': 'btn' + (r.checked ? ' active' : ''), 'for': r.id }));
+	radios[oid] = r;
+});
 var button = form.appendChild(new El('button', { type: 'submit' }));
 button.form = form;
 var bound = {};
@@ -288,6 +315,12 @@ function look() {
 		el.writes = [];
 		return r;
 	});
+	var status = form.querySelectorAll('[role="status"]');
+	seen.regions = status.length;
+	seen.lit = Object.keys(radios).filter(function (oid) { return radios[oid].label.classList.contains('active'); });
+	seen.said = status.length ? status[0].textContent : null;
+	var notice = form.querySelector('.pg-civ-picker-notice');
+	seen.notice = notice ? [notice.parentNode.className, notice.getAttribute('role'), notice.textContent] : null;
 	return seen;
 }
 function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
@@ -298,8 +331,13 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 	out.load = look();
 	out.steps = [];
 	for (var i = 0; i < PICKS.length; i++) {
-		select.value = String(PICKS[i]);
-		(select.listeners.change || []).forEach(function (fn) { fn({}); });
+		if (BUTTONS) {
+			Object.keys(radios).forEach(function (oid) { radios[oid].checked = oid === String(PICKS[i]); });
+			radios[PICKS[i]].dispatchEvent(new FakeEvent('change'));
+		} else {
+			select.value = String(PICKS[i]);
+			(select.listeners.change || []).forEach(function (fn) { fn({}); });
+		}
 		var step = { pick: look() };
 		await tick(); await tick();
 		step.refresh = look();
@@ -317,6 +355,8 @@ JS;
 	$script = strtr($script, array(
 		'BINDINGS' => json_encode(civ_variants_text_test_bindings()),
 		'RICH'     => json_encode(isset($options['rich']) ? $options['rich'] : array(), JSON_UNESCAPED_UNICODE),
+		'BUTTONS'  => !empty($options['buttons']) ? 'true' : 'false',
+		'PLACED'   => !empty($options['placed']) ? 'true' : 'false',
 		'PICKS'    => json_encode(isset($options['picks']) ? $options['picks'] : array('72')),
 		'REPLIES'  => json_encode($replies, JSON_UNESCAPED_UNICODE),
 		'PAYLOAD'  => json_encode($payload, JSON_UNESCAPED_UNICODE),
@@ -529,6 +569,78 @@ function test_civ_variants_rich_text_keeps_the_place_of_an_empty_value()
 	pg_assert_same('&lt;u&gt;2&lt;/u&gt;', $r['steps'][0]['pick']['rich'][1]['html']);
 }
 
+// A pick is said in one status region, empty until then: the name the store
+// shows (else the Product ID / SKU), the price to pay without the one struck
+// through, and that it is out of stock, also when only the refresh knows.
+function test_civ_variants_says_the_variant_picked()
+{
+	$sold_out = civ_variants_text_test_reply(1);
+	$sold_out['product']['out_of_stock'] = 1;
+	$r = civ_variants_text_test_run(
+		array($sold_out, civ_variants_text_test_reply(2), $sold_out),
+		array(
+			'variants' => array(
+				1 => array('name' => 'CHAIR-1', 'short_description' => ''),
+				2 => array('short_description' => 'Chair & <b>stool</b>', 'out_of_stock' => '1'),
+			),
+			'picks'    => array('72', '71'),
+		)
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+	pg_assert_same(array(), $r['errors'], 'every selector the script asked for was understood');
+	pg_assert_same(1, $r['load']['regions'], 'the region stands before it is filled');
+	pg_assert_same('', $r['load']['said'], 'nothing is said for the page itself, sold out or not');
+	pg_assert_same('Chair & <b>stool</b>, ₺299,95, Sold out', $r['steps'][0]['pick']['said'], 'the variant picked, as text');
+	pg_assert_same('Chair & <b>stool</b>, ₺299,95', $r['steps'][0]['refresh']['said'], 'back in stock since the page was drawn');
+	pg_assert_same('CHAIR-1, ₺299,95', $r['steps'][1]['pick']['said'], 'no short description: the SKU');
+	pg_assert_same('CHAIR-1, ₺299,95, Sold out', $r['steps'][1]['refresh']['said'], 'sold out since the page was drawn');
+	pg_assert_same(1, $r['steps'][1]['refresh']['regions'], 'one region for every pick');
+}
+
+// A combination no product has: the notice stands in the attribute's block
+// (a list draws nothing put inside it) or the picker, is an alert, and goes
+// with the next choice; the variant said before is not left in the region.
+function test_civ_variants_shows_the_no_match_notice()
+{
+	foreach (array(true => 'pg-civ-variant-attr-wrap', false => 'pg-civ-variant-picker') as $placed => $holder) {
+		$r = civ_variants_text_test_run(array(), array('placed' => (bool) $placed, 'picks' => array('72', '99', '', '99', '71')));
+
+		if ($r === null) {
+			return;
+		}
+
+		pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+		pg_assert_same(null, $r['steps'][0]['pick']['notice'], 'a product fits');
+		pg_assert_same(array($holder, 'alert', 'Nothing fits.'), $r['steps'][1]['pick']['notice'], 'seen and said in ' . $holder);
+		pg_assert_same('', $r['steps'][1]['pick']['said']);
+		pg_assert_same(null, $r['steps'][2]['pick']['notice'], 'a choice taken back');
+		pg_assert_same(array($holder, 'alert', 'Nothing fits.'), $r['steps'][3]['pick']['notice']);
+		pg_assert_same(null, $r['steps'][4]['pick']['notice'], 'a product fits again');
+	}
+}
+
+// Drawn as buttons, only the option picked is lit: the one the server drew
+// lit goes out.
+function test_civ_variants_lights_only_the_button_picked()
+{
+	$r = civ_variants_text_test_run(array(), array('buttons' => true, 'picks' => array('72', '71')));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+	pg_assert_same(array('71'), $r['load']['lit']);
+	pg_assert_same(array('72'), $r['steps'][0]['pick']['lit']);
+	pg_assert_same(array('71'), $r['steps'][1]['pick']['lit']);
+	pg_assert_same(array(1, 2, 1), $r['asked'], 'the picks reached the hidden list');
+}
+
 // The price the page and the payload show: the strike-through block while
 // an offer lowers it, as __price_formatted draws it, else the amount.
 function test_civ_variants_price_shown_is_the_page_price()
@@ -552,5 +664,5 @@ function test_civ_variants_text_script_version_moved()
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
 	pg_assert_same(1, preg_match('/\$_civ_v_v\s*=\s*\'([0-9]+)\';/', $view, $stamp), 'version stamp');
-	pg_assert_true((int) $stamp[1] >= 12, 'stamp moved with the price block and the rich text');
+	pg_assert_true((int) $stamp[1] >= 14, 'stamp moved with the words said for a pick');
 }

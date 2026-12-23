@@ -156,6 +156,20 @@ function ws_wtable_import_date($text)
 }
 
 /**
+ * Does a file column read dates when it fills a column of this type: a date
+ * column, and at least one cell with something in it? The step before the
+ * import then names the date order (pg_import_cell_date_order_text()). Pure.
+ *
+ * @param string   $type   the type of the column it fills
+ * @param string[] $values the file column's cells
+ * @return bool
+ */
+function ws_wtable_import_reads_dates($type, $values)
+{
+    return ((string) $type === 'date') && (trim(implode('', array_map('strval', (array) $values))) !== '');
+}
+
+/**
  * A tick as written in a file: yes or no in any panel language
  * (pg_yes_no_words()), true or false as a spreadsheet writes them in those
  * languages, x, ✓, and 1 or 0 when $digits is set. Null when it is none of

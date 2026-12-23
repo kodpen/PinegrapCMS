@@ -409,3 +409,62 @@ function test_photo_route_wiring()
 	pg_assert_same(array('TR', array(), false, true), array($row['country'], $row['data'], $row['personal'], $row['listed']));
 	pg_assert_contains("\$transfers['photo_route'] = pg_photo_route_transfer();", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_inventory.php'));
 }
+
+/**
+ * The sources the last answer listed are kept and named in the assistants'
+ * tools; one the site takes no photo of is left out.
+ */
+function test_photo_route_sources_named()
+{
+	$calls = array();
+	$answer = function ($sources) {
+		return array('status' => 200, 'body' => json_encode(array('photos' => array(), 'sources' => $sources)));
+	};
+	$context = photo_route_test_context(array($answer(array('openverse', 'unsplash', 'pixabay')), $answer(array('pixabay')), array('status' => 200, 'body' => '{"photos":[]}')), $calls);
+	pg_assert_same('Openverse and Pixabay', pg_photo_route_source_names($context['path']), 'before the first answer: every source the site takes photos of');
+
+	pg_photo_route_search('a', 1, $context);
+	pg_assert_same('Openverse and Pixabay', pg_photo_route_source_names($context['path']), 'Unsplash is left out');
+	pg_photo_route_search('b', 1, $context);
+	pg_assert_same('Pixabay', pg_photo_route_source_names($context['path']), 'one closed since is not named');
+	pg_photo_route_search('c', 1, $context);
+	pg_assert_same('Pixabay', pg_photo_route_source_names($context['path']), 'an answer without the list changes nothing');
+
+	pg_assert_same(array('a', 'b'), pg_problem_report_state_normalize(array('photos_sources' => array('a', 5, 'b', '<b>', array())))['photos_sources']);
+	pg_assert_same(array(), pg_problem_report_state_normalize(array('photos_sources' => 'x'))['photos_sources']);
+}
+
+/**
+ * The route's own reason reaches a "Describe it" run: held back or refused,
+ * its answer says the searching stopped; words that found nothing do not.
+ */
+function test_photo_route_reason_reaches_the_run()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');
+	$find = function ($context) {
+		return pg_site_photos_find(array(array('q' => 'olive grove', 'n' => 1), array('q' => 'bakery', 'n' => 1)), array(), 0, function ($words) use ($context) {
+			return pg_site_photos_shown(ws_canvas_photo_openverse_search($words, 1, function ($q, $page) use ($context) {
+				return pg_photo_route_search($q, $page, $context);
+			}, function () {
+				throw new Exception('Openverse itself was asked');
+			}));
+		}, function () {
+			return null;
+		});
+	};
+
+	foreach (array('busy' => array('status' => 429, 'headers' => "Retry-After: 600\r\n"), 'down' => array('status' => 403)) as $reason => $answer) {
+		$calls = array();
+		$context = photo_route_test_context(array($answer), $calls);
+		pg_assert_same(array('photos' => array(array(), array()), 'stopped' => $reason), $find($context));
+		pg_assert_same(1, count($calls), $reason . ': one call ends the searching');
+
+		if ($reason === 'busy') {
+			pg_assert_same('busy', $find($context)['stopped'], 'held back: the next page is told the same');
+			pg_assert_same(1, count($calls), 'without a call');
+		}
+	}
+
+	$calls = array();
+	pg_assert_same('', $find(photo_route_test_context(array(array('status' => 200, 'body' => '{"photos":[]}')), $calls))['stopped'], 'none found is no reason to stop');
+}

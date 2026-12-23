@@ -2764,7 +2764,7 @@ function output_header_secure($properties = false)
 <html lang="' . h(lang(array('info' => ''))) . '">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,minimum-scale=1,user-scalable=no">
+    <meta name="viewport" content="width=device-width,minimum-scale=1">
     <title>' . $output_title . '</title>
     <meta name="application-name" content="' . $output_application . '">
     <meta name="color-scheme" content="light dark">

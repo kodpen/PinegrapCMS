@@ -74,13 +74,15 @@ function ws_flow_template_categories()
  * workflow table (a saved template's row boxes), a message's words, the id
  * of a list page a records box reads, the id of a contact group an e-mail
  * box sends to, an e-mail's subject, a day of the week (1 Monday - 7
- * Sunday) a weekly start runs on.
+ * Sunday) a weekly start runs on, the form (its page's id) whose
+ * submissions start the flow and are read, which answer of that form goes
+ * into which column of the table (column id => field id).
  *
  * @return string[]
  */
 function ws_flow_template_setting_types()
 {
-    return array('channel', 'person', 'time', 'url', 'address', 'table', 'text', 'page', 'group', 'subject', 'day');
+    return array('channel', 'person', 'time', 'url', 'address', 'table', 'text', 'page', 'group', 'subject', 'day', 'form', 'cells');
 }
 
 /**
@@ -96,6 +98,8 @@ function ws_flow_template_setting_types()
  *                    events (keys of the events the person may wait for),
  *                    records_mail (the person may send a list's records
  *                    to a contact group: the digest of new posts),
+ *                    form_rows (the person has a form and a table its
+ *                    answers can go into: ws_flow_template_form_rows_ready()),
  *                    assist (the templates with the assistant box:
  *                    ws_flow_templates_assist()); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
@@ -361,6 +365,22 @@ function ws_flow_templates($fill)
         'help' => lang('Every submitted form is written in the channel with its fields; “Make a task of it” on the message makes it a task.'),
         'boxes' => array('start' => $on('form.submitted'), 'tell' => $tell('{{record}}')),
         'edges' => array(array('start', 'tell', 'next')));
+
+    // Each submission of one form a row of a table, a column an answer. The
+    // form is set on the start and on the box that reads the submission, so
+    // the answers are values of their own; the row keeps the submission's
+    // link by itself (ws_flow_form_answers_put()). An answer its column does
+    // not take fails the run, which its owner is told.
+    $out[] = array('key' => 'form_rows', 'category' => 'site', 'icon' => 'bi-table',
+        'title' => lang('Form answers into a Data table'),
+        'help' => lang('Each submission of a form becomes a new row of a Data table. You choose the form, the table and which answer goes into which column.'),
+        'boxes' => array(
+            'start' => $on('form.submitted') + array('setting' => array('form', 'page_id')),
+            'read'  => array('kind' => 'record_get', 'config' => array('record' => 'form', 'id' => '{{trigger.record_id}}', 'page_id' => 0), 'setting' => array('form', 'page_id')),
+            'row'   => array('kind' => 'row_add', 'config' => array('table_id' => 0, 'cells' => ''),
+                'settings' => array(array('table', 'table_id'), array('cells', 'cells'))),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'row', 'done')));
 
     $out[] = array('key' => 'stock_event', 'category' => 'sales', 'icon' => 'bi-box-seam',
         'title' => lang('Task when stock runs low'),
@@ -739,7 +759,8 @@ function ws_flow_templates($fill)
  * text's count is read with its flow owner's rights like a condition's),
  * a start on somebody joining a channel
  * (join), a Pinegrap AI box (ai), a box that reads a list page's records
- * or sends to a contact group (records), a box that needs the Workspace
+ * or sends to a contact group (records), a box that adds a row to a table
+ * still to be chosen (form_rows), a box that needs the Workspace
  * (workspace). Pure.
  *
  * @param array $graph ws_flow_graph_normalize()
@@ -765,6 +786,8 @@ function ws_flow_template_needs($graph)
             $out[] = 'ai';
         } elseif (($kind === 'list_records') || (($kind === 'email') && ((string) ($config['recipient'] ?? '') === 'group'))) {
             $out[] = 'records';
+        } elseif (($kind === 'row_add') && ((int) ($config['table_id'] ?? 0) <= 0)) {
+            $out[] = 'form_rows';
         } elseif (($kind === 'condition') && ((string) ($config['rule']['type'] ?? '') === 'metric')) {
             $out[] = 'metric:' . (string) ($config['rule']['metric'] ?? '');
         }
@@ -812,7 +835,7 @@ function ws_flow_template_need_module($need)
  * The one sentence a template that cannot be used on this site shows: what
  * must be turned on, set up or made to use it.
  *
- * @param string $code workspace | store | erp | ai | records | update
+ * @param string $code workspace | store | erp | ai | records | form_rows | update
  * @return string
  */
 function ws_flow_template_unusable_reason($code)
@@ -828,6 +851,8 @@ function ws_flow_template_unusable_reason($code)
             return lang('Set up Pinegrap AI to use this template.');
         case 'records':
             return lang('Make a list page open to everyone and a contact group to use this template.');
+        case 'form_rows':
+            return lang('Make a form, and a Data table with a record link column that takes submitted forms, to use this template.');
     }
 
     return lang('Update the site to use this template: what it needs is not installed yet.');
@@ -844,7 +869,7 @@ function ws_flow_template_unusable_reason($code)
  * @param array $template ws_flow_template_build() entry
  * @param array $fill     events, metrics (the person's), site_events,
  *                        site_metrics (the site's, optional), join,
- *                        recap_ai, records_mail, modules (store, erp: bool
+ *                        recap_ai, records_mail, form_rows, modules (store, erp: bool
  *                        each, on when not given), workspace (on when not
  *                        given)
  * @return array state (ok | hidden | off), code, reason
@@ -866,6 +891,8 @@ function ws_flow_template_usable($template, $fill)
             $code = !empty($fill['recap_ai']) ? '' : 'ai';
         } elseif ($need === 'records') {
             $code = !empty($fill['records_mail']) ? '' : 'records';
+        } elseif ($need === 'form_rows') {
+            $code = !empty($fill['form_rows']) ? '' : 'form_rows';
         } else {
             $list = (strpos($need, 'event:') === 0) ? 'events' : 'metrics';
             $key = (string) substr($need, strpos($need, ':') + 1);
@@ -1079,7 +1106,9 @@ function ws_flow_template_motion($graph)
  * 20, each once), a time HH:MM, a web address, e-mail addresses joined by
  * ", ", a table id (its reach is checked by ws_flow_template_setup()), a
  * list page id, a contact group id, a subject of at most 250 characters,
- * a day of the week as a list of one (1-7). Answers to settings the
+ * a day of the week as a list of one (1-7), a form's page id, the answers
+ * chosen for the columns as the cells of the row box
+ * (ws_flow_template_cells_text()). Answers to settings the
  * template does not have are dropped; an address whose domain has
  * non-ASCII letters is taken where a mail rule takes it
  * (ws_scheduled_address_ok()). Pure but for the address check.
@@ -1184,6 +1213,18 @@ function ws_flow_template_answers_check($template, $answers)
                 $error = ($day > 0) ? '' : lang('Choose the day of the week it runs on.');
                 break;
 
+            // Whether the person reads the form and it has the fields, and
+            // the table the columns: ws_flow_template_form_refusal().
+            case 'form':
+                $value = is_scalar($given) ? (int) $given : 0;
+                $error = ($value > 0) ? '' : lang('Choose the form.');
+                break;
+
+            case 'cells':
+                $value = ws_flow_template_cells_text($template, $given);
+                $error = ($value !== '') ? '' : lang('Choose an answer for at least one column.');
+                break;
+
             default:
                 continue 2;
         }
@@ -1196,6 +1237,154 @@ function ws_flow_template_answers_check($template, $answers)
     }
 
     return array('ok' => true, 'error' => '', 'field' => '', 'values' => $values);
+}
+
+/**
+ * The answers chosen for a table's columns as the cells a row box keeps
+ * them: each column the value of one answer the template's Read a record
+ * box gives ({{node.<box>.form_answer_<field id>}}). A column with no
+ * answer chosen is left out; '' when none is left, or one is no id. Pure.
+ *
+ * @param array $template ws_flow_templates() entry
+ * @param mixed $given    column id => field id
+ * @return string a JSON object, '' for none
+ */
+function ws_flow_template_cells_text($template, $given)
+{
+    $kinds = array_column((array) ($template['graph']['nodes'] ?? array()), 'kind', 'id');
+    $box = '';
+    $cells = array();
+
+    foreach ((array) ($template['settings'] ?? array()) as $setting) {
+        foreach (((string) $setting['type'] === 'form') ? $setting['targets'] : array() as $target) {
+            $box = (($kinds[$target[0]] ?? '') === 'record_get') ? (string) $target[0] : $box;
+        }
+    }
+
+    foreach (is_array($given) ? $given : array() as $column => $field) {
+        if (in_array($field, array(null, '', 0, '0'), true)) {
+            continue;
+        }
+
+        if (!is_scalar($field) || !preg_match('/^[1-9]\d{0,9}$/', (string) $field) || !preg_match('/^[1-9]\d{0,9}$/', (string) $column)) {
+            return '';
+        }
+
+        $cells[(string) $column] = '{{node.' . $box . '.form_answer_' . (int) $field . '}}';
+    }
+
+    return ($cells && ($box !== '')) ? (string) json_encode((object) $cells, JSON_UNESCAPED_SLASHES) : '';
+}
+
+/**
+ * The column types an answer may be chosen for in a template's setup: those
+ * an answer is read for (ws_flow_form_answer_cell()). A person and a row
+ * link are named by an id no visitor writes, and the record link column
+ * keeps the submission. Pure.
+ *
+ * @return string[]
+ */
+function ws_flow_template_cell_types()
+{
+    return array('text', 'number', 'money', 'date', 'status', 'checkbox', 'list');
+}
+
+/**
+ * Why a table does not take the answers of the form chosen, '' when it
+ * does: a column answered is not the table's or takes no answer, the form
+ * has no such field, or no record link column is there to keep the
+ * submission (ws_flow_form_answer_link_check()). Pure but for lang().
+ *
+ * @param array  $columns column id => column, ws_wtable_columns()
+ * @param array  $fields  field id => field, ws_flow_form_answer_fields()
+ * @param string $cells   ws_flow_template_cells_text()
+ * @return array error, field (the setting refused)
+ */
+function ws_flow_template_cells_refusal($columns, $fields, $cells)
+{
+    $cells = (array) json_decode((string) $cells, true);
+    $link = ws_flow_form_answer_link_check($columns, $cells);
+
+    if ($link['error'] !== '') {
+        return array('error' => $link['error'], 'field' => 'table');
+    }
+
+    foreach ($cells as $id => $value) {
+        $column = $columns[(string) $id] ?? null;
+
+        if (!$column) {
+            return array('error' => lang(array('string' => 'The table has no column {var:1}.', 'vars' => (string) $id)), 'field' => 'cells');
+        }
+
+        if (!in_array((string) $column['type'], ws_flow_template_cell_types(), true)) {
+            return array('error' => lang(array('string' => 'The column “{var:1}” does not take an answer of a form.', 'vars' => (string) $column['name'])), 'field' => 'cells');
+        }
+
+        if (!preg_match('/\.form_answer_(\d+)\}\}$/', (string) $value, $match) || !isset($fields[(int) $match[1]])) {
+            return array('error' => lang('An answer chosen is not one of the form.'), 'field' => 'cells');
+        }
+    }
+
+    return array('error' => '', 'field' => '');
+}
+
+/**
+ * Why the person may not set a template up with this form, table and
+ * answers: a form whose submissions they may not read, or what
+ * ws_flow_template_cells_refusal() finds. Nothing for a template that asks
+ * no form. The table's reach is asked before (ws_flow_template_table_refusal()).
+ *
+ * @param array $viewer
+ * @param array $values ws_flow_template_answers_check() values
+ * @return array error, status, field
+ */
+function ws_flow_template_form_refusal($viewer, $values)
+{
+    if (!isset($values['form'])) {
+        return array('error' => '', 'status' => 200, 'field' => '');
+    }
+
+    if (!ws_step_record_get_kind_allowed($viewer, 'form') || !ws_flow_form_answer_forms($viewer, (int) $values['form'])) {
+        return array('error' => lang('Choose a form whose submissions you may read.'), 'status' => 403, 'field' => 'form');
+    }
+
+    $refusal = isset($values['table'], $values['cells'])
+        ? ws_flow_template_cells_refusal(ws_wtable_columns((int) $values['table']), ws_flow_form_answer_fields((int) $values['form']), $values['cells'])
+        : array('error' => '', 'field' => '');
+
+    return array('error' => $refusal['error'], 'status' => 422, 'field' => $refusal['field']);
+}
+
+/**
+ * Has the person what the ready flow "Form answers into a Data table" asks:
+ * a form that gives answers, and a table they may change that takes one and
+ * can keep the submission's link? Pure.
+ *
+ * @param array[] $reads  ws_flow_record_get_kinds()
+ * @param array[] $tables ws_flow_row_tables()
+ * @return bool
+ */
+function ws_flow_template_form_rows_ready($reads, $tables)
+{
+    $forms = array_column((array) $reads, 'forms', 'kind')['form'] ?? array();
+
+    if (!array_filter(array_column((array) $forms, 'outputs'))) {
+        return false;
+    }
+
+    foreach ((array) $tables as $table) {
+        $columns = array();
+
+        foreach (!empty($table['edit']) ? (array) $table['columns'] : array() as $column) {
+            $columns[(string) $column['id']] = array('type' => (string) $column['type'], 'options' => (array) $column['options']);
+        }
+
+        if (array_intersect(array_column($columns, 'type'), ws_flow_template_cell_types()) && ws_flow_form_answer_link_columns($columns, array())) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -1331,9 +1520,11 @@ function ws_flow_template_table_refusal($template, $access)
  *
  * @param array      $viewer
  * @param array|null $scheduled ws_scheduled_js_config() of the person, when at hand
+ * @param array      $lists     reads (ws_flow_record_get_kinds()) and tables
+ *                              (ws_flow_row_tables()) of the person, when at hand
  * @return array[]
  */
-function ws_flow_templates_for($viewer, $scheduled = null)
+function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
 {
     if ($scheduled === null && function_exists('ws_scheduled_js_config')) {
         $scheduled = ws_scheduled_js_config($viewer);
@@ -1357,6 +1548,8 @@ function ws_flow_templates_for($viewer, $scheduled = null)
         // (role below 3) and a list page open to everyone.
         'records_mail' => function_exists('ws_flow_mail_groups') && function_exists('ws_flow_records_pages')
             && !empty(ws_flow_mail_groups($viewer)) && !empty(ws_flow_records_pages()),
+        'form_rows' => function_exists('ws_flow_record_get_kinds') && function_exists('ws_flow_row_tables')
+            && ws_flow_template_form_rows_ready($lists['reads'] ?? ws_flow_record_get_kinds($viewer), $lists['tables'] ?? ws_flow_row_tables($viewer)),
         'assist'   => ws_flow_templates_assist_fill($viewer),
         // What the site has, whoever asks: an event or count it lacks lists
         // a template as not usable, one the person may not read leaves it
@@ -1441,6 +1634,12 @@ function ws_flow_template_setup($viewer, $flow, $data)
         if ($refused !== '') {
             return ws_flow_refusal($refused, 403, 'table') + $none;
         }
+    }
+
+    $refused = ws_flow_template_form_refusal($viewer, $check['values']);
+
+    if ($refused['error'] !== '') {
+        return ws_flow_refusal($refused['error'], $refused['status'], $refused['field']) + $none;
     }
 
     $graph = ws_flow_template_apply($template, ws_flow_graph_of($flow), $check['values']);
