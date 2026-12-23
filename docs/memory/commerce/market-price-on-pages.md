@@ -1,0 +1,20 @@
+---
+name: market-price-on-pages
+description: Which price a list, the search, a product page and a widget show for a product in a market: the cart's own, the fixed price first, the offer taken off it
+module: markets_site, market_prices, market_cart
+---
+
+## Which price does a page show for a product in a market?
+- The one the cart charges. The list price is the product's fixed price in the market (`market-prices.md`), else the base price converted at the day's rate and rounded by the market's rule. The rule never rounds a fixed price.
+- An offer's percentage is taken off that list price; an offer's amount is converted at the bare rate, then taken off. A member's agreed price is converted at the bare rate and is not rounded by the rule.
+- Which offer wins is worked out in the market's currency: an amount can beat a percentage on the base price and lose to it on the fixed one.
+- A "from" price and a range compare the products' prices in the market, never their base prices.
+- A visitor in no market sees the base price, or the currency they picked, as before.
+
+## What was wrong?
+- The pages converted a base amount that named no product, so a product with a fixed price showed the converted one while the cart charged the fixed one (#18974): base 100.10, rate 0.90, fixed 120.00 showed 90.09 and cost 120.00; with 20% off, 72.07 against 96.00.
+
+## What stays with an amount that belongs to no product?
+- `pg_visitor_price()`, `pg_visitor_money()` and `prepare_price_for_output()` still take a base amount and convert it: a gift card's credit, a threshold, a typed donation. An amount of a product never goes through them in a market.
+
+Related: market-prices.md, market-site-prices.md, market-cart.md, market-product-feed.md
