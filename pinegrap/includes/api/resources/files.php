@@ -688,7 +688,7 @@ function api_files_create($params) {
 
 	$destination = FILE_DIRECTORY_PATH . '/' . $file_name;
 
-	if (!pg_file_copy_new($temporary, $destination)) {
+	if (!pg_photo_copy_new($temporary, $destination)) {
 
 		@unlink($temporary);
 

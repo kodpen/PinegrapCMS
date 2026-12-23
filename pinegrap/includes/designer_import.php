@@ -1894,7 +1894,7 @@ function pg_di_store_file($path, $content, $ctx)
     if ($dir !== '.' && $dir !== '') foreach (explode('/', $dir) as $s) $segs[] = $s;
     $folder_id = pg_di_folder_path($segs, $ctx);
 
-    if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
+    if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $name, $content)) {
         $ctx->warnings[] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $path));
         return;
     }
@@ -1904,7 +1904,7 @@ function pg_di_store_file($path, $content, $ctx)
     $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $name, $name, substr($ext, 0, 4), array(
         'folder'      => (int)$folder_id,
         'description' => '',
-        'size'        => strlen($content),
+        'size'        => (int) filesize(FILE_DIRECTORY_PATH . '/' . $name),
         'design'      => $design,
         'user'        => (int)$ctx->user_id));
     if (!$file_id) {

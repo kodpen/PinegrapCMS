@@ -67,7 +67,7 @@ function test_image_heic_is_refused_at_the_picture_doors()
 	pg_assert_same(1, substr_count($code, 'picture=1'), 'the Link dialog takes any file');
 
 	$editor = (string) file_get_contents($root . '/editor_add_file.php');
-	pg_assert_true(strpos($editor, 'pg_image_file_heic(') < strpos($editor, 'pg_file_copy_new('), 'refused before the copy');
+	pg_assert_true(strpos($editor, 'pg_image_file_heic(') < strpos($editor, 'pg_photo_copy_new('), 'refused before the copy');
 	pg_assert_contains('pg_image_heic_split($_FILES[\'file\'])', (string) file_get_contents($root . '/includes/panel/content.php'), 'product pictures');
 	pg_assert_contains('pg_image_file_heic(', (string) file_get_contents($root . '/includes/fn/picker.php'), 'the file picker');
 	pg_assert_contains('pg_image_file_heic(', (string) file_get_contents($root . '/includes/fn/launch_summary.php'), 'a customer\'s answer');

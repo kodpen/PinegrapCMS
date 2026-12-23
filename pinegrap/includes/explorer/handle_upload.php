@@ -127,6 +127,11 @@ function pg_explorer_upload_store($type, $request, $user)
         return array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.'));
     }
 
+    if (!pg_photo_location_clean_file($file_path)) {
+        @unlink($file_path);
+        return array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.'));
+    }
+
     $file_extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
     $image_types = array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp');
