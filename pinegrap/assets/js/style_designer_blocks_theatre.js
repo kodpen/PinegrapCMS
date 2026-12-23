@@ -39,7 +39,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         // is revealed when the page opens (their interactions).
         'pg-theatre-stage':   '.pg-theatre-stage { position: relative; overflow: hidden; border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0; ' +
                               'background-color: var(--bs-secondary-bg); box-shadow: 0 0 0 1px var(--bs-border-color), var(--bs-box-shadow-lg); } ' +
-                              '.pg-theatre-stage img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; } ' +
+                              '.pg-theatre-stage img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; } ' +
                               '.pg-theatre-stage .pg-theatre-pelmet { position: absolute; z-index: 2; inset: 0 0 auto 0; height: 12%; background-color: var(--bs-primary); ' +
                               'border-bottom: 3px solid var(--bs-emphasis-color); } ' +
                               '.pg-theatre-stage .pg-theatre-drape { position: absolute; z-index: 1; top: 0; bottom: 0; width: 18%; background-color: var(--bs-primary); ' +

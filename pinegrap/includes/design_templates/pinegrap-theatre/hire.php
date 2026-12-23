@@ -402,7 +402,7 @@ foreach ($spaces as $key => $sp) {
     }
     $space_cards[] = $col(array(
         $el('div', 'card h-100 shadow-sm overflow-hidden', lang('Space Card'), array(
-            $image($photo('space-' . $key, 800, 450), $sp['title'], 'card-img-top object-fit-cover pg-ratio-16x9',
+            $image($photo('space-' . $key, 800, 450), $sp['title'], 'card-img-top h-auto object-fit-cover pg-ratio-16x9',
                 array('width' => '800', 'height' => '450', '_attrs' => array($attr('loading', 'lazy')))),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $heading('h3', $sp['title'], 'h5 fw-bold mb-2'),
