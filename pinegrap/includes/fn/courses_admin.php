@@ -644,8 +644,8 @@ function pg_course_learners(array $course)
     $in = implode(',', array_map('intval', $ids));
     $progress = array();
     // The lessons the member side counts: a lesson whose page left the
-    // folder is neither one of the total nor one done.
-    $lesson_ids = array_map('intval', array_column(pg_course_member_lessons($course), 'id'));
+    // folder is neither one of the total nor one done; a draft one is both.
+    $lesson_ids = array_map('intval', array_column(pg_course_progress_lessons($course), 'id'));
 
     foreach ((array) db_items(
         "SELECT user_id,

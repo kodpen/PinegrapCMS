@@ -27,7 +27,8 @@
         done: 'text-bg-success',
         open: 'text-bg-primary',
         opens: 'text-bg-secondary',
-        locked: 'bg-body-secondary text-body-secondary'
+        locked: 'bg-body-secondary text-body-secondary',
+        away: 'bg-body-secondary text-body-secondary'
     };
 
     // A text in the page's language by its English key; %1 and %2 take
@@ -57,6 +58,7 @@
         if (lesson.state === 'done') return text(labels, 'Done');
         if (lesson.state === 'opens') return text(labels, 'Opens on', day(lesson.opens_on, lang));
         if (lesson.state === 'locked') return text(labels, 'Locked');
+        if (lesson.state === 'away') return text(labels, 'Away');
         return text(labels, 'Open');
     }
 

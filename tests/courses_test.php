@@ -461,7 +461,7 @@ function test_courses_student_side_reads_counted_lessons()
 
 	foreach ($files as $name => $source) {
 		pg_assert_false(strpos($source, 'pg_course_lessons(') !== false, $name . ' reads the counted lessons, not every lesson row');
-		pg_assert_true(strpos($source, 'pg_course_member_lessons(') !== false, $name . ' reads pg_course_member_lessons()');
+		pg_assert_true((bool) preg_match('/pg_course_(member|progress)_lessons\(/', $source), $name . ' reads the lessons that count');
 	}
 
 	$courses = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
@@ -491,4 +491,27 @@ function test_courses_enrolment_outlives_the_product()
 	$courses = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
 	pg_assert_contains("pg_course_record_first_open(\$user_id, \$course['id'], true, \$enrolment_at)", $courses, 'the gate keeps the moment');
 	pg_assert_contains("\$progress['since'] ?? 0)", $courses, 'a member with done lessons only has their earliest row');
+}
+
+// A lesson whose page is a draft for a while is still part of the course: it
+// closes no lesson after it, and nobody completes the course without it.
+function test_courses_draft_lesson_stays_in_the_course()
+{
+	$lessons = array(
+		array('id' => 11, 'page_id' => 41, 'sort_order' => 1, 'open_days' => 0),
+		array('id' => 12, 'page_id' => 42, 'sort_order' => 2, 'open_days' => 0),
+		array('id' => 13, 'page_id' => 43, 'sort_order' => 3, 'open_days' => 0),
+		array('id' => 14, 'page_id' => 44, 'sort_order' => 4, 'open_days' => 0),
+	);
+	// 42 is a draft of the course's folder 7, 43 a draft of another folder and
+	// 44 was moved out; 90 is the drafts folder.
+	$marked = pg_course_lessons_marked($lessons, array(41 => 7, 42 => 90, 43 => 90, 44 => 8), array(42 => 7, 43 => 8), 7);
+
+	pg_assert_same(array(11, 12), array_column($marked, 'id'), 'only the draft that goes back to the folder is kept');
+	pg_assert_same(array(false, true), array_column($marked, 'draft'), 'and it is marked');
+	pg_assert_same(null, pg_course_completion_row(7, 5, array_column($marked, 'id'), array(11), false, 1000), 'no completion while the draft one is not done');
+
+	$courses = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
+	$at = strpos($courses, 'function pg_course_complete(');
+	pg_assert_contains('pg_course_progress_lessons(', substr($courses, $at, strpos($courses, "\n}\n", $at) - $at), 'the completion counts it');
 }

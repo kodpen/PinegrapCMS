@@ -375,13 +375,30 @@ function pg_course_lessons_counted(array $lessons, array $page_folders, $folder_
 
 /**
  * A course's lessons that count for its members (pg_course_lessons_counted()),
- * in their order: what the gate, the blocks, the press and the completion
- * read.
+ * in their order: what the gate and the press read.
  *
  * @param array $course a course row
  * @return array rows as pg_course_lessons()
  */
 function pg_course_member_lessons(array $course)
+{
+    return array_values(array_filter(pg_course_progress_lessons($course), function ($lesson) {
+        return !$lesson['draft'];
+    }));
+}
+
+/**
+ * The lessons a member's progress is counted over, in their order: those that
+ * count (pg_course_lessons_counted()) and, marked "draft", those whose page
+ * was taken off the site into the drafts and goes back to the course's
+ * folder. A draft lesson cannot be opened and holds back no lesson after it,
+ * but it is still part of the course: without it every member who had done
+ * the others would be given the completion, for good, the day it was off.
+ *
+ * @param array $course a course row
+ * @return array rows as pg_course_lessons(), with draft (bool)
+ */
+function pg_course_progress_lessons(array $course)
 {
     $lessons = pg_course_lessons($course['id'] ?? 0);
     $page_ids = array_unique(array_map('intval', array_column($lessons, 'page_id')));
@@ -395,7 +412,59 @@ function pg_course_member_lessons(array $course)
         }
     }
 
-    return pg_course_lessons_counted($lessons, $page_folders, $course['folder_id'] ?? 0);
+    return pg_course_lessons_marked($lessons, $page_folders, pg_course_draft_homes($page_folders), $course['folder_id'] ?? 0);
+}
+
+/**
+ * pg_course_progress_lessons() over what was read. Pure.
+ *
+ * @param array $lessons      pg_course_lessons()
+ * @param array $page_folders page id => its folder id; a missing page has none
+ * @param array $draft_homes  pg_course_draft_homes()
+ * @param int   $folder_id    the course's folder
+ * @return array rows as pg_course_lessons(), with draft (bool)
+ */
+function pg_course_lessons_marked(array $lessons, array $page_folders, array $draft_homes, $folder_id)
+{
+    $out = array();
+
+    foreach ($lessons as $lesson) {
+        $draft = isset($draft_homes[(int) $lesson['page_id']]);
+
+        if (pg_course_lessons_counted(array($lesson), $draft ? $draft_homes : $page_folders, $folder_id)) {
+            $lesson['draft'] = $draft;
+            $out[] = $lesson;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The folder each draft page goes back to when it is put on the site again.
+ *
+ * @param array $page_folders page id => the folder it sits in now
+ * @return array page id => folder id, the pages in the drafts folder only
+ */
+function pg_course_draft_homes(array $page_folders)
+{
+    $drafts = array();
+
+    foreach ($page_folders as $page_id => $folder_id) {
+        if (function_exists('pg_page_is_draft') && pg_page_is_draft($folder_id)) {
+            $drafts[(int) $page_id] = 0;
+        }
+    }
+
+    if (!$drafts) {
+        return array();
+    }
+
+    foreach ((array) db_items("SELECT page_id, folder_id FROM page_drafts WHERE page_id IN (" . implode(',', array_keys($drafts)) . ")") as $row) {
+        $drafts[(int) $row['page_id']] = (int) $row['folder_id'];
+    }
+
+    return $drafts;
 }
 
 /**
@@ -648,7 +717,7 @@ function pg_course_mark_done($user_id, $course_id, $lesson_id)
 
 /**
  * Writes a member's completion row once every lesson that counts
- * (pg_course_member_lessons()) is done, and announces it as
+ * (pg_course_progress_lessons()) is done, and announces it as
  * course.completed. Called after a press, and by the member's view for a
  * member whose last lesson left was removed or left the folder, which no
  * press can complete any more.
@@ -662,7 +731,7 @@ function pg_course_mark_done($user_id, $course_id, $lesson_id)
 function pg_course_complete($user_id, array $course, array $progress, $now)
 {
     $course_id = (int) $course['id'];
-    $lesson_ids = array_map('intval', array_column(pg_course_member_lessons($course), 'id'));
+    $lesson_ids = array_map('intval', array_column(pg_course_progress_lessons($course), 'id'));
     $completed = pg_course_write_row(pg_course_completion_row($user_id, $course_id, $lesson_ids, $progress['done_ids'], $progress['completed_at'] > 0, $now));
 
     // Announced only by the write that made the completion row, so a
