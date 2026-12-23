@@ -18,7 +18,7 @@ module: panel_screens
 
 ## What stays apart, and why?
 - Messages, decisions, tasks, notes, people, commands and "Only in #channel": they need a member and often an open channel.
-- The panel's score and pages against the Workspace's groups of eight: a score across messages and records has no common measure. "Show all" for a group can come later.
+- The panel's score and pages against the Workspace's groups of eight: a score across messages and records has no common measure. A group reads on by itself ("Show more", `workspace/finding-old-things-hunt.md`).
 - "Form": a form page and a submission are two records; the one list names them apart.
 - The external API's answer (`ws_api_search_hit_schema()`) does not change.
 

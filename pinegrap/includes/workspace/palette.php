@@ -8,11 +8,11 @@
  * notes, the files posted in channels and the records a tag may point at,
  * and the answer comes back in groups of a few lines each.
  *
- * Each group asks the function its own screen asks - ws_message_search(),
- * ws_tasks_list(), ws_notes_list(), ws_ref_search(), ws_channels_for() - so
- * whatever decides who may see what there decides it here too. The decisions
- * and the files have no search of their own: they are read the way
- * ws_message_search() reads messages, newest first, each one kept only when
+ * Each group asks the function its own screen asks - ws_tasks_list(),
+ * ws_notes_list(), ws_ref_search(), ws_channels_for() - so whatever decides
+ * who may see what there decides it here too. The messages, the decisions and
+ * the files are read the way ws_message_search() reads messages
+ * (ws_message_readable_rows()), newest first, each one kept only when
  * its channel is open to the reader (ws_can_read_channel()), and without the
  * ones the reader deleted for themselves.
  *

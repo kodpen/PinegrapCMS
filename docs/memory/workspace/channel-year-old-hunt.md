@@ -23,6 +23,5 @@ description: Bug hunt of a Workspace channel with twenty thousand messages (PR #
 ## What was left?
 - `ws_channel_files` asks a file's name and canvas parts row by row (some 520 queries a page of 200), the board each task's channel (some 300): 20 to 30 ms, no fault met.
 - A poll option's picture is picked among the newest 200 files of the channel only.
-- The search box shows eight hits a group and says nothing of more.
 
 Related: docs/memory/workspace/unread-counts-hunt.md, docs/memory/workspace/workspace-screen-load-cost.md

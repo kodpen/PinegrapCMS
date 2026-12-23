@@ -14,7 +14,7 @@ module: panel_screens
 - The file's head lists the options and the answer's shape. In short: `source(typed)` gives a Promise of the answer, `before()` the answer of the empty field, `refuse(typed)` the words shown instead of asking, `filters()` the rows of filters, `choose(item, how)` a function run once the window has closed; nothing returned keeps the window open.
 - `face(item)` and `side(item)` give a node in place of the icon and one at the line's end; the window draws them and does not know what they are.
 - `box.query('words')` writes into the field and searches; `box.query()` reads it.
-- A group's `more` (`{label, load}`) draws a last line under it, reached by the arrows and Enter. `load()` gives a Promise of the next lines; the first new one is active. A failure stands above the line, which asks again. It is not counted aloud.
+- A group's `more` (`{label, load}`) draws a last line under it, reached by the arrows and Enter. `load()` gives a Promise of the next lines; the first new one is active. A failure stands above the line, which asks again. It is not counted aloud, but the heading's number and the spoken count read "8+" while it stands. A press leaves the focus in the field.
 - An answer's `later` is a Promise of further groups: they are drawn under the others when they come, the active line stays, a failure leaves them out.
 
 ## Where is it loaded?
