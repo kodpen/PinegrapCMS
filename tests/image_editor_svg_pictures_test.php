@@ -18,9 +18,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// A drawn picture's address, the type written in it as given.
+// A drawn picture's address, the type written in it as given. The BMP is
+// written by hand: not every GD has imagebmp().
 function image_editor_svg_pictures_data($format, $type = '', $red = 200)
 {
+	if ($format === 'bmp') {
+		$bytes = 'BM' . pack('VvvV', 54 + 2400, 0, 0, 54) . pack('VVVvvVVVVVV', 40, 40, 20, 1, 24, 0, 2400, 0, 0, 0, 0) . str_repeat("\x3C\x3C" . chr($red), 800);
+
+		return 'data:image/' . (($type === '') ? $format : $type) . ';base64,' . base64_encode($bytes);
+	}
+
 	$image = imagecreatetruecolor(40, 20);
 	imagefill($image, 0, 0, imagecolorallocate($image, $red, 60, 60));
 	ob_start();
