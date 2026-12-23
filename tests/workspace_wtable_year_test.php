@@ -196,3 +196,39 @@ function test_workspace_wtable_year_codes_stay_text()
 		pg_assert_same('', $error($number, $figure), $figure . ' is a figure');
 	}
 }
+
+// An amount in another currency than the column's is listed, not taken for
+// one in it; a column given no currency takes the one every amount names.
+function test_workspace_wtable_year_retype_currency()
+{
+	$text = ws_wtable_year_test_column(4, 'text');
+	$euro = ws_wtable_year_test_column(4, 'money', array('currency' => 'EUR'));
+	$rows = function ($values) {
+		return array_map(function ($value) {
+			return array('id' => 1, 'cells' => array('4' => $value));
+		}, $values);
+	};
+
+	pg_assert_same('currency_other', ws_wtable_retype_cell($text, $euro, '100 USD')['error']);
+	pg_assert_same(10000, ws_wtable_retype_cell($text, $euro, '100 €')['value']);
+	pg_assert_same(10000, ws_wtable_retype_cell($text, $euro, '100')['value'], 'no currency named');
+	pg_assert_same('EUR', ws_wtable_retype_currency($text, $rows(array('5 €', '', '7 EUR'))));
+	pg_assert_same('', ws_wtable_retype_currency($text, $rows(array('5 €', '7'))), 'one names none');
+	pg_assert_same('', ws_wtable_retype_currency($text, $rows(array('5 €', '7 USD'))), 'two currencies');
+	pg_assert_same('', ws_wtable_retype_currency($text, $rows(array())));
+}
+
+// The file import refuses such an amount, and offers no money column for a
+// file column of two currencies.
+function test_workspace_wtable_year_import_currency()
+{
+	$euro = ws_wtable_year_test_column(4, 'money', array('currency' => 'EUR'));
+
+	pg_assert_same(array('4' => 'currency_other'), ws_wtable_row_cells_check(array('4' => $euro), array('4' => ws_wtable_import_cell($euro, '$100')))['errors']);
+	pg_assert_same(10000, ws_wtable_import_cell($euro, '100 EUR'));
+	pg_assert_same('text', ws_wtable_import_guess(array('10 USD', '20 EUR', '30 USD'))['type']);
+	pg_assert_same('money', ws_wtable_import_guess(array('10 USD', '20'))['type']);
+
+	$report = ws_wtable_import_rows_check(array('4' => $euro), array(0 => 4), array(array('10'), array('$10')), 100);
+	pg_assert_same(array(1, 1, array('C4' => 'currency_other')), array($report['rows'], $report['refused_count'], $report['refused'][0]['errors']));
+}

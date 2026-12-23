@@ -483,6 +483,12 @@ function ws_wtable_cell_check($column, $value)
             return $ok(($decimals === 0) ? (int) $value : $value);
 
         case 'money':
+            // An amount of a file in another currency than the column's
+            // (ws_wtable_import_cell()).
+            if (is_array($value) && isset($value['currency'])) {
+                return $fail('currency_other');
+            }
+
             if (!ws_wtable_is_whole($value)) {
                 return $fail('not_minor_units');
             }

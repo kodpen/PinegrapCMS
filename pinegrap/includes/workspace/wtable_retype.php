@@ -260,6 +260,10 @@ function ws_wtable_retype_candidate($from, $to, $value)
             if ($a === 'text') {
                 $money = ws_wtable_import_money((string) $value);
 
+                if ($money && ws_wtable_import_other_currency($money['currency'], $to['options']['currency'] ?? '')) {
+                    return array('value' => null, 'error' => 'currency_other');
+                }
+
                 return ($money === null) ? array('value' => null, 'error' => 'not_minor_units') : ws_wtable_retype_minor((float) $money['amount'], $to);
             }
 
@@ -571,7 +575,13 @@ function ws_wtable_column_retype_check($viewer, $table, $column, $input, $rows =
         return $check + array('faults' => array());
     }
 
-    $plan = ws_wtable_retype_rows($column, $check['to'], is_array($rows) ? $rows : ws_wtable_retype_read((int) $table['id']));
+    $rows = is_array($rows) ? $rows : ws_wtable_retype_read((int) $table['id']);
+
+    if (((string) $column['type'] === 'text') && ($check['to']['type'] === 'money') && ((string) $check['to']['options']['currency'] === '')) {
+        $check['to']['options']['currency'] = ws_wtable_retype_currency($column, $rows);
+    }
+
+    $plan = ws_wtable_retype_rows($column, $check['to'], $rows);
 
     if (!empty($plan['faults'])) {
         return ws_wtable_refusal('cells_not_converted', 'type') + array('faults' => $plan['faults']);
