@@ -73,3 +73,13 @@ function test_language_added_later_source_row_keeps_its_prefix()
 	pg_assert_same(array('en' => 'en', 'de' => 'de'), $prefixes, 'the clash is undone');
 	pg_assert_same(array(), $conflicts, 'and the save goes through');
 }
+
+// A page edited while no language was served kept its "index" answer, so the
+// save that serves the language again drops that language's answers.
+function test_language_added_later_served_again_drops_the_answers()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.save.php');
+
+	pg_assert_true(strpos($source, "if (!empty(\$translation_values['enabled']) && empty(\$translation_row['enabled'])) {") !== false, 'told from the stored row');
+	pg_assert_true(preg_match('/foreach \(\$translation_served_again as \$translation_code\) \{\s+pg_tr_invalidate_pages\(\$translation_code\);/', $source) === 1, 'the answers go');
+}

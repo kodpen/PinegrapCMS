@@ -158,6 +158,7 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
 
     // ── the target languages ──
     $translation_policy_changed = false;
+    $translation_served_again = array();
 
     foreach ($translation_existing as $translation_code => $translation_row) {
 
@@ -197,6 +198,10 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
 
         if ((string) ($translation_row['index_policy'] ?? '') !== $translation_policy) {
             $translation_policy_changed = true;
+        }
+
+        if (!empty($translation_values['enabled']) && empty($translation_row['enabled'])) {
+            $translation_served_again[] = $translation_code;
         }
 
         $translation_og = trim((string) ($translation_values['og_locale'] ?? ''));
@@ -246,6 +251,14 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     // is drawn again. A removed language lost its rows in
     // pg_tr_language_purge().
     pg_tr_prefixes_rewrite($translation_effective_source);
+
+    // A language served again loses its answers as well: a page saved while no
+    // language was served dropped none, and an answer from before that edit
+    // would offer an untranslated page to the search engines.
+    foreach ($translation_served_again as $translation_code) {
+        pg_tr_invalidate_pages($translation_code);
+    }
+
     pg_tr_invalidate_pages('', 0, ($translation_effective_source !== $translation_source_before) || $translation_policy_changed);
 }
 
