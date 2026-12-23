@@ -16,7 +16,7 @@ description: Construction template 2.1.1: fonts and corners from the look, Inter
 - The site board, its photograph, the barrier stripe and the neighbour notice: they draw a board and a sheet, not a control.
 
 ## What holds the dark theme?
-- The stripe, the progress bar and the stage marks (`pcn-mark`) and the hero's bar take `--pg-primary-line`: in Ink and Sand they were unseen.
+- The stripe, the progress bar and the stage marks (`pcn-mark`) and the hero's bar take `--pg-primary-line`: in Ink and Sand they were unseen. Without a palette the marks take the light `--bs-primary-text-emphasis`, so the template sets the Done tick's fallback to the page's dark ground (6.39:1; the block's white is 2.42:1).
 - An ink primary or second colour is as dark as the page: `.btn-primary`, `.btn-secondary` and the filled badges carry the palette's line colour (`--pg-primary-line`, `--pg-secondary-line`) as their edge.
 - A look without card outlines (Pill, Layered) draws a card by its shadow, which a dark page swallows: on the page background a card is 5% lighter (`--bs-card-bg`), on a grey band it keeps the page's colour.
 - A text box takes `--pg-radius-lg` at most: Pill rounds a field fully, which draws a tall one as an oval.

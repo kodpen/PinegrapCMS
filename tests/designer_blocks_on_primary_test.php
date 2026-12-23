@@ -4,7 +4,8 @@
  *
  * Tests for text a palette block's own rule puts on a fill of the theme's
  * colour (the Museum family's round numbers, the App Studio family's chosen
- * tab): the text reads --pg-on-primary, so it passes 4.5:1 in every colour
+ * tab, the Campsite marker, the Construction stages, the Courses play
+ * button): the text reads --pg-on-primary, so it passes 4.5:1 in every colour
  * palette and without one, in light and in dark mode.
  *
  * @author      Erdal Güral (Kodpen)
@@ -92,7 +93,13 @@ function test_designer_blocks_on_primary_text_reads_in_every_palette()
 	foreach (array('plum', 'ink-sand', 'burgundy', 'silver') as $name) {
 		pg_assert_true(isset($palettes[$name]['light']['--pg-on-primary']), $name . ' gives the text colour on its primary');
 	}
-	$rules = array('museum' => 'pg-museum-no', 'appstudio' => 'pg-appstudio-switch');
+	$rules = array(
+		'museum' => 'pg-museum-no',
+		'appstudio' => 'pg-appstudio-switch',
+		'campsite' => 'pg-campsite-marker',
+		'construction' => 'pg-cn-stages',
+		'courses' => 'pg-courses-play',
+	);
 	foreach ($rules as $family => $rule) {
 		$colors = pg_test_on_primary_colors($family);
 		pg_assert_true(isset($colors[$rule]), $rule . ' sets text on the primary fill');
