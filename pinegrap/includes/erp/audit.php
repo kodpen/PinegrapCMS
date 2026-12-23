@@ -314,6 +314,19 @@ function erp_audit_event_text($row)
         return ($direction === 'collection') ? lang('Collection cancelled') : lang('Receipt cancelled');
     }
 
+    if ($event === 'erp.quote.changed') {
+        $detail = json_decode((string) ($row['detail'] ?? ''), true);
+        $before = array((int) ($detail['previous_grand_total'] ?? 0), (string) ($detail['previous_currency'] ?? ''));
+
+        // The line's own amount is the new total; the old one is named only
+        // when the change moved it.
+        if (($before[1] !== '') && ($before !== array((int) ($detail['grand_total'] ?? 0), (string) ($detail['currency'] ?? '')))) {
+            return lang(array('string' => 'Quote changed, total was {var:1}', 'vars' => erp_money_out_currency($before[0], $before[1])));
+        }
+
+        return lang('Quote changed');
+    }
+
     $texts = array(
         'erp.invoice.created' => lang('Invoice issued'),
         'erp.invoice.paid' => lang('Invoice paid in full'),

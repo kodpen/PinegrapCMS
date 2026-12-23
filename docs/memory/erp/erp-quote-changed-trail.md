@@ -4,7 +4,7 @@ description: A saved change of a sales quote stands in its Audit trail as "Quote
 ---
 
 ## Which line does a changed sales quote leave in its Audit trail?
-- `erp_quote_save()` announces `erp.quote.changed` inside the save's transaction, so a save that rolls back leaves no line and no webhook. Before, only `erp.quote.created` was announced: the trail opened from the quote's menu went from "Quote written" at one total to "Quote accepted" at another (#19004). The screen's own log line names no record, so `erp_audit.php?type=quote&id=…` never lists it.
+- `erp_quote_save()` announces `erp.quote.changed` inside the save's transaction, so a save that rolls back leaves no line and no webhook. Before, only `erp.quote.created` was announced: the trail opened from the quote's menu went from "Quote written" at one total to "Quote accepted" at another (#19004). The screen's own log line names no record, so `erp_audit.php?type=quote&id=…` lists it only beside an event of the same request: one entry of the trail holds both.
 - The event carries `previous_grand_total` and `previous_currency` beside the quote's usual keys. When either differs, `erp_audit_event_text()` says "Quote changed, total was …" and the line's amount is the new total; otherwise "Quote changed". The CSV export reads the same text.
 - `erp.purchase_order.changed` carries the new total only: its old total is on the line before.
 
