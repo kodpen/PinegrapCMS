@@ -11,6 +11,10 @@ module: widgets_express_order
 - Case and outer spaces make no difference (`pg_offer_codes_same()`): "yaz" over a stored "YAZ" is the same code and the order goes on. A page without the box posts nothing and is left alone, and so is the way back from a payment service.
 - Before, the order was placed without the code and nobody was told: no offer for the customer, no commission for the affiliate.
 
+## What does the widget's offer code box show?
+- Always the code the order holds (`_eo_prefill_offer_code()`), whatever an earlier submit left in the session: a posted box is written to the order, and the cart, an offer link (`?o=`) or an affiliate link can change it later. A code emptied by hand stays away.
+- Before, a code applied in the cart was not in the box: the first "Complete Order" read the empty box as the code taken out, and the second ordered at the full price. The classic page fills its box from the order and clears its form after each drawing.
+
 ## What happens to a gift card code typed and sent with the purchase button? (#18855)
 - A gift card box that is not empty holds the purchase back (`pg_checkout_gift_card_typed()`, pure): the card is taken as Update takes it, the box is emptied, and the page says "Your gift card has been applied. Please review the new total and submit the order again."
 - A refused card gets only the words Update gives (not found, expired, no balance, already applied, only gift cards in the order). A code that was not found stays in the box and holds the next press back too, until it is corrected or taken out.

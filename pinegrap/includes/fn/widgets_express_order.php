@@ -4147,7 +4147,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
                 billing_city, billing_state, billing_zip_code, billing_country,
                 billing_phone_number, billing_fax_number, billing_email_address,
                 custom_field_1, custom_field_2, opt_in, po_number, tax_exempt,
-                referral_source_code
+                referral_source_code, special_offer_code
          FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"
     );
     if (!is_array($order)) $order = array();
@@ -4227,6 +4227,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         elseif (!empty($contact['lead_source']))      $rs = (string)$contact['lead_source'];
         if ($rs !== '') $lf->assign_field_value('referral_source', $rs);
     }
+    _eo_prefill_offer_code($lf, $order);
     _eo_prefill_billing_boxes($lf, $order);
     // Identity / tax number and tax office: kept on the contact, not on the
     // order, so a member finds them filled in the next time.
@@ -4242,6 +4243,18 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
     if ($lf->prefill()) {
         $lf->assign_field_value('billing_same_as_shipping', empty($order['billing_address_1']) ? '1' : '');
     }
+}
+
+// The offer code box always shows the code the order holds, whatever an
+// earlier submit left in the session: express_order.php writes a posted box to
+// the order (a refused code leaves the order's own), and the cart, an offer
+// link or an affiliate link can change the code after it. A box drawn without
+// the order's code would be read as the code taken out by the visitor
+// (pg_express_order_code_changed()) and drop the discount.
+function _eo_prefill_offer_code($lf, $order)
+{
+    if (!$lf) return;
+    $lf->assign_field_value('special_offer_code', (string) ($order['special_offer_code'] ?? ''));
 }
 
 // The tick boxes of the billing part: opt_in and tax_exempt from the order,
