@@ -16,7 +16,7 @@ description: Workspace e-mail as a whole: mailboxes, the card or a box's room, t
 - The Incoming e-mail screen (views, filters, the row, the menu): `mail-list.md`, pinned to a person's main menu `ui/main-menu-mail-row.md`, a card on the new dashboard `ui/dashboard-v2-mail-card.md`; the reading pane and unread marks: `mail-screen-pane.md`, `mail-html-preview.md`, the channel's pill `mail-pane-channel-pill.md`; Remind me later and if no answer comes: `mail-remind-later.md`, `mail-no-answer.md`.
 - Sending: `mail-send.md`, `mail-send-outcome.md`, `core/mail-queue-outcome.md`, `mail-email-fields.md`, `mail-sent-and-bounces.md`; a box's Sent folder read back: `mail-sent-folder.md`; New e-mail: `mail-compose.md`, its address suggestions `mail-suggest.md`; a person's own signature: `mail-own-signature.md`; Send later and Undo send: `mail-send-later.md`, `mail-undo-send.md`; Forward as e-mail: `mail-forward.md`; Reply by e-mail: `mail-reply.md`.
 - Status, holder, first-answer time, automatic answer: `mail-status.md`; incoming mail rules: `mail-rules.md`; "I am away" and its stand-in: `mail-away.md`; who is told and the event: `mail-notices-and-event.md`; Pinegrap AI's suggestion: `mail-triage.md`; the API and MCP: `mail-api.md`, one mail read `mail-api-reading.md`, drafts `mail-drafts.md` and their pill `mail-drafts-app-pill.md`, sending `mail-send-scope.md`, HTML and files `mail-api-html-files.md`.
-- When an answer counts: `mail-answer-left.md`; two people at once: `mail-stale-screen.md`. Support requests, priority: `support-requests.md`.
+- When an answer counts: `mail-answer-left.md`; two people at once: `mail-stale-screen.md`. Requests: `support-requests.md`.
 - Tables: `mail-tables.md`, `mail-tables-sending.md`.
 
 ## Where is each part?
@@ -28,4 +28,4 @@ description: Workspace e-mail as a whole: mailboxes, the card or a box's room, t
 ## How is a part added?
 - Who may answer asks `ws_mail_can_answer()`, never `ws_can_post_channel()` alone: a box's room is no channel to post in.
 - A new reader of `ws_channels` is classed in `tests/workspace_mail_room_hidden_test.php`; a screen word for the support half asks `ws_mail_box_is_support()`.
-- A new topic is a `mail-<name>.md`, named in the parts above.
+- A new topic is a `mail-<name>.md`, named above.
