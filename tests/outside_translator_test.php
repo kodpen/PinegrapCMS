@@ -172,3 +172,32 @@ function test_outside_translator_words_that_read_as_a_tag_are_refused()
 
 	pg_assert_true(($check !== false) && ($check < strpos($action, 'DELETE FROM translations WHERE string_id')), 'a save checks before an emptied box deletes');
 }
+
+// The owner changed a text twice before anybody translated it: "Earlier
+// wording" showed the wording in between, which has no translation, and the
+// translated one was gone from the row and from what the engines are told.
+function test_outside_translator_the_earlier_wording_is_the_translated_one()
+{
+	$use = array('string_id' => 2, 'prev_string_id' => 1);
+
+	pg_assert_same(1, pg_tr_use_previous_id($use, 3, array(1 => true)), 'the text in between was never translated');
+	pg_assert_same(2, pg_tr_use_previous_id($use, 3, array(1 => true, 2 => true)), 'it was: it is the earlier wording');
+	pg_assert_same(2, pg_tr_use_previous_id($use, 3, array()), 'neither was: the last wording');
+	pg_assert_same(1, pg_tr_use_previous_id($use, 2, array()), 'the text did not change');
+	pg_assert_same(2, pg_tr_use_previous_id($use, 1, array(1 => true)), 'back to the first wording: not its own earlier one');
+	pg_assert_same(2, pg_tr_use_previous_id(array('string_id' => 2, 'prev_string_id' => 0), 3, array()), 'the first change');
+	pg_assert_same(0, pg_tr_use_previous_id(null, 3, array()), 'a new place');
+}
+
+// A text used in two places, one of which replaced an untranslated wording.
+function test_outside_translator_details_prefer_a_translated_earlier_wording()
+{
+	$rows = array(
+		5 => array('source_text' => 'Two', 'text' => null),
+		9 => array('source_text' => 'One', 'text' => 'Eins'),
+	);
+
+	pg_assert_same(array('source' => 'One', 'translation' => 'Eins'), pg_tr_screen_earlier(array(5, 9), $rows), 'the translated one');
+	pg_assert_same(array('source' => 'Two', 'translation' => ''), pg_tr_screen_earlier(array(5), $rows), 'none translated: the first');
+	pg_assert_same(null, pg_tr_screen_earlier(array(), $rows), 'nothing replaced');
+}
