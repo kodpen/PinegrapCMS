@@ -4678,6 +4678,21 @@ function pg_request_is_automated()
 }
 
 /**
+ * Whether this is a HEAD request: a link checker (a mail gateway, an uptime
+ * monitor), often under a browser's name, asks whether the address answers
+ * and gets no page, so it is no visit and no page view. Pure.
+ *
+ * @param array $server $_SERVER
+ * @return bool
+ */
+function pg_request_is_head(array $server)
+{
+    return isset($server['REQUEST_METHOD'])
+        && is_string($server['REQUEST_METHOD'])
+        && (strtoupper($server['REQUEST_METHOD']) === 'HEAD');
+}
+
+/**
  * Whether this request is the panel's own preview of a page: the File
  * Manager's preview pane and Quick look load the page with pg_preview=1.
  * Such a draw opens no visitor record and counts no page view, or an operator
@@ -4925,6 +4940,11 @@ function init_tracking()
 	// No visitor row for crawlers, scripts, uptime monitors or other Pinegrap
 	// installations: the rule the record view counters share (seo.php).
 	if (pg_request_is_automated()) {
+		return;
+	}
+
+	// A HEAD request asks for the headers alone: nobody saw a page.
+	if (pg_request_is_head($_SERVER)) {
 		return;
 	}
 
@@ -5443,6 +5463,10 @@ function update_visitor_page_data($page_name, $page_id = 0)
     // the hourly rollups it raised the Traffic line's and the Content lists'
     // page views above the visits' own.
     if (pg_request_is_automated()) {
+        return;
+    }
+
+    if (pg_request_is_head($_SERVER)) {
         return;
     }
 

@@ -54,3 +54,17 @@ function test_campaign_channels_tags_are_read_before_the_visit_is_found()
 
 	pg_assert_true(strpos($body, "\$_SESSION['software']['utm_source'] = trim(") < strpos($body, 'pg_visitor_same_visit_query('), 'read first');
 }
+
+function test_campaign_channels_head_request_is_no_visit()
+{
+	pg_assert_true(pg_request_is_head(array('REQUEST_METHOD' => 'HEAD')));
+	pg_assert_true(pg_request_is_head(array('REQUEST_METHOD' => 'head')));
+	pg_assert_false(pg_request_is_head(array('REQUEST_METHOD' => 'GET')));
+	pg_assert_false(pg_request_is_head(array()), 'the command line');
+
+	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+
+	foreach (array('function init_tracking()', 'function update_visitor_page_data(') as $name) {
+		pg_assert_contains('pg_request_is_head($_SERVER)', substr($seo, (int) strpos($seo, $name), 900), $name);
+	}
+}
