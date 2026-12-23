@@ -383,7 +383,9 @@ function pg_course_view_owes_completion(array $view, $completed_at)
 
 /**
  * The courses whose folder the signed-in member has, each with its count,
- * for "My courses".
+ * for "My courses". A course the member completed stays listed after their
+ * access to it ended while it gives a certificate, and leads there: every
+ * other link to the certificate is on a page they can no longer open.
  *
  * @return array rows: name, url, total, done, complete
  */
@@ -398,6 +400,13 @@ function pg_course_member_courses()
 
     foreach (is_array($rows) ? $rows : array() as $course) {
         if (!pg_course_member_has_folder($course['folder_id'])) {
+            $ended = pg_course_ended_row($course, pg_course_member_progress((int) USER_ID, $course['id']), count(pg_course_progress_lessons($course)),
+                PATH . SOFTWARE_DIRECTORY . '/certificate.php?course=' . (int) $course['id']);
+
+            if ($ended !== null) {
+                $out[] = $ended;
+            }
+
             continue;
         }
 
@@ -407,6 +416,26 @@ function pg_course_member_courses()
     }
 
     return $out;
+}
+
+/**
+ * The "My courses" row of a course the member no longer has the folder of, or
+ * null: only a completed course that gives a certificate has one. Pure.
+ *
+ * @param array  $course   a course row
+ * @param array  $progress pg_course_member_progress()
+ * @param int    $total    the course's lessons
+ * @param string $url      the certificate's address
+ * @return array|null name, url, total, done, complete
+ */
+function pg_course_ended_row(array $course, array $progress, $total, $url)
+{
+    if (empty($course['certificate']) || ((int) $progress['completed_at'] <= 0)) {
+        return null;
+    }
+
+    return array('name' => (string) $course['name'], 'url' => (string) $url,
+        'total' => (int) $total, 'done' => (int) $total, 'complete' => 1);
 }
 
 /**

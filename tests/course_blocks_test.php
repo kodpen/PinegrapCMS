@@ -175,3 +175,15 @@ function test_course_blocks_view_draft_lesson()
 	pg_assert_same(0, $view['complete'], 'not complete without it');
 	pg_assert_false(pg_course_view_owes_completion($view, 0), 'so no completion is written');
 }
+
+function test_course_blocks_ended_course_leads_to_the_certificate()
+{
+	$course = array('id' => 5, 'name' => 'Photography', 'certificate' => 1);
+
+	pg_assert_same(null, pg_course_ended_row($course, array('completed_at' => 0), 6, '/c'), 'not completed: not listed');
+	pg_assert_same(null, pg_course_ended_row(array('certificate' => 0) + $course, array('completed_at' => 1000), 6, '/c'), 'no certificate: not listed');
+
+	$row = pg_course_ended_row($course, array('completed_at' => 1000), 6, '/c');
+	pg_assert_same('/c', $row['url'], 'leads to the certificate');
+	pg_assert_same(1, $row['complete'], 'shown complete');
+}
