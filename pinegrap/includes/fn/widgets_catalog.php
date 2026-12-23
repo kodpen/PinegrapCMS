@@ -1599,6 +1599,46 @@ function pg_catalog_price_filter_minor($amount, $rate, $upper)
 }
 
 /**
+ * The price a listing sorts and filters by, as SQL: the one its cards show.
+ * An offer's price is in no column, so the products it reduces are named.
+ * Pure.
+ *
+ * @param array $discounted product id => minor units (get_discounted_product_prices())
+ * @return string
+ */
+function pg_catalog_listing_price_sql($discounted)
+{
+    $whens = '';
+
+    foreach ((array) $discounted as $id => $price) {
+        if (((int) $id > 0) && is_numeric($price)) {
+            $whens .= ' WHEN ' . (int) $id . ' THEN ' . (int) round((float) $price);
+        }
+    }
+
+    return ($whens === '') ? 'products.price' : '(CASE products.id' . $whens . ' ELSE products.price END)';
+}
+
+/**
+ * The visitor's offer prices for the listings of a page, read once a request:
+ * the visitor's order, offer code and cart do not change while a page draws,
+ * and a page with four listings read every active offer four times.
+ *
+ * @return array product id => minor units
+ */
+function _pg_catalog_listing_offer_prices()
+{
+    static $prices = null;
+
+    if ($prices === null) {
+        $prices = get_discounted_product_prices();
+        $prices = is_array($prices) ? $prices : array();
+    }
+
+    return $prices;
+}
+
+/**
  * The ORDER BY part of the catalog listing for one sort field, and whether it
  * needs the products_groups_xref join. "Name" is the title the visitor reads
  * (short_description; products.name is the SKU). Catalog order lives on the
@@ -1612,9 +1652,10 @@ function pg_catalog_price_filter_minor($amount, $rate, $upper)
  * @param string $dir 'ASC'; anything else is 'DESC'
  * @param int $active_group_id 0 without a group
  * @param bool $spans_subtree the join covers the group's whole subtree
+ * @param string $price_sql pg_catalog_listing_price_sql()
  * @return array|null array('sql' => …, 'xref' => bool); null for an unknown field
  */
-function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subtree)
+function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subtree, $price_sql = 'products.price')
 {
     $dir = (strtoupper((string) $dir) === 'ASC') ? 'ASC' : 'DESC';
 
@@ -1624,7 +1665,7 @@ function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subt
         case 'name':
             return array('sql' => 'products.short_description ' . $dir, 'xref' => false);
         case 'price':
-            return array('sql' => 'products.price ' . $dir, 'xref' => false);
+            return array('sql' => $price_sql . ' ' . $dir, 'xref' => false);
         case 'created_at':
             // products.timestamp is the last edit, so the id, given in the
             // order the products were added, is read.
@@ -2040,7 +2081,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                              || $stock_filter_active);
     $order_join_xref = false;
     $_resolve_order = function ($field, $dir) use (&$order_join_xref, $active_group_id, $_pg_spans_subtree) {
-        $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree);
+        $price_sql = ($field === 'price') ? pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices()) : 'products.price';
+        $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree, $price_sql);
         if ($sort === null) return null;
         if ($sort['xref']) $order_join_xref = true;
         return $sort['sql'];
@@ -2113,15 +2155,16 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
               )
         ) ";
     }
-    if ($price_filter_enabled) {
+    if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
         // in; the stored prices are in the base currency.
         $_pf_rate = pg_visitor_amount(1);
+        $_pf_price = pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices());
         if ($pmin_param !== null) {
-            $extra_conditions .= " AND products.price >= '" . pg_catalog_price_filter_minor($pmin_param, $_pf_rate, false) . "' ";
+            $extra_conditions .= " AND $_pf_price >= '" . pg_catalog_price_filter_minor($pmin_param, $_pf_rate, false) . "' ";
         }
         if ($pmax_param !== null) {
-            $extra_conditions .= " AND products.price <= '" . pg_catalog_price_filter_minor($pmax_param, $_pf_rate, true) . "' ";
+            $extra_conditions .= " AND $_pf_price <= '" . pg_catalog_price_filter_minor($pmax_param, $_pf_rate, true) . "' ";
         }
     }
     if ($stock_filter_active) {
@@ -2451,16 +2494,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // product currently qualifying for an order-scope offer. Used to
     // populate the per-card discount tokens (__original_price_formatted,
     // __has_discount, __discount_percent…) that drive the strike-through
-    // discount visual. Kept for the request: the visitor's order, offer code
-    // and cart do not change while a page draws its listings, and a page
-    // with four listings read every active offer four times.
-    static $_pg_disc_prices_request = null;
-    if ($_pg_disc_prices_request === null) {
-        $_pg_disc_prices_request = function_exists('get_discounted_product_prices')
-            ? get_discounted_product_prices() : array();
-        if (!is_array($_pg_disc_prices_request)) $_pg_disc_prices_request = array();
-    }
-    $_pg_disc_prices = $_pg_disc_prices_request;
+    // discount visual.
+    $_pg_disc_prices = _pg_catalog_listing_offer_prices();
 
     // The price before the discount of every card, read for the whole page
     // at once (pg_price_reference_page()): the price each card shows and
@@ -7870,7 +7905,7 @@ function _pg_catalog_rss_product_columns()
 // 'newest' and 'id' are the order the products were added, as in
 // pg_catalog_listing_sort_sql(). In a group anything else is the group's
 // order (_pg_sort); without one, the products added last come first.
-function _pg_catalog_rss_order_sql($field, $direction, $in_group)
+function _pg_catalog_rss_order_sql($field, $direction, $in_group, $price_sql = 'products.price')
 {
     $direction = ($direction === 'ASC') ? 'ASC' : 'DESC';
 
@@ -7878,7 +7913,7 @@ function _pg_catalog_rss_order_sql($field, $direction, $in_group)
         case 'name':
             return 'products.short_description ' . $direction . ', products.id DESC';
         case 'price':
-            return 'products.price ' . $direction . ', products.id DESC';
+            return $price_sql . ' ' . $direction . ', products.id DESC';
         case 'newest':
         case 'created_at':
         case 'id':
@@ -7907,6 +7942,8 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
 
     $group_join    = '';
     $extra_select  = '';
+    // A feed is everybody's: the offer prices of a visitor with no account.
+    $price_sql     = ($order_by_field === 'price') ? pg_catalog_listing_price_sql(get_discounted_product_prices(false)) : 'products.price';
     if ($active_group_id > 0) {
         $subtree = _pg_catalog_group_subtree_ids(array($active_group_id));
         $ids     = isset($subtree[$active_group_id]) ? $subtree[$active_group_id] : array($active_group_id);
@@ -7919,9 +7956,9 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
         // per-group sort_order has to be aggregated rather than read raw —
         // otherwise which row wins is arbitrary.
         $extra_select = ", MIN(xref.sort_order) AS _pg_sort";
-        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, true);
+        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, true, $price_sql);
     } else {
-        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, false);
+        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, false, $price_sql);
     }
 
     return db_items(

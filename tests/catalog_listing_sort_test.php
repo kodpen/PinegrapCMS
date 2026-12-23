@@ -73,3 +73,16 @@ function test_catalog_listing_sort_of_the_feed()
 	pg_assert_same('_pg_sort ASC, products.id DESC', _pg_catalog_rss_order_sql('sort_order', 'ASC', true), 'the group\'s order');
 	pg_assert_same('products.id DESC', _pg_catalog_rss_order_sql('sort_order', 'ASC', false), 'no group');
 }
+
+// During an offer the cards show the offer's price, so sorting and the price
+// filter read that one: at list prices a bag sold at 47.50 stood after one at
+// 85.00, and "at most 50" left it out.
+function test_catalog_listing_price_sql_reads_the_price_shown()
+{
+	pg_assert_same('products.price', pg_catalog_listing_price_sql(array()), 'no offer');
+
+	$sql = pg_catalog_listing_price_sql(array(12 => 4750, '15' => 1500.4, 'x' => 3));
+	pg_assert_same('(CASE products.id WHEN 12 THEN 4750 WHEN 15 THEN 1500 ELSE products.price END)', $sql);
+	pg_assert_same(array('sql' => $sql . ' ASC', 'xref' => false), pg_catalog_listing_sort_sql('price', 'ASC', 12, false, $sql));
+	pg_assert_same($sql . ' DESC, products.id DESC', _pg_catalog_rss_order_sql('price', 'DESC', true, $sql), 'the feed');
+}

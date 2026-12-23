@@ -13,6 +13,7 @@ module: widgets
 - Price: `pmin` / `pmax` have `aria-label` "Minimum price" / "Maximum price"; "Price", "Min", "Max", "Apply" go through `lang()`.
 
 ## How does the price filter read an amount?
+- It filters, and "Price: Low to High" sorts, by the price the cards show: an offer's price, a member's agreed price (`pg_catalog_listing_price_sql()`; `commerce/one-day-sale-hunt.md`). The feed sorts by the prices of a visitor with no account.
 - The boxes are text boxes (`inputmode=decimal`): a number box drops a typed comma in an English browser (#18518). `pg_catalog_price_filter_amount()` reads `?pmin` / `?pmax` with a comma or a point, to the cent, `1e3` too.
 - The box and the chip show `pg_catalog_price_filter_text()`: the page's decimal mark, cents only when there are any. The "Price step" setting is gone: a step held back every amount between two steps, cents too. A stored `price_filter_step` is not read.
 
