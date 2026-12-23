@@ -1270,9 +1270,9 @@ if (!$_POST) {
                     }
                 }
 
-                // If an enabled column was not included,
+                // If an enabled column was not included, or its cell is empty,
                 // then set product to be enabled by default.
-                if ($enabled_column_exists == false) {
+                if (($enabled_column_exists == false) || (pg_products_import_row_value($row, $enabled_key) === '')) {
                     if ($insert_columns != '') {
                         $insert_columns .= ', ';
                     }

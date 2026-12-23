@@ -113,3 +113,13 @@ function test_products_import_weekly_repeated_codes()
 	pg_assert_contains('$rows_repeated[] = $row_label;', $source, 'a later row is named');
 	pg_assert_contains('is also in line {var:2}, so this line was not imported.', $source, 'and has its own reason while Update Existing Products is off');
 }
+
+// An empty enabled cell puts a new product on sale, as a file without the
+// column does; an existing product keeps its state.
+function test_products_import_weekly_new_product_on_sale()
+{
+	pg_assert_contains(
+		"if ((\$enabled_column_exists == false) || (pg_products_import_row_value(\$row, \$enabled_key) === '')) {",
+		import_products_weekly_test_source(),
+		'an empty cell counts as no column');
+}
