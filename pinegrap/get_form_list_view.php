@@ -1001,7 +1001,7 @@ function get_form_list_view($properties) {
                                         'reference_code' => $form['reference_code'],
                                         'address_name' => $form['address_name']);
 
-                                    $browse_fields[$key]['filters_for_sorting'][] = $browse_filter_lowercase;
+                                    $browse_fields[$key]['filters_for_sorting'][] = $browse_filter;
 
                                 // Otherwise this filter has already been added, so increase count.
                                 } else {
@@ -1011,8 +1011,8 @@ function get_form_list_view($properties) {
 
                         // Otherwise this filter has only one value so process it in a different way.
                         } else {
-                            // Prepare a lowercase version of the browse filter that we will use for sorting.
-                            $browse_filter_for_sorting = mb_strtolower($browse_filter);
+                            // Remember the stored value of the browse filter, that we will use for sorting.
+                            $browse_filter_for_sorting = $browse_filter;
 
                             // If this browse field is a date or date and time field,
                             // and this browse field has a date format, then update the browse filter
@@ -1102,7 +1102,7 @@ function get_form_list_view($properties) {
                                     'reference_code' => $form['reference_code'],
                                     'address_name' => $form['address_name']);
 
-                                $dynamic_fields[$key]['filters_for_sorting'][] = $filter_lowercase;
+                                $dynamic_fields[$key]['filters_for_sorting'][] = $filter;
 
                             // Otherwise this filter has already been added, so increase count.
                             } else {
@@ -1118,8 +1118,8 @@ function get_form_list_view($properties) {
                     // Otherwise this filter has only one value so process it in a different way.
                     } else {
 
-                        // Prepare a lowercase version of the browse filter that we will use for sorting.
-                        $filter_for_sorting = mb_strtolower($filter);
+                        // Remember the stored value of the filter, that we will use for sorting.
+                        $filter_for_sorting = $filter;
 
                         // Convert filter to output format, so dates and etc. will appear
                         // as visitors expect them instead of db values.
@@ -1170,7 +1170,7 @@ function get_form_list_view($properties) {
                     }
 
                     // Use filters for sorting array in order to sort the filters array.
-                    array_multisort($browse_fields[$key]['filters_for_sorting'], $sort_order, $browse_fields[$key]['filters']);
+                    $browse_fields[$key]['filters'] = pg_geo_sort_filter_values($browse_fields[$key]['filters'], $browse_fields[$key]['filters_for_sorting'], $field['type'], $sort_order === SORT_DESC);
 
                     // Remove filters for sorting array, because it is no longer needed.
                     unset($browse_fields[$key]['filters_for_sorting']);
@@ -1212,7 +1212,7 @@ function get_form_list_view($properties) {
                 // that will be ordered below based on the option order in the custom form,
                 // because we want filters that no longer exist as options,
                 // to be ordered at the bottom with some default alphabetical order.
-                array_multisort($dynamic_fields[$key]['filters_for_sorting'], $sort_order, $dynamic_fields[$key]['filters']);
+                $dynamic_fields[$key]['filters'] = pg_geo_sort_filter_values($dynamic_fields[$key]['filters'], $dynamic_fields[$key]['filters_for_sorting'], $field['type'], $sort_order === SORT_DESC);
 
                 // Remove filters for sorting array, because it is no longer needed.
                 unset($dynamic_fields[$key]['filters_for_sorting']);

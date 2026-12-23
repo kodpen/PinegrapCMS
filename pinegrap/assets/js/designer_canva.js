@@ -56,6 +56,20 @@
         return window.pgTokenFetch(body);
     }
 
+    // Two file names in the order of the page's language, numbers by their
+    // size. A page without a language, or with one the browser refuses,
+    // takes the browser's own order.
+    function byName(a, b) {
+        var lang = (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.lang : '';
+        var options = { numeric: true, sensitivity: 'base' };
+
+        try {
+            return a.localeCompare(b, lang || undefined, options);
+        } catch (e) {
+            return a.localeCompare(b, undefined, options);
+        }
+    }
+
     // Files chosen or dropped together, in their names' number order: Canva
     // numbers a design's pages (1.png … 10.png) and a browser may list them
     // as text sorts ("10" before "2"). Equal names keep their order. Pure.
@@ -65,7 +79,7 @@
         });
 
         list.sort(function (a, b) {
-            var by = String(a.file.name || '').localeCompare(String(b.file.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+            var by = byName(String(a.file.name || ''), String(b.file.name || ''));
             return by || (a.at - b.at);
         });
 
