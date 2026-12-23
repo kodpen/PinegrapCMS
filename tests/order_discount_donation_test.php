@@ -240,3 +240,76 @@ function test_order_discount_donation_in_the_oss_report()
 
 	pg_assert_same(array('DE|goods|20.000' => array(9000, 1800), 'DE|goods|0.000' => array(20000, 0)), $groups);
 }
+
+// The order's invoice adds up to the order; an order placed before the moment
+// keeps the sharing it was charged by. Run apart: the lines ask the order.
+function order_discount_donation_invoice_run($order_date)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgdonation');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$item = array('product_id' => 7, 'product_name' => 'Item', 'short_description' => '', 'quantity' => 1);
+	$items = array(
+		$item + array('id' => 11, 'price' => 10000, 'tax_total' => 2000, 'tax_rate' => '20.000', 'product_selection_type' => 'quantity'),
+		$item + array('id' => 12, 'price' => 20000, 'tax_total' => 0, 'tax_rate' => '0.000', 'product_selection_type' => 'donation'),
+	);
+
+	file_put_contents($file, '<?php' . "\n"
+		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. 'define("PG_ERP_ENTRY", true);' . "\n"
+		. 'function lang($t) { return $t; }' . "\n"
+		. 'function pg_config_text($name) { return "1700000000"; }' . "\n"
+		. 'function db_item($sql) { return array("status" => "complete", "order_date" => ' . (int) $order_date . '); }' . "\n"
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/order_discount_donation.php";' . "\n"
+		. 'require PG_FUNCTIONS_DIR . "/includes/erp/money.php";' . "\n"
+		. 'require PG_FUNCTIONS_DIR . "/includes/erp/order_bridge.php";' . "\n"
+		. '$built = erp_order_lines(array("id" => 5, "discount" => 1000, "tax" => 1800), ' . var_export($items, true) . ', false);' . "\n"
+		. 'echo json_encode(array(array_column($built["lines"], "discount_amount"), array_column($built["lines"], "tax_total"), $built["totals"]["grand_total"]));');
+
+	$out = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	$built = json_decode(implode("\n", $out), true);
+
+	return (($code === 0) && is_array($built)) ? $built : array('error' => $code . ': ' . implode("\n", $out));
+}
+
+function test_order_discount_donation_in_the_invoice()
+{
+	$built = order_discount_donation_invoice_run(1700000500);
+
+	if ($built === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1000, 0), array(1800, 0), 30800), $built, 'the order total');
+
+	$earlier = order_discount_donation_invoice_run(1600000000);
+	pg_assert_same(array(333, 667), $earlier[0] ?? $earlier, 'an earlier order: shared over both lines');
+}
+
+// Every query whose rows reach erp_order_lines() names the donation lines.
+function test_order_discount_donation_is_read_by_the_invoice_queries()
+{
+	$files = array(
+		'includes/erp/order_bridge.php',
+		'includes/erp/order_refund.php',
+		'includes/erp/profit.php',
+		'includes/erp/api_documents.php',
+		'includes/fn/accounting_sync_xero.php',
+		'includes/fn/parasut.php',
+	);
+
+	foreach ($files as $file) {
+		pg_assert_contains('products.selection_type AS product_selection_type', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
