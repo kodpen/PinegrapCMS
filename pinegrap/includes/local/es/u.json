@@ -47,7 +47,6 @@
     "Unable to fetch remote hash reference.": "No se puede obtener la referencia remota de hashes.",
     "Unable to resolve current working directory.": "No se puede determinar el directorio de trabajo actual.",
     "Unable to resolve directory for file integrity check.": "No se puede determinar el directorio para la comprobación de integridad de los archivos.",
-    "Unable to write to config file. Please check that the data/ directory exists and is writable by the web server.": "No se puede escribir en el archivo de configuración. Compruebe que el directorio data/ existe y que el servidor web puede escribir en él.",
     "Unallocated": "Sin asignar",
     "Unanswered": "Sin responder",
     "Unanswered questions ({var:1})": "Preguntas sin responder ({var:1})",

@@ -198,3 +198,15 @@ function test_orders_list_country_exact_takes_orders_without_a_country()
 	pg_assert_same(" AND (orders.billing_country IN ('TR', 'Turkey'))", pg_order_billing_country_exact_where(array('TR', 'Turkey'), array()));
 	pg_assert_same(" AND ((orders.billing_country IN ('TR')) OR ((orders.billing_country = '') AND (orders.billing_state IN ('Istanbul', 'O\\'Hare'))))", pg_order_billing_country_exact_where(array('TR'), array('Istanbul', "O'Hare")));
 }
+
+// A full disk while the files are written: every order was marked as exported
+// before there was a file, and the answer was a 200 with a cut or missing zip.
+function test_orders_list_parasut_export_needs_its_file()
+{
+	$block = orders_list_bulk_case('export_orders_for_parasut', 'remove_card_data');
+	$failed = strpos($block, 'if (!$parasut_written) {');
+	pg_assert_true($failed !== false, 'the written files are checked');
+	pg_assert_true($failed > strpos($block, '@$zip->close()'), 'once the archive is closed');
+	pg_assert_true($failed < strpos($block, 'SET parasut_exported = 1'), 'and before an order is marked');
+	pg_assert_true($failed < strpos($block, "header('Content-Description"), 'and before anything is sent');
+}

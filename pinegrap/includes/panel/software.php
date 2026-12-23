@@ -83,6 +83,10 @@ function pg_panel_software_backup($request, $action)
         exit();
     }
 
+    // The folder this backup is written into: beside an earlier finished
+    // backup of the same name, which stays until this one is whole.
+    $backup_path = pg_backup_folder_target($backup_location . $backup_folder_name);
+
     switch ($step) {
 
         case 'create_backup_folder':
@@ -115,14 +119,17 @@ function pg_panel_software_backup($request, $action)
                 exit();
             }
 
-            if (!is_dir($backup_location . $backup_folder_name)) {
-                @mkdir($backup_location . $backup_folder_name, 0777, true);
+            pg_backup_folder_sweep();
+            $backup_path = pg_backup_folder_target($backup_location . $backup_folder_name, true);
+
+            if (!is_dir($backup_path)) {
+                @mkdir($backup_path, 0777, true);
             }
 
             // mkdir() fails without a word when the folder is not writable
             // or the path is too long for the system; the later steps would
             // then fail on a missing folder with a library message.
-            if (!is_dir($backup_location . $backup_folder_name) || !pg_dir_writable($backup_location . $backup_folder_name)) {
+            if (!is_dir($backup_path) || !pg_dir_writable($backup_path)) {
                 $mkdir_reason = pg_dir_writable($backup_location)
                     ? lang('the server refused a folder of that name.')
                     : lang('the data/backups folder does not accept new files.');
@@ -136,9 +143,8 @@ function pg_panel_software_backup($request, $action)
 
             // Until the check step finds every part in, the folder is listed
             // as incomplete: a tab closed while the files are copied leaves a
-            // dump beside half of the files, or, when an existing backup is
-            // replaced, beside the files of the old one.
-            pg_backup_folder_writing($backup_location . $backup_folder_name, true);
+            // dump beside half of the files.
+            pg_backup_folder_writing($backup_path, true);
 
             //return success json output
             $response = array(
@@ -155,17 +161,16 @@ function pg_panel_software_backup($request, $action)
             // first backup Mysql because, if there is timeout when file copy mysql important for us. so even timeout to copy files or layouts we have mysql dump anyway.
             // The same dump the automatic backup writes: pg_backup_dump_database().
             try {
-                if (!is_dir($backup_location . $backup_folder_name) || !pg_dir_writable($backup_location . $backup_folder_name)) {
+                if (!is_dir($backup_path) || !pg_dir_writable($backup_path)) {
                     throw new \Exception(lang('the backup folder is missing or does not accept files.'));
                 }
-                pg_backup_dump_database($backup_location . $backup_folder_name . '/sql.sql');
+                pg_backup_dump_database($backup_path . '/sql.sql');
             } catch (\Exception $e) {
                 $backups_error_message = $e->getMessage();
 
                 //if mysql error and backup folder is empty, delete it.
-                if (is_dir($backup_location . $backup_folder_name) && count(glob($backup_location . $backup_folder_name . '/*')) === 0) {
-                    pg_backup_folder_writing($backup_location . $backup_folder_name, false);
-                    @rmdir($backup_location . $backup_folder_name);
+                if (is_dir($backup_path) && (($backup_path !== $backup_location . $backup_folder_name) || (count(glob($backup_path . '/*')) === 0))) {
+                    pg_backup_delete_tree($backup_path);
                 }
 
                 log_activity(lang(array('string' => 'The database dump for the software backup failed: {var:1}', 'vars' => array($backups_error_message))), $_SESSION['sessionusername']);
@@ -193,22 +198,22 @@ function pg_panel_software_backup($request, $action)
         case 'clear_files_and_layouts':
             //Prepare for files and layouts**
             //if files directory not exist Create directory
-            if (!file_exists($backup_location . $backup_folder_name . '/files')) {
-                mkdir($backup_location . $backup_folder_name . '/files', 0777, true);
+            if (!file_exists($backup_path . '/files')) {
+                mkdir($backup_path . '/files', 0777, true);
             }
             //if layouts directory not exist Create directory
-            if (!file_exists($backup_location . $backup_folder_name . '/layouts')) {
-                mkdir($backup_location . $backup_folder_name . '/layouts', 0777, true);
+            if (!file_exists($backup_path . '/layouts')) {
+                mkdir($backup_path . '/layouts', 0777, true);
             }
             //CLEAR//
             // delete all files from template files directory
-            $files = pg_glob_brace($backup_location . $backup_folder_name . '/files/{,.}*'); // get all file names
+            $files = pg_glob_brace($backup_path . '/files/{,.}*'); // get all file names
             foreach ($files as $file) { // iterate files
                 if (is_file($file))
                     unlink($file); // delete file
             }
             // delete all files from template layouts directory
-            $layouts = pg_glob_brace($backup_location . $backup_folder_name . '/layouts/{,.}*'); // get all layouts names
+            $layouts = pg_glob_brace($backup_path . '/layouts/{,.}*'); // get all layouts names
             foreach ($layouts as $layout) { // iterate layouts files
                 if (is_file($layout))
                     unlink($layout); // delete layouts files
@@ -229,15 +234,15 @@ function pg_panel_software_backup($request, $action)
 
             //WRITE//
             // prepare path to template files
-            $backup_files_path = $backup_location . $backup_folder_name . '/files/';
+            $backup_files_path = $backup_path . '/files/';
             $failed = pg_backup_copy_folder(FILE_DIRECTORY_PATH, rtrim($backup_files_path, '/'));
 
             // A half-copied folder would be listed and downloadable as a
             // complete backup; removing it also gives back the space a full
             // disk ran out of.
             if ($failed) {
-                pg_backup_delete_tree($backup_location . $backup_folder_name);
-                $copy_error = pg_backup_copy_failure_message($failed);
+                pg_backup_delete_tree($backup_path);
+                $copy_error = pg_backup_copy_failure_message($failed, 3, $backup_path !== $backup_location . $backup_folder_name);
                 log_activity(lang(array('string' => 'Software Backup ({var:1}) failed: {var:2}', 'vars' => array($backup_folder_name, $copy_error))), $_SESSION['sessionusername']);
                 $response = array(
                     'status' => 'error',
@@ -261,15 +266,15 @@ function pg_panel_software_backup($request, $action)
 
             //WRITE//
             // prepare path to template layouts
-            $backup_layouts_path = $backup_location . $backup_folder_name . '/layouts/';
+            $backup_layouts_path = $backup_path . '/layouts/';
             $failed = pg_backup_copy_folder(LAYOUT_DIRECTORY_PATH, rtrim($backup_layouts_path, '/'));
 
             // A half-copied folder would be listed and downloadable as a
             // complete backup; removing it also gives back the space a full
             // disk ran out of.
             if ($failed) {
-                pg_backup_delete_tree($backup_location . $backup_folder_name);
-                $copy_error = pg_backup_copy_failure_message($failed);
+                pg_backup_delete_tree($backup_path);
+                $copy_error = pg_backup_copy_failure_message($failed, 3, $backup_path !== $backup_location . $backup_folder_name);
                 log_activity(lang(array('string' => 'Software Backup ({var:1}) failed: {var:2}', 'vars' => array($backup_folder_name, $copy_error))), $_SESSION['sessionusername']);
                 $response = array(
                     'status' => 'error',
@@ -291,7 +296,7 @@ function pg_panel_software_backup($request, $action)
 
         case 'create_htaccess_and_config':
             //create .htaccess file to make directory unaccessable.
-            file_put_contents($backup_location . $backup_folder_name . '/.htaccess', 'deny from all');
+            file_put_contents($backup_path . '/.htaccess', 'deny from all');
             //return success json output
             $response = array(
                 'status' => 'success',
@@ -304,12 +309,12 @@ function pg_panel_software_backup($request, $action)
 
         case 'check':
 
-            if (file_exists($backup_location . $backup_folder_name)) {
+            if (file_exists($backup_path)) {
 
-                if (file_exists($backup_location . $backup_folder_name . '/sql.sql')) {
-                    if (file_exists($backup_location . $backup_folder_name . '/files')) {
-                        if (file_exists($backup_location . $backup_folder_name . '/layouts')
-                            && pg_backup_folder_writing($backup_location . $backup_folder_name, false)) {
+                if (file_exists($backup_path . '/sql.sql')) {
+                    if (file_exists($backup_path . '/files')) {
+                        if (file_exists($backup_path . '/layouts')
+                            && pg_backup_folder_finish($backup_location . $backup_folder_name)) {
                             $liveform_backups = new liveform('backups');
 
                             log_activity(lang(array('string' => 'Backup ({var:1}) created.', 'vars' => array($backup_folder_name))), $_SESSION['sessionusername']);
