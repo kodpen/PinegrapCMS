@@ -108,3 +108,16 @@ function test_cake_shop_the_day_asked_for_outlives_its_arrival_date()
 		pg_assert_true(strpos($source, 'FROM arrival_dates') === false, $file . ' reads the arrival through the shared helper');
 	}
 }
+
+function test_cake_shop_the_shipping_report_counts_a_deleted_products_lines()
+{
+	$kept = pg_shipping_report_line_product(array('product_id' => '901', 'product_name' => 'CAKE-S', 'live_product_id' => '901', 'name' => 'CAKE-S-NEW', 'short_description' => 'Small cake'));
+	pg_assert_same(array('key' => '901', 'id' => 901, 'name' => 'CAKE-S-NEW', 'short_description' => 'Small cake'), $kept, 'a product of the shop, as it is named now');
+
+	$gone = pg_shipping_report_line_product(array('product_id' => '902', 'product_name' => 'CAKE-L', 'live_product_id' => null, 'name' => null, 'short_description' => null));
+	pg_assert_same(array('key' => '902:CAKE-L', 'id' => 0, 'name' => 'CAKE-L', 'short_description' => ''), $gone, 'a deleted one by the name the order kept, without a link');
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_shipping_report.php');
+	pg_assert_true(strpos($source, 'products.id IS NOT NULL') === false, 'its lines are still to be made and sent');
+	pg_assert_true(strpos($source, 'pg_shipping_report_line_product(') !== false, 'the report names each line through it');
+}
