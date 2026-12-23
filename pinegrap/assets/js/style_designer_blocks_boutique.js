@@ -229,7 +229,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 step(_sdT('Mark where the paper meets and measure the length in millimetres.')),
                 step(_sdT('Find the nearest circumference above: that is your size.'))
             ]),
-            kit.link(_sdT('Ask for a free ring sizer'), '#', 'btn btn-outline-secondary w-100', _sdT('Sizer Link'))
+            kit.link(_sdT('Ask for a free ring sizer'), '#', 'btn btn-secondary w-100', _sdT('Sizer Link'))
         ]);
 
         return kit.section('py-5', _sdT('Boutique (Ring Size Guide)'), [

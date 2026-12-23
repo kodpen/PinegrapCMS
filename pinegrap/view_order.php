@@ -38,6 +38,9 @@ $liveform = new liveform('view_order');
 // what was changed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opened_earlier.php');
 
+// Whether the event date of a line still takes place.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -1498,8 +1501,10 @@ if (!$_POST) {
                 }
 
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                    $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
-                    $output_line_meta[] = h($calendar_event['name']) . ' ' . $calendar_event['date_and_time_range'];
+                    $output_line_meta[] = pg_order_view_line_event(
+                        get_calendar_event($calendar_event_id, $recurrence_number),
+                        pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
+                    );
                 }
                 
                 $output_shipped_quantity_field = '';
@@ -1822,8 +1827,10 @@ if (!$_POST) {
             }
 
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
-                $output_line_meta[] = h($calendar_event['name']) . ' ' . $calendar_event['date_and_time_range'];
+                $output_line_meta[] = pg_order_view_line_event(
+                    get_calendar_event($calendar_event_id, $recurrence_number),
+                    pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
+                );
             }
             
             $output_recurring_payment_period = '';
@@ -3298,13 +3305,13 @@ if (!$_POST) {
         // The return invoice for the same lines comes next, filled in; the
         // operator checks it and saves. Nothing is issued without them.
         if (is_array($refund_by_lines) && ($refund_source['source'] === 'invoice')) {
-            $return_query = array('invoice_id' => (int) $refund_source['invoice_id'], 'back_order' => $order_id, 'qty' => array());
-            foreach ($refund_by_lines['quantities'] as $line_id => $count) {
-                $return_query['qty'][(int) $line_id] = $count;
-            }
             $liveform_return = new liveform('add_erp_return');
             $liveform_return->add_notice(lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_cents)))));
-            go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query($return_query));
+            go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
+                'invoice_id' => (int) $refund_source['invoice_id'],
+                'back_order' => $order_id,
+                'refund'     => erp_return_hand_off_keep((int) $refund_source['invoice_id'], $refund_by_lines['quantities']),
+            )));
         }
 
         $liveform->add_notice(lang('The refund has been processed.'));
@@ -3404,6 +3411,19 @@ if (!$_POST) {
             $liveform->add_notice(h($refund_credit['mailed']
                 ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array(pg_return_money_text($refund_credit['amount'], $refund_row), pg_return_money_text($refund_credit['credit']))))
                 : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => array(pg_return_money_text($refund_credit['amount'], $refund_row), pg_return_money_text($refund_credit['credit']))))));
+
+            // Store credit whose receipt is not tied to the order is still on
+            // the customer's account; whoever sees the documents card is told.
+            if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']))) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+                $refund_untied = erp_order_credit_message($order_id);
+
+                if ($refund_untied !== '') {
+                    $liveform->add_warning(h($refund_untied));
+                }
+            }
+
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 

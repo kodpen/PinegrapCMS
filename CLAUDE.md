@@ -127,8 +127,7 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    the step before it has landed, under the queue limit; the plan file is
    the hand-over. Work in one file or on one screen is given out as one
    task and one PR (`workflow/coordinator-worker-steps.md`).
-   Design template work is open: the shipped templates' second round as
-   plan steps side by side, a new template only with the architect's brief
+   Design templates: the shipped ones are updated, no new template is made
    (`workflow/coordinator-no-plans.md`).
 7. **Shared hot files.** A PR never edits `changelog.txt`: its body names the
    `[NEW]` line or the `[SCHEME]` item. Translation keys only with

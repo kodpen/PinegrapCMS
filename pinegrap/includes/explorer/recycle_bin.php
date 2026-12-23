@@ -496,7 +496,7 @@ function pg_delete_page_record($page_id, $user)
         WHERE page_id = '" . e($page_id) . "'");
 
     if (!$page) {
-        return array('status' => 'success', 'message' => '');
+        return array('status' => 'success', 'message' => '', 'gone' => true);
     }
 
     // The folder right is decided for the user this deletion is made for,
@@ -695,9 +695,13 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, 
 }
 
 // Permanently delete one bin entry (or any item, when the bin fallback is
-// off). Returns array('status', 'message').
+// off). Returns array('status', 'message', 'gone'); an item that was not there
+// any more is a success with 'gone' true: its bin record is cleared and nothing
+// was deleted.
 function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
 {
+    $gone = false;
+
     switch ($item_kind) {
 
         case 'file':
@@ -705,6 +709,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($item_id) . "'");
 
             if (!$file) {
+                $gone = true;
                 break;
             }
 
@@ -734,6 +739,8 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             if ($result['status'] != 'success') {
                 return $result;
             }
+
+            $gone = !empty($result['gone']);
             break;
 
         // A short link is one row and an address. Nothing on disk, nothing
@@ -753,6 +760,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $short_link = pg_short_link_by_id($user, $item_id, true);
 
             if (!$short_link) {
+                $gone = true;
                 break;
             }
 
@@ -769,6 +777,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $kept_style = pg_recycle_style_record($item_id);
 
             if ($kept_style === null) {
+                $gone = true;
                 break;
             }
 
@@ -784,6 +793,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
             if (!$folder) {
+                $gone = true;
                 break;
             }
 
@@ -836,6 +846,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $group = db_item("SELECT id, name FROM product_groups WHERE (id = '" . e($item_id) . "') AND (recycled = '1')");
 
             if (!$group) {
+                $gone = true;
                 break;
             }
 
@@ -875,6 +886,7 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             $product = db_item("SELECT id, name FROM products WHERE (id = '" . e($item_id) . "') AND (recycled = '1')");
 
             if (!$product) {
+                $gone = true;
                 break;
             }
 
@@ -890,5 +902,5 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
         db("DELETE FROM recycle_bin WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
     }
 
-    return array('status' => 'success', 'message' => '');
+    return array('status' => 'success', 'message' => '', 'gone' => $gone);
 }

@@ -2254,6 +2254,77 @@ function pg_acct_order_history_html($rows, $linked, $totals)
 }
 
 /**
+ * The access the member bought, as the classic My Account page lists it: a
+ * product a row with the last day of its access. '' without any.
+ *
+ * @param array $rows pg_order_access_bought()
+ * @return string HTML
+ */
+function pg_acct_bought_access_html($rows)
+{
+    if (!$rows) return '';
+    $html = '<div class="pg-sw-bought-access my-4"><h2 class="h5 fw-semibold mb-3">' . h(lang('Purchased Access')) . '</h2><div class="list-group">';
+    foreach ($rows as $row) {
+        $html .= '<div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-1">'
+               . '<span class="fw-semibold text-break">' . h($row['name']) . '</span>'
+               . '<span class="text-body-secondary small">' . h(pg_order_access_bought_until($row)) . '</span></div>';
+    }
+    return $html . '</div></div>';
+}
+
+/**
+ * Puts the bought access into a my account tree, which has no element for
+ * it: right after the order history (the section, or the opened list with
+ * the table or the condition it stands in). An account page without one gets
+ * it before its submissions list. A tree that is neither, such as a greeting
+ * in a header, gets nothing.
+ *
+ * @param array  $tree
+ * @param string $html pg_acct_bought_access_html()
+ * @return bool whether the tree took it
+ */
+function pg_acct_place_bought_access(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree)) return false;
+    $new = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $html), 'children' => array());
+
+    // 'done', 'up' when $node cannot hold the block beside what was found in
+    // it, or '' when nothing was found.
+    $place = function (&$node, $orders) use (&$place, $new) {
+        if (empty($node['children']) || !is_array($node['children'])) return '';
+        foreach ($node['children'] as $i => $child) {
+            if (!is_array($child)) continue;
+            $is_loop = (($child['type'] ?? '') === 'loop_area');
+            $source  = (string)($child['props']['source'] ?? '');
+            if ($orders) {
+                $found = ($is_loop && $source === 'account.orders') ? 'up'
+                       : ((($child['props']['_bindings']['section'] ?? '') === 'order_history') ? 'here' : $place($node['children'][$i], true));
+            } else {
+                $found = ($is_loop && $source === '') ? 'here' : $place($node['children'][$i], false);
+            }
+            if ($found === '') continue;
+            if ($found === 'done') return 'done';
+            $tag = strtolower((string)($node['props']['tag'] ?? ''));
+            $row = in_array($tag, array('table', 'thead', 'tbody', 'tr', 'ul', 'ol', 'dl'), true)
+                || strpos(' ' . ($node['props']['cssClass'] ?? '') . ' ', ' list-group ') !== false
+                || !empty($node['props']['_bindings']['eo_visible_if']) || !empty($node['props']['_bindings']['show_if']);
+            if ($orders && $found === 'up' && $row) return 'up';
+            array_splice($node['children'], $orders ? $i + 1 : $i, 0, array($new));
+            return 'done';
+        }
+        return '';
+    };
+
+    $found = $place($tree, true);
+    if ($found === 'up') $tree['children'][] = $new;
+    if ($found !== '') return true;
+
+    $json = (string)json_encode($tree);
+    if (strpos($json, '__change_password_url') === false && strpos($json, '__profile_url') === false) return false;
+    return $place($tree, false) === 'done';
+}
+
+/**
  * The elements that take a my account section's place when the designer
  * opens it ("Convert to design elements"), the twin of _sdAccountPart():
  * the order history on the account.orders list, the bookings on the two

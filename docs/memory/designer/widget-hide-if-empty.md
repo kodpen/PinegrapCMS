@@ -18,8 +18,8 @@ module: widgets_finish
 - `[data-pg-empty-wait][hidden]{display:none!important}` is printed once before the widget, so Bootstrap's `d-flex` cannot show it.
 
 ## What about a tab whose pane is empty?
-- A Bootstrap tab pane (`tab-pane`, with an id) carrying the mark takes its tab along when it goes (`pg_sw_finish_drop_tabs()`, finish pass): the first tab left opens, the last one takes the menu and the empty frame with it. A pane waiting for a variant keeps its tab.
-- The product page's default layout marks its Details pane: a product without details opened on an empty Details tab before (#18536). A saved layout gets it with "Hide when empty" on the pane.
+- A Bootstrap tab pane (`tab-pane`, with an id) carrying the mark takes its tab along when it goes (`pg_sw_finish_drop_tabs()`, finish pass): the first tab with a pane to show opens, the last one takes the menu, the frame and the element that held only them. The tab of a pane waiting for a variant waits hidden with it ([[product-page-empty-tabs]]).
+- The product page's default layout marks its Details pane: a product without details opened on an empty Details tab before (#18536). A page saved earlier is corrected when drawn ([[product-page-empty-tabs]]); a pane made by hand gets it with "Hide when empty".
 
 ## What does the editor give?
 - Bind Data, "Hide when empty" on any element of a widget but root and loops (`_sdHideEmptyRows()`); inside a marked box also "Value of the box around it" (`pg-field-value`). Turning the first on for a box holding one list and no value element marks the list's holder as the value (`_sdHideEmptyPickValue()`), so the heading goes with an empty list.

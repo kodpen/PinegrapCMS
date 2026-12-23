@@ -267,8 +267,9 @@ function pg_privacy_rules_catalogue()
     return array(
         'contacts' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'contacts', 'entries' => null),
         // A submission goes with its answers, files, revisions and the SEO
-        // audit of its record page, as when it is deleted.
-        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'seo_record', 'forms')),
+        // audit of its record page, as when it is deleted, and with the Data
+        // table rows a flow added for it.
+        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'seo_record', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
         'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
@@ -1406,8 +1407,8 @@ function _pg_privacy_rule_scope(array $lists)
 {
     $scope = array();
 
-    foreach (array('user_ids', 'contact_ids', 'emails', 'actors', 'tokens', 'phones', 'order_ids', 'form_ids', 'account_ids', 'conversation_ids', 'file_ids', 'return_ids', 'audit_ids', 'cell_ids', 'revision_form_ids', 'wtable_row_ids', 'wtable_bin_ids', 'request_ids', 'volunteer_ids') as $key) {
-        $scope[$key] = isset($lists[$key]) ? array_values($lists[$key]) : array();
+    foreach (array('user_ids', 'contact_ids', 'emails', 'actors', 'tokens', 'phones', 'order_ids', 'form_ids', 'account_ids', 'conversation_ids', 'file_ids', 'return_ids', 'audit_ids', 'cell_ids', 'revision_form_ids', 'wtable_row_ids', 'wtable_bin_ids', 'wtable_added_ids', 'wtable_bin_added_ids', 'wtable_form_rows', 'request_ids', 'volunteer_ids') as $key) {
+        $scope[$key] = isset($lists[$key]) ? (($key === 'wtable_form_rows') ? $lists[$key] : array_values($lists[$key])) : array();
     }
 
     return $scope;
@@ -1422,7 +1423,9 @@ function _pg_privacy_rule_scope(array $lists)
  * @param int    $cutoff
  * @param int    $now
  * @param bool   $apply
- * @return array  skip (reason or ''), tables (pg_privacy_erase_run())
+ * @return array  skip (reason or ''), tables (pg_privacy_erase_run()), and
+ *                wtables (pg_privacy_wtable_form_tables()) of a rule that
+ *                deletes form submissions
  */
 function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
 {
@@ -1506,7 +1509,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
             $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND (form_id = '" . $id . "')"));
         }
 
-        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids);
+        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids) + pg_privacy_wtable_form_scope(array($id));
     } else {
         $row = db_item("SELECT user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();
@@ -1534,7 +1537,48 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
 
     $scope = ($key === 'contacts') ? $person : _pg_privacy_rule_scope($lists);
 
-    return array('skip' => '', 'tables' => pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key)));
+    return array('skip' => '', 'tables' => pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key)), 'wtables' => $scope['wtable_form_rows']);
+}
+
+/**
+ * The Data table rows deleted so far, by table, with one submission's added.
+ * Pure.
+ *
+ * @param array $deleted  table id => name, rows
+ * @param array $tables   pg_privacy_wtable_form_tables()
+ * @return array
+ */
+function pg_privacy_rule_wtables_add(array $deleted, array $tables)
+{
+    foreach ($tables as $id => $table) {
+        if ((int) $table['deleted'] > 0) {
+            $deleted[$id] = array('name' => (string) $table['name'], 'rows' => (isset($deleted[$id]) ? $deleted[$id]['rows'] : 0) + (int) $table['deleted']);
+        }
+    }
+
+    return $deleted;
+}
+
+/**
+ * The Site Log line of the Data table rows the rules deleted: each table's
+ * name and its count, nothing of a row. Pure but for lang().
+ *
+ * @param array $deleted  pg_privacy_rule_wtables_add()
+ * @return string  '' for none
+ */
+function pg_privacy_rule_wtables_line(array $deleted)
+{
+    if (!$deleted) {
+        return '';
+    }
+
+    $parts = array();
+
+    foreach ($deleted as $table) {
+        $parts[] = $table['name'] . ': ' . pg_format_number($table['rows'], 0);
+    }
+
+    return lang(array('string' => 'general job deleted the Data table rows a flow had added for form submissions past their period: {var:1}', 'vars' => array(implode(', ', $parts))));
 }
 
 /**
@@ -1639,6 +1683,7 @@ function pg_privacy_rules_due($now = null)
  * The nightly rules pass: each rule due goes through its rows in slices,
  * from the last id done, within the time budget; a pass that reaches its
  * end writes its audit line (pg_privacy_rule_audit_entry()) and the time.
+ * The Data table rows this call deleted get one Site Log line.
  * A rule switched off or waiting for a new yes drops a pass under way.
  *
  * @param int      $seconds
@@ -1653,6 +1698,7 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
     $rules = pg_privacy_rules();
     $state = pg_privacy_rules_state();
     $done = array();
+    $wtables = array();
 
     foreach (pg_privacy_rules_catalogue() as $key => $spec) {
         $rule = $rules[$key];
@@ -1693,6 +1739,7 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
                 $one = pg_privacy_rule_one($key, $id, $cutoff, $now, true);
                 $st['counts'] = pg_privacy_rule_counts_add($st['counts'], $one);
                 $done[$key] = pg_privacy_rule_counts_add($done[$key], $one);
+                $wtables = pg_privacy_rule_wtables_add($wtables, isset($one['wtables']) ? $one['wtables'] : array());
                 $st['cursor'] = (int) $id;
             }
         }
@@ -1704,6 +1751,10 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
 
         $state[$key] = $st;
         pg_config_text_save('privacy_rules_state', json_encode($state));
+    }
+
+    if ($wtables) {
+        log_activity(pg_privacy_rule_wtables_line($wtables), 'UNKNOWN');
     }
 
     return $done;

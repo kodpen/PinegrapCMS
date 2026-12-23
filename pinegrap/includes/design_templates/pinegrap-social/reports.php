@@ -412,10 +412,14 @@ $report_words = function ($label, $sample, $field) use ($el, $para, $bind) {
         $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $sample), $bind($field))),
     ));
 };
-// A file the report carries, as a link that opens it.
-$report_file = function () use ($link) {
-    return array($link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => 'screenshot', 'text' => 'screenshot'))));
+// A file the report carries, as a link that opens it. The hidden value tells
+// whether there is one: a link counts as content even without an address.
+$report_file = function () use ($link, $span, $bind) {
+    return array(
+        $span('screenshot.png', 'pg-field-value d-none', lang('Value'), $bind('screenshot')),
+        $link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => 'screenshot', 'text' => 'screenshot'))),
+    );
 };
 
 // A report's record view, as the nodes of the widget: the not-found notice,
@@ -428,7 +432,7 @@ $report_record = function ($back_key, $back_text, $missing, $staff, $more) use (
             $report_fact(lang('Reported by'), array($span($report_sample['by'], 'pg-field-value', lang('Name'), $bind('submitter_name')))),
             $report_fact(lang('Account'), array($span($report_sample['account'], 'pg-field-value', lang('User Name'), $bind('submitter'))))
         ) : array(),
-        $report_fact(lang('Screenshot'), $report_file(), 'text-break pg-hide-if-empty'),
+        $report_fact(lang('Screenshot'), $report_file(), 'text-break'),
         $report_fact(lang('Sent'), array($span(lang('Date'), '', lang('Date'), $bind('submitted_date_and_time')))),
         $staff ? $report_fact(lang('Last activity'), array($span(lang('2 hours ago'), '', lang('Time'), $bind_date('newest_activity_date_and_time', 'relative')))) : array(),
         $report_fact(lang('Reference Code'), array($span('ABC123', 'font-monospace', lang('Reference Code'), $bind('reference_code'))), 'mb-0')

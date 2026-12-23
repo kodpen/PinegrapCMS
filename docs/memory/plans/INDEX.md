@@ -43,7 +43,7 @@
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the repository and pages after it, the connect page, the close-out
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
-- cloud-worker-keys.md: Plan (owner 2026-12-21): after Launch, look whether cloud workers can reach the agent channel and GitHub through an access bundle and hold no key; one step, the architect's
+- cloud-worker-keys.md: Plan (owner 2026-12-21; may start any time since 2026-12-23): look whether cloud workers can reach the agent channel and GitHub through an access bundle and hold no key; one step, the architect's
 - comment-thread-look-server.md: Plan comment-thread-look, steps CTL1 and CTL5: a member's like of a comment (rule, door, counts, privacy, API) and the writer's own edit and delete of a comment
 - comment-thread-look-widget.md: Plan comment-thread-look, steps CTL2, CTL3, CTL4, CTL6: the reply box in place, closed replies, Show more comments, the like control, the short time, share, the new starter layout
 - comment-thread-look.md: Plan (owner 2026-12-16): the comments widget's thread as on social sites: replies under a comment, a reply box in place, members' likes, an action row, own edit, a new starter layout; steps CTL1-CTL7
@@ -63,6 +63,7 @@
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
 - file-screens-removal-upload.md: Plan file-screens-removal, read on development 2026-12-14: Upload File (add_file.php) is the upload door of other screens and the cloud picker's only place; where both go
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
+- flow-writes-post.md: Plan (owner 2026-12-23): a flow box "Write a post" asks Pinegrap AI for a post where the site keeps its posts, a draft by default, live at once with the box's switch; FW1-FW2
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
@@ -133,6 +134,6 @@
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
-- visitor-ai-assistant.md: Plan (approved 2026-10-19, watch list): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat; AI disclosure; Premium licence
+- visitor-ai-assistant.md: Plan (approved 2026-10-19; after the launch, a release of its own): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
 - widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time

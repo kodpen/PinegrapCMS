@@ -282,7 +282,7 @@ function test_workspace_flow_row_write_runs_through_the_store()
 	pg_assert_contains('ws_step_row_cells_refusal($columns, $cells, $kind)', $check);
 
 	$run = workspace_flow_row_write_test_source('ws_step_run');
-	$write = strpos($run, 'ws_step_row_do($owner, $action)');
+	$write = strpos($run, 'ws_step_row_do($owner, $action, (int) $run[\'flow_id\'])');
 
 	pg_assert_true($write !== false, 'the run writes the row');
 	pg_assert_true(strpos($run, 'WS_STEP_BEGAN . $kind') < $write, 'began is written first: a box stopped half way never writes twice');

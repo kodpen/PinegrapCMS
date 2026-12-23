@@ -95,7 +95,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.p(_sdT('Homes, schools and workplaces built by our own crews, with one site manager you can call from the first visit to the handover.'), 'text-body-secondary mb-4'),
                     kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                         kit.link(_sdT('Request a Quote'), '#', 'btn btn-primary rounded-0 px-4', _sdT('Quote Link')),
-                        kit.link(_sdT('See Our Projects'), '#', 'btn btn-outline-secondary rounded-0 px-4', _sdT('Projects Link'))
+                        kit.link(_sdT('See Our Projects'), '#', 'btn btn-secondary rounded-0 px-4', _sdT('Projects Link'))
                     ]),
                     kit.tag('dl', 'border-top pt-4', _sdT('Board Facts'), [
                         fact(_sdT('We build'), _sdT('New builds, extensions and refurbishments')),

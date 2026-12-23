@@ -92,7 +92,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2 mb-5', _sdT('Buttons'), [
                 kit.link(_sdT('Book Tickets'), '#', 'btn btn-primary btn-lg px-4', _sdT('Tickets Link')),
-                kit.link(_sdT('About the Exhibition'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Exhibition Link'))
+                kit.link(_sdT('About the Exhibition'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Exhibition Link'))
             ]),
             fx(kit.div('', _sdT('Also On'), [
                 kit.h('h2', _sdT('Also on'), 'small text-uppercase fw-semibold text-body-secondary border-bottom pb-2 mb-0'),

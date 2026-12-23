@@ -1058,6 +1058,12 @@ function pg_privacy_erase_tables()
         'audit_log' => array('find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
+        // The Data table rows a flow added for the person's submissions
+        // carry a copy of the answers: they go with them, out of the table
+        // (_pg_privacy_erase_apply_ws_wtable_added()) and out of its bin.
+        // Before the forms, whose ids find them.
+        'ws_wtable_added'              => array('table' => 'ws_wtable_rows', 'find' => array('id' => 'wtable_added_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_wtable_bin_added'          => array('table' => 'ws_wtable_row_bin', 'find' => array('id' => 'wtable_bin_added_ids'), 'action' => 'delete', 'fields' => array()),
         // The revisions of every item the erasure deletes or blanks: an old
         // copy would still hold what the record no longer does.
         'record_revisions'             => array('find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1363,6 +1369,8 @@ function pg_privacy_erase_labels()
         'cart_quotes'                  => lang('Cart quotes'),
         'privacy_requests'             => lang('Privacy requests'),
         'audit_log'                    => lang('Audit trail'),
+        'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
+        'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
@@ -1518,7 +1526,9 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  * @return array  user_ids, contact_ids, emails, tokens, phones, order_ids,
  *                form_ids, account_ids, conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
- *                wtable_row_ids, wtable_bin_ids, application_entry_ids,
+ *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
+ *                wtable_bin_added_ids, wtable_form_rows
+ *                (pg_privacy_wtable_form_tables()), application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
  *                customer_keys, bounce_keys, document_mail_ids,
  *                erp_audit_ids (filled by pg_privacy_erase())
@@ -1742,9 +1752,14 @@ function pg_privacy_erase_scope(array $found)
         }
     }
 
-    // Workflow table rows with a cell naming the person or their records.
-    $scope['wtable_row_ids'] = _pg_privacy_export_column(pg_privacy_wtable_rows($scope)['rows'], 'id');
-    $scope['wtable_bin_ids'] = _pg_privacy_export_column(pg_privacy_wtable_rows($scope, 0, array(), 'bin')['rows'], 'id');
+    // Workflow table rows linked to the person's submissions: those a flow
+    // added go with them.
+    $scope = array_merge($scope, pg_privacy_wtable_form_scope($scope['form_ids']));
+
+    // Workflow table rows with a cell naming the person or their records,
+    // less those that go whole.
+    $scope['wtable_row_ids'] = array_values(array_diff(_pg_privacy_export_column(pg_privacy_wtable_rows($scope)['rows'], 'id'), $scope['wtable_added_ids']));
+    $scope['wtable_bin_ids'] = array_values(array_diff(_pg_privacy_export_column(pg_privacy_wtable_rows($scope, 0, array(), 'bin')['rows'], 'id'), $scope['wtable_bin_added_ids']));
 
     return $scope;
 }
@@ -2102,6 +2117,258 @@ function pg_privacy_wtable_rows(array $scope, $limit = 0, array $ids = array(), 
 }
 
 /**
+ * Whether a workflow table row links to one of these form submissions: a
+ * record-link cell of a column the table has now. A cell left behind by a
+ * deleted column links to nothing, as nobody sees it any more. Pure.
+ *
+ * @param array $types     column id => type, every column the table has
+ * @param array $cells     column id => value, as stored
+ * @param int[] $form_ids
+ * @return bool
+ */
+function pg_privacy_wtable_links_form(array $types, array $cells, array $form_ids)
+{
+    foreach ($cells as $id => $value) {
+        if ((($types[(string) $id] ?? '') !== 'link') || !is_array($value) || (($value['kind'] ?? '') !== 'form')) {
+            continue;
+        }
+
+        $form_id = $value['id'] ?? 0;
+
+        if ((is_int($form_id) || (is_string($form_id) && ctype_digit($form_id))) && ((int) $form_id > 0) && in_array((int) $form_id, $form_ids, true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The workflow table rows that link to these form submissions, in the tables
+ * and in their bins, each with whether a flow added it. A table's rows are
+ * found by their tags (ws_refs), a binned row, which has none, by its JSON;
+ * the link cell itself decides (pg_privacy_wtable_links_form()).
+ *
+ * @param int[] $form_ids
+ * @param int[] $ids       only these rows of the tables, when given
+ * @return array[] store (rows | bin), id (the bin entry's in the bin),
+ *                 table_id, revision, added
+ */
+function pg_privacy_wtable_form_rows(array $form_ids, array $ids = array())
+{
+    $form_ids = _pg_privacy_export_ids($form_ids);
+    $out = array();
+    $types = array();
+
+    if (!$form_ids || !pg_schema_has('ws_wtable_columns', 'type')) {
+        return $out;
+    }
+
+    foreach ($ids ? array('rows') : array('rows', 'bin') as $store) {
+        $table = ($store === 'bin') ? 'ws_wtable_row_bin' : 'ws_wtable_rows';
+
+        if (!pg_schema_has($table, 'cells') || (($store === 'rows') && !pg_schema_has('ws_refs', 'source_type'))) {
+            continue;
+        }
+
+        $mark = pg_schema_has($table, 'added_by_flow') ? 'added_by_flow' : '0 AS added_by_flow';
+        $seen = array();
+
+        foreach (array_chunk($form_ids, 100) as $chunk) {
+            if ($store === 'rows') {
+                $where = "id IN (SELECT source_id FROM ws_refs WHERE (source_type = 'wtable_row') AND (ref_type = 'form') AND " . _pg_privacy_export_in('ref_id', $chunk) . ")"
+                    . ($ids ? " AND " . _pg_privacy_export_in('id', _pg_privacy_export_ids($ids)) : '');
+            } else {
+                $where = pg_privacy_wtable_rows_where(array('contact_ids' => $chunk));
+            }
+
+            foreach (db_items("SELECT id, table_id, revision, cells, " . $mark . " FROM " . $table . " WHERE " . $where . " ORDER BY id") as $row) {
+                $table_id = (int) $row['table_id'];
+
+                if (!isset($types[$table_id])) {
+                    $types[$table_id] = array();
+
+                    foreach (db_items("SELECT id, type FROM ws_wtable_columns WHERE table_id = '" . $table_id . "'") as $column) {
+                        $types[$table_id][(string) $column['id']] = (string) $column['type'];
+                    }
+                }
+
+                $cells = is_string($row['cells']) ? json_decode($row['cells'], true) : null;
+
+                if (isset($seen[(int) $row['id']]) || !is_array($cells) || !pg_privacy_wtable_links_form($types[$table_id], $cells, $form_ids)) {
+                    continue;
+                }
+
+                $seen[(int) $row['id']] = true;
+                $out[] = array(
+                    'store'    => $store,
+                    'id'       => (int) $row['id'],
+                    'table_id' => $table_id,
+                    'revision' => (int) $row['revision'],
+                    'added'    => ((int) $row['added_by_flow'] > 0),
+                );
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Rows linked to form submissions, counted by table: those a flow added,
+ * which go with the submission, and those that stay. The bin counts with its
+ * table. Pure.
+ *
+ * @param array[] $rows   pg_privacy_wtable_form_rows()
+ * @param array   $names  table id => name
+ * @return array  table id => name, deleted, kept
+ */
+function pg_privacy_wtable_form_tables(array $rows, array $names)
+{
+    $tables = array();
+
+    foreach ($rows as $row) {
+        $id = (int) $row['table_id'];
+
+        if (!isset($tables[$id])) {
+            $tables[$id] = array('name' => (string) ($names[$id] ?? ('#' . $id)), 'deleted' => 0, 'kept' => 0);
+        }
+
+        $tables[$id][$row['added'] ? 'deleted' : 'kept']++;
+    }
+
+    ksort($tables);
+
+    return $tables;
+}
+
+/**
+ * The erasure screen's card of the Data table rows linked to the person's
+ * submissions: by table, how many go and how many stay linked. Pure but for
+ * lang().
+ *
+ * @param array $tables  pg_privacy_wtable_form_tables()
+ * @param bool  $done    whether the erasure has run
+ * @return string  '' for none
+ */
+function pg_privacy_erase_wtables_card(array $tables, $done)
+{
+    if (!$tables) {
+        return '';
+    }
+
+    $rows = '';
+
+    foreach ($tables as $table) {
+        $rows .= '
+                            <tr>
+                                <td class="text-break">' . h($table['name']) . '</td>
+                                <td class="text-end">' . pg_format_number($table['deleted'], 0) . '</td>
+                                <td class="text-end">' . pg_format_number($table['kept'], 0) . '</td>
+                            </tr>';
+    }
+
+    return '
+            <div class="card overflow-hidden mb-12">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
+                    <span>' . h(lang('Data table rows linked to the submissions')) . '</span>
+                </div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">
+                        <thead>
+                            <tr>
+                                <th>' . h(lang('Table')) . '</th>
+                                <th class="text-end">' . h($done ? lang('Deleted') : lang('Will be deleted')) . '</th>
+                                <th class="text-end">' . h(lang('Linked but kept')) . '</th>
+                            </tr>
+                        </thead>
+                        <tbody>' . $rows . '
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body pg-text-meta">' . h(lang('A row a flow added goes with its submission. A row added any other way is the team\'s and stays; check it yourself if it holds the person\'s data.')) . '</div>
+            </div>';
+}
+
+/**
+ * The same counts as rows of the export's Workspace section, one a table:
+ * no cell of any row. Pure.
+ *
+ * @param array $tables  pg_privacy_wtable_form_tables()
+ * @return array[]
+ */
+function pg_privacy_export_wtable_form_rows(array $tables)
+{
+    $rows = array();
+
+    foreach ($tables as $id => $table) {
+        $rows[] = array(
+            'record'               => 'table_rows',
+            'table_id'             => (int) $id,
+            'table'                => (string) $table['name'],
+            'goes_with_submission' => (int) $table['deleted'],
+            'linked_but_kept'      => (int) $table['kept'],
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * The export summary's table of those counts. Pure but for lang().
+ *
+ * @param array[] $rows  the Workspace section's rows, of every record
+ * @return string  '' when none is a count of linked rows
+ */
+function pg_privacy_export_wtable_form_html(array $rows)
+{
+    $html = '';
+
+    foreach ($rows as $row) {
+        if (($row['record'] ?? '') === 'table_rows') {
+            $html .= '<tr><td>' . h((string) $row['table']) . '</td><td class="num">' . (int) $row['goes_with_submission'] . '</td><td class="num">' . (int) $row['linked_but_kept'] . '</td></tr>';
+        }
+    }
+
+    return ($html === '') ? '' : '<h2>' . h(lang('Data table rows linked to the submissions')) . '</h2><table><tr><th>' . h(lang('Table')) . '</th><th class="num">'
+        . h(lang('Goes with the submission')) . '</th><th class="num">' . h(lang('Linked but kept')) . '</th></tr>' . $html . '</table>';
+}
+
+/**
+ * What the deletion of these form submissions does to the workflow tables,
+ * as parts of the erasure's scope.
+ *
+ * @param int[] $form_ids
+ * @return array  wtable_added_ids, wtable_bin_added_ids (the rows that go),
+ *                wtable_form_rows (pg_privacy_wtable_form_tables())
+ */
+function pg_privacy_wtable_form_scope(array $form_ids)
+{
+    $rows = pg_privacy_wtable_form_rows($form_ids);
+    $scope = array('wtable_added_ids' => array(), 'wtable_bin_added_ids' => array(), 'wtable_form_rows' => array());
+
+    if (!$rows) {
+        return $scope;
+    }
+
+    foreach ($rows as $row) {
+        if ($row['added']) {
+            $scope[($row['store'] === 'bin') ? 'wtable_bin_added_ids' : 'wtable_added_ids'][] = $row['id'];
+        }
+    }
+
+    $names = array();
+
+    foreach (db_items("SELECT id, name FROM ws_wtables WHERE " . _pg_privacy_export_in('id', _pg_privacy_export_column($rows, 'table_id'))) as $table) {
+        $names[(int) $table['id']] = (string) $table['name'];
+    }
+
+    $scope['wtable_form_rows'] = pg_privacy_wtable_form_tables($rows, $names);
+
+    return $scope;
+}
+
+/**
  * What is replaced in the audit trail's lines about the person, by record
  * type: the field list's columns inside before_json and after_json. A user
  * line has the person's account (deleted, so it has no field list of its
@@ -2336,6 +2603,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                            erasure, 0 for none
  * @return array  status (empty | refused | self | request | link |
  *                not_found | ok), found, tables (see pg_privacy_erase_run()),
+ *                wtables (the Data table rows linked to the submissions, see
+ *                pg_privacy_wtable_form_tables()),
  *                requests (the open ones that hold the erasure), links (see
  *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address)
@@ -2343,7 +2612,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
-    $result = array('status' => 'ok', 'found' => $found, 'tables' => array());
+    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array());
 
     // The checks also cover the accounts that hold one of the person's
     // addresses without being tied to them (a contact opened by id that has an
@@ -2391,6 +2660,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
     $scope['erp_audit_ids'] = array_keys($trail['changes']);
     $result['erp_audit_left'] = $trail['left'];
+    $result['wtables'] = $scope['wtable_form_rows'];
     $result['tables'] = pg_privacy_erase_run($scope, false);
 
     if (!$result['tables']) {
@@ -3089,6 +3359,45 @@ function _pg_privacy_erase_apply_ws_wtable_cells($where, array $fields, array $s
 function _pg_privacy_erase_apply_ws_wtable_bin_cells($where, array $fields, array $scope, $name)
 {
     _pg_privacy_erase_wtable_cells(isset($scope['wtable_bin_ids']) ? $scope['wtable_bin_ids'] : array(), $scope, 'bin');
+}
+
+/**
+ * The rows a flow added for the submissions leave their tables for good,
+ * with no copy in the bin: the rows after each move up, links to it are
+ * cleared and its table's channel card is drawn again. The webhooks hear of
+ * the delete by the row's id alone; no flow does, as its event would keep the
+ * cells. A row changed meanwhile is read again, up to three times: it stays
+ * only when its link was emptied. The entries of the bin need no such step.
+ */
+function _pg_privacy_erase_apply_ws_wtable_added($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    foreach ($scope['wtable_added_ids'] as $id) {
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $rows = pg_privacy_wtable_form_rows($scope['form_ids'], array($id));
+
+            if (!$rows || !$rows[0]['added']) {
+                break;
+            }
+
+            // The whole row, at the revision whose link cell was just read.
+            $row = db_item("SELECT * FROM ws_wtable_rows WHERE (id = '" . (int) $id . "') AND (revision = '" . $rows[0]['revision'] . "')");
+            $table = db_item("SELECT * FROM ws_wtables WHERE id = '" . $rows[0]['table_id'] . "'");
+
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $table = is_array($table) ? $table : array('id' => $rows[0]['table_id'], 'name' => '', 'deleted_at' => 1);
+            // A table in the bin tells nobody of its rows.
+            $events = empty($table['deleted_at']) ? array('webhooks', 'notifications') : array();
+
+            if (ws_wtable_row_delete_store(array('id' => 0), $table, $row, array('revision' => (int) $row['revision']), $events, false)['ok']) {
+                break;
+            }
+        }
+    }
 }
 
 /**

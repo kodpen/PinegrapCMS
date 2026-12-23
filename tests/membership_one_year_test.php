@@ -33,7 +33,7 @@ function test_membership_one_year_designed_activation_uses_the_notice()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/membership_entrance.php');
 
-	pg_assert_same(1, substr_count($source, 'pg_membership_activated_notice('), 'the designed page asks about the end');
+	pg_assert_same(2, substr_count($source, 'pg_membership_activated_notice('), 'both activations of a designed page ask about the end');
 }
 
 function test_membership_one_year_my_account_marks_an_ended_membership()

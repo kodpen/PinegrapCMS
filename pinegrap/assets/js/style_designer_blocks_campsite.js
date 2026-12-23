@@ -111,7 +111,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('A family-run campsite between the lake and the forest, with room to pitch, park or simply sleep under wood'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap align-items-center gap-3 mb-4', _sdT('Buttons'), [
                 kit.link(_sdT('Request a Stay'), '#', 'btn btn-primary btn-lg px-4', _sdT('Request Link')),
-                kit.link(_sdT('Prices and Seasons'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Prices Link')),
+                kit.link(_sdT('Prices and Seasons'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Prices Link')),
                 kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 small mb-0', _sdT('Stay Facts'), [
                     fact(1, 'bi-clock', _sdT('Arrival from 14:00, departure by 11:00')),
                     fact(2, 'bi-calendar-range', _sdT('Open from spring to late autumn; cabins all year round'))

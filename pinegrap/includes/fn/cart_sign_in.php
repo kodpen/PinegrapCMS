@@ -243,6 +243,8 @@ function pg_account_saved_address($user_id, $ship_to_name)
  * they signed in, and the entry is still the one of that moment. A step the
  * customer submits after it, or an edit in the address book, changes the
  * entry, and it is used again.
+ * A present sent to somebody else as the customer's own recipient keeps the
+ * order's address too (pg_ship_to_present_stands()).
  *
  * @param int    $ship_to_id
  * @param string $ship_to_name
@@ -257,7 +259,15 @@ function pg_checkout_saved_address($ship_to_id, $ship_to_name, $user_id)
         return null;
     }
 
-    return pg_guest_address_stands($_SESSION['ecommerce'] ?? array(), $ship_to_id, $user_id, $saved) ? null : $saved;
+    $cart = $_SESSION['ecommerce'] ?? array();
+
+    if (pg_guest_address_stands($cart, $ship_to_id, $user_id, $saved)) {
+        return null;
+    }
+
+    $ship_to = db_item("SELECT * FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+
+    return pg_ship_to_present_stands($cart, $ship_to, $saved) ? null : $saved;
 }
 
 /**

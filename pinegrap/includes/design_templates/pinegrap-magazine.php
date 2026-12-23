@@ -3625,8 +3625,10 @@ $widgets['blog_post'] = array(
                         $el('p', 'pm-meta mb-0', lang('Byline and Time'), array(
                             $span(lang('Written by'), 'visually-hidden', lang('Label')),
                             $byline_link($story['byline'], 'fw-semibold text-body'),
-                            $dot(),
-                            $span(lang('Date'), '', lang('Date'), $bind('publish_date')),
+                            $el('span', 'pg-hide-if-empty', lang('Date'), array(
+                                $dot(),
+                                $span(lang('Date'), 'pg-field-value', lang('Value'), $bind('publish_date')),
+                            )),
                             $reading_time(),
                         )),
                         // Inside the article, so the story is what it reads.
@@ -4842,7 +4844,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

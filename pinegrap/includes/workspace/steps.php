@@ -2432,7 +2432,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif (in_array($kind, ws_step_row_kinds(), true)) {
         $put = ws_flow_form_answers_put($action, $config, $values, $graph);
         $action = $put['action'];
-        $done = $put['ok'] ? ws_step_row_do($owner, $action) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
+        $done = $put['ok'] ? ws_step_row_do($owner, $action, (int) $run['flow_id']) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
     } elseif ($kind === 'row_get') {
         $done = ws_step_row_get_do($owner, $action);
     } elseif ($kind === 'rows_get') {
@@ -4398,9 +4398,11 @@ function ws_step_row_check($viewer, $kind, $config)
  *
  * @param array $owner  the flow's owner, checked (ws_step_row_check())
  * @param array $action ws_step_row_check(), filled
+ * @param int   $flow_id the flow, kept on a row it adds: that row goes with
+ *                      the form submission it links to (privacy.php)
  * @return array ok, text, row_id, data
  */
-function ws_step_row_do($owner, $action)
+function ws_step_row_do($owner, $action, $flow_id = 0)
 {
     $fail = function ($text) {
         return array('ok' => false, 'text' => $text, 'row_id' => 0, 'data' => array());
@@ -4422,7 +4424,7 @@ function ws_step_row_do($owner, $action)
     $written = array('ok' => false, 'error' => '');
 
     if ((string) $action['type'] === 'row_add') {
-        $written = ws_wtable_row_create($owner, $table, array('cells' => $cells));
+        $written = ws_wtable_row_create($owner, $table, array('cells' => $cells), $flow_id);
         $row_id = (int) ($written['row_id'] ?? 0);
     } else {
         $by = (string) ($action['by'] ?? 'id');

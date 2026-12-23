@@ -23,6 +23,7 @@ module: bulk_result, order_bulk
 - Users: the same line as the other lists; until then a user deleted meanwhile was dropped without a word.
 - File Manager, Delete: an item that no longer exists or already lies in the Recycle Bin is counted (`gone`) and told; before, the first was passed over and the second refused as "Access denied". Nothing moved is an error and the list is read again, not "0 item(s) moved".
 - The answer names what went (`binned_items`); Undo restores those only, never an item somebody else binned.
+- File Manager, Delete permanently inside the bin: an item already gone is told the same way (`gone`), never counted as deleted (#18757, `core/recycle-bin-stale-records.md`).
 
 ## What read clean?
 - Tried: contacts held by a user or ERP account are named; a locked return, a cancelled order and an open cart are left alone; after Back the selection is empty in the bar and in the form; Cancel Selected by keyboard and at 390 px.
@@ -34,7 +35,6 @@ module: bulk_result, order_bulk
 - Whole-list selections (Select all) name no rows, so a row deleted meanwhile is only missing from the number done.
 - A picked row that changed but is still in the view is acted on as it is now.
 - Issue: the minimum stock list's purchase order address (#18522).
-- File Manager, deleting for good from the bin: a file already gone is counted as deleted (`pg_recycle_hard_delete_item()`).
 - More than 1,000 `ids[]` fields of a printed list (returns, design files, invoices): `max_input_vars`, taken by #18421.
 
 Related: docs/memory/ui/list-table-driver.md, docs/memory/commerce/products-bulk-edit-hunt.md, docs/memory/ui/page-bulk-edit-hunt.md

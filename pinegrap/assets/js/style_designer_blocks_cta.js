@@ -41,7 +41,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.p(_sdT('Answers within one working day.'), 'small text-body-secondary mb-0 d-none d-md-block'),
                     kit.div('d-flex gap-2', _sdT('Buttons'), [
                         kit.link(_sdT('Get Started'), '#', 'btn btn-primary btn-sm px-3', _sdT('Primary Link')),
-                        kit.link(_sdT('Ask a Question'), '#', 'btn btn-outline-secondary btn-sm px-3', _sdT('Secondary Link'))
+                        kit.link(_sdT('Ask a Question'), '#', 'btn btn-secondary btn-sm px-3', _sdT('Secondary Link'))
                     ])
                 ])
             ])

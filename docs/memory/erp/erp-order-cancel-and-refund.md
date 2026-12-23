@@ -24,7 +24,7 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 
 ## How is a card refund chosen with the ERP on?
 - By line and quantity (`includes/erp/order_refund.php`): the server works the amount out with `erp_return_build()` (through `erp_order_refund_amount()`), the function the return invoice uses; an amount posted by the page is never trusted. The refund stops at what is left on the card.
-- After the driver refunds, the return form opens with the same quantities (`qty[line]`); nothing is issued until it is saved. Driver side: commerce/payment-refunds.md.
+- After the driver refunds, the return form opens with them (erp-return-refund-hand-off.md); nothing is issued until saved. Driver side: commerce/payment-refunds.md.
 - Figures in the order's charged currency, panel separators, a named box per line; a refused choice holds Refund.
 
 ## Can an ERP rollback undo an orders write?
