@@ -2768,8 +2768,7 @@ function get_ship_date($properties) {
         // then this date is the ship date, so return it.
         if (
             $handle_count >= $handle_days
-            and $shipping_method['ship_' . $day_of_the_week]
-            and !$excluded
+            and pg_shipping_method_ships_on($shipping_method, $date, $excluded_transit_dates)
         ) {
             return array(
                 'status' => 'success',

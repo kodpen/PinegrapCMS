@@ -254,7 +254,7 @@ function test_form_payment_wiring()
 
 	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	pg_assert_contains("\$paid_in_full = ((int) (\$values['paid_at'] ?? 0) > 0) && (\$gift_card_short <= 0);", $completion, 'paid in full: paid_at and nothing the gift cards left unpaid');
-	pg_assert_contains("if (\$paid_in_full) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
+	pg_assert_contains("if (pg_order_nothing_owed(\$values, \$gift_card_short)) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
 }
 
 // The fee order's billing contact: the contact's business address, or its
