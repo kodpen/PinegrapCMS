@@ -865,6 +865,7 @@ function pg_site_plan_kit_names()
         'email_new_message'      => lang('New Message E-mail'),
         'email_message_received' => lang('Message Received E-mail'),
         'email_reply'            => lang('New Reply E-mail'),
+        'email_comment'          => lang('New Comment E-mail'),
         'staff'                  => lang('Staff Area'),
         'staff_entry'            => lang('Add to the Staff Directory'),
         'staff_directory'        => lang('Staff Directory'),

@@ -138,6 +138,10 @@ function test_shop_comments_no_fixed_block()
 			}
 		}
 		ksort($kinds);
+		if ($id === 'hello-pinegrap') {
+			pg_assert_same('comments', $kinds['email_post_comment'] ?? null, $id . ': the comment e-mail\'s card');
+			unset($kinds['email_post_comment']);
+		}
 		// product_questions shows the product's questions beside the reviews.
 		pg_assert_same(array('conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments', 'product_questions' => 'comments', 'product_reviews' => 'comments'),
 			$kinds, $id . ': the five comments widgets');
@@ -407,7 +411,10 @@ function test_shop_comments_email_card()
 			$page = _shop_comments_page($tpl, $key);
 			pg_assert_same('{{tab:' . $mail . '}}', $page['comments']['email_page'], $id . ' ' . $key . ': e-mails through ' . $mail);
 			pg_assert_contains($said[$mail], json_encode(_shop_comments_page($tpl, $mail)['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $id . ' ' . $mail . ': its opening');
-			pg_assert_true(in_array('email_comment', _shop_comments_order(_shop_comments_page($tpl, $mail)['tree']), true), $id . ' ' . $mail . ': draws the comment');
+			$card = ($mail === 'email_comment') ? 'email_post_comment' : 'email_comment';
+			pg_assert_true(in_array($card, _shop_comments_order(_shop_comments_page($tpl, $mail)['tree']), true), $id . ' ' . $mail . ': draws the comment');
+			pg_assert_same($mail, $tpl['widgets'][$card]['page'], $id . ' ' . $card . ': its page');
+			pg_assert_same($w['tree'], $tpl['widgets'][$card]['tree'], $id . ' ' . $card . ': the same card');
 		}
 		$order = _shop_comments_order(_shop_comments_page($tpl, 'email_reply')['tree']);
 		$at = array_search('#system', $order, true);

@@ -11,7 +11,7 @@ module: comments
 - A user made with Create User has no contact either (`user_contact` NULL), so the same rule covers them.
 
 ## What does the customer's e-mail open with?
-- Store, Boutique, Bookshop and Hello send the conversation's e-mail from `email_reply` ("We have answered your message…") and a blog post's from `email_comment` ("Something new was written on a page you follow…"), one page for both before. Playground already had two pages; its `email_reply` says "Your message has an answer…".
+- Store, Boutique, Bookshop and Hello send the conversation's e-mail from `email_reply` ("We have answered your message…") and a blog post's from `email_comment` ("Something new was written on a page you follow…"), one page for both before; each page has a comment widget of its own (`email_comment`, `email_post_comment`), as the site kit keeps a widget only with the page it names. Playground already had two pages; its `email_reply` says "Your message has an answer…".
 - The opening is text on the page of a design: a site already installed keeps its own, changed in the design studio. The other templates still share one page and name the conversation in its sentence.
 
 ## Who is not mailed about their own answer?

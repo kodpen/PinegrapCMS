@@ -1782,7 +1782,7 @@ $pages[] = array(
     )),
 );
 // A new comment under a post: sent to the visitors who follow it. Drawn as
-// the reply e-mail above, by the same widget.
+// the reply e-mail above.
 $pages[] = array(
     'key'     => 'email_comment',
     'name'    => lang('email-new-comment'),
@@ -1794,7 +1794,7 @@ $pages[] = array(
     'tree'    => $mail_page(array(
         $mail_heading(lang('There is a new comment')),
         $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
-        $widget('email_comment'),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 );
@@ -2821,6 +2821,20 @@ $widgets = array(
     // comment settings.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',
