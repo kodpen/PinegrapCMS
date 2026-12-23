@@ -9542,13 +9542,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // itself stays what it is.
     // The customer reads the status in the site's language, never the
     // stored key; the colour comes from the key.
-    $status_text  = pg_order_log_status((string)$order['status']);
-    $status_stage = _pg_order_status_stage((string)$order['status']);
-    $order_awaiting_payment = $_order_view_has_paid_at_col && pg_order_awaiting_payment($order);
-    if ($order_awaiting_payment) {
-        $status_text  = lang('Awaiting Payment');
-        $status_stage = 'pending';
-    }
+    // The printed order summary asks the same function
+    // (includes/fn/order_summary_sheet.php).
+    $_ov_state    = pg_order_customer_state($order, $_order_view_has_paid_at_col);
+    $status_text  = $_ov_state['text'];
+    $status_stage = $_ov_state['stage'];
 
     // Fetch order items — much richer column set. address_name lets designers
     // link to the product detail page; short/full description give them a
@@ -9890,8 +9888,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         if (!empty($_ov_ev['ts'])) { $has_timeline = true; break; }
     }
 
-    // ── Invoice print URL ─────────────────────────────────────────────
-    // Customer-facing printable invoice endpoint. URL is built only once
+    // ── Order summary URL ─────────────────────────────────────────────
+    // The buyer's printable order summary. URL is built only once
     // here so the property panel doesn't need to know the file name. The
     // visitor must already be logged in as the order owner (the endpoint
     // re-checks ownership server-side). For guest orders the URL still
@@ -10079,6 +10077,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
+    // The button says which document it opens: the order's ERP invoice where
+    // the buyer can open one, else the summary.
+    pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
     }
