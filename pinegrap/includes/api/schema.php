@@ -2396,7 +2396,7 @@ function api_schema() {
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
 				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
-				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'The answer a shop with orders or balances needs when its base currency changes: move or correction. Read only then.')
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2423,7 +2423,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreCurrency',
 			'summary' => 'Change a currency',
-			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. In a shop with orders, gift cards, store credit or accounting records it needs base_change, else 422: move converts prices, settings and balances at that rate and cannot be taken back (no order is taken until the prices are converted), correction converts nothing. While a move is under way another change of the base is 409 base_move_open. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. In a shop with orders or balances it needs base_change, else 422. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'details' => 'base_change is asked for in a shop with orders, gift cards, store credit or accounting records. move converts prices, settings and balances at the currency\'s stored rate and cannot be taken back; no order is taken until the prices are converted. correction converts nothing. While a move is under way another change of the base is 409 base_move_open.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The name the currency picker shows.'),
@@ -2431,7 +2432,7 @@ function api_schema() {
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
 				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
-				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'The answer a shop with orders or balances needs when its base currency changes: move or correction. Read only then.')
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
