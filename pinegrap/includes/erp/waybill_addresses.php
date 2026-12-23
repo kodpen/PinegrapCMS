@@ -304,7 +304,7 @@ function erp_waybill_addresses_rows(array $rows)
         $links = '';
 
         foreach ($row['links'] as $link) {
-            $links .= '<a href="' . h($link['url']) . '" class="btn btn-sm btn-outline theme-secondary"' . (!empty($link['blank']) ? ' target="_blank" rel="noopener"' : '') . '>' . h($link['label']) . '</a>';
+            $links .= '<a href="' . h($link['url']) . '" class="pg-button pg-button-quiet pg-button-sm"' . (!empty($link['blank']) ? ' target="_blank" rel="noopener"' : '') . '>' . h($link['label']) . '</a>';
         }
 
         $output .= '
