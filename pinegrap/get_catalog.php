@@ -998,7 +998,7 @@ function get_catalog($properties) {
                     $output_start_row .= '<tr>';
                 }
 
-                $output_keywords = ($item['keywords'] != '') ? ' data-product-keywords="' . h($item['keywords']) . '"' : '';
+                $output_keywords = (($item['keywords'] ?? '') != '') ? ' data-product-keywords="' . h($item['keywords']) . '"' : '';
                 
                 $output_link_start = '';
                 $output_link_end = '';

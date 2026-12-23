@@ -175,6 +175,7 @@ function get_help_url($properties = array())
         'edit_calendar'                 => 'calendars#create-edit-calendar-properties',
         'add_calendar_event'            => 'calendars#create-edit-calendar-event',
         'edit_calendar_event'           => 'calendars#create-edit-calendar-event',
+        'update_calendar_event_exception' => 'calendars#create-edit-calendar-event',
         'view_calendar_event_locations' => 'calendars#event-locations',
         'view_bookings'                 => 'calendars',
         'event_check_in'                => 'calendars#ticket-check-in',

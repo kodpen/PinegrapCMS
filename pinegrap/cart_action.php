@@ -152,6 +152,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                          WHERE id = '$iid' AND order_id = '$oid' LIMIT 1");
         if (!$owns || ((int)$owns['id'] !== $iid)) continue;
 
+        // A text with no figure in it is no amount: the gift stays as it is
+        // and the visitor is told, where 0 or a blank box takes it out.
+        if (pg_donation_amount_unreadable($raw)) {
+            $lf->mark_error('donations[' . $iid . ']', lang('Please enter an amount.'));
+            continue;
+        }
+
         // "1.250,00" / "1,250.00" / "1250,5" all arrive depending on how the
         // visitor types; the site language settles "1.250" vs "1,250".
         $amount = pg_parse_amount($raw);
@@ -160,6 +167,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // display currency divided back into base, rounded (never cut); the
         // figure the box was filled with keeps the stored amount.
         $cents = pg_market_cart_typed_minor($amount, $owns['price']);
+
+        $too_large = ($amount > 0) ? pg_donation_amount_refusal($raw, max(1, $cents)) : '';
+
+        if ($too_large !== '') {
+            $lf->mark_error('donations[' . $iid . ']', $too_large);
+            continue;
+        }
 
         if ($cents <= 0) {
             if (function_exists('remove_order_item')) {
@@ -634,13 +648,15 @@ if (!empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')
 
                 case 'donation':
                     // Same locale-tolerant parse the donation rows use.
-                    $qa_amount = pg_parse_amount(isset($_POST['quick_add_amount']) ? $_POST['quick_add_amount'] : '');
+                    $qa_typed = $_POST['quick_add_amount'] ?? '';
+                    $qa_amount = pg_parse_amount(is_string($qa_typed) ? $qa_typed : '');
                     $qa_cents = pg_market_cart_typed_minor($qa_amount);
-                    if ($qa_cents > 0) {
+                    $qa_refusal = pg_donation_amount_refusal($qa_typed, $qa_cents, pg_donation_amount_in_cart($qa_pid));
+                    if ($qa_refusal === '') {
                         add_order_item($qa_pid, 1, $qa_cents, $qa_ship_to, $qa_add_name);
                         $qa_added = true;
                     } else {
-                        $lf->mark_error('quick_add_amount', lang('Please enter an amount.'));
+                        $lf->mark_error('quick_add_amount', $qa_refusal);
                     }
                     break;
 

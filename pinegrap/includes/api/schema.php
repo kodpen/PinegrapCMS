@@ -3355,7 +3355,8 @@ function api_schema() {
 				array('name' => 'show_start_time',   'in' => 'body', 'type' => 'bool'),
 				array('name' => 'show_end_time',     'in' => 'body', 'type' => 'bool'),
 				array('name' => 'published',         'in' => 'body', 'type' => 'bool'),
-				array('name' => 'unpublish_days',    'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 65535)
+				array('name' => 'unpublish_days',    'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 65535),
+				array('name' => 'notify_reserved',   'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the people who reserved a date still to come what changed: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else mails nobody. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3370,7 +3371,8 @@ function api_schema() {
 			'summary' => 'Remove an event',
 			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_reserved', 'in' => 'query', 'type' => 'bool', 'description' => 'true e-mails the people who reserved a date still to come what changed: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else mails nobody. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3385,7 +3387,8 @@ function api_schema() {
 			'summary' => 'Remove an event, addressed as a POST',
 			'description' => 'The same removal as DELETE /calendars/events/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_reserved', 'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the people who reserved a date still to come what changed: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else mails nobody. false when not sent: nobody is told.')
 			)
 		),
 

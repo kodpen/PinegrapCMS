@@ -11549,6 +11549,9 @@ function pgConfirmFocusAction(variant) {
      * button's data-confirm-link-href and data-confirm-link-text)
      * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
      * the soft rose one for danger, the filled one otherwise
+     * check: optional {label, message}, a switch under a message, off at
+     * the start; message is what the line reads while it is on, and
+     * check.checked holds the answer once the dialog has closed
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
      */
@@ -11569,6 +11572,11 @@ function pgConfirmFocusAction(variant) {
             ? ' <a href="' + escapeHtml(String(opts.link.href)) + '">' + escapeHtml(String(opts.link.text)) + '</a>'
             : '';
 
+        var check = (opts.check && opts.check.label && (message !== '')) ? opts.check : null;
+        var checkHtml = check
+            ? '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-check autocomplete="off"><span>' + escapeHtml(String(check.label)) + '</span></label>'
+            : '';
+
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
             // A message taller than the screen scrolls in the body (the
@@ -11587,12 +11595,25 @@ function pgConfirmFocusAction(variant) {
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
-                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml(message) + linkHtml + '</div>' : '') +
+                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml(message) + linkHtml + checkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
                         '</div>';
             document.body.appendChild(modalEl);
+
+            if (check) {
+                check.checked = false;
+                modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
+                    check.checked = this.checked;
+                    // The message is the body's first text, before the link
+                    // and the switch.
+                    var text = modalEl.querySelector('.pg-confirm-body').firstChild;
+                    if (text && (text.nodeType === 3)) {
+                        text.nodeValue = (this.checked && check.message) ? String(check.message) : message;
+                    }
+                });
+            }
 
             var resolved = false;
             var chosen = false;
@@ -16532,6 +16553,32 @@ window.pgConfirmAnswered = function (el) {
 };
 
 /**
+ * Leaves the answer of a question's switch in the form: a hidden field with
+ * the value 1 when it is on, none when it is off.
+ *
+ * @param {HTMLFormElement} form
+ * @param {string} name
+ * @param {boolean} on
+ */
+function pgConfirmCheckField(form, name, on) {
+
+    Array.prototype.slice.call(form.querySelectorAll('input[data-pg-confirm-field]')).forEach(function (field) {
+        if (field.name === name) {
+            field.remove();
+        }
+    });
+
+    if (on) {
+        var field = document.createElement('input');
+        field.type = 'hidden';
+        field.name = name;
+        field.value = '1';
+        field.setAttribute('data-pg-confirm-field', '');
+        form.appendChild(field);
+    }
+}
+
+/**
  * A control's data-confirm-content question, asked when it is clicked (before
  * the browser checks the form's fields, as it always was) in the panel's own
  * dialog. The click is stopped while it asks; after a yes it is sent again
@@ -16539,6 +16586,10 @@ window.pgConfirmAnswered = function (el) {
  * value and every other handler of the control runs as for a press. After a
  * no nothing happens. Without the panel's dialog the browser's box answers
  * at once and a no cancels the click.
+ *
+ * data-confirm-check-name and -label add a switch to the question, off at the
+ * start, and -content is the question while it is on; after a yes with the
+ * switch on, the button's form carries that name with the value 1.
  *
  * @param {Element} el
  * @param {Event|jQuery.Event} event
@@ -16566,11 +16617,17 @@ window.pgConfirmClick = function (el, event) {
     var label = pgConfirmButtonLabel(pgConfirmControlText(el), el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
     var parts = pgConfirmQuestionParts(question, label || lang('Confirm'));
     var linkHref = el.getAttribute('data-confirm-link-href');
+    var checkName = el.form ? (el.getAttribute('data-confirm-check-name') || '') : '';
+    var check = (checkName !== '') ? {
+        label: el.getAttribute('data-confirm-check-label') || '',
+        message: pgConfirmQuestionParts(el.getAttribute('data-confirm-check-content') || question, label).message
+    } : null;
 
     window.pgConfirm({
         title: parts.title,
         message: parts.message,
         link: linkHref ? { href: linkHref, text: el.getAttribute('data-confirm-link-text') || '' } : null,
+        check: check,
         confirmText: label || lang('Confirm'),
         variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',
         look: 'a',
@@ -16578,6 +16635,9 @@ window.pgConfirmClick = function (el, event) {
     }).then(function (ok) {
         if (!ok || !el.isConnected) {
             return;
+        }
+        if (check) {
+            pgConfirmCheckField(el.form, checkName, check.checked === true);
         }
         el.pgConfirmAnswered = true;
         try {
