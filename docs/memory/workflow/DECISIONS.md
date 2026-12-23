@@ -682,9 +682,32 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-317.md: Is a product only a pickup location holds removed from the cart before pickup can be chosen? (architect, 2026-12-23, #18853)
 - decisions-made-product-317.md: What does a return say when some of the returned goods were already sold? (architect, 2026-12-23, #18859)
 - decisions-made-product-317.md: What happens to the home currency balance of a foreign account that comes to zero? (architect, 2026-12-23, #18858)
+- decisions-made-product-318.md: What happens to guests' links when an archived channel is brought back? (owner, 2026-12-23, agent channel poll 396, message 6237)
+- decisions-made-product-319.md: Do video players wait for the visitor's answer to the cookie notice? (owner, 2026-12-23, agent channel poll 397, message 6242)
+- decisions-made-product-319.md: What are the architect's settlings, not his words?
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
+- decisions-made-product-320.md: Does a new shop take card orders before a gateway is connected? (owner, 2026-12-23, agent channel poll 398, message 6347)
+- decisions-made-product-320.md: How does a card order with no gateway read? (architect, 2026-12-23, #18980)
+- decisions-made-product-320.md: Which security settings does a new installation start with? (owner, 2026-12-23, agent channel poll 399, message 6350)
+- decisions-made-product-320.md: What are the architect's settlings on the security defaults?
+- decisions-made-product-321.md: Is a contact nobody asked a refusal of its address? (owner, 2026-12-23, agent channel poll 400, message 6391)
+- decisions-made-product-321.md: What are the architect's settlings, not his words?
+- decisions-made-product-322.md: What becomes of conditions that name a workflow table's column when its type changes? (architect, 2026-12-23, #18899)
+- decisions-made-product-322.md: Who is a repeating task's copy made as, and where? (architect, 2026-12-23, reading of part 204)
+- decisions-made-product-322.md: Which account gets a team device token? (architect, 2026-12-23)
+- decisions-made-product-323.md: May the shop move a booking or hand it to another staff member? (owner, 2026-12-23, agent channel poll 402, message 6400)
+- decisions-made-product-323.md: Does an offer on a product group count the groups under it? (owner, 2026-12-23, agent channel poll 404, message 6469)
+- decisions-made-product-323.md: May a saved order report hold the level "Offer"? (owner, 2026-12-23, agent channel poll 405, message 6486)
+- decisions-made-product-324.md: How do Order Reports group by offer? (architect, 2026-12-23, #18977, #19038)
+- decisions-made-product-324.md: What does a sheet's preview do with hidden rows and columns? (architect, 2026-12-23, #18930)
+- decisions-made-product-324.md: What becomes of the rows of a status choice that is removed? (architect, 2026-12-23, #18896)
+- decisions-made-product-324.md: Whom does a "no" at the checkout's e-mail box reach? (architect, 2026-12-23, #19003)
+- decisions-made-product-324.md: When is the returning-visitor cookie sent? (architect, 2026-12-23, #19024)
+- decisions-made-product-324.md: What tells a shop that a product ships nowhere? (architect, 2026-12-23)
+- decisions-made-product-324.md: Who reads a record's name and values on a change card? (architect, 2026-12-23)
+- decisions-made-product-324.md: Which fields does a visitor's save on a form item view page write? (architect, 2026-12-23)
 - decisions-made-product-33.md: The new flow boxes and starts (#7110, owner 2026-11-05, all as recommended)
 - decisions-made-product-33.md: Does a flow get a typed answer from the people an approval box asks? (#7015)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
@@ -1107,7 +1130,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-86.md: May the open version add an index on a campaign's send time? (owner, 2026-12-23, agent channel poll 391, message 6121)
 - decisions-made-schema-87.md: May the open version add a column for the units a stock move really took? (owner, 2026-12-23, agent channel poll 394, message 6141)
 - decisions-made-schema-88.md: May the open version add a column for a subscription's chosen address? (owner, 2026-12-23, agent channel poll 393, message 6140)
+- decisions-made-schema-89.md: May the open version add columns that keep a delivery note's customer details? (owner, 2026-12-23, agent channel poll 395, message 6187)
 - decisions-made-schema-9.md: Which columns were approved?
+- decisions-made-schema-90.md: May the open version add a column for the switch that holds video players? (owner, 2026-12-23, agent channel poll 397, message 6242)
+- decisions-made-schema-91.md: May the open version add a column that tells an unasked contact from a refusal? (owner, 2026-12-23, agent channel poll 400, message 6391)
+- decisions-made-schema-92.md: May the open version append "offer" to the levels of a saved order report? (owner, 2026-12-23, agent channel poll 405, message 6486)
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
 - decisions-made-schema.md: Which schema was approved on 2026-10-28 and later?
@@ -1359,6 +1386,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-9.md: How do agents make and change canvases? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Does a channel closed to Pinegrap AI keep a model assistant out? (owner, 2026-11-10, #8413)
 - decisions-made-workspace-90.md: What does My Tasks show of cards, counts and agent channels? (owner, 2026-12-21, to the architect)
+- decisions-made-workspace-91.md: How many fields does a card show, and where? (owner, 2026-12-23, agent channel message 6411)
+- decisions-made-workspace-91.md: How many fields may a channel keep? (owner, 2026-12-23, agent channel poll 403, message 6414)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?

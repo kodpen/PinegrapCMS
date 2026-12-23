@@ -93,7 +93,7 @@
 - cookie-consent-catalogue.md: Which cookies the cookie notice lists (pg_consent_catalogue()), the conditional rows, and what a new cookie needs
 - cookie-consent-hunt.md: Cookie consent bug hunts (#15061, 2026-12-17): close label, card height on phones, right-to-left pages, held modules, encoded pop-up cookies; what read clean
 - cookie-consent-marked-players.md: A video player (iframe) the site marks data-pg-consent waits for the cookie notice: how it is held, listed and started, what stands in its place, what is not held
-- cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md]
+- cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md, decisions-made-product-324.md]
 - cookie-consent-new-question.md: A page that asks about a category the visitor has not answered yet: allowed scripts start while it waits, closing refuses only the new category (PR #11461)
 - cookie-consent-notice.md: Cookie notice: Settings, Reject all and Accept all drawn alike, nothing pre-ticked; Consent Mode v2 default at the top of <head>, update before held scripts start; focus [decision: decisions-made-product-194.md, decisions-made-product-87.md, decisions-made-product.md]
 - create-file-hunt.md: Bug hunt of the File Manager's Create File screen (create_file.php) and check_if_file_exists.php (2026-12-09): four fixes, what read clean, what is left

@@ -40,7 +40,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
 - `custom-form-*`: 43 files; start at `custom-form-overview.md`.
 - `data-view-*`: 14 files; start at `data-view-overview.md`.
-- `design-template-*`: 315 files; start at `design-template-overview.md`.
+- `design-template-*`: 316 files; start at `design-template-overview.md`.
 - `design-theme-*`: 12 files; start at `design-theme-overview.md`.
 - `design-variables-*`: 10 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 10 files; start at `designer-activity.md`.
