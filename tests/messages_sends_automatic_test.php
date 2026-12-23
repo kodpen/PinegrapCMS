@@ -21,9 +21,9 @@ require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php';
 
 /** The two reads of the automatic messages, as the list sends them. */
-function messages_sends_automatic_test_reads(array $input = array(), $now = 1700000000, $role = 2)
+function messages_sends_automatic_test_reads(array $input = array(), $now = 1700000000, $role = 2, array $indexes = array('created_timestamp', 'start_time'))
 {
-	return pg_messages_sends_from(pg_messages_sends_filters($input), array('id' => 77, 'role' => $role), $now, array('automatic'))['branches'];
+	return pg_messages_sends_from(pg_messages_sends_filters($input), array('id' => 77, 'role' => $role), $now, array('automatic'), $indexes)['branches'];
 }
 
 /**
@@ -114,6 +114,31 @@ function test_messages_sends_automatic_reads_keep_the_filters_and_rights()
 
 	pg_assert_same(1, count(messages_sends_automatic_test_reads(array('channel' => 'sms'))), 'no automatic message under SMS: the empty read');
 	pg_assert_contains('WHERE 1 = 0', messages_sends_automatic_test_reads(array('channel' => 'sms'))[0]['sql']);
+}
+
+// A hint on a missing index fails the query without a word, and the list
+// would read empty: a site whose files are newer than its tables gets the
+// same read without the hint.
+function test_messages_sends_automatic_hints_only_an_index_that_is_there()
+{
+	$with = messages_sends_automatic_test_reads();
+	$old = messages_sends_automatic_test_reads(array(), 1700000000, 2, array('created_timestamp'));
+	$none = messages_sends_automatic_test_reads(array(), 1700000000, 2, array());
+
+	pg_assert_contains('FORCE INDEX (created_timestamp)', $old[0]['sql']);
+	pg_assert_true(strpos($old[1]['sql'], 'FORCE INDEX') === false, 'the step has not run: no hint on start_time');
+	pg_assert_same(2, count($none));
+
+	foreach ($with as $number => $read) {
+		pg_assert_true(strpos($none[$number]['sql'], 'FORCE INDEX') === false);
+		pg_assert_same(preg_replace('/ FORCE INDEX \(\w+\)/', '', $read['sql']), $none[$number]['sql'], 'the same read otherwise');
+		pg_assert_same($read['params'], $none[$number]['params']);
+	}
+
+	pg_assert_true(strpos(pg_messages_sends_from(pg_messages_sends_filters(array()), array('id' => 77, 'role' => 2), 1700000000, array('automatic'))['sql'], 'FORCE INDEX') === false, 'no answer from the probe: no hint');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
+	pg_assert_contains('pg_messages_sends_ready_branches(), pg_messages_sends_campaign_indexes())', $source, 'the list asks the probe');
 }
 
 function test_messages_sends_automatic_indexes_are_there()

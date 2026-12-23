@@ -21,8 +21,8 @@ module: messages_sends
 ## Which day is an automatic campaign's message listed under?
 - The day it goes out, by the same rule: `start_time` when that is after the day it was made (a profile's delay, a gift card for a later day), else the day it was made. By the day made alone, a message with a 14-day delay was missing under 7 days on the day it went out (#18850).
 - Two reads, as one `OR` over both columns leaves the index on a long period: one without a delay by `created_timestamp`, one with a delay by `start_time` (`KEY start_time`). The second read's condition is the first one's negated, so a row is in exactly one.
-- Each names its index (`FORCE INDEX`): for 90 days the server chose the whole table, message bodies included.
-- First batch with its count, 100,000 automatic (one in four delayed) and 5,000 manual rows over a year, 2 KB bodies (table 235 MB), before → after, ms:
+- Hints: the first read says `FORCE INDEX (created_timestamp)`, the second `FORCE INDEX (start_time)`; for 90 days the server chose the whole table, bodies included. Written only when `pg_messages_sends_campaign_indexes()` finds the index: between an update's files and its steps the hint would fail the query and the list read empty.
+- First batch with its count, 100,000 automatic (one in four delayed) and 5,000 manual rows over a year, 2 KB bodies (table 235 MB), before → after with both hints, ms:
 
 | Server, buffer pool | 7 days | 30 days | 90 days | all |
 |---|---|---|---|---|
