@@ -7,10 +7,14 @@
  * address.
  *
  * form_old_address holds one row per earlier name: the record (form_id), its
- * form page (page_id) and the name it had. A row is written only by
+ * form page (page_id) and the name it had. A row is written by
  * update_submitted_form_address_name(), when a complete record's name
- * changes from a name that was not empty; a record keeps at most
- * PG_RECORD_OLD_ADDRESS_MAX of them, the oldest dropped.
+ * changes from a name that was not empty, and by
+ * pg_record_old_address_taken_off(), when a complete record is made
+ * incomplete: a name changed while it is off the site is no rename of a
+ * record on it, so the name it was found under is kept as it leaves. A
+ * record keeps at most PG_RECORD_OLD_ADDRESS_MAX of them, the oldest
+ * dropped.
  *
  * A live name always wins: a record taking a name removes that name's old
  * rows on the same form page (a rename back, or another record taking it),
@@ -98,10 +102,7 @@ function pg_record_old_address_saved($form_id, $page_id, $old, $new, $complete)
 
     $kept = pg_record_old_address_kept($old, $new, $complete);
     if ($kept) {
-        // One row per name of a record: the newest time wins.
-        db("DELETE FROM form_old_address WHERE form_id = '" . $form_id . "' AND address_name = '" . e($old) . "'");
-        db("INSERT INTO form_old_address (form_id, page_id, address_name, created_at)
-            VALUES ('" . $form_id . "', '" . $page_id . "', '" . e($old) . "', '" . time() . "')");
+        pg_record_old_address_keep($form_id, $page_id, $old);
     }
 
     // A live name is nobody's old name on the form page.
@@ -110,10 +111,61 @@ function pg_record_old_address_saved($form_id, $page_id, $old, $new, $complete)
     }
 
     if ($kept) {
-        $drop = pg_record_old_address_overflow(db_values("SELECT id FROM form_old_address WHERE form_id = '" . $form_id . "'"), PG_RECORD_OLD_ADDRESS_MAX);
-        if ($drop) {
-            db("DELETE FROM form_old_address WHERE id IN (" . implode(',', $drop) . ")");
-        }
+        pg_record_old_address_trim($form_id);
+    }
+}
+
+/**
+ * Whether a save took a record off the site: complete before it and not
+ * after, with an address name to keep. Pure.
+ *
+ * @param array|null $before address_name, complete before the save
+ * @param array|null $after  the same after it
+ * @return bool
+ */
+function pg_record_old_address_leaves($before, $after)
+{
+    return is_array($before) && is_array($after)
+        && !empty($before['complete']) && empty($after['complete'])
+        && (trim((string)($before['address_name'] ?? '')) !== '');
+}
+
+/**
+ * Keeps the name a record was on the site under when it is made incomplete,
+ * so a new title given to it before it comes back does not lose the old
+ * address. While the record is off the site, and while it comes back under
+ * the same name, the row answers nothing: the lookups ask the live names
+ * first and complete records only.
+ *
+ * @param int    $form_id forms.id
+ * @param int    $page_id forms.page_id
+ * @param string $name    the name it was on the site under
+ */
+function pg_record_old_address_taken_off($form_id, $page_id, $name)
+{
+    $form_id = (int)$form_id;
+    $page_id = (int)$page_id;
+    $name = trim((string)$name);
+    if ($form_id <= 0 || $page_id <= 0 || $name === '' || !pg_record_old_address_ready()) return;
+    pg_record_old_address_keep($form_id, $page_id, $name);
+    pg_record_old_address_trim($form_id);
+}
+
+// Writes one earlier name of a record: one row per name, the newest time
+// wins.
+function pg_record_old_address_keep($form_id, $page_id, $name)
+{
+    db("DELETE FROM form_old_address WHERE form_id = '" . (int)$form_id . "' AND address_name = '" . e($name) . "'");
+    db("INSERT INTO form_old_address (form_id, page_id, address_name, created_at)
+        VALUES ('" . (int)$form_id . "', '" . (int)$page_id . "', '" . e($name) . "', '" . time() . "')");
+}
+
+// Drops a record's names beyond PG_RECORD_OLD_ADDRESS_MAX.
+function pg_record_old_address_trim($form_id)
+{
+    $drop = pg_record_old_address_overflow(db_values("SELECT id FROM form_old_address WHERE form_id = '" . (int)$form_id . "'"), PG_RECORD_OLD_ADDRESS_MAX);
+    if ($drop) {
+        db("DELETE FROM form_old_address WHERE id IN (" . implode(',', $drop) . ")");
     }
 }
 

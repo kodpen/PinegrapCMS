@@ -252,3 +252,60 @@ function test_erp_order_flow_card_draws_the_answer_of_a_step()
 	$html = erp_order_flow_card(5, $state);
 	pg_assert_true((strpos($html, 'role="status"') !== false) && (strpos($html, 'One.') !== false) && (strpos($html, 'Two.') !== false));
 }
+
+// Delivery Notes, "Delivery note for an order": an order leaves the list
+// only when every address with goods has its open note.
+function test_erp_waybill_open_orders_take()
+{
+	$orders = array();
+
+	foreach (array(1, 2, 3, 4, 5) as $id) {
+		$orders[] = array('id' => (string) $id, 'order_number' => (string) (1000 + $id), 'noted' => ($id === 1) ? '0' : '1');
+	}
+
+	$reads = array(
+		2 => _erp_waybill_addresses_three(array(_erp_waybill_addresses_note(1, 11))),
+		3 => _erp_waybill_addresses_three(array(_erp_waybill_addresses_note(1, 11), _erp_waybill_addresses_note(2, 12), _erp_waybill_addresses_note(3, 13))),
+		4 => _erp_waybill_addresses_three(array(_erp_waybill_addresses_note(4, 0))),
+		5 => erp_waybill_addresses(_erp_waybill_addresses_items(array(11)), _erp_waybill_addresses_recipients(1), array(_erp_waybill_addresses_note(1, 11))),
+	);
+
+	$taken = erp_waybill_open_orders_take($orders, $reads);
+
+	pg_assert_same(array('1', '2'), array_column($taken, 'id'), 'none noted and one of three noted');
+	pg_assert_same(array(0, 2), array_column($taken, 'addresses_left'));
+
+	pg_assert_same('#1001', erp_waybill_open_order_label($taken[0]), 'the picker\'s own label');
+	pg_assert_true(strpos(erp_waybill_open_order_label($taken[1]), '#1002') === 0);
+	pg_assert_true(strpos(erp_waybill_open_order_label($taken[1]), '2', 5) !== false, 'how many are left');
+}
+
+// An issued invoice of an order of several addresses: the documents card's
+// rows, and the way to the first missing one.
+function test_erp_waybill_addresses_invoice_card()
+{
+	$one = _erp_waybill_addresses_three(array(_erp_waybill_addresses_note(1, 11)));
+	$card = erp_waybill_addresses_invoice_card($one, 7, true, true);
+
+	pg_assert_true(strpos($card, '1 / 3') !== false);
+	pg_assert_true(strpos($card, 'edit_erp_waybill.php?id=1"') !== false, 'the note there is');
+	pg_assert_true(strpos($card, 'Mehmet Ak') !== false, 'an address without one');
+	pg_assert_true(strpos($card, 'add_erp_waybill.php?invoice_id=7&amp;ship_to_id=12"') !== false, 'the first missing one');
+
+	$card = erp_waybill_addresses_invoice_card($one, 7, true, false);
+	pg_assert_true(strpos($card, 'PGFS1') !== false, 'read only: the notes');
+	pg_assert_true(strpos($card, 'add_erp_waybill.php') === false, 'read only: no button');
+
+	$card = erp_waybill_addresses_invoice_card($one, 7, false, true);
+	pg_assert_true(strpos($card, 'PGFS1') !== false, 'a cancelled order: what was written');
+	pg_assert_true(strpos($card, 'Mehmet Ak') === false);
+	pg_assert_true(strpos($card, 'add_erp_waybill.php') === false);
+
+	$all = _erp_waybill_addresses_three(array(_erp_waybill_addresses_note(1, 11), _erp_waybill_addresses_note(2, 12), _erp_waybill_addresses_note(3, 13)));
+	$card = erp_waybill_addresses_invoice_card($all, 7, true, true);
+	pg_assert_true((strpos($card, '3 / 3') !== false) && (strpos($card, 'PGFS3') !== false));
+	pg_assert_true(strpos($card, 'add_erp_waybill.php') === false, 'nothing left to write');
+
+	pg_assert_same('', erp_waybill_addresses_invoice_card(_erp_waybill_addresses_three(array()), 7, false, true), 'a cancelled order without a note');
+	pg_assert_same('', erp_waybill_addresses_invoice_card(erp_waybill_addresses(_erp_waybill_addresses_items(array(11)), _erp_waybill_addresses_recipients(1), array(_erp_waybill_addresses_note(1, 11))), 7, true, true), 'one address');
+}

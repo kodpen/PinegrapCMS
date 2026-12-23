@@ -234,6 +234,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['member_line'] ?? ''?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -661,6 +662,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['in_nonrecurring'] ? '' : ($item['member_line'] ?? '')?>
 					<?=pg_order_receipt_frequency_line($item['payment_period'], !empty($email))?>
 					<?php
 						// If the recurring schedule is editable

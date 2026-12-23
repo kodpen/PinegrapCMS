@@ -28,6 +28,7 @@ function api_status_text($code) {
 	$texts = array(
 		200 => 'OK',
 		201 => 'Created',
+		202 => 'Accepted',
 		204 => 'No Content',
 		206 => 'Partial Content',
 		304 => 'Not Modified',

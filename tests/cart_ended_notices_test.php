@@ -91,3 +91,16 @@ function test_cart_ended_callers()
 	pg_assert_contains('pg_cart_ended_notices(', $notices, 'and tells');
 	pg_assert_contains('pg_cart_ended_offers_keep(', $pricing, 'a request that prices the cart and shows nothing');
 }
+
+// A price corrected while an offer lowers the line: the line's own price is
+// the offer's work, so the list price beside it is what is compared.
+function test_cart_list_price_moves_under_an_offer()
+{
+	$line = array('id' => 5, 'list_price' => 9000, 'discounted_by_offer' => '1', 'added_by_offer' => '0');
+
+	pg_assert_same(array(5 => array('from' => 900, 'to' => 9000)), pg_cart_list_price_moves(array(5 => 900), array($line)), 'corrected at noon');
+	pg_assert_same(array(), pg_cart_list_price_moves(array(5 => 9000), array($line)), 'the same price');
+	pg_assert_same(array(), pg_cart_list_price_moves(array(), array($line)), 'not seen before');
+	pg_assert_same(array(), pg_cart_list_price_moves(array(5 => 900), array(array('discounted_by_offer' => '0') + $line)), 'the pricing of the line tells it');
+	pg_assert_same(array(), pg_cart_list_price_moves(array(5 => 900), array(array('added_by_offer' => '1') + $line)), 'a gift has no price to tell');
+}

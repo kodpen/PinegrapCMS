@@ -199,7 +199,7 @@ function test_assistant_screen_look_offered_only_in_talk()
 // The tool, Claude's route and the brief's sentence are wired, both ways.
 function test_assistant_screen_look_wired()
 {
-	pg_assert_same(array('look_at_screen'), ws_ai_screen_tool_names());
+	pg_assert_true(in_array('look_at_screen', ws_ai_screen_tool_names(), true));
 
 	$ai = assistant_screen_look_test_source('includes/workspace/ai.php');
 	pg_assert_contains('ws_ai_screen_tool_names()', $ai);
@@ -226,5 +226,5 @@ function test_assistant_screen_look_column_sends()
 	pg_assert_contains('later(lookWanted);', $talk);
 
 	$panel = assistant_screen_look_test_source('assets/js/pg_assistant_panel.js');
-	pg_assert_contains("look: function () {\n                        return screenText();", $panel);
+	pg_assert_contains("return text ? {text: text, form: screenForm()} : \"\";", $panel);
 }

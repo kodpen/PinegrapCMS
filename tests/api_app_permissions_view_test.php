@@ -57,7 +57,7 @@ function test_every_scope_group_has_its_area_icon_and_line()
 	$areas = api_app_permission_areas();
 	$known = api_app_permission_area_keys();
 
-	pg_assert_same(array('store', 'content', 'design', 'workspace', 'accounting', 'site'), array_keys($areas), 'the areas and their order');
+	pg_assert_same(array('store', 'storefront', 'content', 'design', 'workspace', 'accounting', 'site'), array_keys($areas), 'the areas and their order');
 
 	foreach ($areas as $key => $area) {
 		pg_assert_true($area[0] !== '' && strpos($area[1], 'bi-') === 0 && $area[2] !== '', $key . ': title, icon and tone');

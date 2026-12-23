@@ -6605,6 +6605,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;
     }
 
+    // On a dark page without a palette coloured words get a readable ink.
+    if (!$email && $style_layout == 'visual_designer' && function_exists('pg_design_dark_text_place')) {
+        list($content, $stylesheet) = pg_design_dark_text_place($content, $stylesheet, $pg_theme_links, $pg_design_fw, $pg_color_mode);
+    }
+
     // embed link to stylesheet
     // Check before replacing so we know whether a fallback injection is needed.
     $has_stylesheet_placeholder = (stripos($content, '<stylesheet></stylesheet>') !== false);

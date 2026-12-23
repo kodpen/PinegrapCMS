@@ -657,7 +657,8 @@ function ws_thread_close_for_agent($row, $handle, $check = false)
     $message = ((int) ($row['message_id'] ?? 0) > 0) ? ws_message((int) $row['message_id']) : null;
     $asker = (int) ($row['requested_by'] ?? 0);
     $parent = $thread ? ws_thread_parent_channel($channel) : null;
-    $reader = ($asker > 0) ? ws_change_viewer_for_id($asker) : null;
+    // A disabled account stands for nobody, as for every read of an assistant.
+    $reader = (($asker > 0) && !pg_user_id_is_disabled($asker)) ? ws_change_viewer_for_id($asker) : null;
     $asker_in = $thread && $parent && $reader && ws_channel_membership($channel['id'], $asker) && ws_can_read_channel($reader, $parent);
     $problem = ws_thread_agent_close_problem($thread, $row, $message, $asker_in);
     $who = '@' . trim((string) $handle);

@@ -49,6 +49,7 @@ function db_item($sql)
 }
 function db_items($sql)
 {
+	if (strpos($sql, "s.doc_type = 'fx_square'") !== false) { return array(); }
 	return array(array('id' => 7, 'account_id' => 2, 'direction' => 'credit', 'amount' => $GLOBALS['standing'], 'amount_base' => $GLOBALS['standing'], 'currency' => 'USD', 'description' => ''));
 }
 $GLOBALS['posted'] = array();

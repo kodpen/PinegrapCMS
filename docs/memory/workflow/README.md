@@ -25,7 +25,7 @@ Project overview, owner rules, decisions already made, git and branches, sandbox
 - `decisions-made-*`: 533 files; start at `decisions-made.md`.
 - `designer-use-*`: 8 files.
 - `held-file-*`: 6 files.
-- `merge-train-*`: 7 files; start at `merge-train.md`.
+- `merge-train-*`: 8 files; start at `merge-train.md`.
 - `unit-test-*`: 6 files.
 - `user-docs-*`: 7 files.
 

@@ -178,7 +178,18 @@ function api_scope_groups() {
 		// in on and its push registration. A device signed in by a person always
 		// holds it; an application only when the operator gives it, because an
 		// integration syncing stock has no business reading its owner's bell.
-		'account'   => array('label' => 'Own account', 'read' => 'account:read', 'write' => 'account:write')
+		'account'   => array('label' => 'Own account', 'read' => 'account:read', 'write' => 'account:write'),
+
+		// The storefront API: a headless shop or an agent platform that sells
+		// on the site's behalf, for a shopper it signs in itself
+		// (includes/api/storefront.php). Four rows of one level each, because
+		// a row's write brings its read (api_scopes_expand()) and none of
+		// these brings another. None brings orders:* or customers:* either: a
+		// shopper sees their own basket, orders and addresses.
+		'storefront_read'     => array('label' => 'Storefront catalogue', 'read' => 'storefront:read', 'write' => ''),
+		'storefront_cart'     => array('label' => 'Storefront cart',      'read' => '',                'write' => 'storefront:cart'),
+		'storefront_checkout' => array('label' => 'Storefront checkout',  'read' => '',                'write' => 'storefront:checkout'),
+		'storefront_customer' => array('label' => 'Storefront customers', 'read' => '',                'write' => 'storefront:customer')
 
 	);
 
@@ -339,6 +350,12 @@ function api_owner_scopes($owner) {
 		// The commissions screen opens to the same people, and its edit too.
 		$scopes[] = 'commissions:read';
 		$scopes[] = 'commissions:write';
+
+		// Selling through another front end is the store's own decision.
+		$scopes[] = 'storefront:read';
+		$scopes[] = 'storefront:cart';
+		$scopes[] = 'storefront:checkout';
+		$scopes[] = 'storefront:customer';
 
 	}
 
@@ -565,7 +582,7 @@ function api_scope_module_off($scope, $shop_on, $calendars_on) {
 
 	$group = explode(':', (string)$scope, 2)[0];
 
-	if (!$shop_on && in_array($group, array('products', 'inventory', 'orders', 'store', 'offers', 'gift_cards', 'key_codes', 'commissions'), true)) {
+	if (!$shop_on && in_array($group, array('products', 'inventory', 'orders', 'store', 'offers', 'gift_cards', 'key_codes', 'commissions', 'storefront'), true)) {
 
 		return 'ecommerce';
 
@@ -630,11 +647,12 @@ function api_assistant_scopes(array $groups, array $leave_out = array()) {
 // the owner's own bell and devices, codes a shopper could redeem, spendable
 // gift card codes, who did what from which address, the firewall and file
 // integrity state with the audit trail, the panel's accounts with their
-// rights, and the Privacy centre's inventory and requests. An administrator can still add any of them to the key in
-// Application Access.
+// rights, the Privacy centre's inventory and requests, and the storefront,
+// which is for a shop front and its shoppers. An administrator can still add
+// any of them to the key in Application Access.
 function api_assistant_scopes_left_out() {
 
-	return array('account:read', 'key_codes:read', 'gift_cards:read', 'site_log:read', 'system:read', 'users:read', 'privacy:read');
+	return array('account:read', 'key_codes:read', 'gift_cards:read', 'site_log:read', 'system:read', 'users:read', 'privacy:read', 'storefront:read');
 
 }
 

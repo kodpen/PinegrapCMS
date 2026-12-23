@@ -97,12 +97,9 @@ function test_session_row_kind_screens_ask_for_website_sessions()
 	$web = 'pg_auth_token_web_sql(';
 	$reads = array(
 		'includes/fn/auth.php' => array(
-			'FROM auth_tokens WHERE user_id = ?" . ' . $web => 'My Account, the device list',
 			"AND expires_at > '\" . time() . \"'\" . pg_auth_token_web_sql() . \"\n                                AND (GREATEST(" => 'over the device limit, the rank',
 			'&& pg_auth_token_row_is_web($auth_bind_row)' => 'the cookie of an open session',
 		),
-		'includes/fn/widgets_account.php' => array("FROM auth_tokens WHERE user_id = '\" . \$user_id . \"'\" . " . $web => 'the designed device list'),
-		'edit_user.php' => array("AND expires_at > '\" . time() . \"'\" . " . $web => 'Edit User, the sessions'),
 		'view_sessions.php' => array(
 			"\$where = \"WHERE auth_tokens.expires_at > '\" . time() . \"'\" . pg_auth_token_web_sql('auth_tokens.');" => 'the Sessions screen',
 			'WHERE expires_at > ?" . ' . $web => 'its count per account',
@@ -118,6 +115,18 @@ function test_session_row_kind_screens_ask_for_website_sessions()
 			pg_assert_contains($part, $source, $what);
 		}
 	}
+
+	// My Account and Edit User list a customer session too, by its
+	// application's name and never as locked, so each can be ended there.
+	foreach (array('includes/fn/auth.php' => '($r)', 'includes/fn/widgets_account.php' => '($d)', 'edit_user.php' => '($edit_user_session)') as $file => $row) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('(pg_auth_tokens_have_kind() ? ", kind" : "")', $source, $file . ' reads the kind');
+		pg_assert_contains('pg_account_session_label' . $row, $source, $file . ' names it');
+		pg_assert_contains('pg_auth_token_row_is_web' . $row, $source, $file . ' locks browsers only');
+	}
+
+	pg_assert_contains('Shop A', pg_account_session_label(array('kind' => 'customer', 'user_agent' => 'Shop A')));
+	pg_assert_same(pg_user_agent_label('Firefox/130'), pg_account_session_label(array('user_agent' => 'Firefox/130')), 'a row from before the step is a browser');
 
 	// The blocked e-mail list ends whoever it finds: every kind of row counts.
 	$settings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');

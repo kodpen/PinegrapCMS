@@ -9,7 +9,9 @@
  * currency and without VAT.
  *
  * - Sales: the issued sales invoices of the period, less the returns issued
- *   in it; a cancelled document counts for nothing.
+ *   in it; a cancelled document counts for nothing. A foreign document's
+ *   lines add up to its net in the VAT report, and the return that completes
+ *   a foreign invoice takes the rounding rest with it (erp_vat_return_rest()).
  * - Cost of goods: what the stock moves recorded for each line sold or taken
  *   back (includes/erp/stock.php). A line with a product but no move - an
  *   invoice issued before stock was kept - or a move of no cost - the product
@@ -408,6 +410,104 @@ function erp_profit_move_costs($moves)
 }
 
 /**
+ * A line's net in its document's currency: the line total less its discount.
+ *
+ * @param array $line  erp_invoice_items row
+ * @return int
+ */
+function erp_profit_line_net($line)
+{
+    return (int) $line['line_total'] - (int) $line['discount_amount'];
+}
+
+/**
+ * The rounding rest of a foreign invoice given back in parts, by product:
+ * what to add to the net of the return that completed it, so that every
+ * product row cancels out and not the total alone. The invoice, the return
+ * and the exceptions are erp_vat_return_rest()'s, and the products together
+ * come to its net_base; kept apart, a purchase takes the part of its lines
+ * without a product, which alone are a cost. A product still open in the
+ * documents' own currency has none: that is not rounding. Pure.
+ *
+ * @param array $document  The completing return (currency and rate, those of all the documents)
+ * @param array $ids       erp_vat_return_rest()'s documents: the invoice, then its returns
+ * @param array $lines     document id => lines: id, product_id, parent_line_id, line_total, discount_amount
+ * @return array  product id (0: no product) => base kurus, zeros left out
+ */
+function erp_profit_return_rest($document, $ids, $lines)
+{
+    $products = array();
+    $own = array();
+    $base = array();
+
+    foreach (array_values($ids) as $index => $id) {
+        $sign = ($index === 0) ? 1 : -1;
+        $document_lines = array_values($lines[(int) $id] ?? array());
+
+        foreach (erp_vat_line_bases($document, $document_lines, 'erp_profit_line_net') as $key => $amount) {
+            $line = $document_lines[$key];
+            $product_id = (int) $line['product_id'];
+
+            if ($index === 0) {
+                $products[(int) $line['id']] = $product_id;
+            } elseif ($product_id === 0) {
+                $product_id = $products[(int) $line['parent_line_id']] ?? 0;
+            }
+
+            $own[$product_id] = ($own[$product_id] ?? 0) + $sign * erp_profit_line_net($line);
+            $base[$product_id] = ($base[$product_id] ?? 0) + $sign * $amount;
+        }
+    }
+
+    foreach ($own as $product_id => $left) {
+        if ($left !== 0) {
+            unset($base[$product_id]);
+        }
+    }
+
+    return array_filter($base);
+}
+
+/**
+ * erp_profit_return_rest() for every return of the period that carries a
+ * rest. The invoices and the earlier returns may lie outside the period, so
+ * their lines are read here.
+ *
+ * @param array $documents  erp_vat_with_return_rests() rows
+ * @return array  return id => (product id => base kurus)
+ */
+function erp_profit_return_rests($documents)
+{
+    $ids = array();
+
+    foreach ($documents as $document) {
+        foreach ($document['return_rest']['documents'] ?? array() as $id) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    $lines = array();
+
+    foreach (array_chunk(array_values($ids), 500) as $chunk) {
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id
+            FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
+            ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
+            $lines[(int) $line['invoice_id']][] = $line;
+        }
+    }
+
+    $rests = array();
+
+    foreach ($documents as $document) {
+        if (isset($document['return_rest'])) {
+            $rests[(int) $document['id']] = erp_profit_return_rest($document, $document['return_rest']['documents'], $lines);
+        }
+    }
+
+    return $rests;
+}
+
+/**
  * A margin as the screens write it: the sign in front of the percent sign
  * (-%12,5, not %-12,5), or a dash when there is none.
  *
@@ -461,13 +561,14 @@ function erp_profit_report($from, $to, $options = array())
     $uncosted_lines = 0;
     $purchase_cost_lines = 0;
 
-    $documents = (array) db_items("SELECT i.id, i.direction, i.doc_type, i.issue_date, i.currency, i.exchange_rate, i.account_id,
+    $documents = erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.parent_invoice_id,
+            i.issue_date, i.currency, i.exchange_rate, i.account_id,
             COALESCE(NULLIF(i.account_title, ''), a.title) AS account_title
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id
         WHERE i.status NOT IN ('draft', 'cancelled') AND i.doc_type IN ('invoice', 'return')
           AND i.issue_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'
-        ORDER BY i.issue_date ASC, i.id ASC");
+        ORDER BY i.issue_date ASC, i.id ASC"));
 
     $by_id = array();
     foreach ($documents as $document) {
@@ -475,6 +576,7 @@ function erp_profit_report($from, $to, $options = array())
     }
 
     $lines = array();
+    $by_document = array();
     $line_ids = array();
     $parent_ids = array();
 
@@ -483,11 +585,22 @@ function erp_profit_report($from, $to, $options = array())
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
             $lines[] = $line;
+            $by_document[(int) $line['invoice_id']][] = $line;
             $line_ids[] = (int) $line['id'];
 
             if ((int) $line['parent_line_id'] > 0) {
                 $parent_ids[(int) $line['parent_line_id']] = (int) $line['parent_line_id'];
             }
+        }
+    }
+
+    // Each line's net in the base currency, the lines of a document adding up
+    // to the document's own net.
+    $nets = array();
+
+    foreach ($by_document as $document_id => $document_lines) {
+        foreach (erp_vat_line_bases($by_id[$document_id], $document_lines, 'erp_profit_line_net') as $index => $amount) {
+            $nets[(int) $document_lines[$index]['id']] = $amount;
         }
     }
 
@@ -544,7 +657,7 @@ function erp_profit_report($from, $to, $options = array())
     foreach ($lines as $line) {
         $document = $by_id[(int) $line['invoice_id']];
         $month = substr((string) $document['issue_date'], 0, 7);
-        $net = erp_accountant_base((int) $line['line_total'] - (int) $line['discount_amount'], $document);
+        $net = $nets[(int) $line['id']];
         $sales = ((string) $document['direction'] === 'sales');
         $return = ((string) $document['doc_type'] === 'return');
         $product_id = (int) $line['product_id'];
@@ -645,6 +758,37 @@ function erp_profit_report($from, $to, $options = array())
         $accounts[$account_key]['revenue'] += $sign * $net;
         $accounts[$account_key]['cost'] += $sign * $cost;
         $accounts[$account_key]['estimated'] += $estimated ? 1 : 0;
+    }
+
+    // The rounding rest of each foreign invoice a return of the period
+    // completed. A product an earlier return gave back whole has no line in
+    // the completing one: its row is then opened by the rest.
+    foreach (erp_profit_return_rests($documents) as $document_id => $rest) {
+        $document = $by_id[$document_id];
+        $month = substr((string) $document['issue_date'], 0, 7);
+
+        foreach ($rest as $product_id => $amount) {
+            if ((string) $document['direction'] !== 'sales') {
+                if ($product_id === 0) {
+                    $totals['purchase_costs'] -= $amount;
+                    $months[$month]['purchase_costs'] -= $amount;
+                }
+                continue;
+            }
+
+            if (!isset($products[$product_id])) {
+                $products[$product_id] = array('product_id' => $product_id, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'uncosted' => 0, 'lines' => 0);
+            }
+
+            if ($product_id > 0) {
+                $product_ids[$product_id] = $product_id;
+            }
+
+            $totals['returns'] += $amount;
+            $months[$month]['returns'] += $amount;
+            $products[$product_id]['revenue'] -= $amount;
+            $accounts[(int) $document['account_id']]['revenue'] -= $amount;
+        }
     }
 
     // The completed orders no invoice stands for yet, by their order date.

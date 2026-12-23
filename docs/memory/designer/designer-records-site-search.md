@@ -29,10 +29,10 @@ A page with a `form_item_view` is skipped in the page loop (without `?r=` it is 
 
 ## How fresh is it?
 - Hourly delta of changed records and pages between daily full passes ([[search-index-resumable-pass]]), Run now on Search and audits, a template install ([[site-search-query-and-freshness]]).
-- Nothing re-indexes on save; a retracted record leaves with the next full sweep.
+- Nothing re-indexes on save. One deleted or not shown is left out at once ([[help-centre-grows-hunt]]).
 
 ## What else is out of scope?
-Simple mode (starter dumps are Advanced; the settings help says so); result image; record views in a shared component; catalog/calendar detail pages; a designer list over a legacy detail page.
+Simple mode (starter dumps are Advanced); result image; record views in a shared component; catalog/calendar detail pages; a designer list over a legacy detail page.
 
 ## And on a page in another language?
 Records whose `form_records` translations hold every word come first, only through their own item (`pg_tr_search_record_items()`: the record's address on the item's page, same fences).

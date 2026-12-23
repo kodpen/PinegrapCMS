@@ -1,0 +1,27 @@
+---
+name: signature-list-filter
+description: A widget list filter on a signature field asks whether the record is signed, by its file's name as for a file upload; deleted files, older records, other operators, search and sort
+module: widgets
+---
+
+## How does a widget's filter compare a signature field?
+- By the name of the signature's file, as a file upload field is compared: "is not equal to" with an empty value lists the signed records, "is equal to" with an empty value the unsigned ones.
+- `form_data.data` of a signature is always empty. Before (#18863) the filter read that column, so "is not equal to" an empty value listed nothing and "is equal to" listed the signed records too.
+- Two places hold the rule and change together: `pg_sw_form_list_filter_sql()` (`includes/fn/widgets.php`) and its copy `pg_record_file_filter_sql()` (`includes/record_files.php`), which decides whether a record's file opens.
+
+## What counts as not signed?
+- A record whose signature's file was deleted (no `files` row), an unsigned one, and a record sent before the form had the field (no `form_data` row). The widget prints nothing for these three either ([[signature-in-record-widget]]).
+
+## What do the other operators answer?
+- What they answer for a file upload field, over a generated file name (`signature_<record>_<field>_….png`): "contains" finds a part of that name, the size operators and the date values compare the name as text. None of them reads the date of signing or the typed name; only the two questions with an empty value are of use.
+
+## Do search and sort read a signature?
+- No, as for a file upload: a list's search finds nothing by the file's name, and sorting by the field does not bring the signed records together.
+
+## When does the signature's file open for a visitor?
+- As an upload's does ([[designer-form-uploads-for-readers]]): only when the widget on the page shows the record after its filters.
+
+## Where are the tests?
+- `tests/signature_list_filter_test.php` (the builder, every operator beside a file upload) and `tests/record_files_test.php` (the copy, and that both name the same types).
+
+Related: docs/memory/designer/form-list-filters-fail-closed.md, docs/memory/designer/signature-in-record-widget.md, docs/memory/designer/designer-form-uploads-for-readers.md

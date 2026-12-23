@@ -19,7 +19,7 @@ module: shipment_labels, carrier_labels, returns, vat_checkout
 - An own (modified) layout file is not touched. The system layout in `get_express_order.php`: docs/memory/commerce/express-order-system-layout-boxes.md.
 
 ## What else was found and left?
-- #18673: a part payment is not shown on View Order or My Account, and Payment Received ignores it.
+- #18673, fixed: a part payment is named on the order, docs/memory/erp/erp-order-part-payment.md.
 - #18674: an ERP account opened from a contact loses address line 2.
 - #18677: the cart quotes list names the person only.
 
