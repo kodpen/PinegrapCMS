@@ -257,3 +257,67 @@ function test_workspace_changes_stock_refuses_a_bundle()
 	pg_assert_same('', ws_change_check(array('id' => 1, 'role' => 0), 'stock', 'update', array('id' => 7, 'recycled' => '0', 'bundle' => '0'), array('quantity' => 5)), 'a plain product');
 	pg_assert_same('', ws_change_check(array('id' => 1, 'role' => 0), 'product', 'update', array('id' => 7, 'recycled' => '0', 'bundle' => '1'), array('notes' => 'x')), 'the product change of a bundle');
 }
+
+// A record is named whole when its name holds a "<", as Orders names a
+// product (pg_product_title_text()); a text editor's markup goes.
+function test_workspace_changes_name_keeps_a_less_than_sign()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+
+	$product = array('names' => array('short_description', 'name'));
+	$contact = array('names' => array('first_name', 'last_name', 'company', 'email_address'));
+
+	pg_assert_same('Cable <5 m, red', ws_change_record_name('product', array('short_description' => ' Cable <5 m, red ', 'name' => 'CBL-5'), $product), 'a measure');
+	pg_assert_same('Size <M> & <L>', ws_change_record_name('product', array('short_description' => 'Size <M> & <L>'), $product), 'sizes');
+	pg_assert_same('Mocha & Chair', ws_change_record_name('product', array('short_description' => '<p class="x">Mocha & <b>Chair</b></p>'), $product), 'markup goes');
+	pg_assert_same('CBL-5', ws_change_record_name('product', array('short_description' => '<p><br></p>', 'name' => 'CBL-5'), $product), 'markup alone is no name');
+	pg_assert_same('Ada <3 Lovelace', ws_change_record_name('contact', array('first_name' => 'Ada <3', 'last_name' => 'Lovelace', 'company' => 'Engine'), $contact), 'a contact by both names');
+	pg_assert_same(120, mb_strlen(ws_change_record_name('product', array('short_description' => '<' . str_repeat('ş', 200)), $product)), 'still cut at 120 characters');
+}
+
+// A name is posted in a decision, where "<@user:5>" would mention a person
+// and "<#task:3>" stand for a record: a name never carries such a tag.
+function test_workspace_changes_name_carries_no_message_tag()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+
+	pg_assert_same('Cable', ws_change_name_text('Cable <@user:5>'), 'a mention');
+	pg_assert_same('Cable red', ws_change_name_text('Cable <#task:3>red'), 'a record');
+	pg_assert_same('Cable', ws_change_name_text('Cable <@us<#task:3>er:5>'), 'a tag closed by taking out another');
+	pg_assert_same('Cable', ws_change_name_text('Cable <@us<b>er:5>'), 'a tag closed by taking out markup');
+	pg_assert_same('Cable <#5 wire>', ws_change_name_text('Cable <#5 wire>'), 'a number sign alone is part of the name');
+}
+
+// The value of a field that names the record is shown whole on the card and
+// in the decision too; a description still shows its words without markup.
+function test_workspace_changes_show_keeps_a_name_whole()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+
+	$source = pg_test_function_source('ws_change_show');
+
+	pg_assert_contains("in_array((string) (\$field[3] ?? ''), (array) (\$types[\$type]['names'] ?? array()), true)", $source, 'a field that names the record');
+	pg_assert_contains('ws_change_name_text(', $source, 'is read as a name');
+	pg_assert_same(0, substr_count(pg_test_function_source('ws_change_record_name'), 'strip_tags('), 'the name is never stripped');
+
+	pg_assert_same('Kablo <5 m', ws_change_show('calendar_event', 'name', 'Kablo <5 m'), 'an event by its name');
+	pg_assert_same('Soft wire', ws_change_show('calendar_event', 'short_description', '<p>Soft <em>wire</em></p>'), 'a description');
+	pg_assert_same(lang('(empty)'), ws_change_show('calendar_event', 'name', ''), 'no name');
+}
+
+// A role that takes the person out of the team passes on the channels they
+// own, as Edit User's save does (pg_user_update()); a new address does not
+// ask.
+function test_workspace_changes_role_passes_the_channels_on()
+{
+	$source = pg_test_function_source('ws_change_write_user');
+	$before = strpos($source, '$was_in_team = pg_user_ws_in_team(');
+	$write = strpos($source, 'UPDATE user SET user_role');
+	$left = strpos($source, 'if ($was_in_team && !pg_user_ws_in_team(');
+	$pass = strpos($source, "ws_channels_user_left_team((int) \$record['id'], (int) \$viewer['id'])");
+
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');", $source, 'the rule is the account save\'s');
+	pg_assert_true(($before !== false) && ($before < $write), 'the team is asked before the write');
+	pg_assert_true(($left !== false) && ($left > $write), 'and after it');
+	pg_assert_true(($pass !== false) && ($pass > $left) && ($pass < strpos($source, "'email', \$values")), 'then the channels pass on, for a role alone');
+}
