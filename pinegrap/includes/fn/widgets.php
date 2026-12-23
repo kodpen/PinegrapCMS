@@ -5417,7 +5417,12 @@ function _pg_member_controls($tree)
 function _pg_member_fill_from_form(&$tree, $form, $skip = array())
 {
     // The controls the refused attempt failed on are marked, passwords too.
-    if (method_exists($form, 'field_error_texts')) pg_form_mark_invalid_controls($tree, $form->field_error_texts());
+    // The layout's autofocus goes to the first of them, which names the reason.
+    if (method_exists($form, 'field_error_texts')) {
+        $errors = $form->field_error_texts();
+        pg_form_focus_refused_control($tree, $errors);
+        pg_form_mark_invalid_controls($tree, $errors);
+    }
     foreach (_pg_member_controls($tree) as $c) {
         if (in_array($c['name'], $skip, true)) continue;
         if (!$form->field_in_session($c['name'])) continue;
@@ -5569,7 +5574,7 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     // index.php keeps the email and blanks the password; the messages node
     // prints the error and then consumes the form, so read first.
     $submitted = $lf->field_in_session('token');
-    _pg_member_fill_control($tree, 'email', (string)$lf->get_field_value('email'));
+    _pg_member_fill_from_form($tree, $lf, array('password', 'remember_me'));
 
     // Remember me: the site setting first, then the widget's own switch.
     // Checked by default when the visitor asked for it last time (legacy
