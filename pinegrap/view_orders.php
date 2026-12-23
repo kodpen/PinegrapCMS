@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 
 // A status changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php). Answered in JSON before anything below runs: the
@@ -595,11 +596,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     
     $order_data .= "\n";
 
-    // Orders the export moved to exported and orders whose card data it
-    // cleared, for the Site Log lines written after the loop.
-    $number_of_exported_orders = 0;
-    $number_of_card_data_cleared = 0;
-
     // Loop through all orders in order to prepare CSV rows.
     foreach ($orders as $order) {
         // for each value in the row
@@ -703,7 +699,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             '"' . $opt_in . '",' .
             '"' . sprintf("%01.2lf", $order['subtotal'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['discount'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['tax'] / 100) . '",' .
+            // NULL on a cart whose tax was never worked out.
+            '"' . sprintf("%01.2lf", (int) $order['tax'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['shipping'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['gift_card_discount'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['surcharge'] / 100) . '",' .
@@ -734,41 +731,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         }
 
         $order_data .= "\n";
-
-        // If the status of this order is complete, then update the status to be exported.
-        if ($order['status'] == 'complete') {
-            db(pg_order_export_mark_sql($order['id']));
-
-            // Only the status changed, so the line is written from what the
-            // export read rather than reading thousands of rows again. An
-            // order listed twice (a product name search joins its items) is
-            // changed, and recorded, once.
-            if (mysqli_affected_rows(db::$con) > 0) {
-                $number_of_exported_orders++;
-
-                if (function_exists('pg_audit')) {
-                    pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
-                }
-            }
-        }
-
-        // An exported order is processed: the card data the file carried
-        // leaves the order (the number masked, the security code emptied).
-        if (pg_card_data_needs_clearing($order['card_number'], $order['card_verification_number'])) {
-            if (pg_order_card_data_clear($order['id'])) {
-                $number_of_card_data_cleared++;
-            }
-        }
     }
 
-    if ($number_of_exported_orders > 0) {
-        log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($number_of_exported_orders, 0)))), $_SESSION['sessionusername']);
-    }
-
-    if ($number_of_card_data_cleared > 0) {
-        log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($number_of_card_data_cleared, 0)))), $_SESSION['sessionusername']);
-    }
-    
     // get all custom shipping form data in database
     $query =
         "SELECT
@@ -1127,6 +1091,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         $zipfile->add_file("\xEF\xBB\xBF" . $shipping_tracking_number_data, 'shipping_tracking_numbers.csv');
     }
 
+    // Every file is complete here; a query that failed above left the orders
+    // as they were.
+    pg_order_export_done($orders);
+
     header("Content-type: application/octet-stream");
     header("Content-disposition: attachment; filename=orders.zip");
     print $zipfile->file();
@@ -1400,8 +1368,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         'delivery_date' => 'date', 'recurring_start_date' => 'date',
     ), lang('Orders'));
 
-    // initialize download dialog
-    pg_csv_download_start('orders.csv');
+    // The rows below still run queries: the file is sent once all were read.
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
 
     // prepare column headings for order records
     echo
@@ -1589,11 +1559,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         $output_custom_field_4_heading .
         '"notes"' . "\n";
 
-    // Orders the export moved to exported and orders whose card data it
-    // cleared, for the Site Log lines written after the loop.
-    $number_of_exported_orders = 0;
-    $number_of_card_data_cleared = 0;
-
     // loop through orders in order to prepare data
     foreach ($orders as $order) {
         // loop through all values for this order in order to replace quotation marks with two quotation marks
@@ -1698,7 +1663,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             '"' . $opt_in . '",' .
             '"' . sprintf("%01.2lf", $order['subtotal'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['discount'] / 100) . '",' .
-            '"' . sprintf("%01.2lf", $order['tax'] / 100) . '",' .
+            // NULL on a cart whose tax was never worked out.
+            '"' . sprintf("%01.2lf", (int) $order['tax'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['shipping'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['gift_card_discount'] / 100) . '",' .
             '"' . sprintf("%01.2lf", $order['surcharge'] / 100) . '",' .
@@ -2150,40 +2116,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 }
             }
         }
-
-        // If the status of this order is complete, then update the status to be exported.
-        if ($order['status'] == 'complete') {
-            db(pg_order_export_mark_sql($order['id']));
-
-            // Only the status changed, so the line is written from what the
-            // export read rather than reading thousands of rows again. An
-            // order listed twice (a product name search joins its items) is
-            // changed, and recorded, once.
-            if (mysqli_affected_rows(db::$con) > 0) {
-                $number_of_exported_orders++;
-
-                if (function_exists('pg_audit')) {
-                    pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
-                }
-            }
-        }
-
-        // An exported order is processed: the card data the file carried
-        // leaves the order (the number masked, the security code emptied).
-        if (pg_card_data_needs_clearing($order['card_number'], $order['card_verification_number'])) {
-            if (pg_order_card_data_clear($order['id'])) {
-                $number_of_card_data_cleared++;
-            }
-        }
     }
 
-    if ($number_of_exported_orders > 0) {
-        log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($number_of_exported_orders, 0)))), $_SESSION['sessionusername']);
-    }
-
-    if ($number_of_card_data_cleared > 0) {
-        log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($number_of_card_data_cleared, 0)))), $_SESSION['sessionusername']);
-    }
+    pg_export_hold_ready();
+    pg_order_export_done($orders);
+    pg_export_hold_send(pg_csv_download_headers('orders.csv'));
 
 // else user did not request to export orders, so view orders
 } else {

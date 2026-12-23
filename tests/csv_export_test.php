@@ -51,7 +51,9 @@ function test_csv_export_screens_use_the_helpers()
 	foreach ($files as $file) {
 		$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 
-		pg_assert_true(strpos($source, 'pg_csv_download_start(') !== false, $file . ' starts its download with pg_csv_download_start()');
+		// An export held back until it is whole sends the same headers at its end.
+		$held = in_array($file, array('view_submitted_forms.php', 'view_orders.php'), true);
+		pg_assert_true(strpos($source, $held ? 'pg_export_hold_send(pg_csv_download_headers(' : 'pg_csv_download_start(') !== false, $file . ' takes its download headers from the helper');
 		pg_assert_true(stripos($source, 'Content-type: text/csv') === false, $file . ' sends no bare text/csv header');
 		pg_assert_true(strpos($source, 'g:i:s A T') === false, $file . ' stamps no fixed 12-hour time');
 	}

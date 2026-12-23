@@ -21,6 +21,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php), answered in JSON before the screen is drawn.
@@ -263,7 +264,9 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
 
     pg_list_excel_capture(array('submitted' => 'date', 'last_modified' => 'date', 'quiz_score' => 'number'), lang('Forms'));
-    pg_csv_download_start('forms.csv');
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
 
     // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
     echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
@@ -288,6 +291,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // (fields of equal sort order, such as a signature row a designer save
     // keeps beside the renumbered fields, came back in another order).
     $export_fields = pg_submitted_form_export_fields($export_page_ids);
+
+    // It answers a failed read with no fields, which would leave every
+    // answer out of the file.
+    if (mysqli_errno(db::$con) !== 0) {
+        pg_db_failed();
+    }
 
     foreach ($export_fields as $export_field) {
         // replace quotation mark with two quotation marks
@@ -380,7 +389,9 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $number_of_forms++;
     }
 
+    pg_export_hold_ready();
     log_activity(lang(array('string'=>'{var:1} submitted form(s) were exported','vars'=>$number_of_forms)), $_SESSION['sessionusername']);
+    pg_export_hold_send(pg_csv_download_headers('forms.csv'));
 
 // if mass deletion is allowed and user requested to delete forms, delete forms
 } elseif ((MASS_DELETION == true) && (($_GET['submit_data'] ?? '') == 'Delete Forms')) {

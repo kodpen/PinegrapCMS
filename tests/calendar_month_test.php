@@ -173,9 +173,41 @@ function test_calendar_month_is_only_the_panel_screens()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
-	// The site's pages, the dashboard's small card and the rows handed back
-	// as an array keep an event on its first day.
-	pg_assert_contains("\$by_day = \$user && !\$output_minimal_calendar && (\$return != 'array') && (\$view != 'upcoming');", $source);
+	// The site's pages, its calendar widget (no user is handed in) and the
+	// dashboard's small table keep an event on its first day; a panel user's
+	// rows carry the event's last day, as the screen's.
+	pg_assert_contains("\$by_day = \$user && !\$output_minimal_calendar && (\$view != 'upcoming');", $source);
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("get_calendar(\$calendar_id ?: '', \$calendars, 'upcoming', 'published', '',", $widget);
+	pg_assert_contains("get_calendar(\$calendar_id ?: '', \$calendars, 'monthly', 'published', '',", $widget);
 	pg_assert_contains('class="software_monthly_calendar"', $source);
 	pg_assert_contains('class="monthly_calendar"', $source);
+}
+
+// On a phone only the days that hold an event are drawn: a month without any
+// says so instead of leaving the box empty.
+function test_calendar_month_says_when_it_holds_no_event()
+{
+	$none = 'class="pg-calmonth-none';
+
+	pg_assert_contains($none, calendar_month_test_html(array()));
+	// An event of a neighbour month's day is not drawn there either.
+	pg_assert_contains($none, calendar_month_test_html(array(calendar_month_test_row(4, '2026-01-28', '2026-01-28'))));
+	pg_assert_false(strpos(calendar_month_test_html(array(calendar_month_test_row(4, '2026-01-28', '2026-02-01'))), $none) !== false);
+}
+
+// The seven days stood in a box that scrolled sideways on a phone.
+function test_calendar_month_is_one_column_on_a_phone()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$start = strpos($css, '/* The Calendars screen on a phone:');
+	pg_assert_true($start !== false);
+	$phone = substr($css, $start, strpos($css, '/* Weekly list: one card per day. */', $start) - $start);
+
+	pg_assert_contains('@media (max-width: 767.98px)', $phone);
+	pg_assert_contains('grid-template-columns: minmax(0, 1fr);', $phone);
+	pg_assert_contains('min-width: 0;', $phone);
+	pg_assert_contains('.pg-calmonth .ws-cal-day:is(.is-empty, .ws-cal-out)', $phone);
+	// The button that removes a date is as large as a finger.
+	pg_assert_contains('width: var(--pg-icon-button-touch);', $phone);
 }

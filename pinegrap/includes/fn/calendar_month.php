@@ -6,8 +6,8 @@
  * user), on the grid the server draws (calendar_grid.php): whole weeks, an
  * event on each of its days, chips and "N more". get_calendar() reads the
  * events and checks who may see them; here they are laid on the days and
- * drawn. The site's calendar pages and the dashboard's small card keep their
- * own table.
+ * drawn. The site's calendar pages and the dashboard's small table keep their
+ * own.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -166,7 +166,19 @@ function pg_calendar_month_html($month, $events, $parts)
         };
     }
 
+    $by_day = pg_calendar_occurrences_by_day($events, array_column($days, 'date'));
+    $in_month = false;
+
+    foreach ($days as $day) {
+        $in_month = $in_month || ($day['in_range'] && isset($by_day[$day['date']]));
+    }
+
+    // A phone draws the month's days with an event only, so one without any
+    // says so there (backend.src.css, .pg-calmonth-none).
+    if (!$in_month) {
+        $grid['after'] = '<p class="pg-calmonth-none pg-text-meta">' . h(lang('No events this month.')) . '</p>';
+    }
+
     // The box scrolls sideways where the seven days do not fit.
-    return '<div class="monthly position-relative">'
-        . pg_calendar_grid_html($days, pg_calendar_occurrences_by_day($events, array_column($days, 'date')), $grid) . '</div>';
+    return '<div class="monthly position-relative">' . pg_calendar_grid_html($days, $by_day, $grid) . '</div>';
 }

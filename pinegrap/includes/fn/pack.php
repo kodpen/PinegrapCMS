@@ -269,6 +269,7 @@ function pg_pack_items($ship_to_id)
         $name = pg_product_title_text($item['short_description']);
 
         $out[] = array(
+            'item_id' => (int) $item['item_id'],
             'product_id' => $id,
             'quantity' => (int) $item['quantity'],
             'name' => ($name !== '') ? $name : (string) $item['product_name'],
@@ -280,6 +281,90 @@ function pg_pack_items($ship_to_id)
     }
 
     return $out;
+}
+
+/**
+ * The product form answers of each pack line: those of every order line
+ * summed into it, numbered on; a bundle's answers go to the first of its
+ * components, once. Pure.
+ *
+ * @param array $lines pg_pack_lines_build()
+ * @param array $forms pg_recipient_line_forms()
+ * @return array line index => 'count', 'forms' as pg_recipient_line_forms()
+ */
+function pg_pack_line_forms(array $lines, array $forms)
+{
+    $out = array();
+
+    foreach ($lines as $index => $line) {
+        foreach ($line['items'] as $item_id) {
+            if (!isset($forms[$item_id])) {
+                continue;
+            }
+
+            if (!isset($out[$index])) {
+                $out[$index] = array('count' => 0, 'forms' => array());
+            }
+
+            foreach ($forms[$item_id]['forms'] as $number => $answers) {
+                $out[$index]['forms'][$out[$index]['count'] + $number] = $answers;
+            }
+
+            $out[$index]['count'] += $forms[$item_id]['count'];
+            unset($forms[$item_id]);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What the buyer answered, each answer under its label, whole and with its
+ * line ends; a file as the packing slip links it.
+ *
+ * @param array $answers pg_recipient_answers_join()
+ * @return string HTML, '' for no answer
+ */
+function pg_pack_answers_html(array $answers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    $output = '';
+
+    foreach ($answers as $answer) {
+        $value = pg_pfu_order_answer_html($answer['file_name'], 'print');
+
+        // An html answer is stored as markup and is filtered, not escaped.
+        if ($value === '') {
+            $value = prepare_form_data_for_output($answer['data'], $answer['type'], $answer['type'] !== 'html');
+        }
+
+        $output .= '<div class="mt-1"><strong class="d-block">' . h(rtrim($answer['label'], ': ')) . '</strong>' . $value . '</div>';
+    }
+
+    return $output;
+}
+
+/**
+ * The strip in a pack line with its product form's answers; a line of
+ * several forms names the piece ("2 of 3") as the packing slip does.
+ *
+ * @param array $line one line of pg_pack_line_forms()
+ * @return string HTML
+ */
+function pg_pack_line_notes_html(array $line)
+{
+    $output = '';
+
+    foreach ($line['forms'] as $number => $answers) {
+        $output .= '<div class="mt-1">'
+            . (($line['count'] > 1) ? '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array($number, $line['count'])))) . '</span>' : '')
+            . pg_pack_answers_html($answers) . '</div>';
+    }
+
+    return '<div class="pg-kind-strip pg-tone-amber align-items-start">
+            <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-pencil"></span></span>
+            <div class="pg-kind-strip-text pg-text-2 text-break"><span class="pg-kind-label">' . h(lang('Buyer\'s note')) . '</span>' . $output . '</div>
+        </div>';
 }
 
 // The name of the lock that lets one scan of an address count at a time.

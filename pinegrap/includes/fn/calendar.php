@@ -632,8 +632,9 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         $day_add = pg_calendar_day_add_allowed($user, $output_minimal_calendar);
         $unpublished_shown = false;
         // The Calendars screen draws an event on each of its days, its month
-        // in whole weeks; every other reader gets it on its first day.
-        $by_day = $user && !$output_minimal_calendar && ($return != 'array') && ($view != 'upcoming');
+        // in whole weeks; the dashboard's Calendars card reads the same rows
+        // as an array. Every other reader gets an event on its first day.
+        $by_day = $user && !$output_minimal_calendar && ($view != 'upcoming');
         if ($by_day) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
         }
@@ -1169,7 +1170,9 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         array_multisort($event_start_dates_and_times, SORT_ASC, $events);
         // The calendar system widget lays the occurrences out itself: the
         // monthly and weekly views hand back the expanded, sorted events
-        // instead of markup, as the upcoming view already could.
+        // instead of markup, as the upcoming view already could. For a panel
+        // user they are the screen's rows: of whole weeks, each with the last
+        // day it stands on as event_end_date.
         if (($return == 'array') && ($view != 'upcoming')) {
             return $events;
         }
