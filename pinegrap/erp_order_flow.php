@@ -48,14 +48,7 @@ if (!db_value("SELECT id FROM orders WHERE id = '" . $order_id . "' LIMIT 1")) {
 
 $result = erp_order_flow_run($order_id, (string) ($_POST['erp_step'] ?? ''), (int) $user['id']);
 
-$liveform = new liveform('view_order');
-
-if ($result['success']) {
-    foreach ($result['messages'] as $message) {
-        $liveform->add_notice(h($message));
-    }
-} else {
-    $liveform->mark_error('_error', h($result['error']));
-}
+// The answer stands on the card the page returns to, not at the page's top.
+erp_order_flow_answer_keep($order_id, $result['success'], $result['success'] ? $result['messages'] : array($result['error']));
 
 go($back);
