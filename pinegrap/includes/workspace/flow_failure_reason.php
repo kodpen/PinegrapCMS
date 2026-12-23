@@ -197,7 +197,9 @@ function ws_flow_result_empty($stored)
 
 /**
  * A failed box's sentence with the sentences of its empty values after it;
- * a box that kept none, or did not fail, keeps its own. Pure but for
+ * a box that kept none, or did not fail, keeps its own. The calls an Ask
+ * Pinegrap AI box made without an answer follow for whoever may change the
+ * flow (ws_step_ai_tries_text()), however the box ended. Pure but for
  * lang().
  *
  * @param string $text   the sentence shown (ws_step_result_shown())
@@ -209,6 +211,10 @@ function ws_flow_result_empty($stored)
 function ws_flow_text_with_reason($text, $status, $stored, $edit)
 {
     $reason = ((string) $status === 'failed') ? ws_flow_reason_text(ws_flow_result_empty($stored), $edit) : '';
+
+    if ($edit && function_exists('ws_step_ai_tries_text')) {
+        $reason = trim($reason . ' ' . ws_step_ai_tries_text(ws_step_ai_tries($stored), (string) $status === 'waiting'));
+    }
 
     if ($reason === '') {
         return (string) $text;

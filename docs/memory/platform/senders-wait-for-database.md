@@ -15,6 +15,7 @@ module: site_push, notify_channels
 - `pg_iys_push()`, after each consent: its cursor is saved only after the last row, so a cut run pushed every consent again.
 - `erp_accountant_send()`: the monthly run sends while `sent_at` is 0.
 - `erp_overdue_notify_customers()`, after each customer's reminder, and the digest in `erp_overdue_send()` (`includes/erp/notify.php`): `email()` with `queue` sends at once when no mail job runs. The run's claim is a row of `cron_runs`, so it outlives the reconnect.
+- `ws_ai_http()`, after each Pinegrap AI chat call: a slow answer was lost with the idle connection, and a flow's box asked again for hours (`workspace/workspace-flows-ai-box-tries.md`).
 - The mail queue, the membership warning and the payment drivers waited before (`database-briefly-unreachable-hunt.md`).
 
 ## What about the campaign job's table lock?
@@ -30,4 +31,4 @@ module: site_push, notify_channels
 
 ## How is it driven?
 - A fake SMTP or HTTP server that stops MariaDB when the message arrives, answers, and starts it again five seconds later; then a second run once the claims have run out. Count what the fake server received.
-- Outgoing HTTP refuses loopback addresses, so the drive runs on a copy of the tree with `api_http_address_is_allowed()` opened.
+- Outgoing HTTP refuses loopback addresses: use a copy of the tree with `api_http_address_is_allowed()` opened.

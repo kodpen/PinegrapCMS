@@ -1245,6 +1245,41 @@ function test_ws_flow_ai_sketch_parse_and_read()
 	pg_assert_false(ws_flow_ai_sketch_read('{"boxes":[{"id":"a","kind":"fax"}]}', $keys, '', 'workspace_flow_sketch_problems')['ok'], 'invented kind');
 }
 
+// A part of the request no box does is asked for by the box list, read
+// beside the flow and told first in the notes; no missing box is named by
+// the prompt itself.
+function test_ws_flow_ai_sketch_left_out()
+{
+	$keys = workspace_flow_draft_keys();
+	$prompt = ws_flow_ai_sketch_messages('write a post and publish it', ws_flow_kind_catalogue(), 'Turkish')[1]['content'];
+
+	pg_assert_contains('"left_out"', $prompt, 'asked for in the shape');
+	pg_assert_contains('no kind of box listed does', $prompt, 'judged by the list');
+	pg_assert_contains('left_out in Turkish.', $prompt, 'in the person\'s language');
+	pg_assert_contains('a short notice', $prompt, 'telling a channel is not posting the whole text');
+	pg_assert_false(isset(((array) ws_flow_ai_tool(ws_flow_kind_catalogue())['function']['parameters']['properties'])['left_out']), 'the chat\'s tool stays');
+
+	$read = function ($left) use ($keys) {
+		return ws_flow_ai_sketch_read(workspace_flow_sketch_answer(array('left_out' => $left)), $keys, '', 'workspace_flow_sketch_problems')['left_out'];
+	};
+
+	pg_assert_same(array('Yazıyı sitede yayımlamak', 'x'), $read(array(" Yazıyı sitede\n yayımlamak. ", '', array('odd'), 'x', 'x')));
+	pg_assert_same(array('Yazıyı yayımlamak'), $read('Yazıyı yayımlamak'), 'a lone text is one part');
+	pg_assert_same(array(), $read(null));
+	pg_assert_same(WS_FLOW_AI_SKETCH_LEFT_OUT, count($read(array_map('strval', range(1, 30)))));
+	pg_assert_same(200, mb_strlen($read(array(str_repeat('ü', 900)))[0]));
+	pg_assert_same(array(), ws_flow_ai_sketch_read(workspace_flow_sketch_answer(), $keys, '', 'workspace_flow_sketch_problems')['left_out'], 'not named, nothing left out');
+
+	pg_assert_same(array('Not in this flow, as no box does it: Publish the post; Print it.', 'Writes it.'), ws_flow_ai_sketch_notes(array('left_out' => array('Publish the post', 'Print it'), 'reason' => 'Writes it.')));
+	pg_assert_same(array('Writes it.'), ws_flow_ai_sketch_notes(array('left_out' => array(), 'reason' => 'Writes it.')));
+	pg_assert_same(array(), ws_flow_ai_sketch_notes(array('left_out' => array(), 'reason' => '')));
+	pg_assert_contains('ws_flow_ai_sketch_notes($draft)', workspace_flow_draft_code('ws_flow_ai_sketch'), 'the strip under the draft shows them');
+
+	$draft = ws_flow_ai_sketch_draft('x', ws_flow_kind_catalogue(), 'English', workspace_flow_sketch_asker(array(workspace_flow_sketch_answer(array('left_out' => array('Print it')))), $asked), 'workspace_flow_sketch_problems');
+	pg_assert_same(array('Print it'), $draft['left_out']);
+	pg_assert_same(1, count($asked), 'a part left out is no reason to ask again');
+}
+
 // One good answer is one call.
 function test_ws_flow_ai_sketch_draft_once()
 {

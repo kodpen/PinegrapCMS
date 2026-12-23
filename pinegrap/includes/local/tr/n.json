@@ -3473,6 +3473,7 @@
     "Not in the sitemap": "Site haritasında değil",
     "Not in the team": "Ekipte değil",
     "Not in this channel: {var:1}": "Bu kanalda değil: {var:1}",
+    "Not in this flow, as no box does it: {var:1}.": "Bu akışta yok, çünkü bunu yapan bir kutu yok: {var:1}.",
     "Not in use": "Kullanılmıyor",
     "Not in use: connections are verified against the server's own certificate store, which the CA store row of System Status probes.": "Kullanımda değil: bağlantılar sunucunun kendi sertifika deposu ile doğrulanıyor; Sistem Durumu'ndaki CA deposu satırı o depoyu yoklar.",
     "Not in use: the oldest OAuth app applies": "Kullanılmıyor: en eski OAuth uygulaması geçerli",
