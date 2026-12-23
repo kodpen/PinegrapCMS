@@ -14,6 +14,6 @@ description: A bin record whose folder, page or file left the bin another way: E
 ## What does Delete permanently say about items that are gone? (#18757)
 - `pg_recycle_hard_delete_item()` answers `gone` for an item with no row (its bin record is cleared); `pg_explorer_handle_hard_delete()` counts those apart from `deleted` and adds "2 of the selected rows were no longer in this list…". Nothing deleted is an error. Empty Recycle Bin picks no rows: it only leaves them out of the number.
 - A picked file or page restored in another tab is gone from the bin too: it is counted so and stays. Before, the stale tab deleted the live file or page and said so as a success.
-- A folder is not asked: with the bin open, Delete in the folder tree sends a live folder here, after its name was typed.
+- A folder outside the bin is counted and kept the same way (#18789, `pg_explorer_lies_in_bin()`; `ui/explorer-bin-tree-delete.md`). A picked row that no longer exists is told before the delete runs; its bin record goes when the bin is listed again (`pg_recycle_drop_orphans()`).
 
 Tests: `tests/recycle_bin_restore_hunt_test.php`, `tests/explorer_bin_gone_test.php`.

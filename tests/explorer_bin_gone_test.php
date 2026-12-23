@@ -132,8 +132,9 @@ function test_explorer_bin_undo_holds_what_was_moved()
 // "Delete permanently" on these items (or Empty Recycle Bin, $all, over the
 // bin records of all of them), with the real pg_recycle_hard_delete_item().
 // In the bin (90): file 6, page 6, folder 91, short link 6, style 6. Live, in
-// folder 2: file 5 and page 5. Nothing else exists.
-function explorer_bin_purge_run($items, $all = false)
+// folder 2: file 5 and page 5. Nothing else exists. $bin_id 0: no bin folder
+// was made yet; $ready false: the database has no bin.
+function explorer_bin_purge_run($items, $all = false, $bin_id = 90, $ready = true)
 {
 	$file = tempnam(sys_get_temp_dir(), 'pgbp');
 	$recycle_bin = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
@@ -162,7 +163,7 @@ function explorer_bin_purge_run($items, $all = false)
 		function db_items($sql) { global $items; $rows = array(); foreach ($items as $n => $item) { $rows[] = array("id" => $n + 1, "item_type" => $item["kind"], "item_id" => $item["id"]); } return $rows; }
 		function db_value($sql) {
 			global $rows;
-			if (!preg_match("/FROM (files|page) WHERE \w+ = \'(\d+)\'/", $sql, $m)) { return 0; }
+			if (!preg_match("/FROM (files|page|folder) WHERE \w+ = \'(\d+)\'/", $sql, $m)) { return 0; }
 			return $rows[$m[1]][$m[2]] ?? null;
 		}
 		function db_item($sql) {
@@ -171,8 +172,9 @@ function explorer_bin_purge_run($items, $all = false)
 			$at = $rows[$m[1]][$m[2]];
 			return array("id" => $m[2], "name" => "f" . $m[2], "folder" => $at, "design" => 0, "folder_id" => $m[2], "folder_name" => "d" . $m[2], "folder_parent" => $at);
 		}
-		function pg_recycle_ready() { return true; }
-		function pg_recycle_folder_id($make) { return 90; }
+		function pg_recycle_ready() { return ' . var_export($ready, true) . '; }
+		function pg_recycle_folder_id($make) { return ' . (int) $bin_id . '; }
+		function pg_recycle_is_inside($id) { $bin = pg_recycle_folder_id(false); return ($bin > 0) && pg_folder_in_bin_chain(pg_explorer_folder_map(), (int) $id, $bin); }
 		function pg_recycle_item_types() { return array("folder", "page", "file", "short_link", "style"); }
 		function pg_recycle_item_types_sql($user) { return ""; }
 		function pg_explorer_folder_map() { global $rows; $map = array(); foreach ($rows["folder"] as $id => $parent) { $map[$id] = array("folder_id" => $id, "folder_parent" => $parent); } return $map; }
@@ -241,10 +243,33 @@ function test_permanent_delete_leaves_what_was_restored_meanwhile()
 
 	pg_assert_same(array('page 6'), $answer['touched']);
 	pg_assert_same(array(1, 2), array($answer['deleted'], $answer['gone'] ?? null));
+}
 
-	// The folder tree beside the open bin deletes a live folder by its name.
-	$answer = explorer_bin_purge_run(array(array('kind' => 'folder', 'id' => 2)));
-	pg_assert_same(array('folder 2'), $answer['touched']);
+// A folder restored in another tab, or a live one sent by a tab opened before
+// the folder tree moved it to the bin. The bin's own folder does not lie in the
+// bin, and nothing does while there is no bin folder.
+function test_permanent_delete_leaves_a_folder_outside_the_bin()
+{
+	$live = array(array('kind' => 'folder', 'id' => 2));
+	$told = '1 of the selected rows were no longer in this list, so nothing was done to them.';
+
+	foreach (array(
+		'live' => explorer_bin_purge_run($live),
+		'the bin itself' => explorer_bin_purge_run(array(array('kind' => 'folder', 'id' => 90))),
+		'no bin folder yet' => explorer_bin_purge_run($live, false, 0),
+	) as $case => $answer) {
+		pg_assert_same(array(array(), 'error', 0, 1, $told), array($answer['touched'], $answer['status'], $answer['deleted'], $answer['gone'], $answer['message']), $case);
+	}
+
+	$answer = explorer_bin_purge_run(array(array('kind' => 'folder', 'id' => 91), $live[0]));
+	pg_assert_same(array(array('folder 91'), 'partial', 1, 1), array($answer['touched'], $answer['status'], $answer['deleted'], $answer['gone']), 'the binned one goes');
+}
+
+function test_without_the_bin_a_folder_is_deleted_for_good()
+{
+	$answer = explorer_bin_purge_run(array(array('kind' => 'folder', 'id' => 2)), false, 0, false);
+
+	pg_assert_same(array(array('folder 2'), 'success', 1), array($answer['touched'], $answer['status'], $answer['deleted']));
 }
 
 function test_permanent_delete_with_nothing_missing_answers_as_before()
