@@ -201,8 +201,9 @@ function test_workspace_direct_hidden_from_applications_events_agents_and_today(
 
 	// The two message searches give a line to whoever reads its channel:
 	// a direct message's to its two people only.
-	pg_assert_contains('ws_can_read_channel($viewer, $channels[$id])', pg_test_function_source('ws_message_search'));
-	pg_assert_contains('ws_can_read_channel($viewer, $channels[$id])', pg_test_function_source('ws_palette_message_rows'));
+	pg_assert_contains('ws_can_read_channel($viewer, $channel)', pg_test_function_source('ws_message_readable_rows'));
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_message_search'));
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_palette_message_rows'));
 }
 
 function test_workspace_direct_event_quiet_reads_only_workspace_events()

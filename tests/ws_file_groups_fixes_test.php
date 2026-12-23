@@ -71,7 +71,7 @@ function test_ws_file_group_member_asks_no_assistant()
 // part of them.
 function test_ws_file_group_earlier_version_reads_groups_whole()
 {
-	pg_assert_same(2, substr_count(ws_file_groups_fixes_test_source('includes/workspace/eras.php'), 'return ws_file_group_whole('), 'the page and around');
+	pg_assert_same(3, substr_count(ws_file_groups_fixes_test_source('includes/workspace/eras.php'), 'return ws_file_group_whole('), 'the page, around and after');
 }
 
 // A group the page's edge cut brings the messages written between its
