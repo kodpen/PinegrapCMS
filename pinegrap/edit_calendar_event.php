@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 $user = validate_user();
 validate_calendars_access($user);
 
@@ -440,6 +441,10 @@ if (!$_POST) {
             }
         }
         
+        // The reminders that wait for this event, with the start they were
+        // timed from.
+        $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
+
         // update calendar event
         $query =
             "UPDATE calendar_events
@@ -512,6 +517,8 @@ if (!$_POST) {
                 (string) $user['id'],
                 (string) $liveform->get_field_value('id'))
         )) or output_error('Query failed.');
+
+        pg_calendar_event_messages_follow($liveform->get_field_value('id'), $waiting_messages);
         
         foreach ($calendars as $calendar) {
             if (validate_calendar_access($calendar['id']) == true) {

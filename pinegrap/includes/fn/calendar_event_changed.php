@@ -4,8 +4,8 @@
  *
  * A calendar event that changes after places on it were reserved: whether a
  * reserved date still takes place, and the messages that wait for it (the
- * campaign profiles of the "calendar event reserved" action), which
- * are cancelled when their date no longer takes place.
+ * campaign profiles of the "calendar event reserved" action), which move
+ * with the event and are cancelled when their date no longer takes place.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +18,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
 
 /**
  * Whether a reserved date of an event no longer takes place: the event is
@@ -66,6 +67,161 @@ function pg_calendar_event_date_gone_now($event_id, $number)
         'recurrence_number'));
 
     return pg_calendar_event_date_gone(get_calendar_event((int) $event_id, (int) $number), $number, $exceptions);
+}
+
+/**
+ * When a message set from an event's start goes, as
+ * create_auto_email_campaigns() works it out: the length before or after the
+ * start, then on to the profile's time of day in the same direction. Pure.
+ *
+ * @param array $profile schedule_period, schedule_length, schedule_unit,
+ *                       schedule_time ('00:00:00' for none)
+ * @param int   $base    the event's start
+ * @return int
+ */
+function pg_calendar_event_message_start(array $profile, $base)
+{
+    $before = ((string) ($profile['schedule_period'] ?? 'before') !== 'after');
+    $length = (int) ($profile['schedule_length'] ?? 0);
+    $unit = ((string) ($profile['schedule_unit'] ?? 'days') === 'hours') ? 'hours' : 'days';
+    $time = (string) ($profile['schedule_time'] ?? '00:00:00');
+    $start = ($length > 0) ? (int) strtotime(($before ? '-' : '+') . $length . ' ' . $unit, (int) $base) : (int) $base;
+
+    if (($time === '00:00:00') || ($time === date('H:i:s', $start))) {
+        return $start;
+    }
+
+    if ($before && ($time > date('H:i:s', $start))) {
+        $start = (int) strtotime('-1 day', $start);
+    } elseif (!$before && ($time < date('H:i:s', $start))) {
+        $start = (int) strtotime('+1 day', $start);
+    }
+
+    return (int) strtotime(date('Y-m-d', $start) . ' ' . $time);
+}
+
+/**
+ * A waiting message's time once its event has moved. One that stands where
+ * its profile put it is worked out again from the new start; one a person
+ * gave another time, or whose profile changed since, moves by as many days
+ * as the event did. Pure.
+ *
+ * @param int   $stored    the message's time
+ * @param int   $was       the event's start before
+ * @param int   $now_start the event's start now
+ * @param array $profile
+ * @return int
+ */
+function pg_calendar_event_message_moved_start($stored, $was, $now_start, array $profile)
+{
+    if (((int) $stored <= 0) || ((int) $was <= 0) || ((int) $now_start <= 0) || ((int) $was === (int) $now_start)) {
+        return (int) $stored;
+    }
+
+    if (pg_calendar_event_message_start($profile, $was) === (int) $stored) {
+        return pg_calendar_event_message_start($profile, $now_start);
+    }
+
+    $days = (int) (new DateTime(date('Y-m-d', (int) $was)))->diff(new DateTime(date('Y-m-d', (int) $now_start)))->format('%r%a');
+
+    return (int) strtotime(sprintf('%+d days', $days), (int) $stored);
+}
+
+/**
+ * The messages that wait for an event and are timed from its start, each
+ * with the start its date has now. Read before the event is saved and
+ * handed to pg_calendar_event_messages_follow() after.
+ *
+ * @param int $event_id
+ * @return array email_campaigns rows with their profile's schedule and event_start
+ */
+function pg_calendar_event_messages_waiting($event_id)
+{
+    $rows = (array) db_items(
+        "SELECT
+            email_campaigns.id,
+            email_campaigns.start_time,
+            email_campaigns.calendar_event_recurrence_number,
+            email_campaign_profiles.schedule_period,
+            email_campaign_profiles.schedule_length,
+            email_campaign_profiles.schedule_unit,
+            email_campaign_profiles.schedule_time
+        FROM email_campaigns
+        INNER JOIN email_campaign_profiles ON email_campaign_profiles.id = email_campaigns.email_campaign_profile_id
+        WHERE
+            (email_campaigns.action = 'calendar_event_reserved')
+            AND (email_campaigns.action_item_id = '" . (int) $event_id . "')
+            AND (email_campaigns.status IN ('ready', 'paused'))
+            AND (email_campaign_profiles.schedule_base = 'calendar_event_start_time')");
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['event_start'] = pg_calendar_event_date_start($event_id, $row['calendar_event_recurrence_number']);
+    }
+
+    return $rows;
+}
+
+/**
+ * The start of one date of an event as stored now, read once for each of
+ * the messages of a date.
+ *
+ * @param int  $event_id
+ * @param int  $number
+ * @param bool $forget   whether to read the event again (it was saved)
+ * @return int 0 when the event is gone
+ */
+function pg_calendar_event_date_start($event_id, $number, $forget = false)
+{
+    static $starts = array();
+
+    if ($forget) {
+        $starts = array();
+    }
+
+    $key = (int) $event_id . ':' . (int) $number;
+
+    if (!isset($starts[$key])) {
+        $event = get_calendar_event((int) $event_id, (int) $number);
+        $starts[$key] = is_array($event) ? (int) strtotime((string) $event['start_date_and_time']) : 0;
+    }
+
+    return $starts[$key];
+}
+
+/**
+ * Moves the waiting messages of a saved event with it.
+ *
+ * @param int   $event_id
+ * @param array $waiting  pg_calendar_event_messages_waiting(), read before the save
+ * @return int how many moved
+ */
+function pg_calendar_event_messages_follow($event_id, array $waiting)
+{
+    $moved = 0;
+    $forget = true;
+
+    foreach ($waiting as $row) {
+        $start = pg_calendar_event_date_start($event_id, $row['calendar_event_recurrence_number'], $forget);
+        $forget = false;
+        $stored = pg_messages_campaign_start_time($row['start_time']);
+        $moved_start = pg_calendar_event_message_moved_start($stored, $row['event_start'], $start, $row);
+
+        if ($moved_start === $stored) {
+            continue;
+        }
+
+        // One sent or changed since it was read keeps its time.
+        $result = db_q(
+            "UPDATE email_campaigns SET start_time = ?
+            WHERE (id = ?) AND (start_time = ?) AND (status IN ('ready', 'paused'))",
+            array(date('Y-m-d H:i:s', $moved_start), (string) (int) $row['id'], (string) $row['start_time']));
+
+        if ($result && (mysqli_affected_rows(db::$con) === 1)) {
+            $moved++;
+        }
+    }
+
+    return $moved;
 }
 
 /**

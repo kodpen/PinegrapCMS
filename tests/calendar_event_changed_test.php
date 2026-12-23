@@ -4,7 +4,7 @@
  *
  * Tests for a calendar event that changes after places on it were reserved
  * (includes/fn/calendar_event_changed.php): which reserved dates no longer
- * take place, and the waiting messages that are cancelled.
+ * take place, and the waiting messages that are cancelled or move with it.
  * No database.
  *
  * @author      Erdal Güral (Kodpen)
@@ -28,6 +28,16 @@ function calendar_event_changed_test_event($overrides = array())
 		'recurrence_type'         => 'week',
 		'separate_reservations'   => '1',
 		'total_recurrence_number' => '4',
+	);
+}
+
+function calendar_event_changed_test_profile($overrides = array())
+{
+	return $overrides + array(
+		'schedule_period' => 'before',
+		'schedule_length' => '1',
+		'schedule_unit'   => 'days',
+		'schedule_time'   => '00:00:00',
 	);
 }
 
@@ -57,6 +67,38 @@ function test_calendar_event_changed_whole_series_gone()
 	pg_assert_false(pg_calendar_event_date_gone($event, 1, array()), 'a date reserved while the places were separate');
 }
 
+function test_calendar_event_changed_message_start()
+{
+	$base = strtotime('2027-03-10 19:00:00');
+	$at = function ($profile) use ($base) {
+		return date('Y-m-d H:i:s', pg_calendar_event_message_start(calendar_event_changed_test_profile($profile), $base));
+	};
+
+	pg_assert_same('2027-03-09 19:00:00', $at(array()), 'a day before');
+	pg_assert_same('2027-03-10 16:00:00', $at(array('schedule_length' => '3', 'schedule_unit' => 'hours')), 'three hours before');
+	pg_assert_same('2027-03-09 10:00:00', $at(array('schedule_time' => '10:00:00')), 'a day before, back to 10:00');
+	pg_assert_same('2027-03-08 21:00:00', $at(array('schedule_time' => '21:00:00')), '21:00 is later, so the day before that');
+	pg_assert_same('2027-03-11 21:00:00', $at(array('schedule_period' => 'after', 'schedule_time' => '21:00:00')), 'a day after, on to 21:00');
+	pg_assert_same('2027-03-12 10:00:00', $at(array('schedule_period' => 'after', 'schedule_time' => '10:00:00')), '10:00 is earlier, so the day after that');
+	pg_assert_same('2027-03-10 19:00:00', $at(array('schedule_length' => '0')), 'at the start');
+}
+
+function test_calendar_event_changed_message_moves_with_the_event()
+{
+	$was = strtotime('2027-03-10 19:00:00');
+	$now = strtotime('2027-03-24 15:00:00');
+	$move = function ($stored, $profile = array(), $to = null) use ($was, $now) {
+		return date('Y-m-d H:i:s', pg_calendar_event_message_moved_start(strtotime($stored), $was, $to ?? $now, calendar_event_changed_test_profile($profile)));
+	};
+
+	pg_assert_same('2027-03-23 15:00:00', $move('2027-03-09 19:00:00'), 'postponed two weeks: a day before the new start');
+	pg_assert_same('2027-03-23 10:00:00', $move('2027-03-09 10:00:00', array('schedule_time' => '10:00:00')), 'at its own time of day');
+	pg_assert_same('2027-03-22 08:00:00', $move('2027-03-08 08:00:00'), 'one a person timed moves by the same days');
+	pg_assert_same('2027-03-09 19:00:00', $move('2027-03-09 19:00:00', array(), $was), 'the event did not move');
+	pg_assert_same('2027-03-09 19:00:00', $move('2027-03-09 19:00:00', array(), 0), 'the event is gone: the time stays');
+	pg_assert_same(0, pg_calendar_event_message_moved_start(0, $was, $now, calendar_event_changed_test_profile()), 'one with no time keeps none');
+}
+
 function test_calendar_event_changed_is_asked_where_events_are_saved()
 {
 	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
@@ -64,4 +106,12 @@ function test_calendar_event_changed_is_asked_where_events_are_saved()
 
 	pg_assert_true(($cancelled !== false) && ($cancelled < strpos($job, 'pg_email_campaigns_close_begun(time()')), 'before a begun event\'s message is closed and its follow-ups are made');
 	pg_assert_true(($cancelled !== false) && ($cancelled < strpos($job, 'pg_email_retry_ready()')), 'before recipients are picked');
+
+	foreach (array('/edit_calendar_event.php', '/includes/api/resources/calendars.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+		$read = strpos($source, 'pg_calendar_event_messages_waiting(');
+		$follow = strpos($source, 'pg_calendar_event_messages_follow(');
+
+		pg_assert_true(($read !== false) && ($follow !== false) && ($read < $follow), $file . ' reads the messages, saves, then moves them');
+	}
 }
