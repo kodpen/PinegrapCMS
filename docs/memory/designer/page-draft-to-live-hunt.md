@@ -1,7 +1,7 @@
 ---
 name: page-draft-to-live-hunt
-description: One page from draft to live with two people: whose title, address, folder, times and draft state stay when a Page Design Studio tab saves a page a colleague changed meanwhile, and what the save says
-module: page_base_version
+description: One page from draft to live with two people: whose title, address, folder, times and draft state stay when a Page Design Studio tab saves a page a colleague changed meanwhile, and which settings a new version's publish puts on the live page
+module: page_base_version, page_bundles
 ---
 
 ## Whose page settings stay when two people had the page open?
@@ -17,3 +17,10 @@ The Page Design Studio posts every page setting with a page it saves, also the o
 
 ## Which saves are not compared?
 A base without digests (the API, an editor open since before the update) and the form settings of the page's own form, which are still written as the tab holds them.
+
+## Which settings does a new version put on the live page?
+The ones changed in it, besides tree, title and description: search and sitemap switches, keywords, canonical address, meta tags, JSON-LD, comments (`pg_page_bundle_settings_columns()`). Before, "Publish" answered done, the page kept its old settings and the draft went to the Recycle Bin with the new ones. A release bundle's replacement works the same.
+- Compared with the copy's oldest revision, which its first save makes from the page as copied; a setting only the site changed stays.
+- Changed on both sides counts as "changed since": the sheet asks "Replace anyway".
+- The write first records the live page as it stands, because the Pages list changes settings without a revision. A take-back returns to that record, and leaves a setting changed on the site since.
+- Name, folder, home flag and times stay the live page's; the settings of the page's form are not carried.

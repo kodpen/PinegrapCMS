@@ -188,7 +188,8 @@ function pg_page_bundle_race_keeps($item_id, $ids)
 
 /**
  * A page's state as a bundle compares it: the SHA-1 of its tree, title and
- * description, the three things a replacement writes. Pure.
+ * description. The settings are compared one by one
+ * (pg_page_bundle_settings_conflict()). Pure.
  *
  * @param string $tree_json
  * @param string $title
@@ -972,8 +973,8 @@ function pg_page_bundle_remove_item_locked($bundle, $item_id)
 // A publish checks every page first (its lock, the page save's dry run, the
 // home page, "changed since") and writes nothing while one is in the way.
 // Then it writes page by page through what exists: a new page leaves the
-// Drafts folder (pg_page_draft_move()), a replacement's tree, title and
-// description are saved onto its live page (pg_designer_save_page(), one
+// Drafts folder (pg_page_draft_move()), a replacement's tree, title,
+// description and changed settings are saved onto its live page (pg_designer_save_page(), one
 // revision with the source 'bundle'). A write that fails takes back at once
 // what this publish wrote, so a bundle is never left half live; only when
 // that take-back fails too is the bundle partly published. A take-back
@@ -1301,28 +1302,131 @@ function pg_page_bundle_revision_names($page_id, $revisions)
 }
 
 /**
+ * The page settings a replacement carries besides its title and
+ * description, as the page save names them, and the column a revision keeps
+ * each under. The page's name, folder, home flag and times are its own.
+ *
+ * @return array page save key => page column
+ */
+function pg_page_bundle_settings_columns()
+{
+    return array(
+        'page_search' => 'page_search', 'page_search_keywords' => 'page_search_keywords', 'page_sitemap' => 'sitemap',
+        'page_noindex' => 'noindex', 'page_nofollow' => 'nofollow', 'page_noarchive' => 'noarchive',
+        'page_max_snippet' => 'max_snippet', 'page_canonical_url' => 'canonical_url',
+        'page_meta_tags' => 'page_meta_tags', 'page_custom_jsonld' => 'custom_jsonld',
+        'pg_comments' => 'comments', 'pg_comments_label' => 'comments_label',
+        'pg_comments_allow_new' => 'comments_allow_new_comments', 'pg_comments_rating' => 'comments_rating',
+        'pg_comments_auto_publish' => 'comments_automatic_publish',
+        'pg_comments_show_date' => 'comments_show_submitted_date_and_time',
+        'pg_comments_login' => 'comments_require_login_to_comment',
+        'pg_comments_email_page' => 'comments_watcher_email_page_id',
+        'pg_comments_email_subject' => 'comments_watcher_email_subject',
+        'pg_comments_notify_email' => 'comments_administrator_email_to_email_address',
+        'pg_comments_attachments' => 'comments_allow_file_attachments',
+        'pg_comments_select_name' => 'comments_allow_user_to_select_name',
+        'pg_comments_message' => 'comments_message',
+        'pg_comments_closed_message' => 'comments_disallow_new_comment_message',
+        'pg_comments_watchers_managed' => 'comments_watchers_managed_by_submitter',
+    );
+}
+
+/**
+ * The settings that go from one state to another on a live page: those that
+ * differ between $from and $to and are not there yet. One the page itself
+ * no longer has as in $from was changed on the site meanwhile: written with
+ * $over, left alone without. Pure.
+ *
+ * @param array $live the live page by the page save's keys
+ * @param array $from the settings before, by column (a revision's settings)
+ * @param array $to   the settings after, by column
+ * @param bool  $over
+ * @return array page save key => value
+ */
+function pg_page_bundle_settings_changed($live, $from, $to, $over)
+{
+    $kinds = pg_page_base_settings_keys();
+    $out = array();
+
+    foreach (pg_page_bundle_settings_columns() as $key => $column) {
+        if (!array_key_exists($key, $live) || !array_key_exists($column, $from) || !array_key_exists($column, $to)) {
+            continue;
+        }
+
+        $is = pg_page_base_setting_digest($kinds[$key], $live[$key]);
+        $was = pg_page_base_setting_digest($kinds[$key], $from[$column]);
+        $will = pg_page_base_setting_digest($kinds[$key], $to[$column]);
+
+        if (($was !== $will) && ($is !== $will) && ($over || ($is === $was))) {
+            $out[$key] = $to[$column];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a setting was changed on both sides: in the copy and, to another
+ * value, on the site. Pure.
+ *
+ * @param array $live as pg_page_bundle_settings_changed()
+ * @param array $from
+ * @param array $to
+ * @return bool
+ */
+function pg_page_bundle_settings_conflict($live, $from, $to)
+{
+    return pg_page_bundle_settings_changed($live, $from, $to, true) !== pg_page_bundle_settings_changed($live, $from, $to, false);
+}
+
+/**
+ * A replacement's settings as they were copied and as they are now, by
+ * column. The first save of a copy records the page as it was copied
+ * (pg_page_revision_seed()), so its oldest revision holds the settings the
+ * live page had; a copy never saved has none and carries nothing.
+ *
+ * @param int $draft_page_id
+ * @return array from, to
+ */
+function pg_page_bundle_draft_settings($draft_page_id)
+{
+    $draft_page_id = (int) $draft_page_id;
+    $from = pg_page_revisions_ready()
+        ? json_decode((string) db_value("SELECT settings_json FROM page_revisions WHERE page_id = '$draft_page_id' ORDER BY revision_no LIMIT 1"), true)
+        : null;
+
+    return array('from' => is_array($from) ? $from : array(), 'to' => pg_page_revision_settings($draft_page_id));
+}
+
+/**
  * A page's fields as the page save takes them, with a tree, title and
- * description put in their place; null when the page cannot be read.
+ * description put in their place, and the settings that changed between two
+ * states; null when the page cannot be read.
  *
  * @param int    $page_id
  * @param string $tree_json
  * @param string $title
  * @param string $description
- * @return array|null style_id, fields
+ * @param array  $settings from, to (by column), over: pg_page_bundle_settings_changed()
+ * @return array|null style_id, fields, conflict (a setting changed on both sides)
  */
-function pg_page_bundle_save_fields($page_id, $tree_json, $title, $description)
+function pg_page_bundle_save_fields($page_id, $tree_json, $title, $description, $settings = array())
 {
     $page_id = (int) $page_id;
     $style_id = (int) db_value("SELECT page_style FROM page WHERE page_id = '$page_id' LIMIT 1");
 
     foreach (($style_id > 0) ? pg_designer_load_pages($style_id) : array() as $row) {
         if ((int) $row['page_id'] === $page_id) {
-            // The page keeps its name, folder, flags and meta tags as stored.
+            $settings += array('from' => array(), 'to' => array(), 'over' => true);
+            $conflict = pg_page_bundle_settings_conflict($row, $settings['from'], $settings['to']);
+
+            // The page keeps its name, folder and home flag as stored.
+            $row = array_merge($row, pg_page_bundle_settings_changed($row, $settings['from'], $settings['to'], $settings['over']));
             $row['tree_json'] = (string) $tree_json;
             $row['page_title'] = (string) $title;
             $row['page_meta_description'] = (string) $description;
 
-            return array('style_id' => $style_id, 'fields' => $row);
+            return array('style_id' => $style_id, 'fields' => $row, 'conflict' => $conflict);
         }
     }
 
@@ -1418,13 +1522,18 @@ function pg_page_bundle_check_item($item, $user)
         }
 
         $out['changed'] = pg_page_bundle_item_changed($item);
-        $save = pg_page_bundle_save_fields($live_id, $draft['page_tree_json'], $draft['page_title'], $draft['page_meta_description']);
+        $save = pg_page_bundle_save_fields($live_id, $draft['page_tree_json'], $draft['page_title'], $draft['page_meta_description'],
+            pg_page_bundle_draft_settings($draft_id));
     }
 
     if (!$save) {
         $out['errors'][] = lang('The page could not be read.');
 
         return $out;
+    }
+
+    if (($live_id > 0) && $save['conflict']) {
+        $out['changed'] = true;
     }
 
     $save['fields']['revision_source'] = 'bundle';
@@ -1524,7 +1633,7 @@ function pg_page_bundle_log($string, $page_name, $bundle, $user)
 
 /**
  * Writes one page of a bundle: a new page leaves Drafts; a replacement's
- * tree, title and description are saved onto its live page, one revision
+ * tree, title, description and changed settings are saved onto its live page, one revision
  * with the source 'bundle'. The item keeps the revision before and the
  * state written. The item is claimed first (waiting to written), so two
  * publishes never write it twice; a failed write gives it back.
@@ -1587,12 +1696,14 @@ function pg_page_bundle_write_item($item, $bundle, $user)
             return $give_back($busy);
         }
 
-        $save = pg_page_bundle_save_fields($live_id, $draft['page_tree_json'], $draft['page_title'], $draft['page_meta_description']);
+        $save = pg_page_bundle_save_fields($live_id, $draft['page_tree_json'], $draft['page_title'], $draft['page_meta_description'],
+            pg_page_bundle_draft_settings($draft_id));
 
         if (!$save) {
             return $give_back(lang('The page could not be read.'));
         }
 
+        pg_page_bundle_record_before($live_id);
         $latest = pg_page_revisions_ready() ? (int) db_value("SELECT MAX(revision_no) FROM page_revisions WHERE page_id = '$live_id'") : 0;
 
         $save['fields']['revision_source'] = 'bundle';
@@ -1619,6 +1730,29 @@ function pg_page_bundle_write_item($item, $bundle, $user)
         $error = trim($t->getMessage());
 
         return $give_back(($error !== '') ? $error : lang('The page could not be read.'));
+    }
+}
+
+/**
+ * Records a live page as it is before a replacement is written onto it.
+ * The Pages list and Bulk Edit change a page's settings without a revision,
+ * and a take-back would otherwise undo those changes too. A page as its
+ * latest revision has it records nothing; one with none is seeded.
+ *
+ * @param int $live_id
+ */
+function pg_page_bundle_record_before($live_id)
+{
+    $live_id = (int) $live_id;
+
+    if (!pg_page_revisions_ready() || pg_page_revision_seed($live_id)) {
+        return;
+    }
+
+    $row = db_item("SELECT page_style, page_tree_json, page_tree_code, page_user FROM page WHERE page_id = '$live_id' LIMIT 1");
+
+    if (is_array($row) && (trim((string) $row['page_tree_json']) !== '')) {
+        pg_page_revision_record($live_id, (int) $row['page_style'], (string) $row['page_tree_json'], (string) $row['page_tree_code'], (int) $row['page_user']);
     }
 }
 
@@ -1747,7 +1881,7 @@ function pg_page_bundle_used_replacements($items)
 
 /**
  * Takes one written page back: a new page goes back to Drafts; a replaced
- * page gets the tree, title and description of its revision before, saved
+ * page gets the tree, title, description and settings of its revision before, saved
  * as a new publish with the source 'restore'. After a failed publish the
  * item waits again; after a take-back it is taken back.
  *
@@ -1785,9 +1919,14 @@ function pg_page_bundle_undo_item($item, $bundle, $user, $to)
         }
 
         $settings = (array) $revision['settings'];
+        // The revision the publish wrote; a publish that changed nothing
+        // wrote none, and the next one is somebody else's.
+        $wrote = pg_page_revision_get($live_id, (int) $item['revision_before'] + 1);
         $save = pg_page_bundle_save_fields($live_id, $revision['tree_json'],
             isset($settings['page_title']) ? $settings['page_title'] : '',
-            isset($settings['page_meta_description']) ? $settings['page_meta_description'] : '');
+            isset($settings['page_meta_description']) ? $settings['page_meta_description'] : '',
+            array('from' => ($wrote && ((string) $wrote['source'] === 'bundle')) ? (array) $wrote['settings'] : array(),
+                'to' => $settings, 'over' => false));
 
         if (!$save) {
             return false;
