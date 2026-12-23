@@ -42,7 +42,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // $market is the market the feeds are priced in (pg_product_feed_market(),
 // null for the base currency) and $fixed the product's fixed price there:
 // the price is moved into the market as the feed moves it, in its currency.
-function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null)
+// $sale_end is the last day of the offer that gives $sale_price (Y-m-d).
+function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null, $sale_end = '')
 {
     $price = (int) $product['price'];
     $offer = ($sale_price === null) ? 0 : (int) round((float) $sale_price);
@@ -64,13 +65,14 @@ function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, 
         'id'           => (string) (int) $product['id'],
         'price'        => $priced['price'],
         'sale_price'   => $priced['sale_price'],
+        'sale_window'  => ($priced['sale_price'] === null) ? null : pg_product_feed_sale_window($sale_end, time()),
         'currency'     => strtoupper(trim((string) $currency)),
         'availability' => $availability,
     );
 }
 
 // The productInputs.insert body with only what the account sends: its
-// push_price switch keeps the price and sale price, its push_stock switch the
+// push_price switch keeps the price, the sale price and its dates, its push_stock switch the
 // availability. Null when both are off.
 function pg_merchant_push_input($item, $language, $country, $with_price, $with_stock)
 {
@@ -81,7 +83,7 @@ function pg_merchant_push_input($item, $language, $country, $with_price, $with_s
     $input = pg_merchant_product_input($item, $language, $country);
 
     if (!$with_price) {
-        unset($input['productAttributes']['price'], $input['productAttributes']['salePrice']);
+        unset($input['productAttributes']['price'], $input['productAttributes']['salePrice'], $input['productAttributes']['salePriceEffectiveDate']);
     }
 
     if (!$with_stock) {
