@@ -4348,33 +4348,6 @@ function _civ_image_alt($short_description, $name)
 }
 
 /**
- * The variant payload's products with the change time on every picture
- * address. The page's output stamps the pictures it draws, not the ones a
- * script puts in later: a picked variant would bring a replaced picture's
- * old copy back, and its address would differ from the drawn one, which
- * costs the photo its srcset.
- *
- * @param array $vproducts product id => payload row
- * @return array
- */
-function _civ_variant_pictures_stamped($vproducts)
-{
-    foreach ($vproducts as $pid => $product) {
-        foreach (array('image_url', 'thumbnail_url') as $key) {
-            if (isset($product[$key])) {
-                $vproducts[$pid][$key] = pg_version_address($product[$key], 'pg_asset_version', '&');
-            }
-        }
-
-        foreach ((isset($product['gallery']) ? $product['gallery'] : array()) as $i => $address) {
-            $vproducts[$pid]['gallery'][$i] = pg_version_address($address, 'pg_asset_version', '&');
-        }
-    }
-
-    return $vproducts;
-}
-
-/**
  * The picker's "No Thanks" options. A product of the set without an option
  * of an attribute stands for that attribute's no-value option, and the
  * option is offered only where such a product exists, as the classic
@@ -6721,7 +6694,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'group_id'          => (int)$select_group_id,
             'group_name'        => (string)$select_group_name,
             'attrs'             => $vattrs,
-            'products'          => array_values(_civ_variant_pictures_stamped($vproducts)),
+            'products'          => array_values($vproducts),
             'default_product_id'=> $p ? (int)$p['id'] : 0,
             'default_selection' => $default_selection,
             'currency_symbol'   => $currency_symbol,

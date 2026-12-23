@@ -2,10 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A product's picture replaced under its name shows at once where a script
- * or a panel list draws it: the pictures a picked variant brings (the page's
- * payload, the get_product answer) and the panel's thumbnails carry the
- * file's change time (pg_file_page_address(), includes/fn/output.php).
+ * A product's picture replaced under its name shows at once in the panel's
+ * thumbnails: their addresses carry the file's change time
+ * (pg_file_page_address(), includes/fn/output.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -43,32 +42,6 @@ function test_replaced_product_picture_address()
 	pg_assert_same('/' . $name . $stamp, pg_file_page_address($name, '/'), 'a file on this server');
 	pg_assert_same('/no%20such%20file.png', pg_file_page_address('no such file.png', '/'), 'a file that is not here stays bare');
 	pg_assert_same('', pg_file_page_address('', '/'), 'no picture');
-}
-
-function test_replaced_product_picture_in_the_variant_payload()
-{
-	list($name, $stamp) = replaced_product_picture_name();
-	$url = '/' . $name;
-
-	$products = _civ_variant_pictures_stamped(array(7 => array(
-		'id' => 7, 'image_url' => $url, 'thumbnail_url' => $url, 'gallery' => array($url, 'https://images.example.org/b.png'), 'price' => '1.00',
-	), 8 => array('id' => 8, 'image_url' => '', 'thumbnail_url' => '', 'gallery' => array())));
-
-	pg_assert_same($url . $stamp, $products[7]['image_url'], 'the main picture');
-	pg_assert_same($url . $stamp, $products[7]['thumbnail_url'], 'the thumbnail');
-	pg_assert_same(array($url . $stamp, 'https://images.example.org/b.png'), $products[7]['gallery'], 'the gallery');
-	pg_assert_same('1.00', $products[7]['price'], 'the rest stays');
-	pg_assert_same('', $products[8]['image_url'], 'a product without a picture');
-}
-
-function test_replaced_product_picture_doors_use_the_address()
-{
-	foreach (array(
-		'includes/fn/widgets_catalog.php' => 'array_values(_civ_variant_pictures_stamped($vproducts))',
-		'includes/panel/commerce.php'     => "\$product['image_url']       = pg_file_page_address(\$_pg_main);",
-	) as $file => $code) {
-		pg_assert_contains($code, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
-	}
 }
 
 function test_replaced_picture_panel_thumbnails_use_the_address()
