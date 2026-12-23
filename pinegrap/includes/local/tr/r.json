@@ -2868,6 +2868,7 @@
     "Rows selected: {var:1}": "Seçili satır sayısı: {var:1}",
     "Rows shown": "Gösterilen satırlar",
     "Rows shown, up to 100; 0 shows 100.": "Gösterilen satırlar, en çok 100; 0 ile 100 satır gösterilir.",
+    "Rows still hold a choice this would take away: give those rows another choice first.": "Satırlar hâlâ kaldırılacak bir seçeneği taşıyor: önce o satırlara başka bir seçenek verin.",
     "Rows that link here": "Buraya bağlanan satırlar",
     "Rows that meet every condition are shown.": "Tüm koşulları sağlayan satırlar gösterilir.",
     "Rows that were not written": "Yazılmayan satırlar",

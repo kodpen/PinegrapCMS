@@ -206,15 +206,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $result['ok'] ? $liveform->add_notice(h(ws_wtable_screen_column_saved_text($result))) : $refused($result);
 
-            // Fewer decimals for an amount a cell holds: the cells are
-            // listed under the column, as a type change lists them.
-            if (!$result['ok'] && $column && !empty($result['faults'])) {
-                $_SESSION['software']['ws_wtable_retype'] = array(
-                    'table'  => (int) $table['id'],
-                    'column' => (int) $column['id'],
-                    'count'  => count($result['faults']),
-                    'faults' => array_slice($result['faults'], 0, 100),
-                );
+            // The Columns drawer covers the head that says it was not saved:
+            // the reason stands under the column too, with the cells fewer
+            // decimals would cut, as a type change lists them.
+            if (!$result['ok'] && $table) {
+                $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result);
             }
 
             $back .= '#ws-wt-columns';
@@ -229,14 +225,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $refused($result);
 
-                // The cells that do not convert are listed under the column.
-                if (!empty($result['faults'])) {
-                    $_SESSION['software']['ws_wtable_retype'] = array(
-                        'table'  => (int) $table['id'],
-                        'column' => (int) $column['id'],
-                        'count'  => count($result['faults']),
-                        'faults' => array_slice($result['faults'], 0, 100),
-                    );
+                // The reason, and the cells that do not convert, stand under
+                // the column.
+                if ($table && $column) {
+                    $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result);
                 }
             }
 
@@ -1887,7 +1879,7 @@ if (!$table) {
 
         $faults = '';
 
-        if ($retype_state && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
+        if (!empty($retype_state['faults']) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
             $items = '';
 
             foreach ((array) $retype_state['faults'] as $fault) {
@@ -1950,7 +1942,7 @@ if (!$table) {
                         <input type="text" class="pg-input pg-input-sm" name="name" id="' . $prefix . '_name" value="' . h($column['name']) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" required></div>
                     ' . $option_fields($column['type'], $column, $prefix) . '
                     <button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Save')) . '</button>
-                </form>' . $retype_form($column_id, $column, $prefix) . '
+                </form>' . ($refused_here ? ws_wtable_screen_column_refused_html($retype_state) : '') . $retype_form($column_id, $column, $prefix) . '
             </details>';
         } else {
             $line = '<div class="py-3 border-bottom">' . $line . '</div>';
@@ -1987,7 +1979,7 @@ if (!$table) {
                             <div class="pg-field-help">' . h(lang('Text, number, money, date, list and checkbox columns can change type later; the other types cannot.')) . '</div></div>
                         ' . $type_fields . '
                         <button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Add column')) . '</button>
-                    </form>';
+                    </form>' . (($retype_state && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === 0)) ? ws_wtable_screen_column_refused_html($retype_state) : '');
     }
 
     $columns_card = ws_wtable_screen_drawer('ws-wt-columns', 'bi-layout-three-columns', 'blue', lang('Columns'),

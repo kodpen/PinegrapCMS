@@ -242,7 +242,8 @@ function test_workspace_wtable_import_cell()
 	pg_assert_same(array('kind' => 'contact', 'id' => 12), ws_wtable_import_cell(array('type' => 'link', 'options' => array()), 'contact:12'));
 
 	// Every converted value passes the store's own check.
-	pg_assert_true(ws_wtable_cell_check($money, ws_wtable_import_cell($money, '€ 1.250,75'))['ok']);
+	pg_assert_true(ws_wtable_cell_check($money, ws_wtable_import_cell($money, '₺ 1.250,75'))['ok']);
+	pg_assert_same('currency_other', ws_wtable_cell_check($money, ws_wtable_import_cell($money, '€ 1.250,75'))['error'], 'euros are no liras');
 	pg_assert_true(ws_wtable_cell_check($status, ws_wtable_import_cell($status, 'open'))['ok']);
 
 	// A list one item a line, as the Excel download writes it; a list is

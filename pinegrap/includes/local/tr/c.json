@@ -1836,6 +1836,7 @@
     "Choices, one a line": "Seçenekler, her satıra bir tane",
     "Choices, split by commas": "Seçenekler, virgülle ayrılmış",
     "Choices: {var:1}": "Seçenekler: {var:1}",
+    "Choices: {var:1}.": "Seçenekler: {var:1}.",
     "Cholesterol": "Kolesterol",
     "Cholesterol and kidney tests": "Kolesterol ve böbrek testleri",
     "Cholesterol follow-up": "Kolesterol takibi",
