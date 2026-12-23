@@ -1328,11 +1328,16 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
-            pg_user_delete($audit_user_id, (int) $user['id']);
+            $closed = pg_user_delete($audit_user_id, (int) $user['id']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            // Its flows switched off and its scheduled messages cancelled.
+            if ($closed !== '') {
+                $liveform_view_users->add_notice(h($closed));
+            }
             
             // If there is a send to value then send user back to that screen
             if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {

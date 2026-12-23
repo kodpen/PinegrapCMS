@@ -27,6 +27,18 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the runs of its older push. Only
+# "synchronize" cancels: any other event leaves the head where it is, and a
+# cancelled run would stay on that head (docs/memory/workflow/ci-outdated-runs.md).
+# A push to main or development has a group of its own, the run's id: in a
+# shared group GitHub cancels a run that still waits when a newer one joins,
+# whatever cancel-in-progress says. So has a draft, whose jobs are all
+# skipped: its run can start beside the one of "ready_for_review" and must not
+# cancel it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/')) && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
 jobs:
   changes:
     name: files the install check depends on

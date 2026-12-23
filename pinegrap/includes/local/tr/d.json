@@ -630,6 +630,7 @@
     "Deleted records": "Silinen kayıtlar",
     "Deleted row": "Silinmiş satır",
     "Deleted rows ({var:1})": "Silinmiş satırlar ({var:1})",
+    "Deleted since, so they do not come back: {var}.": "O zamandan beri silindikleri için geri gelmezler: {var}.",
     "Deleted table": "Silinmiş tablo",
     "Deleted tables": "Silinmiş tablolar",
     "Deleted tables ({var:1})": "Silinmiş tablolar ({var:1})",

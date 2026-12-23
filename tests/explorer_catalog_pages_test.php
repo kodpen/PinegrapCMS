@@ -69,6 +69,20 @@ function test_explorer_catalog_widget_group()
 	pg_assert_same(0, pg_catalog_widget_group('not an array', 1), 'unreadable config');
 }
 
+// A copied group's name: the number at its end, room made for it in the
+// 100 characters of the column, and a copy of a copy counting on.
+function test_explorer_catalog_copy_name()
+{
+	pg_assert_same('Ayakkabı [1]', pg_catalog_copy_name('Ayakkabı', 1));
+	pg_assert_same('Shoes [2]', pg_catalog_copy_name('Shoes [1]', 2), 'copy of a copy');
+	pg_assert_same('shoes', pg_catalog_copy_base('shoes[1]'), 'address');
+	pg_assert_same('[3]', pg_catalog_copy_base('[3]'), 'only a number');
+
+	$name = pg_catalog_copy_name(str_repeat('ş', 100), 12);
+	pg_assert_same(100, mb_strlen($name, 'UTF-8'), 'fits the column');
+	pg_assert_same(str_repeat('ş', 95) . ' [12]', $name, 'the number is kept');
+}
+
 // The root group: the one without a parent.
 function test_explorer_catalog_root_group_id()
 {

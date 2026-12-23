@@ -469,3 +469,13 @@ function test_check_in_scan_again_after_no_answer()
 	pg_assert_contains("if (!data.text || (data.answer === 'failed')) {", $show, 'an answer that asks for another scan');
 	pg_assert_contains('lastCodeAt = Date.now() - 3000;', $show, 'reads it again after one second');
 }
+
+// A date taken off the calendar stayed in the door's pick list, beside the
+// dates that take place.
+function test_check_in_picks_leave_out_a_date_off_the_calendar()
+{
+	$fn = new ReflectionFunction('pg_check_in_picks');
+	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+
+	pg_assert_contains('pg_calendar_event_date_gone_now($event_id, (int) $group[\'recurrence_number\'])', $source, 'a reserved date is asked about');
+}

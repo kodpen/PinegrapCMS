@@ -13,6 +13,9 @@ module: ecommerce
 ## Why?
 - The cart worked the discount out when it was last viewed, and `submit_order()` charged that discount and those line prices without asking again. Two checkouts with the last use of a code (in total or per customer) both completed; a cart opened before the end date was completed with the discount after it; a single-use key code went into two orders. Found by the coupons hunt (#11414).
 
+## What does the shopper read before the submit?
+- A cart or checkout page opened after the offer's last day (or its key code's) says "The offer … has ended, so it was removed from your order", once; an expired gift card is taken off there with its own sentence (`includes/fn/cart_ended_notices.php`, `data/start-and-end-times-hunt.md`).
+
 ## What is the lock?
 - `pg_offer_use_lock_names()` (pure): `pg_offer_use_<id>` for each offer with a usage limit, `pg_key_code_use_<id>` for a single-use key code, sorted. `GET_LOCK(name, 10)`, held until the request ends, so through the payment and `pg_order_complete()`.
 - A lock not got in ten seconds: the notice "Another order is using the same offer right now…" and nothing is charged.

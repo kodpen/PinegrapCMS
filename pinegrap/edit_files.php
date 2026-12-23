@@ -52,6 +52,9 @@ if (!$_POST) {
 
         $number_of_files = 0;
         $number_of_images = 0;
+        // Files deleted since the list was drawn (another tab, another
+        // person): skipped, never counted as changed or deleted.
+        $number_of_missing_files = 0;
         
         switch ($_POST['action']) {
             // if files are being edited, proceed
@@ -99,6 +102,11 @@ if (!$_POST) {
                                 optimized
                             FROM files
                             WHERE id = '" . e($file_id) . "'");
+
+                        if (!$file) {
+                            $number_of_missing_files++;
+                            continue;
+                        }
 
                         $design = $file['design'];
                         $folder_id = $file['folder_id'];
@@ -273,6 +281,11 @@ if (!$_POST) {
                     $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
                     $row = mysqli_fetch_assoc($result);
 
+                    if (!$row) {
+                        $number_of_missing_files++;
+                        continue;
+                    }
+
                     $name = $row['name'];
                     $design = $row['design'];
                     $folder_id = $row['folder_id'];
@@ -334,6 +347,10 @@ if (!$_POST) {
                 }
                 
                 break;
+        }
+
+        if ($number_of_missing_files > 0) {
+            $liveform->add_warning(lang(array('string' => '{var:1} of the selected files no longer exist, so they were skipped.', 'vars' => array(pg_format_number($number_of_missing_files, 0)))));
         }
     }
 

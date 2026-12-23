@@ -347,6 +347,27 @@ function test_product_feeds_item_variant()
 	pg_assert_same(array(), $single['choices'], 'choices only for a variant');
 }
 
+// The feed is built once a day: Google is told when the sale price ends, so
+// it does not show it after the offer's last day.
+function test_product_feeds_sale_dates()
+{
+	$now = mktime(15, 20, 0, 12, 30, 2026);
+
+	pg_assert_same(array(mktime(0, 0, 0, 12, 30, 2026), mktime(0, 0, 0, 1, 1, 2027)), pg_product_feed_sale_window('2026-12-31', $now), 'to the end of the last day');
+	pg_assert_same(array(mktime(0, 0, 0, 12, 30, 2026), mktime(0, 0, 0, 12, 31, 2026)), pg_product_feed_sale_window('2026-12-30', $now), 'ends today');
+	pg_assert_same(null, pg_product_feed_sale_window('2099-12-31', $now), 'no end');
+	pg_assert_same(null, pg_product_feed_sale_window('2026-12-29', $now), 'gone by');
+	pg_assert_same(null, pg_product_feed_sale_window('0000-00-00', $now));
+	pg_assert_same(null, pg_product_feed_sale_window('', $now));
+
+	$reason = null;
+	$end = date('Y-m-d', strtotime('+5 days'));
+	$row = pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => 119900, 'sale_end' => $end)), $reason);
+	pg_assert_same(date('Y-m-d\TH:iO', strtotime('today')) . '/' . date('Y-m-d\TH:iO', strtotime($end . ' 23:59')), $row['sale_price_effective_date']);
+	pg_assert_true(in_array('sale_price_effective_date', pg_product_feed_columns('google_xml'), true), 'a column of its own');
+	pg_assert_same(false, isset(pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => null, 'sale_end' => $end)), $reason)['sale_price_effective_date']), 'no sale price, no dates');
+}
+
 // The OpenAI row starts with the nine required fields, in order.
 function test_product_feeds_openai_row()
 {

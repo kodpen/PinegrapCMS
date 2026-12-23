@@ -84,43 +84,19 @@
         var seps = C.money_separators || { decimal: '.', thousands: ',' };
         return n ? (n / 100).toFixed(2).replace(/\.00$/, '').replace('.', seps.decimal) : '';
     }
-    // "100", "100.5", "100,50", "1.250,00", "1,250.00" → cents, read the way
-    // the server reads a typed amount (pg_parse_amount()): with both
-    // separators the last one is the decimal one; a separator seen more than
-    // once groups thousands; a single one with one or two digits after it is
-    // the decimal one, and with three ("1.250") the site's separators decide
-    // when one to three digits with no leading zero stand before it ("0,025"
-    // and "1234.567" are decimals).
+    // A typed amount → cents, read as the server reads one
+    // (pg_typed_amount.js).
     function inputToCents(text) {
-        var s = String(text || '').replace(/[\s\u00a0]/g, '');
-        var negative = (s.charAt(0) === '-');
-        s = s.replace(/[^0-9.,]/g, '');
-        if (s === '') { return 0; }
-        var lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
-        var decimal = '';
-        if (lastDot !== -1 && lastComma !== -1) {
-            decimal = (lastDot > lastComma) ? '.' : ',';
-        } else {
-            var sep = (lastDot !== -1) ? '.' : ((lastComma !== -1) ? ',' : '');
-            if (sep && s.split(sep).length === 2) {
-                if ((s.length - s.lastIndexOf(sep) - 1 === 3) && /^[1-9][0-9]{0,2}$/.test(s.substring(0, s.lastIndexOf(sep)))) {
-                    var seps = C.money_separators || { decimal: '.', thousands: ',' };
-                    decimal = (seps.decimal === sep) ? sep : '';
-                } else {
-                    decimal = sep;
-                }
-            }
-        }
-        var number;
-        if (decimal) {
-            var at = s.lastIndexOf(decimal);
-            number = s.substring(0, at).replace(/[.,]/g, '') + '.' + s.substring(at + 1).replace(/[.,]/g, '');
-        } else {
-            number = s.replace(/[.,]/g, '');
-        }
-        var n = parseFloat(number);
-        if (isNaN(n)) { return 0; }
-        return Math.round((negative ? -n : n) * 100);
+        return Math.round((window.pgTypedAmount(text, C.money_separators) || 0) * 100);
+    }
+    // A typed count, 0 for an empty or unreadable box. "1.500" is 1500 where
+    // the site groups thousands with a point; a fraction is kept so that
+    // wholeError() can refuse it, never cut to 1.
+    function count(text) {
+        return window.pgTypedAmount(text, C.money_separators) || 0;
+    }
+    function wholeError(n) {
+        return isWhole(n || 0) ? '' : L.numberWhole;
     }
     // The percentage as typed: a fraction is kept so that it can be refused
     // (the columns are whole), never rounded up into a larger discount.
@@ -242,6 +218,7 @@
         if (/^(act|tier)-/.test(on)) { dropRowErrors('actions', index, on === 'act-remove'); }
     }
     function quantityError(n) {
+        if (wholeError(n)) { return wholeError(n); }
         if (!(n >= 1)) { return L.enterQuantity; }
         if (n > MAX_NUMBER) { return numberMax(); }
         return '';
@@ -263,11 +240,13 @@
             return quantityError(c.quantity);
         }
         if (c.type === 'usage limit') {
+            if (wholeError(c.total_limit) || wholeError(c.customer_limit)) { return L.numberWhole; }
             if (!(c.total_limit >= 1) && !(c.customer_limit >= 1)) { return L.enterLimit; }
             if (c.total_limit > MAX_NUMBER || c.customer_limit > MAX_NUMBER) { return numberMax(); }
         }
         if (c.type === 'new customer') {
             if (c.mode !== 'no_orders') {
+                if (wholeError(c.days)) { return wholeError(c.days); }
                 if (!(c.days >= 1)) { return L.enterDays; }
                 if (c.days > 3650) { return L.maxDays; }
             }
@@ -466,6 +445,7 @@
         if (a.unit === 'percent' && a.value > 100) { return L.percentMax; }
         if (a.unit === 'percent' && !isWhole(a.value)) { return L.percentWhole; }
         if (a.unit === 'amount' && a.value > MAX_NUMBER) { return amountMax(); }
+        if (a.type === 'add product' && wholeError(a.quantity)) { return wholeError(a.quantity); }
         if (a.type === 'add product' && a.quantity > MAX_NUMBER) { return numberMax(); }
         if (a.type === 'discount shipping' && !a.shipping_method_ids.length) { return L.selectMethod; }
         return '';
@@ -643,7 +623,9 @@
     // The up-sell distances are stored in INT UNSIGNED columns, bounded like
     // every other amount and count.
     function upsellSubtotalError() { return S.offer.upsell.trigger_subtotal > MAX_NUMBER ? amountMax() : ''; }
-    function upsellQuantityError() { return S.offer.upsell.trigger_quantity > MAX_NUMBER ? numberMax() : '';
+    function upsellQuantityError() {
+        var n = S.offer.upsell.trigger_quantity;
+        return wholeError(n) || (n > MAX_NUMBER ? numberMax() : '');
     }
     function periodText() {
         if (S.offer.period === 'open') { return L.openEnded; }
@@ -1097,13 +1079,13 @@
             case 'cond-amount':
                 S.conditions[i].amount = inputToCents(el.value); touch(); soft(); break;
             case 'cond-quantity':
-                S.conditions[i].quantity = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].quantity = count(el.value); touch(); soft(); break;
             case 'cond-days':
-                S.conditions[i].days = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].days = count(el.value); touch(); soft(); break;
             case 'cond-total-limit':
-                S.conditions[i].total_limit = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].total_limit = count(el.value); touch(); soft(); break;
             case 'cond-customer-limit':
-                S.conditions[i].customer_limit = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.conditions[i].customer_limit = count(el.value); touch(); soft(); break;
             case 'tier-min':
                 S.actions[i].tiers[parseInt(el.getAttribute('data-tier'), 10)].min = inputToCents(el.value); touch(); soft(); break;
             case 'tier-percent':
@@ -1111,7 +1093,7 @@
             case 'act-value':
                 S.actions[i].value = S.actions[i].unit === 'amount' ? inputToCents(el.value) : pct(el.value); touch(); soft(); break;
             case 'act-quantity':
-                S.actions[i].quantity = parseInt(el.value, 10) || 0; touch(); soft(); break;
+                S.actions[i].quantity = count(el.value); touch(); soft(); break;
             case 'upsell-message':
                 S.offer.upsell.message = el.value; touch(); break;
             case 'upsell-subtotal':
@@ -1119,7 +1101,7 @@
                 delete serverErrors['offer.upsell.trigger_subtotal'];
                 renderOptions(); renderSummary(); break;
             case 'upsell-quantity':
-                S.offer.upsell.trigger_quantity = parseInt(el.value, 10) || 0; touch();
+                S.offer.upsell.trigger_quantity = count(el.value); touch();
                 delete serverErrors['offer.upsell.trigger_quantity'];
                 renderOptions(); renderSummary(); break;
             case 'upsell-button':

@@ -30,6 +30,11 @@ function look_field_widths_test_column($source, $id)
 {
 	$at = strpos($source, 'id="' . $id . '"');
 
+	// A picker field takes its posted name as the text box's id.
+	if (($at === false) && preg_match("/pg_picker_field\('[a-z_]+', '" . preg_quote($id, '/') . "'/", $source, $picker, PREG_OFFSET_CAPTURE)) {
+		$at = $picker[0][1];
+	}
+
 	if ($at === false) {
 		$at = strpos($source, "'" . $id . "'");
 	}

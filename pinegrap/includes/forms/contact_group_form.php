@@ -308,6 +308,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
         'labels' => pg_audience_ref_labels($rules),
         'source' => 'edit_contact_group.php?request=pick&kind=',
         'group' => (int) $group['id'],
+        'separators' => pg_number_separators(),
         'text' => array(
             'match' => lang('Contacts that match'),
             'all' => lang('all'),
@@ -321,6 +322,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
             'operator' => lang('Operator'),
             'value' => lang('Value'),
             'field' => lang('Field'),
+            'amount' => lang('Please enter a valid amount.'),
             'days' => lang('days'),
             'window' => lang('within the last (days)'),
             'search' => lang('Type to search'),
@@ -394,13 +396,14 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
 }
 
 /**
- * The script tags the rule card needs: the field wrappers for the pickers
- * and the editor.
+ * The script tags the rule card needs: the field wrappers for the pickers,
+ * the reader of a typed amount and the editor.
  *
  * @return string
  */
 function pg_contact_group_rules_scripts()
 {
     return pg_fields_script()
+        . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '" defer></script>'
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_audience_editor.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js') . '" defer></script>';
 }

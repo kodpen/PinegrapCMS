@@ -607,6 +607,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-297.md: How does the checkout find its "Orders" contact group? (architect, 2026-12-23)
 - decisions-made-product-297.md: Does a save that restarts an ended membership put the contact back into its group? (architect, 2026-12-23)
 - decisions-made-product-297.md: What does the contact import do with a member's end date it cannot read? (architect, 2026-12-23)
+- decisions-made-product-298.md: What does a recurring payment's end do to the membership? (architect, 2026-12-23)
+- decisions-made-product-298.md: What rate does a market's order in a third currency keep when it completes around a move? (architect, 2026-12-23)
+- decisions-made-product-298.md: What happens to an order preview opened before a move and sent after it? (architect, 2026-12-23)
+- decisions-made-product-298.md: Does a converted gift card or store credit short by the conversion's rounding leave the order unpaid? (architect, 2026-12-23)
+- decisions-made-product-299.md: Does the catalog's price filter keep its "Price step" setting? (architect, 2026-12-23)
+- decisions-made-product-299.md: Is a photo's location kept when it is uploaded? (architect, 2026-12-23)
+- decisions-made-product-299.md: When does the order's timeline say "Delivered"? (architect, 2026-12-23)
+- decisions-made-product-299.md: What happens to a language's old addresses? (architect, 2026-12-23)
+- decisions-made-product-299.md: Which other links carry the contact they were sent to? (architect, 2026-12-23)
+- decisions-made-product-299.md: What does the checkout do with a line no shipping method serves? (architect, 2026-12-23)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
 - decisions-made-product-3.md: Which service is the first international label driver? (#3124)
 - decisions-made-product-3.md: May the dead top-item block of get_catalog.php go? (#3125)
@@ -1404,6 +1414,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/delivery-tower-rules.md: Delivery tower pure rules: province key, median and p90, working days, on time, the 20-parcel minimum, the four problem kinds, one open row per kind and its closing
 - commerce/delivery-tower-segments.md: The link segments "Problems" / "Carrier scorecard" under the head of Delivery problems and the Carrier scorecard (DT5b): who sees which, how they are drawn
 - commerce/delivery-tower.md: Delivery tower overview (carrier times, problem parcels, Delivery problems, Carrier Scorecard, label chooser): what binds it, its files, each feature's PR
+- commerce/duplicate-product-copy-parts.md: What pg_product_copy_parts() adds to a product copy after its row and fields: a running pre-order, the order form fields' upload folder, file rule, pattern and translation switch
 - commerce/eu-vat-check.md: EU VAT ids checked against VIES: the clean function and patterns per member state, the REST request, answer mapping, a day's cache, the reverse-charge decision; where it is wired
 - commerce/eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it
 - commerce/eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096
@@ -1438,6 +1449,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/marketplace-tiktok.md: TikTok Shop marketplace (Connections › TikTok Shop, Marketplace Products): its lasting rules, what the base gained, which tiktok-shop-*.md holds what, what registering as a partner asks
 - commerce/markets-overview.md: Markets and an order's charged currency, the map: Markets screen, prices, cart, payments, invoice and feed in the buyer's currency; the binding rules and what is not built
 - commerce/membership-expired-activation.md: An expired membership is still activated; the confirmation screen and the staff notice say it ended (pg_membership_ended(), the rule shared with the contact's Ended pill)
+- commerce/membership-one-year-hunt.md: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told in an album and on My Account, what read clean and what was left
 - commerce/memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
@@ -2127,7 +2139,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes
 - ui/image-editor-modern-looks.md: The Artifact Canvas's modern looks as a whole (gradient, blend, texture, shadow, duotone, text effects, layouts, devices, glass, looks): each look's file, the rules every look keeps, what was left out
 - ui/image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open
-- ui/image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Photos mode: keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit
+- ui/image-editor-openverse.md: Free photos in the Artifact Canvas's Photos mode: the browser asks the site, copied and linked photos, a picture layer with its credit, a photo dragged onto a frame
 - ui/image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part
 - ui/image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign, in git at e07f4c79: its eight boards, which step built which line, what was not drawn
 - ui/image-editor-panel-use.md: Building an Artifact Canvas panel of the parts: which part a control becomes, iconTile/wordRow/slide, the wrapping slider label, the button reset trap, who still uses .pgie-seg
@@ -2530,6 +2542,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/discussion-leave-by-application.md: Who may leave a Workspace discussion over the API: an application key as well as a device session, by POST /workspace/threads/{id}/leave or the member route
 - workspace/flow-ai-box-hunt.md: Bug hunt of the flow's Pinegrap AI box (kind ai, flow_ai_box.php), 2026-12-19: what was fixed, what read clean, what was left
 - workspace/flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left
+- workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open

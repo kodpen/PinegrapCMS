@@ -366,16 +366,16 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
     $html = _pg_sw_fill_tokens($html, array(
         '__id'                   => (string)$pid,
         '__name'                 => h((string)$p['name']),
-        '__short_description'    => h((string)$p['short_description']),
+        '__short_description'    => h(pg_product_store_name($p['short_description'], $p['name'])),
         '__description'          => (string)$p['full_description'],
         // A donation has no price, ordered or not (the classic page).
         '__price_formatted'      => ((string)($p['selection_type'] ?? '') === 'donation') ? '' : (string)($p['price_html'] ?? ''),
         '__image_url'            => (string)$p['image_name'] !== '' ? h(PATH . encode_url_path((string)$p['image_name'])) : '',
-        '__image_alt'            => h((string)$p['short_description']),
+        '__image_alt'            => h(pg_product_store_name($p['short_description'], $p['name'])),
         '__out_of_stock_message' => $out_of_stock,
     ));
     $html = pg_sw_name_quantity_boxes(pg_sw_sweep_tokens($html), '/^product_(\d+)$/', function () use ($pid, $p) {
-        return array($pid => trim((string)$p['short_description']) !== '' ? $p['short_description'] : $p['name']);
+        return array($pid => pg_product_store_name($p['short_description'], $p['name']));
     });
     return pg_sw_uniquify_row_ids($html, $widget_id, $pid);
 }
@@ -473,7 +473,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     if ($of_flags['is_dropdown_layout']) {
         $choices = array();
         foreach ($products as $p) {
-            $label = (string)$p['short_description'] . ' (' . prepare_price_for_output($p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
+            $label = pg_product_store_name($p['short_description'], $p['name']) . ' (' . prepare_price_for_output($p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
             $message = trim(convert_html_to_text((string)$p['out_of_stock_message']));
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);

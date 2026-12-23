@@ -65,7 +65,7 @@ function test_import_contacts_reads_the_address_as_it_is_stored()
 	$source = import_contacts_hunt_source();
 	$read = strpos($source, "\$row[\$email_address_key] = \$email_address['value'];");
 	pg_assert_true($read !== false, 'the row carries the read address');
-	pg_assert_true($read < strpos($source, "switch (\$_POST['import_mode'])"), 'before either mode compares or stores it');
+	pg_assert_true($read < strpos($source, "case 'import_all_contacts':"), 'before either mode compares or stores it');
 	pg_assert_false(strpos($source, 'validate_email_address(') !== false, 'no second reading in the screen');
 }
 
@@ -158,7 +158,7 @@ function test_import_contacts_makes_no_empty_contact()
 	pg_assert_true($asked !== false, 'the screen asks');
 	pg_assert_contains('cannot be used and the row names nobody else, so it was not imported.', $source, 'a refused address is named');
 	pg_assert_true($asked > strpos($source, "\$row[\$email_address_key] = \$email_address['value'];"), 'after a refused address is emptied');
-	pg_assert_true($asked < strpos($source, "switch (\$_POST['import_mode'])"), 'before the row is stored');
+	pg_assert_true($asked < strpos($source, "case 'import_all_contacts':"), 'before the row is stored');
 }
 
 // A file with only its headings ended on a green "0 contacts were imported".

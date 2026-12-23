@@ -164,7 +164,7 @@ function test_disk_full_copy_leaves_nothing()
 
 	foreach (array('add_design_file.php', 'editor_add_file.php', 'add_comment.php', 'includes/api/resources/files.php', 'includes/fn/install_samples.php', 'view_folder_and_files_f.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_true(strpos($source, 'pg_file_copy_new(') !== false, $file . ' copies through it');
+		pg_assert_true(preg_match('/pg_(?:file|photo)_copy_new\(/', $source) === 1, $file . ' copies through it');
 	}
 }
 

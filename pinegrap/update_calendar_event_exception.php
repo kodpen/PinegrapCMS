@@ -18,6 +18,7 @@
 
 include('init.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 $user = validate_user();
 validate_calendars_access($user);
 
@@ -73,6 +74,8 @@ if ($request !== null) {
                 break;
             }
 
+            $places_reserved = pg_calendar_event_places_reserved($calendar_event_id, $recurrence_number);
+
             // Insert the exception into the database.
             $query =
                 "INSERT INTO calendar_event_exceptions (
@@ -86,6 +89,11 @@ if ($request !== null) {
             // Send a notice to let the user know the exception was created.
             $liveform = new liveform('calendars');
             $liveform->add_notice(lang('The instance of the repeating event has been removed.'));
+
+            if ($places_reserved > 0) {
+                $liveform->add_warning(pg_calendar_event_reserved_text($places_reserved));
+            }
+
             // Redirect back to calendars.php
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
             break;

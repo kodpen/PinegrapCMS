@@ -1145,11 +1145,12 @@ function pg_order_list_quick_value($value)
 
 /**
  * The condition that an order's payment has not arrived and the shop's work
- * waits for it: orders.paid_at still 0, except on a cash-on-delivery order
- * (pg_order_is_cod_sql()), which is paid at the door. The one rule behind
+ * waits for it: orders.paid_at still 0, except on an order with nothing to
+ * pay (total 0: free, discounted or covered by gift cards), whose paid_at is
+ * never set, and on a cash-on-delivery order (pg_order_is_cod_sql()), which
+ * is paid at the door. The one rule behind
  * the Operations Desk's To ship lane, the pick waves, Pack and the orders
- * list's To ship; each adds which payment methods it asks about. With the
- * cod_code event off it is paid_at alone. Pure.
+ * list's To ship; each adds which payment methods it asks about. Pure.
  *
  * @param bool $cod_on           pg_cod_event_on()
  * @param bool $on_account_known orders.erp_on_account exists
@@ -1157,7 +1158,7 @@ function pg_order_list_quick_value($value)
  */
 function pg_order_payment_waits_sql($cod_on, $on_account_known)
 {
-    return "(orders.paid_at = 0)" . ($cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '');
+    return "(orders.paid_at = 0) AND (orders.total > 0)" . ($cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '');
 }
 
 /**

@@ -608,7 +608,7 @@ function pg_ad_conversion_calling_codes()
  */
 function pg_ad_conversion_phone_digits($phone, $country = '')
 {
-    $phone = trim((string) $phone);
+    $phone = pg_phone_number_pasted((string) $phone);
     $digits = preg_replace('/\D+/', '', $phone);
     $international = (strpos(ltrim($phone, '( '), '+') === 0);
 

@@ -47,6 +47,14 @@ if (!$_POST) {
         output_error(lang('Too many products are selected. Select fewer products and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // Rows picked that the list no longer holds are counted aloud.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    $bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $product_ids);
+
+    if ($bulk_gone_text !== '') {
+        $liveform->add_warning(h($bulk_gone_text));
+    }
+
     // The shared readers of the price amount and the stock quantity.
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 

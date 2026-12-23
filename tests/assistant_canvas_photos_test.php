@@ -154,8 +154,8 @@ function test_assistant_canvas_photos_step()
 	pg_assert_same('image', $open['type'], 'a picture step the canvas already runs');
 	pg_assert_same(array(10, 300, 'Cone'), array($open['x'], $open['w'], $open['name']));
 	pg_assert_same(array(4000, 3000), $open['natural']);
-	pg_assert_same(false, isset($open['src']), 'the canvas reads an Openverse photo\'s pixels itself');
-	pg_assert_contains('/thumb/?full_size=true', $open['photo']['full']);
+	pg_assert_same(false, isset($open['src']), 'the canvas asks the site for the photo\'s pixels');
+	pg_assert_same(array('id', 'source'), assistant_canvas_photos_keys($open['photo']), 'by its id, with no address');
 	pg_assert_same(array('openverse', 'Ada', 'cc0'), array($open['credit']['source'], $open['credit']['creator'], $open['credit']['license']), 'the credit carried');
 	pg_assert_same(array('Pine cone', 'Pine cone'), array($open['alt'], $open['fileName']), 'the alt text and the file\'s name');
 	pg_assert_same(false, isset($open['source']) || isset($open['id']), 'no photo fields the canvas does not know');
@@ -167,24 +167,25 @@ function test_assistant_canvas_photos_step()
 	pg_assert_same(false, isset($un['fileName']));
 }
 
-// A free photo of another source: the server keeps its file; an open canvas,
-// whose browser may ask only Openverse for pixels, refuses it with a way on.
+function assistant_canvas_photos_keys($row)
+{
+	$keys = array_keys($row);
+	sort($keys);
+
+	return $keys;
+}
+
+// A free photo of another source: an id as long as it may be, and an open
+// canvas takes it as it takes Openverse's.
 function test_assistant_canvas_photos_other_source()
 {
 	$op = array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => 'some-longer-source-name-of-thirty:' . str_repeat('a', 63));
 	pg_assert_same(PG_PHOTO_ROUTE_ID, strlen($op['id']));
 	pg_assert_same('', ws_canvas_ai_photo_fault($op), 'a source and an id as long as they may be');
 
-	$found = function ($full, $source = 'openverse') {
-		return array(3 => array('source' => $source, 'record' => array('id' => 'x', 'full' => $full), 'key' => ''));
-	};
-	pg_assert_same('', ws_canvas_ai_photo_unread($found('https://api.openverse.org/v1/images/a/thumb/?full_size=true')));
-	pg_assert_same('', ws_canvas_ai_photo_unread($found('', 'unsplash')));
-	$why = ws_canvas_ai_photo_unread($found('https://cdn.pixabay.com/a.jpg'));
-	pg_assert_contains('Operation 3: ', $why);
-	pg_assert_contains('openverse:', $why, 'which photo to take instead');
-	pg_assert_contains('Nothing was changed.', $why);
-	pg_assert_contains('ws_canvas_ai_photo_unread($found[\'found\'])', pg_test_function_source('ws_talk_canvas_photo_steps'));
+	$step = ws_canvas_ai_photo_step($op, 'openverse', array('id' => 'pixabay:12', 'full' => 'https://cdn.pixabay.com/a.jpg') + assistant_canvas_photos_openverse());
+	pg_assert_same(array('openverse', 'pixabay:12'), array($step['photo']['source'], $step['photo']['id']));
+	pg_assert_same(false, strpos(json_encode($step), 'cdn.pixabay.com'));
 }
 
 // A design's photo becomes the picture the photo route places.
