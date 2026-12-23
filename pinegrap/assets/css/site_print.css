@@ -119,7 +119,63 @@ h6 {
     break-inside: avoid;
 }
 
-/* Ink on paper. */
+/* Ink on paper. A dark page's light text would print pale grey: the browser
+   leaves the dark background out. The same colours as in themes/base.css. */
+[data-bs-theme="dark"] {
+    color-scheme: light;
+    --bs-body-color: #212529 !important;
+    --bs-body-color-rgb: 33, 37, 41 !important;
+    --bs-body-bg: #fff !important;
+    --bs-body-bg-rgb: 255, 255, 255 !important;
+    --bs-emphasis-color: #000 !important;
+    --bs-emphasis-color-rgb: 0, 0, 0 !important;
+    --bs-secondary-color: rgba(33, 37, 41, 0.75) !important;
+    --bs-secondary-color-rgb: 33, 37, 41 !important;
+    --bs-secondary-bg: #fff !important;
+    --bs-secondary-bg-rgb: 255, 255, 255 !important;
+    --bs-tertiary-color: rgba(33, 37, 41, 0.75) !important;
+    --bs-tertiary-color-rgb: 33, 37, 41 !important;
+    --bs-tertiary-bg: #fff !important;
+    --bs-tertiary-bg-rgb: 255, 255, 255 !important;
+    --bs-heading-color: inherit !important;
+    --bs-link-color: #212529 !important;
+    --bs-link-color-rgb: 33, 37, 41 !important;
+    --bs-link-hover-color: #212529 !important;
+    --bs-link-hover-color-rgb: 33, 37, 41 !important;
+    --bs-border-color: #ced4da !important;
+    --bs-border-color-translucent: rgba(0, 0, 0, 0.175) !important;
+    /* Soft bands, alerts and coloured words: light on a dark page. */
+    --bs-primary-bg-subtle: #fff !important;
+    --bs-primary-border-subtle: #ced4da !important;
+    --bs-primary-text-emphasis: #212529 !important;
+    --bs-secondary-bg-subtle: #fff !important;
+    --bs-secondary-border-subtle: #ced4da !important;
+    --bs-secondary-text-emphasis: #212529 !important;
+    --bs-success-bg-subtle: #fff !important;
+    --bs-success-border-subtle: #ced4da !important;
+    --bs-success-text-emphasis: #212529 !important;
+    --bs-info-bg-subtle: #fff !important;
+    --bs-info-border-subtle: #ced4da !important;
+    --bs-info-text-emphasis: #212529 !important;
+    --bs-warning-bg-subtle: #fff !important;
+    --bs-warning-border-subtle: #ced4da !important;
+    --bs-warning-text-emphasis: #212529 !important;
+    --bs-danger-bg-subtle: #fff !important;
+    --bs-danger-border-subtle: #ced4da !important;
+    --bs-danger-text-emphasis: #212529 !important;
+    --bs-light-bg-subtle: #fff !important;
+    --bs-light-border-subtle: #ced4da !important;
+    --bs-light-text-emphasis: #212529 !important;
+    --bs-dark-bg-subtle: #fff !important;
+    --bs-dark-border-subtle: #ced4da !important;
+    --bs-dark-text-emphasis: #212529 !important;
+    --pg-primary-fg: #212529 !important;
+    --pg-primary-fg-rgb: 33, 37, 41 !important;
+    --pg-secondary-fg: #212529 !important;
+    --pg-secondary-fg-rgb: 33, 37, 41 !important;
+    --pg-danger-fg-rgb: 220, 53, 69 !important;
+}
+
 [class*="text-bg-"],
 .bg-dark,
 .bg-black,
@@ -128,6 +184,7 @@ h6 {
     background-color: transparent !important;
 }
 
-:is([class*="text-bg-"], .bg-dark, .bg-black, .bg-primary) :is(.text-white, .text-white-50, .text-light, .link-light) {
+:is([class*="text-bg-"], .bg-dark, .bg-black, .bg-primary) :is(.text-white, .text-white-50, .text-light, .link-light),
+[data-bs-theme="dark"] :is(.text-white, .text-white-50, .text-light, .link-light) {
     color: #212529 !important;
 }
