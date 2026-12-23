@@ -316,6 +316,11 @@ if (!$_POST) {
         $filters[] = $row;
     }
 
+    // Every field of the form, the ones this screen does not offer included: a
+    // filter on one of those is applied, one on a field outside them closes
+    // the list.
+    $form_fields = db_items("SELECT id FROM form_fields WHERE page_id = '" . e($custom_form_page_id) . "'");
+
     $output_filters_for_javascript = '';
     $count = 0;
 
@@ -356,8 +361,12 @@ if (!$_POST) {
             $filter['dynamic_value_attribute'] = '';
         }
 
+        // Why this filter closes the list, if it does ('field' or 'operator').
+        $problem = pg_form_list_view_filter_problem($filter, $form_fields, $standard_fields);
+
         $output_filters_for_javascript .=
             'filters[' . $count . '] = new Array();
+            filters[' . $count . ']["problem"] = "' . $problem . '";
             filters[' . $count . ']["field"] = "' . $field . '";
             filters[' . $count . ']["operator"] = "' . $filter['operator'] . '";
             filters[' . $count . ']["value"] = "' . escape_javascript(pg_form_list_view_filter_value_for_screen($filter['value'], $field_type)) . '";
@@ -1039,13 +1048,18 @@ if (!$_POST) {
         }
     }
 
+    // A stored filter whose field left the form keeps its row (the list stays
+    // closed until another field is chosen), so saving something else on the
+    // screen neither fails nor drops it.
+    $filter_field_ids = array_merge($form_field_ids, db_values("SELECT form_field_id FROM form_list_view_filters WHERE (page_id = '" . e($page['id']) . "') AND (form_field_id != 0)"));
+
     // One filter count for the check and the write: compared raw in the write
     // loop, "3x" ran as text on PHP 8 (10 <= "3x") and wrote rows never checked.
     $last_filter_number = (int) ($_POST['last_filter_number'] ?? 0);
 
     for ($i = 1; $i <= $last_filter_number; $i++) {
         if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
-            && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $form_field_ids)) {
+            && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $filter_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
         }
 
@@ -1223,6 +1237,14 @@ if (!$_POST) {
                 }
             }
 
+            // An operator outside the list is kept as none: the filter cannot
+            // be applied, so the list stays closed until one is chosen.
+            $operator = (string) $_POST['filter_' . $i . '_operator'];
+
+            if (!in_array($operator, pg_form_list_view_filter_operators(), true)) {
+                $operator = '';
+            }
+
             // insert filter
             $query =
                 "INSERT INTO form_list_view_filters (
@@ -1241,7 +1263,7 @@ if (!$_POST) {
                     ?,
                     ?,
                     ?)";
-            $result = db_q($query, array((string) $page['id'], (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
+            $result = db_q($query, array((string) $page['id'], (string) $standard_field_value, (string) $form_field_id, $operator, (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
         }
     }
 

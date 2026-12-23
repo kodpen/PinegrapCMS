@@ -376,8 +376,16 @@ function get_sitemap_info(&$records = null) {
                         continue;
                     }
 
+                    // A filter that cannot be applied closes the list, so the sitemap
+                    // lists none of its records.
+                    $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+                    if ($filters_closed) {
+                        $sql_where = " AND (0 = 1)";
+                    }
+
                     // Loop through all filters in order to prepare SQL.
-                    foreach ($filters as $filter) {
+                    foreach ($filters_closed ? array() : $filters as $filter) {
                         // get operand 1
                         $operand_1 = '';
                         

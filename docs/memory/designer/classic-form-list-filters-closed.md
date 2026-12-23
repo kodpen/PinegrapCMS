@@ -1,6 +1,7 @@
 ---
 name: classic-form-list-filters-closed
 description: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter
+module: form_list_filters
 ---
 
 ## What happens when a classic view's filter cannot be applied?
