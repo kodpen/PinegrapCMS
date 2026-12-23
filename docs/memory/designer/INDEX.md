@@ -369,6 +369,7 @@
 - design-template-coworking-pages.md: Coworking template's pages: home, plans and amenities on the palette blocks, the plans and guest tickets listed from the shop, the map on Getting Here, builders, motion, tests
 - design-template-coworking-theme.md: Coworking template 2.1.1: its fonts only under its own look (modern-sharp) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
+- design-template-day.md: The shipped templates and their tests count sample dates from one moment per request (pg_design_template_now(), pg_design_template_today()), so a run across midnight agrees with itself
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
 - design-template-dealership-pages.md: Car Dealership 2.2.0 (dealership-2, #13939): stock lists, vehicle, service and finance pages on the Dealership and general blocks with motion; theme check; test
 - design-template-dealership-theme.md: Car Dealership template 2.2.3: its fonts only under its own look (corporate) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
