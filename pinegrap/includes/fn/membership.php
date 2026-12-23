@@ -88,3 +88,41 @@ function pg_membership_activated_notice($cfg, $member_id, $expiration_date, $tod
 
     return $ended . pg_member_confirmation_notice($cfg, $default);
 }
+
+/**
+ * Whether a save starts an ended membership again: the contact was a member
+ * whose membership had ended, and is now a member whose membership runs. The
+ * one rule for every writer of the end date. Pure.
+ *
+ * @param array  $before the stored member_id and expiration_date (Y-m-d)
+ * @param array  $after  the same two as saved
+ * @param string $today  'Y-m-d' in the site's time zone
+ * @return bool
+ */
+function pg_membership_restarted($before, $after, $today)
+{
+    return (trim((string) ($before['member_id'] ?? '')) !== '')
+        && (trim((string) ($after['member_id'] ?? '')) !== '')
+        && pg_membership_ended($before['expiration_date'] ?? '', $today)
+        && !pg_membership_ended($after['expiration_date'] ?? '', $today);
+}
+
+/**
+ * Puts the contact back into the membership contact group when the save
+ * started its ended membership again, as a renewal does. Called after the
+ * ticked groups are saved. The e-mail consent is left as it is.
+ *
+ * @param int   $contact_id
+ * @param array $before the stored member_id and expiration_date (Y-m-d)
+ * @param array $after  the same two as saved
+ * @return string the group's name when the contact joined it now, else ''
+ */
+function pg_membership_restart_join($contact_id, $before, $after)
+{
+    if (!pg_membership_restarted($before, $after, date('Y-m-d'))
+        || !pg_audience_door_join($contact_id, (int) MEMBERSHIP_CONTACT_GROUP_ID)) {
+        return '';
+    }
+
+    return (string) db_value("SELECT name FROM contact_groups WHERE id = '" . (int) MEMBERSHIP_CONTACT_GROUP_ID . "'");
+}
