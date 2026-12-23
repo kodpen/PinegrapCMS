@@ -18,7 +18,7 @@ module: widgets_catalog
 
 ## Where does "No products match this selection." show?
 - At the end of the attribute's block (`[data-pg-civ-attr-wrap]`), or of the picker the widget adds by itself, with `role="alert"`. It goes with the next choice, also when that choice is "Select...".
-- Symptom before: Add to Cart was dimmed with no reason. The notice was put inside the `<select>` itself, and a list draws nothing put inside it; with radios or buttons it went into their hidden mirror list.
+- Symptom before: with the attributes placed by the design, Add to Cart was dimmed with no reason. The notice went into the `<select>` itself (the hidden mirror list of radios and buttons), which draws nothing put inside it: 0 x 0 px in Chromium. In the widget's own picker it was seen but not said.
 
 ## What holds it?
 - `tests/product_option_names_test.php`, `tests/civ_variants_text_test.php` (under Node), `tests/catalog_detail_closed_blocks_test.php` (the twin).
