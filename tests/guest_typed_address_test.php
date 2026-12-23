@@ -88,7 +88,7 @@ PHP;
 // One rule for the shipping forms.
 function test_guest_address_one_rule()
 {
-	foreach (array('get_shipping_address_and_arrival.php', 'includes/fn/widgets_shipping_address.php', 'includes/fn/widgets_express_order.php') as $file) {
+	foreach (array('get_shipping_address_and_arrival.php', 'get_express_order.php', 'includes/fn/widgets_shipping_address.php', 'includes/fn/widgets_express_order.php') as $file) {
 		pg_assert_contains('pg_checkout_saved_address(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 	pg_assert_contains('pg_guest_addresses_from_link($order_id);', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php'));
