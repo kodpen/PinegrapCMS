@@ -982,7 +982,7 @@ $edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span,
     foreach ($pieces as $i => $p) {
         list($category, $title, $price) = $p;
         $lines[] = $el('li', '', $title, array(
-            $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis', lang('Piece Link'), array(
+            $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis tpl-large-wrap', lang('Piece Link'), array(
                 $span(sprintf('%02d', $i + 1), 'pg-boutique-no small fw-semibold', lang('Number')),
                 $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
                     $heading('h3', $title, 'h6 fw-semibold mb-0'),
@@ -3509,7 +3509,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

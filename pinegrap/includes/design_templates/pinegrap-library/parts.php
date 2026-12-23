@@ -862,13 +862,14 @@ $availability_badge = function ($text, $class = 'badge bg-body text-body-emphasi
 };
 
 // The facts of a title in one list: format, audience, genre, shelf mark
-// and branch, each bound to the Catalogue form's field of the same name.
+// and branch, each bound to the Catalogue form's field of the same name; a
+// field left empty takes its label with it.
 $item_facts = function ($sample_key = 'harbour', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $catalogue_items, $item_format, $item_audience, $item_branch) {
     $t = $catalogue_items[$sample_key];
     $fact = function ($label, $text, $token) use ($el, $span, $bind) {
-        return $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
+        return $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom pg-hide-if-empty', $label, array(
             $span($label, 'fw-semibold', lang('Label')),
-            $span($text, 'text-end', lang('Value'), $bind($token)),
+            $span($text, 'pg-field-value text-end', lang('Value'), $bind($token)),
         ));
     };
     return $el('ul', $class, lang('Title Facts'), array(

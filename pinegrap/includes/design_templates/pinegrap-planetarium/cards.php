@@ -213,9 +213,9 @@ $hours_list = function ($class = '') use ($el, $para, $opening_hours, $planetari
 $audience_card = function ($key) use ($el, $link, $col, $icon_tile, $audiences, $query) {
     $a = $audiences[$key];
     return $col(array(
-        $el('article', 'ppm-card card h-100 border-0 bg-body-tertiary p-3 d-flex flex-row align-items-center gap-3', lang('Audience Card'), array(
+        $el('article', 'ppm-card card h-100 border-0 bg-body-tertiary p-3 d-flex flex-row align-items-center gap-3 tpl-large-wrap', lang('Audience Card'), array(
             $icon_tile($a['icon']),
-            $el('h3', 'ppm-display h6 position-static mb-0', lang('Audience'), array(
+            $el('h3', 'ppm-display h6 position-static mb-0 tpl-large-fit', lang('Audience'), array(
                 $link($a['title'], '{{page:shows}}?' . $query(array('audience' => $a['title'])), 'stretched-link link-body-emphasis text-decoration-none'),
             )),
         )),

@@ -137,7 +137,7 @@ $tonight_block = function ($id, $top, $class = 'py-5')
                     )),
                     $el('dl', 'row row-cols-2 g-3 mb-4', lang('Dark Hours'), $moments),
                     $heading($sub, lang('Cloud cover'), 'h6 fw-bold mb-2'),
-                    $el('ol', 'list-unstyled d-flex align-items-end gap-3 mb-2', lang('Cover Scale'), $steps),
+                    $el('ol', 'list-unstyled d-flex align-items-end gap-3 mb-2 tpl-large-wrap', lang('Cover Scale'), $steps),
                     $para(lang('We decide at 17:00. If the sky closes in, the evening moves into the dome.'), 'small text-body-secondary mb-0'),
                 ), '', '5', '', '12', 'mb-4 mb-lg-0'),
                 $col(array(
@@ -212,9 +212,9 @@ $objects_block = function ($id) use ($el, $heading, $para, $span, $icon, $contai
         $cols[] = $col(array(
             $el('article', 'card h-100 border-0 bg-body-tertiary', lang('Object Card'), array(
                 $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                    $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Object Head'), array(
+                    $el('div', 'd-flex align-items-center gap-3 mb-3 tpl-large-wrap', lang('Object Head'), array(
                         $orb('bg-primary-subtle text-primary-emphasis', array($icon($o['icon']))),
-                        $el('div', '', lang('Object Kind'), array(
+                        $el('div', 'tpl-large-fit', lang('Object Kind'), array(
                             $span($o['kind'], 'd-block small fw-bold text-uppercase text-primary', lang('Kind')),
                             $heading('h3', $o['name'], 'ppm-display h5 fw-bold mb-0'),
                         )),

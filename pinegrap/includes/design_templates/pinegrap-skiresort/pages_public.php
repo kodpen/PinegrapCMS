@@ -107,9 +107,9 @@ $lift_status_block = function ($id) use ($el, $heading, $para, $span, $icon, $li
         $items = array();
         foreach ($lifts as $l) {
             if ($l['area'] !== $area_key) continue;
-            $items[] = $el('li', 'list-group-item d-flex align-items-center gap-3 px-0 py-3', $l['title'], array(
+            $items[] = $el('li', 'list-group-item d-flex align-items-center gap-3 px-0 py-3 tpl-large-wrap', $l['title'], array(
                 $icon($kind_icons[$l['kind']], 'fs-4 text-primary flex-shrink-0'),
-                $el('div', 'flex-grow-1', lang('Lift Details'), array(
+                $el('div', 'flex-grow-1 tpl-large-fit', lang('Lift Details'), array(
                     $heading('h4', $l['title'], 'h6 mb-1'),
                     $para(sprintf(lang('%1$s · %2$s · %3$s'), $lift_kinds[$l['kind']], $l['ride'], $l['capacity']), 'small text-body-secondary mb-0'),
                 )),
