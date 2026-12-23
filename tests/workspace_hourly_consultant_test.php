@@ -165,6 +165,26 @@ function test_hourly_consultant_card_offers_time_without_a_line()
 	pg_assert_same(ws_task_time_invoice_state(null)['note'], ws_task_time_invoice_state(null, array(6 => 90))['note'], 'a deleted draft frees all of it');
 }
 
+// The draft form offers unbilled hours only. Those held by an invoice that
+// bills them to nobody are named there with their count, not left out silently.
+function test_hourly_consultant_draft_form_names_the_hours_held()
+{
+	$row = array('entries' => '3', 'minutes' => '60');
+	$draft = array('status' => 'draft', 'full_number' => '');
+	$issued = array('status' => 'issued', 'full_number' => 'PGF1');
+	$lineless = array(6 => array('entries' => 2, 'minutes' => 40), 7 => array('entries' => 1, 'minutes' => 5));
+
+	pg_assert_same(array('entries' => 3, 'minutes' => 60), ws_task_time_held($row, null), 'a deleted draft');
+	pg_assert_same(array('entries' => 3, 'minutes' => 60), ws_task_time_held($row, array('status' => 'cancelled') + $issued));
+	pg_assert_same(array('entries' => 0, 'minutes' => 0), ws_task_time_held($row, $draft));
+	pg_assert_same(array('entries' => 0, 'minutes' => 0), ws_task_time_held($row, $issued));
+	pg_assert_same(array('entries' => 3, 'minutes' => 45), ws_task_time_held($row, $issued, $lineless));
+
+	pg_assert_same('', ws_task_time_held_note(0, 0));
+	pg_assert_contains('3', ws_task_time_held_note(3, 45));
+	pg_assert_contains(ws_task_time_label(45), ws_task_time_held_note(3, 45));
+}
+
 // One column names what a line was made from: a purchase order line's key or
 // the task whose hours it bills. The mark of a task survives the invoice
 // editor's hidden field and is never handed out as an order line's key.

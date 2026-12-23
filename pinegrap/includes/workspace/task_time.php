@@ -916,14 +916,42 @@ function ws_task_time_channel($viewer, $user, $channel)
 
     // The drafts the rows went on, for the tie to be undone.
     $invoices = array();
+    $tied = array();
+    $stored = array();
+    $held_entries = 0;
+    $held_minutes = 0;
 
-    foreach ((array) db_items("SELECT tt.invoice_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes " . $from . " AND tt.invoice_id > 0 GROUP BY tt.invoice_id ORDER BY tt.invoice_id DESC LIMIT 20") as $row) {
-        $invoice = db_item("SELECT id, status, full_number FROM erp_invoices WHERE id = '" . (int) $row['invoice_id'] . "'");
+    foreach ((array) db_items("SELECT tt.invoice_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes " . $from . " AND tt.invoice_id > 0 GROUP BY tt.invoice_id ORDER BY tt.invoice_id DESC") as $row) {
+        $tied[(int) $row['invoice_id']] = $row;
+    }
+
+    if (!empty($tied)) {
+        foreach ((array) db_items("SELECT id, status, full_number FROM erp_invoices WHERE id IN (" . implode(',', array_keys($tied)) . ")") as $row) {
+            $stored[(int) $row['id']] = $row;
+        }
+    }
+
+    $live = array_filter($stored, function ($invoice) {
+        return (string) $invoice['status'] !== 'cancelled';
+    });
+    $lineless_of = ws_task_time_lineless_of($channel_id, array_keys($live));
+
+    foreach ($tied as $invoice_id => $row) {
+        $invoice = $stored[$invoice_id] ?? null;
+        $lineless = $lineless_of[$invoice_id] ?? array();
+        $held = ws_task_time_held($row, $invoice, $lineless);
+        $held_entries += $held['entries'];
+        $held_minutes += $held['minutes'];
+
+        // The latest twenty, and any older one that holds unbilled time.
+        if ((count($invoices) >= 20) && ($held['entries'] === 0)) {
+            continue;
+        }
 
         $can_unlink = ws_task_time_unlinkable($invoice);
-        $live = is_array($invoice) && ((string) $invoice['status'] !== 'cancelled');
-        $lineless = $live ? ws_task_time_lineless_of($channel_id, $row['invoice_id']) : array();
-        $state = ws_task_time_invoice_state($invoice, $lineless);
+        $state = ws_task_time_invoice_state($invoice, array_map(function ($task) {
+            return $task['minutes'];
+        }, $lineless));
 
         $invoices[] = array(
             'id'         => (int) $row['invoice_id'],
@@ -951,6 +979,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         'entries'        => (int) ($sums['entries'] ?? 0),
         'people'         => $by_person,
         'invoices'       => $invoices,
+        'held_note'      => ws_task_time_held_note($held_entries, $held_minutes),
         'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
         // The home currency, which the draft and its rate are in.
         'currency'       => defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '',
@@ -979,9 +1008,9 @@ function ws_task_time_line_key($task_id)
  * An invoice none of whose lines names a task says nothing: its draft was
  * made before lines did, or was written again over the API. Pure.
  *
- * @param array $minutes task id => minutes on the invoice
+ * @param array $minutes task id => its time on the invoice
  * @param array $keys    source_line of the invoice's lines
- * @return array task id => minutes
+ * @return array the tasks of $minutes without a line
  */
 function ws_task_time_lineless($minutes, $keys)
 {
@@ -997,32 +1026,72 @@ function ws_task_time_lineless($minutes, $keys)
 }
 
 /**
- * ws_task_time_lineless() for a channel's time on a stored invoice.
+ * ws_task_time_lineless() for a channel's time on stored invoices.
  *
- * @param int $channel_id
- * @param int $invoice_id
- * @return array task id => minutes
+ * @param int   $channel_id
+ * @param int[] $invoice_ids
+ * @return array invoice id => task id => entries, minutes
  */
-function ws_task_time_lineless_of($channel_id, $invoice_id)
+function ws_task_time_lineless_of($channel_id, $invoice_ids)
 {
-    if (!waf_table_has_column('erp_invoice_items', 'source_line')) {
+    $ids = implode(',', array_map('intval', $invoice_ids));
+
+    if (($ids === '') || !waf_table_has_column('erp_invoice_items', 'source_line')) {
         return array();
     }
 
-    $minutes = array();
+    $tasks = array();
     $keys = array();
 
-    foreach ((array) db_items("SELECT tt.task_id, SUM(tt.minutes) AS minutes FROM ws_task_time tt
+    foreach ((array) db_items("SELECT tt.invoice_id, tt.task_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes FROM ws_task_time tt
         INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel_id . "'
-        WHERE tt.invoice_id = '" . (int) $invoice_id . "' GROUP BY tt.task_id ORDER BY tt.task_id") as $row) {
-        $minutes[(int) $row['task_id']] = (int) $row['minutes'];
+        WHERE tt.invoice_id IN (" . $ids . ") GROUP BY tt.invoice_id, tt.task_id ORDER BY tt.task_id") as $row) {
+        $tasks[(int) $row['invoice_id']][(int) $row['task_id']] = array('entries' => (int) $row['entries'], 'minutes' => (int) $row['minutes']);
     }
 
-    foreach ((array) db_items("SELECT source_line FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice_id . "'") as $row) {
-        $keys[] = (string) $row['source_line'];
+    foreach ((array) db_items("SELECT invoice_id, source_line FROM erp_invoice_items WHERE invoice_id IN (" . $ids . ") AND source_line <> ''") as $row) {
+        $keys[(int) $row['invoice_id']][] = (string) $row['source_line'];
     }
 
-    return ws_task_time_lineless($minutes, $keys);
+    foreach ($tasks as $invoice_id => $times) {
+        $tasks[$invoice_id] = ws_task_time_lineless($times, $keys[$invoice_id] ?? array());
+    }
+
+    return array_filter($tasks);
+}
+
+/**
+ * The time an invoice holds and bills to nobody: all of it once the invoice
+ * was cancelled or its draft deleted, else that whose line was taken off. Pure.
+ *
+ * @param array      $row      entries, minutes tied to the invoice
+ * @param array|null $invoice  erp_invoices row
+ * @param array      $lineless one invoice of ws_task_time_lineless_of()
+ * @return array entries, minutes
+ */
+function ws_task_time_held($row, $invoice, $lineless = array())
+{
+    $gone = !is_array($invoice) || ((string) $invoice['status'] === 'cancelled');
+
+    return array(
+        'entries' => $gone ? (int) $row['entries'] : array_sum(array_column($lineless, 'entries')),
+        'minutes' => $gone ? (int) $row['minutes'] : array_sum(array_column($lineless, 'minutes')),
+    );
+}
+
+/**
+ * What the draft form says of the time it cannot offer. Pure.
+ *
+ * @param int $entries
+ * @param int $minutes
+ * @return string '' when there is none
+ */
+function ws_task_time_held_note($entries, $minutes)
+{
+    return ($entries > 0) ? lang(array(
+        'string' => 'Not offered here, as an invoice still holds it without billing it: {var:1} time entries, {var:2}. Undo its tie to the invoice first.',
+        'vars'   => array((int) $entries, ws_task_time_label($minutes)),
+    )) : '';
 }
 
 /**
@@ -1049,7 +1118,7 @@ function ws_task_time_form_from($month_start, $oldest)
  * taken off a standing invoice, note and question are about their time. Pure.
  *
  * @param array|null $invoice  erp_invoices row (status, full_number)
- * @param array      $lineless ws_task_time_lineless()
+ * @param array      $lineless task id => minutes without a line
  * @return array label, note, confirm
  */
 function ws_task_time_invoice_state($invoice, $lineless = array())
@@ -1280,7 +1349,7 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
     $invoice = db_item("SELECT id, status FROM erp_invoices WHERE id = '" . $invoice_id . "'");
 
     $live = is_array($invoice) && ((string) $invoice['status'] !== 'cancelled');
-    $lineless = $live ? ws_task_time_lineless_of($channel['id'], $invoice_id) : array();
+    $lineless = $live ? (ws_task_time_lineless_of($channel['id'], array($invoice_id))[$invoice_id] ?? array()) : array();
 
     if (empty($lineless) && !ws_task_time_unlinkable(is_array($invoice) ? $invoice : null)) {
         return array('ok' => false, 'error' => lang('The invoice has been issued; its time stays on it.'), 'entries' => 0);

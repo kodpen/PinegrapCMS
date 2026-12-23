@@ -17,6 +17,11 @@ description: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed f
 - A person ahead of the site was refused their own today: the last day allowed is the later of the site's and the reader's (`ws_task_time_last_day()`), and the drawer and the timer write the reader's day. The API's create route still refuses a day after the site's.
 - The rate's box names the home currency, which the draft is always in, also for an account kept in another.
 
+## Why do held hours not come free by themselves?
+- Freeing them is a person's press ("Undo the tie", staff) in all three cases: a line taken off a draft, a deleted draft, a cancelled invoice. On an issued invoice the press is refused for hours whose line is on it.
+- A purchase order's lines come free by themselves when the invoice is cancelled, as nobody types them again by hand. Hours are often typed again on another invoice by hand; freed by themselves they would be offered, and billed, a second time.
+- So they have to be seen: the invoice's row on the card says they are not billed, and the draft form names their count and time (`ws_task_time_held_note()`). The card lists the latest twenty invoices and every older one that holds such time.
+
 ## What does the mark on a line not cover?
 - An invoice none of whose lines carries a mark says nothing: drafts made before #19132, a draft whose lines were all replaced, or one whose lines were sent again over the API.
 

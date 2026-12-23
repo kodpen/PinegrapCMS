@@ -3520,6 +3520,7 @@
     "Not obtained": "Alınmadı",
     "Not offered": "Sunulmuyor",
     "Not offered after the Arrival Date, even before this date.": "Varış Tarihi geçtikten sonra, bu tarihten önce de olsa sunulmaz.",
+    "Not offered here, as an invoice still holds it without billing it: {var:1} time entries, {var:2}. Undo its tie to the invoice first.": "Burada sunulmayan süre: {var:1} süre kaydı, {var:2}. Bir faturaya bağlı duruyor ama faturalanmıyor; önce faturayla bağını çözün.",
     "Not offered while Transaction type is Authorize.": "İşlem türü Yetkilendir iken sunulmaz.",
     "Not on a no-drop ride: the group waits at the top of every climb. Each ride on the Group Rides page says its pace and whether it is a no-drop ride.": "Kimse geride kalmaz sürüşlerinde kalmazsınız: grup her tırmanışın tepesinde bekler. Grup Sürüşleri sayfasındaki her sürüş temposunu ve kimsenin geride kalmayacağı bir sürüş olup olmadığını söyler.",
     "Not on our own listings. On a home we find for you elsewhere, the fee is agreed in writing before the first viewing.": "Kendi ilanlarımızda ödemez. Sizin için başka yerde bulduğumuz bir evde ücret ilk gezmeden önce yazılı olarak kararlaştırılır.",

@@ -645,6 +645,10 @@
 
             form.appendChild(h.el('div', 'col-12 small fg-secondary', h.t('tt_invoice_help')));
 
+            if (data.held_note) {
+                form.appendChild(h.el('div', 'col-12 small fg-secondary', data.held_note));
+            }
+
             var from = cell(h.t('tt_from'), dayInput(data.from));
             var to = cell(h.t('tt_to'), dayInput(data.today));
             var rate = cell(h.t('tt_rate', data.currency), input('text', ''));
