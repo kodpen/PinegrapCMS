@@ -6,7 +6,9 @@
  * deleted, disabled or taken out of the team. The e-mail conversations they
  * hold go back to nobody, so the rest of the team sees them as free, and an
  * approval request only they could still settle says so in its channel and to
- * whoever asked. Called where their channels pass on (channel_gone.php).
+ * whoever asked. Called where their channels pass on (channel_gone.php). A
+ * conversation still in their name goes back to nobody when its customer
+ * writes again (mail.php, mail_phone.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,6 +50,72 @@ function ws_gone_mail_release($user_id, $deleted)
     }
 
     return count($held);
+}
+
+/**
+ * Lets go of a conversation whose customer wrote again while somebody who is
+ * gone still holds it: one closed when they left, or held since before
+ * ws_gone_mail_release(). Nobody holds it after, and its channel gets a line
+ * that says why; the mail itself is unread for the whole channel. Left in
+ * their name, only an account nobody signs in to would hear of it.
+ *
+ * @param array $conversation ws_mail_conversations row
+ * @param array $box          its ws_mail_boxes row
+ * @param array $channel      its channel
+ * @param int   $now
+ * @return array the row, its assignee_id 0 when it was let go
+ */
+function ws_gone_mail_take_back($conversation, $box, $channel, $now)
+{
+    $holder = (int) ($conversation['assignee_id'] ?? 0);
+
+    if (($holder <= 0) || ws_user_in_team_now($holder)) {
+        return $conversation;
+    }
+
+    $conversation['assignee_id'] = 0;
+
+    // One update names the holder: of two mails read at once one writes the
+    // line, and somebody who took it meanwhile keeps it.
+    db("UPDATE ws_mail_conversations SET assignee_id = 0, updated_at = '" . (int) $now . "'
+        WHERE id = '" . (int) $conversation['id'] . "' AND assignee_id = '" . $holder . "'");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return $conversation;
+    }
+
+    if ((int) $conversation['message_id'] > 0) {
+        ws_message_touch((int) $conversation['message_id']);
+    }
+
+    // A plain box shows no holder, so there is nothing to say of one.
+    if (ws_channel_gone_has_lines($channel) && ws_mail_box_is_support($box)) {
+        $about = array_filter(array_map('trim', array((string) $conversation['subject'], (string) ($conversation['customer_name'] ?? ''),
+            ((string) ($conversation['customer_phone'] ?? '') !== '') ? '+' . $conversation['customer_phone'] : '')), 'strlen');
+
+        ws_message_system((int) $channel['id'], ws_gone_mail_line(ws_channel_gone_person_name($holder), (string) reset($about)));
+    }
+
+    return $conversation;
+}
+
+/**
+ * The line of a conversation that went back to nobody. The subject is the
+ * sender's own text: no tag in it stays live. Pure.
+ *
+ * @param string $name  who held it, '' for a deleted account
+ * @param string $about the conversation's subject, or its customer
+ * @return string
+ */
+function ws_gone_mail_line($name, $about)
+{
+    $name = ws_channel_gone_name($name);
+    $about = mb_substr(trim((string) preg_replace('/\s+/u', ' ', ws_channel_gone_name($about))), 0, 200);
+    $about = ($about !== '') ? $about : lang('(no subject)');
+
+    return ($name !== '')
+        ? lang(array('string' => '{var:1} is no longer on the team, so nobody holds this conversation now: {var:2}', 'vars' => array($name, $about)))
+        : lang(array('string' => 'Whoever held this conversation is no longer on the team, so nobody holds it now: {var:1}', 'vars' => array($about)));
 }
 
 /**

@@ -2294,6 +2294,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         }
     }
 
+    // Somebody asked whose account was disabled since does not stop the box
+    // while another may still approve.
+    if ($kind === 'approval') {
+        $config['approvers'] = ws_step_approvers_left((string) $config['rule'], $config['approvers'], ws_disabled_ids($config['approvers']));
+    }
+
     $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
 
     if (!$check['ok']) {
@@ -2685,6 +2691,10 @@ function ws_flow_box_try($viewer, $flow, $data)
             }
         }
 
+        if ($kind === 'approval') {
+            $config['approvers'] = ws_step_approvers_left((string) $config['rule'], $config['approvers'], ws_disabled_ids($config['approvers']));
+        }
+
         $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
 
         if (!$check['ok']) {
@@ -3062,6 +3072,25 @@ function ws_step_mcp_form_servers($servers, $usable)
     }
 
     return $out;
+}
+
+/**
+ * The people an approval box asks as it runs. Where one approval is enough
+ * the disabled accounts are left out, so a flow published before one was
+ * disabled still asks the others. Where everybody has to approve, or nobody
+ * is left, the list stays whole and the check refuses it
+ * (ws_approval_eligible()): it is never approved without one of them. Pure.
+ *
+ * @param string $rule      any | all
+ * @param int[]  $approvers
+ * @param int[]  $disabled  ws_disabled_ids()
+ * @return int[]
+ */
+function ws_step_approvers_left($rule, $approvers, $disabled)
+{
+    $left = array_values(array_diff(array_map('intval', (array) $approvers), array_map('intval', (array) $disabled)));
+
+    return (($rule === 'all') || !$left) ? (array) $approvers : $left;
 }
 
 /**
