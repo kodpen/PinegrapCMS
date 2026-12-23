@@ -27,6 +27,6 @@ description: The bug hunts in Ads and ad regions (2026-12-04, 2026-12-18): what 
 - API: `sort_order` 0–9999, `label` 255, names 100, behaviour through the screen's checks; answers only stored columns.
 
 ## What is left?
-- The widget's carousel keeps autoplaying under reduced motion and has no pause button (Bootstrap pauses on hover only); a fix needs a site script, not decided.
+- The widget's carousel has no pause button; under reduced motion it stands still since #18889 (`pg_carousel_calm.js`).
 - Renaming an ad region leaves widgets and `<ad>` tags that name it showing nothing, and that stays: nothing is built for a rename of a menu or a region (owner, `workflow/decisions-made-product-222.md`). Deleting one does the same, and that stays too: no region kind warns about placements (owner, `workflow/decisions-made-product-227.md`).
 - A renamed file is not rewritten in any content (ads included), as `file-manager-where-used.md` says.
