@@ -155,6 +155,19 @@ function ws_message_ref_mail_boxes($mail)
 }
 
 /**
+ * An answer's words with the marks a model copied from the blocks its data
+ * stands in (pg_ai_data_block()) as the tags they mean: <<<message N>>>,
+ * closed by two or three brackets, is <#message:N>. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_message_ref_marks_as_tags($text)
+{
+    return (string) preg_replace('/<<<\s*message\s+#?([1-9][0-9]{0,9})\s*>{2,3}/i', '<#message:$1>', (string) $text);
+}
+
+/**
  * Where a message was written, as its tag names it: a channel with its sign,
  * a discussion by the channel it is about, a direct message (whose row has
  * no name) and a mailbox as the inbox names them (ws_inbox_place()). Pure.

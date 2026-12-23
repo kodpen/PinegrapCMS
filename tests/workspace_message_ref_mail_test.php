@@ -126,3 +126,19 @@ function test_workspace_message_ref_mail_behind_the_right()
 	pg_assert_true(($right !== false) && ($read !== false) && ($right < $read), 'the right first');
 	pg_assert_contains('ws_message_rows_senders(array_values($shown))', $source, 'the mails of shown messages only');
 }
+
+// The mark a model copies from the blocks its data stands in.
+function test_workspace_message_ref_marks_become_tags()
+{
+	pg_assert_same('See <#message:5863>.', ws_message_ref_marks_as_tags('See <<<message 5863>>>.'));
+	pg_assert_same('See <#message:5863>.', ws_message_ref_marks_as_tags('See <<<message 5863>>.'), 'two closing brackets');
+	pg_assert_same('<#message:1><#message:22>', ws_message_ref_marks_as_tags('<<<Message #1>>><<<message 22 >>'));
+	pg_assert_same('şu <#message:7> ve <#message:8>', ws_message_ref_marks_as_tags('şu <<<message 7>>> ve <#message:8>'));
+
+	foreach (array('<<<message>>>', '<<<message 7>', '<<message 7>>', '<<<message 0>>>', '<<<message 12345678901>>>', '<<<order 7>>>', '7 >> 5') as $kept) {
+		pg_assert_same($kept, ws_message_ref_marks_as_tags($kept), $kept . ' stays');
+	}
+
+	pg_assert_same('Bak: <#message:5863>', ws_ai_clean('@ai Bak: <<<message 5863>>'), 'every answer passes here before it is stored');
+	pg_assert_contains('ws_ai_clean(', pg_test_function_source('ws_ai_deliver'));
+}
