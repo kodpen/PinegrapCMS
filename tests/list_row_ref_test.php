@@ -101,9 +101,9 @@ function test_list_row_ref_lists()
 	pg_assert_contains("pg_list_table_ref('product', \$id,", $products);
 	pg_assert_contains('pg_list_row_ask_menu($menu)', $products);
 
-	$orders = list_row_ref_test_file('view_orders.php');
-	pg_assert_contains("pg_list_table_ref('order', (int) \$id,", $orders);
-	pg_assert_contains('pg_list_row_ask_menu($output_cancel_button)', $orders);
+	$orders = list_row_ref_test_file('includes/fn/order_page_list.php');
+	pg_assert_contains("pg_list_table_ref('order', \$id,", $orders);
+	pg_assert_contains('pg_list_row_ask_menu($cancel)', $orders);
 
 	$contacts = list_row_ref_test_file('includes/fn/contact_list.php');
 	pg_assert_same(2, substr_count($contacts, "pg_list_table_ref('contact', \$id,"), 'the main list and Hot Contacts');

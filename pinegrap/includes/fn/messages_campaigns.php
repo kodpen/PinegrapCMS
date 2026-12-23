@@ -32,7 +32,7 @@ function pg_messages_campaign_state_statuses()
 {
     return array(
         'email' => array('active' => array('ready', 'paused'), 'finished' => array('complete', 'cancelled')),
-        'sms'   => array('active' => array('draft', 'ready'), 'finished' => array('queued', 'cancelled')),
+        'sms'   => array('active' => array('draft', 'ready', 'paused'), 'finished' => array('queued', 'cancelled')),
     );
 }
 

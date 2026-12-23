@@ -11,7 +11,7 @@ description: Repeating plans on My calendar (#9565, #9611): the Repeat field, st
 ## How are the times drawn?
 - Never stored: `ws_personal_plan_times()` (pure) moves the row's start and end by whole calendar days, so a time of day survives a clock change. A month without the day takes its last day, as task series do (`ws_personal_plan_repeat_day()`). No working-day shift.
 - `ws_personal_plans_between()` reads a running series for any span and lays it out as its times (`ws_personal_plans_as_times()`, `time_day` on each), only from rows the gate `ws_personal_plan_can_see()` let through. So My calendar, the shared view and Today draw each time; a chip opens the drawer on its time (`plan_day`, `?plan=N&day=Y-m-d`).
-- Each time is marked before it is opened (`repeat` on the event): the repeat icon on the month's chip and the week's block, the rule in the list row's meta line ("My plan · Every week"; architect, channel 3590).
+- Each time is marked before it is opened (`repeat` on the event): the repeat icon on the month's chip and the week's block, the rule with its step in the list row's meta line ("My plan · Every 2 weeks"; architect, channel 3590).
 - Card Roadmaps and history list a series once; the API too, with its rule and times (`workspace-personal-plans-api.md`).
 
 ## What does the drawer ask?

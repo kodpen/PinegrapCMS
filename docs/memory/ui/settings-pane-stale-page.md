@@ -17,7 +17,7 @@ module: output
 ## When is a page not stale?
 - Same stamp, or a page that sent none (drawn before the dialog carried one); `pg_js_stamp_stale()` trims both and needs both.
 - An update that rewrites `backend.min.js` (`backend.src.js` in `src` mode) changes the stamp even when its bytes stay the same: one reload more, no harm.
-- Not checked: the save (POST; its form came from an earlier read and saves as before) and the search index (`?search=1`).
+- Not checked: the search index (`?search=1`). A save is checked by the release its form was drawn in instead (`platform/updated-while-open-hunt.md`).
 
 ## Tests?
 - `tests/settings_pane_stamp_test.php`: the stamp of addresses, the compare, the panel bundle's stamp, the wiring (the gate before the check, the check before any card).

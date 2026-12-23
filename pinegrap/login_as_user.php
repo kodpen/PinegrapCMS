@@ -66,6 +66,11 @@ if (pg_user_id_is_disabled($login_as_user_id)) {
     output_error(lang('This account is disabled, so you cannot log in as this user.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
+// Who is behind the new session: the editor, after the operators behind the
+// editor's own session when that is a "log in as" one too.
+$login_as_operators = (array) ($_SESSION['software']['login_as_operators'] ?? array());
+$login_as_operators[] = (int) USER_ID;
+
 // Remove session data so that user will have a fresh new session
 // as different user.
 session_unset();
@@ -86,6 +91,10 @@ pg_session_sign_in($login_as_user_id, $user['username']);
 // Remember that user is logged in as a different user, so we don't remove remember me login cookies
 // when the user logs out from this different user account.
 $_SESSION['software']['logged_in_as_different_user'] = true;
+
+// The session ends once one of them may no longer open the account
+// (pg_login_as_broken()).
+$_SESSION['software']['login_as_operators'] = $login_as_operators;
 
 log_activity(lang(array('string'=>'user logged in as different user ({var:1} -> {var:2})','vars'=>array( USER_USERNAME, $user['username'] ))), USER_USERNAME);
 

@@ -28,6 +28,10 @@ if (isset($_GET['id']) && !is_scalar($_GET['id'])) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('style', (int) ($_GET['id'] ?? 0));
+
 // get original style information
 $query =
     "SELECT
@@ -266,6 +270,9 @@ if ($style['type'] == 'custom') {
     $liveform = new liveform('edit_custom_style');
     $liveform->add_notice(lang(array('string' => 'The {var:1} has been duplicated, and you are now editing the duplicate.', 'vars' => lang('page style'))));
 }
+
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_' . $style['type'] . '_style.php?id=' . $new_style_id;
+pg_duplicate_remember('style', $_GET['id'], $new_style_id, $copy_url, ($style['type'] == 'custom') ? $liveform : null);
 
 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_' . $style['type'] . '_style.php?id=' . $new_style_id);
 ?>

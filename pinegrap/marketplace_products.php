@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	if (!isset($_POST['token']) || !is_string($_POST['token']) || !isset($_SESSION['software']['token'])
 		|| !hash_equals((string) $_SESSION['software']['token'], $_POST['token'])) {
 
-		mp_products_respond(array('ok' => false, 'error' => lang('Your session has expired. Reload the page and try again.')), 403);
+		mp_products_respond(array('ok' => false, 'code' => 'token', 'error' => lang('Your session has expired. Reload the page and try again.')), 403);
 
 	}
 
@@ -2251,7 +2251,6 @@ if ($account) {
 	$config = array(
 		'url'      => 'marketplace_products.php',
 		'account'  => $account_id,
-		'token'    => isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : '',
 		'provider' => $provider_name,
 		'labels'   => array(
 			'reading'      => lang(array('string' => 'Reading from {var:1}…', 'vars' => array($provider_name))),

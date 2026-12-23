@@ -626,9 +626,31 @@ function pg_carrier_api_request_headers($token, $has_body, $headers = array())
 }
 
 /**
+ * Why a carrier could not be used earlier in this request: no access token,
+ * or a call that got no answer. Checkout asks for every shipping method and
+ * recipient in turn, and each would wait the full time limit for a carrier
+ * that is down.
+ *
+ * @param string $carrier
+ * @param string $error   remembered when given
+ * @return string '' while nothing went wrong
+ */
+function pg_carrier_api_down($carrier, $error = '')
+{
+    static $down = array();
+
+    if (((string) $error !== '') && !isset($down[(string) $carrier])) {
+        $down[(string) $carrier] = (string) $error;
+    }
+
+    return isset($down[(string) $carrier]) ? $down[(string) $carrier] : '';
+}
+
+/**
  * A JSON call to a carrier's API with its access token. A token the API
  * refuses is fetched again once: the carrier may revoke one before the time
- * it gave.
+ * it gave. A carrier that could not be used earlier in the request is not
+ * asked again (pg_carrier_api_down()).
  *
  * @param string     $carrier
  * @param string     $method
@@ -646,12 +668,19 @@ function pg_carrier_api_call($carrier, $method, $path, $payload, $headers = arra
 
     $result = array('status' => 0, 'body' => '', 'data' => null, 'error' => '');
     $refused = '';
+    $down = pg_carrier_api_down($carrier);
+
+    if ($down !== '') {
+        $result['error'] = $down;
+        return $result;
+    }
 
     foreach (array(false, true) as $force) {
         $token = pg_carrier_api_token($carrier, $force, $refused);
 
         if ($token['token'] === '') {
             $result['error'] = $token['error'];
+            pg_carrier_api_down($carrier, $token['error']);
             return $result;
         }
 
@@ -666,6 +695,11 @@ function pg_carrier_api_call($carrier, $method, $path, $payload, $headers = arra
         }
 
         $refused = $token['token'];
+    }
+
+    // An error here is the network's; a refusal is about this one request.
+    if ($result['error'] !== '') {
+        pg_carrier_api_down($carrier, $result['error']);
     }
 
     if (($result['error'] === '') && (($result['status'] < 200) || ($result['status'] > 299))) {

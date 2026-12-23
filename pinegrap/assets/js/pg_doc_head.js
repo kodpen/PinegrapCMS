@@ -155,7 +155,9 @@
 
     /**
      * One menu row from what the caller gave for a key: a function (run on
-     * click) or an object {onClick, label, icon, count, danger}.
+     * click) or an object {onClick, label, icon, count, danger, shut}: shut
+     * is why the row cannot be used now, shown as its hint; the row is dim
+     * but still runs onClick, which may tell the same.
      */
     function menuRow(key, given, words) {
         var known = DH.MENU_ROWS[key] || ['bi-dot', key];
@@ -167,6 +169,7 @@
             label: spec.label ? String(spec.label) : DH.word(known[1], words),
             count: spec.count === undefined || spec.count === null ? null : spec.count,
             danger: key === 'delete' || !!spec.danger,
+            shut: spec.shut ? String(spec.shut) : '',
             run: typeof spec.onClick === 'function' ? spec.onClick : null
         };
     }
@@ -618,6 +621,11 @@
                 item.appendChild(el('span', 'pg-count', row.count));
             }
 
+            if (row.shut) {
+                item.setAttribute('aria-disabled', 'true');
+                item.title = row.shut;
+            }
+
             if (row.key === 'undo' && undoButton) {
                 item.disabled = undoButton.disabled;
             } else if (row.key === 'redo' && redoButton) {
@@ -626,6 +634,12 @@
 
             item.addEventListener('click', function () {
                 api.closeMenu();
+
+                // A shut row opens nothing that would take the focus.
+                if (row.shut) {
+                    moreButton.focus({ preventScroll: true });
+                }
+
                 call(row.run);
             });
 

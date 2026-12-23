@@ -530,9 +530,11 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     // Most and least loaded, among the people who are in view; the least is
     // looked for among everyone, those with nothing at all included - they are
-    // the first place to hand the next piece of work.
-    $most = empty($people) ? null : $people[0];
-    $least = empty($people) ? null : $people[count($people) - 1];
+    // the first place to hand the next piece of work. A month without any
+    // work names neither.
+    $loaded = !empty($people) && ($people[0]['total'] > 0);
+    $most = $loaded ? $people[0] : null;
+    $least = $loaded ? $people[count($people) - 1] : null;
 
     if ($most && $least && ($most['person']['id'] === $least['person']['id'])) {
         $least = null;

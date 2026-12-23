@@ -607,7 +607,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
     $row['phone'] = pg_sms_number((string) ($row['phone'] ?? ''));
 
     if (empty($row['contact_id']) && ((string) ($row['email'] ?? '') !== '')) {
-        $row['contact_id'] = (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $row['email']) . "' ORDER BY id LIMIT 1");
+        $row['contact_id'] = pg_contact_of_address($row['email']);
     }
 
     return $row;

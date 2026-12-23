@@ -315,7 +315,8 @@ function pg_signature_store($form_id, $form_field_id, $png, $context = array())
         return false;
     }
 
-    $folder_id = (int) db_value("SELECT upload_folder_id FROM form_fields WHERE id = '" . e((int) $form_field_id) . "'");
+    // Not into the Recycle Bin, whose purge would delete the drawing.
+    $folder_id = pg_cf_upload_folder(db_value("SELECT upload_folder_id FROM form_fields WHERE id = '" . e((int) $form_field_id) . "'"));
 
     $file_name = pg_signature_file_name($form_id, $form_field_id);
     $file_path = FILE_DIRECTORY_PATH . '/' . $file_name;

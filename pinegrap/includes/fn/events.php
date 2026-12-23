@@ -411,7 +411,7 @@ function pg_event_workspace_events()
 // is laid out flat, a bounce's yes/no becomes 0/1 and a bounce names the
 // contact of its address ($contact_of: address => contact id, 0 for none).
 // The webhook's own body is left as it is. Pure but for $contact_of.
-function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_event_contact_of_address')
+function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_of_address')
 {
     $payload = (array) $payload;
 
@@ -434,14 +434,6 @@ function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_event_co
     }
 
     return $payload;
-}
-
-// The contact an e-mail address belongs to, the oldest of them, 0 for none.
-function pg_event_contact_of_address($address)
-{
-    $address = trim((string) $address);
-
-    return ($address === '') ? 0 : (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1");
 }
 
 // The site's events kept only while an active scheduled action or flow

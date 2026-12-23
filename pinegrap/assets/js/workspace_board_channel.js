@@ -292,7 +292,12 @@
                     if (self === board) {
                         reload();
                     }
-                }
+                },
+                onClear: narrowed(self) ? function () {
+                    if (self === board) {
+                        clearFilters(self);
+                    }
+                } : null
             });
             k.api('ws_channel_board', boardQuery(self, { figures_only: 1 })).then(function (data) {
                 if ((mine === self.serial) && (self === board)) {
@@ -657,10 +662,12 @@
         });
 
         search.input.value = self.q;
+        self.search = search.input;
         bar.appendChild(search);
 
         var mine = toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; });
 
+        self.mineChip = mine;
         bar.appendChild(mine);
 
         // The same urgency choice as the planning board and the task lists.
@@ -848,6 +855,26 @@
         }
     }
 
+    // Is the List narrowed by the figure, the search, "Only mine" or
+    // "Filter"? Open, closed or all is the list's kind, not a filter.
+    function narrowed(self) {
+        return !!(self.figure || self.q || prefs.mine || self.filter.isSet());
+    }
+
+    // "Clear" of a List its filters left empty: every one of them goes, the
+    // choice of open, closed or all stays.
+    function clearFilters(self) {
+        self.filter.reset();
+        self.q = '';
+        self.search.value = '';
+        prefs.mine = false;
+        self.mineChip.show();
+        self.figure = '';
+        markFigure(self);
+        load(self);
+        self.search.focus();
+    }
+
     // A switch of the toolbar as a chip: a button that says whether it is
     // on; on a phone its icon alone, its word kept for screen readers.
     function toggle(self, id, label, isOn, set) {
@@ -855,6 +882,7 @@
         var chip = k.bar.label(k.button('ws-cb-chip', label, 'bi-person'));
 
         chip.id = id;
+        chip.show = show;
 
         function show() {
             chip.classList.toggle('active', isOn());
@@ -3429,24 +3457,16 @@
         left: 'bi-box-arrow-right'
     };
 
-    // When a run started: its clock today, its day and clock before, in the
-    // site's time zone.
+    // When a run started: its clock today, its day and clock before, the
+    // year too in an earlier year, in the site's format and time zone.
     function runTime(at) {
-        var k = kit();
-        var cfg = k.cfg || {};
-        var date = new Date(at * 1000);
-        var shape = { hour: '2-digit', minute: '2-digit' };
+        var zone = (kit().cfg || {}).timezone;
+        var now = Date.now() / 1000;
+        var day = window.PGWsDates.text(at, 'iso', zone);
+        var today = window.PGWsDates.text(now, 'iso', zone);
+        var parts = (day === today) ? 'time' : ((day.slice(0, 4) === today.slice(0, 4)) ? 'day_and_time' : 'date_and_time');
 
-        if (date.toDateString() !== new Date().toDateString()) {
-            shape.day = 'numeric';
-            shape.month = 'short';
-        }
-
-        try {
-            return date.toLocaleString(cfg.locale || undefined, Object.assign({ timeZone: cfg.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleString(cfg.locale || undefined, shape);
-        }
+        return window.PGWsDates.text(at, parts, zone);
     }
 
     // One rule as a Switch row: its tile, the quiet "when", the bold "then",
@@ -3728,7 +3748,8 @@
     }
 
     // hooks: openMessage(id), openSummary(), taskDefaults(), refresh(),
-    // listInto(body, filters) draws the List view, viewChanged(), view
+    // listInto(body, filters) draws the List view (filters.onClear, while it
+    // is narrowed, takes every filter off), viewChanged(), view
     // ('board', 'list', 'timeline' or '' for the one kept) the view to
     // open on.
     function mount(pane, channel, hooks) {

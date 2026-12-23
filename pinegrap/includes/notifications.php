@@ -289,6 +289,13 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// A bulk campaign held because it was over a day late
+	// (includes/fn/campaign_hold.php): the shared line for whoever manages
+	// every campaign, manager and above; its maker's own line for them.
+	if ($action == 'campaign_held') {
+		return (($target > 0) || ($rights['role'] < 3));
+	}
+
 	// A booking's move in a staff member's own calendar that was written back
 	// (includes/fn/booking_agenda.php): always addressed to them.
 	if ($action == 'booking_refused') {
@@ -1010,6 +1017,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'campaign_held') {
+
+		// The row keeps the campaign's name and its numbers; the words are
+		// made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+
+		$held_words = pg_campaign_held_bell_display($notification);
+		$display['title']       = h($held_words['title']);
+		$display['description'] = h($held_words['description']);
+		$display['url']         = $held_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
 	} elseif ($action == 'booking_refused') {
 
 		// The row's title names the booking; reference_id is its id, opened on
@@ -1317,7 +1338,8 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'privacy_request') {
 
-		// title holds the request's id, order_total the days left (7 or 2),
+		// title holds the request's id, order_total the days really
+		// left when it was written (0 once the time has passed),
 		// or 'marketplace' for an erasure eBay asked for when one of the
 		// shop's buyers closed their eBay account (includes/fn/ebay.php).
 		if ((string) ($notification['order_total'] ?? '') === 'marketplace') {
@@ -1325,8 +1347,20 @@ function pg_notification_display($notification, $reader_role = null)
 			$display['short']       = lang('eBay account deletion');
 			$display['description'] = h(lang('eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Data requests.'));
 		} else {
-			$display['title']       = h(lang(array('string' => 'A privacy request ends within {var:1} days', 'vars' => array((int) ($notification['order_total'] ?? 0)))));
-			$display['short']       = lang('Privacy request ending');
+			$days_left = (int) ($notification['order_total'] ?? 0);
+
+			if ($days_left <= 0) {
+				$display['title'] = h(lang('The time to answer a privacy request has passed: answer it now.'));
+			} elseif ($days_left === 1) {
+				$display['title'] = h(lang('A privacy request must be answered within a day.'));
+			} else {
+				$display['title'] = h(lang(array('string' => 'A privacy request ends within {var:1} days', 'vars' => array($days_left))));
+			}
+
+			// The drawer shows the short title and, under it, the sentence
+			// with the days; the device banner shows the sentence alone.
+			$display['short']       = ($days_left <= 0) ? lang('Privacy request overdue') : lang('Privacy request ending');
+			$display['brief']       = $display['title'];
 			$display['description'] = h(lang('Answer it from Contacts › Privacy centre › Data requests.'));
 		}
 

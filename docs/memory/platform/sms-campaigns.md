@@ -6,7 +6,7 @@ module: sms_campaigns
 
 ## Where are SMS campaigns kept?
 - `sms_campaigns` and `contact_groups_sms_campaigns_xref` (11.0.137, decided #3847), not the e-mail tables: every e-mail reader (job, send window, history, API, widget) mails a `ready` row of `email_campaigns`, whose `format` is an ENUM and whose recipients key on `email_address`.
-- `sms_campaigns`: `name`, `body`, `start_at` (epoch, 0 for a draft), `status` VARCHAR(16) `draft`/`ready`/`queued`/`cancelled`, `queued_count`, `refused_count`, `queued_at`, `created_at/by`, `updated_at/by`; KEY `idx_due (status, start_at)`. The xref: `contact_group_id`, `sms_campaign_id`, `type` `included`/`excluded`. Both in `get_tables()`.
+- `sms_campaigns`: `name`, `body`, `start_at` (epoch, 0 for a draft), `status` VARCHAR(16) `draft`/`ready`/`paused`/`queued`/`cancelled` (`paused`: `campaign-hold-late.md`), `queued_count`, `refused_count`, `queued_at`, `created_at/by`, `updated_at/by`; KEY `idx_due (status, start_at)`. The xref: `contact_group_id`, `sms_campaign_id`, `type` `included`/`excluded`. Both in `get_tables()`.
 - No recipient table (option B of #3847, deferred): each message is a `sms_outbox` row, kind `marketing`, reference `smscampaign:<id>:<contact id>`. The lasting record is the two counts; sent/waiting/failed figures come from the outbox by reference while it keeps the rows (7 / 30 days).
 
 ## How is a campaign sent?
@@ -21,10 +21,10 @@ module: sms_campaigns
 - Text limit, labels, group delete: `sms-campaign-limit-and-labels.md`.
 
 ## What is not done?
-- API: `api/api-sms-campaigns.md`. Not run through a live provider.
+- API: `api/api-sms-campaigns.md`. No live provider run.
 - `pg_sms_marketing_permission()` scans contacts and orders per number, so a campaign of many thousand numbers queues slowly; the contact id could be passed in.
 
 ## Tests?
-- `tests/sms_campaign_test.php`: decision, text limit, labels, group delete, audience, due, queueing through the layer, the job's order.
+- `tests/sms_campaign_test.php`, `tests/campaign_hold_test.php`.
 
 Related: docs/memory/platform/sms-campaign-limit-and-labels.md, docs/memory/platform/sms-marketing-kind.md, docs/memory/platform/sms-outbox-queue.md, docs/memory/platform/sms-and-iys-rules.md

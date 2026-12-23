@@ -23,5 +23,5 @@ module: link_resolve
 - Sitemap, robots, feeds, manifest, structured data, the panel's service worker scope, the calendar subscription address, a guest room's link, File Manager, the inline editor, Page Design Studio's "Open on the site" and "Preview on a phone".
 
 ## What is left?
-- "Preview in a new window" of Page Design Studio writes the folder twice (#17954); relative links and pictures in mails lose it, `tel:` links break (#17955).
+- "Preview in a new window" of Page Design Studio writes the folder twice (#17954). Mails: `core/mail-page-addresses.md`.
 - Not walked: "Share the prototype" with a draft page, a campaign mail sent to its end, an ERP invoice's public link, a site on IIS or nginx.

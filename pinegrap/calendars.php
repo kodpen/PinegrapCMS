@@ -85,6 +85,23 @@ if($calendar_name == ''){
     $create_calendar_event_url = 'add_calendar_event.php?calendar_id=' . urlencode((string) $_SESSION['software']['calendars']['calendar_id']);
     $output_edit_calendar_button = array('label' => lang('Edit Calendar Properties'), 'url' => 'edit_calendar.php?id=' . urlencode((string) ($_SESSION['software']['calendars']['calendar_id'] ?? '')), 'icon' => 'bi-pencil');
 }
+
+// An event is posted to a calendar, so with none the calendar comes first:
+// the event form could not be saved.
+$output_primary_button = array('label' => lang('Create Calendar Event'), 'url' => $create_calendar_event_url, 'icon' => 'bi-plus-circle');
+$output_no_calendar = '';
+
+if (!$calendars) {
+    $may_add_calendar = ($user['role'] < 3);
+    $output_primary_button = $may_add_calendar ? array('label' => lang('Create Calendar'), 'url' => 'add_calendar.php', 'icon' => 'bi-plus-circle') : array();
+    $output_no_calendar = pg_empty_state(
+        'bi-calendar3',
+        lang('No calendar yet'),
+        $may_add_calendar
+            ? lang('An event is posted to a calendar, so create the calendar first.')
+            : lang('An event is posted to a calendar. Ask a manager to open one to you.'));
+}
+
 echo
 
 
@@ -105,7 +122,7 @@ pg_page_shell(
 ) . '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
-        'primary'   => array('label' => lang('Create Calendar Event'), 'url' => $create_calendar_event_url, 'icon' => 'bi-plus-circle'),
+        'primary'   => $output_primary_button,
         'secondary' => $output_edit_calendar_button,
     )) . '
     <div class="row">
@@ -114,7 +131,7 @@ pg_page_shell(
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             <div class="card my-7">
-                ' . get_calendar(($_SESSION['software']['calendars']['calendar_id'] ?? ''), $calendars, ($_SESSION['software']['calendars']['view'] ?? ''), ($_SESSION['software']['calendars']['status'] ?? ''), $user, ($_SESSION['software']['calendars']['date'] ?? ''), PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php') . '
+                ' . (!$calendars ? $output_no_calendar : get_calendar(($_SESSION['software']['calendars']['calendar_id'] ?? ''), $calendars, ($_SESSION['software']['calendars']['view'] ?? ''), ($_SESSION['software']['calendars']['status'] ?? ''), $user, ($_SESSION['software']['calendars']['date'] ?? ''), PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php')) . '
             </div>
         </div>
     </div>

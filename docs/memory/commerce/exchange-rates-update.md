@@ -17,6 +17,12 @@ module: currency_rates
 - HexaRate (`hexarate.paikama.co`) per code for the rest. BGN is not in `pg_currency_rates_frankfurter_codes()`: the ECB stopped it when Bulgaria adopted the euro.
 - A feed that moves again shows as the Frankfurter batch failing silently; check the address with `curl -I` before suspecting the parser.
 
+## What happens when a feed is closed or answers something else?
+- HexaRate is given up for the run after two calls in a row without an answer, or 40 seconds after the start (`PG_CURRENCY_RATES_SECONDS`); an answered refusal (404) counts for its own currency only. Before #18279 each currency waited 10 seconds, and a run the server stopped wrote nothing, not even the rates already read.
+- Only a number above zero is a rate (`pg_currency_rate_number()`): an array, true or '1,234.5' was cast to 1 and stored.
+- A currency without a rate keeps its stored one and is reported as failed.
+- A run no feed answered is due again in an hour (`pg_exchange_rates_retry_seconds()`), not the next day; each try writes its Site Log line.
+
 ## What goes to the Site Log?
 
 - One line per run, before the redirect, so the job logs too: `pg_exchange_rates_log_line($updated, $requested)` (`includes/fn/currency_rates.php`) gives the `pg_log_lang()` properties — "{var:1} of {var:2} exchange rates were updated", or "Exchange rates were not updated: no rate could be fetched ({var:1} requested)". Null (no line) when no currency besides the base was asked for.
@@ -29,4 +35,5 @@ module: currency_rates
 
 ## Tests
 
+- `tests/currency_rates_down_test.php`, `currency_rate_number_test.php`, `exchange_rates_retry_test.php` (closed feeds).
 - `tests/exchange_rates_log_test.php` (log line), `tests/exchange_rates_indexnow_result_test.php` (notice).

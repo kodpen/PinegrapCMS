@@ -5,6 +5,11 @@ description: The link tip's Text field (linkText()), the Ctrl+/ shortcut sheet (
 ## What does the link tip's Text field do?
 - `openLink()` shows a Text field above the address, filled with the selection's words or the clicked link's own. `linkText(typed, shown, url)` decides: the same words (spacing aside) keep the selection or link as it is (marks, chips: `linkRange()`); other words replace it as one `<a>`; an empty field, or a caret, takes the address (without `mailto:`). An edited link's words change inside `changed()`, so one Ctrl+Z reverts address and words.
 
+## Where can a person add a link in a note?
+- Since PR #18166 (#18114): the Link tool beside Table in My Notes' row (in "More tools" where the row folds) and in a channel note's row, and "Link" in the "/" list; before, only the bar over selected words and Ctrl+K. All go through `format('link')` → `openLink()`: selected words are prefilled, with none the words and the address are asked and put in at the caret.
+- `caretRect()` places the tip: a caret on an empty line has no box, so the letter or node beside it, else the box's first line, is used (the tip opened in the screen's corner). Escape puts the caret or selection back where it was, not at the start.
+- The channel message box has no link row in its Insert menu; there the bar and Ctrl+K do it.
+
 ## What does Ctrl+/ open?
 - `shortcut()` catches Ctrl/Cmd+/ (`key === '/'`, a shifted key on Turkish Q, or the keypad's /) on every surface and opens `openKeys()`: a sheet in the `tip` slot (`ws-link-tip ws-keys-sheet`, `role="dialog"`) listing `shortcutRows()`: B, I, Shift+X, Shift+H, E, K, Z, Y, then Enter/Shift+Enter (Enter sends where the Editor has `onEnter` and no touch screen; none on table cells).
 - After them: Ctrl+F in an Editor (the channel's search in a message box) and find and replace on Ctrl+H, Cmd+Option+F on a Mac (`workspace-editor-find-replace.md`), then Ctrl+/.

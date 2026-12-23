@@ -953,6 +953,19 @@ function pg_user_form_save_xref($select_sql, $prefix, $xref_table, $xref_column,
 }
 
 /**
+ * The folders whose rights a user form writes: every folder but those its
+ * trees leave out, the Recycle Bin and what is in it. Pure.
+ *
+ * @param array $folder_ids  every folder
+ * @param array $bin_folder_ids  pg_recycle_bin_folder_ids()
+ * @return int[]
+ */
+function pg_user_form_written_folders($folder_ids, $bin_folder_ids)
+{
+    return array_values(array_diff(array_map('intval', (array) $folder_ids), array_map('intval', (array) $bin_folder_ids)));
+}
+
+/**
  * Writes the access records a posted user form gives: the rights on every
  * folder and, for a user role (3), the common regions, shared components,
  * menus, contact groups (with manage contacts or e-mails), calendars (with
@@ -960,7 +973,9 @@ function pg_user_form_save_xref($select_sql, $prefix, $xref_table, $xref_column,
  *
  * On an existing user ($replace) the old records are deleted first; a common
  * region made a shared component is not on the screen, so its grant stays
- * for the day the component is deleted and the region draws itself again.
+ * for the day the component is deleted and the region draws itself again. So
+ * do the rights on a folder in the Recycle Bin: the folder trees leave it
+ * out, and a restore brings the folder back with its rights.
  *
  * @param int|string $user_id
  * @param int $role  The role the user is saved with
@@ -969,18 +984,26 @@ function pg_user_form_save_xref($select_sql, $prefix, $xref_table, $xref_column,
  */
 function pg_user_form_save_access($user_id, $role, $post, $replace)
 {
+    $bin_folder_ids = array_map('intval', pg_recycle_bin_folder_ids());
+
     if ($replace) {
         // Delete current access control records in order to add new ones.
-        db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?", array((string) $user_id)) or output_error('Query failed.');
+        db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?"
+            . ($bin_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $bin_folder_ids) . ")" : ""), array((string) $user_id)) or output_error('Query failed.');
     }
 
     // find all folders to write the access control list
+    $folder_ids = array();
     $result = mysqli_query(db::$con, "SELECT folder_id FROM folder") or output_error('Query failed');
 
     while ($row = mysqli_fetch_array($result)) {
-        $folder_rights = pg_user_form_folder_rights($post, $row['folder_id']);
+        $folder_ids[] = (int) $row['folder_id'];
+    }
 
-        db_q("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date) VALUES (?, ?, ?, ?)", array((string) $user_id, (string) $row['folder_id'], (string) $folder_rights['rights'], (string) $folder_rights['expiration_date'])) or output_error('Query failed.');
+    foreach (pg_user_form_written_folders($folder_ids, $bin_folder_ids) as $folder_id) {
+        $folder_rights = pg_user_form_folder_rights($post, $folder_id);
+
+        db_q("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date) VALUES (?, ?, ?, ?)", array((string) $user_id, (string) $folder_id, (string) $folder_rights['rights'], (string) $folder_rights['expiration_date'])) or output_error('Query failed.');
     }
 
     // Only a user role carries access to single items.

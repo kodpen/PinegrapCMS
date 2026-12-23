@@ -322,6 +322,49 @@ function pg_whatsapp_form_section_html($page_id, $posted = array())
 }
 
 /**
+ * The fields the section posts when nobody touches it (pure): a stored field
+ * or value its list no longer offers is not chosen there. The lists of the
+ * other templates, which a save does not read, are left out.
+ *
+ * @param array $stored  pg_whatsapp_form_normalize()
+ * @param array $offered pg_whatsapp_message_offered()
+ * @param array $fields  pg_whatsapp_form_fields()
+ * @return array field name => value
+ */
+function pg_whatsapp_form_drawn_fields($stored, $offered, $fields)
+{
+    $drawn = array(
+        'wa_form_on'          => $stored['on'] ? '1' : '0',
+        'wa_form_phone_field' => isset(pg_whatsapp_form_phone_choices($fields)[$stored['phone_field']]) ? (string) $stored['phone_field'] : '',
+        'wa_form_template'    => $stored['template'],
+    );
+
+    if (isset($offered[$stored['template']])) {
+        $choices = pg_whatsapp_form_value_choices($fields);
+
+        foreach ($offered[$stored['template']]['slots'] as $position => $slot) {
+            $value = $stored['vars'][$slot['key']] ?? '';
+            $drawn[pg_whatsapp_choice_var_name('wa_form', $stored['template'], $position)] = isset($choices[$value]) ? $value : '';
+        }
+    }
+
+    return $drawn;
+}
+
+/**
+ * pg_whatsapp_form_drawn_fields() of a form as it is stored now.
+ *
+ * @param int $page_id
+ * @return array|null null where the section is not drawn
+ */
+function pg_whatsapp_form_opened($page_id)
+{
+    $fields = ((int) $page_id > 0) ? pg_whatsapp_form_fields($page_id) : array();
+
+    return $fields ? pg_whatsapp_form_drawn_fields(pg_whatsapp_form_normalize(pg_whatsapp_form_options(), $page_id), pg_whatsapp_message_templates(), $fields) : null;
+}
+
+/**
  * The choice the section draws (pure): the stored one, or what a refused
  * save posted, so the switch and the lists come back as typed. An unticked
  * switch is not posted, so it reads as off.

@@ -146,6 +146,25 @@ foreach (pg_general_site_values(!empty($main_host_redirect), (isset($secure_mode
                             </div>';
 }
 
+// The store and the calendars written in people's accounts still belong to
+// the address before (includes/fn/site_outside.php): asked here, once.
+$general_outside_site = pg_outside_other_site();
+$general_outside_html = '';
+
+if ($general_outside_site !== '') {
+    $general_outside_html = '
+                    <div class="col-12" id="outside_site_warning">
+                        <div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small">
+                            <i class="bi bi-signpost-split" aria-hidden="true"></i>
+                            <div class="text-break">
+                                <p class="mb-2">' . h(lang(array('string' => 'The file storage and the calendars written in people\'s own accounts belong to {var:1}. Until you answer, this site sends and deletes nothing there; its files stay on the disk.', 'vars' => array($general_outside_site)))) . '</p>
+                                <p class="mb-4">' . h(lang('If this is a copy and the other site goes on, leave it as it is. Press the button only when the site itself moved here.')) . '</p>
+                                <button type="submit" name="outside_site_take" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('The site moved here')) . '</button>
+                            </div>
+                        </div>
+                    </div>';
+}
+
 $general_parts['server'] = array('html' => '
     <div id="pgset-server" class="pg-set-card">
         <div class="card">
@@ -153,7 +172,7 @@ $general_parts['server'] = array('html' => '
                 ' . lang('Site address') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">
+                <div class="row gy-5">' . $general_outside_html . '
                     <div class="pg-f-lg">
                         <label for="hostname" class="form-label">' . lang('Hostname') . '</label>
                         <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="hostname" id="hostname" maxlength="255" class="form-control" value="' . h($hostname) . '" aria-describedby="hostname_ip hostname_move"/>
@@ -173,7 +192,7 @@ $general_parts['server'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_general_fold_site($hostname);
+    </div>') + pg_general_fold_site($hostname, $general_outside_site !== '');
 
 // ── Software ──
 // The licence binds to the Hostname: a name only this machine or its network

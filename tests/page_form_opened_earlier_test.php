@@ -148,6 +148,115 @@ function test_page_opened_earlier_type_settings()
 	pg_assert_same('Mine', $kept['back_button_label'], 'typed here');
 }
 
+// A list of boxes or a card is one setting: its "_was" field holds every field
+// it was drawn with, and the boxes are compared as a set.
+function test_page_opened_earlier_lists_and_cards()
+{
+	$post = array('calendar_view_calendar_7' => '1', 'calendar_view_calendar_3' => '1', 'calendar_view_calendar_was' => '{"calendar_view_calendar_3":"1","calendar_view_calendar_7":"1"}', 'title' => 'New');
+	$now = array('calendar_view_calendar' => array('calendar_view_calendar_3' => '1', 'calendar_view_calendar_9' => '1'));
+
+	$kept = pg_page_form_keep_groups($post, $now);
+	pg_assert_true(!isset($kept['calendar_view_calendar_7']), 'taken out meanwhile');
+	pg_assert_same('1', $kept['calendar_view_calendar_9'], 'added meanwhile');
+	pg_assert_same('1', $kept['calendar_view_calendar_3']);
+	pg_assert_same('New', $kept['title'], 'the rest of the form stays');
+
+	$ticked = $post + array('calendar_view_calendar_4' => '1');
+	pg_assert_same($ticked, pg_page_form_keep_groups($ticked, $now), 'one ticked here: written as posted');
+
+	$unticked = $post;
+	unset($unticked['calendar_view_calendar_7']);
+	pg_assert_same($unticked, pg_page_form_keep_groups($unticked, $now), 'one unticked here: written as posted');
+
+	$old = $post;
+	unset($old['calendar_view_calendar_was']);
+	pg_assert_same($old, pg_page_form_keep_groups($old, $now), 'a form opened before the update saves as before');
+	pg_assert_same($old + array('calendar_view_calendar_was' => '0'), pg_page_form_keep_groups($old + array('calendar_view_calendar_was' => '0'), $now), 'no list');
+
+	$empty = array('calendar_view_calendar_was' => '[]');
+	pg_assert_same('1', pg_page_form_keep_groups($empty, $now)['calendar_view_calendar_9'], 'an empty list is untouched too');
+	pg_assert_true(!isset(pg_page_form_keep_groups($post, array('calendar_view_calendar' => array()))['calendar_view_calendar_3']), 'emptied meanwhile');
+}
+
+function test_page_opened_earlier_directory_list()
+{
+	$rows = array(
+		array('page_id' => 5, 'form_fields' => array(array('id' => 11, 'name' => 'a'))),
+		array('page_id' => 6, 'form_fields' => array(array('id' => 12, 'name' => 'b'))),
+	);
+	$box = 'form_view_directory_form_list_view_';
+	$drawn = pg_page_form_directory_fields(array(5 => array('form_list_view_name' => 'News', 'subject_form_field_id' => 11), 6 => array('form_list_view_name' => '', 'subject_form_field_id' => 99), 8 => array('form_list_view_name' => 'Not offered', 'subject_form_field_id' => 1)), $rows);
+	pg_assert_same(array($box . '5' => '1', $box . '5_name' => 'News', $box . '5_subject_form_field_id' => '11', $box . '6' => '1', $box . '6_name' => '', $box . '6_subject_form_field_id' => ''), $drawn, 'as the form draws them: a field that is gone is not chosen');
+
+	// An unticked box posts its empty name all the same, and the heading is
+	// another setting.
+	$post = $drawn + array($box . '7_name' => '', 'form_view_directory_form_list_view_heading' => 'Forum', 'form_view_directory_form_list_view_was' => json_encode($drawn));
+	$now = array('form_view_directory_form_list_view' => array($box . '5' => '1', $box . '5_name' => 'Theirs', $box . '5_subject_form_field_id' => '11'));
+	$kept = pg_page_form_keep_groups($post, $now);
+	pg_assert_same('Theirs', $kept[$box . '5_name']);
+	pg_assert_true(!isset($kept[$box . '6']), 'taken out meanwhile');
+	pg_assert_same('Forum', $kept['form_view_directory_form_list_view_heading']);
+
+	$post[$box . '5_name'] = 'Mine';
+	pg_assert_same($post, pg_page_form_keep_groups($post, $now), 'a name typed here');
+}
+
+function test_page_opened_earlier_form_cards()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_messages.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_forms.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php');
+
+	$fields = array(array('id' => 4, 'label' => 'Phone', 'name' => 'phone', 'type' => 'text box', 'contact_field' => 'mobile_phone'));
+	$offered = array('hi|en' => array('slots' => array(array('key' => 'body:1', 'name' => '1'), array('key' => 'body:2', 'name' => '2'))));
+	$var = pg_whatsapp_choice_var_name('wa_form', 'hi|en', 0);
+	$gone = pg_whatsapp_choice_var_name('wa_form', 'hi|en', 1);
+	$stored = array('on' => true, 'phone_field' => 4, 'template' => 'hi|en', 'vars' => array('body:1' => 'store', 'body:2' => 'field:99'));
+
+	$drawn = pg_whatsapp_form_drawn_fields($stored, $offered, $fields);
+	pg_assert_same(array('wa_form_on' => '1', 'wa_form_phone_field' => '4', 'wa_form_template' => 'hi|en', $var => 'store', $gone => ''), $drawn);
+	pg_assert_same('', pg_whatsapp_form_drawn_fields(array('phone_field' => 77) + $stored, $offered, $fields)['wa_form_phone_field'], 'a field that is gone is not chosen');
+
+	// Switched off meanwhile; another template's lists are posted too.
+	$post = $drawn + array('wa_form_card' => '1', 'wa_form_00000000_0' => '', 'wa_form_card_was' => json_encode($drawn));
+	$now = array('wa_form_card' => pg_whatsapp_form_drawn_fields(array('on' => false) + $stored, $offered, $fields));
+	pg_assert_true(empty(pg_page_form_keep_groups($post, $now)['wa_form_on']), 'switched off meanwhile');
+	$post[$var] = 'reference_code';
+	pg_assert_same($post, pg_page_form_keep_groups($post, $now), 'a value chosen here: the card is written as posted');
+
+	$fields = array(array('id' => 8, 'label' => 'Mail', 'name' => 'mail', 'type' => 'email address', 'contact_field' => ''));
+	$stored = array('on' => true, 'box_id' => 2, 'email_field' => 8, 'subject_field' => 0);
+	$drawn = pg_support_form_drawn_fields($stored, array(2 => 'Help'), $fields);
+	pg_assert_same(array('support_form_on' => '1', 'support_form_box' => '2', 'support_form_email_field' => '8', 'support_form_subject_field' => ''), $drawn);
+	pg_assert_same('', pg_support_form_drawn_fields($stored, array(), $fields)['support_form_box'], 'a box no longer offered is not chosen');
+
+	$post = $drawn + array('support_form_card' => '1', 'support_form_card_was' => json_encode($drawn));
+	$now = array('support_form_card' => pg_support_form_drawn_fields(array('box_id' => 3) + $stored, array(2 => 'Help', 3 => 'Sales'), $fields));
+	pg_assert_same('3', pg_page_form_keep_groups($post, $now)['support_form_box'], 'another box meanwhile');
+	unset($post['support_form_on']);
+	pg_assert_same($post, pg_page_form_keep_groups($post, $now), 'switched off here');
+}
+
+function test_page_opened_earlier_groups_are_wired()
+{
+	foreach (array('/edit_page.php', '/includes/fn/page_type_pane.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+		pg_assert_same(2, substr_count($source, 'pg_page_form_type_groups('), $file . ' draws and compares them');
+		$keep = strpos($source, 'pg_page_form_keep_groups($_POST,');
+		pg_assert_true($keep !== false && $keep < strpos($source, 'pg_page_form_number_errors('), $file . ' keeps them before the checks');
+	}
+
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$keep = strpos($pane, 'pg_page_form_keep_unmoved($_POST,');
+	pg_assert_true($keep !== false && $keep < strpos($pane, '$refused = pg_page_type_custom_form_errors('), 'the pane keeps the settings before the checks');
+	pg_assert_true(strpos($pane, 'pg_page_type_pane_type_changed($_POST') < $keep, 'and after the type is known to be the same');
+
+	// The opening values belong to one save: the pane is drawn again after it.
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$start = strpos($js, 'function _sdPageTypeSave()');
+	pg_assert_contains('_sdPageTypeLoad(true)', substr($js, $start, strpos($js, "\n    }\n", $start) - $start));
+}
+
 function test_page_opened_earlier_rich_text()
 {
 	$post = array('custom_form_return_message' => "<p>A</p>\r\n\r\n<p>B</p>\r\n", 'custom_form_return_message_was' => '<p>A</p><p>B</p>');

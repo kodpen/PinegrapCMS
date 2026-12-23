@@ -877,6 +877,25 @@ function pg_visitor_partition_month_label($bound, $name = '')
 }
 
 /**
+ * How many months the partitions hold. A month may be cut in two: a table
+ * made under another time zone ends its months at another hour, and the
+ * months added later end at the site's midnight. Pure.
+ *
+ * @param array $months partition name => its bound (pg_visitor_partition_read())
+ * @return int
+ */
+function pg_visitor_partition_months_count($months)
+{
+    $labels = array();
+
+    foreach ($months as $name => $bound) {
+        $labels[pg_visitor_partition_month_label($bound, (string) $name)] = true;
+    }
+
+    return count($labels);
+}
+
+/**
  * How the table stands with its months, in a few words for the Visitor
  * records card.
  *
@@ -895,7 +914,7 @@ function pg_visitor_partition_text($layout, $engine, $support)
         $final = count($bounds) ? pg_visitor_partition_month_label($bounds[count($bounds) - 1], $names[count($names) - 1]) : '';
         $text = lang(array(
             'string' => 'One per month, {var:1} months: {var:2} to {var:3}',
-            'vars' => array(pg_format_number(count($bounds), 0), $first, $final),
+            'vars' => array(pg_format_number(pg_visitor_partition_months_count($layout['months']), 0), $first, $final),
         ));
 
         $last = pg_visitor_partition_last();

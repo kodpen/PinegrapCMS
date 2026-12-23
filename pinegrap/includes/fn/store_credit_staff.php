@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+
 /** Most cards the customer's screen lists, newest first. */
 define('PG_CREDIT_STAFF_CARDS', 50);
 
@@ -419,11 +421,21 @@ function pg_credit_staff_post($user_id, array $post, $staff_id)
             return array('ok' => false, 'message' => pg_credit_staff_issue_error($input['error']), 'field' => pg_credit_staff_issue_field($input['error']));
         }
 
+        // The form sent again after Back is the same credit, not a second one.
+        $screen = 'store_credit_' . (int) $user_id;
+
+        if (pg_form_saved_once_find($_SESSION['software']['forms_saved_once'] ?? null, $screen, $post) !== null) {
+            return array('ok' => true, 'message' => lang('This store credit was issued already, so nothing was issued again.'), 'field' => '');
+        }
+
         $card_id = pg_credit_issue((int) $user_id, $input['amount'], 'manual', $input['reason'], $input['expires'], (int) $staff_id);
 
         if ($card_id <= 0) {
             return array('ok' => false, 'message' => lang('The store credit could not be written.'), 'field' => '');
         }
+
+        $_SESSION['software']['forms_saved_once'] = pg_form_saved_once_keep(
+            $_SESSION['software']['forms_saved_once'] ?? null, $screen, $post, '', '');
 
         log_activity(lang(array(
             'string' => 'Store credit of {var:1} was issued to user #{var:2}: {var:3}',
@@ -585,7 +597,7 @@ function pg_credit_staff_panel_html($user_id, $send_to, $now, $liveform = null)
                                 </tbody>
                             </table>
                         </div>' : '<p class="small fg-secondary">' . h(lang('This customer has no store credit yet.')) . '</p>') . '
-                        <form method="post" action="edit_user.php" id="store_credit_issue" class="disable_shortcut">' . $keys . '
+                        <form method="post" action="edit_user.php" id="store_credit_issue" class="disable_shortcut">' . $keys . pg_form_saved_once_field() . '
                             <input type="hidden" name="pg_credit_action" value="issue"/>
                             <div class="row g-5 align-items-end">
                                 <div class="col-12 md:col-3">

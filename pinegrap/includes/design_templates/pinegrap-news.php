@@ -1336,7 +1336,7 @@ $sections_nav = function () use ($el, $link, $icon, $span, $attr, $sections, $na
     return $el('nav', 'pn-nav', lang('Sections Menu'), array(
         $el('div', 'text-bg-primary d-none d-lg-block', lang('Menu Bar'), array(
             $el('div', 'container', lang('Menu Bar Container'), array(
-                $el('ul', 'nav flex-nowrap', lang('Nav Menu'), $items, array('smartActive' => true)),
+                $el('ul', 'nav', lang('Nav Menu'), $items, array('smartActive' => true)),
             )),
         )),
         $el('div', 'd-lg-none bg-body border-bottom', lang('Section Pills'), array(
@@ -4545,7 +4545,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

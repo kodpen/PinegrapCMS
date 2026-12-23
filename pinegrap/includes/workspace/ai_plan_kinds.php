@@ -400,7 +400,7 @@ function ws_ai_pk_check($viewer, $type, $action, $record, $values)
 
 /**
  * Marks the plan items a read gave as known to propose_change
- * (ws_ai_seen_record()).
+ * (ws_ai_seen_record()), and what a task's parts gave (ws_ai_tk_seen()).
  *
  * @param array $state  the conversation, by reference
  * @param array $answer ws_ai_module_reads_read()
@@ -408,6 +408,10 @@ function ws_ai_pk_check($viewer, $type, $action, $record, $values)
  */
 function ws_ai_pk_seen(&$state, $answer)
 {
+    if (function_exists('ws_ai_tk_seen')) {
+        ws_ai_tk_seen($state, $answer);
+    }
+
     if ((string) ($answer['kind'] ?? '') === 'plan_items') {
         $read = (array) ($answer['read'] ?? array());
 

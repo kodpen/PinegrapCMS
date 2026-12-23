@@ -30,6 +30,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM calendar_events WHERE id 
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('calendar_event', $id);
+
 // if user does not have access to calendar event, then output error
 if (validate_calendar_event_access($id) == false) {
     log_activity(lang('access denied to edit calendar event because user does not have access to calendar that the calendar event is in'), $_SESSION['sessionusername']);
@@ -246,5 +250,8 @@ $liveform = new liveform('edit_calendar_event', $new_calendar_event_id);
 // add notice that the calendar event has been duplicated
 $liveform->add_notice(lang(array('string'=>'The {var:1} has been duplicated, and you are now editing the duplicate.','vars'=>lang('event') )) );
 
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php?id=' . $new_calendar_event_id);
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php?id=' . $new_calendar_event_id;
+pg_duplicate_remember('calendar_event', $id, $new_calendar_event_id, $copy_url, $liveform);
+
+header('Location: ' . URL_SCHEME . HOSTNAME . $copy_url);
 ?>

@@ -33,9 +33,10 @@ module: site_address_move
 
 ## What follows the address without any work?
 
-- Page and sitemap cache keys, robots.txt, canonical, share tags, structured data, webhook and callback address builders, push message links (stored as paths), calendar sync (old entries are deleted, new ones written).
+- Page and sitemap cache keys, robots.txt, canonical, share tags, structured data, webhook and callback address builders, push message links (stored as paths).
+- Not the file store and the calendars in people's own accounts: they wait for an answer (`test-copy-of-live-site-hunt.md`).
 
 ## What still carries the old address?
 
-- A calendar entry's `UID` (`includes/fn/booking_messages.php`) ends in the current host, so a change sent after the move does not match the entry sent before it.
+- A booking's calendar `UID` ends in the Hostname the booking was made under, on purpose, so a change sent after the move matches the entry sent before it (`commerce/booking-calendar-uid.md`).
 - A cloud backup with no folder name uses the host as its folder (`includes/fn/backup_cloud.php`): after the move a new folder starts, and the old one is neither read nor pruned.

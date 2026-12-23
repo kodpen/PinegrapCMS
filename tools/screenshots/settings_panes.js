@@ -22,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { signIn } = require('./sign_in.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ARGS = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const OPTION = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : null; };
@@ -49,10 +50,7 @@ const V5_SELECTOR = '.modal-dialog, .modal-content, .dropdown-menu, .offcanvas, 
     const errors = [];
     page.on('pageerror', e => errors.push(String(e.message).slice(0, 200)));
     page.on('dialog', d => d.dismiss().catch(() => {}));
-    await page.goto(BASE + '/pinegrap/', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[name="email"]', 'admin');
-    await page.fill('input[name="password"]', 'sandbox-admin');
-    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('input[type="submit"]')]);
+    await signIn(page, BASE);
     await page.goto(BASE + '/pinegrap/welcome.php', { waitUntil: 'load' });
     await page.waitForTimeout(800);
     await page.evaluate(() => document.getElementById('pg_settings_open').click());

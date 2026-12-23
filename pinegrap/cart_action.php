@@ -732,6 +732,17 @@ if ($did_mutate) {
     apply_offers_to_cart();
 }
 
+// ── Check the cart once more on the way to checkout ─────────────────────
+// The cart page checked the quantity limits, the stock and the event places
+// when it was drawn; a product may have sold out since. The checkout pages
+// after it do not look again until the payment, so a line that is cut or
+// taken off now keeps the visitor on the cart, where the notice says so.
+if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
+    check_quantity($lf);
+    check_inventory($lf);
+    check_reservations($lf);
+}
+
 // ── Resolve redirect target ─────────────────────────────────────────────
 // `send_to` is a same-host path written into the form by the widget render
 // (typically the cart page URL the visitor was on). Reject absolute URLs
@@ -743,7 +754,7 @@ if (!preg_match('#^(?:/|\?)#', $send_to) || stripos($send_to, '://') !== false) 
 
 // Checkout goes on only when the save went through and something is left to
 // pay for; otherwise the cart shows why (the messages above) or is empty.
-if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
+if ($checkout && $oid > 0 && !$lf->check_form_errors() && !$lf->check_form_notices()) {
     $checkout_to = isset($_POST['checkout_to']) ? (string)$_POST['checkout_to'] : '';
     $items_left = (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '$oid'"
         . (pg_schema_has('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : ''));

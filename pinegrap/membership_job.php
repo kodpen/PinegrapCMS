@@ -150,6 +150,11 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                     $sent_count++;
                 }
 
+                // The mail server took its time. A database restarted
+                // meanwhile must take the mark, or the next run mails the
+                // member the same warning again.
+                pg_db_guard_wait_back(120);
+
                 $warned[$warned_key] = true;
             }
 

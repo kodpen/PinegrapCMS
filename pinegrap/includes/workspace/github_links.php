@@ -483,7 +483,9 @@ function ws_github_link_write($link, $line)
     $row = pg_load_user_row($link['created_by']);
     $actor = is_array($row) ? ws_viewer($row) : null;
 
-    if (!$actor || !$actor['member'] || !ws_can_post_channel($actor, $channel)) {
+    // A disabled account keeps its role and rights, so it is still a member
+    // here; nothing is written in its name (pg_user_is_disabled()).
+    if (!$actor || !$actor['member'] || pg_user_id_is_disabled((int) $link['created_by']) || !ws_can_post_channel($actor, $channel)) {
         return lang('The person who made the link can no longer post in the channel. Link the repository again.');
     }
 
@@ -875,7 +877,7 @@ function ws_github_links_page_card($self_url, $viewer)
                         <span class="connections-row-name text-break"><i class="bi bi-github me-1" aria-hidden="true"></i>' . h($link['repository']) . '</span>
                         <span class="pg-text-2 d-block">→ #' . h(is_array($channel) ? (string) $channel['name'] : lang('deleted channel')) . '</span>
                         <span class="pg-text-meta d-block">' . h(implode(' · ', $events)) . '</span>
-                        ' . (($link['last_error'] !== '') ? '<span class="pg-text-meta pg-field-error d-block text-break">' . h(pg_short_time_text($link['last_error_at'])) . ': ' . h($link['last_error']) . '</span>' : '') . '
+                        ' . (($link['last_error'] !== '') ? '<span class="pg-field-help pg-field-error d-block text-break">' . h(pg_short_time_text($link['last_error_at'])) . ': ' . h($link['last_error']) . '</span>' : '') . '
                     </span>
                     <span class="connections-row-side">
                         <button type="submit" class="pg-button pg-button-sm pg-button-danger" onclick="' . $ask . '">' . h(lang('Remove')) . '</button>

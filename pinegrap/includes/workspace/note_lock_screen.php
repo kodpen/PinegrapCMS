@@ -29,6 +29,7 @@ function ws_note_lock_js_strings()
         'nlock_lock'          => lang('Lock'),
         'nlock_unlock'        => lang('Unlock'),
         'nlock_now'           => lang('Lock now'),
+        'nlock_no_share'      => lang('A locked note cannot be shared. Unlock it first.'),
         'nlock_set_up'        => lang('Lock your notes with a PIN'),
         'nlock_set_up_ok'     => lang('Set the PIN'),
         'nlock_set_up_done'   => lang('Your notes PIN is set. Lock a note or a group from its menu.'),

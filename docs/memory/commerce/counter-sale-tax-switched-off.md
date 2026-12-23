@@ -4,7 +4,7 @@ description: With the Commerce tax off a counter sale charges the price and no V
 ---
 
 ## What does the site charge with the tax switched off?
-- The checkout runs `update_order_item_taxes()` only while `ECOMMERCE_TAX == true` (`submit_order.php`, express order, preview, cart widget). With it off a line's `tax_total` stays 0 and `order_items.tax_rate` stays NULL: a 100.00 product is charged 100.00.
+- The checkout runs `update_order_item_taxes()` only while `ECOMMERCE_TAX == true` (`submit_order.php`, express order, preview, cart widget). With it off a new line's `tax_total` stays 0 (what older carts hold is taken off by the settings save, `open-cart-tax-switches.md`) and `order_items.tax_rate` stays NULL: a 100.00 product is charged 100.00.
 - The order's ERP invoice then carries VAT 0 on each line (the line's `tax_total`).
 
 ## What does the counter charge?

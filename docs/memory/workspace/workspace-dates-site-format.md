@@ -11,6 +11,11 @@ description: Workspace dates a person reads follow the site's date order and clo
 
 ## And in the browser?
 - `hashMessageWhen()` (`assets/js/workspace.js`) says a recent message pick's time as `ws_time_label()` does. It reads the order and the clock from `datetimepicker_options`, which `get_date_picker_format()` prints on every Workspace page and in the record loader; `CFG` holds neither. Without it: day first, 24 hours.
+- `when()` (`assets/js/workspace_flow.js`) does the same for a flow run's moments: the runs list, the run's panel, a box's Started and Ended, a counts pill's runs, the job record, a variable's last change. It took the order from the panel's language before, so a month-first site read "Started at 22.12.2026 12:45".
+- Not moved: the copied messages (`copySelected()` in `workspace.js`), `workspace_board_channel.js`, `workspace_page_card.js`, `workspace_conversation_timeline.js` still use `toLocaleString()`.
+
+## May a line that is stored say Today or Tomorrow?
+- No: it is read on later days. `ws_task_due_label()` and `ws_scheduled_moment()` are for text drawn when it is read; a kept line takes `pg_short_time_text()` (`ws_calsync_due_text()` in the Site Log line of a task moved from a calendar, `ws_flow_hours_moment()`). Bell lines keep only their title, which holds no due date; the rest is drawn from the row.
 
 ## Which patterns stay fixed, and why?
 - Told to a model, which does not know the site's order: the recap's lines (`briefing.php`), the status draft (`ws_status_ai_tasks()`; the form's own `due` follows the site, `due_date` beside it is `Y-m-d`), the waiting approvals (`runs_ai.php`, from `closes_at`).

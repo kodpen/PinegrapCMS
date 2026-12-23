@@ -1413,6 +1413,8 @@ $output_header_includes .
         pg_clock_elapsed(now);
         if ((pg_clock.day !== null) && (pg_clock.day !== day)) {
             pg_widgets_request(["clock"]);
+            // The greeting and its advice belong to the day too.
+            $("#pg_brief_again").trigger("click");
         }
         pg_clock.day = day;
         window.clearTimeout(pg_clock.timer);

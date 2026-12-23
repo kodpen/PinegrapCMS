@@ -357,9 +357,10 @@ function pg_office_typed_decimal_mark($set = null)
  * time), the Turkish one (19.10.2026, or 19.10.26) and a time alone (08:45, 8:45:30,
  * 25:30 for a duration), which is a fraction of a day. Day 0 is 30 December
  * 1899, or 1 January 1904 in a workbook that counts from there, and is read
- * (the preview shows a time cell as day 0 with its time); the days between
- * it and 1 March 1900 are not written, since the 1900 count of spreadsheets
- * holds a day that never was.
+ * (the preview shows a time cell as day 0 with its time). The 1900 count
+ * of spreadsheets holds a 29 February that never was, so 1 January to
+ * 28 February 1900 are its days 1 to 59, one less than a count from day 0;
+ * 31 December 1899 has no number.
  *
  * @param string $text
  * @param bool   $date1904
@@ -406,10 +407,14 @@ function pg_office_xlsx_parse_date($text, $date1904)
     $days = (int) floor(gmmktime(0, 0, 0, $month, $day, $year) / 86400) + ($date1904 ? 24107 : 25569);
 
     // Day 0 (30 December 1899, or 1 January 1904) is how the preview shows
-    // a time cell; the days of the 1900 leap-year bug between it and 1 March
-    // 1900 are not written.
-    if (($days < 0) || (!$date1904 && ($days > 0) && ($days < 61))) {
+    // a time cell; the day after it has no number in the 1900 count.
+    if (($days < 0) || (!$date1904 && ($days === 1))) {
         return null;
+    }
+
+    // Spreadsheets' days before 1 March 1900 are one less than this count.
+    if (!$date1904 && ($days > 1) && ($days < 61)) {
+        $days--;
     }
 
     return pg_office_xlsx_day_fraction($days, ($hour * 3600) + ($minute * 60) + $second);

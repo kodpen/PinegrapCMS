@@ -82,7 +82,7 @@ function test_express_order_unlabelled_controls_get_a_name()
 	_eo_apply_field_bindings($tree, null, 412);
 	$kids = $tree['children'];
 
-	pg_assert_same(lang('Quantity'), _eo_labels_test_attr($kids[8], 'aria-label'), 'quantity box');
+	pg_assert_same('^^__item_qty_label^^', _eo_labels_test_attr($kids[8], 'aria-label'), 'quantity box: the row\'s token');
 	pg_assert_same(lang('Special Offer Code'), _eo_labels_test_attr($kids[9], 'aria-label'), 'offer code box');
 	pg_assert_same(null, _eo_labels_test_attr($kids[1], 'aria-label'), 'a labelled field gets none');
 }
@@ -116,9 +116,37 @@ function test_express_order_custom_arrival_box_is_named()
 	pg_assert_contains(' max="2026-12-31" disabled', $hidden, 'a hidden box is disabled');
 }
 
+function _eo_labels_test_item($id, $name, $more = array())
+{
+	return $more + array('item_id' => $id, 'product_id' => $id, 'product_name' => 'SKU-' . $id, 'short_description' => $name,
+		'full_description' => '', 'quantity' => 1, 'price' => 1000, 'image_name' => '', 'address_name' => '', 'selection_type' => 'quantity');
+}
+
+function _eo_labels_test_money($cents)
+{
+	return (string) $cents;
+}
+
 function test_express_order_cart_rows_name_the_quantity_box()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_express_order.php');
+	$html = _eo_render_cart_summary(array(_eo_labels_test_item(7, 'Mug "Blue" & co'), _eo_labels_test_item(8, '')), 1, 'f', '_eo_labels_test_money');
 
-	pg_assert_contains("' name=\"quantity[' . \$iid . ']\" value=\"' . \$qty . '\" form=\"' . h(\$form_id) . '\" aria-label=\"' . h(lang('Quantity')) . '\">'", $source, 'built-in cart rows');
+	pg_assert_contains('name="quantity[7]" value="1" form="f" aria-label="Quantity of Mug &quot;Blue&quot; &amp; co"', $html, 'the product, escaped once');
+	pg_assert_contains('name="quantity[8]" value="1" form="f" aria-label="Quantity of SKU-8"', $html, 'the stored name without a description');
+}
+
+function test_express_order_designed_rows_say_their_product()
+{
+	$row = '<input name="quantity[^^__item_id^^]" value="^^__item_qty^^" aria-label="^^__item_qty_label^^">';
+	$draw = function ($item) use ($row) {
+		return _eo_replace_tokens($row, _eo_compute_item_tokens($item, 1, 'f', '_eo_labels_test_money', null, array(), '/', 'pinegrap', '', ''));
+	};
+
+	pg_assert_same('<input name="quantity[7]" value="1" aria-label="Quantity of Mug &quot;Blue&quot; &amp; co">', $draw(_eo_labels_test_item(7, 'Mug "Blue" & co')));
+
+	// The donation's box becomes an amount box and keeps the name it has.
+	$donation = $draw(_eo_labels_test_item(9, 'One-Time Donation', array('selection_type' => 'donation')));
+	$donation = _pg_cart_retarget_qty_box($donation, 'quantity[9]', 9, '10.00');
+	pg_assert_contains('name="donations[9]"', $donation);
+	pg_assert_contains('aria-label="Amount: One-Time Donation"', $donation, 'a donation is asked for its amount');
 }

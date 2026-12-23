@@ -21,6 +21,7 @@ module: cron
 ## How does a waiting job lose nothing?
 - Both dispatchers skip it before choosing (`pg_cron_dispatch_next()`, legacy too): no lock, no stamp, so its row stays due and it goes first once maintenance ends.
 - Started by crontab or by hand, the script calls `pg_cron_wait_for_maintenance('<name>')` before its lock, work and `pg_cron_ran()`: it prints "Maintenance mode is on: this job waits until maintenance ends." (not when dispatched) and exits.
+- A bulk campaign over 24 hours late when maintenance ends is held for a person (`campaign-hold-late.md`).
 - `erp_overdue_check()` refuses with reason `maintenance` unless forced, so the ERP dashboard's attempt waits too.
 - The queues, passes and listeners: `maintenance-mode-jobs-wait-parts.md`.
 - `pg_cron_inactive_jobs()` lists waiting jobs, so stopped-job alerts and health readers do not flag them during maintenance.

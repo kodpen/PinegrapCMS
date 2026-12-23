@@ -9,7 +9,7 @@ description: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/p
 
 ## How do I run it?
 1. `bash tools/setup_sandbox.sh` (a few minutes; MariaDB, installer, `127.0.0.1:8000`). It rewrites `pinegrap/data/config.php`: never commit it (leave it out of `git add`).
-2. `node tools/screenshots/shoot.js --out=<scratch dir>/shots --label="$(git rev-parse --short HEAD)"`: seeds, signs in as `admin` / `sandbox-admin`, writes `<screen>-<light|dark>-<wide|tablet|phone>.png` (1440, 834, 390 px) and `index.html`, a contact sheet..
+2. `node tools/screenshots/shoot.js --out=<scratch dir>/shots --label="$(git rev-parse --short HEAD)"`: seeds, signs in (`sign_in.js`, [[sign-in-account-field]]), writes `<screen>-<light|dark>-<wide|tablet|phone>.png` (1440, 834, 390 px) and `index.html`, a contact sheet.
 - Narrow a run: `--only=edit_offer,view_offers`, `--theme=dark`, `--viewport=tablet`. `--no-seed` for an instance that is not the sandbox; `--base`, `--user`, `--password` for another address or account.
 - Exit 1 on an HTTP error, a redirect to sign-in, a script error or a crop off screen; listed on the sheet. Chromium and Playwright are preinstalled in a cloud container.
 

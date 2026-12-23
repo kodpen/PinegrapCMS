@@ -28,14 +28,7 @@
     // Bytes of a version's picture as an address the stage can draw (a blob
     // URL is the page's own origin, so a save may read it back from a canvas).
     function fetchPicture(fileId, versionId) {
-        var cfg = config();
-
-        return fetch(cfg.api, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: cfg.token || '', action: 'picture', file_id: fileId, version_id: versionId })
-        }).then(function (res) {
+        return X.post({ action: 'picture', file_id: fileId, version_id: versionId }).then(function (res) {
             var type = res.headers.get('Content-Type') || '';
 
             if (!res.ok || (type.indexOf('image/') !== 0)) {

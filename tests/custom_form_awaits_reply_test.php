@@ -110,3 +110,19 @@ function test_cf_awaits_reply_spread_wired()
 	$body = substr($pf, $start, strpos($pf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'pg_cf_page_form_share_pages(') !== false && strpos($body, 'pg_cf_awaits_reply_spread_write(') !== false, 'the panel save spreads too');
 }
+
+// The panel save hands on the value it is about to write: the row still holds
+// the one before the save when the other pages are written.
+function test_cf_awaits_reply_panel_hands_on_the_new_value()
+{
+	$pf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$start = strpos($pf, 'function pg_page_form_save_type_links(');
+	$body = substr($pf, $start, strpos($pf, "\n}\n", $start) - $start);
+	pg_assert_true(strpos($body, 'SELECT awaits_reply') === false, 'not the stored value');
+	pg_assert_true(strpos($body, "pg_cf_awaits_reply_spread_write(\$properties['awaits_reply'], \$share)") !== false, 'the value of this save');
+
+	foreach (array('/edit_page.php', '/add_page.php', '/includes/fn/page_type_pane.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+		pg_assert_true(preg_match('/pg_page_form_save_type_links\([^;]+, \$user, \$properties\);/', $source) === 1, $file . ' passes what it writes');
+	}
+}

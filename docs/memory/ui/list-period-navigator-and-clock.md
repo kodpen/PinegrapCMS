@@ -1,15 +1,21 @@
 ---
 name: list-period-navigator-and-clock
-description: List screens: the month arrows step from the last shown month, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting (#2039, #2040, #2058)
+description: List screens: the month and year arrows step from the last one shown, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting
 module: list_period
 ---
 
 ## Where do the ‹ Month › arrows go?
-- `pg_list_period_month_steps($range)` gives the whole month before and after the LAST month of the range on screen; the orders, contacts and visitor report screens read `previous` / `next` from it. Before (#2039) each screen computed start month ± 1 on its own: from the default "26 September – 27 October" Previous showed August and the contacts' all-time range (from 2020) stepped to April 2020. A missing or impossible stop month counts as the current month.
-- The submitted forms list and the order report read it too since #2039's second part; the order report's Next month link also keeps the report's `id` now (it dropped it and opened the default report). The week arrows: `list-period-week.md`.
+- `pg_list_period_month_steps($range)` gives the whole month before and after the LAST month of the range on screen; the orders, contacts and visitor report screens read `previous` / `next` from it. Start month ± 1 (before #2039) took the default "26 September – 27 October" back to August. A missing or impossible stop month counts as the current month.
+- The submitted forms list and the order report read it too. The week arrows: `list-period-week.md`.
+
+## Where do the ‹ Year › arrows go?
+- `pg_list_period_year_steps($range)`: the whole year before and after the LAST year on screen. The order report reads it: on 2 January its default "4 December 2026 – 2 January 2027" went back to 2025 and forward to 2027, the year already shown (#17949).
+- All Orders, Contacts and Submitted Forms still count from the start year themselves; they show year arrows only on a whole year, where both years are equal.
 
 ## How is the range heading written?
-- `pg_list_period_heading($range)` prints both dates in the site's date order with the month name in the panel language: "26 Eylül 2026 – 27 Ekim 2026" on a day/month site, "September 26, 2026 – October 27, 2026" otherwise; a one-day range once. The orders, contacts, visitor report and submitted forms headings use it (they printed "Eylül 26, 2026"). The shipping report keeps its period as `start_date` / `end_date` (`Y-m-d`) and passes them through `pg_list_period_range_from_dates()`; it printed `date('j F, Y')`, English months with a comma ("31 October, 2026"), and its toolbar period could not wrap (`text-nowrap`), so at 375 px the next arrow left the toolbar (#4112). The order report's range badge comes from `get_absolute_time()` and is `fg-body` (it was `fg-black`, unreadable in the dark theme, #2058).
+- `pg_list_period_heading($range)` prints both dates in the site's date order with the month name in the panel language: "26 Eylül 2026 – 27 Ekim 2026" on a day/month site, "September 26, 2026 – October 27, 2026" otherwise; a one-day range once. The orders, contacts, visitor report and submitted forms headings use it (they printed "Eylül 26, 2026").
+- The shipping report keeps its period as `start_date` / `end_date` (`Y-m-d`) and passes them through `pg_list_period_range_from_dates()` (#4112).
+- The order report's range badge comes from `get_absolute_time()` and is `fg-body` (it was `fg-black`, unreadable in the dark theme, #2058).
 
 ## Which clock do the pickers and time displays use?
 - `pg_time_format_code()` (`includes/fn/core.php`) is the `date()` code of the site's clock (`TIME_FORMAT`: `H:i` for `twenty_four_hours`, else `g:i A`) and `pg_picker_time_format()` the jQuery UI timepicker's `HH:mm` / `h:mm TT`. The three picker-format scripts (`get_date_picker_format()`, `get_date_time_picker_format()`, `get_time_picker_format()`), the calendar event form's default times, the calendar's event time ranges and the campaign profiles' schedule time read them. Before (#2040) every one of them hard-coded the 12-hour clock whatever the setting said.

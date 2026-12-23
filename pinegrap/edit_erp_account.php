@@ -23,6 +23,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_account');
 
@@ -184,6 +185,15 @@ if (!$_POST) {
             <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('There are no movements on this account yet.') . '</td></tr>';
     }
 
+    // The head of the printed statement: the form above it is not printed.
+    $output_paper_head = erp_statement_print_head(lang('Statement'), (string) $account['title'], array(
+        erp_tax_id_label((string) $account['country_code']) => (string) $account['tax_number'],
+        lang('Tax Office') => (string) $account['tax_office'],
+        lang('Balance') => trim(erp_money_out(abs($balance)) . ' ' . $balance_side)
+            . (($output_balance_fc !== '') ? ' (' . erp_balance_fc_text((int) $account['balance_fc'], $account['balance'], $account_currency) . ')' : ''),
+        lang('Period') => erp_statement_print_period($statement['rows']),
+    ), (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false));
+
     // Where it was talked about in the workspace, and the tasks about it.
     $output_workspace_button = '';
 
@@ -214,7 +224,7 @@ if (!$_POST) {
     echo
     pg_page_shell([
         'title' => lang('Edit Account'),
-        'extra classes' => 'erp erp_accounts pg-measure-edit',
+        'extra classes' => 'erp erp_accounts pg-measure-edit erp-paper-screen',
         'icon' => 'erp',
         'heading' => h($account['title']),
         'heading_description' => lang('The account details, and every movement behind its balance.'),
@@ -290,8 +300,8 @@ if (!$_POST) {
         ' . ($readonly ? '</fieldset>' : '') . '
     </form>
 
-    <div class="row">
-        <div class="col-12">
+    <div class="row erp-paper">
+        <div class="col-12">' . $output_paper_head . '
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . lang('Statement') . '

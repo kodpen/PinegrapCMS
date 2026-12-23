@@ -755,7 +755,8 @@ function _pg_volunteer_self_move($volunteer_id, $action)
 }
 
 /**
- * The e-mail addresses of a programme's coordinators.
+ * The e-mail addresses of a programme's coordinators, disabled accounts
+ * left out.
  *
  * @param array $programme coordinators (user ids)
  * @return array
@@ -768,7 +769,7 @@ function pg_volunteer_coordinator_emails(array $programme)
         return array();
     }
 
-    return array_values(array_filter(array_map('strval', (array) db_values("SELECT user_email FROM user WHERE user_id IN (" . implode(', ', $ids) . ")")), 'validate_email_address'));
+    return array_values(array_filter(array_map('strval', (array) db_values("SELECT user_email FROM user WHERE user_id IN (" . implode(', ', $ids) . ")" . pg_user_enabled_sql())), 'validate_email_address'));
 }
 
 /**

@@ -73,7 +73,7 @@ function test_erp_waybill_invoice_refusal()
 function test_erp_waybill_create_asks_the_invoice_refusal()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
-	$from = strpos($source, 'function erp_waybill_create(');
+	$from = strpos($source, 'function erp_waybill_create_locked(');
 	$body = substr($source, $from, strpos($source, 'erp_tx_begin()', $from) - $from);
 
 	pg_assert_contains('erp_waybill_invoice_refusal(', $body, 'the save checks the invoice before a number is taken');

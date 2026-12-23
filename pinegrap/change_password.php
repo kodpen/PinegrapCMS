@@ -228,12 +228,14 @@ if (!$pg_keep_session) {
 // after, as login_as_user.php sets it after its own sign-in. Without it the
 // sign-out would revoke the operator's own remember-me cookie.
 $pg_logged_in_as_other = !empty($_SESSION['software']['logged_in_as_different_user']);
+$pg_login_as_operators = $_SESSION['software']['login_as_operators'] ?? array();
 
 // keep this browser signed in under the same user id (with a fresh session id)
 pg_session_sign_in($change_user_id, $username);
 
 if ($pg_logged_in_as_other) {
     $_SESSION['software']['logged_in_as_different_user'] = true;
+    $_SESSION['software']['login_as_operators'] = $pg_login_as_operators;
 }
 
 // The revoke above took THIS browser's token with it, so a fresh one has to

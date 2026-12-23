@@ -50,7 +50,7 @@ function test_paste_refuses_a_hidden_folder_and_its_files_by_id()
 	pg_assert_contains('$hidden_folders = pg_explorer_direct_folders_hidden();', $paste);
 
 	$file = strpos($paste, "if (!\$file || in_array((int) \$file['folder'], \$hidden_folders, true)) {");
-	pg_assert_true(($file !== false) && ($file < strpos($paste, '@copy(')), 'a file is refused before it is copied');
+	pg_assert_true(($file !== false) && ($file < strpos($paste, 'pg_file_copy_new(')), 'a file is refused before it is copied');
 
 	$folder = strpos($paste, 'if (pg_recycle_is_inside($item_id) || in_array($item_id, $hidden_folders, true)) {');
 	pg_assert_true(($folder !== false) && ($folder < strpos($paste, '$copied += pg_explorer_copy_folder(')), 'a folder is refused before it is copied');

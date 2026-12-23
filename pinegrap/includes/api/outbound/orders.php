@@ -1567,9 +1567,8 @@ function mp_order_match_product($account, $line) {
 // The customer, found or made.
 //
 // Found by e-mail, which is the only thing a marketplace reliably gives that
-// this shop also holds. contacts.email_address is indexed but not unique, so
-// the oldest match wins - if the same person has two contact rows, the older is
-// the one their history hangs off.
+// this shop also holds; of two contacts with the address the oldest is taken
+// (pg_contact_of_address()).
 //
 // A marketplace that hides the address behind a relay - most do - means every
 // order from it lands on one contact. That is wrong, so an address that does
@@ -1585,8 +1584,7 @@ function mp_order_contact($customer, $billing) {
 
 	if (($email !== '') && mp_order_email_is_personal($email)) {
 
-		$found = db_value("SELECT id FROM contacts
-			WHERE email_address = '" . e($email) . "' ORDER BY id ASC LIMIT 1");
+		$found = pg_contact_of_address($email);
 
 		if ($found) {
 

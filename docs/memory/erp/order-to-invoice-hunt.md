@@ -19,7 +19,7 @@ description: The bug hunt of an order turned into an invoice and walked on to it
 - A double click on the card's buttons: the panel's global just-sent guard.
 
 ## What was left?
-- Two delivery notes for one order from two tabs at once: `erp_waybill_create()` checks the order's note outside a lock. Not seen through the card (one form, the just-sent guard); left as is.
+- Two delivery notes for one order from two requests at once: `erp_waybill_create()` and `erp_waybill_invoice()` take a lock, so the second is told that the note or the invoice is there (`core/pressed-twice-hunt.md`).
 - Screens: Invoice an Order and the documents card opened on a sandbox, light and dark, 1,440 and 390 px; no layout fault. Fault 4 walked there: note first, then Invoice an Order, the note tied and its ship date and carrier on the invoice.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-auto-invoice.md

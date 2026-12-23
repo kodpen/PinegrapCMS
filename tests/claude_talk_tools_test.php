@@ -47,6 +47,7 @@ function test_claude_talk_tools_routes()
 	$paths = array(
 		'workspace.claude.requests.document' => array('/workspace/claude/requests/{id}/document', 'ws_api_claude_document', 'WorkspaceClaudeDocument'),
 		'workspace.claude.requests.work'     => array('/workspace/claude/requests/{id}/work', 'ws_api_claude_work', 'WorkspaceClaudeWork'),
+		'workspace.claude.requests.feedback' => array('/workspace/claude/requests/{id}/feedback', 'ws_api_claude_feedback', 'WorkspaceClaudeFeedback'),
 	);
 	$schemas = ws_openapi_objects();
 

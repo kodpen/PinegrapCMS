@@ -172,10 +172,11 @@ function pg_label_geliver_transport($replace = null, $reset = false)
  * @param string     $url     a path under the API, or a full https address
  * @param string     $token   '' to send none (a label file)
  * @param array|null $payload JSON body
+ * @param int        $timeout seconds the whole request may take
  * @return array status (0 when Geliver was not reached), body (text), error,
  *               sent (whether the request may have reached Geliver)
  */
-function pg_label_geliver_http($method, $url, $token, $payload = null)
+function pg_label_geliver_http($method, $url, $token, $payload = null, $timeout = 45)
 {
     if (strncmp($url, 'https://', 8) !== 0) {
         $url = 'https://api.geliver.io/api/v1' . $url;
@@ -197,15 +198,15 @@ function pg_label_geliver_http($method, $url, $token, $payload = null)
     $transport = pg_label_geliver_transport();
 
     if ($transport !== null) {
-        $call = call_user_func($transport, $method, $url, $headers, $body);
+        $call = call_user_func($transport, $method, $url, $headers, $body, (int) $timeout);
     } else {
         // pg_curl_run() adds the proxy, the user agent and the TLS settings;
         // Geliver's hosts are fixed, so no address check.
         $call = pg_curl_run($method, $url, array(
             'headers'         => $headers,
             'body'            => $body,
-            'timeout'         => 45,
-            'connect_timeout' => 10,
+            'timeout'         => (int) $timeout,
+            'connect_timeout' => min(10, (int) $timeout),
             'max_size'        => 10485760,
         ));
 
@@ -231,9 +232,9 @@ function pg_label_geliver_http($method, $url, $token, $payload = null)
  *               status, data (the answer's data, array), message (Geliver's
  *               code and words or the transport's), raw
  */
-function pg_label_geliver_api($method, $path, $account, $payload = null)
+function pg_label_geliver_api($method, $path, $account, $payload = null, $timeout = 45)
 {
-    $call = pg_label_geliver_http($method, $path, (string) $account['api_token'], $payload);
+    $call = pg_label_geliver_http($method, $path, (string) $account['api_token'], $payload, $timeout);
     $decoded = json_decode($call['body'], true);
     $decoded = is_array($decoded) ? $decoded : array();
 
@@ -900,6 +901,10 @@ function pg_label_geliver_create($shipment, $account)
     return $answer;
 }
 
+/**
+ * The price list for the parcel. Asked while a customer waits at checkout,
+ * so it gets 8 seconds.
+ */
 function pg_label_geliver_rate($shipment, $account)
 {
     $parcel = (is_array($shipment) && isset($shipment['parcel']) && is_array($shipment['parcel'])) ? $shipment['parcel'] : array();
@@ -915,7 +920,7 @@ function pg_label_geliver_rate($shipment, $account)
         'weight'    => $size('weight', 3),
     ), '', '&');
 
-    $read = pg_label_geliver_api('GET', $path, $account);
+    $read = pg_label_geliver_api('GET', $path, $account, null, 8);
 
     if (!$read['ok']) {
         return pg_label_geliver_failure($read, false);

@@ -616,7 +616,7 @@ function test_referral_account_totals_wrap_whole()
 	pg_assert_true(strpos($html, '·') === false, 'no separator left at a line end');
 
 	$designer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$start = strpos($designer, 'function _sdAccountReferralHtml()');
+	$start = strpos($designer, 'function _sdAccountReferralHtml(');
 	$twin = substr($designer, $start, strpos($designer, 'function _sdAccountBookingsHtml', $start) - $start);
 	pg_assert_contains('<p class="mb-2 d-flex flex-wrap column-gap-3">', $twin, 'the designer canvas draws the same');
 	pg_assert_true(strpos($twin, '·') === false, 'the canvas has no separator either');

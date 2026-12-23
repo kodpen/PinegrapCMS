@@ -3003,6 +3003,16 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'memory':
         case 'mail_reply':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // The rest of a task (ai_task_kinds.php).
+        case 'task_note_edit':
+        case 'task_restore':
+        case 'task_copy':
+        case 'task_item':
+        case 'task_repeat':
+        case 'task_handover':
+        case 'task_time':
+        case 'task_timer':
+            return function_exists('ws_ai_tk_check') ? ws_ai_tk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
         // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
         case 'note_keep':
         case 'note_copy':
@@ -3838,6 +3848,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return $more;
     }
 
+    // A task's repeat, hand-over, time and timer (ai_task_kinds.php).
+    $rest = function_exists('ws_ai_tk_show') ? ws_ai_tk_show($type, $name, $value) : null;
+
+    if ($rest !== null) {
+        return $rest;
+    }
+
     // A revision, a page's time, an ad's and an auto dialog's choices
     // (ai_design_kinds.php).
     $design = function_exists('ws_ai_dk_show') ? ws_ai_dk_show($type, $name, $value, $record_id) : null;
@@ -4370,7 +4387,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         } elseif ($sees && ($action === 'delete')) {
             $warning = ws_change_binned($type)
                 ? lang('This moves the record to the Recycle Bin, where it can be restored.')
-                : lang('This deletes the record for good. What it held stays on this card and in the decision.');
+                : (empty(ws_change_decision_left_out($type))
+                    ? lang('This deletes the record for good. What it held stays on this card and in the decision.')
+                    : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
         $pending = ($row['status'] === 'pending');

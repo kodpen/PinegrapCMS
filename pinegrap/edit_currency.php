@@ -200,11 +200,20 @@ if (!$_POST) {
         if ($saved <= 0) {
             output_error('Query failed.');
         }
+
+        // Read before the form leaves the session.
+        $liveform_base = (int) $liveform->get_field_value('base');
+        $liveform_code = (string) $liveform->get_field_value('code');
         
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('Currency'),$liveform->get_field_value('name') ))), $_SESSION['sessionusername']);
         $liveform->remove_form();
         $liveform_view_currencies = new liveform('view_currencies');
         $liveform_view_currencies->add_notice(lang('The currency has been saved.'));
+
+        if (($stored_base != 1) && ($liveform_base == 1)
+            && (($base_move_note = pg_store_currency_base_move_note((int) BASE_CURRENCY_ID > 0 ? BASE_CURRENCY_CODE : '', $liveform_code)) !== '')) {
+            $liveform_view_currencies->add_warning(h($base_move_note));
+        }
 
         // Rates the new base could not rebase keep theirs until the next refresh.
         if (($unwritten = pg_store_currency_rebase_unwritten()) !== array()) {

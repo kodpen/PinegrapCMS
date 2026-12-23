@@ -19,6 +19,10 @@ module: smtp_tls
 - Neither answers: nothing stored; `pg_smtp_tls_unanswered_sentence()` says both ports were tried and that outgoing mail ports may be closed on this server. The sibling answered but did not verify: it says so instead.
 - A port that answers is never probed; verification is never switched off; no sign-in over an unverified connection.
 
+## How long does a send wait for the server?
+- `pg_smtp_tls_waits()`, called by `pg_smtp_tls_prepare()` on every SMTP route: 15 s for the connection; in a web request 60 s for each answer (`SMTP::$Timelimit`, doubled by PHPMailer for the answer to the message). Before, PHPMailer's 300 s for each: a visitor whose form was saved got the web server's error page and sent it again.
+- A background job (`pg_cron_is_background_run()`) keeps 300 s for an answer: a message the server takes after the wait would be sent a second time by the retry.
+
 ## How was it verified?
 - `tests/smtp_tls_test.php` (which failures count, the sentences). A local SMTP pair (test CA, `mail.pair.test` on 127.0.0.1): 587 closed and 465 open, then the other way round: the message went out on the sibling, one Site Log line, the next sends connected straight to it with no probe; 587 speaking implicit TLS moved to 465; both closed: the both-tried sentence, nothing stored, no sign-in sent.
 

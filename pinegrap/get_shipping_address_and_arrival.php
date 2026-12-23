@@ -699,6 +699,9 @@ function get_shipping_address_and_arrival($properties) {
             }
         }
 
+        // Stays empty when no arrival date is offered.
+        $output_arrival_dates = '';
+
         // get arrival dates
         $query = "SELECT id, name, description, arrival_date, default_selected, custom
                  FROM arrival_dates

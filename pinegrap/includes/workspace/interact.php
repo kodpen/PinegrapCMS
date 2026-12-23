@@ -1548,7 +1548,9 @@ function ws_poll_close($viewer, $poll)
         $body = lang(array('string' => 'Poll result: **{var:1}** ({var:2} of {var:3} voters) - {var:4}', 'vars' => array($winners[0], $top, $voters, $question)));
         $app_id = ws_message_app_id($poll['message_id']);
 
-        if ($asker['member'] && ws_can_post_channel($asker, $channel)) {
+        // A disabled account keeps its role and rights, so it is still a
+        // member here; nothing is written in its name.
+        if ($asker['member'] && !pg_user_id_is_disabled((int) $poll['created_by']) && ws_can_post_channel($asker, $channel)) {
             $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
         }

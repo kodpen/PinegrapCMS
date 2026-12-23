@@ -30,6 +30,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM products WHERE id = '" . 
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('product', $id);
+
 // A product in the Recycle Bin is not copied: the copy came out as a live
 // product, in the binned one's groups, made from one the operator threw away.
 if (pg_catalog_product_binned($id)) {
@@ -64,5 +68,8 @@ include_once('liveform.class.php');
 $liveform_edit_product = new liveform('edit_product');
 $liveform_edit_product->add_notice(lang(array('string'=>'The {var:1} has been duplicated, and you are now editing the duplicate.','vars'=>lang('product') )) );
 
-go(PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . $new_product_id);
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . $new_product_id;
+pg_duplicate_remember('product', $id, $new_product_id, $copy_url, $liveform_edit_product);
+
+go($copy_url);
 ?>

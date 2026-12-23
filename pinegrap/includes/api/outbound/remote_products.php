@@ -571,7 +571,7 @@ function mp_remote_products_shop_name($product, $code_last = true) {
 
 	foreach (array('short_description', 'title') as $column) {
 
-		$name = isset($product[$column]) ? trim(html_entity_decode(strip_tags((string) $product[$column]), ENT_QUOTES, 'UTF-8')) : '';
+		$name = isset($product[$column]) ? trim(html_entity_decode(pg_product_title_text($product[$column]), ENT_QUOTES, 'UTF-8')) : '';
 
 		if ($name !== '') {
 

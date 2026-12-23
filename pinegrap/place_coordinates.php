@@ -77,6 +77,10 @@ if ($roles === null) {
     place_coordinates_answer(array('ok' => false, 'message' => lang('This form has no address, latitude and longitude fields.')), 404);
 }
 
+// The lookups take up to a minute in all; the session is let go meanwhile, so
+// the operator's other tabs do not wait for them.
+$held = pg_session_release();
+
 if (($_POST['action'] ?? '') === 'bulk') {
     $skip = $_SESSION['software']['place_map_skip'][$page_id] ?? array();
     $skip = is_array($skip) ? $skip : array();
@@ -93,6 +97,7 @@ if (($_POST['action'] ?? '') === 'bulk') {
     include_once('liveform.class.php');
     $liveform_list = new liveform('view_submitted_forms');
     $liveform_list->add_notice(pg_place_map_bulk_notice($summary));
+    pg_session_settle($held);
 
     if ($summary['found'] > 0) {
         log_activity(lang(array('string' => 'coordinates were found for {var:1} submitted forms', 'vars' => array((string) $summary['found']))), $_SESSION['sessionusername']);

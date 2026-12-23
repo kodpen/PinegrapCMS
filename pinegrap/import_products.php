@@ -233,7 +233,17 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($import_path);
+    $handle = pg_csv_open($import_path, $open_error);
+
+    if (!$handle) {
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+
+        if ($import_temp_path != '') { unlink($import_temp_path); }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+        exit();
+    }
+
     // An uploaded .csv file is read with the separator of its header line
     // (Excel in Turkish writes ';'); a converted spreadsheet is written with
     // commas.
@@ -365,6 +375,11 @@ if (!$_POST) {
         }
     }
 
+    // The columns a spreadsheet may have shortened as numbers, by position:
+    // an updated product keeps its stored value then
+    // (pg_products_import_damaged_numbers()).
+    $number_positions = array_flip(array_intersect($column_names, array('gtin', 'mpn', 'code')));
+
     // The weight, dimension and commission limit columns, by position: a
     // row whose cell in one of them is not a number is left out whole and
     // named in the result, like a row of a money cell that is not an amount.
@@ -442,6 +457,9 @@ if (!$_POST) {
     // same code rewritten as a number.
     $rows_hs_code_short = array();
     $rows_hs_code_kept = array();
+    // Cells left out because they were the stored GTIN, MPN or code without
+    // its first zeros or shortened, each as its row and heading.
+    $rows_numbers_kept = array();
     $rows_shelf_too_long = array();
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
@@ -642,7 +660,7 @@ if (!$_POST) {
                     details,
                     seo_analysis_current,
                     contact_group_id,
-                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . "
+                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
                 FROM products
                 WHERE name = ?";
             $result = db_q($query, array((string) $row[$name_key])) or output_error('Query failed.');
@@ -693,6 +711,13 @@ if (!$_POST) {
                             $row[$customs_positions['hs_code']] = '';
                             $rows_hs_code_kept[] = $row_label;
                         }
+                    }
+
+                    // A GTIN, MPN or code a spreadsheet shortened leaves the
+                    // stored one (an empty cell is never written).
+                    foreach (pg_products_import_damaged_numbers($row, $number_positions, $row_2) as $number_column) {
+                        $row[$number_positions[$number_column]] = '';
+                        $rows_numbers_kept[] = $row_label . ': ' . h(trim((string) $columns[$number_positions[$number_column]]));
                     }
 
                     $enabled = '';
@@ -1416,6 +1441,12 @@ if (!$_POST) {
     if ($rows_hs_code_kept) {
         $rows_listed = implode(', ', array_slice($rows_hs_code_kept, 0, 50)) . ((count($rows_hs_code_kept) > 50) ? ', ...' : '');
         $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored HS code, because the file had it with a zero dropped, as a spreadsheet writes it: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Numbers kept because the file had them as a spreadsheet shortens them.
+    if ($rows_numbers_kept) {
+        $rows_listed = implode(', ', array_slice($rows_numbers_kept, 0, 50)) . ((count($rows_numbers_kept) > 50) ? ', ...' : '');
+        $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored number, because the file had it without its first zeros or shortened, as a spreadsheet writes it: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Rows left out because a shelf address is longer than its column.

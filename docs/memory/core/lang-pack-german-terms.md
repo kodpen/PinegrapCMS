@@ -22,7 +22,8 @@ description: The German word for each of the panel's 150 most used terms, so eve
 - Settings=Einstellungen; Date=Datum; Time=Uhrzeit; Day=Tag; Week=Woche; Month=Monat; Year=Jahr; List=Liste; Table=Tabelle; Row=Zeile; Column=Spalte; Record=Datensatz; Data=Daten; Value=Wert; Type=Typ; Number=Nummer (a count: Anzahl); Key=Schlüssel
 - Screen=Ansicht; Report=Bericht; Service=Dienst; Application=Anwendung; Workspace=Arbeitsbereich; Channel=Kanal; Task=Aufgabe; Project=Projekt; Calendar=Kalender; Event=Veranstaltung; Booking=Buchung; Room=Raum; Request=Anfrage; Enquiry=Anfrage; Question=Frage; Answer=Antwort; Message=Nachricht; E-mail=E-Mail; Address=Adresse; Phone=Telefon
 
-## Which word for a flow's box and for the canvas?
+## Which word for a flow, its box, the canvas, a support mailbox?
+- Flow=Ablauf, Ablauf-Leinwand; never "Flow" (the names "Flow Yoga", "User Flow" stay). Support box=Support-Postfach, never "Supportfeld".
 - A box of a flow or a design sketch (they share keys)=Baustein, Aufgaben-Baustein: a Kasten is a crate, a Feld a form field, a Kästchen a check box. Element's frame=Kasten; mailbox=Postfach; parcel=Karton.
 - Canvas, the surface and the saved drawing=Leinwand, Leinwände: Arbeitsfläche reads like Arbeitsbereich (Workspace). "Artifact Canvas" is a name.
 

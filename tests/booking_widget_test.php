@@ -409,6 +409,6 @@ function test_booking_widget_start_keeps_focus()
 	$body = ($start === false) ? '' : substr($js, $start, strpos($js, "\n    };\n", $start) - $start);
 
 	pg_assert_contains("this.show('step_service', false);", $body, 'start() draws the first step without focus');
-	pg_assert_contains('Widget.prototype.show = function (step, focus)', $js, 'show() takes the focus flag');
+	pg_assert_contains('Widget.prototype.show = function (step, focus, still)', $js, 'show() takes the focus flag');
 	pg_assert_contains('if (heading && focus !== false)', $js, 'the heading is focused unless told not to');
 }

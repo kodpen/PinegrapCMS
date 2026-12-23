@@ -6,7 +6,7 @@ module: shop_switch
 
 ## What do the classic shop pages do while the shop is off?
 - Shop off: `ECOMMERCE` is not true (Site Settings › Features). `pg_shop_off()` (`includes/fn/shop_switch.php`) reads it.
-- Order Form, Express Order, Shopping Cart, Catalog, Catalog Detail, Shipping Address and Arrival, Shipping Method, Billing Information and Order Preview draw nothing: each `get_*.php` returns '' first, before it reads settings, writes the session or prints a price. The rest of the page (header, texts) stays.
+- Order Form, Express Order, Shopping Cart, Catalog, Catalog Detail, Shipping Address and Arrival, Shipping Method, Billing Information and Order Preview draw nothing: each `get_*.php` returns '' first, before it reads settings, writes the session or prints a price. Only Express Order, Shopping Cart and Order Preview still name an order just placed (`cart-names-completed-order.md`). The rest of the page stays.
 
 ## What do the endpoints do?
 - `pg_shop_off_refuse()` right after `init.php`, before the token check and `initialize_order()`: "E-commerce is not enabled on this site." with "Go back". In `order_form.php`, `express_order.php`, `shopping_cart.php`, `cart_action.php`, `catalog_detail.php`, `shipping_address_and_arrival.php`, `shipping_method.php`, `billing_information.php`, `order_preview.php`.

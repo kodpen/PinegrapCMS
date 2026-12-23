@@ -434,9 +434,8 @@ if ($payment_method != '') {
     }
     $output_payment_information =
         '
-            <div class="card mt-5 border-0 bg-transparent">
+            <div class="card border-0 bg-transparent">
                    <div class="card-body">
-                        <hr/>
                        <div class="row" >
                            <span class="translateable col fg-secondary">' . lang('Payment Method') . ':</span>
                            <span class="col translateable text-end">' . ($order_on_account ? lang('Put on account') : lang($payment_method)) . '</span>
@@ -449,7 +448,6 @@ if ($payment_method != '') {
                                <span class="translateable col fg-secondary">' . lang('Total Refunded') . ':</span>
                                <span class="col text-end">-' . $order_amount($refunded_amount_cents / 100) . '</span>
                            </div>' : '') . '
-                       <br/>
                    </div>
             </div>';
 }

@@ -245,29 +245,9 @@ function ws_api_task_duplicate($params)
 {
     $viewer = ws_api_viewer();
     $task = ws_api_task_or_404($viewer, $params['id']);
-    $id = (int) $task['id'];
-    $description = ws_recurrence_description($task);
-    $labels = array();
-
-    // A label moved to the archive is not given again; POST /workspace/tasks
-    // would refuse it.
-    foreach ((array) (ws_task_labels_map(array($id))[$id] ?? array()) as $label) {
-        if (!is_array($label) || empty($label['archived'])) {
-            $labels[] = is_array($label) ? (int) ($label['id'] ?? 0) : (int) $label;
-        }
-    }
-
-    $defaults = ws_task_duplicate_defaults(
-        $task,
-        $description,
-        ws_task_assignees_map(array($id))[$id] ?? array(),
-        $labels,
-        ws_refs_resolve($viewer, ws_tokens($description)),
-        ws_task_field_values($task)
-    );
 
     // Made, refused and rehearsed as POST /workspace/tasks.
-    ws_api_tasks_create(ws_api_task_duplicate_body($defaults, ws_task_stage($task), $params));
+    ws_api_tasks_create(ws_api_task_duplicate_body(ws_task_duplicate_read($viewer, $task), ws_task_stage($task), $params));
 }
 
 /**

@@ -146,6 +146,13 @@ function pg_tr_google_translate($texts, $source, $target, &$error, $keep_terms =
 
         if ($batch && (($chars + $length > PG_TR_GOOGLE_BATCH_CHARS) || (count($batch) >= PG_TR_GOOGLE_BATCH_ITEMS))) {
             $flush();
+
+            // No answer, or a limit reached, before anything came back: the
+            // next batches would wait out the same. The texts are left as
+            // they are, for the next run.
+            if (($error !== '') && !$lasting && !$out) {
+                return $out;
+            }
         }
 
         $batch[$id] = $text;

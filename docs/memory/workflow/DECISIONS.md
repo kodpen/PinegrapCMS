@@ -574,8 +574,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-288.md: How are several rows chosen on a list by touch? (designer, 2026-12-22, #18134)
 - decisions-made-product-288.md: Is the File Manager's selection circle shown on touch? (designer, 2026-12-22, #18134)
 - decisions-made-product-288.md: What does a board read do past 500 tasks? (architect, 2026-12-22, #17957)
+- decisions-made-product-289.md: Which Data table row does a deleted submission take with it? (owner, 2026-12-22, agent channel poll 363, message 5453)
+- decisions-made-product-289.md: May a visitor sign a form by typing their name? (owner, 2026-12-23, agent channel poll 364, message 5486)
+- decisions-made-product-289.md: What happens when a live site's backup is restored onto another address? (owner, 2026-12-23, agent channel poll 366, message 5532)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
+- decisions-made-product-290.md: What does a changed base currency do in a shop that has sold? (owner, 2026-12-23, agent channel poll 367, message 5551, #18273)
+- decisions-made-product-290.md: How is the move kept? (architect, 2026-12-23)
+- decisions-made-product-291.md: Is a deleted account's number ever given to a new account? (architect, 2026-12-23, #18332)
+- decisions-made-product-291.md: What do a deleted account's flows and scheduled messages do? (architect, 2026-12-23)
+- decisions-made-product-291.md: When does an e-mail address open a submitted form to a member? (architect, 2026-12-23, #18277)
+- decisions-made-product-292.md: Is a saved card the site cannot read a failed payment? (architect, 2026-12-23, #18306)
+- decisions-made-product-292.md: Does the "unavailable" page try again by itself? (architect, 2026-12-23, after #18172)
+- decisions-made-product-292.md: Where does a product group go when it is restored and its parent is in the Recycle Bin? (architect, 2026-12-23, #18203)
+- decisions-made-product-292.md: What happens when an event's last place goes while a shopper is paying? (architect, 2026-12-23, #18222)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
 - decisions-made-product-3.md: Which service is the first international label driver? (#3124)
 - decisions-made-product-3.md: May the dead top-item block of get_catalog.php go? (#3125)
@@ -1006,6 +1018,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
 - decisions-made-schema-81.md: Does erp_invoices get an index on parent_invoice_id? (owner, 2026-12-22, agent channel poll, message 5343, #17942)
+- decisions-made-schema-82.md: Does a Data table row keep which flow added it? (owner, 2026-12-22, agent channel poll 363, message 5453)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1553,6 +1566,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/volunteer-store.md: The five volunteer_* tables (11.0.270): JSON and DATETIME columns, NULL shift_id for outside hours, erasure, export, inventory, the left-volunteers rule
 - core/volunteer-waitlist-pass.md: When the volunteer waitlist pass runs: at Sign up before a newcomer, after a volunteer's own place is given up, and in the general job for coming shifts with a free place
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
+- data/screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost
 - designer/accessibility-view-rules.md: What binds the designer's Accessibility view (View menu switch, Tab order, Headings, Names, "See as"): why it exists, what it may never do, which file holds each part; landed in AV1 to AV4
 - designer/assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation
 - designer/bound-media-src.md: audio, video and source take src (video also poster) from a record field binding under the bound address rule; an empty value prints none (#7654, PR #8211)
@@ -1859,6 +1873,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents
 - platform/backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line
 - platform/ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record.
+- platform/campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun
 - platform/clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation
 - platform/cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles
 - platform/consent-anonymous-counts.md: The one cookie notice check of the anonymous counts (clicks and scroll depth, a pop-up's events): counted unless statistics were refused; why it is not pg_consent_allows()
@@ -2263,6 +2278,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187)
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
+- workflow/access-findings-off-github.md: A fault that lets somebody reach what is not theirs is never described on GitHub: no public issue with steps, a PR body and memory that state the rule only; what the owner had deleted on 2026-12-23
 - workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off

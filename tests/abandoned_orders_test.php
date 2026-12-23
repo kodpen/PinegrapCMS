@@ -86,9 +86,9 @@ function test_order_list_customer_falls_back_to_the_contact()
 	pg_assert_same('Kodpen Ltd.', pg_order_list_customer_text('', '', 'Kodpen Ltd.', 'Ece', 'Demir'), 'a billing company wins');
 	pg_assert_same('', pg_order_list_customer_text('', '', '', null, null), 'nothing known: empty');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("contacts.first_name AS contact_first_name", $list, 'the list reads the contact\'s name');
-	pg_assert_contains("pg_order_list_customer_text(\$billing_first_name, \$billing_last_name, \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'])", $list, 'the Customer cell falls back to it');
+	pg_assert_contains("pg_order_list_customer_text(\$row['billing_first_name'], \$row['billing_last_name'], \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'])", $list, 'the Customer cell falls back to it');
 }
 
 // The order screen of a cart lists and counts only the lines in the cart: a

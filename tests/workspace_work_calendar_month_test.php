@@ -244,3 +244,16 @@ function test_workspace_work_calendar_counts_a_message_on_its_own_day_in_a_half_
 
 	pg_assert_same(array('2030-05-07' => 2, '2030-05-08' => 1), $counts, 'before midnight and after it');
 }
+
+// A month nobody has work in names nobody as having the most or the least.
+function test_workspace_work_calendar_a_month_without_work_names_nobody()
+{
+	$month = workspace_work_calendar_test_run(array('month' => '2030-05', 'tasks' => array()));
+
+	if ($month === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, null), array($month['most'], $month['least']));
+	pg_assert_same(3, count($month['people']), 'the people beside the grid stay');
+}

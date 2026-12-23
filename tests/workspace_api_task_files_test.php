@@ -176,7 +176,7 @@ function test_ws_api_task_files_writes_use_the_panel_checks()
 
 	$copy = ws_api_task_files_test_body('/includes/workspace/api_task_files.php', 'ws_api_task_duplicate');
 
-	pg_assert_true(strpos($copy, 'ws_task_duplicate_defaults(') !== false, 'the task menu\'s defaults');
+	pg_assert_true(strpos($copy, 'ws_task_duplicate_read(') !== false, 'the task menu\'s defaults');
 	pg_assert_true(strpos($copy, 'ws_api_tasks_create(') !== false, 'made as POST /workspace/tasks makes a task');
 
 	$create = ws_api_task_files_test_body('/includes/workspace/api_resources.php', 'ws_api_tasks_create');

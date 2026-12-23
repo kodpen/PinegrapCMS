@@ -40,6 +40,13 @@
     -webkit-font-smoothing: antialiased;
 }
 
+/* The keyboard's focus is under the notice at the bottom edge
+   (pg_consent.js clear_focus()). */
+.pg-cc.pg-cc-top {
+    top: 16px;
+    bottom: auto;
+}
+
 .pg-cc *,
 .pg-cc *::before,
 .pg-cc *::after {
@@ -67,6 +74,12 @@
     box-shadow: var(--pg-cc-shadow);
     cursor: pointer;
     transition: transform .15s ease, box-shadow .15s ease;
+}
+
+/* Over an open drawer or window of the design the button covered what stands
+   in its lower left corner, and scrolling could not move it away. */
+body:has(.offcanvas.show, .modal.show) .pg-cc .pg-cc-fab {
+    visibility: hidden;
 }
 
 .pg-cc .pg-cc-fab:hover {

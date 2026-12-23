@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax'] ?? '') === '1') {
 
     if ($session_token === '' || !hash_equals($session_token, $posted_token)) {
         http_response_code(403);
-        echo json_encode(array('ok' => false, 'message' => lang('Your session expired. Reload the page and try again.')));
+        echo json_encode(array('ok' => false, 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')));
         exit;
     }
 
@@ -119,7 +119,7 @@ $pw_pick_html = $pw_list['total']
     ? '<div class="pg-card pg-pick-card">
         <p class="pg-pick-bar pg-text-2" role="status" aria-live="polite" data-pg-pick-bar>' . h(lang(array('string' => '{var:1} of {var:2} picked', 'vars' => array($pw_list['done'], $pw_list['total'])))) . '</p>
         <p class="pg-text-meta">' . h(lang('Tick a line once its units are in the basket; a ticked line moves to the end.')) . '</p>
-        <ul class="pg-pick-rows" data-pg-pick-list data-pg-pick-url="' . h($pw_self) . '" data-pg-pick-id="' . $pw_id . '" data-pg-pick-token="' . h((string) ($_SESSION['software']['token'] ?? '')) . '">' . $pw_rows . '</ul>
+        <ul class="pg-pick-rows" data-pg-pick-list data-pg-pick-url="' . h($pw_self) . '" data-pg-pick-id="' . $pw_id . '">' . $pw_rows . '</ul>
     </div>'
     : '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('Nothing is left to pick: every order of this wave was cancelled.')) . '</p></div>';
 

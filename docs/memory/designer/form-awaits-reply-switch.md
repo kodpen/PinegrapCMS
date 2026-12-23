@@ -20,7 +20,7 @@ module: form_reply
 - The switch follows the form name: one name, one setting (architect 2026-12-11, from the owner's two decisions in `workflow/decisions-made-product-160.md`). Only a widget saved with a shared name counts (`pg_cf_page_form_share_pages()`, `custom-form-shared-name.md`).
 - Designer: `pg_cf_reconcile_page_form()` reads the page's value before the save; a changed value goes to every other page of the name with a form row (pure `pg_cf_awaits_reply_spread()`, written by `pg_cf_awaits_reply_spread_write()`). A save that leaves it unchanged spreads nothing, because every designer save sends the loaded value.
 - A later page of the same save, sent with the value it was loaded with, keeps the spread one (`pg_cf_awaits_reply_spread_written()`, per request).
-- Panel: a save of the page's form settings with the switch drawn writes the page's stored value to the name's other pages (`pg_page_form_save_type_links()`).
+- Panel: a save of the page's form settings with the switch drawn writes the value it stores to the name's other pages (`pg_page_form_save_type_links()`). It runs before the page's own row is written, so it takes the value from the row the caller passes (`$properties`); reading the table handed on the value before the save (#18120).
 - No schema, no migration step: on running sites the rows stay as they are until the switch is saved again. While pages differ, each submission is counted by its own page row, so the name's "waiting" count holds only the submissions of pages that wait.
 - A form on a single page and content forms are unchanged. Before this (#15050 left it open), switching it off on one of three pages still counted the other two as not answered.
 

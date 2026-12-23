@@ -117,7 +117,7 @@ function pg_dashboard_tasks_list($tasks, $empty)
             $icon = 'bi-arrow-up-circle';
         } else {
             $color = '';
-            $icon = ($task['status'] === 'doing') ? 'bi-play-circle' : (($task['status'] === 'waiting') ? 'bi-pause-circle' : 'bi-check2-square');
+            $icon = in_array($task['status'], array('doing', 'waiting'), true) ? ws_task_status_icons()[$task['status']] : 'bi-check2-square';
         }
 
         $output_rows .= pg_widget_row(array(

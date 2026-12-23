@@ -13,7 +13,7 @@ module: integrations_settings_fold
 ## What does each row say closed?
 - Application API: "On", then "HTTPS required" and "team devices may sign in" when those are on; "Off". No pill. Before the 2026.4.4 upgrade: "Arrives with the 2026.4.4 upgrade".
 - Uploads and logs: `Uploads go to "<folder>"` or "No upload folder chosen", then "the log is kept N days" (a stored value under 1 reads 30, as the daily purge keeps).
-- A folder moved into the Recycle Bin or the Workspace after it was chosen: the line adds "(no longer offered)", amber pill "Choose another folder", attention. Uploads still go there and the pane's save refuses it (`pg_settings_folder_choice_ok()`).
+- A folder moved into the Recycle Bin or the Workspace after it was chosen: the line starts `"<folder>" (no longer offered)` in place of "Uploads go to", amber pill "Choose another folder", attention. The pane's save refuses it (`pg_settings_folder_choice_ok()`); one in the bin takes no uploads (`platform/upload-folder-in-recycle-bin.md`), one in the Workspace still does.
 - Google reviews: "Shown by the Google Reviews widget" with the teal pill "Connected"; else "Type the Places API key in Connections" with the grey pill "Not connected" (no attention: the widget may be unused).
 - Set up but Google's last answer for a kept language failed (its cache entry marked `logged`, `pg_integrations_fold_reviews_failing()`): "Google could not be read: see the activity log", amber pill "Cannot be read", attention.
 

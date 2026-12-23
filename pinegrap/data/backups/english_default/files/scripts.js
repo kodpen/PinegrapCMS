@@ -407,6 +407,11 @@ $(document).ready(function() {
     // comes from a CDN; when its script is refused or cannot be fetched the
     // sliders stay static and the rest of this handler still runs.
 
+    // The theme keeps a full screen slider's slides in one place until here; a
+    // slider that stays static shows all of them.
+
+    $('.image-slider').addClass('slider-ready');
+
     if ($.fn.flexslider) {
         if( $('div.edit_mode').length ) {
     	    $('.slider-all-controls').flexslider({

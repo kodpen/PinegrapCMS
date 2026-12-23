@@ -6875,6 +6875,35 @@ body.toolbar {
   flex-wrap: nowrap;
   align-items: baseline;
 }
+/* A drafted message to Kodpen: its field, the count under it, the switch at
+   the row's end. */
+.pg-assistant-feedback-text {
+  font-size: var(--pg-text-2);
+  resize: vertical;
+}
+.pg-assistant-feedback-count {
+  text-align: right;
+}
+.pg-assistant-feedback-mail {
+  align-self: flex-start;
+  width: fit-content;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--bs-link-color);
+  font-size: var(--pg-text-2);
+}
+.pg-assistant-feedback-mail:hover {
+  text-decoration: underline;
+}
+.pg-assistant-feedback-site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: var(--pg-text-2);
+}
 .pg-assistant-links {
   display: flex;
   flex-wrap: wrap;
@@ -7176,6 +7205,11 @@ nav.buttons.navigation .btn:is(:disabled, .disabled) {
 .dz-remove:focus-visible {
   opacity: 1;
 }
+@media (hover: none) {
+  .dz-remove {
+    opacity: 1;
+  }
+}
 
 /* A code field drawn by pg_code_editor_attach(): the facade's editor in a
    textarea's place. Without a height it grows with the text up to most of
@@ -7388,6 +7422,146 @@ body.pg-code-field-open {
   .erp-list-table.erp-audit-table > tbody > tr:last-child { border-bottom: 0; }
   .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
 }
+
+/* An ERP statement on paper: Edit Account and Edit Till print their
+   movements alone, under a head the screen does not show
+   (includes/erp/statement_print.php). Colours are written out, not read
+   from the tokens: a dark panel prints dark text on white too. */
+@media print {
+  /* The sheet the printer has, upright. */
+  @page erp-paper {
+    size: portrait;
+    margin: 12mm 12mm 14mm;
+  }
+  body.erp-paper-screen {
+    --erp-paper-ink: #000;
+    --erp-paper-line: #999;
+    --erp-paper-line-soft: #ccc;
+    page: erp-paper;
+    color-scheme: light;
+  }
+  body.erp-paper-screen,
+  .erp-paper-screen :is(.software-container, .software-content, #content) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+  /* A tour, a dialog or a message lies beside the container, over the
+     window: a fixed box is drawn again on every sheet. */
+  body.erp-paper-screen > :not(.software-container),
+  .erp-paper-screen .software-navbar,
+  .erp-paper-screen .software-content > :not(#content),
+  .erp-paper-screen #content > :not(.erp-paper) {
+    display: none !important;
+  }
+  /* Beside a repeated heading row a flex box counts its height short. */
+  .erp-paper,
+  .erp-paper > .col-12,
+  .erp-paper .card,
+  .erp-paper .card-body {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  .erp-paper * {
+    color: var(--erp-paper-ink) !important;
+  }
+  .erp-paper-head {
+    display: block !important;
+  }
+  .erp-paper-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--erp-paper-line);
+    font-size: 11px;
+  }
+  .erp-paper-document {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .erp-paper-title {
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .erp-paper-facts {
+    margin: 6px 0 12px;
+    font-size: 13px;
+  }
+  .erp-paper-facts > div {
+    display: flex;
+    gap: 8px;
+  }
+  .erp-paper-facts dt {
+    flex: 0 0 32mm;
+    font-weight: 400;
+  }
+  .erp-paper-facts dd {
+    margin: 0;
+    font-weight: 650;
+  }
+  /* The head names the table already. */
+  .erp-paper .card-header {
+    display: none !important;
+  }
+  .erp-paper table {
+    width: 100%;
+    font-size: 12px;
+  }
+  .erp-paper thead {
+    display: table-header-group;
+  }
+  /* The closing balance closes the table; repeated, it would read as the
+     total of each sheet. */
+  .erp-paper tfoot {
+    display: table-row-group;
+  }
+  .erp-paper tr {
+    break-inside: avoid;
+  }
+  /* The last movement goes with the closing balance to the last sheet. */
+  .erp-paper tbody > tr:last-child {
+    break-after: avoid;
+  }
+  .erp-paper :is(th, td) {
+    position: static !important;
+    height: auto;
+    padding: 3px 6px !important;
+    border-bottom: 1px solid var(--erp-paper-line-soft) !important;
+    background: none !important;
+    box-shadow: none !important;
+    vertical-align: top !important;
+    overflow-wrap: break-word;
+  }
+  .erp-paper thead th {
+    border-bottom-color: var(--erp-paper-ink) !important;
+    font-weight: 650;
+  }
+  .erp-paper :is(th, td).text-end {
+    white-space: nowrap;
+  }
+  /* What a movement was in its own currency stands under its amount. */
+  .erp-paper td.text-end > span {
+    display: block;
+    font-size: 11px;
+  }
+  /* A button's words are left out of a repeated heading row. */
+  .erp-paper .pg-sort-btn {
+    display: contents !important;
+  }
+}
+/* End of an ERP statement on paper. */
 
 .object-fit,
 .img-thumbnail {
@@ -11407,6 +11581,22 @@ button.no-popover:focus-visible {
   #button_bar :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
   .pg-list-table :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
     font-size: var(--pg-text-field-touch);
+  }
+}
+/* The same for the fields of a record screen, a dialog, a drawer and the
+   settings window. The first selector outranks .pg-input-sm and a field's
+   own size under two classes, which stand later in the sheet; the second
+   outranks the 32px row fields of a settings pane, whose rule weighs an id.
+   The line stays as high as at 14px, so a field keeps its box in its row. */
+@media (pointer: coarse) {
+  :is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  :is(.pg-settings-body, #pg_settings_sections) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  :is(.pg-settings-body, #pg_settings_sections) .pg-input:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) {
+    font-size: var(--pg-text-field-touch);
+  }
+  :is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select),
+  :is(.pg-settings-body, #pg_settings_sections) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) {
+    line-height: 1.25;
   }
 }
 
@@ -16650,6 +16840,12 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-group-title:hover .ws-group-more,
 .ws-group-more:focus-visible {
   opacity: .85;
+}
+/* A finger cannot point at the group first. */
+@media (hover: none) {
+  .ws-group-more {
+    opacity: .85;
+  }
 }
 /* An empty group's one quiet line (.ws-group-empty-line); while a channel
    is dragged it is the drop place, the dashed frame of .ws-drop-into. */
@@ -23869,6 +24065,49 @@ button.ws-mt-done:focus-visible,
 .pg-round .ws-mt-add-field {
   border-radius: var(--pg-radius-round);
 }
+/* From 576 px one line where it fits: the search and the views' select take
+   what the line leaves, the search between 6rem and its 230 px, and only a
+   bar too narrow for that too (a large text) goes on to a second row. The
+   views are the select earlier than on the other screens (six of them), and
+   earlier still beside the Agent channels switch; both widths follow the
+   text size. A 1440 px window with the menu open gives the bar 1160 px. */
+@media (min-width: 576px) {
+  .pg-toolbar.ws-bar.ws-bar-tasks {
+    flex-wrap: wrap;
+  }
+  .ws-bar-tasks > .ws-bar-search {
+    flex: 99 1 6rem;
+    width: auto;
+    min-width: 0;
+    max-width: 230px;
+  }
+  .ws-bar-tasks > .ws-bar-search > input {
+    width: 100%;
+  }
+  .ws-bar-tasks > .ws-bar-filter {
+    flex: none;
+  }
+  @container ws-bar (max-width: 72rem) {
+    .ws-bar-tasks > .ws-bar-views {
+      flex: 99 1 9rem;
+      max-width: max-content;
+    }
+    .ws-bar-tasks .ws-bar-views-seg {
+      display: none;
+    }
+    .ws-bar-tasks .ws-bar-views-select {
+      display: flex;
+    }
+  }
+  @container ws-bar (max-width: 84rem) {
+    .ws-bar-tasks:has(> .ws-bar-agents:not(.d-none)) .ws-bar-views-seg {
+      display: none;
+    }
+    .ws-bar-tasks:has(> .ws-bar-agents:not(.d-none)) .ws-bar-views-select {
+      display: flex;
+    }
+  }
+}
 @media (max-width: 575.98px) {
   .ws-bar-tasks > .ws-bar-views,
   .ws-bar-tasks > .ws-bar-filter {
@@ -23877,6 +24116,10 @@ button.ws-mt-done:focus-visible,
   .ws-bar-tasks > .ws-mt-layout {
     order: 2;
     flex: none;
+  }
+  /* Four parts on the line: at a doubled text they still end inside it. */
+  .ws-bar-list.ws-bar-tasks > .ws-bar-search {
+    min-width: 4rem;
   }
 }
 /* A task opened to read in the task drawer (workspace_task_read.js): the
@@ -25928,6 +26171,7 @@ button.ws-tf-pick[aria-expanded="true"] {
   columns: var(--ws-flow-col);
   column-gap: 1rem;
 }
+.ws-task-grid > .ws-empty-screen,
 .ws-task-grid > .ws-empty {
   column-span: all;
 }
@@ -26285,6 +26529,10 @@ button.ws-tf-pick[aria-expanded="true"] {
   border-bottom: 1px solid var(--pg-border-color);
   min-width: 0;
 }
+/* A row of the grid for a screen reader only: its cells are the grid's. */
+.ws-board-row {
+  display: contents;
+}
 .ws-board-head {
   position: sticky;
   top: 0;
@@ -26296,7 +26544,7 @@ button.ws-tf-pick[aria-expanded="true"] {
   text-align: center;
 }
 /* The corner above the names stays put both ways. */
-.ws-board > .ws-board-head:first-child {
+.ws-board-head:first-child {
   left: 0;
   z-index: 3;
 }
@@ -26454,6 +26702,16 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-board-add:hover {
   background: var(--pg-bg-2);
+}
+/* A finger cannot point at the day first; the day's first item leaves the
+   corner to the "+" that now stays there. */
+@media (hover: none) {
+  .ws-board-add {
+    opacity: 1;
+  }
+  .ws-board-cell > .ws-board-item:first-child {
+    width: calc(100% - 1.3rem);
+  }
 }
 /* The plan board's legend dots. Not .ws-swatch: that is the colour picker's
    button (above), and a second rule under the same name overrode its size,
@@ -29091,6 +29349,11 @@ body:not(.pg-assistant-on) [data-pg-ref-ask-menu] {
   font-size: .86rem;
   border-radius: var(--ws-radius-xs);
 }
+/* An entry that cannot be used now but keeps the focus and its hint. */
+.ws-ctx .ws-ctx-item[aria-disabled="true"],
+.pg-doc-head-menu-item[aria-disabled="true"] {
+  opacity: .5;
+}
 .ws-ctx .ws-ctx-item:hover,
 .ws-ctx .ws-ctx-item:focus {
   background: rgba(var(--ws-accent-rgb, 94, 53, 177), .12);
@@ -29591,12 +29854,16 @@ button.ws-cal-more {
   flex: 1;
   min-width: 0;
 }
+/* "Each time lasts 7 days" in the plan drawer, close under its two days. */
+.pg-field-help.ws-mycal-lasts {
+  margin: -26px 0 0;
+}
 /* My calendar's week (workspace_my_calendar_week.js): the days' heads, a
    strip of what has no hour, then 24 hours of which 07:00 to 20:00 are in
    view; a column of hour labels on the left of each row. */
 .ws-mycal-hours {
   --ws-mycal-hour: 3rem;
-  --ws-mycal-gutter: 3.5rem;
+  --ws-mycal-gutter: 4.25rem;
 }
 .ws-mycal-hours-row {
   display: grid;
@@ -29633,6 +29900,11 @@ button.ws-cal-more {
 }
 .ws-mycal-strip {
   border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+/* "All day" beside the strip in the longest language ("Ganztägig") takes
+   the column's whole width. */
+.ws-mycal-strip > .ws-mycal-gutter {
+  padding-inline: 2px;
 }
 .ws-mycal-strip-day {
   --ws-cal-pad: .4rem;
@@ -29741,9 +30013,6 @@ button.ws-cal-more {
 /* On a phone the week's items keep the month's coloured bars, and an item
    with a time still opens on a tap rather than the hour under it. */
 @media (max-width: 575.98px) {
-  .ws-mycal-hours {
-    --ws-mycal-gutter: 2.75rem;
-  }
   .ws-mycal-hours-day {
     flex-direction: column;
     gap: 2px;
@@ -29860,6 +30129,29 @@ button.ws-cal-more {
     overflow: visible;
     white-space: normal;
   }
+}
+/* My calendar's bar holds the Work Calendar, the views and the "Site
+   calendars" switch beside the range, which is two whole dates: the range
+   keeps its own line until the bar has room for them all. */
+@container ws-bar (max-width: 1000px) {
+  .ws-mycal-screen .ws-bar-frame.pg-round .pg-toolbar.ws-bar {
+    flex-wrap: wrap;
+  }
+  .ws-mycal-screen .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
+    order: 1;
+    flex: 1 0 100%;
+    margin-inline: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+}
+/* Its first letter alone is a capital: "21 – 27 de diciembre de 2026" keeps
+   its small words, "diciembre 2026" opens with a capital. */
+.ws-mycal-screen .ws-bar .ws-cal-title {
+  text-transform: none;
+}
+.ws-mycal-screen .ws-bar .ws-cal-title::first-letter {
+  text-transform: uppercase;
 }
 /* A 375 px phone and narrower. */
 @container ws-bar (max-width: 400px) {
@@ -32682,7 +32974,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   outline-offset: -2px;
   box-shadow: none;
 }
-.ws-table-window .office-sheet th.office-selected {
+/* The chosen cell of a grid holds the focus, and a cell chosen with the
+   mouse is no :focus-visible one: the frame outranks the Workspace's rule
+   that clears the shadow of whatever was clicked. */
+.ws-table-window .office-sheet [data-column].office-selected,
+.office-view .office-sheet[role="grid"] td.office-selected:not(.office-in-range, .office-found, .office-found-current) {
   box-shadow: inset 0 0 0 2px var(--pg-primary-ink);
 }
 .ws-table-window .office-sheet th.office-editing {
@@ -33002,6 +33298,12 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-nb-item.is-chosen .pg-list-row-quick {
     display: flex;
+}
+/* A finger cannot point at the row first; its time is on the line below. */
+@media (hover: none) {
+    .ws-nb-item .pg-list-row-quick {
+        display: flex;
+    }
 }
 /* The head holds marks beside the title (the unread dot, the pin, the
    lock): centred rather than on the text's baseline. */
@@ -34701,12 +35003,14 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 /* The last line keeps its faces: in a narrow card the steps' bar goes
    (its "3/8" stays) and the due date's text ends in an ellipsis, rather
    than the faces dropping to a line of their own; the notes' and the
-   clip's counts keep their numbers. */
+   clip's counts keep their numbers. The date is counted at its shortest
+   and grows to its words, so the line wraps only when its parts do not
+   fit even then (every count, an assistant's name and four faces). */
 .ws-pane-board .ws-cb-card {
     container: ws-cb-card / inline-size;
 }
 .ws-pane-board .ws-cb-meta {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: .3rem 10px;
     margin-top: 10px;
     font-size: var(--pg-text-meta);
@@ -34716,8 +35020,9 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     white-space: nowrap;
 }
 .ws-pane-board .ws-cb-meta > .ws-cb-due {
-    flex: 0 1 auto;
+    flex: 1 1 2.6rem;
     min-width: 2.6rem;
+    max-width: max-content;
     overflow: hidden;
 }
 .ws-pane-board .ws-cb-due-text {
@@ -34732,6 +35037,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     .ws-pane-board .ws-cb-progress-bar {
         display: none;
     }
+}
+.ws-pane-board .ws-cb-meta > .ws-task-delegate-tag {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .ws-pane-board .ws-cb-progress-bar {
     --bs-progress-bar-bg: var(--pg-primary);
@@ -39977,16 +40288,6 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     width: auto;
     margin: 0 0 4px;
   }
-  /* The Audit trail's Changes table: the field's name wraps instead of
-     running over Before and After, and a value breaks at a word end where
-     it has one; no cell's text leaves its cell. */
-  .pg-audit-changes-body > table td.text-nowrap {
-    white-space: normal !important;
-    overflow-wrap: anywhere;
-  }
-  .pg-audit-changes-body > table :is(td, th) {
-    overflow-wrap: break-word;
-  }
   /* Offers' buttons keep the wide rule's sides (above), so their label stays
      where it was drawn. */
   .pg-list-table[data-pg-list-table="view_offers"] .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"]::before {
@@ -39996,6 +40297,20 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     float: none;
     margin: 0;
   }
+}
+/* The Audit trail's Changes table: the list's cell keeps one line from
+   768 px, its table does not; the field's name wraps instead of running over
+   Before and After, and a value breaks at a word end where it has one; no
+   cell's text leaves its cell. .text-nowrap is unlayered, hence !important. */
+.pg-audit-changes-body > table {
+  white-space: normal;
+}
+.pg-audit-changes-body > table td.text-nowrap {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+.pg-audit-changes-body > table :is(td, th) {
+  overflow-wrap: break-word;
 }
 /* The foot: what is loading at the left, "Show more" at the right. */
 .pg-list-table-foot {
@@ -46353,6 +46668,13 @@ textarea.pg-campaign-text {
     display: none;
   }
 }
+/* The Planning Board's bar has no search to give way: between a phone and
+   about 900px its buttons need two rows. */
+@container ws-bar (min-width: 576px) and (max-width: 1000px) {
+  .pg-toolbar.ws-bar-board {
+    flex-wrap: wrap;
+  }
+}
 /* A phone keeps the main action, "Filter" (its icon and count) and the
    search on the line; the views are in the box "Filter" opens. A second
    action keeps its icon, its word (.ws-bar-label) for screen readers. */
@@ -50674,4 +50996,310 @@ html.pg-light-draw .pg-health-flow-glow,
 html.pg-light-draw .pg-health-flow-bloom {
   display: none !important;
 }
+}
+
+/* A panel screen on paper (Ctrl+P, save as PDF): the content alone, in the
+   light scheme (backend.src.js, "Paper is light"). A portrait page is about
+   718 px wide, so the rules for a narrow window hold here too; the list
+   table leaves them to the screen and stays a table. */
+@layer custom {
+  @media print {
+    /* What is only there to be pressed, and what floats over the window: a
+       fixed box is drawn again on every sheet. */
+    .pg-skip-link,
+    #button_bar,
+    .pg-toolbar,
+    .pg-seg,
+    .btn:not(.btn-check:has(:checked)),
+    .pg-button,
+    .pg-icon-button,
+    .btn-close,
+    .chip-dismiss,
+    .cke_top,
+    .cke_bottom,
+    .ws-nb-tabs,
+    .ws-composer,
+    .ws-channels-toggle,
+    .ws-board-add,
+    .ws-mt-group-toggle > .bi,
+    .position-sticky.order-3,
+    .pg-list-table-bar,
+    .pg-list-table-details,
+    .pg-list-table-grid > * > tr > :is([data-pg-col="actions"], .pg-list-table-card-more),
+    .software-content dialog,
+    body > dialog,
+    .pg-assistant,
+    .toast-container,
+    .tooltip {
+      display: none !important;
+    }
+    /* The rail and the top bar are not printed; nor is the room they take. */
+    .software-container,
+    .software-container.expanded {
+      display: block;
+    }
+    html,
+    body,
+    .software-content {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      background: none !important;
+    }
+    .software-content,
+    #content {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    /* Of the top bar only the screen's name is printed. */
+    .software-navbar {
+      display: block !important;
+      position: static !important;
+      height: auto;
+    }
+    #header {
+      display: block !important;
+      position: static !important;
+      height: auto !important;
+      background: none !important;
+    }
+    #header > :not(.pg-navhead) {
+      display: none !important;
+    }
+    #header > .pg-navhead {
+      display: block !important;
+      padding: 0 0 8px;
+    }
+    #header .pg-navhead-title {
+      font-size: var(--pg-text-status-title);
+      font-weight: var(--pg-weight-title);
+      color: var(--pg-fg-body);
+      max-width: none;
+      overflow: visible;
+      white-space: normal;
+    }
+    #header .pg-navhead-desc,
+    .pg-phone-head,
+    .pg-phone-name {
+      display: none !important;
+    }
+    /* A box that scrolls shows all it holds. What is still wider than the
+       sheet makes the browser print the page smaller, never cut. */
+    .pg-list-table,
+    .pg-list-table-scroll,
+    .pg-report-frame,
+    .pg-report-frame-body,
+    .table-responsive,
+    .card,
+    .card-body,
+    .pg-card,
+    .ws-app,
+    .ws-pane,
+    .ws-board-wrap,
+    .ws-cb-cols {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    .card,
+    .pg-card,
+    .pg-list-table {
+      box-shadow: none !important;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+    .pg-list-table {
+      display: block;
+      min-height: 0;
+    }
+    .position-sticky,
+    .sticky-top,
+    thead th {
+      position: static !important;
+    }
+    /* A card stretched to its row keeps, on the next sheet, the height it had
+       before, and the cards after it are drawn over its last rows. */
+    .card.h-100 {
+      height: auto !important;
+    }
+    /* The room kept under a screen's last card for the floating buttons
+       makes an empty sheet of its own. */
+    .mb-12 {
+      margin-bottom: 1rem !important;
+    }
+    .pg-bookings-week {
+      display: block;
+    }
+    /* A row, a figure and a chart stay in one piece; a table's heading row
+       comes back on every sheet. */
+    thead {
+      display: table-header-group;
+    }
+    /* The totals row closes the table; repeated, it would read as the total
+       of each sheet. */
+    tfoot {
+      display: table-row-group;
+    }
+    tr,
+    .list-group-item,
+    canvas,
+    img,
+    svg,
+    .form-field:not(:has(.form-field, iframe, textarea)),
+    :is(.card, .pg-card, .pg-kpi):not(:has(table, .list-group-item, input, select, textarea, .card)) {
+      break-inside: avoid;
+    }
+    h1,
+    h2,
+    h3,
+    .card-header,
+    .pg-report-frame-head {
+      break-after: avoid;
+    }
+    canvas,
+    img {
+      max-width: 100% !important;
+    }
+    /* The words of a sort button were left out of the repeated heading row:
+       only text of the cell itself is drawn again. */
+    :is(.pg-sort-btn, .pg-list-table-sort) {
+      display: contents !important;
+    }
+    .pg-report-table :is(th, td) {
+      height: auto;
+      min-width: 0 !important;
+      overflow-wrap: normal !important;
+      word-break: normal !important;
+      padding: 5px 6px;
+    }
+    .pg-report-table > thead th {
+      white-space: normal !important;
+    }
+    /* Beside a repeated heading row a flex box counts its height short and
+       the next part is drawn over the last rows. */
+    .pg-report-frame,
+    .pg-report-frame-body,
+    #content .row:has(> * .pg-report-frame),
+    #content .row > :has(> .pg-report-frame) {
+      display: block;
+    }
+    /* A long text field is as tall as its text. */
+    textarea {
+      height: auto !important;
+      field-sizing: content;
+    }
+    /* A portrait sheet is narrower than a phone's breakpoint, where a list
+       turns into cards: on paper it is a table again. */
+    :is(.pg-list-table-grid, .wsf-flow-table) {
+      display: table !important;
+      width: 100% !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > thead {
+      display: table-header-group !important;
+      position: static !important;
+      clip: auto !important;
+      clip-path: none !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > tbody {
+      display: table-row-group !important;
+      width: auto !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > * > tr:not([hidden]) {
+      display: table-row !important;
+      width: auto !important;
+      background: none !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > * > tr > :is(th, td):not([hidden], [data-pg-col="actions"], .pg-list-table-card-more) {
+      display: table-cell !important;
+      width: auto !important;
+      min-height: 0 !important;
+      border-bottom: 1px solid var(--pg-list-table-line, var(--pg-border-color-translucent)) !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > tbody > tr > td::before {
+      content: none !important;
+    }
+    .pg-list-table-grid > tbody > tr > td.text-end {
+      text-align: end !important;
+    }
+    .pg-list-table-grid > tbody > tr > td.text-center {
+      text-align: center !important;
+    }
+    :is(.pg-list-table-grid, .wsf-flow-table) > * > tr > * {
+      position: static !important;
+      height: auto !important;
+      padding: 4px 6px !important;
+      white-space: normal !important;
+      overflow-wrap: break-word !important;
+    }
+    /* A browser makes a wide page smaller only so far, and cuts the rest: a
+       list of many columns has closer columns and smaller letters. */
+    .pg-list-table-grid:has(> thead > tr > th:nth-child(12 of :not([hidden]))) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+      padding: 3px 3px !important;
+      font-size: 11px !important;
+      line-height: 1.3 !important;
+    }
+    .pg-list-table-grid > tbody > tr > td time {
+      white-space: nowrap;
+    }
+    .pg-list-table-grid > tbody > tr > td :is(.text-nowrap, .pg-cell-truncate, .pg-orders-clip) {
+      max-width: none;
+      overflow: visible;
+      white-space: normal !important;
+    }
+    .pg-list-table-grid > tbody > tr > td.pg-list-col-image :is(img, svg) {
+      width: 32px !important;
+      height: 32px !important;
+    }
+    /* An order line prints no picture: the name takes that column too. */
+    .pg-line-name {
+      grid-column: 1 / span 2;
+    }
+    /* The Workspace: a conversation at its whole length, a task board's
+       columns side by side, a calendar's and the plan's words in full. */
+    .ws-app,
+    .ws-app:not(:has(.ws-home)) {
+      display: block;
+      position: static !important;
+      height: auto !important;
+      min-height: 0;
+    }
+    .ws-app .ws-center,
+    .ws-app .ws-pane-row,
+    .ws-app .ws-pane {
+      display: block;
+      height: auto !important;
+    }
+    .ws-app .ws-pane[hidden] {
+      display: none;
+    }
+    /* A bar's fill or a switch's state is its colour alone, and a browser
+       leaves backgrounds off the paper unless told otherwise. */
+    :is(.ws-cal-span, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .ws-msg {
+      break-inside: avoid;
+    }
+    .ws-cb-cols {
+      display: grid !important;
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    }
+    .ws-cb-cols > .ws-cb-col {
+      display: flex !important;
+      width: auto !important;
+    }
+    .ws-board {
+      min-width: 0;
+    }
+    .ws-board :is(.ws-board-head, .ws-board-person) {
+      position: static;
+    }
+    :is(.ws-board-item, .ws-board-person b),
+    :is(.ws-cal-task, .ws-cal-event, .ws-cal-channel):not(.ws-cal-span),
+    .ws-cal-task:not(.ws-cal-span) > .ws-cal-task-title {
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
 }

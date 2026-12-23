@@ -3643,6 +3643,8 @@ foreach ($pages as $i => $p) {
 // ── The template's own rules ────────────────────────────────────────────
 // In User Styles, so they hold under any look and palette.
 $bookshop_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('lg'),
     // Grey sections (the account bar, page headers, grey bands) and cards
     // tinted with the primary (the account card): the palette's primary and
     // second colours are made readable on the page background only, and
@@ -3666,7 +3668,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.6.0',
+    'version'     => '1.6.1',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

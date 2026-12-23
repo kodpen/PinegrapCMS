@@ -20,7 +20,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-import * as bootstrap from '../lib/bootstrap-6/js/bootstrap.bundle.min.js';
+// ?v= is the start of the bundle's sha256 (tests/library_script_version_test.php):
+// without it a browser kept the bundle of the version before an update.
+import * as bootstrap from '../lib/bootstrap-6/js/bootstrap.bundle.min.js?v=47ea447f46e2';
 
 window.bootstrap = bootstrap;
 

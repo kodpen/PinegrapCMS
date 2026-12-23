@@ -20,6 +20,10 @@
  *     asked about and the store's refusals stay the form's. The page is
  *     then drawn again from the stored task; a refusal puts the old value
  *     back and says the store's sentence under the chips.
+ *   PGWsTaskRead.again(drawer, taskId, key)
+ *     The page of a task whose status changed, read and drawn again with the
+ *     words being written; key is the control that takes the focus. False
+ *     where the drawer shows something else.
  *   PGWsTaskRead.newForm(drawer, body, helpers)
  *     New task: the title, a quiet description line and chips (the people,
  *     "Due date", the column it starts in, "Add" with what the old "More"
@@ -764,6 +768,7 @@
         // name, its dot in the column's tone (channel_stages.php).
         var staged = !!(task.stage_menu && task.stage_menu.length && task.stage_name);
 
+        control.appendChild(spokenName(h, h.t('tr_status')));
         control.appendChild(h.el('span', 'ws-tr-status-dot' + (staged && task.stage_tone ? ' ws-cb-tone-' + task.stage_tone : '')));
         control.appendChild(h.el('span', 'ws-tr-status-name', staged ? task.stage_name : task.status_label));
         control.appendChild(h.icon('bi-chevron-down', 'ws-tr-caret'));
@@ -795,6 +800,8 @@
         var more = h.button('pg-icon-button', '', 'bi-three-dots', h.t('tr_more_actions'));
         var extra = null;
 
+        more.setAttribute('data-ws-tr-key', 'more');
+
         if (window.PGWsTaskFields && task.field_drawer && task.field_drawer.manage && task.channel_id) {
             extra = ['-', { icon: 'bi-sliders2', label: h.t('tf_title'), action: function () {
                 window.PGWsTaskFields.open(task.channel_id, function () { refresh(ctx); });
@@ -805,11 +812,22 @@
             var box = more.getBoundingClientRect();
 
             event.stopPropagation();
+            // The list behind the drawer is the one of now: "Duplicate" hands
+            // this function to New task as the drawer's own onSaved.
+            var list = ctx.drawer.onSaved;
+
             // The cover and labels rows are left out: the page has its own;
             // so is "Open the task", the one open.
-            h.ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, h.taskMenu(task, function () {
-                ctx.drawer.open(task.id, null, ctx.drawer.onSaved);
-                ctx.drawer.changed();
+            h.ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, h.taskMenu(task, function (savedId) {
+                if (again(ctx.drawer, task.id, 'more')) {
+                    return;
+                }
+
+                ctx.drawer.open(task.id, null, list);
+
+                if (list) {
+                    list(savedId);
+                }
             }, extra, { noEase: true, isOpen: true }));
         });
         end.appendChild(more);
@@ -1311,6 +1329,12 @@
 
     // ── The top: cover, channel, labels, title, chips ────────────────────
 
+    // What a value is, before it, for a screen reader: the screen says it
+    // by the icon and the tooltip ("Due: Thu 12/31", not "Thu 12/31").
+    function spokenName(h, name) {
+        return h.el('span', 'visually-hidden', name + ': ');
+    }
+
     // A value chip: its icon and value, 36 px (32 in the drawer); for who
     // may change the task a button opening its picker under the chips.
     // opts: { name, tone (late, soon, add), pick(box, open), wide }.
@@ -1333,6 +1357,12 @@
 
         if (opts.name) {
             chip.title = opts.name;
+
+            // Not on a chip that adds a value, whose text says so, nor where
+            // the value brings its name along (named()).
+            if ((opts.tone !== 'add') && !shown.querySelector('.ws-tr-chip-name')) {
+                chip.insertBefore(spokenName(h, opts.name), chip.firstChild);
+            }
         }
 
         if (pick) {
@@ -1441,6 +1471,8 @@
         var span = ctx.h.el('span');
 
         span.appendChild(ctx.h.el('small', 'ws-tr-chip-name', name));
+        // The gap between the two is a margin, which is not read out.
+        span.appendChild(ctx.h.el('span', 'visually-hidden', ': '));
         span.appendChild(document.createTextNode(text));
 
         return span;
@@ -1628,6 +1660,27 @@
             }
         }).catch(function () {});
         ctx.drawer.changed();
+    }
+
+    // The page after a new status (the drawer's setStatus()) or a change of
+    // the "⋯" menu: read and drawn again in place, the words being written
+    // carried over, the focus on the control pressed (key). False, with
+    // nothing drawn, where the drawer shows something else by then.
+    function again(drawer, taskId, key) {
+        var h = drawer.page.h;
+
+        if (!stillShown(drawer, taskId)) {
+            return false;
+        }
+
+        h.api('ws_task_get', { task_id: taskId }).then(function (got) {
+            if (stillShown(drawer, taskId)) {
+                redraw(drawer.page, got.task, { focus: key });
+            }
+        }).catch(h.fail);
+        drawer.changed();
+
+        return true;
     }
 
     // "Change the cover" and the tile "Cover" open the Board card's cover
@@ -3198,5 +3251,5 @@
         });
     }
 
-    window.PGWsTaskRead = { page: page, newForm: newForm };
+    window.PGWsTaskRead = { page: page, again: again, newForm: newForm };
 })();

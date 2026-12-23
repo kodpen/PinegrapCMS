@@ -96,7 +96,6 @@ function test_commerce_lists_sort_codes_are_columns()
 	// Every sort code a screen's menu offers is a column, so a heading
 	// click and the menu keep the same sort (pg_list_table_printed_sort()).
 	$screens = array(
-		'view_orders.php' => pg_order_list_columns(true, 'Member ID'),
 		'view_gift_cards.php' => pg_gift_card_list_columns(),
 		'view_key_codes.php' => pg_key_code_list_columns(),
 		'view_shipping_methods.php' => pg_shipping_method_list_columns(true),
@@ -118,7 +117,7 @@ function test_commerce_lists_sort_codes_are_columns()
 		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ' loads the driver');
 	}
 
-	foreach (array('view_orders', 'view_gift_cards', 'view_key_codes', 'view_shipping_methods') as $list) {
+	foreach (array('view_gift_cards', 'view_key_codes', 'view_shipping_methods') as $list) {
 		pg_assert_true(in_array($list, pg_list_table_printed_lists(), true), $list . ' keeps a heading\'s sort');
 	}
 }
@@ -127,8 +126,9 @@ function test_orders_bulk_actions_post_the_selected_ids()
 {
 	$source = commerce_list_driver_test_source('view_orders.php');
 
-	pg_assert_contains('input.name = "orders[]";', $source, 'the selection is posted as orders[]');
-	pg_assert_contains('<span id="pg_orders_selected" hidden></span>', $source, 'inside the bulk form');
+	pg_assert_contains('<input type="hidden" name="selection"', $source, 'the selection is posted inside the bulk form');
+	pg_assert_contains('pg-list-table:selection', $source, 'as the list hands it over');
+	pg_assert_contains("\$_POST['orders'] = ", $source, 'and read back as the orders the bulk action works on');
 	pg_assert_false(strpos($source, 'name="orders[]" value=') !== false, 'no row checkbox is left');
 	pg_assert_false(strpos($source, 'class="chart ') !== false, 'no DataTable is left');
 }
@@ -174,7 +174,7 @@ function test_commerce_quick_edit_answers_carry_the_new_sort_values()
 
 function test_order_total_sorts_by_the_amount_it_shows()
 {
-	pg_assert_contains("'data-pg-sort-value' => (string) pg_order_list_amount_minor(\$status, \$row['total'], \$cart_totals[(int) \$id] ?? null)", commerce_list_driver_test_source('view_orders.php'), 'a cart sorts by its shown total');
+	pg_assert_contains("'total' => pg_order_page_list_amount_sql(),", commerce_list_driver_test_source('includes/fn/order_page_list.php'), 'a cart sorts by its shown total');
 }
 
 function test_key_code_list_joins_one_offer_per_key_code()

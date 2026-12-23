@@ -39,7 +39,7 @@ function event_check_in_json(array $data, $status = 200)
 
 // A script waiting for JSON gets its refusal in JSON, not the login page.
 if (($request !== '') && !USER_LOGGED_IN) {
-    event_check_in_json(array('ok' => false, 'code' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 401);
+    event_check_in_json(array('ok' => false, 'code' => 'session', 'message' => lang('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.')), 401);
 }
 
 $user = validate_user();
@@ -236,7 +236,6 @@ pg_page_shell(array(
     )) . '
 <main id="content" class="container-fluid">
     <div id="check_in" class="mx-auto" style="max-width:36rem;"
-        data-token="' . h((string) ($_SESSION['software']['token'] ?? '')) . '"
         data-texts="' . h(json_encode($texts, JSON_UNESCAPED_UNICODE)) . '">
         ' . $body . '
     </div>

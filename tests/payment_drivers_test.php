@@ -584,3 +584,20 @@ function test_payment_drivers_fee_helper()
 	pg_assert_same(array('fee' => 50, 'fee_currency' => 'USD', 'fee_rate' => 10714 / 318), pg_payment_fee(50, 'usd', 'TRY', 10714, 318));
 	pg_assert_same(array('fee' => 50, 'fee_currency' => 'USD', 'fee_rate' => 0.0), pg_payment_fee(50, 'USD', 'TRY', 10714, 0), 'no amount to take the rate from');
 }
+
+// A charge, or one that may have gone through, is written down; for that
+// pg_payment_call() waits for a database that went away. A refusal is not
+// worth keeping the visitor waiting.
+function test_payment_drivers_which_answers_wait_for_the_database()
+{
+	pg_assert_true(pg_payment_must_record(array('success' => true)));
+	pg_assert_true(pg_payment_must_record(array('success' => false, 'unclear' => true)));
+	pg_assert_false(pg_payment_must_record(array('success' => false)));
+	pg_assert_false(pg_payment_must_record(array()));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/driver.php');
+	$call = substr($source, (int) strpos($source, 'function pg_payment_call('));
+	$call = substr($call, 0, (int) strpos($call, "\n}"));
+
+	pg_assert_same(2, substr_count($call, 'pg_payment_keep_record('), 'an answer and an exception');
+}

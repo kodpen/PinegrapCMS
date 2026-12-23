@@ -301,3 +301,61 @@ function test_smtp_tls_unanswered_sentences()
 	pg_assert_contains('Port 587 answered, but its connection could not be verified.', $sentence, 'the sibling answered without verifying');
 	pg_assert_false(strpos($sentence, 'may be closed') !== false, 'a port that answered is not closed');
 }
+
+// PHPMailer waits five minutes for a server that never takes the connection:
+// the visitor whose request sends the mail waited with it.
+function test_smtp_tls_waits_are_short()
+{
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->Port = 587;
+	pg_smtp_tls_waits($mail, false);
+	pg_assert_same(15, $mail->Timeout, 'the connection, in a request');
+	pg_assert_same(60, $mail->getSMTPInstance()->Timelimit, 'each answer, in a request');
+
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	pg_smtp_tls_waits($mail, true);
+	pg_assert_same(15, $mail->Timeout, 'the connection, in a job');
+	pg_assert_same(300, $mail->getSMTPInstance()->Timelimit, 'a job gives a slow server its time: a message taken late is not sent twice');
+
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->Timeout = 5;
+	pg_smtp_tls_waits($mail, false);
+	pg_assert_same(5, $mail->Timeout, 'a shorter wait the caller chose stays');
+
+	// Every SMTP route is readied with them.
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->Port = 587;
+	pg_smtp_tls_prepare($mail, '');
+	pg_assert_same(15, $mail->Timeout, 'set where the connection is readied');
+}
+
+// A server that takes the connection and never greets ends the send within
+// the answer's limit.
+function test_smtp_tls_silent_server_gives_up()
+{
+	$server = @stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+
+	if (!$server) {
+		return;
+	}
+
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->isSMTP();
+	$mail->Host = '127.0.0.1';
+	$mail->Port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
+	pg_smtp_tls_waits($mail, false);
+	$mail->getSMTPInstance()->Timelimit = 1;
+
+	$started = microtime(true);
+
+	try {
+		$mail->smtpConnect();
+		$connected = true;
+	} catch (\Exception $e) {
+		$connected = false;
+	}
+
+	pg_assert_false($connected);
+	pg_assert_true((microtime(true) - $started) < 5, 'it stopped at the limit set on the connection PHPMailer uses');
+	fclose($server);
+}

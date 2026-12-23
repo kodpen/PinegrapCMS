@@ -198,6 +198,29 @@ function list_view_export_rows_products()
 	return array('columns' => $columns, 'cells' => pg_product_list_row($product, $view, $context)['cells']);
 }
 
+function list_view_export_rows_orders()
+{
+	foreach (array('AFFILIATE_PROGRAM' => true, 'MEMBER_ID_LABEL' => 'Member ID') as $name => $value) {
+		if (!defined($name)) {
+			define($name, $value);
+		}
+	}
+
+	$_SESSION['software']['list_state']['view_orders'] = array();
+	$order = array(
+		'id' => '7', 'status' => 'complete', 'order_number' => '1007', 'total' => '125050', 'order_date' => (string) list_view_export_rows_time(),
+		'type' => 'local', 'billing_first_name' => 'Ada', 'billing_last_name' => 'Can', 'billing_company' => '', 'contact_first_name' => '',
+		'contact_last_name' => '', 'card_number' => '', 'card_verification_number' => '', 'username' => 'ali', 'tracking_code' => '',
+		'member_id' => '', 'affiliate_code' => '', 'payment_method' => '', 'paid_at' => '0', 'parasut_exported' => '0', 'parasut_invoice_id' => '',
+	);
+	$context = array(
+		'cart_totals' => array(), 'states' => array(), 'profits' => array(7 => array('net' => 40000, 'revenue' => 125050, 'missing' => 0)), 'parcels' => array(),
+		'profit_on' => true, 'paid_known' => true, 'quick_edit' => array(), 'one_currency' => true, 'back' => '/view_orders.php',
+	);
+
+	return array('columns' => pg_order_page_list_columns(true, array()), 'cells' => pg_order_page_list_row($order, $context)['cells']);
+}
+
 function list_view_export_rows_stock_moves()
 {
 	$record = array(
@@ -277,6 +300,7 @@ function list_view_export_rows_builders()
 		'view_contacts' => 'list_view_export_rows_contacts',
 		'view_submitted_forms' => 'list_view_export_rows_submitted_forms',
 		'view_products' => 'list_view_export_rows_products',
+		'view_orders' => 'list_view_export_rows_orders',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
 		'view_waf_log' => 'list_view_export_rows_waf',

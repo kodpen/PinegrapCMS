@@ -659,7 +659,7 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         // firewall log. Same value for the whole outage; see the recovery
         // logger, which stamps the same code on the row it writes.
         $request_id = ($kind === 'api') ? pg_db_guard_request_id() : '';
-        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after, $request_id);
+        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after, $request_id, $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
 
         // A cron run (job.php and the *_job.php scripts) got the HTML page on
         // its standard output and a success exit code: the operator's cron
@@ -686,6 +686,218 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         echo $body;
 
         exit();
+    }
+
+    /**
+     * The status an answer takes when its database connection died while it
+     * was being made, or 0 to leave the answer as it is.
+     *
+     * The breaker only covers a connection that cannot be opened. One lost
+     * half way (a restart, a killed thread) ended in an error text under
+     * whatever status stood at that moment, mostly 200: a search engine reads
+     * that as the page's content and a payment or messaging service as
+     * "received", and never sends the message again. A 401 or a 404 decided
+     * without the table that would have said otherwise is no better. A
+     * redirect stays: it carries no content and the next request tells.
+     *
+     *   1053 ER_SERVER_SHUTDOWN          server shutdown in progress
+     *   1927 ER_CONNECTION_KILLED        connection was killed (MariaDB)
+     *   2006 CR_SERVER_GONE_ERROR        server went away
+     *   2013 CR_SERVER_LOST              lost during query
+     *   4031 ER_CLIENT_INTERACTION_TIMEOUT  closed by the server (MySQL 8)
+     *
+     * @param int $errno  mysqli_errno() of the request's connection
+     * @param int $status the status about to be sent
+     * @return int
+     */
+    function pg_db_guard_lost_status($errno, $status)
+    {
+        if (!in_array((int) $errno, array(1053, 1927, 2006, 2013, 4031), true)) {
+            return 0;
+        }
+
+        return ((int) $status >= 300 && (int) $status < 400) ? 0 : 503;
+    }
+
+    /**
+     * The last error of the request's connection, 0 when there is none, or
+     * no connection (one closed on purpose has nothing to report).
+     *
+     * @return int
+     */
+    function pg_db_guard_errno()
+    {
+        if (!class_exists('db', false) || !isset(db::$con) || !is_object(db::$con)) {
+            return 0;
+        }
+
+        try {
+            return (int) @mysqli_errno(db::$con);
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Ends the request with the "temporarily unavailable" answer when its
+     * connection was lost, and returns otherwise. For an error page about to
+     * be drawn: after a restart of the database a failed query says nothing
+     * about the installation, and api.php or the Site API gets its own shape.
+     *
+     * @return void
+     */
+    function pg_db_guard_stop_if_lost()
+    {
+        if (pg_db_guard_lost_status(pg_db_guard_errno(), 0) !== 0) {
+            pg_db_guard_unavailable();
+        }
+    }
+
+    /**
+     * Make a command-line run that lost the database end with exit code 1,
+     * as one that could not connect does (pg_db_guard_unavailable()): a
+     * failed query ends the script with 0, and a job monitor read a run cut
+     * half way as a good one.
+     *
+     * Registered twice on purpose: exit() inside a shutdown function skips
+     * those after it, so the check goes behind every function registered
+     * while the script ran (a job's lock is released in one).
+     *
+     * @param callable $errno the test's stand-in for pg_db_guard_errno()
+     * @return void
+     */
+    function pg_db_guard_cli_watch($errno = 'pg_db_guard_errno')
+    {
+        register_shutdown_function(function () use ($errno) {
+            register_shutdown_function(function () use ($errno) {
+                if (pg_db_guard_lost_status(call_user_func($errno), 0) !== 0) {
+                    exit(1);
+                }
+            });
+        });
+    }
+
+    /**
+     * Runs when PHP is about to send the headers; see
+     * pg_db_guard_lost_status(). Costs one errno read on a healthy request.
+     *
+     * Registered on its own by pg_db_guard_check() for the requests that end
+     * before functions.php is loaded; afterwards pg_header_callbacks_run()
+     * (includes/fn/page_cache.php) replaces that registration and calls this
+     * last.
+     */
+    function pg_db_guard_lost_hook()
+    {
+        $status = pg_db_guard_lost_status(pg_db_guard_errno(), (int) http_response_code());
+
+        if ($status === 0) {
+            return;
+        }
+
+        // An address such as /logo.png is kept by its extension on some
+        // caches, so the answer says itself that it must not be.
+        foreach (array('ETag', 'Last-Modified', 'Expires', 'Pragma') as $name) {
+            header_remove($name);
+        }
+
+        http_response_code($status);
+        header('Retry-After: ' . pg_db_guard_window());
+        header('Cache-Control: no-store, max-age=0');
+    }
+
+    /**
+     * Wait for a connection that died to come back, and open a new one.
+     *
+     * For the one moment a request cannot simply end and be asked again:
+     * something outside the database has just happened and only this process
+     * knows it (a card was charged, an e-mail left). Ending there loses the
+     * record, and the next run charges the card or sends the mail once more.
+     *
+     * A connection that is alive costs one trivial query. Named locks and
+     * session variables of the old connection are gone with it; the charset,
+     * the sql_mode and the time zone are set again.
+     *
+     * @param int        $seconds how long to wait at most
+     * @param array|null $io      alive, connect, sleep: stand-ins for the tests
+     * @return bool false when the database did not come back in time
+     */
+    function pg_db_guard_wait_back($seconds, $io = null)
+    {
+        if ($io === null) {
+            if (!class_exists('db', false) || !isset(db::$con) || !is_object(db::$con)) {
+                return true;
+            }
+
+            $io = array('alive' => 'pg_db_guard_alive', 'connect' => 'pg_db_guard_reopen', 'sleep' => 'sleep');
+        }
+
+        if (call_user_func($io['alive'])) {
+            return true;
+        }
+
+        $waited = 0;
+
+        // The pauses grow from one second to three: a restart takes a few
+        // seconds, and a server coming back must not be met by a rush.
+        for ($pause = 1; ; $pause = min(3, $pause + 1)) {
+            if (call_user_func($io['connect'])) {
+                return true;
+            }
+
+            if (($waited + $pause) > (int) $seconds) {
+                return false;
+            }
+
+            call_user_func($io['sleep'], $pause);
+            $waited += $pause;
+        }
+    }
+
+    /**
+     * Whether the request's connection still answers.
+     *
+     * @return bool
+     */
+    function pg_db_guard_alive()
+    {
+        try {
+            $result = @mysqli_query(db::$con, 'SELECT 1');
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        if ($result instanceof mysqli_result) {
+            mysqli_free_result($result);
+        }
+
+        return ($result !== false);
+    }
+
+    /**
+     * Replace the request's connection with a new one set up as init.php
+     * left the old one. db_connect() is not used: it ends the request when
+     * the server is still away.
+     *
+     * @return bool
+     */
+    function pg_db_guard_reopen()
+    {
+        if (!defined('DB_HOST') || !function_exists('init_mysql_charset')) {
+            return false;
+        }
+
+        $attempt = pg_db_guard_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_DATABASE);
+
+        if (!$attempt[0]) {
+            return false;
+        }
+
+        db::$con = $attempt[0];
+        init_mysql_charset();
+        @mysqli_query(db::$con, "SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
+        @mysqli_query(db::$con, "SET time_zone = '" . date('P') . "'");
+
+        return true;
     }
 
     /**
@@ -776,9 +988,10 @@ if (!defined('PG_DB_GUARD_LOADED')) {
      * @param string $reference   pg_db_guard_reference()
      * @param int    $retry_after seconds
      * @param string $request_id  pg_db_guard_request_id(), for 'api'
+     * @param string $accept_language the Accept-Language header, for 'json'
      * @return string
      */
-    function pg_db_guard_unavailable_body($kind, $reference, $retry_after, $request_id = '')
+    function pg_db_guard_unavailable_body($kind, $reference, $retry_after, $request_id = '', $accept_language = '')
     {
         $reference = (string) $reference;
         $message = 'The server is busy. Please try again in a few seconds.';
@@ -799,6 +1012,12 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         }
 
         if ($kind === 'json') {
+            // A panel toast shows this sentence as it is. The panel's own
+            // language is in the database, so the browser's is taken.
+            if (preg_match('/^\s*tr\b/i', (string) $accept_language)) {
+                $message = "Sunucu \u{15F}u anda yo\u{11F}un. L\u{FC}tfen birka\u{E7} saniye sonra tekrar deneyin.";
+            }
+
             return json_encode(array(
                 'status' => 'error',
                 'error' => 'database_unavailable',
@@ -1488,5 +1707,11 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         }
 
         pg_ban_shield_check();
+
+        if (PHP_SAPI === 'cli') {
+            pg_db_guard_cli_watch();
+        } elseif (!headers_sent() && function_exists('header_register_callback')) {
+            header_register_callback('pg_db_guard_lost_hook');
+        }
     }
 }

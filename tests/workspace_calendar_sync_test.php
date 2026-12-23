@@ -431,3 +431,121 @@ function test_workspace_calendar_sync_graph_reads_on_from_the_next_page()
 	pg_assert_false(in_array('Prefer: odata.maxpagesize=' . WS_CALSYNC_GRAPH_PAGE, ws_calsync_call_headers('microsoft', 'PATCH', true), true), 'a write does not');
 	pg_assert_same(array('Accept: application/json', 'Content-Type: application/json'), ws_calsync_call_headers('google', 'PUT', true), 'Google\'s calls as before');
 }
+
+// A copy of the site at another address holds the same accounts: a run there
+// saw the live site's events as its own old ones and deleted them, and
+// "Stop writing" deleted the live site's calendar. Run in a PHP process of
+// its own with a fake account.
+function ws_calsync_copy_test_run($owner, $step)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgcalcopy');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_INIT_LOADED', true);
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('HOSTNAME_SETTING', 'test.shop.example');
+define('WS_CALENDAR_FEED_PAST_DAYS', 30);
+define('WS_CALENDAR_FEED_AHEAD_DAYS', 365);
+date_default_timezone_set('UTC');
+
+$GLOBALS['calls'] = array();
+$GLOBALS['owner'] = $owner;
+$live = 'pg' . str_repeat('a', 40);
+$GLOBALS['entry'] = array('provider' => 'google', 'connection_id' => 3, 'calendar_id' => 'live-cal', 'written' => array($live => 'x'), 'remote' => array(), 'synced_at' => 0, 'error' => '', 'left' => 0);
+
+function lang($text) { return is_array($text) ? strtr((string) $text['string'], array('{var:1}' => implode('', (array) $text['vars']))) : (string) $text; }
+function e($value) { return addslashes((string) $value); }
+function pg_config_text($name) { return ($name === 'outside_site') ? $GLOBALS['owner'] : ''; }
+function pg_config_text_save($name, $value) { $GLOBALS['owner'] = $value; }
+function db_value($sql) { return (strpos($sql, 'GET_LOCK') !== false) ? '1' : '/'; }
+function pg_connect_service_get($key) { return $GLOBALS['entry']; }
+function pg_connect_service_put($key, $label, $data) { $GLOBALS['entry'] = $data; return true; }
+function pg_connect_service_delete($key) { $GLOBALS['entry'] = array(); }
+function pg_load_user_row($id) { return array('id' => $id); }
+function pg_user_id_is_disabled($id) { return false; }
+function ws_viewer($user) { return array('id' => 1, 'member' => true); }
+function ws_enabled() { return true; }
+function pg_connect_curl() { return null; }
+
+if (is_file($pg_dir . '/includes/fn/site_outside.php')) {
+	require $pg_dir . '/includes/fn/site_outside.php';
+}
+
+// The account's side, the tasks of the site and the calls are stand-ins.
+$source = file_get_contents($pg_dir . '/includes/workspace/calendar_sync.php');
+foreach (array('ws_calsync_call', 'ws_calsync_connection', 'ws_calsync_offered', 'ws_calsync_bodies', 'ws_calsync_read', 'ws_calsync_alone') as $name) {
+	$source = str_replace('function ' . $name . '(', 'function ' . $name . '_unused(', $source);
+}
+eval('?>' . $source);
+
+function ws_calsync_alone($user_id, $wait, $work) { return $work(); }
+function ws_calsync_connection($user_id, $provider) { return array('id' => 3, 'status' => 'active', 'label' => 'x'); }
+function ws_calsync_offered() { return array('google'); }
+function ws_calsync_bodies() { return array('bodies' => array(), 'tasks' => array(), 'bookings' => array()); }
+function ws_calsync_read() { return array('ok' => true, 'error' => '', 'changes' => array()); }
+function ws_calsync_call($provider, $connection_id, $method, $path, $body = null) { $GLOBALS['calls'][] = $method . ' ' . $path; return array('ok' => true, 'status' => 204, 'data' => array()); }
+
+if ($step === 'stop') {
+	ws_calsync_stop(1);
+	$answer = array('error' => '');
+} else {
+	$answer = ws_calsync_sync(1);
+}
+
+echo json_encode(array('calls' => $GLOBALS['calls'], 'entry' => $GLOBALS['entry'], 'error' => $answer['error']));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$owner = ' . var_export((string) $owner, true) . ";\n"
+		. '$step = ' . var_export((string) $step, true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	return (($code === 0) && is_array($result)) ? $result : array('calls' => array('error: ' . implode("\n", $lines)), 'entry' => null, 'error' => '');
+}
+
+function test_workspace_calendar_sync_copy_leaves_the_live_calendar()
+{
+	$run = ws_calsync_copy_test_run('shop.example', 'sync');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array(), $run['calls'], 'no event of the live site deleted');
+	pg_assert_true(strpos($run['error'], 'shop.example') !== false, 'the card says whose calendar it is');
+	pg_assert_same(1, count($run['entry']['written']), 'what was written stays on record for a site that moved');
+
+	$run = ws_calsync_copy_test_run('shop.example', 'stop');
+	pg_assert_same(array(), $run['calls'], 'Stop writing leaves the live site\'s calendar in the account');
+	pg_assert_same(array(), $run['entry'], 'and ends the writing here');
+}
+
+function test_workspace_calendar_sync_own_calendar_as_before()
+{
+	$run = ws_calsync_copy_test_run('test.shop.example', 'sync');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(1, count($run['calls']), 'the event no task carries any more is deleted');
+	pg_assert_same(array('DELETE /calendars/live-cal'), ws_calsync_copy_test_run('test.shop.example', 'stop')['calls'], 'Stop writing removes the calendar');
+}

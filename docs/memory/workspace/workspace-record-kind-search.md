@@ -28,7 +28,7 @@ description: The ten record kinds the panel's Ctrl+K box and the Workspace's sea
 ## In which order does a number typed come?
 - Both boxes: the record whose title is that number, then those starting with it. `#1045` is read as 1045. In the Workspace the record with that id follows; in the panel it stands last, its name not holding the number.
 
-## What is left for later steps?
-- The panel's own kinds (menus, calendars, campaigns, styles, regions, short links) keep their queries in `search.php` and their addresses in `pg_panel_search_address()`.
+## And the kinds only the panel's box finds?
+- Menus, calendars, campaign profiles, styles, regions and short links: `ws_panel_record_kinds()`, `ui/command-palette-own-kinds.md`. The Workspace offers none of them.
 
-Related: docs/memory/workspace/workspace-record-kind-registry.md, docs/memory/ui/command-palette-records.md, docs/memory/ui/search-boxes-merge-proposal.md
+Related: docs/memory/workspace/workspace-record-kind-registry.md, docs/memory/ui/command-palette-records.md, docs/memory/ui/command-palette-own-kinds.md, docs/memory/ui/search-boxes-merge-proposal.md

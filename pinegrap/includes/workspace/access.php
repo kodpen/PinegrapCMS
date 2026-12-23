@@ -989,7 +989,20 @@ function ws_direct_can_post($rights, $channel)
 
     $other = ws_direct_other_id($channel, (int) $rights['id']);
 
-    return ws_direct_post_verdict(true, (int) ($channel['archived_at'] ?? 0) > 0, ($other > 0) && ws_rights_for_id($other)['member']);
+    return ws_direct_post_verdict(true, (int) ($channel['archived_at'] ?? 0) > 0, ($other > 0) && ws_direct_reachable($other));
+}
+
+/**
+ * May somebody be written to: of the team, and the account not disabled. A
+ * disabled account keeps its rights, so they alone would let a message go to
+ * a person who can no longer sign in to read it.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_direct_reachable($user_id)
+{
+    return ws_rights_for_id($user_id)['member'] && !pg_user_id_is_disabled($user_id);
 }
 
 /**

@@ -302,6 +302,9 @@ $list_rows = array();
 // home currency; a list holding a foreign one keeps their shown text.
 $money_typed = erp_list_one_currency(array_column($invoices, 'currency'), erp_base_currency());
 
+// What the returns of the rows give back, one read for the whole list.
+$returned_totals = erp_invoices_returned_totals($invoices);
+
 foreach ($invoices as $invoice) {
     $id = (int) $invoice['id'];
     $status = (string) $invoice['status'];
@@ -310,7 +313,7 @@ foreach ($invoices as $invoice) {
     $is_draft = ($status === 'draft');
 
     // Nothing is owed on a draft: no movement has been posted for it.
-    $open = $is_draft ? 0 : erp_invoice_open_amount($invoice);
+    $open = $is_draft ? 0 : erp_invoice_open_amount($invoice, $returned_totals[$id] ?? 0);
 
     // The title as it was when the document was issued; the live card for
     // documents written before the copy existed.

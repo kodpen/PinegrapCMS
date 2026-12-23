@@ -1767,7 +1767,9 @@ function pg_shipment_label_svg_fonts($svg, $directory)
 function pg_shipment_label_svg_pdf($svg)
 {
     $size = pg_shipment_label_svg_size($svg);
-    $svg = pg_shipment_label_svg_fonts($svg, PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts');
+    // The picture goes in as base64, so an emoji in a name is left out here
+    // and not by the writer's own pass over its HTML.
+    $svg = pg_shipment_label_svg_fonts(pg_pdf_drawable_text($svg), PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts');
     $html = '<html><head><meta charset="utf-8"><style>@page{margin:0}body{margin:0}img{display:block;width:' . $size[0] . 'pt;height:' . $size[1] . 'pt}</style></head><body>'
         . '<img src="data:image/svg+xml;base64,' . base64_encode($svg) . '"></body></html>';
 

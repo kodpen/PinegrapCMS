@@ -30,6 +30,10 @@ function backup_list($directory){
 		return $l;
 	}
     foreach(array_diff(scandir($directory_path),array('..','.' )) as $backup_folder){
+        // a backup still being written beside the one it replaces
+        if (substr($backup_folder, 0, 1) === '.') {
+            continue;
+        }
         if(is_dir($directory_path.'/'.$backup_folder) || (is_file($directory_path.'/'.$backup_folder) && (strtolower(substr($backup_folder, -4)) === '.zip'))){
             $l[$backup_folder] = pg_backup_taken_time($directory_path.$backup_folder);
         }

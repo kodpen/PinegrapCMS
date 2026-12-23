@@ -58,7 +58,7 @@ function pg_picker_respond($payload, $status = 200)
 // validate_user() would send a browser without a session to the sign-in
 // page, which a fetch() reads as broken JSON.
 if (!defined('USER_LOGGED_IN') || (USER_LOGGED_IN !== true)) {
-    pg_picker_respond(array('error' => lang('Your session has expired. Reload the page and sign in again.')), 403);
+    pg_picker_respond(array('error' => lang('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.')), 403);
 }
 
 $user = validate_user();
@@ -100,7 +100,7 @@ if ($request['request'] === 'upload') {
     }
 
     if (!pg_picker_token_valid($_SESSION['software']['token'] ?? '', $_POST['token'] ?? '')) {
-        pg_picker_respond(array('error' => lang('Your session expired. Reload the page and try again.')), 403);
+        pg_picker_respond(array('error' => lang('Your session expired. Reload the page and try again.'), 'code' => 'token'), 403);
     }
 }
 

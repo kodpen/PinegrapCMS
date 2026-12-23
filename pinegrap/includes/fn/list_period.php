@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The date range of the panel's list screens (orders, contacts, submitted
- * forms, the reports): the month and the week the period navigator's arrows
- * move to, the day a week starts on, the range put the right way round and
+ * forms, the reports): the month, the week and the year the period navigator's
+ * arrows move to, the day a week starts on, the range put the right way round and
  * written as a heading; and the whole weeks a calendar grid draws.
  *
  * A range is the six values the screens keep in their session and read from
@@ -195,6 +195,42 @@ function pg_list_period_month_steps($range)
         'previous' => pg_list_period_month(mktime(0, 0, 0, $month - 1, 1, $year)),
         'next'     => pg_list_period_month(mktime(0, 0, 0, $month + 1, 1, $year)),
     );
+}
+
+/**
+ * The years the ‹ Year › arrows move to: the whole year before and the whole
+ * year after the LAST year on screen, as the month arrows step from the last
+ * month. Stepping from the first year skipped the year that just ended on a
+ * January range ("4 December 2026 - 2 January 2027" went back to 2025).
+ *
+ * @param array $range the range on screen; a missing stop year counts as
+ *                     this year
+ * @return array array('previous' => range, 'next' => range)
+ */
+function pg_list_period_year_steps($range)
+{
+    $year = (int) ($range['stop_year'] ?? 0);
+
+    if ($year < 1) {
+        $year = (int) date('Y');
+    }
+
+    $steps = array();
+
+    foreach (array('previous' => $year - 1, 'next' => $year + 1) as $step => $to) {
+        $to = sprintf('%04d', $to);
+
+        $steps[$step] = array(
+            'start_month' => '01',
+            'start_day'   => '01',
+            'start_year'  => $to,
+            'stop_month'  => '12',
+            'stop_day'    => '31',
+            'stop_year'   => $to,
+        );
+    }
+
+    return $steps;
 }
 
 /**

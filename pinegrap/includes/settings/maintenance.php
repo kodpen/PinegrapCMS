@@ -552,7 +552,14 @@ if (!$object_storage_ready) {
             $object_storage_status = $object_storage_mode['paused'] ? lang('Bringing files back is paused.') : lang('Files are being brought back to the disk a few at a time; new uploads stay on the disk.');
         }
 
-        $object_storage_failed = '';
+        // The store belongs to the address before: General asks about it.
+        $object_storage_owner = pg_outside_other_site();
+
+        $object_storage_failed = ($object_storage_owner === '') ? '' : '
+                        <p class="pg-field-help pg-text-meta fg-warning mb-0">' . lang(array(
+            'string' => 'The files in the storage belong to {var:1}: nothing is sent or deleted there until you answer under {var:2}.',
+            'vars'   => array(h($object_storage_owner), '<a href="#settings/general/pgset-server">' . h(lang('Site address')) . '</a>'),
+        )) . '</p>';
 
         if ($object_storage_mode['direction'] !== '') {
             $object_storage_failures = pg_os_health_move_failures(
@@ -561,7 +568,7 @@ if (!$object_storage_ready) {
             );
 
             if ($object_storage_failures['failing'] + $object_storage_failures['given_up'] > 0) {
-                $object_storage_failed = '
+                $object_storage_failed .= '
                         <p class="pg-field-help pg-text-meta fg-warning mb-0">' . h(lang(array(
                     'string' => 'Failed: {var:1} being retried, {var:2} left where they are after three attempts (named in the Site Log).',
                     'vars'   => array(pg_format_number($object_storage_failures['failing'], 0), pg_format_number($object_storage_failures['given_up'], 0)),

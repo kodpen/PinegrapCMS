@@ -26,6 +26,7 @@ pg_upload_refuse_discarded_body();
 include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 $liveform = new liveform('import_users');
 $liveform_view_users = new liveform('view_users');
 $user = validate_user();
@@ -225,6 +226,7 @@ if (!$_POST) {
                             ' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'size'=>'60', 'id'=>'file', 'class'=>'form-control', 'required'=>'required')) . '
                             <div class="form-text">' . lang('The first row holds the column names: email_address (or email) is required, username is optional, and the other columns fill the contact, such as first_name, last_name and company.') . '</div>
                             ' . (pg_user_permission_assistants_available() ? '<div class="form-text">' . h(lang('A use_assistants column sets "May use assistants" for each row with yes or no; an empty cell follows the switch on this screen.')) . '</div>' : '') . pg_sheet_import_hint() . pg_upload_limit_hint() . '
+                            ' . pg_contact_import_opt_in_switch() . '
                         </div>
                     </div>
 
@@ -284,6 +286,7 @@ if (!$_POST) {
 
                     ' . $permission_ui['panels'] . '
                 </form>
+                ' . pg_contact_import_opt_in_script('import_users.php') . '
             </div>
         </div>
     
@@ -293,6 +296,11 @@ if (!$_POST) {
     $liveform->remove_form('import_users');
 
 } else {
+    // The form asks about the chosen file before the import, in JSON.
+    if (isset($_POST['read_headings'])) {
+        pg_contact_import_answer_headings('convert_column_name');
+    }
+
     validate_token_field();
     
     // Only a whole number from 0 to 3 is a role: text such as 'abc' would
@@ -600,18 +608,6 @@ if (!$_POST) {
         exit();
     }
 
-    $contact_column_list = '';
-
-    // Build list of contact column names for database query.
-    foreach ($column_names as $key => $value) {
-        // If this is not the username column, then add it.
-        if ($value != 'username') {
-            $contact_column_list .= "$value, ";
-        }
-    }
-
-    $contact_column_list .= 'user, timestamp';
-
     $contact_groups = db_items("SELECT id FROM contact_groups WHERE " . pg_audience_hand_sql());
 
     $contact_groups_for_contact = array();
@@ -640,7 +636,33 @@ if (!$_POST) {
 
     // The contact group rows written, announced once a group after the file.
     $joins = array();
-    
+
+    // Without an Opt In column in the file the screen's switch counts.
+    $opt_in_from_file = in_array('opt_in', $column_names, true);
+    $opt_in_agreed = $_POST['opt_in_agreed'] ?? '';
+
+    // The contacts this import added, each with whether it is opted in, how
+    // many the file made opted in whose address opted out earlier, and how
+    // many contacts that were on file before it a no in the file opted out.
+    $added_opted_in = array();
+    $kept_opted_out = 0;
+    $opted_out_on_file = 0;
+
+    // Contacts created and not yet in the audit trail, which names who
+    // imported them; written in batches.
+    $audit_created = array();
+
+    // A no in the file counts for every contact of the address.
+    $refuse_address = function ($address, $contact_id) use (&$added_opted_in, &$opted_out_on_file, &$audit_created) {
+        foreach (pg_contact_import_refuse_address($address, $contact_id, $audit_created) as $refused_id) {
+            if (isset($added_opted_in[$refused_id])) {
+                $added_opted_in[$refused_id] = false;
+            } else {
+                $opted_out_on_file++;
+            }
+        }
+    };
+
     // Loop through the valid users and import them
     foreach ($users_to_be_imported as $line => $user_to_be_imported) {
 
@@ -668,6 +690,13 @@ if (!$_POST) {
                     OR (user_email = '" . e($email_address) . "')")
         ) {
             $skipped_lines[] = array($line, lang(array('string' => 'The e-mail address or user name of this row ({var:1}) is already used by an earlier row of the file, so the user was not imported.', 'vars' => array($email_address))));
+
+            $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
+
+            if (pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed)['refused']) {
+                $refuse_address($email_address, 0);
+            }
+
             continue;
         }
 
@@ -992,9 +1021,12 @@ if (!$_POST) {
 
         // The contact's cells, each problem named with the row's line.
         $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
+        $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+        $contact_column_list = '';
         $contact_data_list = '';
 
-        foreach ($contact_row['values'] as $value) {
+        foreach ($contact_opt_in['values'] as $column => $value) {
+            $contact_column_list .= $column . ', ';
             $contact_data_list .= "'" . escape($value) . "', ";
         }
 
@@ -1002,17 +1034,41 @@ if (!$_POST) {
             $contact_problems[] = array($line, $problem);
         }
 
+        $contact_column_list .= 'user, timestamp';
         $contact_data_list .= "'$user[id]', UNIX_TIMESTAMP()";
 
         // Create contact.
         db("INSERT INTO contacts ($contact_column_list) VALUES ($contact_data_list)");
 
         $contact_id = mysqli_insert_id(db::$con);
-        
+        $opted_in = ($contact_opt_in['values']['opt_in'] === '1');
+
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
         if (db_value("SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
             db("UPDATE contacts SET opt_in = 0 WHERE id = '$contact_id'");
+
+            if ($opted_in) {
+                $kept_opted_out++;
+                $opted_in = false;
+            }
+        }
+
+        $audit_created[] = $contact_id;
+
+        $added_opted_in[$contact_id] = $opted_in;
+
+        if ($opted_in && !$opt_in_from_file) {
+            pg_contact_import_consent($email_address, $contact_id, $user_id);
+        }
+
+        if ($contact_opt_in['refused']) {
+            $refuse_address($email_address, $contact_id);
+        }
+
+        if (count($audit_created) >= 200) {
+            pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+            $audit_created = array();
         }
 
         // Connect user to contact.
@@ -1096,6 +1152,8 @@ if (!$_POST) {
         $imported_users ++;
     }
 
+    pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+
     // After every row and its opt_in rows: "joined a group" campaign profiles
     // and flows start for the imported contacts, as for every other door.
     pg_contact_import_announce_joins($joins);
@@ -1104,6 +1162,16 @@ if (!$_POST) {
     
     // Output Confirmation
     $liveform_view_users->add_notice(lang(array('string'=>'{var:1} users were imported','vars'=>$imported_users)));
+
+    $opt_in_result = pg_contact_import_opt_in_result($imported_users, count(array_filter($added_opted_in)), $opted_out_on_file, $kept_opted_out);
+
+    foreach ($opt_in_result['notices'] as $notice) {
+        $liveform_view_users->add_notice(h($notice));
+    }
+
+    foreach ($opt_in_result['warnings'] as $warning) {
+        $liveform_view_users->add_warning(h($warning));
+    }
 
     if (pg_csv_headings_text($unknown_headings) !== '') {
         $liveform_view_users->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));

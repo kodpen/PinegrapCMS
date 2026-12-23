@@ -168,7 +168,9 @@ function pg_signin_subject($signin, $claims)
 /**
  * First and last name for the address book: the claims' given and family
  * names, Apple's first-sign-in user field, the display name split at its
- * last space, or the e-mail's local part.
+ * last space, or the e-mail's local part. Each is shortened to the 50
+ * characters contacts.first_name and last_name hold: the person cannot
+ * change the provider's name here, so a longer one is no reason to refuse.
  *
  * @param array        $claims
  * @param array|string $user_field Apple's posted 'user' (JSON) or its decoded form
@@ -204,7 +206,7 @@ function pg_signin_names($claims, $user_field, $email)
     }
 
     $cut = function ($text) {
-        return function_exists('mb_substr') ? mb_substr($text, 0, 100) : substr($text, 0, 100);
+        return rtrim(function_exists('mb_substr') ? mb_substr($text, 0, 50, 'UTF-8') : substr($text, 0, 50));
     };
 
     return array('first_name' => $cut($first), 'last_name' => $cut($last));
@@ -2343,9 +2345,31 @@ function pg_signin_opened_notice($user_id)
 }
 
 /**
+ * Why no account can be opened for a provider's answer, as the sentence the
+ * person reads; '' when one can. The address columns of user and contacts
+ * hold 100 characters and the session is not strict, so a longer address
+ * would be cut to one that is not the person's.
+ *
+ * @param array $identity label and email, as pg_signin_finish() returned them
+ * @return string
+ */
+function pg_signin_new_account_problem($identity)
+{
+    if (!pg_name_too_long($identity['email'], 100)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'You signed in to {var:1} as {var:2}, but an e-mail address can be at most {var:3} characters long on this site, so no account was opened. Please sign up with a shorter e-mail address.',
+        'vars'   => array($identity['label'], $identity['email'], 100)));
+}
+
+/**
  * Opens a member account for a sign-in nobody here matched, the way the
  * Google sign-in does: an address-book record in the registration group, a
- * member with no password (algo 3), the identity tied to it.
+ * member with no password (algo 3), the identity tied to it. An address that
+ * does not fit its column ends the request on the failure screen, with
+ * nothing written.
  *
  * @param array $identity
  * @return int the new user_id, 0 when it could not be opened
@@ -2353,6 +2377,14 @@ function pg_signin_opened_notice($user_id)
 function pg_signin_create_member($identity)
 {
     $email = $identity['email'];
+    $problem = pg_signin_new_account_problem($identity);
+
+    if ($problem !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => '{var:1} sign-in refused: the e-mail address is too long to open an account with ({var:2})',
+            'vars'   => array($identity['label'], $email))), '');
+        pg_signin_fail($problem, $identity);
+    }
 
     // The provider sign-up asks no e-mail question: the new contact starts
     // unsubscribed, and other contacts with this address keep their opt_in.

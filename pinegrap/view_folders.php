@@ -270,6 +270,29 @@ if ($initial_mode == 'short_links') {
     }
 }
 
+// The short link window's destination types, by the type the opened link has
+// ('' for a new link): with the shop switched off a type that leads into it
+// is offered only to a link that already has it.
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+
+$explorer_short_link_types = array();
+
+foreach (array_merge(array(''), pg_short_link_form_shop_types()) as $explorer_stored_type) {
+    $explorer_type_options = pg_shop_choices(
+        array(
+            lang('Page') => 'page',
+            lang('Product Group') => 'product_group',
+            lang('Product') => 'product',
+            lang('File') => 'file',
+            lang('URL') => 'url'),
+        pg_short_link_form_shop_types(),
+        $explorer_stored_type);
+
+    foreach ($explorer_type_options as $explorer_type_label => $explorer_type) {
+        $explorer_short_link_types[$explorer_stored_type][] = array('v' => $explorer_type, 't' => (string) $explorer_type_label);
+    }
+}
+
 // Strings the client-side renderer needs. Keys stay English (tr.json rule).
 $explorer_lang = array(
     'loading' => lang('Loading'),
@@ -462,7 +485,7 @@ $explorer_lang = array(
     'delete_folder_title' => lang('Delete Folder and Contents'),
     'delete_folder_summary' => lang('The folder {var:1} and everything inside it will be permanently deleted:'),
     'delete_folder_empty' => lang('The folder is empty.'),
-    'delete_folder_upload_fields' => lang('{var:1} form field(s) save their uploads in this folder or a folder inside it. Later uploads to such a field will not show in the File Manager until the field is given another folder.'),
+    'delete_folder_upload_fields' => lang('{var:1} form field(s) save their uploads in this folder or a folder inside it. Until the field is given another folder, its later uploads go into another folder or show in no list of the File Manager.'),
     'type_name_to_confirm' => lang('Type the folder name to confirm.'),
     'name_does_not_match' => lang('The name does not match.'),
     'deleting' => lang('Deleting'),
@@ -1210,6 +1233,18 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
 /* The check shows only on a selected tile: a hover bubble that drew it looked
    selected, as on the tile that moves under the pointer after a delete. */
 .explorer-item.selected .sel-dot { background: var(--pg-primary); border-color: var(--pg-primary); color: var(--pg-on-accent); }
+/* A finger has neither hover nor Ctrl, so the circle is its only way to pick a
+   second item: it is always drawn there, and answers on 44 px. On a tile that
+   place reaches out over the gap between tiles, away from the picture; in a
+   list row it ends before the name. The insets count from inside the border. */
+@media (hover: none) {
+    .explorer-item .sel-dot { display: flex; }
+    .explorer-item .sel-dot::before { content: ''; position: absolute; inset: -1rem -.85rem -.85rem -1rem; }
+    #explorer_list_table .sel-dot::before { inset: -.925rem; }
+    /* Beside the circle, which never goes away here and would lie under it. */
+    #explorer_grid .stock-dot { top: .7rem; left: 1.85rem; }
+}
+#explorer_list_table .sel-dot { position: relative; top: auto; left: auto; display: inline-flex; margin-right: .5rem; vertical-align: middle; }
 .item-thumb-area { height: var(--pg-tile-thumb); display: flex; align-items: center; justify-content: center; margin-bottom: .3rem; }
 .explorer-item .item-icon { font-size: var(--pg-tile-icon); line-height: 1; position: relative; display: inline-block; }
 
@@ -1476,6 +1511,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
 
 .rename-input { font-size: .82rem; }
+/* Below 16 px an iPhone zooms the screen into the field and stays there. */
+@media (pointer: coarse) { .rename-input { font-size: var(--pg-text-field-touch, 16px); } }
 
 /* A cell that can be changed in place. It stays text -- these figures are read
    far more often than they are written -- and says what it can do only when the
@@ -2497,6 +2534,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     var L = <?php echo encode_json($explorer_lang); ?>;
 
+    // The short link window's destination types by the type the link has
+    // ('' for a new link).
+    var shortLinkTypes = <?php echo encode_json($explorer_short_link_types); ?>;
+
     // What another screen left for this one (a file saved, a folder
     // duplicated, an upload's warnings), shown as toasts once the script runs.
     var SERVER_MESSAGES = <?php echo encode_json($explorer_messages); ?>;
@@ -2527,6 +2568,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // own folder, whose files already belong to a conversation.
     var wsSend = <?php echo $explorer_ws_send ? 'true' : 'false'; ?>;
     var wsFolderId = <?php echo (int) $explorer_ws_folder_id; ?>;
+
+    // Without hover a list row draws the selection circle a tile has.
+    var touchOnly = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+    var SEL_DOT_HTML = '<span class="sel-dot" data-role="sel"><span class="bi bi-check-lg"></span></span>';
 
     // The narrowest and widest a list column may be made.
     var COLUMN_MIN_WIDTH = 48;
@@ -5785,7 +5830,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 var classes = itemClasses(item);
                 html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
                     '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
-                    '<span class="sel-dot" data-role="sel"><span class="bi bi-check-lg"></span></span>' +
+                    SEL_DOT_HTML +
                     stockDotHtml(item) +
                     seoChipHtml(item) +
                     '<div class="item-thumb-area">' + itemIconHtml(item, true) + '</div>' +
@@ -5983,7 +6028,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var filesColumns = (state.mode === 'all') && ((state.allFilter === '') || (state.allFilter === 'images'));
         var columns = [];
 
-        columns.push({ id: 'icon', w: 46, cls: 'text-center', cell: function (item) { return itemIconHtml(item, false); } });
+        columns.push({ id: 'icon', w: touchOnly ? 76 : 46, cls: 'text-center', cell: function (item) { return (touchOnly ? SEL_DOT_HTML : '') + itemIconHtml(item, false); } });
 
         columns.push({
             id: 'name', key: 'name', label: L.name, w: 260,
@@ -11114,6 +11159,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     '</div>';
             }
 
+            var typeOptions = shortLinkTypes[shortLinkEditing ? shortLinkEditing.destination_type : ''] || shortLinkTypes[''];
+
             body.innerHTML =
                 '<p class="form-text mt-0">' + esc(L.short_links_note) + '</p>' +
                 nameHtml +
@@ -11123,11 +11170,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     '<label class="form-label" for="sl_type">' + esc(L.destination_type) + '</label>' +
                     '<select class="form-control" id="sl_type">' +
                         '<option value="">- ' + esc(L.select_one) + ' -</option>' +
-                        '<option value="page">' + esc(L.page) + '</option>' +
-                        '<option value="product_group">' + esc(L.product_group_word) + '</option>' +
-                        '<option value="product">' + esc(L.product) + '</option>' +
-                        '<option value="file">' + esc(L.file) + '</option>' +
-                        '<option value="url">' + esc(L.url_word) + '</option>' +
+                        typeOptions.map(function (option) {
+                            return '<option value="' + esc(option.v) + '">' + esc(option.t) + '</option>';
+                        }).join('') +
                     '</select>' +
                 '</div>' +
                 '<div id="sl_fields"></div>' +
@@ -17572,6 +17617,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     content.addEventListener('dblclick', function (event) {
         var element = event.target.closest('.explorer-item');
         if (!element) { return; }
+
+        // Two quick taps on the circle pick and unpick.
+        if (event.target.closest('[data-role="sel"]')) { return; }
+
         var item = findItem(element.getAttribute('data-kind'), element.getAttribute('data-id'));
         if (!item) { return; }
 

@@ -362,7 +362,7 @@
             ['bold', 'italic', 'strike'],
             ['bullets', 'numbers', 'quote', 'checklist'],
             ['heading1', 'heading2', 'heading3', 'rule'],
-            ['table', 'codeblock']
+            ['table', 'link', 'codeblock']
         ]), {
             className: 'ws-nb-tools',
             groupClass: 'ws-nb-tool-group',

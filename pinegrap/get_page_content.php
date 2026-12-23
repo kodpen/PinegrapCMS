@@ -2730,6 +2730,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     || ($system_region_properties['page_type'] == 'catalog detail')
                 )
                 && ($access_control_type == 'public')
+                && !pg_shop_off_page_feed($system_region_properties['page_type'])
             ) {
                 // Get RSS URL differently based on the page type.
                 switch ($system_region_properties['page_type']) {
@@ -5225,13 +5226,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     
                     $output_watcher_count = '';
                     
-                    // if the number of watchers is 1 and the visitor is not a watcher, then prepare to output number of watchers
-                    if (($number_of_watchers == 1) && ($visitor_is_a_watcher == FALSE)) {
-                        $output_watcher_count = '<div class="watcher_count">' . lang(array('string'=>'{var:1} {var:2} will be notified when a {var:3} is added.','vars'=>array('1',lang('person'),$output_comment_label_lowercase))) . '</div>';
-                        
-                    // else if the number of watchers is greater than 1, then prepare to output number of watchers
-                    } else if ($number_of_watchers > 1) {
-                        $output_watcher_count = '<div class="watcher_count">' . lang(array('string'=>'{var:1} {var:2} will be notified when a {var:3} is added.','vars'=>array(pg_format_number($number_of_watchers, 0),lang('people'),$output_comment_label_lowercase))) . '</div>';
+                    // One watcher who is not the visitor, or more than one, is told in a sentence.
+                    $watcher_count_text = pg_comments_watcher_count_text($number_of_watchers, $visitor_is_a_watcher, $output_comment_label_lowercase);
+
+                    if ($watcher_count_text !== '') {
+                        $output_watcher_count = '<div class="watcher_count">' . $watcher_count_text . '</div>';
                     }
 
                     // Assume that the visitor does not have access to manage watchers, until we find out otherwise.

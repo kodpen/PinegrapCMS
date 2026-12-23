@@ -259,17 +259,22 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                     
                     $body = get_page_content($recurring_profile['recurring_profile_disabled_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
                     
-                    email(array(
+                    // The profile is off now, so no later run sends this again:
+                    // the queue tries an e-mail the mail server refused.
+                    $sent = email(array(
                         'to' => $recurring_profile['email_address'],
                         'bcc' => ECOMMERCE_EMAIL_ADDRESS,
                         'from_name' => ORGANIZATION_NAME,
                         'from_email_address' => EMAIL_ADDRESS,
                         'subject' => $recurring_profile['recurring_profile_disabled_email_subject'],
                         'format' => 'html',
-                        'body' => $body));
-                    
-                    // update number of e-mail sent
-                    $number_of_emails_sent++;
+                        'body' => $body,
+                        'source' => 'order:' . (int) $recurring_profile['order_id'],
+                        'queue' => true));
+
+                    if ($sent) {
+                        $number_of_emails_sent++;
+                    }
 
                 }
             }
