@@ -1580,9 +1580,10 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method, mailing list or calendar event again, as its save left it, and replaces only its
- * own uses: the rest of its group is not read. A disabled or deleted one
- * keeps no uses.
+ * method, mailing list, calendar event or menu again, as its save left it,
+ * and replaces only its own uses: the rest of its group is not read. A
+ * disabled or deleted one keeps no uses. A menu no translatable page shows
+ * is not read (pg_tr_menu_shown()).
  *
  * @param string $owner_type one of pg_tr_saved_owner_types()
  * @param int    $owner_id
@@ -1598,6 +1599,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
 
     if ($owner_type === 'form') {
         return pg_tr_store_owner_type('form', pg_tr_form_owner_segments($owner_id), 'content', array(), array($owner_id));
+    }
+
+    if ($owner_type === 'menu') {
+        return pg_tr_menu_shown($owner_id) ? pg_tr_extract_menu($owner_id) : 0;
     }
 
     if ($owner_type === 'calendar_event') {
