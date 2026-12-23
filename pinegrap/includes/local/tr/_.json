@@ -1571,6 +1571,7 @@
     "{var:1} has no decimals: refund a whole amount, or everything that is left of the payment.": "{var:1} kuruşsuz bir para birimidir: tam bir tutar ya da ödemenin kalanının tamamını iade edin.",
     "{var:1} has no default value": "{var:1} için varsayılan değer yok",
     "{var:1} has no description, and Trendyol will not list a product without one.": "{var:1} ürününün açıklaması yok; Trendyol açıklamasız ürünü listelemez.",
+    "{var:1} has no line on the invoice: {var:2}": "Faturada satırı olmayan süre: {var:1} ({var:2})",
     "{var:1} has no model to answer with.": "{var:1} için yanıt verecek bir model yazılmamış.",
     "{var:1} has no picture. Etsy publishes a listing only with one.": "{var:1} ürününün resmi yok. Etsy bir ilanı yalnızca resimle yayımlar.",
     "{var:1} has no picture. The marketplace will not list a product without one.": "{var:1} için görsel yok. Pazaryeri görselsiz ürün açmıyor.",

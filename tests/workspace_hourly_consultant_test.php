@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 // An hour at 1,500.00 split over three tasks was billed 1,485.00: each third
@@ -117,4 +118,48 @@ function test_hourly_consultant_rate_box_names_the_currency()
 
 	pg_assert_true(strpos($script, "cell(h.t('tt_rate', data.currency)") !== false);
 	pg_assert_true(strpos(ws_task_time_js_strings()['tt_rate'], '{1}') !== false, ws_task_time_js_strings()['tt_rate']);
+}
+
+// A line taken off the draft, to be billed next month, left its hours tied
+// to the invoice: once that was issued nothing could free them and they were
+// billed to nobody.
+function test_hourly_consultant_time_whose_line_was_taken_off_is_found()
+{
+	$minutes = array(5 => 60, 6 => 90, 7 => 30);
+
+	pg_assert_same(array(), ws_task_time_lineless($minutes, array('task5', 'task6', 'task7')));
+	pg_assert_same(array(6 => 90), ws_task_time_lineless($minutes, array('task5', '', 'task7')), 'a fixed fee beside them');
+	pg_assert_same(array(), ws_task_time_lineless($minutes, array('', '')), 'a draft made before lines named their task');
+	pg_assert_same(array(), ws_task_time_lineless($minutes, array('ab12cd34')), 'a purchase order line');
+}
+
+// The card offers to release that time alone, on an issued invoice too.
+function test_hourly_consultant_card_offers_time_without_a_line()
+{
+	$issued = array('status' => 'issued', 'full_number' => 'PGF1');
+	$whole = ws_task_time_invoice_state($issued);
+	$state = ws_task_time_invoice_state($issued, array(6 => 90));
+
+	pg_assert_same($whole['label'], $state['label']);
+	pg_assert_contains(ws_task_number(6), $state['note']);
+	pg_assert_contains(ws_task_number(6), $state['confirm']);
+	pg_assert_true($state['confirm'] !== $whole['confirm']);
+	pg_assert_same(ws_task_time_invoice_state(null)['note'], ws_task_time_invoice_state(null, array(6 => 90))['note'], 'a deleted draft frees all of it');
+}
+
+// The mark survives the invoice editor's hidden field and is no purchase
+// order line's key, so the API does not hand it out as one.
+function test_hourly_consultant_line_mark_is_not_a_purchase_order_key()
+{
+	$key = ws_task_time_line_key(123456789);
+
+	pg_assert_true(strlen($key) <= 16);
+	pg_assert_same(1, preg_match('/^[A-Za-z0-9]+$/', $key));
+	pg_assert_false(ctype_xdigit($key), 'an order\'s own keys are hexadecimal');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	pg_assert_same(1, preg_match("/'purchase_order_line' => erp_api_invoice_line_order_key\\(/", $source));
+	pg_assert_same(1, preg_match("/preg_match\\('(.+?)', \\(string\\) \\\$source_line\\)/", $source, $found));
+	pg_assert_same(1, preg_match($found[1], $key));
+	pg_assert_same(0, preg_match($found[1], 'ab12cd34'));
 }

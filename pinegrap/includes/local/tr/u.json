@@ -119,6 +119,7 @@
     "Undo the link between this card and the account? Neither record changes.": "Bu kart ile cari arasındaki bağ çözülsün mü? İki kayıt da değişmez.",
     "Undo the previous selection": "Önceki seçimi geri al",
     "Undo the tie": "Bağı çöz",
+    "Undo the tie of the time without a line ({var:1}: {var:2})? It can be invoiced again; the rest stays on the invoice.": "Satırı olmayan sürenin bağı çözülsün mü ({var:1}: {var:2})? Yeniden faturalanabilir; kalanı faturada durur.",
     "Undo the tie of this time to the draft? The draft keeps its lines: delete it, or the same time can be billed twice.": "Bu sürenin taslakla bağı çözülsün mü? Taslağın satırları durur: taslağı silin, yoksa aynı süre iki kez faturalanabilir.",
     "Undo the tie of this time to the invoice? The time can be invoiced again.": "Bu sürenin faturayla bağı çözülsün mü? Süre yeniden faturalanabilir.",
     "Undo the {var:1} changes this run applied? A record changed since stays as it is.": "Bu çalıştırmanın uyguladığı {var:1} değişiklik geri alınsın mı? O zamandan beri değişmiş bir kayıt olduğu gibi kalır.",
