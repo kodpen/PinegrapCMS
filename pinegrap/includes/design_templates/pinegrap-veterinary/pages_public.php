@@ -280,7 +280,7 @@ foreach ($services as $key => $s) {
                             $species_badges($s['species']),
                             $heading('h2', lang('What it covers'), 'pvt-display h4 mb-3'),
                             $check_list($s['points'], 'list-unstyled mb-4'),
-                            $para($service_price($key), 'pvt-price h5 fw-bold mb-4'),
+                            $para($service_price($key), 'pvt-price text-nowrap h5 fw-bold mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => $s['title'])), 'btn btn-primary px-4'),
                                 $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),

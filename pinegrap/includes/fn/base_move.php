@@ -15,13 +15,17 @@
  * (pg_base_move_refusal()).
  *
  * A part <name> is a module of its own, base_move_<name>.php, with
- *   pg_base_move_<name>_start()              its first place, read when the
- *                                            move is opened
+ *   pg_base_move_<name>_start($move)         its first place, read when the
+ *                                            move is opened; a text refuses it
  *   pg_base_move_<name>_plan($move, $place, $again, $limit)
  *                                            the next batch: writes, place,
  *                                            done, counts; null when a read
  *                                            failed. Writes nothing itself
  *   pg_base_move_<name>_log($move, $counts)  its line of the Site Log
+ *   pg_base_move_<name>_extra($move, $write) only for a write that names the
+ *                                            part in 'extra': the line added
+ *                                            to a text column, and the lock
+ *                                            its rows are written under
  *
  * Every row is written once, whatever stops the job: a batch's writes are
  * kept in the record before the first of them is made, each with the values
@@ -52,22 +56,26 @@ define('PG_BASE_MOVE_BATCH', 300);
 // Seconds after which a move whose base was never written is given up.
 define('PG_BASE_MOVE_UNWRITTEN', 600);
 
+// Seconds a request that needs a balance waits for its conversion.
+define('PG_BASE_MOVE_SETTLE_SECONDS', 10);
+
 /**
  * The parts of the move, in the order they run. A part joins the move by its
- * name here and its module base_move_<name>.php.
+ * name here and its module base_move_<name>.php. The balances are first: a
+ * request that needs one waits for it (pg_base_move_settle()).
  *
  * @return array  names
  */
 function pg_base_move_parts()
 {
-    return array('orders');
+    return array('balances', 'orders');
 }
 
 /**
  * Loads a part's module and names one of its functions.
  *
  * @param string $part
- * @param string $what  start, plan, log
+ * @param string $what  start, plan, log, extra
  * @return string
  */
 function pg_base_move_part_function($part, $what)
@@ -327,18 +335,19 @@ function pg_base_move_start($old, $new, $rate)
     }
 
     $places = array();
+    $opened = pg_base_move_record($old, $new, $rate, time(), array());
 
     foreach (pg_base_move_parts() as $part) {
-        $place = call_user_func(pg_base_move_part_function($part, 'start'));
+        $place = call_user_func(pg_base_move_part_function($part, 'start'), $opened);
 
         if (!is_array($place)) {
-            return lang('Query failed.');
+            return is_string($place) ? $place : lang('Query failed.');
         }
 
         $places[$part] = $place;
     }
 
-    $move = pg_base_move_record($old, $new, $rate, time(), $places);
+    $move = array('places' => $places) + $opened;
 
     if (!pg_config_text_claim('base_currency_move', $text, pg_base_move_encode($move))) {
         // Another request opened one first, or the write failed.
@@ -489,14 +498,17 @@ function pg_base_move_turn($text, array $parts, array $ops)
 
 /**
  * The statement of one write: the new values to the rows that still have the
- * old ones. Pure.
+ * old ones. With an extra, a line is added to a text column in the same
+ * statement, and a row whose text carries the line's token is left alone.
+ * Pure.
  *
- * @param array $write  table, ids, was (column => value), set (column => value)
+ * @param array      $write  table, ids, was (column => value), set (column => value)
+ * @param array|null $extra  column, token, text
  * @return array|null  array(sql, params); null for a name that is not one
  */
-function pg_base_move_write_query(array $write)
+function pg_base_move_write_query(array $write, $extra = null)
 {
-    $names = array_merge(array($write['table']), array_keys($write['set']), array_keys($write['was']));
+    $names = array_merge(array($write['table']), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
 
     foreach ($names as $name) {
         if (preg_match('/^[a-z][a-z0-9_]*$/', (string) $name) !== 1) {
@@ -517,9 +529,19 @@ function pg_base_move_write_query(array $write)
         $params[] = (string) $value;
     }
 
+    if ($extra !== null) {
+        $sets[] = '`' . $extra['column'] . '` = CONCAT(`' . $extra['column'] . '`, IF(`' . $extra['column'] . "` = '', '', '\n'), ?)";
+        $params[] = (string) $extra['text'];
+    }
+
     foreach ($write['was'] as $column => $value) {
         $where[] = '`' . $column . '` = ?';
         $params[] = (string) $value;
+    }
+
+    if ($extra !== null) {
+        $where[] = 'INSTR(`' . $extra['column'] . '`, ?) = 0';
+        $params[] = (string) $extra['token'];
     }
 
     return array("UPDATE `" . $write['table'] . "` SET " . implode(', ', $sets)
@@ -529,15 +551,22 @@ function pg_base_move_write_query(array $write)
 /**
  * The query for the rows of a write that do not have its new values: the ones
  * another request changed between the plan and the write. A row an earlier
- * run wrote has them and is not among these. Pure.
+ * run wrote has them and is not among these; with an extra its token tells,
+ * as the row may have been changed again since. Pure.
  *
- * @param array $write  pg_base_move_write_query()
+ * @param array      $write  pg_base_move_write_query()
+ * @param array|null $extra
  * @return array  array(sql, params)
  */
-function pg_base_move_missed_query(array $write)
+function pg_base_move_missed_query(array $write, $extra = null)
 {
     $same = array();
     $params = array();
+
+    if ($extra !== null) {
+        return array("SELECT id FROM `" . $write['table'] . "`
+        WHERE id IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND INSTR(`" . $extra['column'] . "`, ?) = 0", array((string) $extra['token']));
+    }
 
     foreach ($write['set'] as $column => $value) {
         $same[] = '`' . $column . '` = ?';
@@ -549,8 +578,42 @@ function pg_base_move_missed_query(array $write)
 }
 
 /**
+ * Takes the named locks of rows, without waiting, or gives them back.
+ *
+ * @param string $lock  the names' beginning, before the id
+ * @param array  $ids
+ * @param bool   $take  false gives them back
+ * @return array  the ids whose lock was got (or given back)
+ */
+function pg_base_move_hold($lock, array $ids, $take = true)
+{
+    $held = array();
+
+    foreach (array_chunk($ids, 100) as $chunk) {
+        $asked = array();
+
+        foreach ($chunk as $id) {
+            $name = "'" . e($lock . (int) $id) . "'";
+            $asked[] = $take ? "GET_LOCK(" . $name . ", 0)" : "RELEASE_LOCK(" . $name . ")";
+        }
+
+        $result = db_q("SELECT " . implode(', ', $asked));
+        $answers = ($result instanceof mysqli_result) ? mysqli_fetch_row($result) : array();
+
+        foreach ($chunk as $key => $id) {
+            if ((int) ($answers[$key] ?? 0) === 1) {
+                $held[] = (int) $id;
+            }
+        }
+    }
+
+    return $held;
+}
+
+/**
  * Makes a batch's writes and moves the record on, in one transaction where
- * the tables have them.
+ * the tables have them. Rows whose lock another request holds are not
+ * written and count as missed.
  *
  * @param array    $writes
  * @param string   $expected  the record's text the writes belong to
@@ -559,16 +622,64 @@ function pg_base_move_missed_query(array $write)
  */
 function pg_base_move_apply(array $writes, $expected, $follow)
 {
+    $move = pg_base_move_decode($expected);
+    $extras = array();
+    $held = array();
+    $missed = array();
+
+    foreach ($writes as $key => $write) {
+        $extras[$key] = isset($write['extra']) ? call_user_func(pg_base_move_part_function($write['extra'], 'extra'), $move, $write) : null;
+
+        if (isset($extras[$key]['lock'])) {
+            $lock = $extras[$key]['lock'];
+            $held[$lock] = array_merge($held[$lock] ?? array(), $write['ids']);
+        }
+    }
+
+    foreach ($held as $lock => $ids) {
+        $held[$lock] = pg_base_move_hold($lock, $ids);
+    }
+
+    foreach ($writes as $key => $write) {
+        if (isset($extras[$key]['lock'])) {
+            $writes[$key]['ids'] = array_values(array_intersect($write['ids'], $held[$extras[$key]['lock']]));
+            $missed = array_merge($missed, array_values(array_diff($write['ids'], $writes[$key]['ids'])));
+        }
+    }
+
+    $done = pg_base_move_apply_writes($writes, $extras, $missed, $expected, $follow);
+
+    foreach ($held as $lock => $ids) {
+        pg_base_move_hold($lock, $ids, false);
+    }
+
+    return $done;
+}
+
+/**
+ * The writes of pg_base_move_apply(), once the locks are held.
+ *
+ * @param array    $writes
+ * @param array    $extras    per write: null, or column, token, text
+ * @param array    $missed    ids not to be written now
+ * @param string   $expected
+ * @param callable $follow
+ * @return bool
+ */
+function pg_base_move_apply_writes(array $writes, array $extras, array $missed, $expected, $follow)
+{
     if (!db_q("START TRANSACTION")) {
         pg_base_move_failure(true);
 
         return false;
     }
 
-    $missed = array();
+    foreach ($writes as $key => $write) {
+        if ($write['ids'] === array()) {
+            continue;
+        }
 
-    foreach ($writes as $write) {
-        $query = pg_base_move_write_query($write);
+        $query = pg_base_move_write_query($write, $extras[$key]);
 
         if (($query === null) || !db_q($query[0], $query[1])) {
             pg_base_move_failure(true);
@@ -581,7 +692,7 @@ function pg_base_move_apply(array $writes, $expected, $follow)
             continue;
         }
 
-        $query = pg_base_move_missed_query($write);
+        $query = pg_base_move_missed_query($write, $extras[$key]);
         $result = db_q($query[0], $query[1]);
 
         if (!($result instanceof mysqli_result)) {
@@ -663,12 +774,14 @@ function pg_base_move_ready(array $move, $base, $now)
  * Works on the open move for at most $seconds, from the general job. Nothing
  * when none is open: one small read.
  *
- * @param float $seconds
+ * @param float  $seconds
+ * @param string $only     a part's name: the run ends when that part is
+ *                         through; '' for the whole move
  * @return string  'none' (no move is open), 'open' (the next run goes on),
  *                 'done' (this run finished it)
  * @throws RuntimeException when the move cannot go on by itself
  */
-function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS)
+function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS, $only = '')
 {
     $started = microtime(true);
     $text = (string) pg_base_move_read();
@@ -700,7 +813,51 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS)
         return 'open';
     }
 
+    // One run at a time: two would take the rows' locks from each other. Ends
+    // with the connection when the process dies. Lock names belong to the
+    // whole server, so the database is part of it.
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_base_move_run_', MD5(DATABASE())), 1)") !== 1) {
+        return 'open';
+    }
+
+    try {
+        $state = pg_base_move_work((string) pg_base_move_read(), $started + (float) $seconds, $only);
+    } finally {
+        db_value("SELECT RELEASE_LOCK(CONCAT('pg_base_move_run_', MD5(DATABASE())))");
+    }
+
+    if (pg_base_move_failure() !== '') {
+        throw new RuntimeException('Base currency move: ' . pg_base_move_failure());
+    }
+
+    if ($state !== 'done') {
+        return 'open';
+    }
+
+    log_activity(pg_log_lang(array(
+        'string' => 'The move from {var:1} to {var:2} is complete, at the rate 1 {var:1} = {var:3} {var:2}.',
+        'vars' => array($move['old'], $move['new'], $move['rate']),
+    )), 'SYSTEM');
+
+    return 'done';
+}
+
+/**
+ * The turns of one run (pg_base_move_run()), under its lock.
+ *
+ * @param string $text   the record's stored text
+ * @param float  $until  microtime(true) after which no turn is started
+ * @param string $only   a part's name: ends when that part is through
+ * @return string  'done' when this run finished the move, else 'on' or 'stopped'
+ */
+function pg_base_move_work($text, $until, $only)
+{
     pg_base_move_failure(false);
+
+    // Another run may have finished it while the lock was waited for.
+    if (!pg_base_move_is_open(pg_base_move_decode($text))) {
+        return 'on';
+    }
 
     $ops = array(
         'plan' => function ($part, $move, $place, $again) {
@@ -725,28 +882,178 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS)
         'now' => 'time',
     );
 
+    $places = array();
+
     do {
         $turn = pg_base_move_turn($text, pg_base_move_parts(), $ops);
         $text = $turn['text'];
+        $move = pg_base_move_decode($text);
 
         if ($turn['part'] !== '') {
-            $move = pg_base_move_decode($text);
             log_activity((string) call_user_func(pg_base_move_part_function($turn['part'], 'log'), $move, (array) $move['done'][$turn['part']]), 'SYSTEM');
         }
-    } while (($turn['state'] === 'on') && ((microtime(true) - $started) < (float) $seconds));
 
-    if (pg_base_move_failure() !== '') {
-        throw new RuntimeException('Base currency move: ' . pg_base_move_failure());
+        if (($turn['state'] !== 'on') || (($only !== '') && ($turn['part'] === $only))) {
+            break;
+        }
+
+        // Only rows another request holds are left of this stage: not asked
+        // again without a breath.
+        if (($move['again'] !== array()) && ($move['places'] === $places)) {
+            usleep(20000);
+        }
+
+        $places = $move['places'];
+    } while (microtime(true) < $until);
+
+    return $turn['state'];
+}
+
+/**
+ * Makes sure that balances are in the new base before they are read to be
+ * spent, given back, paid out or shown. Cards asked for by id are converted
+ * here and now, however many the shop has (pg_base_move_cards_settle());
+ * for the rest the request works on the balances' part of the move, or waits
+ * for the run that does. One read of a text the request already holds when
+ * no move is open.
+ *
+ * @param string     $table  gift_cards, commissions, recurring_commission_profiles
+ * @param array|null $ids    the rows needed; null for the whole table
+ * @param bool       $fresh  asks the database whether a move is open, not the
+ *                           request's first reading: for a request that takes
+ *                           money and may have begun before the move
+ * @return bool  false when they could not be converted in time: the caller
+ *               must not use them
+ */
+function pg_base_move_settle($table, $ids = null, $fresh = false)
+{
+    if ((!$fresh && (pg_order_open_move() === null)) || ($ids === array())) {
+        return true;
     }
 
-    if ($turn['state'] !== 'done') {
-        return 'open';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+    $until = microtime(true) + PG_BASE_MOVE_SETTLE_SECONDS;
+
+    do {
+        $text = pg_base_move_read();
+
+        if ($text === null) {
+            return false;
+        }
+
+        $move = pg_base_move_decode($text);
+
+        if (($move === null) || pg_base_move_balances_settled($move, $table, $ids)) {
+            return true;
+        }
+
+        $ready = pg_base_move_ready($move, (string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1"), time());
+
+        // Opened, but the new base is not written yet: nothing is converted
+        // before it is.
+        if ($ready !== 'work') {
+            return ($ready !== 'other');
+        }
+
+        if (($table === 'gift_cards') && ($ids !== null)) {
+            return pg_base_move_cards_settle($move, $ids, $until);
+        }
+
+        $turn = (int) $move['turn'];
+
+        try {
+            pg_base_move_run(0.5, 'balances');
+        } catch (RuntimeException $exception) {
+            // The general job meets the same error and reports it.
+            return false;
+        }
+
+        $move = pg_base_move_decode((string) pg_base_move_read());
+
+        if (($move !== null) && ((int) $move['turn'] === $turn)) {
+            usleep(50000);
+        }
+    } while (microtime(true) < $until);
+
+    return false;
+}
+
+/**
+ * The move whose old base this request still counts in: it began before the
+ * change and read the base then, and the database says the new one since.
+ *
+ * @param bool $fresh  asks the database; false answers what an earlier call
+ *                     of this request found
+ * @return array|null  the move's record, null for any other request
+ */
+function pg_base_move_old_request($fresh = true)
+{
+    static $found = null;
+
+    if (($found !== null) || !$fresh || !defined('BASE_CURRENCY_CODE')) {
+        return $found;
     }
 
-    log_activity(pg_log_lang(array(
-        'string' => 'The move from {var:1} to {var:2} is complete, at the rate 1 {var:1} = {var:3} {var:2}.',
-        'vars' => array($move['old'], $move['new'], $move['rate']),
-    )), 'SYSTEM');
+    $move = pg_base_move_decode((string) pg_base_move_read());
 
-    return 'done';
+    if (($move !== null) && (pg_order_currency_code(BASE_CURRENCY_CODE) === $move['old'])
+        && (pg_order_currency_code(db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1")) === $move['new'])) {
+        $found = $move;
+    }
+
+    return $found;
+}
+
+/**
+ * Notes that such a request was handed a rate to the new base, so an amount
+ * of credit worked out with it is in the new base already.
+ *
+ * @param float|null $rate  null only asks
+ * @return float|bool  $rate, or whether one was handed out
+ */
+function pg_base_move_handed($rate = null)
+{
+    static $handed = false;
+
+    if ($rate === null) {
+        return $handed;
+    }
+
+    $handed = true;
+
+    return $rate;
+}
+
+/**
+ * An amount for a card in the base the card is kept in: as it is, but
+ * converted when the request that worked it out still counts in the old one.
+ *
+ * @param int  $amount  minor units of the request's base
+ * @param bool $refund  worked out with an order's rate (pg_order_card_rate())
+ * @return int
+ */
+function pg_base_move_request_amount($amount, $refund = false)
+{
+    $move = pg_base_move_old_request();
+
+    if (($move === null) || ($refund && pg_base_move_handed())) {
+        return (int) $amount;
+    }
+
+    return pg_base_move_amount($amount, $move['rate'], $move['new']);
+}
+
+/**
+ * The rate by which an amount kept in a setting is still in the old base: an
+ * open move whose part 'settings' is not through, read by a request that
+ * counts in the new base. '' when settings are read as they are.
+ *
+ * @return string
+ */
+function pg_base_move_settings_rate()
+{
+    $move = pg_order_open_move();
+
+    return (($move !== null) && !array_key_exists('settings', $move['done']) && defined('BASE_CURRENCY_CODE')
+        && (pg_order_currency_code(BASE_CURRENCY_CODE) === $move['new'])) ? (string) $move['rate'] : '';
 }

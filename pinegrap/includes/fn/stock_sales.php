@@ -736,32 +736,63 @@ function pg_stock_oversold_products(array $rows)
 }
 
 /**
+ * What an oversold bell line keeps in its order_total: the products short of
+ * stock, and behind them the event places asked and left when places were
+ * short too ("1", "0/4/3"). Pure.
+ *
+ * @param int   $products
+ * @param array $places   pg_reservation_spots_short()
+ * @return string
+ */
+function pg_stock_oversold_counts($products, array $places)
+{
+    $asked = (int) ($places['asked'] ?? 0);
+
+    return (int) $products . (($asked > 0) ? '/' . $asked . '/' . (int) ($places['had'] ?? 0) : '');
+}
+
+/**
+ * The reverse of pg_stock_oversold_counts(). Pure.
+ *
+ * @param mixed $counts notifications.order_total
+ * @return array products, asked, had
+ */
+function pg_stock_oversold_counts_read($counts)
+{
+    $parts = array_map('intval', explode('/', (string) $counts));
+
+    return array('products' => $parts[0], 'asked' => $parts[1] ?? 0, 'had' => $parts[2] ?? 0);
+}
+
+/**
  * After a sale's takers ran (checkout, counter sale, marketplace import):
  * one bell line, kind oversold, when the order sold a product beyond its
- * stock (pg_stock_oversold_products()). The line carries the order number
- * as its title and the number of products in order_total, and reaches
- * whoever the out_stock line reaches. Nothing is cancelled, refunded or
- * held: the shop decides what to do with the order.
+ * stock (pg_stock_oversold_products()) or reserved more event places than
+ * were left. The line carries the order number as its title and the counts
+ * in order_total (pg_stock_oversold_counts()), and reaches whoever the
+ * out_stock line reaches. Nothing is cancelled, refunded or held: the shop
+ * decides what to do with the order.
  *
  * @param int    $order_id
  * @param string $actor        user name on the line
  * @param string $order_number shown on the line; read from the order when ''
+ * @param array  $places       pg_reservation_spots_short()
  * @return int[] the products sold beyond their stock
  */
-function pg_stock_oversold_warn($order_id, $actor = '', $order_number = '')
+function pg_stock_oversold_warn($order_id, $actor = '', $order_number = '', array $places = array())
 {
     $order_id = (int) $order_id;
 
-    if (($order_id <= 0) || !pg_stock_taken_ready('order_items')) {
+    if ($order_id <= 0) {
         return array();
     }
 
     // db_items(): db() answers with the row itself (or a list of rows), never
     // a result to walk.
-    $rows = (array) db_items("SELECT order_items.product_id, order_items.quantity AS asked, order_items.stock_taken AS taken, products.backorder, products.inventory
+    $rows = pg_stock_taken_ready('order_items') ? (array) db_items("SELECT order_items.product_id, order_items.quantity AS asked, order_items.stock_taken AS taken, products.backorder, products.inventory
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . $order_id . "' AND order_items.stock_taken IS NOT NULL");
+        WHERE order_items.order_id = '" . $order_id . "' AND order_items.stock_taken IS NOT NULL") : array();
 
     // A bundle line asks its components for per-bundle x bundles sold.
     if (pg_stock_taken_ready('order_item_components')) {
@@ -776,7 +807,7 @@ function pg_stock_oversold_warn($order_id, $actor = '', $order_number = '')
 
     $products = pg_stock_oversold_products($rows);
 
-    if (!$products || !function_exists('create_notification')) {
+    if ((!$products && ((int) ($places['asked'] ?? 0) <= 0)) || !function_exists('create_notification')) {
         return $products;
     }
 
@@ -789,7 +820,7 @@ function pg_stock_oversold_warn($order_id, $actor = '', $order_number = '')
         'type'        => 'warning',
         'title'       => ((string) $order_number !== '') ? (string) $order_number : (string) $order_id,
         'order_id'    => $order_id,
-        'order_total' => (string) count($products),
+        'order_total' => pg_stock_oversold_counts(count($products), $places),
         'user'        => (string) $actor
     ));
 

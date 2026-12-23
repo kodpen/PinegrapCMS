@@ -250,7 +250,8 @@ if (!$_POST) {
     // comes from the contact, after the checks: a refused save shows only
     // what was typed.
     $fields = erp_account_data_filled_from_contact(erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
-        $payment_days, $overdue_notify_days, erp_default_country_code()), $contact_id);
+        $payment_days, $overdue_notify_days, erp_default_country_code()), $contact_id, $left_out);
+    $typed_number = trim((string) $liveform->get_field_value('tax_number'));
     $result = erp_account_save(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
@@ -281,6 +282,9 @@ if (!$_POST) {
             $liveform->remove_form();
             $liveform_edit = new liveform('edit_erp_account');
             $liveform_edit->mark_error('_error', $opened['error']);
+            if ($left_out !== '') {
+                $liveform_edit->add_warning($left_out);
+            }
             go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . (int) $result['id']);
         }
     }
@@ -290,6 +294,16 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_list = new liveform('erp_accounts');
     $liveform_list->add_notice(lang('The account has been created.'));
+
+    // A number the contact gave is asked about like a typed one, now that the
+    // account stands.
+    if (($typed_number === '') && ($fields['tax_number'] !== '')) {
+        $vat_said = erp_account_vat_answer($fields['tax_number'], $fields['country_code']);
+    }
+
+    if ($left_out !== '') {
+        $liveform_list->add_warning($left_out);
+    }
 
     if ($vat_said['notice'] !== '') {
         $liveform_list->add_notice($vat_said['notice']);

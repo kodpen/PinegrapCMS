@@ -56,3 +56,9 @@ function test_contact_form_screens_use_the_layout()
 		pg_assert_contains('pg_contact_form_picture_card(', $source, $file . ': picture card');
 	}
 }
+
+// A contact without an e-mail address gets no "Send Email" link to nobody.
+function test_contact_form_no_mail_link_without_an_address()
+{
+	pg_assert_contains("((\$email_address !== '') ? '<a class=\"pg-icon-button pg-icon-button-sm\" href=\"mailto:'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php'));
+}

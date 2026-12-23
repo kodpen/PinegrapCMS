@@ -105,7 +105,8 @@ function test_order_invoice_print_city_line_helper()
 {
 	$source = _order_invoice_print_documents_source();
 
-	pg_assert_true(substr_count($source, 'pg_legal_document_city_line(') >= 2, 'both addresses build their city line with the shared helper');
+	pg_assert_contains('pg_legal_document_city_line(', $source, 'the billing address builds its city line with the shared helper');
+	pg_assert_contains('pg_legal_document_city_line(', pg_test_function_source('pg_order_print_addresses'), 'and so do the shipping addresses');
 	pg_assert_false(strpos($source, "(string)\$order['billing_city'] . ' ' . (string)\$order['billing_state']") !== false,
 		'no city and state glued together');
 	pg_assert_same('06100 Ankara', implode(' ', pg_legal_document_city_line('06100', '', 'Ankara', 'Ankara')));

@@ -1076,7 +1076,8 @@ function pg_tr_csv_build($rows)
  * hash no longer exists is counted as stale; an empty translation and a row
  * with no cell filled in are skipped. A refused row is counted as rejected
  * and named in 'problems' with its file line and reason. A file without the
- * hash or translation column writes nothing and says so in 'error'.
+ * hash or translation column writes nothing and says so in 'error', as does
+ * one whose copy does not fit the temporary folder.
  * Imported texts are written as reviewed unless $as_machine says otherwise.
  * A row whose translation is the one already stored is counted as unchanged
  * and not written: the export lists every text, so a file sent back after a
@@ -1093,6 +1094,12 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
     $missing_columns = lang('The file has no hash and translation columns. Import a file the Export CSV button wrote.');
     $delimiter = ';';
     $handle = pg_tr_csv_import_open($csv, $delimiter);
+
+    if (!$handle) {
+        $summary['error'] = pg_csv_open_message('write');
+        return $summary;
+    }
+
     $header = fgetcsv($handle, 0, $delimiter, '"', '\\');
 
     if (!is_array($header)) {
@@ -1174,17 +1181,20 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  * A read handle on an imported translations file, at its header line, and
  * the separator that line uses ($delimiter: the semicolon, the comma or the
  * tab, pg_csv_separator()). A UTF-16 file with a byte order mark (Excel's
- * "Unicode Text") is converted to UTF-8 first (pg_csv_utf16_handle()). The
- * byte order mark is stepped over, a file
- * whose first line break is a lone CR has its CRs read as line breaks, and
+ * "Unicode Text") is converted to UTF-8 first. The byte order mark is
+ * stepped over, a file whose first line break is a lone CR has its CRs read
+ * as line breaks, and
  * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
  * each Turkish translation cut at its first letter outside ASCII, and a tab
  * or CR file was refused as having no hash column.
  *
+ * The text is in memory already and is read from there, so only a file with
+ * a line that is not UTF-8, which is copied, needs the temporary folder.
+ *
  * @param string $csv
  * @param string $delimiter set to the separator
- * @return resource
+ * @return resource|false false when the copy does not fit
  */
 function pg_tr_csv_import_open($csv, &$delimiter)
 {
@@ -1192,13 +1202,10 @@ function pg_tr_csv_import_open($csv, &$delimiter)
 
     // Excel's "Unicode Text" is UTF-16 with a byte order mark: it becomes
     // UTF-8 first, since the CR fix below would split its code units.
-    if (pg_csv_utf16_mark_encoding($csv) !== '') {
-        $utf16 = fopen('php://temp', 'r+');
-        fwrite($utf16, $csv);
-        rewind($utf16);
-        $utf16 = pg_csv_utf16_handle($utf16);
-        $csv = (string) stream_get_contents($utf16);
-        fclose($utf16);
+    $utf16 = pg_csv_utf16_mark_encoding($csv);
+
+    if ($utf16 !== '') {
+        $csv = (string) mb_convert_encoding(substr($csv, 2), 'UTF-8', $utf16);
     }
 
     if (substr($csv, 0, 3) === "\xEF\xBB\xBF") {
@@ -1212,11 +1219,21 @@ function pg_tr_csv_import_open($csv, &$delimiter)
         $csv = (string) preg_replace('/\r(?!\n)/', "\n", $csv);
     }
 
-    $handle = fopen('php://temp', 'r+');
-    fwrite($handle, $csv);
+    $handle = fopen('php://memory', 'w+');
+
+    if (!pg_stream_write_all($handle, $csv)) {
+        fclose($handle);
+        return false;
+    }
+
     rewind($handle);
 
     $handle = pg_csv_utf8_handle($handle);
+
+    if (!$handle) {
+        return false;
+    }
+
     $delimiter = pg_csv_read_separator($handle);
 
     return $handle;

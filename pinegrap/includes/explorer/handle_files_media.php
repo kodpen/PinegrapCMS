@@ -233,33 +233,20 @@ function pg_explorer_handle_office_copy($type, $request, $user)
     // A submitted form's or a comment's upload stays one in the copy, as a
     // pasted copy does: get_file.php keeps it to whoever may edit its
     // folder, where a plain row would serve it by the folder alone.
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            design,
-            attachment,
-            optimized,
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($office_file['folder']) . "',
-            'xlsx',
-            '" . e(filesize($path)) . "',
-            '0',
-            '" . (((int) $office_file['attachment'] === 1) ? 1 : 0) . "',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    // The database may have closed the connection while the workbook was
+    // written; one that stays away is answered when the record is refused.
+    pg_db_guard_wait_back(20);
 
-    $file_id = (int) mysqli_insert_id(db::$con);
+    $file_id = pg_file_record_new($path, $name, 'xlsx', array(
+        'folder'     => (int) $office_file['folder'],
+        'size'       => (int) filesize($path),
+        'design'     => '0',
+        'attachment' => ((int) $office_file['attachment'] === 1) ? 1 : 0,
+        'optimized'  => '0',
+        'user'       => (int) $user['id']));
 
-    if ($file_id <= 0) {
-        @unlink($path);
-        respond(array('status' => 'error', 'message' => lang('The copy could not be written.')));
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
     }
 
     pg_audit_record('create', 'files', $file_id);

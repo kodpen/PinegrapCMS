@@ -36,6 +36,20 @@ function pg_cf_form_mails_columns()
 }
 
 /**
+ * The subject a form's e-mail goes out with: the one filled in, else the
+ * form's name. A subject left empty on the page, or made only of fields the
+ * sender left empty, arrived as "(no subject)". Pure.
+ *
+ * @param string $subject   with its fields filled in
+ * @param string $form_name
+ * @return string
+ */
+function pg_cf_form_mail_subject($subject, $form_name)
+{
+    return (trim((string) $subject) !== '') ? (string) $subject : trim((string) $form_name);
+}
+
+/**
  * Who gets the form's e-mails now. Pure. Nothing while the record owes a
  * fee: it is unpaid, and the e-mails go when it is paid. The sender's copy
  * goes to the sender's address and to a watcher, one e-mail each (they do
@@ -323,6 +337,9 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     $administrator_email_body = (string) $settings['administrator_email_body'];
     $administrator_email_page_id = (int) $settings['administrator_email_page_id'];
 
+    // Stands in for an empty subject, the sender's in their language.
+    $form_name = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'");
+
     // One e-mail to each recipient of the sender's copy: they do not see each
     // other's address.
     foreach ($plan['submitter'] as $to_email_address) {
@@ -435,7 +452,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
             'to' => $to_email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
-            'subject' => $subject,
+            'subject' => pg_cf_form_mail_subject($subject, function_exists('pg_tr_text') ? (string) pg_tr_text($form_name) : $form_name),
             'format' => $submitter_email_format,
             'body' => $body,
             // The sender's copy may carry the set password link or a signed
@@ -535,7 +552,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
             'reply_to' => $submitter_email_address,
-            'subject' => $administrator_email_subject,
+            'subject' => pg_cf_form_mail_subject($administrator_email_subject, $form_name),
             'format' => $administrator_email_format,
             'body' => $body,
             'source' => 'form:' . (int) $form_id,

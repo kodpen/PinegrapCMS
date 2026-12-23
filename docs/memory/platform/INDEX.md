@@ -153,6 +153,7 @@
 - file-name-unchanged-kept.md: A save that posts a file's name unchanged keeps the stored name (pg_file_save_name()); only a changed name goes through prepare_file_name(), so a legacy name is not renamed on disk (#14022)
 - file-object-storage-readers.md: How readers, in-place doors and passes get a path to a file that may be in the object store; the cached copy's last use and derivative signatures
 - file-object-storage.md: Uploaded files in the object store: storage columns (11.0.152), the switch, the move job, get_file.php redirect, replace and delete handling, how readers and in-place doors get a path
+- file-record-every-door.md: Which places that make a new file take it back when its files row cannot be written, which ones still write the row themselves and why, and the order of writes a new door keeps
 - file-record-or-no-file.md: An upload, a paste or an SVG conversion that fails leaves no file: pg_file_copy_new() removes a cut-off copy, pg_file_record_new() removes the file when its files row cannot be written
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
@@ -437,6 +438,7 @@
 - page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item [decision: here]
 - page-cache-proxy-rules.md: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudflare, nginx, Varnish) that follow the page cache gate: what to pass, what to keep, and what a hit skips
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
+- page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
 - page-rename-redirect.md: A renamed page's old address as a 301 short link to the page (2026.11.0): where it is offered, what is skipped, why a redirect of the page's own gives its name back
 - panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913) [decision: decisions-made-product-46.md]
 - panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files, its checks in order and the answer they read
@@ -478,6 +480,7 @@
 - redirect-validator-context.md: Redirect validation corner rules: leave escape_url() alone, validators are context-bound (pg_safe_back_url vs go()), go() hardening, no hand-written checks. [decision: decisions-made-access.md]
 - redirects-hunt.md: Bug hunt of the site's redirects apart from the 404 handler (2026-12-17): language-prefixed short link names and the main-host redirect behind a port-forwarding proxy fixed, what read clean
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
+- renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left
 - restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())

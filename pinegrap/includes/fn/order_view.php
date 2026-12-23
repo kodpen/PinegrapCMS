@@ -193,6 +193,41 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
 }
 
 /**
+ * Lets a long word (a product code, an answer, an e-mail address) break
+ * inside its cell, so it does not push an order's table wider than the
+ * window or the mail. Used on the order screens' ready markup, whichever
+ * layout printed it. The styles are inline because a mail program loads no
+ * stylesheet.
+ *
+ * Only a word of more than 16 letters is boxed, so an ordinary order is
+ * printed as it was. The box keeps a least width: a cell whose text may break
+ * anywhere would otherwise shrink to single letters beside a long description.
+ *
+ * @param string $html ready markup
+ * @return string
+ */
+function pg_order_long_words_breakable($html)
+{
+    $html = (string) $html;
+    $skip = '<!--.*?-->|<(script|style|textarea|select|title)\b.*?</\1\s*>';
+    $tag  = '<(?:"[^"]*"|\'[^\']*\'|[^\'">])*>';
+
+    $result = preg_replace_callback('~(?:' . $skip . '|' . $tag . ')(*SKIP)(*FAIL)|[^\s<>]{17,}~isu', function ($match) {
+        // An entity is one letter, and "&nbsp;" ends a word for this count.
+        $text = str_replace("\xC2\xA0", ' ', html_entity_decode($match[0], ENT_QUOTES, 'UTF-8'));
+
+        if (!preg_match('~\S{17,}~u', $text)) {
+            return $match[0];
+        }
+
+        return '<span style="display:inline-block;min-width:4em;white-space:normal;word-break:break-word;overflow-wrap:anywhere">' . $match[0] . '</span>';
+    }, $html);
+
+    // Text that is not valid UTF-8 cannot be read by letters.
+    return $result === null ? $html : $result;
+}
+
+/**
  * A box under an order line for one of its gift cards or product forms: a
  * caption and what it holds.
  *

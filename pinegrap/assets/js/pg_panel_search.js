@@ -11,7 +11,7 @@
  * window (assets/js/pg_search_window.js); this file gives it the source and
  * says what a line opens. On a Workspace screen Ctrl+K belongs to the
  * Workspace's own box (assets/js/workspace_palette.js), which takes the key
- * first.
+ * first and finds the same screens through window.pgPanelScreens.
  *
  * Part of assets/js/backend.min.js (includes/asset_lists/js/backend.txt);
  * after editing run `php tools/build_js.php`.
@@ -316,6 +316,21 @@
             }
         };
     }
+
+    // ── For another box ──
+
+    // The screens and settings for the Workspace's search box: one list, one
+    // match and one way to open a line. list() gives a Promise of those the
+    // viewer may open; without words the server searches no record. group()
+    // is the group the words find in such a list, choose() what a line of it
+    // does once the window has closed.
+    window.pgPanelScreens = {
+        list: function () {
+            return ask('', 0).then(function (answer) { return answer.actions || []; });
+        },
+        group: screenGroup,
+        choose: choose
+    };
 
     // ── Opening ──
 

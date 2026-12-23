@@ -188,7 +188,7 @@ if (!$_POST) {
     validate_token_field();
     $liveform->add_fields_to_session();
 
-    pg_designer_screen_post(array(
+    pg_designer_screen_post_once(array(
         'mode'       => 'add',
         'style_id'   => 0,
         'liveform'   => $liveform,

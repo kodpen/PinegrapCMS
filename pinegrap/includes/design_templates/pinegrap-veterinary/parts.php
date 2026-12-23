@@ -701,7 +701,7 @@ $service_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_ti
                 $heading('h3', $s['title'], 'pvt-display h4 mb-2'),
                 $para($s['summary'], 'small text-body-secondary mb-3'),
                 $species_badges($s['species']),
-                $para($service_price($key), 'pvt-price fw-bold mb-4'),
+                $para($service_price($key), 'pvt-price text-nowrap fw-bold mb-4'),
                 $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
                     $link(lang('Read More'), '{{page:service_' . $key . '}}', 'btn btn-outline-primary'),
                     $link(lang('Ask for this service'), '{{page:appointment}}?' . $query(array('service' => $s['title'])), 'btn btn-link'),

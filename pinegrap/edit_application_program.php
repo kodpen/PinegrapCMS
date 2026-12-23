@@ -560,11 +560,6 @@ $ap_mails = $ap_card('mails', lang('Decision e-mails'), ($ap_written === 3)
     . '<div class="pg-field-help">' . h(lang('Off: the Decisions tab offers "Call the next" on the declined entry.')) . '</div>');
 
 // The head: the status and the one button that follows it.
-$ap_status_pill = array(
-    0 => '<span class="pg-pill pg-tone-gray">' . h(lang('Draft')) . '</span>',
-    1 => '<span class="pg-pill pg-tone-teal">' . h(lang('Open')) . '</span>',
-    2 => '<span class="pg-pill pg-tone-gray">' . h(lang('Closed')) . '</span>',
-);
 $ap_state_button = '';
 
 if ($ap_program['status'] === 0) {
@@ -1101,7 +1096,7 @@ echo pg_page_shell(array(
     'icon' => 'form',
     'help' => 'forms#submitted-forms',
     // output_header() prints the heading as markup; the name is staff text.
-    'heading' => h($ap_program['name']) . ' ' . $ap_status_pill[$ap_program['status']],
+    'heading' => h($ap_program['name']) . ' ' . pg_application_program_status_pill($ap_program, time()),
     'heading_description' => lang(array('string' => 'Form: {var:1}. Entries: {var:2}.', 'vars' => array($ap_forms[$ap_program['page_id']]['name'], $ap_entries))),
     'breadcrumb' => array(
         array('label' => lang('Application programmes'), 'url' => $ap_list),

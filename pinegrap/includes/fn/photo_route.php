@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The photos route of the Kodpen API (/photos/search, /photos/use): the free
- * photo searches the software makes itself, for a "Describe it" run, the
- * assistants' find_photos and the canvas photo routes. No key ships in the
- * software, and a photo source gives a caller without one few searches a
+ * photo searches of a "Describe it" run, the assistants' find_photos, the
+ * canvas photo routes and the Artifact Canvas's Photos mode. No key ships in
+ * the software, and a photo source gives a caller without one few searches a
  * day; this address answers with the photos instead.
  *
  * A call carries the words (or the photo's id), the software's version and
@@ -291,16 +291,18 @@ function pg_photo_route_log($fault)
 }
 
 /**
- * A page of free photos for software that picks one itself.
+ * A page of free photos.
  *
  * @param string $q
  * @param int    $page 1 to PG_PHOTO_ROUTE_PAGES
  * @param array  $context pg_photo_route_call()'s
+ * @param string $chooser 'assistant' where the software picks one, 'person'
+ *                        where a person picks from the results
  * @return array pg_photo_route_answer()'s; the body has photos and more
  */
-function pg_photo_route_search($q, $page, array $context = array())
+function pg_photo_route_search($q, $page, array $context = array(), $chooser = 'assistant')
 {
-    return pg_photo_route_call('/photos/search', array('q' => mb_substr((string) $q, 0, PG_PHOTO_ROUTE_WORDS), 'chooser' => 'assistant', 'page' => (int) $page), $context);
+    return pg_photo_route_call('/photos/search', array('q' => mb_substr((string) $q, 0, PG_PHOTO_ROUTE_WORDS), 'chooser' => (string) $chooser, 'page' => (int) $page), $context);
 }
 
 /**
@@ -327,7 +329,7 @@ function pg_photo_route_transfer()
     return array(
         'name'     => 'Pinegrap photo search',
         'group'    => 'other',
-        'uses'     => 'Free photos the assistants and "Describe it" search for',
+        'uses'     => 'Free photos searched for in the Artifact Canvas, by the assistants and by "Describe it"',
         'country'  => 'TR',
         'data'     => array(),
         'personal' => false,

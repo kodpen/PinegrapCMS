@@ -17,6 +17,7 @@ module: translate
 - The pass over the finished page (`pg_tr_render_db_texts()`) and over e-mails (`pg_tr_email()`) swaps a name or description that stands alone in its element: the booking widget, My Account's bookings, the Shipping Method widget, the Email Preferences widget.
 - It does not find two texts in one line. There each is translated first with `pg_tr_data_text()`: the receipt, its plain-text e-mail and the order preview ("name; description"), `pg_stock_pickup_describe()` (description before "Pickup at"), the Email Preferences page (`get_email_preferences.php`).
 - A booking's mail and SMS carry the service's name in the language of the visitor's request (`pg_booking_message_send()`), and so does the page behind the manage link; the booking's .ics, a change by staff and a reminder keep the source.
+- The staff member's own booking page (`book_with.php`) is a script's screen, which the pass never reads: it translates the service's name in its three places itself.
 - `get_shipping_methods()` (`shipping.php`) translates too: the express order draws its methods from the JSON answer.
 
 ## Which saves open a job?

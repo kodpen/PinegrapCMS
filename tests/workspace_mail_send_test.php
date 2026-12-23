@@ -311,7 +311,8 @@ function test_workspace_mail_send_orphans_wiring()
 		pg_assert_contains($part, $code, $part);
 	}
 
-	pg_assert_contains("(status = 'sent') AND (sent_at < \" . (time() - 604800)", pg_test_function_source('pg_mail_queue_run'), 'the queue keeps a sent row seven days');
+	pg_assert_contains("(status = 'sent') AND (sent_at < \" . ((int) \$now - 604800)", pg_test_function_source('pg_mail_queue_sweep'), 'the queue keeps a sent row seven days');
+	pg_assert_contains('pg_mail_queue_sweep(time())', pg_test_function_source('pg_mail_queue_run'), 'every run sweeps');
 	pg_assert_true(WS_MAIL_SEND_ORPHAN_DAYS < 7, 'so a newer mail whose row is missing never left');
 	pg_assert_contains('ws_mail_send_orphans_run(time());', workspace_mail_send_test_source('job.php'), 'run by the general job');
 }

@@ -10,7 +10,7 @@ module: waf_log_list
 ## What read clean?
 - Escaping: every logged field (address, method, URL, user agent, rule, reference, target, match) goes through `h()` in `pg_waf_log_list_row()`; the stored strings are valid UTF-8 (`waf_log_text()`), so no cell prints empty and the rows' JSON never fails. Possible False Positives, Active Automatic Bans and the policy reports escape every value; `waf_csp_report_record()` keeps only strings.
 - Filters: period, category and search are checked by `pg_waf_log_list_filters()` (arrays count as not given) and reach SQL only as `?` values; the false-positive lookups quote addresses with `escape()` and cast times to `int`.
-- Actions: Clear Log, Clear Reports, Release and Allow are POST with `validate_token_field()`; the screen and the list driver's source both gate role <= 2 (Manager and above). Allow accepts only `waf_is_ip()` addresses and releases auto bans covering it, /64 ranges included (`waf_ip_matches()` CIDR branch).
+- Actions: Clear Log, Clear Reports, Release and Allow are POST with `validate_token_field()`; the screen and the list driver's source both gate role <= 2 (Manager and above); Clear Log is narrower (`ui/log-screens-one-clear.md`). Allow accepts only `waf_is_ip()` addresses and releases auto bans covering it, /64 ranges included (`waf_ip_matches()` CIDR branch).
 - Export to Excel writes logged text as inline strings, never formulas (`xlsx_write.php`).
 - Paging: the list's total and the summary use the same bound condition (`pg_waf_log_list_condition()`).
 

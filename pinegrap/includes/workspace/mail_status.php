@@ -882,6 +882,9 @@ function ws_mail_auto_reply_send($box, $item, $conversation, $text, $to, $to_nam
         'notify_sender'      => false,
         'auto_submitted'     => true,
         'queue'              => true,
+        // Recorded in the conversation as sent, or the customer's next mail
+        // would get the same answer beside the kept one.
+        'keep_refused'       => 'handed',
     );
 
     if ($route['smtp']) {

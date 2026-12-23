@@ -49,12 +49,9 @@ function test_design_template_nav_large_text_rule_leaves_the_usual_size()
 
 function test_design_template_nav_large_text_every_header_wraps()
 {
-	// Launch and Ski Resort have no wrapping menu yet.
-	$left = array('pinegrap-launch', 'pinegrap-skiresort');
 	$seen = 0;
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
 		$id = basename($file, '.php');
-		if (in_array($id, $left, true)) continue;
 		$tpl = _tpl_threads_tpl($id);
 		$expand = '';
 		$menu = null;

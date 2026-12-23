@@ -666,3 +666,42 @@ function pg_lang_redirect_page($page_id, $is_home)
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_encode_path($target) . $query, true, 302);
     exit();
 }
+
+/**
+ * A saved cart's link (?r=<code>, or the older ?reference_code=) in the
+ * directory of a language the site is not served in: the visitor kept the
+ * link, and the language was switched off since. Pure; router.php asks once
+ * no served language, file or short link has the address, and looks up the
+ * page.
+ *
+ * @param string $request the request address below PATH, with its query
+ * @return array|null prefix, page (its name, '' for the home page) and
+ *                    address (the same request without the directory); null
+ *                    for any other address
+ */
+function pg_lang_closed_cart_link($request)
+{
+    if (preg_match('#^([a-z]{2,8}(?:-[a-z]{2,4})?)/([^?]*)\?(.+)$#s', (string) $request, $match) !== 1) {
+        return null;
+    }
+
+    parse_str($match[3], $query);
+    $code = '';
+
+    foreach (array('r', 'reference_code') as $name) {
+        if (isset($query[$name]) && is_string($query[$name]) && ($query[$name] !== '')) {
+            $code = $query[$name];
+            break;
+        }
+    }
+
+    $page = rawurldecode($match[2]);
+
+    // A name that starts with a slash would name another host at the start
+    // of the address it is sent to.
+    if (($code === '') || (($page !== '') && (strpos('/\\', $page[0]) !== false))) {
+        return null;
+    }
+
+    return array('prefix' => $match[1], 'page' => $page, 'address' => $match[2] . '?' . $match[3]);
+}

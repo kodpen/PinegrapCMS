@@ -775,6 +775,13 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
         return false;
     }
 
+    // Paid out only in the base the shop keeps its books in.
+    if (!pg_base_move_settle('commissions', array((int) $id), true)) {
+        $error = 'changed';
+
+        return false;
+    }
+
     $cancel_marker_sql = pg_schema_has('commissions', 'status_before_cancel') ? "status_before_cancel = ''," : '';
 
     for ($attempt = 0; $attempt < 3; $attempt++) {

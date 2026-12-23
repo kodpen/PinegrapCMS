@@ -352,6 +352,29 @@ function erp_fx_rate_out($rate)
 }
 
 /**
+ * The exchange difference of a foreign invoice: the base value collected less
+ * the base value of what the money paid for. What was collected beyond the
+ * invoice less its returns is owed back at the invoice's rate; when it is
+ * exactly what was returned, at the returns' own base value. Pure.
+ *
+ * @param int   $collected      allocated, document currency
+ * @param int   $collected_base
+ * @param int   $total          the invoice's total, document currency
+ * @param int   $total_base
+ * @param int   $returned       its returns, document currency
+ * @param int   $returned_base
+ * @param float $rate           the invoice's rate
+ * @return int  above 0: more base value was collected
+ */
+function erp_fx_difference($collected, $collected_base, $total, $total_base, $returned, $returned_base, $rate)
+{
+    $excess = max(0, (int) $collected - ((int) $total - (int) $returned));
+    $excess_base = ($excess === (int) $returned) ? (int) $returned_base : (int) erp_to_base($excess, (float) $rate);
+
+    return (int) $collected_base - ((int) $total_base - (int) $returned_base) - $excess_base;
+}
+
+/**
  * Settle the base-currency gap on a foreign invoice that has been paid off.
  *
  * The invoice put its base value on the account at the issue-date rate; each
@@ -364,6 +387,10 @@ function erp_fx_rate_out($rate)
  *
  * Returns raised against the invoice are part of what it asks for, at the
  * rate they copied from it, so they are taken off the invoice side first.
+ * Money beyond what the invoice then asks for goes back to the customer, so
+ * its value at the invoice's rate is not part of the gap: counted in, a paid
+ * invoice returned in full posted everything collected as a difference, and
+ * the refund took it off the account a second time.
  *
  * Idempotent: one movement per invoice, keyed on doc_type/doc_id. Runs inside
  * the caller's transaction and never opens one.
@@ -397,16 +424,22 @@ function erp_fx_post_difference($invoice, $created_by = 0)
         return true;
     }
 
-    $collected_base = (int) db_value("SELECT COALESCE(SUM(amount_base), 0) FROM erp_settlements
+    $collected = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements
         WHERE invoice_id = '" . $invoice_id . "'");
 
-    $returned_base = (int) db_value("SELECT COALESCE(SUM(grand_total_base), 0) FROM erp_invoices
+    $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
         WHERE parent_invoice_id = '" . $invoice_id . "'
           AND doc_type = 'return'
           AND status <> 'cancelled'");
 
-    $invoiced_base = (int) ($invoice['grand_total_base'] ?? 0) - $returned_base;
-    $difference = $collected_base - $invoiced_base;
+    $document = db_item("SELECT grand_total, grand_total_base, exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+
+    if (!is_array($collected) || !is_array($returned) || !is_array($document)) {
+        return false;
+    }
+
+    $difference = erp_fx_difference((int) $collected['amount'], (int) $collected['base'], (int) $document['grand_total'],
+        (int) $document['grand_total_base'], (int) $returned['amount'], (int) $returned['base'], (float) $document['exchange_rate']);
 
     if ($difference === 0) {
         return true;

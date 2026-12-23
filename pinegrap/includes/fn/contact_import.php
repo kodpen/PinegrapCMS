@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
 /**
  * The e-mail address of an imported row as the contacts table stores it:
  * trimmed, without the apostrophe the export's formula guard puts before
@@ -122,6 +124,29 @@ function pg_contact_import_shortened_problems($row, $column_names, $columns)
 }
 
 /**
+ * Why a member's row is not imported: it has a member id and an end date that
+ * cannot be read. The file is to be corrected, as the contact form refuses
+ * such a date.
+ *
+ * @param array $row          the cells by file column
+ * @param array $column_names file column index => contacts column
+ * @return string a sentence, '' when the row may be imported
+ */
+function pg_contact_import_member_end_problem($row, $column_names)
+{
+    $end_key = array_search('expiration_date', $column_names, true);
+    $member_key = array_search('member_id', $column_names, true);
+
+    if (($end_key === false) || ($member_key === false)
+        || (pg_contact_import_value('member_id', $row[$member_key] ?? '', 0, 'member_id')['value'] === '')
+        || (pg_contact_import_value('expiration_date', $row[$end_key] ?? '', 0, 'expiration_date')['problem'] === '')) {
+        return '';
+    }
+
+    return lang(array('string' => 'The membership end date "{var:1}" is not a date, so the row was not imported. Correct it in the file, or leave it empty for a membership without an end.', 'vars' => array(trim((string) $row[$end_key]))));
+}
+
+/**
  * Whether a heading is a column the contacts export writes and the import
  * leaves out on purpose, so it is not named as unknown: mail_status says
  * whether e-mail to the address is stopped. Pure.
@@ -154,6 +179,12 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
 
     if ($shortened !== '') {
         return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: the spreadsheet shortened the number to {var:2}, so it was left empty. Format the column as text and save the file again.', 'vars' => array($heading, $shortened))));
+    }
+
+    // A date a spreadsheet wrote with "/" or with its midnight after it.
+    if ($column === 'expiration_date') {
+        $date = pg_import_cell_date(pg_csv_formula_unguard(trim((string) $cell)));
+        $cell = ($date !== null) ? $date['date'] : $cell;
     }
 
     $read = pg_import_contact_value($column, $cell, $max_length, $heading);

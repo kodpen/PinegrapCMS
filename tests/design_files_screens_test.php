@@ -86,3 +86,14 @@ function test_design_files_bin_where_lists_the_bin_folders()
 	pg_assert_same(' AND (files.folder NOT IN (300, 358))', pg_design_files_bin_where(array('300', 358, 300)), 'the bin and its sub-folders, once each');
 	pg_assert_same('', pg_design_files_bin_where(array()), 'no bin, no condition');
 }
+
+// A file deleted since the list was drawn is neither changed nor deleted, so
+// it is counted apart and named as gone, not among the deleted ones.
+function test_design_files_bulk_skips_a_file_already_deleted()
+{
+	$source = design_files_screens_source('edit_files.php');
+
+	pg_assert_true((bool) preg_match('/if \(!\$file\) \{\s+\$number_of_missing_files\+\+;\s+continue;/', $source), 'Modify Selected');
+	pg_assert_true((bool) preg_match('/if \(!\$row\) \{\s+\$number_of_missing_files\+\+;\s+continue;/', $source), 'Delete Selected');
+	pg_assert_contains("{var:1} of the selected files no longer exist, so they were skipped.", $source);
+}

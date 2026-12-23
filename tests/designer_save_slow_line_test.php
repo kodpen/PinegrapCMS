@@ -29,7 +29,7 @@ function test_designer_save_slow_line_keeps_later_changes_unsaved()
 {
 	$js = '';
 
-	foreach (array('_pgSentMark', '_pgChangedSince', '_pgKeepUnsaved') as $name) {
+	foreach (array('_pgStateOf', '_pgSentMark', '_pgChangedSince', '_pgKeepUnsaved') as $name) {
 		$js .= preg_match('/\n    function ' . $name . '\([^)]*\) \{\n.*?\n    \}\n/s', _test_dssl_source(), $match) ? $match[0] : '';
 		pg_assert_contains('function ' . $name . '(', $js);
 	}
@@ -43,6 +43,7 @@ function _pgReadFieldsIntoPage() {}
 function _pgBaselineOf(p) { return p.text; }
 function _pgStyleJSON() { return style; }
 function _pgTabsRender() { drawn++; }
+function _pgSyncDraftBox() {}
 // What _pgTabsAfterSave() does with the baselines.
 function saved() { _pages.forEach(function (p) { p.baseline = _pgBaselineOf(p); }); _styleBaseline = _pgStyleJSON(); }
 function dirty() { return _pages.map(function (p) { return p.text !== p.baseline; }).concat(style !== _styleBaseline); }
@@ -52,10 +53,18 @@ var quiet = run(function () {});
 var page = run(function () { _pages[1].text = "two and more"; });
 var look = run(function () { style = "s2"; });
 var gone = run(function () { _pages.pop(); });
-console.log(JSON.stringify([quiet, page, look, gone]));');
+// The answer puts the page on the site as sent; it was made a draft and renamed since.
+_pages = [{ key: "a", text: "one", page_id: 5, page_name: "old", page_draft: 0, page_publish_at: "x" }];
+var mark = _pgSentMark();
+_pages[0].text = "two"; _pages[0].page_name = "new"; _pages[0].page_draft = 1;
+var changed = _pgChangedSince(mark);
+_pages[0].page_draft = 0; _pages[0].page_publish_at = ""; _pages[0].savedName = "new";
+_pgKeepUnsaved(changed);
+var state = [_pages[0].page_draft, _pages[0].page_publish_at, _pages[0].savedName];
+console.log(JSON.stringify([quiet, page, look, gone, state]));');
 
 	if ($seen !== null) {
-		pg_assert_same(array(array(false, false, false), array(false, true, false), array(false, false, true), array(false, false)), $seen);
+		pg_assert_same(array(array(false, false, false), array(false, true, false), array(false, false, true), array(false, false), array(1, '', 'old')), $seen);
 	}
 }
 
@@ -64,7 +73,7 @@ function test_designer_save_slow_line_is_asked_around_the_reply()
 	$source = _test_dssl_source();
 	$sent = strpos($source, 'var _asSent = _pgSentMark();');
 	$changed = strpos($source, 'var _changedOn = _pgChangedSince(_asSent);');
-	$reply = strpos($source, '_pgTabsAfterSave(res.data);', (int) $changed);
+	$reply = strpos($source, '_pgTabsAfterSave(data);', (int) $changed);
 	$kept = strpos($source, '_pgKeepUnsaved(_changedOn);');
 
 	pg_assert_true(($sent !== false) && ($sent < $changed) && ($changed < $reply) && ($reply < $kept), 'marked with the save, compared before the reply is taken in, kept after it');

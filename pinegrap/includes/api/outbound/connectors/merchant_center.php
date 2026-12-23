@@ -125,7 +125,9 @@ function mp_merchant_center_push($account, $rows) {
 
 	}
 
-	$sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
+	$sale_ends = array();
+
+	$sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $sale_ends) : array();
 
 	$sale_prices = is_array($sale_prices) ? $sale_prices : array();
 
@@ -190,7 +192,8 @@ function mp_merchant_center_push($account, $rows) {
 
 		$item = pg_merchant_push_item($products[$product_id],
 			isset($sale_prices[$product_id]) ? $sale_prices[$product_id] : null, $currency,
-			isset($fixed[$product_id]) ? $fixed[$product_id] : null, $market);
+			isset($fixed[$product_id]) ? $fixed[$product_id] : null, $market,
+			isset($sale_ends[$product_id]) ? $sale_ends[$product_id] : '');
 
 		$call = pg_merchant_call($target['connection_id'], 'POST', $path,
 			pg_merchant_push_input($item, $language, $target['country'], $with_price, $with_stock));

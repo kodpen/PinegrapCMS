@@ -1020,10 +1020,105 @@ function erp_waybill_account_refusal($waybills, $account_id)
 }
 
 /**
+ * An order's recipient as a delivery note addresses one: the company, else
+ * the person, else the name chosen in the cart; the street with its postcode.
+ * The checkout's city and state are read by the recipient's country, the way
+ * the account card is filled from a contact; the recipient's own district
+ * comes first.
+ *
+ * @param array $recipient ship_tos row
+ * @return array title, address, district, city, state, country
+ */
+function erp_waybill_recipient_address(array $recipient)
+{
+    $who = trim((string) ($recipient['company'] ?? ''));
+    if ($who === '') {
+        $who = trim(trim((string) ($recipient['first_name'] ?? '')) . ' ' . trim((string) ($recipient['last_name'] ?? '')));
+    }
+    if ($who === '') {
+        $who = trim((string) ($recipient['ship_to_name'] ?? ''));
+    }
+    $address = trim(trim((string) ($recipient['address_1'] ?? '')) . ' ' . trim((string) ($recipient['address_2'] ?? '')));
+    $country = trim((string) ($recipient['country'] ?? ''));
+    $place = erp_address_from_ship_to((string) ($recipient['city'] ?? ''), (string) ($recipient['state'] ?? ''), $country, (string) ($recipient['district'] ?? ''));
+
+    return array(
+        'title' => $who,
+        'address' => trim($address . ' ' . trim((string) ($recipient['zip_code'] ?? ''))),
+        'district' => $place['district'],
+        'city' => $place['city'],
+        'state' => $place['state'],
+        'country' => $country,
+    );
+}
+
+/**
+ * The lines of an order's delivery note, and whom they go to.
+ *
+ * An order has one note, addressed to its first recipient. When its goods go
+ * to several, each line ends with its recipient's number and name, and the
+ * notes list every address under the same numbers: without them the note
+ * said that everything goes to the first one. The number tells two people
+ * with one name apart. A recipient no line goes to is left out. Pure.
+ *
+ * @param array $items      order_items rows: product_id, product_name,
+ *                          short_description, quantity, ship_to_id
+ * @param array $recipients ship_tos rows, in order
+ * @return array lines, recipient (ship_tos row or null), notes
+ */
+function erp_waybill_order_deliveries(array $items, array $recipients)
+{
+    $used = array_map('intval', array_column($items, 'ship_to_id'));
+    $served = array_values(array_filter($recipients, function ($recipient) use ($used) {
+        return in_array((int) $recipient['id'], $used, true);
+    }));
+    $names = array();
+    $notes = array();
+
+    if (count($served) > 1) {
+        $notes[] = lang('The goods on this note go to several addresses:');
+
+        foreach ($served as $index => $recipient) {
+            $address = erp_waybill_recipient_address($recipient);
+            $names[(int) $recipient['id']] = rtrim(($index + 1) . '. ' . $address['title']);
+            $notes[] = $names[(int) $recipient['id']] . ', ' . implode(', ', array_filter(
+                array($address['address'], $address['district'], $address['city'], $address['state'], $address['country']), 'strlen'));
+        }
+    }
+
+    $lines = array();
+
+    foreach ($items as $item) {
+        $description = (string) ($item['short_description'] ?: $item['product_name']);
+        $name = $names[(int) $item['ship_to_id']] ?? '';
+
+        // A line's description holds 255 letters; the recipient's stay.
+        if ($name !== '') {
+            $name = ' (' . $name . ')';
+            $description = mb_substr($description, 0, 255 - mb_strlen($name)) . $name;
+        }
+
+        $lines[] = array(
+            'product_id' => (int) $item['product_id'],
+            'description' => $description,
+            'quantity' => max(1, (int) $item['quantity']),
+            'unit_code' => 'C62',
+        );
+    }
+
+    return array(
+        'lines' => $lines,
+        'recipient' => $served[0] ?? ($recipients[0] ?? null),
+        'notes' => implode("\n", $notes),
+    );
+}
+
+/**
  * What a delivery note for an order would say, before anything is written.
  *
  * The account is the order's; the goods are its items; the address is the
- * first recipient's; the carrier and the ship date are what the order screen
+ * first recipient's, and the others are named beside their goods
+ * (erp_waybill_order_deliveries()); the carrier and the ship date are what the order screen
  * recorded when the goods left (today when nothing has left yet, which the
  * operator sees on the form and can correct).
  *
@@ -1053,7 +1148,7 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         return $fail($order_refusal);
     }
 
-    $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity,
+    $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
             products.short_description
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -1080,46 +1175,10 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
             : lang('This order is not linked to a contact, so there is no account to bill.'));
     }
 
-    $lines = array();
-    foreach ($items as $item) {
-        $lines[] = array(
-            'product_id' => (int) $item['product_id'],
-            'description' => (string) ($item['short_description'] ?: $item['product_name']),
-            'quantity' => max(1, (int) $item['quantity']),
-            'unit_code' => 'C62',
-        );
-    }
-
-    // The first recipient. An order with several recipients is one shipment
-    // to one address in the eyes of this note; the others are typed by hand.
-    $recipient = db_item("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC LIMIT 1");
-    $ship_to = array('title' => '', 'address' => '', 'district' => '', 'city' => '', 'state' => '', 'country' => '');
-
-    if (is_array($recipient)) {
-        $who = trim((string) ($recipient['company'] ?? ''));
-        if ($who === '') {
-            $who = trim(trim((string) ($recipient['first_name'] ?? '')) . ' ' . trim((string) ($recipient['last_name'] ?? '')));
-        }
-        if ($who === '') {
-            $who = trim((string) ($recipient['ship_to_name'] ?? ''));
-        }
-        $address = trim(trim((string) ($recipient['address_1'] ?? '')) . ' ' . trim((string) ($recipient['address_2'] ?? '')));
-        $zip = trim((string) ($recipient['zip_code'] ?? ''));
-
-        // The checkout's city and state are read by the recipient's
-        // country, the way the account card is filled from a contact; the
-        // recipient's own district comes first.
-        $country = trim((string) ($recipient['country'] ?? ''));
-        $place = erp_address_from_ship_to((string) ($recipient['city'] ?? ''), (string) ($recipient['state'] ?? ''), $country, (string) ($recipient['district'] ?? ''));
-        $ship_to = array(
-            'title' => $who,
-            'address' => trim($address . (($zip !== '') ? ' ' . $zip : '')),
-            'district' => $place['district'],
-            'city' => $place['city'],
-            'state' => $place['state'],
-            'country' => $country,
-        );
-    }
+    $deliveries = erp_waybill_order_deliveries($items, array_values((array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC")));
+    $ship_to = is_array($deliveries['recipient'])
+        ? erp_waybill_recipient_address($deliveries['recipient'])
+        : array('title' => '', 'address' => '', 'district' => '', 'city' => '', 'state' => '', 'country' => '');
 
     // A recipient with no address is not a place to deliver to: a counter
     // sale's recipient row says "myself" and nothing else. The account's card
@@ -1161,8 +1220,8 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         'ship_to_city' => $ship_to['city'],
         'ship_to_state' => $ship_to['state'],
         'ship_to_country' => $ship_to['country'],
-        'notes' => '',
-        'lines' => $lines,
+        'notes' => $deliveries['notes'],
+        'lines' => $deliveries['lines'],
     ));
 }
 

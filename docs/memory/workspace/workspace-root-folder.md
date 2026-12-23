@@ -4,7 +4,7 @@ description: The Workspace folder at the top of the file manager (ws_root_folder
 ---
 
 ## How is the Workspace folder found or made?
-- `config.ws_folder_id` names it; while that folder exists it is kept private and used.
+- `config.ws_folder_id` names it; while that folder exists it is kept private and used; one in the Recycle Bin is taken out of it first (`workspace-folders-kept-from-bin.md`).
 - Without it, a child of the top folder named exactly `Workspace` is taken over (made private, stored in `config.ws_folder_id`), else a new private folder is made under the top folder (`ws_folder_create()`, named uniquely: `Workspace[1]` when the name is used elsewhere).
 
 ## When is an existing "Workspace" folder taken over?

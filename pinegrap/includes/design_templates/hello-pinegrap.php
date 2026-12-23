@@ -2937,7 +2937,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.1',
+    'version'     => '2.8.2',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',
@@ -2990,5 +2990,11 @@ return array(
                 $link(lang('Visit the website'), '{{page:home}}', 'link-secondary',
                     array(array('name' => 'style', 'value' => 'color:#6b7280'))),
             ), $mail_style('padding:16px 24px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280'))),
+    ),
+
+    // No rules of its own: the ones every template shares for a large
+    // browser text size.
+    'assets'      => array(
+        'css' => pg_design_template_user_styles(array()),
     ),
 );

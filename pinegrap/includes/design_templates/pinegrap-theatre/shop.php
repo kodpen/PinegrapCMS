@@ -400,7 +400,7 @@ $seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch
     foreach (array_keys($th_bands) as $n) {
         $swatches[] = $th_swatch($n, array('_bindings' => array('show_if' => '__loop_index'), '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => (string)$n))));
     }
-    return $el('li', 'position-relative d-flex gap-3 py-3 border-bottom', lang('Level'), array_merge($swatches, array(
+    return $el('li', 'position-relative d-flex gap-3 py-3 border-bottom tpl-large-wrap', lang('Level'), array_merge($swatches, array(
         $el('div', 'flex-grow-1', lang('Text'), array(
             $shop_name($p['title'], 'h5 mb-1 position-static'),
             $shop_words($p['description']),

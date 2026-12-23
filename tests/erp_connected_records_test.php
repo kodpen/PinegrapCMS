@@ -63,12 +63,14 @@ $GLOBALS['rows'] = array(
 	),
 );
 $GLOBALS['log'] = array();
+$GLOBALS['taken'] = array();
 
 function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : (string) $text; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function erp_query($sql) { return true; }
+function erp_edoc_postcode_valid($postcode, $country) { return ($country !== 'TR') || (preg_match('/^\d{5}$/', $postcode) === 1); }
 function validate_contacts_access($user, $only_return = false) { return ($user['role'] < 3) || !empty($user['manage_contacts']); }
 function pg_contact_owner_sql($user_id, $column) { return '1 = 1'; }
 function pg_can_open_user($user, $target) { return $user['role'] < 3; }
@@ -84,6 +86,7 @@ function pg_contact_heading_name($contact)
 
 function db_items($sql)
 {
+	if (strpos($sql, 'REPLACE(') !== false) { return $GLOBALS['taken']; }
 	if (!preg_match("/FROM (\w+)\s+WHERE (\w+) = '(\d+)'(?: AND id <> '(\d+)')?/", $sql, $ask)) {
 		throw new Exception('unexpected query: ' . $sql);
 	}
@@ -95,7 +98,9 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql)
 {
 	if (strpos($sql, 'FROM orders') !== false) { return 3; }
+	if (strpos($sql, 'COUNT(*) FROM countries') !== false) { return 1; }
 	if (strpos($sql, 'FROM countries') !== false) { return 'TR'; }
+	if (strpos($sql, 'information_schema') !== false) { return 20; }
 	if (strpos($sql, 'COUNT(*)') !== false) { return count(db_items($sql)); }
 	$row = db_item($sql);
 	preg_match('/SELECT (\w+)/', $sql, $column);
@@ -197,22 +202,59 @@ function test_erp_connected_records_other_accounts_of_the_contact_only()
 
 function test_erp_connected_records_new_account_takes_what_was_left_empty()
 {
-	$run = erp_connected_records_run('$empty = array("title" => "T", "email" => "", "phone" => " ", "address" => "", "district" => "", "city" => "", "state" => "", "postcode" => "", "country_code" => "TR", "tax_number" => "");'
+	$run = erp_connected_records_run('$empty = array("title" => "T", "email" => "", "phone" => " ", "address" => "", "district" => "", "city" => "", "state" => "", "postcode" => "", "country_code" => "TR", "tax_number" => "", "tax_office" => "");'
 		. ' $GLOBALS["rows"]["contacts"][1]["business_country"] = "DE";'
-		. ' $out = array(erp_account_data_filled_from_contact($empty, 5), erp_account_data_filled_from_contact(array("email" => "typed@example.test", "city" => "Bursa") + $empty, 5), erp_account_data_filled_from_contact($empty, 6), erp_account_data_filled_from_contact(array("tax_number" => "1") + $empty, 6), erp_account_data_filled_from_contact($empty, 0), $empty);');
+		. ' $GLOBALS["rows"]["contacts"][1]["tax_number"] = "DE123456789";'
+		. ' $out = array(erp_account_data_filled_from_contact($empty, 5), erp_account_data_filled_from_contact(array("email" => "typed@example.test", "city" => "Bursa") + $empty, 5), erp_account_data_filled_from_contact($empty, 6), erp_account_data_filled_from_contact(array("tax_number" => "1") + $empty, 6), erp_account_data_filled_from_contact(array("country_code" => "FR") + $empty, 6), erp_account_data_filled_from_contact($empty, 0), $empty);');
 
 	if ($run === null) {
 		return;
 	}
 
-	list($filled, $typed, $abroad, $numbered, $none, $empty) = $run;
+	list($filled, $typed, $abroad, $numbered, $chosen, $none, $empty) = $run;
 
 	pg_assert_same(array('ada@example.test', '02320000005', 'Pier 4', 'Izmir', '35000'), array($filled['email'], $filled['phone'], $filled['address'], $filled['city'], $filled['postcode']), 'the empty fields are filled');
-	pg_assert_same(array('T', ''), array($filled['title'], $filled['tax_number']), 'the name and the tax number are not');
+	pg_assert_same(array('T', '1234567890', 'Konak'), array($filled['title'], $filled['tax_number'], $filled['tax_office']), 'the tax number and the tax office too');
 	pg_assert_same(array('typed@example.test', '', 'Bursa', ''), array($typed['email'], $typed['address'], $typed['city'], $typed['postcode']), 'what was typed stays and an address is never mixed');
-	pg_assert_same(array('Pier 4', 'DE'), array($abroad['address'], $abroad['country_code']), 'the country comes with its address');
-	pg_assert_same(array('', 'TR'), array($numbered['address'], $numbered['country_code']), 'a tax number checked for one country keeps it');
+	pg_assert_same(array('Pier 4', 'DE', 'DE123456789'), array($abroad['address'], $abroad['country_code'], $abroad['tax_number']), 'the country comes with its address and its tax number');
+	pg_assert_same(array('', 'TR', '1', ''), array($numbered['address'], $numbered['country_code'], $numbered['tax_number'], $numbered['tax_office']), 'a tax number checked for one country keeps it, without the office of another number');
+	pg_assert_same(array('', 'FR', ''), array($chosen['address'], $chosen['country_code'], $chosen['tax_number']), 'a country that was chosen stays, and nothing of another country stands under it');
 	pg_assert_same($empty, $none, 'no contact, nothing filled');
+}
+
+// The checks that hold a typed value hold the contact's too, and the reason
+// names neither the number nor the account that has it.
+function test_erp_connected_records_a_value_the_checks_refuse_is_left_out()
+{
+	$run = erp_connected_records_run('$empty = array("title" => "T", "country_code" => "TR"); $card = &$GLOBALS["rows"]["contacts"][0];'
+		. ' $ask = function ($data) { $said = ""; $data = erp_account_data_filled_from_contact($data, 5, $said); return array($data["tax_number"] ?? "", $data["tax_office"] ?? "", $said); };'
+		. ' $out[] = $ask($empty);'
+		. ' $out[] = $ask(array("tax_number" => "9999999999") + $empty);'
+		. ' $out[] = $ask(array("tax_office" => "Typed") + $empty);'
+		. ' $GLOBALS["taken"] = array(array("id" => "71", "title" => "Alone Ltd", "tax_number" => "123.456.7890")); $out[] = $ask($empty);'
+		. ' $GLOBALS["taken"] = array(); $card["tax_number"] = "12345"; $out[] = $ask($empty);'
+		. ' $card["tax_number"] = "123 456 78 90"; $out[] = $ask($empty);'
+		. ' $card["tax_number"] = ""; $out[] = $ask($empty);'
+		. ' $card["email_address"] = "not an address"; $card["business_zip_code"] = "35"; $data = erp_account_data_filled_from_contact($empty, 5); $out[] = array($data["email"] ?? "", $data["postcode"], $data["address"]);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('1234567890', 'Konak', ''), $run[0], 'a good number says nothing');
+	pg_assert_same(array('9999999999', '', ''), $run[1], 'a typed number stays');
+	pg_assert_same(array('1234567890', 'Typed', ''), $run[2], 'a typed office stays');
+	pg_assert_same('', $run[3][0], 'a number another active account has is not written twice');
+	pg_assert_same('', $run[4][0], 'nor one the format check refuses');
+
+	foreach (array($run[3][2], $run[4][2]) as $said) {
+		pg_assert_contains('tax number was not filled in', $said, 'the screen says so');
+		pg_assert_same(0, preg_match('/\d|Alone/', $said), 'without the number or the other account');
+	}
+
+	pg_assert_same('1234567890', $run[5][0], 'kept as digits');
+	pg_assert_same(array('', 'Konak', ''), $run[6], 'a contact without a number leaves nothing to say');
+	pg_assert_same(array('', '', 'Pier 4'), $run[7], 'an e-mail address and a postcode the form refuses stay out');
 }
 
 function test_erp_connected_records_form_is_filled_with_the_name_only()

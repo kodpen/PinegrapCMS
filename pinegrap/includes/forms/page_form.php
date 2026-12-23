@@ -612,6 +612,14 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $custom_form_quiz_checked = '';
     }
 
+    // A pass percentage sorts nobody out while no question has a correct
+    // answer: every submission passes, and is given what the form gives.
+    $custom_form_quiz_no_answer = '';
+
+    if (!pg_cf_quiz_has_question(($page_id > 0) ? db_items("SELECT type, quiz_question, quiz_answer FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (quiz_question = '1')") : array())) {
+        $custom_form_quiz_no_answer = '<div class="form-text" id="custom_form_quiz_no_answer">' . lang('No question of this form has a correct answer yet, so everyone who sends it passes and gets what the form gives.') . '</div>';
+    }
+
     // If save is enabled, then check check box.
     if (($custom_form_properties['save'] ?? '') == 1) {
         $custom_form_save_checked = ' checked="checked"';
@@ -2083,8 +2091,9 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                 <label for="custom_form_quiz_pass_percentage" class="form-label">' . lang('Quiz Pass Percentage') . '</label>
                                 <label class="form-control form-adorn form-adorn-end">
                                     <span class="form-adorn-text" aria-hidden="true">%</span>
-                                    <input value="' . h($custom_form_properties['quiz_pass_percentage'] ?? '') . '" type="text" name="custom_form_quiz_pass_percentage" id="custom_form_quiz_pass_percentage" maxlength="3" class="form-ghost" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0"  style="text-align: right;" />
+                                    <input value="' . h($custom_form_properties['quiz_pass_percentage'] ?? '') . '" type="text" name="custom_form_quiz_pass_percentage" id="custom_form_quiz_pass_percentage" maxlength="3" class="form-ghost" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0"  style="text-align: right;"' . (($custom_form_quiz_no_answer !== '') ? ' aria-describedby="custom_form_quiz_no_answer"' : '') . ' />
                                 </label>
+                                ' . $custom_form_quiz_no_answer . '
                             </div>
                         </div>
                     </div>
@@ -3892,6 +3901,11 @@ function pg_page_form_save_type_links($page_type, $page_id, $user, $properties)
                 if ($share && db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
                     pg_cf_awaits_reply_spread_write($properties['awaits_reply'], $share);
                 }
+            }
+
+            // So does a changed form name.
+            if (isset($properties['form_name'])) {
+                pg_cf_page_form_name_spread($page_id, $properties['form_name']);
             }
 
             break;

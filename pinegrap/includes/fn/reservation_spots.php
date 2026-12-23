@@ -135,6 +135,59 @@ function pg_reservation_spots_plan($event_id, $date, array $rows, $mode, $quanti
 }
 
 /**
+ * The places a date had before a write: its row, a merge's value for several
+ * rows, the event's initial places for a date nobody reserved yet. Pure.
+ *
+ * @param array    $rows    the date's number_of_remaining_spots, one a row
+ * @param int      $initial the event's initial places
+ * @param int|null $recount pg_reservation_spots_recount(), for several rows
+ * @return int
+ */
+function pg_reservation_spots_had(array $rows, $initial, $recount)
+{
+    if (count($rows) > 1) {
+        return pg_reservation_spots_merged($rows, $recount);
+    }
+
+    return max(0, $rows ? (int) reset($rows) : (int) $initial);
+}
+
+/**
+ * The places an order's lines asked beyond what their dates had left. A
+ * date's first line says what it had; the lines after it found less because
+ * of that line. Dates with enough places count for nothing. Pure.
+ *
+ * @param array $takes in line order: array(event id, date, places asked,
+ *                     places the date had before the line)
+ * @return array asked, had: summed over the short dates, 0 and 0 for none
+ */
+function pg_reservation_spots_short(array $takes)
+{
+    $dates = array();
+
+    foreach ($takes as $take) {
+        $key = (int) $take[0] . ':' . (int) $take[1];
+
+        if (!isset($dates[$key])) {
+            $dates[$key] = array(0, max(0, (int) $take[3]));
+        }
+
+        $dates[$key][0] += max(0, (int) $take[2]);
+    }
+
+    $short = array('asked' => 0, 'had' => 0);
+
+    foreach ($dates as $date) {
+        if ($date[0] > $date[1]) {
+            $short['asked'] += $date[0];
+            $short['had'] += $date[1];
+        }
+    }
+
+    return $short;
+}
+
+/**
  * A date's places recounted from its orders: the initial places less the
  * places of the date's lines in placed orders that are not cancelled. A
  * refunded return is not taken off, so the count leans to fewer places.
@@ -175,10 +228,14 @@ function pg_reservation_spots_recount($event_id, $date, $initial)
  * @param string $mode     take, give, retake or set
  * @param int    $quantity the places moved, or the value set
  * @param int    $initial  the event's initial places (take and a merge)
+ * @param int|null $had    set to the places the date had before the write
+ *                         (pg_reservation_spots_had()), null when the write
+ *                         failed
  * @return bool whether the places moved; false also when a query failed
  */
-function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0)
+function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0, &$had = null)
 {
+    $had = null;
     $event_id = (int) $event_id;
     $date = max(0, (int) $date);
 
@@ -213,6 +270,10 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
 
     if ($locked) {
         db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+    }
+
+    if ($ok) {
+        $had = pg_reservation_spots_had($rows, $initial, $recount);
     }
 
     return $ok && $plan['changed'];

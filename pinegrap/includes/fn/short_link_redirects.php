@@ -1697,6 +1697,7 @@ function pg_short_link_not_redirect_to_page_sql($page_id)
 
 /**
  * What a page's new name does to its short links, once the name is written.
+ * The settings that hold the name take the new one (pg_page_rename_follow()).
  *
  * A link that sent visitors on to the page under the name it has now goes
  * (pg_short_link_not_redirect_to_page_sql()). With $redirect, the old name
@@ -1726,6 +1727,13 @@ function pg_short_link_page_renamed($page_id, $old_name, $new_name, $redirect, $
     $new = trim((string) $new_name);
     $from = pg_short_link_path_name(trim((string) $old_name));
     $out = array('from' => $from, 'to' => $new, 'added' => false, 'removed' => 0, 'skipped' => '');
+
+    // The settings that hold the page's name take the new one, with or
+    // without a redirect.
+    if ($page_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/rename_follow.php');
+        pg_page_rename_follow($old_name, $new_name);
+    }
 
     if (($page_id <= 0) || ($new === '') || !pg_short_link_redirects_ready()) {
         $out['skipped'] = 'schema';

@@ -135,7 +135,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, 
     foreach ($opening_hours as $h) {
         $hours[] = $el('span', 'd-block', lang('Opening Hours'), array(
             $span($h['days'] . ': ', '', lang('Days')),
-            $span($h['hours'], 'pgl-price', lang('Hours')),
+            $span($h['hours'], 'pgl-price text-nowrap', lang('Hours')),
         ));
     }
 

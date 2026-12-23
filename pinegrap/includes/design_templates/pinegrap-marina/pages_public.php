@@ -103,7 +103,7 @@ $pontoon_plan = function ($id, $title, $text, $more_text, $more_href, $topics, $
         $cols[] = $col(array(
             $el('div', 'card h-100 border-0 shadow-sm', lang('Pontoon Card'), array(
                 $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                    $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Card Head'), array(
+                    $el('div', 'd-flex align-items-center gap-3 mb-3 tpl-large-wrap', lang('Card Head'), array(
                         $span($letter, 'pg-marina-pontoon flex-shrink-0', lang('Pontoon Letter')),
                         $el('div', '', lang('Pontoon Name'), array(
                             $heading('h3', $pt['name'], 'pmn-display h5 fw-bold mb-0'),

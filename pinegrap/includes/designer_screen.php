@@ -3849,6 +3849,44 @@ function pg_designer_resolve_page_tab_refs($pages, $id_map, $tab_ids, $locked_pa
     }
 }
 
+/**
+ * The Page Design Studio's save, carried out once per send_key: a save whose
+ * answer was lost is asked for again (`sent_before`) before anything else is
+ * sent, and gets the first answer, with the ids of the design and its pages
+ * (pg_panel_sent_once()). 'not_stored' when there is none; nothing is saved
+ * by the question. A save without a key runs as it is.
+ *
+ * @param array $ctx pg_designer_screen_post()'s
+ */
+function pg_designer_screen_post_once($ctx)
+{
+    if (!isset($_POST['send_key'])) {
+        pg_designer_screen_post($ctx);
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    $ask = !empty($_POST['sent_before']);
+    $ctx['return_reply'] = true;
+    $answer = pg_panel_sent_once('design_save', array('send_key' => $_POST['send_key']), (int)$ctx['user']['id'], function () use ($ask, $ctx) {
+        return $ask ? array('status' => 'error', 'code' => 'not_stored') : pg_designer_screen_post($ctx);
+    });
+
+    $ctx['liveform']->remove_form();
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json($answer);
+    exit();
+}
+
+/**
+ * Writes the design and its pages the editor sent and answers: JSON for the
+ * editor's own request, else a redirect. A refusal ends the request here.
+ *
+ * @param array $ctx mode, style_id, liveform, user, from_pages; return_reply
+ *                   gives the JSON reply back instead of sending it
+ * @return array|void
+ */
 function pg_designer_screen_post($ctx)
 {
     $liveform = $ctx['liveform'];
@@ -4467,6 +4505,7 @@ function pg_designer_screen_post($ctx)
             $reply['redirect_url'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_system_style.php?id=' . $style_id
                                    . ($ctx['from_pages'] ? '&send_to=' . urlencode(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php') : '');
         }
+        if (!empty($ctx['return_reply'])) return $reply;
         echo encode_json($reply);
         exit();
     }

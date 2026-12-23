@@ -348,6 +348,15 @@ function pg_order_card_rate($order, $base = null)
     }
 
     $rate = isset($order['charged_rate']) ? (float) $order['charged_rate'] : 0.0;
+    $move = isset($order['id'], $order['status'], $order['order_date']) ? pg_order_open_move() : null;
+
+    // A third currency's rate is to the old base until the move reaches the
+    // order.
+    if (($move !== null) && ($rate > 0) && ($base === $move['new']) && ($code !== $move['old'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+
+        return pg_base_move_third_rate((int) $order['id']);
+    }
 
     return ($rate > 0) ? $rate : null;
 }
@@ -355,7 +364,8 @@ function pg_order_card_rate($order, $base = null)
 /**
  * pg_order_card_rate() of an order read from the database. An order that is
  * not found, and a site before the charged currency columns, count as base
- * (1.0).
+ * (1.0). On a shop that moved to another base the order's cards are brought
+ * to the new one first (pg_base_move_order_cards_rate()).
  *
  * @param int $order_id
  * @return float|null
@@ -366,11 +376,24 @@ function pg_order_card_rate_for($order_id)
         return 1.0;
     }
 
-    // While the base moves, whether the order was placed before it counts.
-    $placed = (pg_order_open_move() === null) ? '' : 'id, status, order_date, ';
-    $order = db_item("SELECT " . $placed . "charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+    // Read now, not as the request first found it: a placed order spends its
+    // cards, and this request may have begun before a move.
+    if ((string) pg_base_move_read() === '') {
+        $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
 
-    return $order ? pg_order_card_rate($order) : 1.0;
+        return $order ? pg_order_card_rate($order) : 1.0;
+    }
+
+    // While the base moves, whether the order was placed before it counts.
+    $order = db_item("SELECT id, status, order_date, charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (!$order) {
+        return 1.0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+
+    return pg_base_move_order_cards_rate($order, pg_order_card_rate($order));
 }
 
 /**

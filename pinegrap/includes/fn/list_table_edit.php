@@ -555,7 +555,8 @@ function pg_page_quick_form_name_taken($holders, $share_with)
 /**
  * Write a custom form page's form name or switch, as the page screen's
  * form settings do: on a custom form page only, the name unique among
- * the forms but for the pages its form widget shares it with.
+ * the forms but for the pages its form widget shares it with, which take
+ * the new name with it.
  *
  * @param array  $user
  * @param array  $page  pg_page_bulk_fetch()
@@ -583,6 +584,8 @@ function pg_page_quick_form_write($user, $page, $field, $value)
             return array('ok' => false, 'message' => lang('The form name that you entered is already in use. Please enter a different form name.'));
         }
 
+        // The pages its form widget shares the name with take it too.
+        pg_cf_page_form_name_spread($page_id, (string) $value);
         $updated = db_q("UPDATE custom_form_pages SET form_name = ? WHERE page_id = ?", array((string) $value, $page_id));
     } else {
         $updated = db_q("UPDATE custom_form_pages SET enabled = ? WHERE page_id = ?", array(((string) $value === '1') ? 1 : 0, $page_id));

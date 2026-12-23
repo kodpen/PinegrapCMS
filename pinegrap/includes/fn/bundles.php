@@ -926,11 +926,9 @@ function pg_bundle_stock_less_held($stock, $held)
  * @param object $liveform
  * @param int    $order_id
  * @param array  $bundle_ids the bundles in the cart, as a set
- * @param bool   $count_holds false leaves other checkouts' stock holds out
- *                            (a payment's return, see check_inventory())
  * @return void
  */
-function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids, $count_holds = true)
+function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
 {
     $rows = db_items(
         "SELECT
@@ -1008,7 +1006,7 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids, $count_hol
     // cart (includes/fn/stock_holds.php); with no holds the pool is as read.
     // The pool before the holds is kept: a line cut while it had units that
     // other checkouts hold says they may free up.
-    $held = $count_holds ? pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id) : array();
+    $held = pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id);
     $stock_before_holds = array_map(function ($entry) {
         return $entry['tracked'] ? (int) $entry['quantity'] : 0;
     }, $stock);

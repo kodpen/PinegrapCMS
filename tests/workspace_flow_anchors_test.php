@@ -105,8 +105,8 @@ function test_workspace_flow_anchor_wiring()
 {
 	pg_assert_contains('ws_flow_anchor_sync($viewer, $flow,', ws_flow_anchors_test_source('ws_flow_publish'));
 	pg_assert_contains('ws_flow_anchor_check($viewer, $node[\'kind\'], $node[\'config\'])', ws_flow_anchors_test_source('ws_flow_publish_check'));
-	pg_assert_contains("ws_flow_anchor_set_status(\$flow['id'], 'paused')", ws_flow_anchors_test_source('ws_flow_pause'));
-	pg_assert_contains("ws_flow_anchor_set_status(\$flow['id'], 'cancelled')", ws_flow_anchors_test_source('ws_flow_bin'));
+	pg_assert_contains("ws_flow_anchor_set_status(\$flow['id'], 'paused')", ws_flow_anchors_test_source('ws_flow_pause_write'));
+	pg_assert_contains("ws_flow_anchor_set_status(\$flow['id'], 'cancelled')", ws_flow_anchors_test_source('ws_flow_bin_write'));
 
 	$start = ws_flow_anchors_test_source('ws_flow_anchor_start');
 

@@ -1103,6 +1103,42 @@ if ($liveform->check_form_errors() == false) {
 
     }
 
+    // The score of a quiz, before anything the form gives (a form saved for
+    // later ended above; it is scored when it is completed,
+    // pg_cf_quiz_rescore()).
+    $quiz_score = null;
+    $quiz_need = ($quiz == 1) ? (int) $quiz_pass_percentage : 0;
+
+    if ($quiz == 1) {
+        $quiz_values = array();
+
+        foreach ($fields as $field) {
+            $quiz_values[$field['id']] = $liveform->get_field_value($field['id']);
+        }
+
+        // A question "Shown when" hid from the visitor was not asked.
+        $quiz_score = pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden, pg_cf_quiz_options($fields));
+
+        // update submitted form with quiz score
+        $query =
+            "UPDATE forms
+            SET quiz_score = ?
+            WHERE id = ?";
+        $result = db_q($query, array((string) $quiz_score, (string) $form_id)) or output_error('Query failed.');
+    }
+
+    $quiz_passed = pg_cf_quiz_passed($quiz_score, $quiz_need);
+
+    // What the form gives goes to those who pass: the membership, the private
+    // folder, the contact group and the offer are off for this submission.
+    // $offer stays, so the e-mails still replace ^^key_code^^, with nothing.
+    if (!$quiz_passed) {
+        $membership = 0;
+        $private = 0;
+        $contact_group_id = 0;
+        $offer_id = 0;
+    }
+
     // create array that will be used to store contact groups that contact should be added to
     $contact_groups = array();
 
@@ -1234,11 +1270,7 @@ if ($liveform->check_form_errors() == false) {
                 case 'new_contacts':
                     if (
                         ($submitter_email_address != '')
-                        && (!db_value(
-                            "SELECT id
-                            FROM contacts
-                            WHERE email_address = '" . e($submitter_email_address) . "'
-                            LIMIT 1"))
+                        && !pg_cf_quiz_address_known($submitter_email_address, (int) $_POST['page_id'], $quiz_need)
                     ) {
                         $eligible = true;
                     }
@@ -1248,11 +1280,7 @@ if ($liveform->check_form_errors() == false) {
                 case 'existing_contacts':
                     if (
                         ($submitter_email_address != '')
-                        && (db_value(
-                            "SELECT id
-                            FROM contacts
-                            WHERE email_address = '" . e($submitter_email_address) . "'
-                            LIMIT 1"))
+                        && pg_cf_quiz_address_known($submitter_email_address, (int) $_POST['page_id'], $quiz_need)
                     ) {
                         $eligible = true;
                     }
@@ -1584,26 +1612,6 @@ if ($liveform->check_form_errors() == false) {
         }
     }
     
-    // if this is a quiz custom form, then calculate score for quiz and update submitted form
-    // (one saved for later is scored when it is completed, pg_cf_quiz_rescore())
-    if (($quiz == 1) && $complete) {
-        $quiz_values = array();
-
-        foreach ($fields as $field) {
-            $quiz_values[$field['id']] = $liveform->get_field_value($field['id']);
-        }
-
-        // A question "Shown when" hid from the visitor was not asked.
-        $quiz_score = pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden, pg_cf_quiz_options($fields));
-        
-        // update submitted form with quiz score
-        $query =
-            "UPDATE forms
-            SET quiz_score = ?
-            WHERE id = ?";
-        $result = db_q($query, array((string) $quiz_score, (string) $form_id)) or output_error('Query failed.');
-    }
-    
     // Remember in session that visitor submitted this form, so we know that
     // this visitor is allowed to view the confirmation for this form on
     // custom form confirmation and form item view pages.
@@ -1834,17 +1842,14 @@ if ($liveform->check_form_errors() == false) {
         pg_form_payment_start((int) $_POST['page_id'], (int) $form_id, $reference_code, $form_fee, (int) $contact_id, $submitter_email_address, (int) $user_id, $send_to);
     }
 
-    // if this is a quiz custom form, then verify that user has passed quiz
-    if (($quiz == 1) && $complete) {
-        // if quiz score is less than the quiz pass percentage, then prepare notice and send user back to custom form
-        if ($quiz_score < $quiz_pass_percentage) {
-            $quiz_notice = lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score));
-            $liveform->add_notice($quiz_notice);
-            pg_form_sent_once_remember(URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to), $quiz_notice);
+    // A quiz that was not passed: back to the form with a notice.
+    if (!$quiz_passed) {
+        $quiz_notice = lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score));
+        $liveform->add_notice($quiz_notice);
+        pg_form_sent_once_remember(URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to), $quiz_notice);
 
-            header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
-            exit();
-        }
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
+        exit();
     }
 
     // If the confirmation type is page, the visitor is logged in,

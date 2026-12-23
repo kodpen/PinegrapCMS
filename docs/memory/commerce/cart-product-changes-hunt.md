@@ -20,7 +20,7 @@ module: cart_product_changes
 
 ## What does a payment's return check?
 - Not whether a product is still on sale, its quantity limits or its required product: the order completes as it was submitted. Before, the return took the line off and sent the shopper back, and the service's message then refused the order too (its lines no longer made the kept subtotal, `order-completion-from-payment.md`): paid, no order.
-- Stock and event places are still checked there (#18222).
+- Nor stock and event places (`paid-order-stock-gone.md`, #18222).
 
 ## What does the designed cart's "Proceed to Checkout" check?
 - Quantity limits, stock and event places (`cart_action.php`), as the classic cart does; a cut or removed line keeps the visitor on the cart. Before, a product sold out while the cart was open went through every step up to the payment.

@@ -47,7 +47,8 @@ function pg_dashboard_widget_15($request, $user)
                     'color' => $badge_color,
                     'badge' => '<i class="bi bi-alarm"></i>',
                     'name'  => h($offer['code'] !== '' ? $offer['code'] : lang('(no code)')),
-                    'aside' => $days_left,
+                    // Its last day is still a day it runs on.
+                    'aside' => ($days_left === 0) ? h(lang('Ends today')) : $days_left,
                     'meta'  => h(isset($offer_sentences[(int) $offer['id']]) ? $offer_sentences[(int) $offer['id']] : '—'),
                 ));
             }

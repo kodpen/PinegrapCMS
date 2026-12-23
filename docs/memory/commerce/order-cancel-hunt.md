@@ -22,6 +22,6 @@ module: ecommerce
 
 ## What was left?
 - Issues opened: Restore of an order whose money already went back (void, returned gift cards) makes it complete unpaid; the order screen's gift card notice after cancelling printed the order's figure with the base symbol (now in base: refund-amounts-base-currency.md).
-- Known, not faults: the mail in the canceller's language (#11423), points not given back on Restore (`store-credit-points-take-back.md`).
+- Known, not faults: the mail in the canceller's language (#11423).
 
 Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/commerce/refund-amounts-base-currency.md
