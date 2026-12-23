@@ -978,8 +978,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             ORDER BY form_field_id ASC";
 					$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
 					$filters = mysqli_fetch_items($result);
+					// A filter that cannot be applied closes the list: its feed has no item.
+					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+					if ($filters_closed)
+					{
+						$sql_where = " AND (0 = 1)";
+					}
 					// loop through all filters in order to prepare SQL
-					foreach ($filters as $filter)
+					foreach ($filters_closed ? array() : $filters as $filter)
 					{
 						// get operand 1
 						$operand_1 = '';
@@ -1391,8 +1397,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					}
 					// prepare SQL for filters
 					$sql_filters = '';
+					// A filter that cannot be applied closes the list: its feed has no item.
+					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+					if ($filters_closed)
+					{
+						$sql_filters = "AND (0 = 1) ";
+					}
 					// loop through all filters in order to prepare SQL
-					foreach ($filters as $filter)
+					foreach ($filters_closed ? array() : $filters as $filter)
 					{
 						// get operand 1
 						$operand_1 = '';

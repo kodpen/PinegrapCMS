@@ -79,6 +79,7 @@ function test_classic_list_every_reader_asks_the_rule()
 	$readers = array(
 		'get_form_list_view.php' => 2,
 		'get_form_view_directory_screen_content.php' => 1,
+		'get_page.php' => 2,
 		'get_sitemap_info.php' => 1,
 		'update_search_index.php' => 1,
 	);
@@ -86,7 +87,7 @@ function test_classic_list_every_reader_asks_the_rule()
 	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/{*,*/*,*/*/*}.php', GLOB_BRACE)) as $path) {
 		$source = (string) file_get_contents($path);
 		$reads  = preg_match_all('/(?<!DELETE )FROM form_list_view_filters/', $source);
-		if (!$reads || in_array(basename($path), array('edit_form_list_view.php', 'get_page.php'), true)) {
+		if (!$reads || basename($path) === 'edit_form_list_view.php') {
 			continue;
 		}
 		$found[basename($path)] = $reads;
