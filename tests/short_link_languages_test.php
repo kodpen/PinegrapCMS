@@ -199,3 +199,21 @@ function test_short_link_languages_messages()
 
 	pg_assert_same(array('notes' => array(), 'warnings' => array()), pg_short_link_languages_messages(array('written' => array(), 'removed' => array(), 'skipped' => array()), '/'), 'nothing to say');
 }
+
+// The save reads what is served before it writes, and writes the links once the
+// new prefixes are stored; without either the plan sees no difference.
+function test_short_link_languages_save_order()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.save.php');
+	$at = array();
+
+	foreach (array('$translation_served_before = ', 'db("UPDATE config SET " . implode', 'pg_tr_prefixes_rewrite($translation_effective_source);', '= pg_short_link_languages_messages(pg_short_link_languages_apply(') as $line) {
+		$at[] = strpos($save, $line);
+	}
+
+	$sorted = $at;
+	sort($sorted);
+
+	pg_assert_false(in_array(false, $at, true), 'every step is there');
+	pg_assert_same($sorted, $at, 'in this order');
+}

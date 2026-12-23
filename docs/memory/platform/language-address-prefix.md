@@ -16,7 +16,7 @@ The router matches the address in lower case only, and the screen's field has `p
 - A language with no row on the form (the source language keeps the row it had as a target) holds its saved prefix ahead of the others (`pg_tr_prefixes_posted()`). Before it another language could take it, and once the source language was changed back two languages shared one address, one of them unreachable.
 
 ## Can a prefix take the name of a page, file or short link?
-- No. A language being added is refused when its lower-cased code is such a name (`pg_tr_name_conflicts()`); a prefix the save changes (`pg_tr_prefixes_changed()`) is refused the same way on its row, listing the names (PR #14343). An unchanged prefix is not checked, so a site that already has such a clash can still save.
+- No. A language being added is refused when its lower-cased code is such a name (`pg_tr_name_conflicts()`); a prefix the save changes (`pg_tr_prefixes_changed()`) is refused the same way on its row, listing the names (PR #14343). Its own links for old addresses do not count ([[language-old-addresses]]). An unchanged prefix is not checked, so a site that already has such a clash can still save.
 - Before it the changed prefix was saved: French moved to /news/ and the page "news" answered with the French home page.
 
 ## What about a site that already stored "pt-BR"?
