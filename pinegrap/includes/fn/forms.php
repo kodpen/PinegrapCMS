@@ -1632,9 +1632,9 @@ function pg_log_actor($user, $ip)
 }
 
 /**
- * Whether a user may clear a log for good (the Site Log's delete controls,
- * the Performance Log's clear action): administrators, or every user who can
- * open the screen when mass deletion is on.
+ * Whether a user may clear a log for good (the clear action of the
+ * Performance Log, the Firewall Log and the 404 log): administrators, or every
+ * user who can open the screen when mass deletion is on.
  *
  * @param mixed $mass_deletion The MASS_DELETION setting.
  * @param mixed $role          The user's role number (USER_ROLE), null when unknown.
@@ -4045,8 +4045,10 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
             case 'signature':
                 $signature_note = pg_signature_file_method_note($data);
 
+                // The ink is dark on a transparent picture, so the picture
+                // brings its own white ground to a dark page or e-mail.
                 if ($prepare_for_html == true) {
-                    $output = '<img src="' . h(OUTPUT_PATH . encode_url_path($data)) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto">'
+                    $output = '<img src="' . h(OUTPUT_PATH . encode_url_path($data)) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto;background-color:#ffffff">'
                         . (($signature_note !== '') ? '<br><span style="overflow-wrap:anywhere">' . h($signature_note) . '</span>' : '');
                     $prepare_for_html = false;
 
