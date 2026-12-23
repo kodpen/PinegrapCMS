@@ -1853,13 +1853,14 @@ function pg_subscription_webhook_event($event, $status_before, $status_after)
  * @param string $event         subscription_events.kind
  * @param string $status_before
  * @param int    $order_id      the renewal order, 0 for none
+ * @param int|null $now         null is the current time
  * @return array
  */
-function pg_subscription_webhook_data($row, $contact_id, $event, $status_before, $order_id)
+function pg_subscription_webhook_data($row, $contact_id, $event, $status_before, $order_id, $now = null)
 {
     // The stored date outlives the last charge: a row cancelled with a payment
     // due is never charged on it.
-    $next = pg_subscription_operator_next_charge($row);
+    $next = pg_subscription_operator_next_charge($row, $now);
 
     return array(
         'id'              => (int) ($row['id'] ?? 0),
