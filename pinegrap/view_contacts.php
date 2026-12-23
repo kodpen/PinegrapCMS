@@ -37,7 +37,7 @@ if (pg_list_edit_requested()) {
             && (((int) $user['role'] < 3) || ($quick_filter !== 'all_duplicate_contacts'));
     });
 
-    $saved = pg_contact_quick_update($edit['user'], $edit['id'], $edit['field'], $edit['value'], $quick_filter, $quick_groups, $edit['was']);
+    $saved = pg_contact_quick_update($edit['user'], $edit['id'], $edit['field'], $edit['value'], $quick_filter, $quick_groups, $edit['was'], $_GET['list_tab'] ?? '');
 
     pg_list_edit_reply($saved, $saved['ok'] ? 200 : 422);
 }
