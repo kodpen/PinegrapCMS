@@ -107,6 +107,12 @@ if (pg_upload_name_blocked($_FILES['upload']['name'])) {
     editor_add_file_answer('', pg_upload_blocked_message($_FILES['upload']['name']));
 }
 
+// The Image dialog puts the file on the page as a picture; the Link dialog
+// links to it, and there any file goes.
+if (!empty($_GET['picture']) && pg_image_file_heic($_FILES['upload']['tmp_name'])) {
+    editor_add_file_refuse(pg_image_heic_refusal($_FILES['upload']['name']));
+}
+
 $file_name = prepare_file_name($_FILES['upload']['name']);
 
 $file_name = get_unique_name(array(

@@ -765,8 +765,11 @@
 
        SVG is deliberately absent even though it is an image: it is a script
        host to a browser, and these files are served from the same origin as
-       the control panel. */
-    var UPLOAD_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'];
+       the control panel.
+
+       A phone's HEIC photo is one, though browsers cannot show it: it goes to
+       the server, whose refusal says how to make a JPEG of it. */
+    var UPLOAD_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'heif'];
 
     function isUploadable(file) {
 

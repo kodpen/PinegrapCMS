@@ -23,6 +23,94 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 
 /**
+ * Whether a file's first bytes say it is a HEIC or HEIF photo: the format
+ * phones take pictures in, which no browser but Safari shows and the image
+ * engine does not read. Read from the ftyp box, never from the name. An AVIF
+ * picture names mif1 among its brands too and is not one. Pure.
+ *
+ * @param string $head the file's first bytes, 64 are enough
+ * @return bool
+ */
+function pg_image_bytes_heic($head)
+{
+    $head = (string) $head;
+
+    if ((strlen($head) < 12) || (substr($head, 4, 4) !== 'ftyp')) {
+        return false;
+    }
+
+    // The box: its size, 'ftyp', the main brand, a version, then the brands
+    // it is compatible with, four letters each.
+    $box = unpack('N', substr($head, 0, 4));
+    $brands = str_split(substr($head, 16, max(0, min(strlen($head), (int) $box[1]) - 16)), 4);
+    array_unshift($brands, substr($head, 8, 4));
+
+    if (array_intersect($brands, array('avif', 'avis'))) {
+        return false;
+    }
+
+    return (bool) array_intersect($brands, array('heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs', 'mif1', 'msf1'));
+}
+
+/**
+ * pg_image_bytes_heic() for a file on the disk; false for one that cannot be
+ * read.
+ *
+ * @param string $path
+ * @return bool
+ */
+function pg_image_file_heic($path)
+{
+    $path = (string) $path;
+
+    return ($path !== '') && is_file($path) && pg_image_bytes_heic((string) @file_get_contents($path, false, null, 0, 64));
+}
+
+/**
+ * What a door that takes pictures says of a HEIC photo: why it is refused
+ * and what to do.
+ *
+ * @param string $name the file's name as sent
+ * @return string plain text
+ */
+function pg_image_heic_refusal($name)
+{
+    return lang(array(
+        'string' => '{var:1} is a HEIC photo, which most browsers cannot show. Save it as a JPEG and add it again. On an iPhone, "Most Compatible" in the Camera settings takes new photos as JPEG.',
+        'vars'   => array(pg_basename((string) $name))));
+}
+
+/**
+ * Takes the HEIC photos out of a multipart file[] field, so the rest of a
+ * batch is stored and each of them is named with its reason.
+ *
+ * @param array $files $_FILES['file'] (name, tmp_name, size, error lists)
+ * @return array files (the same lists without them), failed (name, message)
+ */
+function pg_image_heic_split($files)
+{
+    $failed = array();
+
+    foreach ((array) ($files['tmp_name'] ?? array()) as $index => $path) {
+
+        if (!is_string($path) || !pg_image_file_heic($path)) {
+            continue;
+        }
+
+        $name = (string) ($files['name'][$index] ?? '');
+        $failed[] = array('name' => $name, 'message' => pg_image_heic_refusal($name));
+
+        foreach (array_keys($files) as $list) {
+            if (is_array($files[$list])) {
+                unset($files[$list][$index]);
+            }
+        }
+    }
+
+    return array('files' => $files, 'failed' => $failed);
+}
+
+/**
  * A GD image from a picture's bytes, or false.
  *
  * WebP bytes GD cannot decode (animated, cut short) are not handed to it

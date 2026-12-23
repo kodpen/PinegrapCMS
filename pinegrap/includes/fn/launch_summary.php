@@ -835,6 +835,11 @@ function pg_launch_summary_files_add_held($state, $id, $uploads)
 
         $extension = pg_launch_summary_file_type($head, $name);
 
+        if (($extension === '') && pg_image_file_heic($upload['tmp_name'])) {
+            $out['refused'][] = pg_image_heic_refusal($name);
+            continue;
+        }
+
         if ($extension === '') {
             $out['refused'][] = lang(array('string' => '{var:1} was not sent: send pictures (JPG, PNG, GIF, WebP), PDF, office documents or ZIP files.', 'vars' => array($name)));
             continue;
