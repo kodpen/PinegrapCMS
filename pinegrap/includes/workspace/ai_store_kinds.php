@@ -577,11 +577,36 @@ function ws_ai_store_refund_answer($done, $id)
 }
 
 /**
+ * What the return's order had refunded when the refund on this card was
+ * proposed (ws_change_item_kept()), null for a card kept without it. Pure.
+ *
+ * @param array $change the ws_ai_changes row being written, array() for none
+ * @param int   $id     the return
+ * @return int|null minor units
+ */
+function ws_ai_store_refunded_was($change, $id)
+{
+    if (((string) ($change['record_type'] ?? '') !== 'return') || ((int) ($change['record_id'] ?? 0) !== (int) $id)) {
+        return null;
+    }
+
+    foreach ((array) json_decode((string) ($change['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && (($item['name'] ?? '') === 'amount') && isset($item['from_refunded'])) {
+            return (int) $item['from_refunded'];
+        }
+    }
+
+    return null;
+}
+
+/**
  * A return moved by the person who applies the change, as its screen moves
  * it: pg_return_staff_move() (the audit line, the log and the customer's
  * mail) or pg_return_refund() (the payment service or a recorded refund,
  * its mail). The status the change was read at is sent as status_was, so a
- * return moved in between is not moved again.
+ * return moved in between is not moved again; the order's refunded amount at
+ * the proposal goes as refunded_was, so money given back in between from the
+ * order's screen is not given a second time.
  *
  * @param array      $viewer
  * @param string     $action
@@ -605,6 +630,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
             'amount'    => (int) round((float) ($values['amount'] ?? 0)),
             'method'    => (string) ($values['method'] ?? ''),
             'reference' => ((string) ($values['method'] ?? '') === 'manual') ? (string) ($values['reference'] ?? '') : '',
+            'refunded_was' => ws_ai_store_refunded_was(ws_assist_up_in_hand(), $id),
         );
         $done = pg_return_refund($id, $options, (int) $viewer['id']);
 
@@ -770,7 +796,8 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
 
 /**
  * A row of this file's kinds with what its fields read beside its columns:
- * an attribute's two lists of option changes, empty until one is asked. Pure.
+ * an attribute's two lists of option changes, empty until one is asked, and
+ * what a return's order has refunded by now.
  *
  * @param string $type
  * @param array  $row
@@ -778,7 +805,19 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
  */
 function ws_ai_store_record_of($type, $row)
 {
-    return ($type === 'product_attribute') ? array_merge($row, array('__options_sent' => array(), '__options_removed' => array())) : $row;
+    if ($type === 'product_attribute') {
+        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array()));
+    }
+
+    if (($type === 'return') && pg_schema_has('orders', 'refunded_amount')) {
+        $order = db_item("SELECT refunded_amount FROM orders WHERE id = '" . (int) ($row['order_id'] ?? 0) . "'");
+
+        if (is_array($order) && !empty($order)) {
+            $row['__order_refunded'] = max(0, (int) $order['refunded_amount']);
+        }
+    }
+
+    return $row;
 }
 
 /**
