@@ -75,3 +75,31 @@ function test_site_mails_name_their_sender()
 	pg_assert_true(count($calls) > 60, 'the calls are found');
 	pg_assert_same(array(), $nameless, 'every e-mail names its sender');
 }
+
+// A page drawn for an e-mail has no cookie notice: it lay over the message,
+// and its cookie list was the longest part of the plain text.
+function test_site_mails_pages_carry_no_cookie_notice()
+{
+	pg_assert_false(pg_consent_without_notice(), 'a page for a visitor');
+	pg_assert_true(pg_consent_without_notice(function () {
+		return pg_consent_without_notice();
+	}), 'a page for a mail');
+	pg_assert_same('<body></body>', pg_consent_without_notice(function () {
+		return pg_consent_inject('<body></body>');
+	}), 'nothing is added');
+	pg_assert_true(pg_staff_lang(function () {
+		return pg_consent_without_notice();
+	}), 'a staff notice built from a page');
+
+	try {
+		pg_consent_without_notice(function () {
+			throw new Exception('stopped');
+		});
+	} catch (Exception $e) {
+	}
+
+	pg_assert_false(pg_consent_without_notice(), 'let go when the builder throws');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
+	pg_assert_same(1, preg_match('/pg_consent_without_notice\(function \(\) \{\s+return get_affiliate_sign_up_confirmation_screen\(true\);/', $source), 'the applicant\'s confirmation');
+}
