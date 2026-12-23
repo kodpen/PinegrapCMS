@@ -146,6 +146,7 @@ function form_reply_test_classes()
 		'includes/fn/mail.php'                           => 'by_id',
 		'includes/fn/order_completion.php'               => 'site',
 		'includes/fn/output.php'                         => 'site',
+		'includes/fn/page_copy_parts.php'                => 'site',
 		'includes/fn/privacy_export.php'                 => 'meets',
 		'includes/fn/product_questions.php'              => 'reviews',
 		'includes/fn/reviews.php'                        => 'reviews',
