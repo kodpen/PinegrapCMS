@@ -13,13 +13,13 @@ description: Bug hunt of going back to an older version (2026-12-23, #18482): sn
 - The newest picture version restored after a change outside the Artifact Canvas opened flat (`image-editor-versions-restore.md`).
 - Collection items: rows added since were deleted by the restore's save, answers to removed fields were dropped, both unsaid; revisions past the newest 50 were out of reach (`designer/collection-history.md`, `designer/collection-rows-delete-history.md`).
 - An item restored over the API did not reach the translated pages (`api/api-form-submission-revisions.md`).
+- Notes (#18492): a put back lost the text of the last ten minutes and left the title (`workspace/note-version-put-back.md`).
 
 ## What read clean?
 - Tried on a sandbox: a pick list and a radio button keep a removed choice of a loaded revision; Compare and History of an item at 1440 and 390 px; the way back after a page's Load (Ctrl+Z).
 - Read in the code: the API's page restore records the stored layout first and keeps settings and times; a canvas part put back and an agent's edit undone add a version; retention keeps the base rows; a message's replaced file and who sees it after a redaction; resuming a flow checks the owner's rights anew.
 
 ## What was left?
-- Notes, #18492: a put back loses the text of the last ten minutes and leaves the title.
 - A flow version brought back into the draft (API and MCP only) replaces unpublished changes, which are kept nowhere; `draft_rev` and the dry run are the only guard.
 - After Load and Ctrl+Z, the page's next publish is still labelled "Restored".
 
