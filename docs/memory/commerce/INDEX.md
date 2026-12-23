@@ -343,7 +343,7 @@
 - gift-card-store-credit-hunt.md: Bug hunt of store credit (2026-12-17): a later expiration date given on Edit Gift Card or the API now moves expires_at; what read clean
 - gift-card-use-at-submit.md: The checkout's submit locks each gift card and each customer's store credit the order spends before it reads their balances, until the request ends (pg_order_gift_card_use_lock())
 - gift-cards-hunt.md: Bug hunts of the gift card screens, the card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 12-18 #16177, 12-21 #17260): fixed, read clean, left
-- gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left [decision: decisions-made-product-309.md]
+- gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left [decision: decisions-made-product-309.md, decisions-made-product-311.md]
 - givex-gift-card.md: How Givex gift card replies are read (pg_givex_parse_response), what an unreadable reply does at apply, at the submit check and at redemption, and how to test Givex without the real service.
 - guest-becomes-member-hunt.md: Bug hunt of a guest who later becomes a member with the same e-mail address (2026-12-23): what the new account takes over, what stays with the contact, what read clean, what was left
 - guest-shipment-lookup-hunt.md: Bug hunt of the guest parcel lookup (track_shipment.php): per-address 429 Retry-After fixed; matching, escaping, cache, CSRF, limits and template links read clean
@@ -632,8 +632,8 @@
 - pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115) [decision: here]
 - pick-pack-hunt.md: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles now picked as their products (#15115); what read clean
 - pick-pack-label-gate.md: The site switch "Create a label only after the pack is checked" (PP4b): its config_text row, the one check every outbound label path reads, the not_packed refusal and API 409 pack_not_checked
-- pick-pack-notes.md: The Pack screen shows what the buyer wrote for the parcel (#18731): the shipping form's answers (a gift note) under the scan field, a product form's answers in its line; the pick list has neither
-- pick-pack-pack.md: Orders › Pack (pack.php): access, the order code and the address list, a scan's verdict and its words, the checked pack's label, marketplace accept, audit line and order.packed
+- pick-pack-notes.md: The Pack screen shows what the buyer wrote for the parcel (#18731): the shipping form's answers (a gift note) under the scan field, a product form's answers in its line; the pick list has neither [decision: decisions-made-product-311.md]
+- pick-pack-pack.md: Orders › Pack (pack.php): access, the order code and the address list, a scan's verdict and its words, the checked pack's label, marketplace accept, audit line and order.packed [decision: decisions-made-product-311.md]
 - pick-pack-rules.md: Pick and pack's pure rules (includes/fn/pick_pack.php): shelf address sort, wave rule filter and ship-by day, cancelled order leaving a wave, pick list totals, scan verdict codes, pack state
 - pick-pack-shelf-address.md: Shelf address (product_bins): the "Shelf" box on the stock card, Modify Selected's "Shelf address", shelf import columns, shelf in POST /products/{id}/inventory
 - pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), the count movement note, the held query [decision: here]
@@ -653,6 +653,7 @@
 - product-attribute-no-thanks.md: The 'No Thanks' option (no_value) on the product page: offered where a product of the group lacks the attribute, classic page and designer catalog detail widget
 - product-attribute-options-save.md: How the product attribute create/edit screens clean, check and save options, and what removing one resets
 - product-attribute-title.md: An attribute's shown title (the label, or the name without one) and its "Title: option" line come from includes/fn/product_attributes.php; which readers call it, what printed nothing before (#12987)
+- product-builder-back.md: "Create Product after a refused save: Go back (or Back) brings the options, variant rows, pictures and bundle rows again from the hidden textarea #pg_pb_kept (product_builder.js)"
 - product-builder-hunt.md: Bug hunt of the Product Builder (Create/Edit Product, product_builder.php) 2026-12-18: the variant JSON reader's PHP 8 TypeError fixed, what read clean, what was left
 - product-builder-parent-group.md: The Product Builder's parent group list for a new variant group (PR #4309): no empty choice, opens on the top group; what a posted 0 still does
 - product-bulk-duplicate-code.md: The bulk copy (duplicate_products.php): product code and description rules, why the old "[1]" cut wrote duplicate codes, binned products left out, attribute option field, export redirect

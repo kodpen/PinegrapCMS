@@ -115,7 +115,7 @@
 - site-complete.md: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8b
 - slow-screens-query-count.md: Plan (2026-12-22): five panel screens the problem reports show at 14 to 18 s on a slow database server; each step counts the screen's queries on a sandbox and cuts them; steps SQ1-SQ5
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
-- storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
+- storefront-api-agentic-commerce.md: Plan (approved 2026-10-19, started by the owner 2026-12-23): public storefront API (customer sign-in, cart, checkout), base for the OpenAI ACP and Google UCP bindings; steps SF1-SF9
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route
 - storefront-api-cart-token.md: Storefront API design note: the guest cart token (sealed, no table, bound to the incomplete order and its reference code), its lifetime, how a sign-in adopts the cart, what it may not do
 - storefront-api-customer-token.md: Storefront API design note: the customer token (auth_tokens row of kind customer, short access token, rotated refresh), how it differs from team-device tokens, and the auth_tokens.kind schema proposal
