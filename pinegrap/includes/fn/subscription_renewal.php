@@ -213,26 +213,43 @@ function pg_subscription_renewal_next_at($created_at, $period, $now)
 }
 
 /**
- * The renewal order's figures from the stored line: its unit price and
- * quantity, and the tax that makes up the subscription's amount. Pure.
+ * The renewal order's figures: the unit price and quantity of its line, and
+ * the tax that makes up the subscription's amount. With $item['today'] an
+ * amount the store charges today is split at the product's price and today's
+ * tax rate, and one of before a change as the line it was charged with
+ * (pg_subscription_renewal_known_figures()). Without it (a subscription kept
+ * in another currency than the store's base) the first order's line is
+ * scaled to the amount. Pure.
  *
  * @param array $subscription the subscriptions row (amount)
  * @param array $item         the first order's line (price, quantity,
- *                            tax_total)
- * @return array|null price, quantity, subtotal, tax, total; null when the
- *                    line cannot carry the amount
+ *                            tax_total, tax_rate; today:
+ *                            pg_subscription_price_today(), with last, the
+ *                            last renewal order's line)
+ * @return array|null price, quantity, subtotal, tax, total, and rate when the
+ *                    line's tax rate is known; null when the line cannot
+ *                    carry the amount
  */
 function pg_subscription_renewal_figures($subscription, $item)
 {
     $amount = (int) ($subscription['amount'] ?? 0);
+
+    if (($amount > 0) && is_array($item['today'] ?? null)) {
+        $known = pg_subscription_renewal_known_figures($amount, $item);
+
+        if ($known !== null) {
+            return $known;
+        }
+    }
+
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
     $price = (int) round((float) ($item['price'] ?? 0));
 
     if (isset($item['tax_total']) && ($price > 0)) {
         $line_total = $price * $quantity + (int) round((float) $item['tax_total']);
 
-        // The amount changed after a price notice: the unit price moves with
-        // it and the tax keeps the line's rate.
+        // The amount is another than the line's: the unit price moves with it
+        // and the tax keeps the line's rate.
         if (($line_total > 0) && ($amount > 0) && ($amount !== $line_total)) {
             $price = (int) round($price * $amount / $line_total);
 
@@ -254,6 +271,63 @@ function pg_subscription_renewal_figures($subscription, $item)
         'subtotal' => $subtotal,
         'tax'      => $amount - $subtotal,
         'total'    => $amount,
+    );
+}
+
+/**
+ * pg_subscription_renewal_figures() where today's price and tax rate are
+ * known. In this order: what the store charges today; the last renewal
+ * order's line, then the first order's, when its total is the amount (a
+ * change is told but its date has not come); else the amount split at
+ * today's rate, as the tax is due on the day of the charge. Pure.
+ *
+ * @param int   $amount minor units, more than 0
+ * @param array $item   the first order's line with today
+ * @return array|null null when no line can be made
+ */
+function pg_subscription_renewal_known_figures($amount, $item)
+{
+    $today = $item['today'];
+    $quantity = max(1, (int) ($item['quantity'] ?? 1));
+    $price = (int) round((float) ($today['price'] ?? 0));
+    $rate = (float) ($today['rate'] ?? 0);
+
+    if (pg_subscription_price_amount($item, $price) !== $amount) {
+        $price = 0;
+
+        foreach (array($today['last'] ?? null, $item) as $line) {
+            if (!is_array($line) || !isset($line['tax_total'])) {
+                continue;
+            }
+
+            $line_price = (int) round((float) ($line['price'] ?? 0));
+            $line_quantity = max(1, (int) ($line['quantity'] ?? 1));
+            $tax = (int) round((float) $line['tax_total']);
+
+            if (($line_price > 0) && ($line_price * $line_quantity + $tax === $amount)) {
+                $price = $line_price;
+                $quantity = $line_quantity;
+                $rate = pg_subscription_renewal_line_rate($line, array('subtotal' => $price * $quantity, 'tax' => $tax));
+                break;
+            }
+        }
+    }
+
+    if ($price <= 0) {
+        $price = min((int) round($amount / (1 + $rate / 100) / $quantity), intdiv($amount, $quantity));
+    }
+
+    if ($price <= 0) {
+        return null;
+    }
+
+    return array(
+        'price'    => $price,
+        'quantity' => $quantity,
+        'subtotal' => $price * $quantity,
+        'tax'      => $amount - $price * $quantity,
+        'total'    => $amount,
+        'rate'     => $rate,
     );
 }
 
@@ -434,7 +508,8 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  notice) when price changes are applied; commission (the
  *                  affiliate's commission of a written renewal order);
  *                  unreadable (whether the site's key does not open a
- *                  card_ref)
+ *                  card_ref); today (the product's price and tax rate now)
+ *                  for the price notices
  * @return string the outcome, 'skipped' when another run holds the row or
  *                it is no longer due, 'waiting' when its card is sealed with
  *                another key, 'refused' when it cannot be charged,
@@ -617,12 +692,15 @@ function pg_subscription_renewal_io()
 
             return $result ? mysqli_fetch_assoc($result) : null;
         },
+        'today' => 'pg_subscription_price_today',
     );
 }
 
 /**
  * The first order and its line, what a renewal copies and the driver reads
- * (iyzico wants the buyer and the billing address).
+ * (iyzico wants the buyer and the billing address). The line carries today
+ * (pg_subscription_price_today()) with the last renewal order's line, what
+ * pg_subscription_renewal_figures() splits the amount by.
  *
  * @param array $row the subscriptions row
  * @return array|null order, item
@@ -647,7 +725,37 @@ function pg_subscription_renewal_first_order($row)
         FROM order_items
         WHERE (id = '" . e((int) $row['order_item_id']) . "') AND (order_id = '" . e((int) $row['order_id']) . "')");
 
-    return ($order && $item) ? array('order' => $order, 'item' => $item) : null;
+    if (!$order || !$item) {
+        return null;
+    }
+
+    $item['today'] = pg_subscription_price_today($row);
+
+    if ($item['today'] !== null) {
+        $item['today']['last'] = pg_subscription_renewal_last_line($row);
+    }
+
+    return array('order' => $order, 'item' => $item);
+}
+
+/**
+ * The subscription's line on its last renewal order: the price and tax rate
+ * its amount was charged at last.
+ *
+ * @param array $row the subscriptions row
+ * @return array|null price, quantity, tax_total, tax_rate when stored; null
+ *                    before the first renewal
+ */
+function pg_subscription_renewal_last_line($row)
+{
+    $line = db_item("SELECT oi.price, oi.quantity, oi.tax_total" . (pg_schema_has('order_items', 'tax_rate') ? ', oi.tax_rate' : '') . "
+        FROM subscription_events AS e
+        INNER JOIN order_items AS oi ON oi.order_id = e.order_id
+        WHERE (e.subscription_id = '" . e((int) ($row['id'] ?? 0)) . "') AND (e.kind = 'renewed') AND (e.order_id > 0)
+            AND (oi.product_id = '" . e((int) ($row['product_id'] ?? 0)) . "')
+        ORDER BY e.id DESC, oi.id ASC LIMIT 1");
+
+    return $line ? $line : null;
 }
 
 /**
@@ -692,17 +800,22 @@ function pg_subscription_renewal_save($row, $plan)
 }
 
 /**
- * The rate the renewal's line is charged at (order_items.tax_rate): the first
- * order's line rate when it was stored, since the renewal's tax keeps that
- * line's rate (pg_subscription_renewal_figures()); else the rate the
- * renewal's own tax stands for. Pure.
+ * The rate the renewal's line is charged at (order_items.tax_rate): the one
+ * its figures were made at (pg_subscription_renewal_figures()); else the
+ * first order's line rate when it was stored, which figures without a rate
+ * keep; else the rate the renewal's own tax stands for. Pure.
  *
  * @param array $item    the first order's line (tax_rate when read)
- * @param array $figures pg_subscription_renewal_figures() (subtotal, tax)
+ * @param array $figures pg_subscription_renewal_figures() (subtotal, tax,
+ *                       rate when known)
  * @return float
  */
 function pg_subscription_renewal_line_rate($item, $figures)
 {
+    if (isset($figures['rate'])) {
+        return (float) $figures['rate'];
+    }
+
     if (isset($item['tax_rate']) && ($item['tax_rate'] !== '')) {
         return (float) $item['tax_rate'];
     }
@@ -1757,12 +1870,101 @@ function pg_subscription_price_comparable($row, $base = null)
 }
 
 /**
+ * What the store charges today for a subscription's product: its price, and
+ * the tax rate the cart takes for the first order's address (the line's
+ * recipient, else the billing one). Null for a subscription kept in another
+ * currency than the store's base, whose price and tax stay as they were
+ * made, and when the first order, its recipient or the product is gone.
+ *
+ * @param array $row the subscriptions row (id, currency)
+ * @return array|null price (minor units), rate (percent), step (the smallest
+ *                    unit of the order's money)
+ */
+function pg_subscription_price_today($row)
+{
+    if (!pg_subscription_price_comparable($row)) {
+        return null;
+    }
+
+    $sale = db_item("SELECT o.id AS order_id, o.billing_country, o.billing_state, o.tax_exempt" . (pg_vat_order_ready() ? ', o.vat_id' : '') . ",
+            oi.ship_to_id, st.id AS recipient_id, st.country, st.state,
+            p.price, p.taxable, p.tax_rate" . (pg_schema_has('products', 'tax_class') ? ', p.tax_class' : '') . "
+        FROM subscriptions AS s
+        INNER JOIN orders AS o ON o.id = s.order_id
+        INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        INNER JOIN products AS p ON p.id = s.product_id
+        LEFT JOIN ship_tos AS st ON st.id = oi.ship_to_id
+        WHERE s.id = '" . e((int) ($row['id'] ?? 0)) . "'");
+
+    if (!$sale || (((int) $sale['ship_to_id'] > 0) && ((int) $sale['recipient_id'] <= 0))) {
+        return null;
+    }
+
+    return array(
+        'price' => (string) $sale['price'],
+        'rate'  => pg_subscription_tax_rate_today($sale, date('Y-m-d')),
+        'step'  => pg_order_money_step((int) $sale['order_id']),
+    );
+}
+
+/**
+ * The tax rate the cart takes on a day for a subscription's product and its
+ * first order, from the functions of update_order_item_taxes(): the address's
+ * zone or member state, the product's own rate and class, the Tax switch, the
+ * order's exemption and the reverse charge.
+ *
+ * @param array  $sale the row pg_subscription_price_today() reads
+ * @param string $date Y-m-d
+ * @return float percent, 0 when no tax is taken
+ */
+function pg_subscription_tax_rate_today($sale, $date)
+{
+    $shipped = (int) $sale['ship_to_id'] > 0;
+    $country = (string) ($shipped ? $sale['country'] : $sale['billing_country']);
+    $state = (string) ($shipped ? $sale['state'] : $sale['billing_state']);
+    $list_country = '';
+    $zone_rate = pg_tax_rate_for_buyer_address($country, $state, $date, $list_country);
+    $lines = pg_vat_reverse_charge_lines(array(array(
+        'rate'       => pg_tax_class_line_rate(pg_tax_switched_on(), $sale['taxable'], $sale['tax_rate'], $zone_rate, $list_country, (string) ($sale['tax_class'] ?? 'standard'), $date),
+        'country'    => $country,
+        'ship_to_id' => (int) $sale['ship_to_id'],
+    )), pg_vat_order_tax_mode($sale['tax_exempt'], (string) ($sale['vat_id'] ?? '')), (string) pg_erp_store_country());
+
+    return (float) $lines[0]['rate'];
+}
+
+/**
+ * Whether a line was charged at a tax rate: by its stored rate, else (a line
+ * older than the column) by its tax, which as a share of its order's may lie
+ * one smallest unit off the rate's own figure. Pure.
+ *
+ * @param array $item the line (price, quantity, tax_total, tax_rate)
+ * @param float $rate percent
+ * @param int   $step the smallest unit of the money, in hundredths
+ * @return bool
+ */
+function pg_subscription_line_taxed_at($item, $rate, $step = 1)
+{
+    if (isset($item['tax_rate']) && ($item['tax_rate'] !== '')) {
+        return pg_decimal_units($item['tax_rate'], 3) === pg_decimal_units($rate, 3);
+    }
+
+    $subtotal = (int) round((float) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1));
+
+    return abs(pg_tax_apply_rate($subtotal, $rate) - (int) round((float) ($item['tax_total'] ?? 0))) <= max(1, (int) $step);
+}
+
+/**
  * What a subscription line costs at the product's price now: the unit price
- * times the line's quantity, plus the line's tax at the rate it was charged
- * at. Pure.
+ * times the line's quantity, plus its tax. While $item['today'] is known and
+ * its rate is another than the line's, the tax is the cart's at that rate
+ * (pg_order_line_taxes()); else the line's own tax moves with the price, so
+ * an unchanged price and rate make the amount charged to the minor unit.
+ * Pure.
  *
  * @param array     $item          the first order's line (price, quantity,
- *                                 tax_total)
+ *                                 tax_total, tax_rate; today:
+ *                                 pg_subscription_price_today())
  * @param int|string $product_price products.price, minor units
  * @return int minor units, 0 when no amount can be made
  */
@@ -1774,6 +1976,17 @@ function pg_subscription_price_amount($item, $product_price)
 
     if (($price <= 0) || ($line_price <= 0)) {
         return 0;
+    }
+
+    $today = $item['today'] ?? null;
+
+    if (is_array($today)) {
+        $rate = (float) ($today['rate'] ?? 0);
+        $step = (int) ($today['step'] ?? 1);
+
+        if (!pg_subscription_line_taxed_at($item, $rate, $step)) {
+            return $price * $quantity + (int) pg_order_line_taxes(array(array('amount' => $price * $quantity, 'rate' => $rate)), $step)[0];
+        }
     }
 
     $tax = (int) round((float) ($item['tax_total'] ?? 0));
@@ -1812,14 +2025,14 @@ function pg_subscription_price_effective_at($row, $item, $now)
 
 /**
  * The price notice a running subscription needs now: the product's price
- * makes an amount other than the one last told (the latest notice, else the
- * amount charged). An increase and a decrease alike, so the mail always says
+ * and today's tax rate make an amount other than the one last told (the
+ * latest notice, else the amount charged). An increase and a decrease alike, so the mail always says
  * what will be charged; the same new amount is never told twice. None for a
  * subscription in another currency (pg_subscription_price_comparable()).
  * Pure but for the default base.
  *
  * @param array           $row           the subscriptions row
- * @param array           $item          the first order's line
+ * @param array           $item          the first order's line, with today
  * @param int|string      $product_price products.price
  * @param int|string|null $notice_amount the latest price_notice's amount,
  *                                       null when there is none
@@ -1936,7 +2149,7 @@ function pg_subscription_price_notice_latest($id)
 function pg_subscription_price_notice_sql($one = false)
 {
     return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref,
-            oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date, p.price AS product_price,
+            oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, p.price AS product_price,
             (SELECT e.amount FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'price_notice')
                 ORDER BY e.id DESC LIMIT 1) AS notice_amount
@@ -1963,7 +2176,14 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
 {
     $id = (int) ($found['id'] ?? 0);
 
-    if (($id <= 0) || (pg_subscription_price_notice_plan($found, $found, $found['product_price'] ?? 0, $found['notice_amount'] ?? null, $now) === null)) {
+    if ($id <= 0) {
+        return 'nothing';
+    }
+
+    // The tax rate of today, which the scan's query cannot say.
+    $found['today'] = isset($io['today']) ? call_user_func($io['today'], $found) : null;
+
+    if (pg_subscription_price_notice_plan($found, $found, $found['product_price'] ?? 0, $found['notice_amount'] ?? null, $now) === null) {
         return 'nothing';
     }
 
@@ -1976,6 +2196,11 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
     }
 
     $row = call_user_func($io['notice_read'], $id);
+
+    if (is_array($row)) {
+        $row['today'] = isset($io['today']) ? call_user_func($io['today'], $row) : null;
+    }
+
     $plan = is_array($row) ? pg_subscription_price_notice_plan($row, $row, $row['product_price'] ?? 0, $row['notice_amount'] ?? null, $now) : null;
 
     if ($plan === null) {
