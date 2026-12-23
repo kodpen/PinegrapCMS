@@ -14,7 +14,7 @@ module: pasted_address
 - Also ones with long dashes, direction marks and zero-width characters, and `90 0532…`. `pg_sms_number_sql()` strips the same list (`pg_sms_number_separators()`) from a column.
 
 ## How does a panel search find a phone?
-- `pg_phone_search_digits()` (`includes/fn/sms.php`): seven digits or more, without +90 / 0090 / 0. `pg_phone_search_column()` puts it in a list's search columns; `pg_list_table_search_terms()` then keeps a whole number typed with spaces as one word.
+- `pg_phone_search_digits()` (`includes/fn/sms.php`): seven digits or more, without +90 / 0090 / 0. `pg_phone_search_column()` puts it in a list's search columns.
 - Used by the Contacts search and its three phone filters. Fewer digits are looked for as typed.
 
 ## What does `?email=` of the API accept?
@@ -25,6 +25,6 @@ module: pasted_address
 
 ## What is left?
 - An address with a dotless ı is refused without naming the letter (#18519).
-- The phone filters of Orders and of the order report compare as typed (#18520). Ctrl+K does not search phones.
+- The phone filters of Orders and of the order report compare as typed (#18520). A number typed with spaces in the Contacts search box is cut into words (#18539). Ctrl+K does not search phones.
 
 Related: docs/memory/platform/sms-provider-layer.md

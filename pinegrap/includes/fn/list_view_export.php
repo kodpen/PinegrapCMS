@@ -380,14 +380,14 @@ function pg_list_view_export_request(array $request, $now)
 function pg_list_view_export_scope(array $source, $selection, $search)
 {
     if (!is_array($selection)) {
-        return array('source' => $source, 'terms' => pg_list_table_search_terms($source, $search));
+        return array('source' => $source, 'terms' => pg_list_search_terms($search));
     }
 
     // A list that reads its own batches narrows them itself.
     if (!empty($source['page'])) {
         $source['selection'] = $selection;
 
-        return array('source' => $source, 'terms' => ($selection['mode'] === 'condition') ? pg_list_table_search_terms($source, $selection['search']) : array());
+        return array('source' => $source, 'terms' => ($selection['mode'] === 'condition') ? pg_list_search_terms($selection['search']) : array());
     }
 
     $where = pg_list_table_selection_where($source, $selection);

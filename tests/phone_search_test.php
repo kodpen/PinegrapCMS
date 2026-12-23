@@ -38,21 +38,10 @@ function phone_search_test_source($columns)
 	return pg_list_table_source(array('list' => 'x', 'columns' => array(), 'search' => array('columns' => $columns)));
 }
 
-function test_phone_search_box_keeps_a_spaced_number_whole()
-{
-	$phones = phone_search_test_source(pg_contact_list_search_columns('default', false, array()));
-	pg_assert_same(array('+90 532 000 00 01'), pg_list_table_search_terms($phones, ' +90 532 000 00 01 '));
-	pg_assert_same(array('ali', '532'), pg_list_table_search_terms($phones, 'ali 532'), 'other searches as before');
-	pg_assert_same(array('2024', '5320'), pg_list_table_search_terms($phones, '2024 5320'), 'too short for a whole number');
-
-	$plain = phone_search_test_source(array('orders.order_number'));
-	pg_assert_same(array('+90', '532', '000', '00', '01'), pg_list_table_search_terms($plain, '+90 532 000 00 01'), 'a list without phones');
-}
-
 function test_phone_search_contact_list_compares_digits()
 {
 	$source = phone_search_test_source(pg_contact_list_search_columns('default', false, array()));
-	$where = pg_list_table_search_where($source, pg_list_table_search_terms($source, '0532 000 00 01'));
+	$where = pg_list_table_search_where($source, pg_list_search_terms('+905320000001'));
 
 	foreach (array('business_phone', 'home_phone', 'mobile_phone') as $column) {
 		pg_assert_contains(pg_sms_number_sql('contacts.' . $column) . ' LIKE ?', $where['sql']);
