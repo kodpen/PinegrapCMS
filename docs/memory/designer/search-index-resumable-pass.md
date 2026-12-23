@@ -16,8 +16,9 @@ description: update_search_index.php as a resumable pass (stages, cursor file, s
 - Every run takes the job's lock; a dispatched tick and the panel window carry on the same pass. A dispatched tick and a panel request hold the catalogue's 600 s, a command-line run 14400 s (`pg_search_index_claim_seconds()`, `pg_cron_claim($name, $seconds)`; #4983). Before, every start held 14400 s, and a tick a host's job runner killed outright (no shutdown function, no release) kept the heavy lane closed for four hours.
 
 ## What runs between full passes?
-- The job is hourly (`interval` 3600). A dispatched run with no pass under way and a full pass ended less than a day ago (`pg_search_index_full_due()` on `update_search_index_done`) is a delta (#4837): `pg_search_index_delta_targets()` takes the pages of the index's scope whose own row is older than `page_timestamp`, and the records whose `?r=` row is older than `forms.last_modified_timestamp` (`pg_search_index_record_code()`). It re-indexes those (a record through every visual-editor list that shows it, collected without drawing the pages), keeps no cursor, reads no files, sweeps nothing and writes no completion marker.
-- Waits for the full pass: a page or record without a row, a record indexed at its address name, a classic form record, a calendar event, a file.
+- The job is hourly (`interval` 3600). A dispatched run with no pass under way and a full pass ended less than a day ago (`pg_search_index_full_due()` on `update_search_index_done`) is a delta (#4837): `pg_search_index_delta_targets()` takes the pages of the index's scope whose own row is older than `page_timestamp`, and the records whose row (`?r=` or `/<page>/<name>`, [[help-centre-grows-hunt]]) is older than `forms.last_modified_timestamp`.
+- A delta re-indexes those (a record through every visual-editor list that shows it, collected without drawing the pages), keeps no cursor, reads no files, sweeps nothing and writes no completion marker.
+- Waits for the full pass: a page or record without a row, a classic form record, a calendar event, a file.
 - `pg_search_index_refresh_soon()` (a new design) moves the `_done` marker back a day as well, so the next tick is a full pass: the new pages have no rows for a delta to find.
 
 Panel request guard (POST, token, session closed): `search-index-panel-request.md`.
