@@ -10,7 +10,7 @@ module: calendar
 - "Now" is the site's time zone, as the stored times are.
 
 ## What about an event with no end?
-- The event form always asks for an end after the start; only an old or imported row has none. Its end is its start, so it leaves the list once it begins, as in the API. Show End Time switched off hides the end, it does not remove it.
+- The event form always asks for an end after the start; only an old or imported row has none. Its end is its start, so it leaves the list once it begins. The API agrees for an end equal to the start; a row whose `end_time` is `0000-00-00 00:00:00` it leaves out also before the event begins. Show End Time switched off hides the end, it does not remove it.
 
 ## How does a running event read on the list?
 - The order and the day headings stay by start, so it stands first, under the day it began. One that began on an earlier day also prints its whole date range (`date_and_time_range`), the words the panel's week list gives an event of several days.
