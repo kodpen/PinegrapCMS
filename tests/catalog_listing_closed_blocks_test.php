@@ -127,7 +127,7 @@ function test_catalog_listing_blocks_filters_match_the_site()
 		pg_catalog_filters_offcanvas_inner_html('pgFilters7', 'C', 'P', '', ''),
 	);
 	$drawn = catalog_listing_blocks_test_run('['
-		. '_sdCatalogPriceFilterHtml("", "", "", 5), _sdCatalogPriceFilterHtml("", "10", "90", 1), '
+		. '_sdCatalogPriceFilterHtml("", "", ""), _sdCatalogPriceFilterHtml("", "10", "90"), '
 		. '_sdCatalogStockFilterHtml(7, true, ""), _sdCatalogStockFilterHtml(7, false, "stock=1"), '
 		. '_sdCatalogAttrFiltersHtml(' . $js_attrs . ', { 1: 11 }, "checkboxes", query, 7), '
 		. '_sdCatalogAttrFiltersHtml(' . $js_attrs . ', { 2: 22 }, "buttons", query, 7), '
@@ -137,15 +137,17 @@ function test_catalog_listing_blocks_filters_match_the_site()
 		return;
 	}
 
-	// The site's price boxes are text boxes (a number box drops a comma in an
-	// English browser), the canvas still draws number boxes: only that differs.
-	$boxes = function ($html) {
-		return preg_replace(array('/<input type="number"/', '/ min="0" step="\d+"/'), array('<input type="text" inputmode="decimal" autocomplete="off"', ''), $html);
-	};
-
 	foreach ($site as $i => $html) {
-		$drawn[$i] = ($i < 2) ? $boxes($drawn[$i]) : $drawn[$i];
 		pg_assert_same($html, $drawn[$i], 'the canvas filter part ' . $i . ' is the site\'s');
+	}
+}
+
+// A widget saved with a price step draws as one without: nothing reads it, so
+// no amount is held back between two steps.
+function test_catalog_listing_blocks_stored_price_step_is_not_read()
+{
+	foreach (array('includes/fn/widgets_catalog.php', 'assets/js/style_designer.src.js') as $file) {
+		pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'price_filter_step'), $file);
 	}
 }
 

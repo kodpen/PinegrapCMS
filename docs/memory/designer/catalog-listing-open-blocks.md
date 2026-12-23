@@ -21,5 +21,5 @@ module: widgets_catalog
 - No: same markup, same filters, same addresses.
 
 ## How was it checked?
-- `tests/catalog_listing_closed_blocks_test.php`: each twin byte for byte against its builder (but the price boxes: text boxes on the site since #18518, still number boxes on the canvas) for a catalog with sub groups and a select group, both filter styles, the price form with and without amounts, the stock box on and off, the offcanvas with and without chips (seen red with two classes changed); the wiring.
+- `tests/catalog_listing_closed_blocks_test.php`: each twin byte for byte against its builder for a catalog with sub groups and a select group, both filter styles, the price form with and without amounts, the stock box on and off, the offcanvas with and without chips (seen red with two classes changed); the wiring.
 - `tests/list_search_controls_test.php` reads the price form's labels from its builder.
