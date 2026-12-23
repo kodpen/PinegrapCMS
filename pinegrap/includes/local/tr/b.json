@@ -2447,6 +2447,7 @@
     "booking-enquiry": "konser-talebi",
     "booking-enquiry-details": "konser-talebi-ayrintilari",
     "booking-request": "rezervasyon-talebi",
+    "bookings ahead that lose their staff member: {var:1}": "personelini kaybeden ilerideki randevular: {var:1}",
     "books, festivals": "kitaplar, festivaller",
     "books, search, find a book, author, title, novels, dvd, ebooks": "kitaplar, arama, kitap bul, yazar, eser adı, romanlar, dvd, e-kitaplar",
     "border": "kenarlık",
