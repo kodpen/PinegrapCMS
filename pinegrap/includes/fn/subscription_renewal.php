@@ -1053,7 +1053,9 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     $ship_to_id = 0;
 
     if ((int) $item['ship_to_id'] > 0) {
-        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type';
+        // With the method, whose handling and shipping days and excluded dates
+        // give the ship date. One deleted since gives none, as for any order.
+        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code';
 
         if (pg_ship_to_district_ready()) {
             $copied .= ', district';

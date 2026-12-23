@@ -77,3 +77,19 @@ function test_monthly_box_renewal_carries_the_answers()
 	pg_assert_true($copied !== false, 'the order is written with them');
 	pg_assert_true($copied < strpos($write, 'pg_order_complete($order_id'), 'before the receipt and the webhooks read the order');
 }
+
+// Without its method a recipient has no ship date: the box was on no day's
+// packing, over a holiday as on a working day.
+function test_monthly_box_renewal_keeps_the_shipping_method()
+{
+	$write = monthly_box_year_test_order_write();
+
+	pg_assert_same(1, preg_match("/\\\$copied = '([^']+)'/", $write, $found));
+	$columns = explode(', ', $found[1]);
+	pg_assert_true(in_array('shipping_method_id', $columns, true), 'the ship date is counted by it');
+	pg_assert_true(in_array('shipping_method_code', $columns, true), 'the packer reads it');
+
+	foreach (array('arrival_date', 'shipping_cost', 'original_shipping_cost', 'offer_id', 'ship_date', 'delivery_date', 'packages') as $column) {
+		pg_assert_false(in_array($column, $columns, true), $column . ' is the first parcel\'s own');
+	}
+}
