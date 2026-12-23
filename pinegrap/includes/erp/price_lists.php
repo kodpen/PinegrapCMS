@@ -625,31 +625,37 @@ function erp_account_price_edit_columns()
 
 /**
  * The account price list's cells, drawn the one way the list and the answer
- * to a quick edit both use: the product with its code and badges, the price
- * and the discount, a dash for none. 'sort' is what the browser sorts the
+ * to a quick edit both use: the product with its badges, its code, the price
+ * and the discount, a dash for none, and the net price: what the account pays
+ * (erp_storefront_account_price(), the list price when no terms reach it). 'sort' is what the browser sorts the
  * column by (data-sort). A row whose 'on_list' is empty was taken off the
  * list a moment ago; it keeps its place until the page is reloaded and says
  * so, and typing a price or a discount puts it back.
  *
  * @param array $row product_name, product_sku, enabled, price, discount_rate
- *                   and, from erp_account_price_quick_save(), on_list
- * @return array 'product', 'price' and 'discount' => array('html', 'class'[, 'sort'])
+ *                   list_price and, from erp_account_price_quick_save(), on_list
+ * @param float|string $account_rate the account's discount on everything else
+ * @return array 'product', 'code', 'price', 'discount' and 'net' => array('html', 'class'[, 'sort'])
  */
-function erp_account_price_cells($row)
+function erp_account_price_cells($row, $account_rate = 0)
 {
     $name = (trim((string) $row['product_name']) !== '') ? (string) $row['product_name'] : (string) $row['product_sku'];
     $sku = trim((string) $row['product_sku']);
     $price = (int) $row['price'];
     $rate = (float) $row['discount_rate'];
     $none = '<span class="fg-secondary">—</span>';
+    $net = erp_account_price_net($row, $account_rate);
 
     return array(
         'product' => array(
             'html'  => h($name)
-                . ((($sku !== '') && ($sku !== trim($name))) ? '<div class="small fg-secondary font-monospace">' . h($sku) . '</div>' : '')
                 . (((string) $row['enabled'] !== '1') ? ' <span class="badge theme-secondary">' . lang('Not on sale') . '</span>' : '')
                 . ((array_key_exists('on_list', $row) && empty($row['on_list'])) ? ' <span class="badge theme-warning">' . lang('Taken off the list') . '</span>' : ''),
             'class' => '',
+        ),
+        'code' => array(
+            'html'  => ($sku !== '') ? h($sku) : $none,
+            'class' => 'font-monospace text-nowrap',
         ),
         'price' => array(
             'html'  => ($price > 0) ? h(erp_money_out($price)) : $none,
@@ -661,14 +667,39 @@ function erp_account_price_cells($row)
             'class' => 'text-end text-nowrap',
             'sort'  => number_format($rate, 3, '.', ''),
         ),
+        'net' => array(
+            'html'  => h(erp_money_out($net)),
+            'class' => 'text-end text-nowrap',
+            'sort'  => $net,
+        ),
     );
+}
+
+/**
+ * What an account pays for a product of its price list, in kurus and in the
+ * catalogue's basis: its own price, else the list price less the product's
+ * discount or the account's discount on everything else, else the list price.
+ *
+ * @param array        $row          list_price, price and discount_rate
+ * @param float|string $account_rate the account's discount on everything else
+ * @return int
+ */
+function erp_account_price_net($row, $account_rate)
+{
+    $terms = erp_account_price_terms_pick(array(
+        'entries' => array(0 => array('price' => (int) $row['price'], 'discount_rate' => (float) $row['discount_rate'])),
+        'discount_rate' => (float) $account_rate,
+    ), 0);
+    $list_price = (int) ($row['list_price'] ?? 0);
+
+    return erp_storefront_account_price($list_price, $terms) ?? $list_price;
 }
 
 /**
  * One of an account's terms changed on its price list, saved by
  * erp_account_prices_save() like the rest, and the answer to the quick edit:
- * the cell, and the product's cell, which says when the product left the
- * list.
+ * the cell, the net price it makes, and the product's cell, which says when
+ * the product left the list.
  *
  * erp_account_prices_save() takes a product off the list when it is left
  * with neither a price nor a discount, and the list keeps that rule: clearing
@@ -703,7 +734,7 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
     }
 
     $read = function () use ($account_id, $product_id) {
-        return db_item("SELECT p.id, p.name AS product_sku, p.short_description AS product_name, p.enabled,
+        return db_item("SELECT p.id, p.name AS product_sku, p.short_description AS product_name, p.price AS list_price, p.enabled,
                 (e.product_id IS NOT NULL) AS on_list, COALESCE(e.price, 0) AS price, COALESCE(e.discount_rate, 0) AS discount_rate
             FROM products p
             LEFT JOIN erp_account_prices e ON e.product_id = p.id AND e.account_id = '" . $account_id . "'
@@ -774,9 +805,9 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
         }
     }
 
-    $cells = erp_account_price_cells($after);
+    $cells = erp_account_price_cells($after, $account['discount_rate'] ?? 0);
 
     return array('ok' => true, 'value' => ($field === 'price') ? erp_account_price_input($after['price']) : erp_account_rate_input($after['discount_rate']))
         + $cells[$field]
-        + array('cells' => array('product' => $cells['product']));
+        + array('cells' => array('product' => $cells['product'], 'net' => $cells['net']));
 }
