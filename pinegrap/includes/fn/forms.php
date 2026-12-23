@@ -4040,16 +4040,20 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
             // file name proves nothing to whoever is reading. This is the one
             // field whose whole purpose is to be seen, so the token prints the
             // signature itself - as an image, never a control. What already
-            // happened is shown, not offered again.
+            // happened is shown, not offered again. A signature given by typing
+            // the name says so beside it, as on every screen that shows one.
             case 'signature':
+                $signature_note = pg_signature_file_method_note($data);
+
                 if ($prepare_for_html == true) {
-                    $output = '<img src="' . h(OUTPUT_PATH . encode_url_path($data)) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto">';
+                    $output = '<img src="' . h(OUTPUT_PATH . encode_url_path($data)) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto">'
+                        . (($signature_note !== '') ? '<br><span style="overflow-wrap:anywhere">' . h($signature_note) . '</span>' : '');
                     $prepare_for_html = false;
 
                 // Plain text - an e-mail body, an export - gets an address the
                 // reader can open instead of markup they would have to read.
                 } else {
-                    $output = OUTPUT_PATH . $data;
+                    $output = OUTPUT_PATH . $data . (($signature_note !== '') ? ' (' . $signature_note . ')' : '');
                 }
 
                 break;
