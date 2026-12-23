@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for file paths built from a request or a saved design: the path of
- * a local asset address (pg_asset_decoded_path(), includes/fn/output.php)
+ * a local asset address (pg_asset_decoded_path(), includes/fn/asset_version.php)
  * is decoded before it is checked, and the visual designer writes a design's
  * CSS/JS/JSON asset files only under a plain file name
  * (pg_designer_sync_asset_files(), includes/fn/designer.php).
