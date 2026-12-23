@@ -68,3 +68,14 @@ function test_gift_for_another_packing_slip_prints_the_shipping_form()
 	pg_assert_contains("pg_recipient_answers_html(pg_recipient_answers_rows(\$ship_to['id']))", $source);
 	pg_assert_contains("' . \$output_ship_to_answers . '", $source);
 }
+
+// A present's text asked on the product's form stays on the slip after the
+// product is deleted or its form switched off.
+function test_gift_for_another_packing_slip_keeps_answers_of_a_gone_product()
+{
+	$source = gift_for_another_source('print_packing_slip.php');
+
+	pg_assert_contains("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '\" . (int) \$order_item['id']", $source);
+	pg_assert_contains("get_submitted_product_form_content_without_form_fields(\$order_item['id'], \$quantity_number, 'print')", $source);
+	pg_assert_false(strpos($source, "} elseif (\$order_item['form_quantity_type'] == 'One Form per Product') {") !== false, 'every product form has a number of forms');
+}

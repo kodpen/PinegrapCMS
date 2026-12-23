@@ -268,10 +268,17 @@ foreach ($order_items as $order_item) {
             }
             
         // else there should be one form per product, so set the number of forms to 1
-        } elseif ($order_item['form_quantity_type'] == 'One Form per Product') {
+        } else {
             $number_of_forms = 1;
         }
-        
+
+    // The product was deleted or its form switched off since the order: what
+    // the buyer answered is still on the order, and is printed from there.
+    } else {
+        $number_of_forms = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
+    }
+
+    if ($number_of_forms > 0) {
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
             $output_legend_content = '';
@@ -297,7 +304,9 @@ foreach ($order_items as $order_item) {
                 '<fieldset class="product_form" style="margin-top: .5em; margin-bottom: .5em">
                     ' . $output_legend . '
                     <table>
-                        ' . get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number) . '
+                        ' . ($order_item['form'] == 1
+                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
+                            : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print')) . '
                     </table>
                 </fieldset>';
         }
