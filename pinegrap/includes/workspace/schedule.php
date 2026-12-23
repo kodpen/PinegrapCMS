@@ -1192,25 +1192,7 @@ function ws_event_contact_of($viewer, $event)
         return array('id' => 0, 'label' => '', 'hidden' => true);
     }
 
-    return array('id' => $contact_id, 'label' => ws_event_contact_label($row), 'hidden' => false);
-}
-
-/**
- * A contact's name for a plan item: first and last name, else the company,
- * else the e-mail address.
- *
- * @param array $row first_name, last_name, company, email_address
- * @return string
- */
-function ws_event_contact_label($row)
-{
-    $name = pg_contact_display_name($row['first_name'] ?? '', $row['last_name'] ?? '');
-
-    foreach (array('company', 'email_address') as $column) {
-        $name = ($name !== '') ? $name : trim((string) ($row[$column] ?? ''));
-    }
-
-    return $name;
+    return array('id' => $contact_id, 'label' => pg_contact_heading_name($row), 'hidden' => false);
 }
 
 /**

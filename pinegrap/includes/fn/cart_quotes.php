@@ -982,9 +982,9 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
     }
 
     foreach ($rows as $index => $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-
-        $rows[$index]['contact_name'] = ($person !== '') ? $person : trim((string) $row['company']);
+        // The row holds no e-mail address: the list opens with the store's
+        // right alone, and a contact with nothing else goes by its number.
+        $rows[$index]['contact_name'] = pg_contact_heading_name($row);
         // A deleted contact leaves its id on the quote: the list names it so
         // and links nowhere.
         $rows[$index]['contact_found'] = ((int) $row['contact_found'] > 0);
