@@ -323,7 +323,7 @@ function erp_quote_save($data, $quote_id, $user_id)
             updated_at = UNIX_TIMESTAMP()";
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     if ((int) $quote_id > 0) {
@@ -579,7 +579,7 @@ function erp_quote_to_invoice($quote_id, $user_id)
     // once (screen, API or Workspace) cannot both find it invoiceable and
     // make two drafts: the second waits, then reads it as invoiced.
     if (!erp_tx_begin()) {
-        return array('success' => false, 'invoice_id' => 0, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'invoice_id' => 0, 'error' => erp_tx_error());
     }
 
     db("SELECT id FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
