@@ -34,3 +34,14 @@ function test_email_campaign_report_blank_body_refused()
 		pg_assert_contains('pg_email_campaign_body_error(', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file);
 	}
 }
+
+// The time a design was taken is kept with the body: read from the
+// campaign's last save, any other save hid that the design is newer.
+function test_email_campaign_report_design_taken_time_kept()
+{
+	$body = '<html><body>x</body></html>' . pg_campaign_content_taken_mark(500);
+
+	pg_assert_same(500, pg_campaign_content_taken_at($body, 900), 'the mark, not the last save');
+	pg_assert_same(900, pg_campaign_content_taken_at('<html><body>x</body></html>', 900), 'a body stored without a mark');
+	pg_assert_true(pg_campaign_content_design_changed(700, pg_campaign_content_taken_at($body, 900)), 'still changed after another save');
+}

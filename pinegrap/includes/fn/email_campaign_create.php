@@ -412,13 +412,18 @@ function pg_email_campaign_page_body($page_id)
  * design (its root carries props.pgEmail) goes through the mail pass first:
  * the page's style sheets out, the var() colours written as their hex, the
  * phone style in the head, and no fixed footer when the design draws its
- * own (pg_mail_pass()). Any other page is stored as before.
+ * own (pg_mail_pass()). Any other page is stored as before. The body ends
+ * with the time it was taken (pg_campaign_content_taken_mark()).
  *
  * @param int|string $page_id
  * @return string
  */
 function pg_email_campaign_design_body($page_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+
+    // Read before the page is drawn, so a change saved meanwhile is newer.
+    $taken_at = time();
     $body = pg_email_campaign_page_body($page_id);
     $with_footer = true;
     $own_footer = false;
@@ -454,7 +459,7 @@ function pg_email_campaign_design_body($page_id)
         );
     }
 
-    return $body;
+    return $body . pg_campaign_content_taken_mark($taken_at);
 }
 
 /**
