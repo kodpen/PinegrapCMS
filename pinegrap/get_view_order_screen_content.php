@@ -80,6 +80,16 @@ function get_view_order_screen_body($properties)
 
 
 
+    // What was cancelled or given back since the order was placed, each once
+    // the schema has it.
+    $state_columns = '';
+
+    foreach (array('refunded_amount', 'refund_status', 'cancellation_reason') as $state_column) {
+        if (pg_schema_has('orders', $state_column)) {
+            $state_columns .= 'orders.' . $state_column . ', ';
+        }
+    }
+
     // get order info that we will need to use below
     $query =
         "SELECT
@@ -115,6 +125,7 @@ function get_view_order_screen_body($properties)
             orders.payment_method,
             orders.transaction_id,
             " . (pg_schema_has('orders', 'paid_at') ? 'orders.paid_at,' : '') . "
+            " . $state_columns . "
             orders.card_type,
             orders.card_number,
             orders.cardholder,
@@ -187,6 +198,8 @@ function get_view_order_screen_body($properties)
     // The discount, tax and total the order was charged, or the visitor's
     // cart's discount while it is not placed (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    $output_order_state = pg_order_page_state_html($row);
 
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
@@ -1744,7 +1757,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_return_messages . $output . $output_returns . '
+                '  . $output_return_messages . $output_order_state . $output . $output_returns . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -2763,7 +2776,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_return_messages . $content . $output_returns . '
+                '  . $output_return_messages . $output_order_state . $content . $output_returns . '
             </div>';
 
     }

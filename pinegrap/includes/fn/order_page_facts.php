@@ -91,3 +91,80 @@ function pg_order_line_original($status, $order_date, $product_id, $product_mino
 
     return pg_order_line_original_from($status, $product_minor, $line_minor, $recorded, pg_price_history_currency());
 }
+
+/**
+ * How much of an order's payment came back, in the words of the designed
+ * order page and the shop's order screen. A refund still to be made or one
+ * the payment service refused reads "in progress". Pure.
+ *
+ * @param string $refund_status orders.refund_status
+ * @param int    $total         orders.total, minor units
+ * @param int    $refunded      orders.refunded_amount, minor units
+ * @return string '' without a refund
+ */
+function pg_order_page_refund_words($refund_status, $total, $refunded)
+{
+    $words = pg_sw_entity_refund_words((string) $refund_status);
+
+    if (($words !== '') || ((int) $refunded <= 0)) {
+        return $words;
+    }
+
+    return ((int) $refunded >= (int) $total) ? (string) lang('Refunded') : (string) lang('Partially refunded');
+}
+
+/**
+ * The notice of a cancelled or refunded order at the top of My Account's
+ * order page. Drawn by the page and not by its layout, so that a custom
+ * layout saved earlier carries it. Amounts print as the page's totals do.
+ *
+ * @param array $order the orders row: status, total, and once the schema has
+ *                     them refunded_amount, refund_status, cancellation_reason
+ * @param callable|null $money minor units to HTML; null prints as the page does
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_order_page_state_html($order, $money = null)
+{
+    if ($money === null) {
+        $money = function ($minor) {
+            return prepare_price_for_output($minor, false, '', 'html');
+        };
+    }
+
+    $status = (string) ($order['status'] ?? '');
+
+    if ($status === 'incomplete') {
+        return '';
+    }
+
+    $cancelled = ($status === 'cancelled');
+    $total = (int) ($order['total'] ?? 0);
+    $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
+    $refund_words = pg_order_page_refund_words((string) ($order['refund_status'] ?? ''), $total, $refunded);
+    $reason = trim((string) ($order['cancellation_reason'] ?? ''));
+    $lines = array();
+
+    if ($cancelled) {
+        $lines[] = '<strong>' . h(lang('This order was cancelled.')) . '</strong>';
+
+        if ($reason !== '') {
+            $lines[] = h(lang(array('string' => 'Cancellation reason: {var:1}', 'vars' => array($reason))));
+        }
+    }
+
+    if ($refund_words !== '') {
+        $lines[] = $cancelled ? h($refund_words) : '<strong>' . h($refund_words) . '</strong>';
+    }
+
+    if ($refunded > 0) {
+        $lines[] = h(lang('Total Refunded')) . ': ' . $money($refunded);
+        $lines[] = h(lang('Net Total')) . ': ' . $money(max(0, $total - $refunded));
+    }
+
+    if (!$lines) {
+        return '';
+    }
+
+    return '<div class="order_state alert ' . ($cancelled ? 'alert-warning' : 'alert-info') . '" role="status" style="margin-bottom: 15px">'
+        . implode('<br />', $lines) . '</div>';
+}

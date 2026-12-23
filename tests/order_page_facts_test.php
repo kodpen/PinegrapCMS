@@ -58,3 +58,49 @@ function test_order_pages_strike_through_the_price_of_the_day()
 		pg_assert_same(0, preg_match('/pg_order_line_price_output\(\$(original_product_price|item\[\'product_price\'\])/', $source), $file . ': not today\'s price');
 	}
 }
+
+function order_page_facts_test_money($minor)
+{
+	return '$' . number_format($minor / 100, 2);
+}
+
+function test_order_page_says_cancelled_and_what_was_given_back()
+{
+	pg_assert_same('', pg_order_page_state_html(array('status' => 'complete', 'total' => '5000', 'refunded_amount' => '0')), 'nothing to say');
+	pg_assert_same('', pg_order_page_state_html(array('status' => 'incomplete', 'total' => '5000', 'refunded_amount' => '900')), 'a cart');
+	pg_assert_same('', pg_order_page_state_html(array('status' => 'complete', 'total' => '5000')), 'a schema without the columns');
+
+	$html = pg_order_page_state_html(array('status' => 'cancelled', 'total' => '5000', 'refunded_amount' => '2000', 'refund_status' => 'manual_required', 'cancellation_reason' => 'Out of <stock>'), 'order_page_facts_test_money');
+
+	pg_assert_contains(lang('This order was cancelled.'), $html, 'cancelled');
+	pg_assert_contains('Out of &lt;stock&gt;', $html, 'the reason, escaped');
+	pg_assert_contains(lang('Refund in progress'), $html, 'the rest is still to come');
+	pg_assert_contains(lang('Total Refunded') . ': $20.00', $html, 'the refunded amount');
+	pg_assert_contains(lang('Net Total') . ': $30.00', $html, 'the net total');
+}
+
+function test_order_page_refund_words()
+{
+	pg_assert_same('', pg_order_page_refund_words('', 5000, 0), 'no refund');
+	pg_assert_same(lang('Partially refunded'), pg_order_page_refund_words('', 5000, 2000), 'a return refunded a part');
+	pg_assert_same(lang('Refunded'), pg_order_page_refund_words('', 5000, 5000), 'a return refunded all');
+	pg_assert_same(lang('Refunded'), pg_order_page_refund_words('refunded', 5000, 0), 'the payment was voided, which writes no amount');
+	pg_assert_same(lang('Refund in progress'), pg_order_page_refund_words('failed', 5000, 0), 'a refund the shop still owes');
+
+	$html = pg_order_page_state_html(array('status' => 'complete', 'total' => '5000', 'refunded_amount' => '2000', 'refund_status' => ''), 'order_page_facts_test_money');
+	pg_assert_contains(lang('Partially refunded'), $html, 'an order not cancelled says it too');
+	pg_assert_same(false, strpos($html, lang('This order was cancelled.')), 'and not that it was cancelled');
+}
+
+function test_order_page_draws_the_state_above_both_layouts()
+{
+	$source = order_page_facts_test_source('get_view_order_screen_content.php');
+
+	pg_assert_contains('$output_order_state = pg_order_page_state_html($row);', $source, 'read from the order');
+	pg_assert_contains("\$output_return_messages . \$output_order_state . \$output . ", $source, 'the system layout');
+	pg_assert_contains("\$output_return_messages . \$output_order_state . \$content . ", $source, 'the custom layout');
+
+	foreach (array('refunded_amount', 'refund_status', 'cancellation_reason') as $column) {
+		pg_assert_contains("'" . $column . "'", $source, $column . ' is read once the schema has it');
+	}
+}
