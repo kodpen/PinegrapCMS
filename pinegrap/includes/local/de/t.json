@@ -7415,6 +7415,7 @@
     "The plan shows on the customer's card and history, only to those who may see the plan.": "Der Plan erscheint auf der Karte und im Verlauf des Kunden, nur für diejenigen, die den Plan sehen dürfen.",
     "The plan starts at that visit, with a vet who examines your pet.": "Der Plan beginnt mit diesem Besuch, bei einer Tierärztin, die Ihr Tier untersucht.",
     "The plan starts at the first check; you pay each month or the whole year at once.": "Der Plan beginnt mit der ersten Kontrolle; Sie zahlen monatlich oder das ganze Jahr auf einmal.",
+    "The plan was last worked out on {var:1}: the scheduled task that renews it every night has not run since. Days left, order-by days and quantities are of that day.": "Der Plan wurde zuletzt am {var:1} berechnet: Die geplante Aufgabe, die ihn jede Nacht erneuert, ist seitdem nicht gelaufen. Resttage, Bestelltage und Mengen sind von diesem Tag.",
     "The plan was saved.": "Der Plan wurde gespeichert.",
     "The plan, how many cars, which classes and for how long. No tax number or ID is asked here.": "Der Plan, wie viele Autos, welche Klassen und wie lange. Hier wird keine Steuernummer und keine ID abgefragt.",
     "The plan, the people to call, the rules. @ and # tags work here too.": "Der Plan, die anzurufenden Personen, die Regeln. @- und #-Markierungen funktionieren hier auch.",

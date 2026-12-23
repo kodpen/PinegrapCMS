@@ -51,3 +51,37 @@ function test_site_left_alone_blocks_chip_opens_its_span()
 	pg_assert_same('view_waf_log.php', pg_dashboard_v2_chip_url('view_waf_log.php', $now - 3 * 86400, $now), 'three days: the log opens on 7');
 	pg_assert_same('view_waf_log.php?range=30', pg_dashboard_v2_chip_url('view_waf_log.php', $now - 180 * 86400, $now), 'half a year');
 }
+
+// The Exchange rates card names the day the daily rates stopped instead of
+// "Updated every day", once the newest is over a week old (the days the card
+// carries a rate over a weekend or a holiday).
+function test_site_left_alone_exchange_rates_card_names_the_last_day()
+{
+	$fresh = lang('Updated every day · last 7 days');
+
+	pg_assert_same($fresh, pg_dashboard_v2_fx_note(array('EUR' => '2026-12-22', 'TRY' => '2026-12-16'), '2026-12-23'));
+
+	$stopped = pg_dashboard_v2_fx_note(array('EUR' => '2026-08-25', 'TRY' => '2026-08-20'), '2026-12-23');
+	pg_assert_contains(prepare_form_data_for_output('2026-08-25', 'date', false), $stopped, 'the newest day there is');
+	pg_assert_true(strpos($stopped, $fresh) === false, 'not updated every day');
+
+	$one = pg_dashboard_v2_fx_note(array('EUR' => '2026-12-22', 'TRY' => '2026-08-20'), '2026-12-23');
+	pg_assert_contains('TRY', $one, 'the currency that stopped');
+	pg_assert_true(strpos($one, 'EUR') === false, 'the other is up to date');
+
+	pg_assert_same(lang('No daily rate is recorded.'), pg_dashboard_v2_fx_note(array('EUR' => '', 'TRY' => ''), '2026-12-23'), 'rates typed by hand');
+	pg_assert_same($fresh, pg_dashboard_v2_fx_note(array(), '2026-12-23'), 'no other currency');
+}
+
+// A rate carried from before the seven days is not read as "no change".
+function test_site_left_alone_exchange_rates_card_claims_no_change()
+{
+	$dates = array('2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23');
+	$currency = array('id' => 7, 'base' => 0, 'code' => 'EUR', 'name' => 'Euro', 'exchange_rate' => '0.92');
+
+	$rows = pg_dashboard_v2_fx_rows(array($currency), array('EUR' => array('2026-12-14' => 1.08)), $dates, '$');
+	pg_assert_same('', $rows[0]['change'], 'the last rate is nine days old');
+
+	$rows = pg_dashboard_v2_fx_rows(array($currency), array('EUR' => array('2026-12-14' => 1.08, '2026-12-17' => 1.08)), $dates, '$');
+	pg_assert_same(lang('no change'), $rows[0]['change'], 'a rate within the week');
+}

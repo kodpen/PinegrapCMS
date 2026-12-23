@@ -7646,6 +7646,7 @@
     "The plan shows on the customer's card and history, only to those who may see the plan.": "Plan, müşterinin kartında ve geçmişinde yalnızca planı görebilenlere görünür.",
     "The plan starts at that visit, with a vet who examines your pet.": "Plan, evcil hayvanınızı muayene eden bir veteriner hekimle o ziyarette başlar.",
     "The plan starts at the first check; you pay each month or the whole year at once.": "Plan ilk kontrolde başlar; her ay ya da tüm yılı bir kerede ödersiniz.",
+    "The plan was last worked out on {var:1}: the scheduled task that renews it every night has not run since. Days left, order-by days and quantities are of that day.": "Plan en son {var:1} tarihinde hesaplandı: onu her gece yenileyen zamanlanmış görev o günden beri çalışmadı. Kalan gün, son sipariş günü ve adetler o güne ait.",
     "The plan was saved.": "Plan kaydedildi.",
     "The plan, how many cars, which classes and for how long. No tax number or ID is asked here.": "Plan, kaç araç, hangi sınıflar ve ne kadar süre. Burada vergi numarası ya da kimlik sorulmaz.",
     "The plan, the people to call, the rules. @ and # tags work here too.": "Plan, aranacak kişiler, kurallar. @ ve # etiketleri burada da çalışır.",
