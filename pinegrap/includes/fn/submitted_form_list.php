@@ -2136,52 +2136,6 @@ function pg_submitted_form_import_complete($cell)
 }
 
 /**
- * An imported cell of a date, date and time or time field as the add screen
- * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'. The export's ISO
- * form, the site's day and month order and the dotted Turkish date are read
- * (pg_date_input_iso()). An empty cell is ''; a value that is no real date
- * or time is null, so the caller leaves the field empty and names the line.
- * Other field types are returned as they are.
- *
- * @param mixed  $value
- * @param string $type the form field's type
- * @return string|null
- */
-function pg_submitted_form_import_value($value, $type)
-{
-    $value = (string) $value;
-
-    if (!in_array($type, array('date', 'date and time', 'time'), true)) {
-        return $value;
-    }
-
-    $value = trim($value);
-    if ($value === '') {
-        return '';
-    }
-
-    if ($type === 'date') {
-        $date = pg_date_input_iso($value);
-        return ($date !== '') ? $date : null;
-    }
-
-    if ($type === 'time') {
-        return validate_time($value) ? (string) prepare_form_data_for_input($value, 'time') : null;
-    }
-
-    if (!preg_match('/^(\S+?)(?:T|\s+)(\d.*)$/u', $value, $parts)) {
-        return null;
-    }
-
-    $date = pg_date_input_iso($parts[1]);
-    if (($date === '') || !validate_time($parts[2])) {
-        return null;
-    }
-
-    return $date . ' ' . prepare_form_data_for_input($parts[2], 'time');
-}
-
-/**
  * The custom forms a submission may be added to: the ones whose page is not
  * in the Recycle Bin. The Forms screen's own filter keeps the binned ones,
  * their submissions are still listed. Pure.
