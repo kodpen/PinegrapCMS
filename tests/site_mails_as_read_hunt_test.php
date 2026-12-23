@@ -103,3 +103,13 @@ function test_site_mails_pages_carry_no_cookie_notice()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
 	pg_assert_same(1, preg_match('/pg_consent_without_notice\(function \(\) \{\s+return get_affiliate_sign_up_confirmation_screen\(true\);/', $source), 'the applicant\'s confirmation');
 }
+
+// Eleven table cells in one row were 470 px wide on a 390 px phone: 9 and 10,
+// the happiest answers, were out of sight.
+function test_site_mails_survey_buttons_wrap()
+{
+	$html = pg_feedback_mail_html(PG_FEEDBACK_NPS, 'Q', 'C', array('scores' => array_fill(0, 11, 'https://example.com/')));
+
+	pg_assert_false(strpos($html, '<td') !== false, 'no single row of cells');
+	pg_assert_same(10, substr_count($html, '</a> <a '), 'a space to break the row at');
+}
