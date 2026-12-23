@@ -96,145 +96,31 @@ pg_password_reset_guard($email);
 // A visitor kept to the panel gets the built-in e-mail, so nothing is found.
 $pg_reset_email = $pg_kept_to_panel ? null : pg_account_email_setting('forgot_password', 'reset', $pg_widget_id);
 
-// If there is not an error then get user info.
-if (!$form->check_form_errors()) {
-    $user = db_item(
-        "SELECT
-            user_id AS id,
-            user_username AS username,
-            user_email AS email
-        FROM user
-        WHERE user_email = '" . e($email) . "'" . pg_user_enabled_sql());
-
-    // No account for this address (a disabled account counts as none): answer
-    // exactly as if there were one.
-    //
-    // Naming the miss turned this form into a lookup service. Anyone could
-    // submit addresses and read back which ones this site holds - a list worth
-    // money to whoever sends the phishing that follows, and a plausible motive
-    // for the flood this endpoint took on 2026-08-31.
-    //
-    // The confirmation below is deliberately worded as a condition ("if this
-    // address is registered") rather than a claim, so it is true either way
-    // and no one is told their mail is on its way when it is not.
-    //
-    // The column's collation also folds accents, so "jane@exámple.com" finds
-    // the account of "jane@example.com". An address that differs from the
-    // stored one by more than letter case is treated as unknown: no token is
-    // written, and the reset link only ever goes to the stored address.
-    if (empty($user['id']) || !pg_password_reset_address_matches($email, $user['email'])) {
-        pg_account_email_reset_unsent($pg_reset_email);
-
-        $form->remove();
-        $form->assign_field_value('screen', 'confirm');
-        $form->add_notice(lang('If this email address is registered, then we have sent password reset instructions to it. Please also check your spam folder.'));
-
-        go($url);
-    }
-}
-
 // If there is an error, forward user back to previous screen.
 if ($form->check_form_errors()) {
     go($url);
 }
 
-// The account's password hint is never shown here: a hint for a known
-// address and the confirmation for an unknown one would tell anyone which
-// addresses hold an account, and what their hint says. The hint stays on the
-// forms of a signed-in user (register, change password, Edit User).
+// The lookup, the token and the e-mail. It says nothing of whether the
+// address has an account.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/password_reset_request.php');
 
-// Create a function to get token for email link, because, if the token that we generate is already
-// in use, then we will need to use recursion to generate a different token.
-
-function get_token() {
-
-    // Create a random token with lower and uppercase characters and numbers.  We use a length of 16
-    // because it will result in a strong token, but it is also short enough so that the link in the
-    // email will not break.
-
-    $token['token'] = get_random_string(array(
-        'type' => 'letters_and_numbers',
-        'length' => 16));
-
-    // Get the hash of the token, because that is how we store it in db.  We store a hash of the
-    // token because the token is basically a password that is stored in the db.  If there is a
-    // vulnerability that allows someone read access to db, this will prevent attacker from getting
-    // token.  Hashing the token is not as important as hashing a password, because the token is
-    // not a user's personal password that might be used on multiple sites and token is also
-    // time-limited, however we might as well hash it.  We are using sha256 instead of bcrypt,
-    // because bcrypt would require us to include user id in set password link in email, which
-    // would complicate URL and make it longer, which might result in email client breaking link.
-
-    $token['hash'] = hash('sha256', $token['token']);
-    
-    // If the token already exists, then use recursion to generate new token.
-    if (db("SELECT user_id FROM user WHERE token = '" . $token['hash'] . "' LIMIT 1")) {
-        return get_token();
-        
-    // Otherwise the token is not already in use, so return token.
-    } else {
-        return $token;
-    }
-}
-
-$token = get_token();
-
-// Insert token into database
-db(
-    "UPDATE user 
-    SET 
-        token = '" . $token['hash'] . "',
-        token_timestamp = UNIX_TIMESTAMP()
-    WHERE user_id = '" . $user['id'] . "'");
-
-// Send reset password email to user. We use a short query string parameter ("k") for the token, to
-// prevent the link from from being too long and breaking in email clients.  We use "k" instead of
-// "t" for the token, because "t" is already used for tracking codes.
-//
-// The link is built from the configured hostname, never from the request's
-// Host header: this endpoint takes anonymous posts, so a spoofed header would
-// otherwise mail the victim a reset link that hands the token to another host.
-//
-// Both e-mails go to the address stored on the account, never the one typed,
-// and are marked secret: the link is kept out of the failure log and the
-// failure notice to the site's address. The designed e-mail (the page the
-// forgot password widget names, see pg_account_email_send_reset()) is sent
-// when its page shows the link; otherwise, and for a visitor kept to the
-// panel (whose link opens the panel's own screen), the built-in text.
-
-// The page the visitor came from (send_to) rides along, so setting the
-// password leads back there (see pg_password_reset_link()).
-$reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . $set_password_url, $token['token'], $send_to);
-
-if (
-    $pg_kept_to_panel
-    || !pg_account_email_send_reset($user['id'], $user['email'], $reset_link, $token['token'], $pg_reset_email)
-) {
-    email(array(
-        'to' => $user['email'],
-        'from_name' => ORGANIZATION_NAME,
-        'from_email_address' => EMAIL_ADDRESS,
-        'subject' => lang('Reset Password'),
-        'body' =>
-            lang('We received a request to reset your password. You can reset your password by clicking the link below.') . "\n" .
-            "\n" .
-            $reset_link . "\n" .
-            "\n" .
-            lang('If you did not make this request, then you may safely ignore this email, and your password will remain the same.'),
-        'source' => 'account',
-        'queue' => true,
-        'secret' => true));
-}
-
-log_activity(pg_log_lang(array('string' => 'User requested reset password email.')), $user['username']);
+pg_password_reset_request($email, $send_to, $set_password_url, $pg_reset_email, $pg_kept_to_panel);
 
 $form->remove();
 
 $form->assign_field_value('screen', 'confirm');
 
-// Word for word the message an unknown address gets. Unifying the outcome is
-// the whole point: two confirmations that read differently are still an
-// answer to "does this address have an account here", just a politer one.
+// One message, whether or not the address has an account.
+//
+// Naming the miss turned this form into a lookup service. Anyone could
+// submit addresses and read back which ones this site holds - a list worth
+// money to whoever sends the phishing that follows, and a plausible motive
+// for the flood this endpoint took on 2026-08-31.
+//
+// The confirmation is deliberately worded as a condition ("if this address
+// is registered") rather than a claim, so it is true either way and no one is
+// told their mail is on its way when it is not.
 $form->add_notice(lang('If this email address is registered, then we have sent password reset instructions to it. Please also check your spam folder.'));
 
 go($url);

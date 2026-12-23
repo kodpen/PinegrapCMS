@@ -5478,6 +5478,7 @@
     "Customer reviews": "Müşteri değerlendirmeleri",
     "Customer reviews in cards side by side: five stars, the quote, a photo, a name and a role.": "Yan yana kartlarda müşteri yorumları: beş yıldız, alıntı, fotoğraf, ad ve görev.",
     "Customer service teams": "Müşteri hizmetleri ekipleri",
+    "Customer sign-in waits for the site's database update. Run the software upgrade to finish it.": "Müşteri girişi sitenin veritabanı güncellemesini bekliyor. Tamamlamak için yazılım yükseltmesini çalıştırın.",
     "Customer signature": "Müşteri imzası",
     "Customer stories": "Müşteri hikâyeleri",
     "Customer visit": "Müşteri ziyareti",
@@ -6036,5 +6037,9 @@
     "custom, photo, design, theme": "özel, fotoğraf, tasarım, tema",
     "custom_field_name": "ozel_alan_adi",
     "custom_token_name": "ozel_token_adi",
-    "customer": "müşteri"
+    "customer": "müşteri",
+    "customer account opened through an application ({var:1})": "bir uygulama üzerinden müşteri hesabı açıldı ({var:1})",
+    "customer sign-in through an application was refused (email or username: {var:1})": "bir uygulama üzerinden müşteri girişi reddedildi (e-posta veya kullanıcı adı: {var:1})",
+    "customer signed in through an application ({var:1})": "müşteri bir uygulama üzerinden oturum açtı ({var:1})",
+    "customer signed out through an application ({var:1})": "müşteri bir uygulama üzerinden oturumu kapattı ({var:1})"
 }
