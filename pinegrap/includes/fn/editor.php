@@ -402,7 +402,8 @@ function pg_ckeditor_output_config()
  * get_wysiwyg_editor_code(): empty when $allowed is false (a visitor, or a
  * user with no folder to edit), so the Link and Image dialogs show no Upload
  * tab. $base is the software address, $folder_id the
- * folder an upload goes to (0: the endpoint's default).
+ * folder an upload goes to (0: the endpoint's default). The Image dialog's
+ * address says picture=1: the endpoint then refuses a photo no browser shows.
  */
 function _pg_wysiwyg_file_properties($allowed, $base, $token, $folder_id)
 {
@@ -423,7 +424,7 @@ function _pg_wysiwyg_file_properties($allowed, $base, $token, $folder_id)
     return 'filebrowserUploadMethod: "form",
                 clipboard_handleImages: false,
                 filebrowserUploadUrl: "' . $upload . '",
-                filebrowserImageUploadUrl: "' . $upload . '",';
+                filebrowserImageUploadUrl: "' . $upload . '&picture=1",';
 }
 
 /**

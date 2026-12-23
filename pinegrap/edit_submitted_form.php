@@ -939,6 +939,9 @@ if (!$_POST) {
             // leaves them as this save made them.
             $files_changed = array();
 
+            // What to say of each upload the server could not keep.
+            $uploads_failed = array();
+
             // Whether this save is the one that completes the record.
             $completed_now = $new_complete && pg_submitted_form_take_complete($id);
 
@@ -972,16 +975,6 @@ if (!$_POST) {
                         if (isset($_FILES[$field['id']]) == true) {
                             // If a new file was uploaded, then deal with that.
                             if ($_FILES[$field['id']]['name'] != '') {
-                                $files_changed[] = $field['id'];
-
-                                // The file it replaces goes, with the field's rows
-                                // (the same removal the API's update uses).
-                                $removed_file = pg_submitted_form_remove_upload($id, $field['id']);
-
-                                if ($removed_file !== '') {
-                                    log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);
-                                }
-
                                 $user_id = '';
 
                                 // If the user is logged in, then store user id.
@@ -989,19 +982,25 @@ if (!$_POST) {
                                     $user_id = USER_ID;
                                 }
 
+                                // The new file is stored first: when the server cannot
+                                // keep it (a full disk), the file the record has stays
+                                // and the page says so.
                                 $file_id = pg_submitted_form_store_upload($field, $user_id);
 
-                                db(
-                                    "INSERT INTO form_data (
-                                        form_id,
-                                        form_field_id,
-                                        file_id,
-                                        name)
-                                    VALUES (
-                                        '" . $id . "',
-                                        '" . $field['id'] . "',
-                                        '" . $file_id . "',
-                                        '" . escape($field['name']) . "')");
+                                if ($file_id <= 0) {
+                                    $uploads_failed[] = h(lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => array(pg_basename((string) $_FILES[$field['id']]['name'])))));
+                                    continue;
+                                }
+
+                                $files_changed[] = $field['id'];
+
+                                // The file it replaces goes, with the field's rows
+                                // (the same replacement the API's update uses).
+                                $removed_file = pg_submitted_form_set_upload($id, $field, $file_id);
+
+                                if ($removed_file !== '') {
+                                    log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);
+                                }
 
                             // Otherwise if this field is optional and the existing file was set to be deleted, then delete it.
                             } else if (
@@ -1059,7 +1058,7 @@ if (!$_POST) {
 
             // The rows of its rows fields, before the record's revision is
             // taken, so its History holds the list as saved.
-            $rows_failed = pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $rows_office_access);
+            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $rows_office_access));
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 

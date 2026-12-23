@@ -695,7 +695,11 @@ function pg_note_docx_picture(&$doc, $line)
     $part = 'media/image' . $id . '.' . (($kind === 'jpeg') ? 'jpeg' : $kind);
     $doc['pictures'][$part] = $path;
     $rel = pg_note_docx_rel($doc, 'image', $part);
-    list($cx, $cy) = pg_office_docx_picture_extent((int) $size[0], (int) $size[1], PG_NOTE_DOCX_TEXT_WIDTH);
+    // A phone photo is stored on its side with a tag that says how to turn
+    // it, which Word does not read: the drawing turns it, and it is measured
+    // as it is shown.
+    $turn = ($kind === 'jpeg') ? max(1, pg_image_jpeg_exif_orientation($path)) : 1;
+    list($cx, $cy) = pg_office_docx_picture_extent((int) $size[($turn >= 5) ? 1 : 0], (int) $size[($turn >= 5) ? 0 : 1], PG_NOTE_DOCX_TEXT_WIDTH);
     // A tall one (a long page's screenshot) is scaled to the text's height.
     $tallest = PG_NOTE_DOCX_PICTURE_HEIGHT * 635;
 
@@ -703,6 +707,15 @@ function pg_note_docx_picture(&$doc, $line)
         $cx = max(1, (int) round($cx * $tallest / $cy));
         $cy = $tallest;
     }
+
+    // A drawing turned a quarter keeps its stored size; the turn gives the
+    // line the shown one (pg_office_docx_picture_paragraph()).
+    if ($turn >= 5) {
+        list($cx, $cy) = array($cy, $cx);
+    }
+
+    list($rot, $flip_h, $flip_v) = pg_office_docx_picture_turn_xfrm($turn);
+    $xfrm = (($rot !== 0) ? ' rot="' . $rot . '"' : '') . ($flip_h ? ' flipH="1"' : '') . ($flip_v ? ' flipV="1"' : '');
     $title = 'Picture ' . $id;
     $alt = ' descr="' . pg_note_docx_xml($name) . '"';
     $extent = 'cx="' . (int) $cx . '" cy="' . (int) $cy . '"';
@@ -714,7 +727,7 @@ function pg_note_docx_picture(&$doc, $line)
         . '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>'
         . '<pic:nvPicPr><pic:cNvPr id="0" name="' . $title . '"' . $alt . '/><pic:cNvPicPr/></pic:nvPicPr>'
         . '<pic:blipFill><a:blip r:embed="' . $rel . '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
-        . '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ' . $extent . '/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+        . '<pic:spPr><a:xfrm' . $xfrm . '><a:off x="0" y="0"/><a:ext ' . $extent . '/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
         . '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 }
 

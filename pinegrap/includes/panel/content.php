@@ -212,7 +212,15 @@ function pg_panel_upload_files($request, $action)
     $image_settings = pg_image_settings();
     $image_profile = pg_upload_image_profile($request['image_profile'] ?? '', $image_settings);
 
-    $stored = pg_file_store_upload_batch($_FILES['file'], array(
+    // Every file sent here becomes a product's picture, and a HEIC photo
+    // would be a broken one on the shop.
+    $sent = pg_image_heic_split($_FILES['file']);
+
+    foreach ($sent['failed'] as $refused) {
+        log_activity($refused['message']);
+    }
+
+    $stored = pg_file_store_upload_batch($sent['files'], array(
         'folder'         => $folder,
         'description'    => (string) ($request['description'] ?? ''),
         'design'         => ($user['role'] <= 1) ? (string) ($request['design'] ?? '') : null,
@@ -220,7 +228,7 @@ function pg_panel_upload_files($request, $action)
         'image_settings' => $image_settings,
         'file_max'       => $upload_limits['file_max']));
 
-    return pg_file_upload_answer($stored['files'], $stored['failed'], $image_profile, $image_settings);
+    return pg_file_upload_answer($stored['files'], array_merge($sent['failed'], $stored['failed']), $image_profile, $image_settings);
 }
 
 /**

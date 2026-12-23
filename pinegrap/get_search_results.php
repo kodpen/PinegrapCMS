@@ -595,10 +595,9 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // Get the dimensions of the image
-                            $image_size = getimagesize(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
-                            $image_width = $image_size[0];
-                            $image_height = $image_size[1];
+                            // The size the picture is shown at: a phone photo is
+                            // stored on its side and turned by the browser.
+                            list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
                             // get scaled dimensions of the image
                             $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
@@ -860,10 +859,9 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // Get the dimensions of the image
-                            $image_size = getimagesize(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
-                            $image_width = $image_size[0];
-                            $image_height = $image_size[1];
+                            // The size the picture is shown at: a phone photo is
+                            // stored on its side and turned by the browser.
+                            list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
                             // get scaled dimensions of the image
                             $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);

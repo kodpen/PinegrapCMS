@@ -1627,6 +1627,7 @@
     "{var:1} internal link{suffix:1} point nowhere": "{var:1} iç bağlantı hiçbir yere gitmiyor",
     "{var:1} invoice(s) written so far.": "Şimdiye kadar {var:1} fatura yazıldı.",
     "{var:1} is a Google Docs, Sheets or Slides file. Download it from Google Drive in another format and upload that.": "{var:1} bir Google Dokümanlar, E-Tablolar veya Slaytlar dosyası. Google Drive'dan başka bir biçimde indirip onu yükleyin.",
+    "{var:1} is a HEIC photo, which most browsers cannot show. Save it as a JPEG and add it again. On an iPhone, \"Most Compatible\" in the Camera settings takes new photos as JPEG.": "{var:1} bir HEIC fotoğrafı; çoğu tarayıcı bu biçimi gösteremez. JPEG olarak kaydedip yeniden ekleyin. iPhone’da Kamera ayarlarındaki \"En Uyumlu\" seçeneği yeni fotoğrafları JPEG olarak çeker.",
     "{var:1} is a OneNote notebook or another OneDrive item without a file of its own. Export it from OneDrive as a file and upload that.": "{var:1} bir OneNote not defteri ya da kendi dosyası olmayan başka bir OneDrive öğesi. OneDrive'dan dosya olarak dışa aktarıp onu yükleyin.",
     "{var:1} is a PDF, which this site cannot turn into pictures. Download the pages from Canva as PNG.": "{var:1} bir PDF; bu site PDF'i resme çeviremiyor. Sayfaları Canva'dan PNG olarak indirin.",
     "{var:1} is a ZIP file. Unzip it and add the PNG files inside.": "{var:1} bir ZIP dosyası. Dosyayı açıp içindeki PNG dosyalarını ekleyin.",

@@ -7,6 +7,7 @@ module: share_card
 ## What was fixed?
 - A staff preview of a record that is not live (a record view widget, `$pg_sw_form_item_staff`) asked for a card: no record id is set there and the address is the page's own, so the page kind wrote the hidden record's title over the page's own entry in the order file. The page's shared card answered 404 until a visitor opened the bare page again. `pg_share_card_target()` now takes `staff` and gives no card, as the head prints no share tags there.
 - The card went out with no validator: a link preview scraping again downloaded the whole PNG. It now carries `ETag: "<signature>"` and answers 304 to a matching `If-None-Match` (`pg_share_card_etag()`, `pg_share_card_etag_matches()`), after the same checks as a 200.
+- A phone photo as the Organization Logo stood squashed: its box was measured by the stored sides while the drawing turns the picture. `pg_share_card_logo_file()` measures it upright (`pg_image_display_size()`) and adds `|upright` to its stamp, so a card drawn squashed gets a new address.
 
 ## What read clean?
 - The signature binds the kind, the id, the title and the site's state; one valid signature never opens another id. The language rides in the title.
