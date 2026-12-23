@@ -3455,6 +3455,13 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
         require_once(dirname(__FILE__) . '/update_order.php');
 
+        // One mark of an order at a time: a second person's press waits here
+        // and then reads what the first one wrote.
+        if (!pg_order_ship_mark_lock($order_id)) {
+            $liveform->mark_error('_error', h(lang('The order could not be marked shipped.')));
+            go($back);
+        }
+
         // Read again: the screen may be older than a mark or a cancel made
         // elsewhere since.
         $ship_mark = pg_order_ship_mark_read($order_id, $ship_to_id);
@@ -3480,6 +3487,7 @@ if (!$_POST) {
         }
 
         $response = update_order(array('order' => array('id' => $order_id, 'recipients' => array($ship_mark_request))));
+        pg_order_ship_mark_unlock($order_id);
 
         if (!is_array($response) || (($response['status'] ?? '') !== 'success')) {
             $liveform->mark_error('_error', h(is_array($response) ? (string) ($response['message'] ?? '') : lang('The order could not be marked shipped.')));
