@@ -23,7 +23,7 @@ module: email_address_moved, contact_unasked
 ## Who reads it?
 - `pg_email_keep_opt_out()` and whatever else asks whether an address refused: a refusal is `opt_in` 0 with the mark 0 (`pg_contact_refused_sql()`): a custom form's new contact, both imports, MailChimp's opt-out step, the Workspace's Undo.
 - A merge: a refusal of any of the contacts holds, else a yes of any, and only marked ones leave a marked one (`pg_contact_merged_opt_in()`).
-- Who is mailed reads `opt_in` = 1 alone, as before.
+- Who is mailed reads `opt_in` = 1 alone.
 - Before the upgrade has added the column every 0 is a refusal (`pg_contact_unasked_ready()`).
 - A writer that starts at 1 calls `pg_email_keep_opt_out()` right after the INSERT, before `pg_announce_contact_created()`: with one contact of the address refused, all are off.
 
