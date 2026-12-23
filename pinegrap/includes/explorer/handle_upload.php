@@ -285,7 +285,7 @@ function pg_explorer_upload_store($type, $request, $user)
             $_SESSION['sessionusername']);
     }
 
-    // An MP4 or WebM whose codec most browsers do not play is kept and
+    // An MP4, WebM or MOV whose codec most browsers do not play is kept and
     // listed; the answer carries a warning drawn on the file's own line.
     // The facts are read once here, within the clip read's limit, and kept
     // beside the frames for the lists; no frame is made in this request.

@@ -182,6 +182,10 @@ function ws_ai_tk_state($type, $record)
 
         case 'task_restore':
             return (string) (int) ($record['deleted_at'] ?? 0);
+
+        // The newest mail of an e-mail conversation (ai_mail_kinds.php).
+        case 'mail_state':
+            return ws_ai_mk_state($record);
     }
 
     return ws_ai_bk_state($type, $record);
@@ -227,7 +231,8 @@ function ws_ai_tk_show($type, $name, $value)
             return ((string) $value === 'stop') ? lang('Stop the timer') : lang('Start the timer');
     }
 
-    return ws_ai_bk_show($type, $name, $value);
+    // An e-mail conversation's status and holder (ai_mail_kinds.php).
+    return ws_ai_mk_show($type, $name, $value) ?? ws_ai_bk_show($type, $name, $value);
 }
 
 /**
