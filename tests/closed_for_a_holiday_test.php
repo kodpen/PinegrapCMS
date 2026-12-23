@@ -1,0 +1,122 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a shop closed for a holiday (30 December to 3 January, and one
+ * Wednesday): the special hours of a member of staff on a public holiday, a
+ * person's quiet hours on the days they do not work, and the
+ * working days the daily digest counts.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+if (!defined('PG_INIT_LOADED')) {
+	define('PG_INIT_LOADED', true);
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/quiet_hours.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+
+// The starts of a day as clock times, for one member of staff.
+function closed_for_a_holiday_test_slots($service, $staff, $day, $events)
+{
+	$zone = 'America/Chicago';
+	$busy = pg_booking_ws_ranges($events, $staff['exceptions'], new DateTimeZone($zone));
+
+	return array_map(function ($start) use ($zone) {
+		return (new DateTime('@' . $start))->setTimezone(new DateTimeZone($zone))->format('H:i');
+	}, pg_booking_slots($service, $staff, $day, $busy, 0, array('zone' => $zone)));
+}
+
+// An all-day Workspace event, as stored: up to 23:59:59 of its last day.
+function closed_for_a_holiday_test_event($kind, $from, $to, $more = array())
+{
+	$zone = new DateTimeZone('America/Chicago');
+
+	return $more + array(
+		'id' => 1, 'kind' => $kind, 'scope' => 'company', 'department_id' => 0, 'all_day' => 1, 'skipped' => 0,
+		'starts_at' => (new DateTime($from . ' 00:00:00', $zone))->getTimestamp(),
+		'ends_at' => (new DateTime($to . ' 23:59:59', $zone))->getTimestamp(),
+	);
+}
+
+function test_closed_for_a_holiday_special_hours_open_their_day_only()
+{
+	$service = array('length_minutes' => 60);
+	$staff = array('id' => 1, 'user_id' => 5, 'hours' => array('3' => array(array('09:00', '12:00')), '4' => array(array('09:00', '12:00'))),
+		'exceptions' => '{"2026-12-31":[["10:00","13:00"]],"2027-01-01":[]}');
+	$holiday = closed_for_a_holiday_test_event('holiday', '2026-12-30', '2027-01-03');
+
+	pg_assert_same(array('10:00', '11:00', '12:00'), closed_for_a_holiday_test_slots($service, $staff, '2026-12-31', array($holiday)), 'the day with special hours');
+	pg_assert_same(array(), closed_for_a_holiday_test_slots($service, $staff, '2026-12-30', array($holiday)), 'the day before stays closed');
+	pg_assert_same(array(), closed_for_a_holiday_test_slots($service, $staff, '2027-01-01', array($holiday)), 'a row without hours opens nothing');
+
+	foreach (array('leave', 'meeting', 'visit', 'other') as $kind) {
+		$event = closed_for_a_holiday_test_event($kind, '2026-12-31', '2026-12-31');
+		pg_assert_same(array(), closed_for_a_holiday_test_slots($service, $staff, '2026-12-31', array($holiday, $event)), $kind . ' still takes the day');
+	}
+
+	$plain = array('exceptions' => '') + $staff;
+	pg_assert_same(array(), closed_for_a_holiday_test_slots($service, $plain, '2026-12-31', array($holiday)), 'without special hours the holiday closes');
+	pg_assert_same(array(array($holiday['starts_at'], $holiday['ends_at'] + 1)), pg_booking_ws_ranges(array($holiday), '', new DateTimeZone('America/Chicago')), 'and is one whole range');
+}
+
+// Hours up to midnight: the closed days beside the opened one keep no buffer
+// from it, whether they are the same holiday or another one.
+function test_closed_for_a_holiday_leaves_no_buffer_on_the_opened_day()
+{
+	$service = array('length_minutes' => 720, 'buffer_before' => 30, 'buffer_after' => 30);
+	$staff = array('hours' => '', 'exceptions' => array('2026-12-31' => array(array('00:00', '24:00'))));
+	$one = array(closed_for_a_holiday_test_event('holiday', '2026-12-30', '2027-01-03'));
+	$two = array(closed_for_a_holiday_test_event('holiday', '2026-12-30', '2026-12-30'), closed_for_a_holiday_test_event('holiday', '2027-01-01', '2027-01-01'));
+
+	pg_assert_same(array('00:00', '12:00'), closed_for_a_holiday_test_slots($service, $staff, '2026-12-31', $one), 'one long holiday');
+	pg_assert_same(array('00:00', '12:00'), closed_for_a_holiday_test_slots($service, $staff, '2026-12-31', $two), 'a holiday on each side');
+
+	$leave = array(closed_for_a_holiday_test_event('leave', '2026-12-30', '2026-12-30'));
+	pg_assert_same(array(), array_intersect(array('00:00'), closed_for_a_holiday_test_slots($service, $staff, '2026-12-31', $leave)), 'leave keeps its buffer');
+}
+
+// A holiday of every year, and the special hours of one person only.
+function test_closed_for_a_holiday_yearly_and_one_person()
+{
+	$zone = new DateTimeZone(date_default_timezone_get());
+	$at = function ($time) use ($zone) {
+		return (new DateTime($time, $zone))->getTimestamp();
+	};
+	$row = array('id' => 1, 'kind' => 'holiday', 'scope' => 'company', 'department_id' => 0, 'all_day' => 1, 'yearly' => 1, 'skipped' => 0,
+		'starts_at' => $at('2024-12-31 00:00:00'), 'ends_at' => $at('2024-12-31 23:59:59'));
+	$copies = pg_booking_ws_yearly(array($row), $at('2026-12-29 00:00:00'), $at('2027-01-03 00:00:00'), $zone);
+	$staff = array(
+		array('id' => 1, 'user_id' => 5, 'exceptions' => '{"2026-12-31":[["10:00","13:00"]]}'),
+		array('id' => 2, 'user_id' => 6, 'exceptions' => ''),
+	);
+	$closed = array(array($at('2026-12-31 00:00:00'), $at('2027-01-01 00:00:00')));
+
+	pg_assert_same(array(2 => $closed), pg_booking_ws_busy($copies, $staff, array()), 'the site: open for the one with special hours, closed for the other');
+	pg_assert_same(array(), pg_booking_agenda_ws_ranges($copies, $staff[0]['exceptions']), 'New booking: open too');
+	pg_assert_same($closed, pg_booking_agenda_ws_ranges($copies), 'and closed without them');
+}
+
+// Every query of the calendar's rows reads the kind the rule asks for.
+function test_closed_for_a_holiday_queries_read_the_kind()
+{
+	pg_assert_same(2, substr_count(pg_test_function_source('pg_booking_busy_between'), 'SELECT id, kind,'), 'the site\'s two reads');
+	pg_assert_same(2, substr_count(pg_test_function_source('pg_booking_agenda_ws_busy'), 'SELECT ws_events.kind,'), 'New booking\'s two reads');
+	pg_assert_contains("\$staff['exceptions']", pg_test_function_source('pg_booking_agenda_free_slots'), 'with the member\'s own days');
+}

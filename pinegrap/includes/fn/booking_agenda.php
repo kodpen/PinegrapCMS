@@ -676,12 +676,13 @@ function pg_booking_agenda_requested_count($from, $staff_id)
  * moments: their own events, their departments' and the company's, with
  * the later years' copies of a holiday marked yearly (pg_booking_ws_yearly()).
  *
- * @param int $user_id
- * @param int $from
- * @param int $until
- * @return array list of array(start, end)
+ * @param int   $user_id
+ * @param int   $from
+ * @param int   $until
+ * @param mixed $exceptions the staff member's booking_staff.exceptions
+ * @return array list of pg_booking_ws_ranges() ranges
  */
-function pg_booking_agenda_ws_busy($user_id, $from, $until)
+function pg_booking_agenda_ws_busy($user_id, $from, $until, $exceptions = '')
 {
     if (!function_exists('pg_schema_has') || !pg_schema_has('ws_events', 'scope') || ((int) $user_id <= 0)) {
         return array();
@@ -697,7 +698,7 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until)
                 OR (ws_events.scope = 'people' AND EXISTS (SELECT 1 FROM ws_event_people WHERE ws_event_people.event_id = ws_events.id AND ws_event_people.user_id = '" . (int) $user_id . "'))
             )";
     $rows = (array) db_items(
-        "SELECT ws_events.starts_at, ws_events.ends_at, ws_events.all_day, " . $skipped . "
+        "SELECT ws_events.kind, ws_events.starts_at, ws_events.ends_at, ws_events.all_day, " . $skipped . "
         FROM ws_events
         WHERE
             ws_events.starts_at < '" . (int) $until . "'
@@ -707,7 +708,7 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until)
     // A holiday marked "Every year" is a day off in every later year too.
     if (pg_schema_has('ws_events', 'yearly')) {
         $yearly = (array) db_items(
-            "SELECT ws_events.starts_at, ws_events.ends_at, ws_events.all_day, ws_events.yearly, " . $skipped . "
+            "SELECT ws_events.kind, ws_events.starts_at, ws_events.ends_at, ws_events.all_day, ws_events.yearly, " . $skipped . "
             FROM ws_events
             WHERE
                 ws_events.yearly = 1
@@ -716,31 +717,20 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until)
         $rows = array_merge($rows, pg_booking_ws_yearly($yearly, $from, $until, new DateTimeZone(date_default_timezone_get())));
     }
 
-    return pg_booking_agenda_ws_ranges($rows);
+    return pg_booking_agenda_ws_ranges($rows, $exceptions);
 }
 
 /**
- * The busy ranges of Workspace calendar rows (pure). An all-day event is
- * stored up to 23:59:59 of its last day and takes that whole second too; a
- * holiday read from a calendar and left out (skipped) is a working day and
- * takes none, as in the Workspace calendar.
+ * The busy ranges of Workspace calendar rows in the site's zone (pure):
+ * pg_booking_ws_ranges(), as the site's booking pages read them.
  *
- * @param array $rows rows with starts_at, ends_at, all_day, skipped
- * @return array list of array(start, end)
+ * @param array $rows       rows with kind, starts_at, ends_at, all_day, skipped
+ * @param mixed $exceptions the staff member's booking_staff.exceptions
+ * @return array list of pg_booking_ws_ranges() ranges
  */
-function pg_booking_agenda_ws_ranges($rows)
+function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
 {
-    $busy = array();
-
-    foreach ((array) $rows as $row) {
-        if (!empty($row['skipped'])) {
-            continue;
-        }
-
-        $busy[] = array((int) $row['starts_at'], (int) $row['ends_at'] + (!empty($row['all_day']) ? 1 : 0));
-    }
-
-    return $busy;
+    return pg_booking_ws_ranges($rows, $exceptions, new DateTimeZone(date_default_timezone_get()));
 }
 
 /**
@@ -780,7 +770,7 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now)
             AND bookings.start_at < '" . $window_until . "' AND bookings.end_at > '" . $window_from . "'
             AND bookings.status <> 'cancelled'");
 
-    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until), $now, $zone);
+    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone);
 }
 
 /**
