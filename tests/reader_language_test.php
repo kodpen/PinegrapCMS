@@ -80,3 +80,11 @@ function test_reader_language_survey_message()
 {
 	reader_language_test_inside('pg_feedback_message_send', 'pg_site_lang(', '_pg_feedback_message_send(', 'the site\'s language');
 }
+
+// The operator's bell line of a chat a visitor starts on a translated page.
+function test_reader_language_chat_bell()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
+
+	pg_assert_contains("'title' => pg_log_lang(array('string' => 'New site chat message'))", $source, 'the software language');
+}
