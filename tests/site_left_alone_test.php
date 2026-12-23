@@ -95,3 +95,16 @@ function test_site_left_alone_sends_figures_open_what_they_count()
 
 	pg_assert_contains("pg_messages_sends_url(array('state' => \$sends_tile[1], 'period' => '90') + pg_messages_sends_defaults())", $source);
 }
+
+// The nightly plan is of the day before its run; two nights missed and the
+// Stock Planning screen says of which day it is.
+function test_site_left_alone_stock_plan_says_its_day()
+{
+	pg_assert_same('', erp_stock_plan_stopped_on('2026-12-22', '2026-12-23'), 'last night');
+	pg_assert_same('', erp_stock_plan_stopped_on('2026-12-21', '2026-12-23'), 'before tonight\'s run');
+	pg_assert_same('2026-11-24', erp_stock_plan_stopped_on('2026-11-23', '2026-12-23'), 'a month without the job');
+	pg_assert_same('', erp_stock_plan_stopped_on('', '2026-12-23'), 'never planned');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_plan.php');
+	pg_assert_contains("erp_stock_plan_stopped_on(\$marks['planned'], \$today)", $source, 'the screen asks');
+}
