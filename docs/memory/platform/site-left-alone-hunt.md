@@ -1,6 +1,6 @@
 ---
 name: site-left-alone-hunt
-description: Bug hunt of the owner's return after half a year without a sign-in (#19088): figures whose link shows less than they count, daily figures that stopped and did not say so, what read clean, what was left
+description: Bug hunt of the owner's return after half a year (#19088): links that show less than the figure counts, daily figures that stopped, what read clean, what was left
 ---
 
 ## What was walked?
