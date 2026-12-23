@@ -4,7 +4,7 @@
  *
  * A product that changed while it was in a cart: the lines whose product was
  * deleted, taken off sale or moved to the Recycle Bin, a product that became
- * shippable, a required product that cannot be bought. Used by
+ * shippable or stopped being it, a required product that cannot be bought. Used by
  * update_order_item_prices() and check_quantity() (includes/fn/ecommerce.php)
  * and by the checkout. Loaded by its callers.
  *
@@ -158,4 +158,132 @@ function pg_cart_line_give_recipient($order_item_id)
     $ship_to_id = (int) create_or_get_ship_to('', '');
     db_q("UPDATE order_items SET ship_to_id = ? WHERE id = ?", array($ship_to_id, (int) $order_item_id));
     db_q("UPDATE ship_tos SET complete = 0 WHERE id = ?", array($ship_to_id));
+}
+
+/**
+ * Whether a cart line has to leave its recipient: its product stopped
+ * shipping after it was added. A deleted product (null) is a gone line. Pure.
+ *
+ * @param bool            $shipping   ECOMMERCE_SHIPPING
+ * @param int|string|null $shippable  products.shippable
+ * @param int|string      $ship_to_id order_items.ship_to_id
+ * @return bool
+ */
+function pg_cart_line_leaves_recipient($shipping, $shippable, $ship_to_id)
+{
+    return $shipping && ($shippable !== null) && ((int) $shippable !== 1) && ((int) $ship_to_id > 0);
+}
+
+/**
+ * Whether the order is being paid at a payment service: the request is the
+ * service's return, or a page is only looked at while the state the driver
+ * keeps for that return is in the session. What the shopper sends from the
+ * cart or the checkout ends the wait. Pure.
+ *
+ * @param mixed  $ecommerce $_SESSION['ecommerce']
+ * @param string $method    the request's method
+ * @param bool   $returned  pg_payment_is_return_mode()
+ * @return bool
+ */
+function pg_cart_payment_waits($ecommerce, $method, $returned)
+{
+    return $returned || ((strtoupper((string) $method) !== 'POST') && is_array($ecommerce) && !empty($ecommerce['payment_state']));
+}
+
+/**
+ * Keeps the name of a line that left its recipient until a cart or checkout
+ * page tells the shopper (pg_cart_unshipped_line_notices()), as
+ * pg_cart_gone_line_keep() does for a line that was taken off.
+ *
+ * @param int   $order_id
+ * @param array $line product_name, short_description
+ * @return void
+ */
+function pg_cart_unshipped_line_keep($order_id, $line)
+{
+    $name = trim((string) ($line['short_description'] ?? ''));
+
+    if ($name === '') {
+        $name = trim((string) ($line['product_name'] ?? ''));
+    }
+
+    if ($name === '') {
+        $name = lang('an item');
+    }
+
+    $_SESSION['ecommerce']['unshipped_lines'][(int) $order_id][$name] = true;
+}
+
+/**
+ * What the shopper reads about the lines kept for this order, once for each
+ * product. HTML. The names are forgotten, those of an earlier cart too.
+ *
+ * @param int $order_id
+ * @return string[]
+ */
+function pg_cart_unshipped_line_notices($order_id)
+{
+    $kept = $_SESSION['ecommerce']['unshipped_lines'][(int) $order_id] ?? array();
+    unset($_SESSION['ecommerce']['unshipped_lines']);
+    $notices = array();
+
+    foreach (array_keys(is_array($kept) ? $kept : array()) as $name) {
+        $notices[] = lang(array('string' => 'We have updated your order: {var:1} is no longer shipped, so it needs no address and no shipping is charged for it. Please check the total before you continue.', 'vars' => array(h((string) $name))));
+    }
+
+    return $notices;
+}
+
+/**
+ * Takes the lines whose product no longer ships out of their recipient. A
+ * recipient left empty goes, and the shipping of a complete one that keeps
+ * other lines is worked out again. A line saved for later is not told: it is
+ * in no total. Nothing changes while the order is being paid.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_cart_take_unshipped_lines($order_id)
+{
+    if (((int) $order_id <= 0) || (ECOMMERCE_SHIPPING != true)
+        || pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''))) {
+        return;
+    }
+
+    $lines = (array) db_items(
+        "SELECT
+            order_items.id,
+            order_items.ship_to_id,
+            order_items.product_name,
+            " . (pg_schema_has('order_items', 'saved_for_later') ? 'order_items.saved_for_later' : '0') . " AS saved,
+            products.short_description,
+            products.shippable
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (order_items.ship_to_id > 0)
+            AND (products.shippable != '1')
+        ORDER BY order_items.id");
+    $ship_to_ids = array();
+
+    foreach ($lines as $line) {
+        if (!pg_cart_line_leaves_recipient(true, $line['shippable'], $line['ship_to_id'])) {
+            continue;
+        }
+
+        db_q("UPDATE order_items SET ship_to_id = 0 WHERE id = ?", array((int) $line['id']));
+        // The answers of the line's product form are its own, and an emptied
+        // recipient takes the answers under its id with it.
+        db_q("UPDATE form_data SET ship_to_id = 0 WHERE order_item_id = ?", array((int) $line['id']));
+        $ship_to_ids[(int) $line['ship_to_id']] = true;
+
+        if ((int) $line['saved'] === 0) {
+            pg_cart_unshipped_line_keep($order_id, $line);
+        }
+    }
+
+    foreach (array_keys($ship_to_ids) as $ship_to_id) {
+        pg_ship_to_after_line_left($ship_to_id);
+    }
 }
