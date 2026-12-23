@@ -118,11 +118,22 @@ function submit_order($type) {
             }
         }
 
-        // Check if billing info is complete (on a payment's return only, as
-        // before).
-        $billing_complete = pg_payment_is_return_mode($_GET['mode'] ?? '') ? db("
+        // Check if billing info is complete. A saved cart opened again through
+        // its link has none, and the order preview page can be opened from a
+        // bookmark without the billing step.
+        $billing_complete = db("
             SELECT billing_complete FROM orders
-            WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'") : 1;
+            WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
+
+        // A site without a page that takes the billing details still sells
+        // from its order preview page.
+        if (
+            !$billing_complete
+            && !pg_payment_is_return_mode($_GET['mode'] ?? '')
+            && (pg_checkout_next_page_id('shopping_cart', $_SESSION['ecommerce']['shopping_cart_page_id'] ?? 0, $_SESSION['ecommerce']['billing_information_page_id'] ?? 0) <= 0)
+        ) {
+            $billing_complete = 1;
+        }
         
         // If billing info is not complete, show error.
         if (!$billing_complete) {
