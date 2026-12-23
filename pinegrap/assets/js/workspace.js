@@ -16425,7 +16425,7 @@
         shareBar: function (channel) {
             var self = this;
             var info = channel.shares;
-            var open = info ? info.guests.filter(function (guest) { return guest.open; }) : [];
+            var open = openShares(channel);
 
             if (!open.length) {
                 return null;
@@ -16897,9 +16897,11 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
-            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
+            if (mayWriteIn(channel)) {
+                var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+                addTask.addEventListener('click', function () { self.newChannelTask(); });
+                actions.appendChild(addTask);
+            }
 
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
@@ -25087,9 +25089,13 @@
             }
 
             items.push('-');
-            items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
-                taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
-            } });
+
+            if (mayWriteIn(channel)) {
+                items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
+                    taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
+                } });
+            }
+
             items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.workspace + '?channel=' + channel.id)); } });
 
             if (mayManage || channel.joined) {
@@ -30702,11 +30708,14 @@
             });
             bar.appendChild(status);
 
-            var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
-            add.addEventListener('click', function () {
-                taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
-            });
-            bar.appendChild(add);
+            if (mayWriteIn(self.channel)) {
+                var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
+                add.addEventListener('click', function () {
+                    taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
+                });
+                bar.appendChild(add);
+            }
+
             pane.appendChild(bar);
             self.taskListInto(pane, { status: self.taskStatus || 'open' });
         },
@@ -36283,6 +36292,32 @@
         }
 
         return String(original === null || original === undefined ? '' : original) !== String(value === null || value === undefined ? '' : value);
+    }
+
+    // May the reader write in this channel, a task included? The channel
+    // opened carries the server's answer (can_post); a row of the sidebar
+    // does not, and is read by what it has. The one place that decides what
+    // a channel offers to add. Pure (tests/workspace_channel_offers_test.php).
+    function mayWriteIn(channel) {
+        if (!channel || channel.archived) {
+            return false;
+        }
+
+        if (channel.can_post !== undefined) {
+            return !!channel.can_post;
+        }
+
+        return (channel.kind === 'public') || ((channel.kind !== 'mailbox') && !!channel.joined);
+    }
+
+    // The guests who read the channel now, by an open link. An archived
+    // channel is closed to them until it is brought back. Pure.
+    function openShares(channel) {
+        if (!channel.shares || channel.archived) {
+            return [];
+        }
+
+        return channel.shares.guests.filter(function (guest) { return guest.open; });
     }
 
     // The channel a save in the drawer names and may leave its decision in: 0
@@ -41943,6 +41978,8 @@
         window.PGWsKit = {
             cfg: CFG,
             foldText: foldText,
+            // What a channel offers to add (the Board tab's "New task").
+            mayWriteIn: mayWriteIn,
             t: t,
             el: el,
             icon: icon,
