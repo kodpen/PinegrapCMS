@@ -589,13 +589,13 @@ function ws_agent_change_undo($viewer, $change_id)
     $types = ws_change_types();
     $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
 
+    // Named by the rule of the decision it undoes: the whole channel reads both.
+    $label = (($types[$type]['tag'] === '') && ($reverse['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $change['record_id']) : '';
+    $tag = ws_change_undo_name($types[$type], $type, $reverse['action'], $values, $laid['record'], (int) $change['record_id'], $label, ws_change_decision_named($viewer, $type, $laid['record'], $channel));
+
     if ($reverse['action'] === 'delete') {
-        $tag = '“' . ws_change_record_name($type, $laid['record']) . '” (' . $types[$type]['label'] . ' #' . (int) $change['record_id'] . ')';
         $body = lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => array($tag, $proposer)));
     } else {
-        $tag = ($types[$type]['tag'] !== '')
-            ? '<#' . $types[$type]['tag'] . ':' . (int) $change['record_id'] . '>'
-            : '“' . ws_change_record_name($type, $laid['record']) . '” (' . $types[$type]['label'] . ')';
         // Every member of the channel reads this: what stays is not named.
         $body = (($opt_in_plan !== null) && $opt_in_plan['held'])
             ? lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it, except what may have been answered since.', 'vars' => array($tag, $proposer)))
