@@ -4264,6 +4264,9 @@ function pg_quick_note_init() {
     var status = form.querySelector('[data-pg-quick-note-status]');
     var toggle = document.getElementById('pg_quick_note_toggle');
     var saving = false;
+    // The words whose save got no answer, and their key: sent again, they are
+    // the note the server may have made already (includes/panel/sent_once.php).
+    var lost = null;
 
     // Bootstrap fires its dropdown events at the toggle.
     if (toggle) {
@@ -4310,11 +4313,20 @@ function pg_quick_note_init() {
         button.disabled = true;
         status.textContent = '';
 
-        window.pgTokenFetch({ action: 'ws_note_save', title: '', body: body }).then(function (json) {
+        var key = (lost && (lost.body === body)) ? lost.key : !window.crypto ? '' : Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+            return ('0' + byte.toString(16)).slice(-2);
+        }).join('');
+
+        lost = { body: body, key: key };
+
+        window.pgTokenFetch({ action: 'ws_note_save', title: '', body: body, send_key: key }).then(function (json) {
             var note = (json && json.status === 'success' && json.data) ? json.data.note : null;
 
+            lost = null;
+
             if (note && note.id) {
-                text.value = '';
+                // Words typed while the note was being saved stay for the next.
+                text.value = (text.value.indexOf(body) === 0) ? text.value.slice(body.length).replace(/^\s+/, '') : text.value;
                 say(form.getAttribute('data-saved'), note.id);
             } else {
                 say((json && json.message) ? json.message : form.getAttribute('data-failed'), 0);

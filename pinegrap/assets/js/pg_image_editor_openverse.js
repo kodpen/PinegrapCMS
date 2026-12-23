@@ -368,8 +368,15 @@
     }
 
     // "Photo by {creator} via Openverse", then the licence and the original
-    // page, each linked where the record gave an address.
+    // page, each linked where the record gave an address; a photo of
+    // another source by its names, the source's linked to the photo's page.
     function creditLine(c) {
+        if (c.sourceName) {
+            return el('p', { class: 'pgie-note pgie-credit' }, t('photoCredit').split(/(\{var:[12]\})/).map(function (part) {
+                return (part === '{var:1}') ? link(c.creatorUrl, c.creator || t('openverseUnknown')) : ((part === '{var:2}') ? link(c.page, c.sourceName) : part);
+            }).concat(' · ', link(c.licenseUrl, c.licenseName)).filter(function (part) { return part !== ''; }));
+        }
+
         var words = t('openverseCredit').split('{var:1}');
         var parts = [words[0], link(c.creatorUrl, c.creator || t('openverseUnknown')), words.slice(1).join(''), ' · ',
             link(c.licenseUrl, t((c.license === 'cc0') ? 'openverseCc0' : 'openversePdm'))];

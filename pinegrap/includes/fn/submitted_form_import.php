@@ -16,11 +16,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How a cell is read as a date, a time or a number.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
 /**
  * The values one imported cell stores for a field (not a file upload), or
  * the reason it stores none. The export's formula guard is taken off; a
  * date, date and time or time and a collection's number are stored as the
- * add screen stores them (pg_coll_number_value()); a
+ * add screen stores them (pg_submitted_form_import_number()); a
  * check box group or multiple pick list stores one value per item; a
  * reference, product or page field keeps only what $exists accepts. Pure
  * but for $exists.
@@ -45,7 +48,7 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
     // A collection's number field sorts and filters by the stored text, so
     // '12,5' must be stored as '12.5' (it sorted as 12).
     if ((string) ($field['kind'] ?? '') === 'number') {
-        $number = pg_coll_number_value($data);
+        $number = pg_submitted_form_import_number($data);
         if ($number === null) {
             return array('values' => array(), 'problem' => 'number');
         }
@@ -76,6 +79,70 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
     }
 
     return array('values' => $values, 'problem' => '');
+}
+
+/**
+ * An imported cell of a date, date and time or time field as the add screen
+ * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'
+ * (pg_import_cell_date(), pg_import_cell_time()). An empty cell is ''; a
+ * value that is no real date or time is null, so the caller leaves the field
+ * empty and names the line: a date field takes no time but midnight, a date
+ * and time field needs one. Other field types are returned as they are.
+ *
+ * @param mixed  $value
+ * @param string $type the form field's type
+ * @return string|null
+ */
+function pg_submitted_form_import_value($value, $type)
+{
+    $value = (string) $value;
+
+    if (!in_array($type, array('date', 'date and time', 'time'), true)) {
+        return $value;
+    }
+
+    if (trim($value) === '') {
+        return '';
+    }
+
+    if ($type === 'time') {
+        return pg_import_cell_time($value);
+    }
+
+    $read = pg_import_cell_date($value);
+
+    if ($read === null) {
+        return null;
+    }
+
+    if ($type === 'date') {
+        return (($read['time'] === '') || ($read['time'] === '00:00')) ? $read['date'] : null;
+    }
+
+    return ($read['time'] !== '') ? $read['date'] . ' ' . $read['time'] : null;
+}
+
+/**
+ * An imported cell of a collection's number field as the add screen stores
+ * it (pg_coll_number_value()), or null when it is no number. A lone point is
+ * always the decimal mark: the export and a workbook's number cell write
+ * 1.234 so on every site. A lone comma before three digits groups thousands
+ * where the site's decimal mark is the point.
+ *
+ * @param string    $text
+ * @param bool|null $comma whether the site's decimal mark is a comma, null to read it
+ * @return string|null
+ */
+function pg_submitted_form_import_number($text, $comma = null)
+{
+    if ($comma === null) {
+        $comma = (pg_number_separators()['decimal'] === ',');
+    }
+
+    $number = pg_import_cell_number($text, $comma ? '' : ',');
+
+    // What the reader leaves ('5.', an empty cell) is the add screen's rule.
+    return pg_coll_number_value(($number === null) ? $text : $number);
 }
 
 /**

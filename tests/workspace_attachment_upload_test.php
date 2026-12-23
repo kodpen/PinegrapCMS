@@ -143,7 +143,7 @@ function test_ws_upload_receivers_share_one_check()
 function test_ws_attachment_doors_use_the_shared_upload()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$helper = ws_attachment_upload_test_between($js, '    function apiUpload(', "\n    }\n");
+	$helper = ws_attachment_upload_test_between($js, '    function apiUploadOnce(', "\n    }\n");
 
 	pg_assert_contains('new XMLHttpRequest()', $helper, 'XMLHttpRequest');
 	pg_assert_contains("xhr.upload.addEventListener('progress'", $helper, 'progress');
