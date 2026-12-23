@@ -643,9 +643,149 @@ function pg_form_reply_check($submitted_form_id, $message)
 }
 
 /**
+ * The longest visitor's message quoted under a reply, in characters, labels
+ * included.
+ *
+ * @return int
+ */
+function pg_form_reply_quote_max_length()
+{
+    return 2000;
+}
+
+/**
+ * A stored text area answer as text: a rich text answer (form_data.type
+ * 'html') as its words, a line for each block; any other answer is text
+ * already, a "<" in it was typed. Pure.
+ *
+ * @param mixed  $data form_data.data
+ * @param string $type form_data.type
+ * @return string
+ */
+function pg_form_reply_answer_text($data, $type)
+{
+    $text = (string) $data;
+
+    if ((string) $type !== 'html') {
+        return $text;
+    }
+
+    $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $text);
+    $text = preg_replace('/\s+/', ' ', (string) $text);
+    $text = preg_replace('#<br\b[^>]*>|</(?:li|tr)\s*>#i', "\n", (string) $text);
+    $text = preg_replace('#</(?:p|div|h[1-6]|blockquote|ul|ol|table|pre)\s*>#i', "\n\n", (string) $text);
+    $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = str_replace("\xC2\xA0", ' ', $text);
+    $text = preg_replace('/ *\n */', "\n", $text);
+
+    return trim((string) preg_replace('/\n{3,}/', "\n\n", (string) $text));
+}
+
+/**
+ * What a reply's e-mail carries under the typed text, as plain text: a
+ * separator line, the visitor's message, the reference code last. Several
+ * answers each stand under their label; one needs none. The message is cut
+ * at pg_form_reply_quote_max_length(), the reference code never. Pure.
+ *
+ * @param array  $answers        list of label (may hold markup), text, in the
+ *                               order to show; a blank text is left out
+ * @param array  $words          message and code, the two fixed words
+ * @param string $reference_code
+ * @return string '' when there is neither a message nor a code
+ */
+function pg_form_reply_quote(array $answers, array $words, $reference_code)
+{
+    $given = array();
+
+    foreach ($answers as $answer) {
+        $text = pg_form_reply_message($answer['text'] ?? '');
+
+        if ($text !== '') {
+            $label = html_entity_decode(strip_tags((string) ($answer['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $given[] = array('label' => rtrim(trim((string) preg_replace('/\s+/', ' ', $label)), ': '), 'text' => $text);
+        }
+    }
+
+    $blocks = array();
+
+    foreach ($given as $answer) {
+        $blocks[] = (((count($given) > 1) && ($answer['label'] !== '')) ? $answer['label'] . ":\n" : '') . $answer['text'];
+    }
+
+    $message = implode("\n\n", $blocks);
+    $max = pg_form_reply_quote_max_length();
+
+    if (mb_strlen($message, 'UTF-8') > $max) {
+        $message = rtrim(mb_substr($message, 0, $max - 1, 'UTF-8')) . '…';
+    }
+
+    $parts = array();
+
+    if ($message !== '') {
+        $parts[] = $words['message'] . "\n\n" . $message;
+    }
+
+    $reference_code = trim((string) $reference_code);
+
+    if ($reference_code !== '') {
+        $parts[] = $words['code'] . ': ' . $reference_code;
+    }
+
+    return $parts ? "----------\n" . implode("\n\n", $parts) : '';
+}
+
+/**
+ * pg_form_reply_quote() for a submission: the answers of its form's text
+ * area fields, in form order. No other type is read, and no field hidden
+ * from the submitter: its text is the office's own. The two words are in the
+ * site's source language, as the submission does not keep the language it was
+ * sent in; never in the panel language of the person who answers.
+ *
+ * @param int $submitted_form_id
+ * @return string
+ */
+function pg_form_reply_quote_for($submitted_form_id)
+{
+    $id = (string) (int) $submitted_form_id;
+    $answers = array();
+    $result = db_q(
+        "SELECT form_fields.label, form_data.data, form_data.type
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE (form_data.form_id = ?)
+        AND (form_fields.type = 'text area')
+        AND (form_fields.office_use_only = 0)
+        ORDER BY form_fields.sort_order, form_fields.id, form_data.id",
+        array($id));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $answers[] = array('label' => $row['label'], 'text' => pg_form_reply_answer_text($row['data'], $row['type']));
+    }
+
+    $words = pg_tr_hold_language(pg_tr_source_language(), function () {
+        return array('message' => lang('Your message'), 'code' => lang('Reference code'));
+    });
+
+    return pg_form_reply_quote($answers, $words, (string) db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'"));
+}
+
+/**
+ * The reply e-mail's body: the typed text, the quote under it. Pure.
+ *
+ * @param string $message pg_form_reply_message()'s answer
+ * @param string $quote   pg_form_reply_quote()'s answer
+ * @return string
+ */
+function pg_form_reply_mail_body($message, $quote)
+{
+    return ($quote === '') ? $message : $message . "\n\n" . $quote;
+}
+
+/**
  * E-mail a reply to the person who sent the submission, at once, and keep
- * it once the mailer took it. Plain text; From the site's address,
- * Reply-To the person who answers.
+ * it once the mailer took it. Plain text, with the visitor's message and the
+ * reference code under the typed text, which alone is kept; From the site's
+ * address, Reply-To the person who answers.
  *
  * @param int    $submitted_form_id
  * @param int    $user_id  the person who answers
@@ -675,7 +815,7 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message, &$outcome = 
         'reply_to'           => validate_email_address($reply_to) ? $reply_to : '',
         'subject'            => $check['subject'],
         'format'             => 'plain_text',
-        'body'               => $message,
+        'body'               => pg_form_reply_mail_body($message, pg_form_reply_quote_for($submitted_form_id)),
         'type'               => 'system',
     ));
 
