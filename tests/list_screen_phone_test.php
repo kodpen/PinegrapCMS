@@ -184,6 +184,17 @@ function test_list_screen_phone_block_value_takes_the_card_width()
 	pg_assert_true(strpos($label, 'float: none') !== false && strpos($label, 'display: block') !== false, 'its label stands above it');
 }
 
+function test_list_screen_phone_row_buttons_keep_the_label_column_on_every_list()
+{
+	// All Offers was left out of the rule: at 390 px its buttons were drawn
+	// over their "Action" label.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+	$cell = '.pg-list-table .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"]';
+
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $cell), 'padding-inline: calc(14px + var(--pg-list-table-label) + 0.75rem) 14px') !== false, 'the buttons start beside their label');
+	pg_assert_true(strpos($phone, 'data-pg-list-table="view_offers"') === false, 'All Offers has no phone rule of its own');
+}
+
 function test_list_screen_audit_changes_text_stays_in_its_cell_at_every_width()
 {
 	// The rules stood in the phone block: from 768 px short_description ran
