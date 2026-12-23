@@ -61,9 +61,11 @@ function pg_email_opt_in_answered($stored, $saved)
  * @param int    $contact_id the contact written; its audit line is the caller's
  * @param string $email      its address now
  * @param bool   $site       the change is a visitor's, not staff's
+ * @param bool   $own_counts false for a contact that started at 0 because
+ *                           nobody was asked: its own 0 is no opt-out
  * @return bool  whether the address is opted out
  */
-function pg_email_keep_opt_out($contact_id, $email, $site = false)
+function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts = true)
 {
     $email = trim((string) $email);
 
@@ -71,7 +73,8 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false)
         return false;
     }
 
-    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (email_address = '" . e($email) . "') AND (opt_in = '0')");
+    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (email_address = '" . e($email) . "') AND (opt_in = '0')"
+        . ($own_counts ? '' : " AND (id != '" . (int) $contact_id . "')"));
 
     if ($refused === 0) {
         return false;

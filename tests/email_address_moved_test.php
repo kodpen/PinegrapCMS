@@ -74,7 +74,7 @@ function test_email_keep_opt_out_wins()
 function test_staff_address_change_keeps_the_address_opted_out()
 {
 	$edit = _email_moved_source('edit_contact.php');
-	pg_assert_contains("if (pg_email_given(\$stored_contact['email_address'] ?? '', \$_POST['email_address']) && !pg_email_opt_in_answered(\$stored_contact['opt_in'] ?? 0, \$columns['opt_in'])) { pg_email_keep_opt_out((int) \$contact_id, \$_POST['email_address']); } else { pg_contact_form_sync_opt_in(", $edit, 'Edit Contact');
+	pg_assert_contains("} elseif (pg_email_given(\$stored_contact['email_address'] ?? '', \$_POST['email_address'])) { pg_email_keep_opt_out((int) \$contact_id, \$_POST['email_address']); }", $edit, 'Edit Contact, the switch left alone');
 
 	$list = _email_moved_source('includes/fn/contact_list_edit.php');
 	pg_assert_contains("if (\$field === 'opt_in') { pg_contact_form_sync_opt_in(", $list, 'the list passes on a switched opt-in');
@@ -93,8 +93,23 @@ function test_member_address_change_keeps_an_unsubscribe()
 	$source = _email_moved_source('email_preferences.php');
 
 	pg_assert_contains("\$stored_opt_in = (int) db_value(\"SELECT opt_in FROM contacts WHERE id = '\" . (int) \$contact_id . \"'\");", $source, 'the opt-in before the save');
-	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved)) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true); }", $source, 'the address keeps its opt-out');
+	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved)) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, !\$contact_unasked); }", $source, 'the address keeps its opt-out');
 	pg_assert_contains("if (pg_sw_posted_control(\$pg_controls, 'opt_in') && !(\$address_opted_out && (\$opt_in_saved === '1'))) {", $source, 'no yes is recorded for it');
+}
+
+// A contact that started at 0 because nobody was asked has refused nothing:
+// its own 0 is left out of the count, another contact's still holds.
+function test_email_keep_opt_out_leaves_out_an_unasked_start()
+{
+	$asked = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1));
+	pg_assert_false(strpos(implode(' ', $asked['values']), "id != '4'"), 'an answered 0 counts');
+
+	$unasked = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true, false), array(0));
+	pg_assert_contains("id != '4'", implode(' ', $unasked['values']), 'its own 0 is left out');
+	pg_assert_same(array(), $unasked['writes'], 'the subscribed contacts stay');
+
+	$refused = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true, false), array(1));
+	pg_assert_same(true, $refused['answer'], 'another contact\'s opt-out holds');
 }
 
 function test_email_moved_from_reads_only_moves_off_the_address()
