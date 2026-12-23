@@ -1526,6 +1526,12 @@ function get_order_preview_content($properties) {
 
         $output_surcharge_rows = '';
         
+        // "Put it on my account" (ERP, 10.60): only for a member whose account has a
+        // credit limit; submit_order.php weighs the order against it and refuses it
+        // for a recurring line.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+        $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
+
         // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
         // then the payment information should be outputted, so prepare to output it
         if (
@@ -1547,6 +1553,7 @@ function get_order_preview_content($properties) {
                         || ($offline_payment_always_allowed == 1)
                     )
                 )
+                || ($on_account_option !== null)
                 || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
             )
         ) {
@@ -1904,10 +1911,6 @@ function get_order_preview_content($properties) {
                 $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
             }
             
-            // "Put it on my account" (ERP, 10.60): only for a member whose account
-            // has a credit limit; submit_order.php weighs the order against it.
-            $on_account_option = pg_erp_open_account_option();
-
             if ($on_account_option !== null) {
                 $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_on_account', 'value'=>'On Account', 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_on_account"> ' . h($on_account_option['label']) . ' <span class="software_note">(' . h($on_account_option['note']) . ')</span></label></div>';
             }
@@ -1951,6 +1954,7 @@ function get_order_preview_content($properties) {
                 (ECOMMERCE_GIFT_CARD == FALSE)
                 && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                 && ($payment_driver_methods === array())
+                && ($on_account_option === null)
                 &&
                 (
                     (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
@@ -2168,6 +2172,7 @@ function get_order_preview_content($properties) {
         $pay_with_iyzico = false;
         $pay_with_iyzico_image_url = '';
         $offline_payment = false;
+        $on_account = null;
         $payment_driver_methods = array();
         $terms_url = '';
         $purchase_now_button = false;
@@ -3005,6 +3010,11 @@ function get_order_preview_content($properties) {
                 $nonrecurring_transaction = true;
             }
 
+            // "Put it on my account" (ERP), when the layout that draws the page prints it.
+            // The order preview widget, which reads these values, adds it itself.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            $on_account = $layout_data_only ? null : pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
             if (
@@ -3026,6 +3036,7 @@ function get_order_preview_content($properties) {
                             || ($offline_payment_always_allowed)
                         )
                     )
+                    || ($on_account !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
             ) {
@@ -3072,6 +3083,13 @@ function get_order_preview_content($properties) {
                     )
                 ) {
                     $offline_payment = true;
+                    $number_of_payment_methods++;
+                }
+
+                // Read before a method is selected by default below.
+                $on_account_chosen = ($on_account !== null) && ($form->get('payment_method') === $on_account['value']);
+
+                if ($on_account !== null) {
                     $number_of_payment_methods++;
                 }
 
@@ -3199,7 +3217,7 @@ function get_order_preview_content($properties) {
                         // If there are multiple payment methods, then output surcharge warning,
                         // because the surcharge might not have been included in the totals
                         // above until the customer selected the credit card payment method.
-                        if ($paypal_express_checkout or $pay_with_iyzico or $payment_driver_methods or $offline_payment) {
+                        if ($paypal_express_checkout or $pay_with_iyzico or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
                             $surcharge_message = true;
                         }
 
@@ -3312,6 +3330,13 @@ function get_order_preview_content($properties) {
                     $_SESSION['ecommerce']['offline_payment_label'] = $offline_payment_label;
                 }
 
+                // The account is selected when it is the only payment method or the customer
+                // had chosen it. A card that is the only other method stays selected by default,
+                // as with the system layout.
+                if (($on_account !== null) and ($on_account_chosen or ($number_of_payment_methods == 1))) {
+                    $form->set('payment_method', $on_account['value']);
+                }
+
                 // If there is only one payment method, then add a hidden field for it so that
                 // the designer does not have to include a radio button in the custom layout.
                 if ($number_of_payment_methods == 1) {
@@ -3346,6 +3371,7 @@ function get_order_preview_content($properties) {
                     (ECOMMERCE_GIFT_CARD == FALSE)
                     && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                     && ($payment_driver_methods === array())
+                    && ($on_account === null)
                     &&
                     (
                         (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
@@ -3514,6 +3540,7 @@ function get_order_preview_content($properties) {
             'pay_with_iyzico' => $pay_with_iyzico,
             'pay_with_iyzico_image_url' => $pay_with_iyzico_image_url,
             'offline_payment' => $offline_payment,
+            'on_account' => $on_account,
             'payment_driver_methods' => $payment_driver_methods,
             'offline_payment_label' => $offline_payment_label,
             'terms_url' => $terms_url,

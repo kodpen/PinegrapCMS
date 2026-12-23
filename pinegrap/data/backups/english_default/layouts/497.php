@@ -2519,6 +2519,21 @@
                 <?php endif ?>
             <?php endif ?>
 
+            <?php if ($on_account): ?>
+                <?php if ($number_of_payment_methods == 1): ?>
+                    <h5 class="mb8"><?=h($on_account['label'])?></h5>
+                <?php else: ?>
+                    <div class="radio">
+                        <div class="radio-option">
+                            <div class="inner"></div>
+                            <input type="radio" name="payment_method" value="<?=h($on_account['value'])?>">
+                            <span><h5 class="mb8"><?=h($on_account['label'])?></h5></span>
+                        </div>
+                    </div>
+                <?php endif ?>
+                <p><small><?=h($on_account['note'])?></small></p>
+            <?php endif ?>
+
         <?php endif ?>
                 
             <?php if ($offline_payment_allowed): ?>
