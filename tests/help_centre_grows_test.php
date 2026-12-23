@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_help_centre_grows_search_item_record()
@@ -146,4 +147,26 @@ function test_help_centre_grows_answer_keeps_its_links()
 	$odd = pg_support_request_text_html('x', '<p><a href="javascript:alert(1)">a</a> <a href="https://e.com/&quot; onclick=&quot;x">b</a> <script>c</script><img src=x onerror=y> ' . "\u{E000}0\u{E001}" . '</p>');
 	pg_assert_same('a b  0', $odd, 'no other address and no markup gets through');
 	pg_assert_same('https://example.com/iade', pg_support_request_text_html(' https://example.com/iade ', null), 'the customer\'s own mail has no link');
+}
+
+// A request sent from an article names it: the form's field stores the
+// article's code, which the team cannot read.
+function test_help_centre_grows_request_names_the_article()
+{
+	$rows = array(
+		array('form_field_id' => '1', 'data' => 'K4DM5NNPWP'),
+		array('form_field_id' => '2', 'data' => 'AAA, GONE'),
+		array('form_field_id' => '3', 'data' => 'K4DM5NNPWP, x'),
+		array('form_field_id' => '4', 'data' => ''),
+	);
+	$reference = array('kind' => 'reference', 'reference_page_id' => 9);
+	$labels = array('K4DM5NNPWP' => 'İade nasıl yapılır', 'AAA' => 'Kargom nerede');
+	$named = pg_support_form_rows_labelled($rows, array(1 => $reference, 2 => $reference, 3 => array('kind' => 'number', 'reference_page_id' => 0), 4 => $reference), function ($kind, $code) use ($labels) {
+		return $labels[$code] ?? null;
+	});
+	pg_assert_same(array('İade nasıl yapılır', 'Kargom nerede, GONE', 'K4DM5NNPWP, x', ''), array_column($named, 'data'));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php');
+	$request = substr($source, strpos($source, 'function pg_support_form_request('));
+	pg_assert_true(strpos($request, 'pg_support_form_rows_labelled(') < strpos($request, 'pg_support_form_subject('), 'the subject and the text both name it');
 }
