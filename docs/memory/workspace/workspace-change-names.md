@@ -19,9 +19,9 @@ description: What a change card and its decision call their record and who reads
 - A new kind with such a field, or without a tag, gets its line in these functions.
 
 ## Does a scheduled action keep the same rule?
-- Yes: what the channel of a scheduled action reads of a change it made names the record and lists its values as a decision does (`ws_scheduled_change_said()`, `scheduled.php`).
+- Yes: what the channel of a scheduled action reads of a change it made names the record and lists its values as a decision does (`ws_scheduled_change_said()`, `scheduled.php`, PR #18897): its message, the line of the run, and `{{result}}` in a follow-up. Without a value to list, the sentence holds none. The Site Log line (managers) keeps the whole sentence, and so does a flow's box without a channel (`workspace-flows-change-box.md`).
 
 ## Where is it tested?
-- `tests/workspace_change_names_test.php`. The queries were not run against a database.
+- `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`. The queries were not run against a database.
 
 Related: workspace-change-moves.md, workspace-change-proposal-display.md, workspace-create-contact-row.md, pinegrap-ai-agenda-writes.md
