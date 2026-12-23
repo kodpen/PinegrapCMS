@@ -3529,6 +3529,60 @@ function ws_channel_file_rows($channel_id, $before = 0, $limit = 300)
 }
 
 /**
+ * The newest messages under a condition that this person can read. A channel
+ * they cannot read is left out of the next read, so its hits, however many,
+ * never use up the places of the ones they can. The mail of a mailbox kept
+ * in no channel is left out too: it is searched on the E-mails screen, the
+ * only place that opens it.
+ *
+ * @param array  $viewer
+ * @param string $where  built from escaped values
+ * @param int    $limit
+ * @return array[] ws_messages rows, newest first, each with _channel (its channel row)
+ */
+function ws_message_readable_rows($viewer, $where, $limit)
+{
+    $channels = array();
+    $closed = array();
+    $visible = array();
+    $before = 0;
+
+    do {
+        $rows = (array) db_items("SELECT * FROM ws_messages
+            WHERE deleted_at = 0 AND " . $where
+            . (($before > 0) ? " AND id < '" . $before . "'" : '')
+            . (!empty($closed) ? " AND channel_id NOT IN (" . implode(',', $closed) . ")" : '') . "
+            ORDER BY id DESC
+            LIMIT 200");
+
+        foreach ($rows as $row) {
+            $id = (int) $row['channel_id'];
+            $before = (int) $row['id'];
+
+            if (!array_key_exists($id, $channels)) {
+                $channel = ws_channel($id);
+                $channels[$id] = (ws_can_read_channel($viewer, $channel) && !ws_channel_is_mailbox($channel)) ? $channel : null;
+
+                if ($channels[$id] === null) {
+                    $closed[] = $id;
+                }
+            }
+
+            if ($channels[$id] !== null) {
+                $row['_channel'] = $channels[$id];
+                $visible[] = $row;
+            }
+
+            if (count($visible) >= $limit) {
+                return $visible;
+            }
+        }
+    } while (count($rows) >= 200);
+
+    return $visible;
+}
+
+/**
  * Searches the messages of the channels this person can read.
  *
  * @param array  $viewer
@@ -3547,32 +3601,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 
     // A voice message is found by its transcript too.
     $like = e(escape_like($query));
-    $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE deleted_at = 0 AND (" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ")"
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)) . "
-        ORDER BY id DESC
-        LIMIT 200");
-
-    $channels = array();
-    $visible = array();
-
-    foreach ($rows as $row) {
-        $id = (int) $row['channel_id'];
-
-        if (!isset($channels[$id])) {
-            $channels[$id] = ws_channel($id);
-        }
-
-        // The mail of a mailbox kept in no channel is searched on the
-        // E-mails screen, the only place that opens it.
-        if (ws_can_read_channel($viewer, $channels[$id]) && !ws_channel_is_mailbox($channels[$id])) {
-            $visible[] = $row;
-        }
-
-        if (count($visible) >= 50) {
-            break;
-        }
-    }
+    $visible = ws_message_readable_rows($viewer, "(" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ")"
+        . ws_channel_search_sql(ws_channel_search_ids($channel_id)), 50);
+    $channels = array_column($visible, '_channel', 'channel_id');
 
     $out = ws_message_payloads($viewer, $visible);
 

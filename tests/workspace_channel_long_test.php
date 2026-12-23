@@ -238,3 +238,39 @@ echo json_encode(array(ws_channel_new_since(7, 1, 19), strpos($asked, "LIMIT") =
 
 	pg_assert_same(array(array('count' => 1146, 'first' => 20, 'newest' => 2010, 'by' => array(4 => 900, 9 => 236)), true, true), $result, 'the whole count, its first and newest message, and who wrote how many');
 }
+
+// The newest 200 hits may all be in channels the person cannot read: the
+// search reads on past them instead of answering that nothing was found.
+function test_workspace_channel_long_search_reads_past_unreadable_hits()
+{
+	$result = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$asked = array();
+function ws_channel($id) { return array("id" => $id); }
+function ws_can_read_channel($viewer, $channel) { return $channel["id"] !== 5; }
+function ws_channel_is_mailbox($channel) { return false; }
+function db_items($sql) {
+	global $asked;
+	$asked[] = $sql;
+	preg_match("/id < \'(\d+)\'/", $sql, $before);
+	$rows = array();
+	for ($id = 1000; ($id > 0) && (count($rows) < 200); $id--) {
+		// 501 to 1000 in the private channel 5, but for 700; the rest in 1.
+		$channel = (($id > 500) && ($id !== 700)) ? 5 : 1;
+		if ((isset($before[1]) && ($id >= (int) $before[1])) || (($channel === 5) && (strpos($sql, "NOT IN (5)") !== false))) { continue; }
+		$rows[] = array("id" => $id, "channel_id" => $channel);
+	}
+	return $rows;
+}
+require $pg_dir . "/includes/workspace/messages.php";
+$found = ws_message_readable_rows(array("id" => 7), "body LIKE \'%a%\'", 50);
+echo json_encode(array(count($found), $found[0]["id"], $found[1]["id"], $found[0]["_channel"]["id"], count($asked), strpos($asked[0], "NOT IN") === false));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(50, 700, 500, 1, 2, true), $result, 'the newest readable ones, the unreadable channel left out of the second read');
+	pg_assert_contains('ws_message_readable_rows(', pg_test_function_source('ws_message_search'), 'the search');
+	pg_assert_contains('ws_message_readable_rows(', pg_test_function_source('ws_palette_message_rows'), 'the decisions and files of the search box');
+}
