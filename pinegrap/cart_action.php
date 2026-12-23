@@ -688,9 +688,10 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
     $_save_iid = isset($_POST['save_item_id']) ? (int)$_POST['save_item_id'] : 0;
     if ($_save_iid > 0) {
         if (pg_schema_has('order_items', 'saved_for_later')) {
-            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, order_items.product_id, order_items.product_name, ship_tos.complete
+            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, order_items.product_id, order_items.product_name, products.short_description, ship_tos.complete
                                    FROM order_items
                                    LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
+                                   LEFT JOIN products ON products.id = order_items.product_id
                                    WHERE order_items.id = '$_save_iid' AND order_items.order_id = '$oid' LIMIT 1");
             if ($_save_line && ((int)$_save_line['id'] === $_save_iid)) {
                 if (isset($_POST['submit_save_for_later'])) {
@@ -720,7 +721,8 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                         update_shipping_cost_for_ship_to($_save_line['ship_to_id']);
                     } elseif ($_save_unavailable === '') {
                         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
-                        $_save_shipping = pg_cart_restored_shipping_check($_save_line['ship_to_id'], $_save_line['product_id'], $_save_line['product_name']);
+                        $_save_shipping = pg_cart_restored_shipping_check($_save_line['ship_to_id'], $_save_line['product_id'],
+                            (trim((string)$_save_line['short_description']) !== '') ? $_save_line['short_description'] : $_save_line['product_name']);
                         if ($_save_shipping !== '') {
                             $lf->mark_error('save_item_id', $_save_shipping);
                         }
