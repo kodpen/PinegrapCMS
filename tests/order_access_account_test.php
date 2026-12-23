@@ -223,8 +223,8 @@ function test_order_access_held()
 	pg_assert_same(array(), pg_order_access_held_names(array($line(4, 7, 365)), array('7'), false), 'the days are new');
 	pg_assert_same(array(), pg_order_access_held_names(array($line(5, 0, 0)), array('7'), true), 'sells neither');
 
-	pg_assert_same('', pg_order_access_held_line_html(array()));
-	pg_assert_contains('A &lt;b&gt;, B', pg_order_access_held_line_html(array('A <b>', 'B')));
+	pg_assert_same('', pg_order_access_checkout_line_html(false, false, '', array()));
+	pg_assert_contains('A &lt;b&gt;, B', pg_order_access_checkout_line_html(false, false, '', array('A <b>', 'B')));
 }
 
 // A closed page says since when, and leads to the order that sold it.

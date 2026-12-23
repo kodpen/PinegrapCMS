@@ -116,7 +116,7 @@ function pg_order_access_checkout_line($order_id, $signed_in)
     if ($signed_in) {
         // Staff order for somebody else, so what they hold says nothing.
         return (defined('USER_ID') && defined('USER_ROLE') && (USER_ROLE == 3))
-            ? pg_order_access_held_line_html(pg_order_access_held_lines($order_id, (int) USER_ID))
+            ? pg_order_access_checkout_line_html(false, false, '', pg_order_access_held_lines($order_id, (int) USER_ID))
             : '';
     }
 
@@ -226,23 +226,6 @@ function pg_order_access_held_names(array $lines, array $endless, $lifetime)
 }
 
 /**
- * The line a signed-in customer reads over such a cart.
- *
- * @param string[] $names
- * @return string '' without a name
- */
-function pg_order_access_held_line_html(array $names)
-{
-    if ($names === array()) {
-        return '';
-    }
-
-    return '<div class="alert alert-warning pg-order-access-held" role="status">'
-        . h(lang(array('string' => 'You already have access with no end date to: {var:1}. Buying it again does not add to that access.', 'vars' => array(implode(', ', $names)))))
-        . '</div>';
-}
-
-/**
  * The sign-in page that brings the buyer back to the checkout page being
  * drawn, in the page's own language and design.
  *
@@ -258,16 +241,23 @@ function pg_order_access_sign_in_url()
 /**
  * The checkout line's markup. A folder needs an account, so the order opens
  * one; whoever has an account is asked to sign in first, since an order made
- * signed out joins only an account whose address was verified. Pure but for
- * lang().
+ * signed out joins only an account whose address was verified. A customer
+ * who is signed in reads what they already have instead. Pure but for lang().
  *
- * @param bool   $folder      the cart grants a folder
- * @param bool   $membership  the cart sells membership days
- * @param string $sign_in_url
- * @return string '' when the cart does neither
+ * @param bool     $folder      the cart grants a folder
+ * @param bool     $membership  the cart sells membership days
+ * @param string   $sign_in_url
+ * @param string[] $held        products whose access the customer already has without an end
+ * @return string '' when there is nothing to say
  */
-function pg_order_access_checkout_line_html($folder, $membership, $sign_in_url)
+function pg_order_access_checkout_line_html($folder, $membership, $sign_in_url, array $held = array())
 {
+    if ($held !== array()) {
+        return '<div class="alert alert-warning pg-order-access-held" role="status">'
+            . h(lang(array('string' => 'You already have access with no end date to: {var:1}. Buying it again does not add to that access.', 'vars' => array(implode(', ', $held)))))
+            . '</div>';
+    }
+
     if (!$folder && !$membership) {
         return '';
     }
