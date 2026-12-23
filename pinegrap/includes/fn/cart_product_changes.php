@@ -122,6 +122,10 @@ function pg_required_product_sold($product)
  */
 function pg_required_product_add($product_id)
 {
+    if (pg_base_move_sale_held()) {
+        return false;
+    }
+
     $product = db_item("SELECT enabled, selection_type, inventory, inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
 
     return pg_required_product_sold($product ? $product : null) && (add_order_item($product_id, 1, 0, '', '') !== false);
@@ -135,6 +139,10 @@ function pg_required_product_add($product_id)
  */
 function pg_required_product_error($name)
 {
+    if (pg_base_move_sale_held()) {
+        return h(pg_base_move_sale_text());
+    }
+
     return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h($name))));
 }
 

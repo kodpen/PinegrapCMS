@@ -703,6 +703,12 @@ function local_sale_mark_cart($order_id)
  */
 function local_sale_add_item($code, $product_id, $quantity)
 {
+    // Nothing is sold while the shop's prices are carried over to another
+    // base currency.
+    if (pg_base_move_sale_held()) {
+        return local_sale_fail(pg_base_move_sale_text(), array('field' => 'product', 'level' => 'warning'));
+    }
+
     // Read like a line's own box: 1.5, 0 or 10000 is refused, not cut.
     $quantity = local_sale_qty_input($quantity);
 

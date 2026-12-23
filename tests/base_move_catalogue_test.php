@@ -316,7 +316,7 @@ function test_base_move_catalogue_market_cart_asks()
 	$call = strpos($point, 'pg_base_move_catalogue_cart($order_id, $row[\'charged_currency\'], $target[\'currency\'])');
 	pg_assert_true(($written !== false) && ($written < $once) && ($once < $forgotten) && ($forgotten < $call), 'at the rate of the new currency, by the request that wrote it');
 
-	$read = strpos($sync, "pg_base_move_part_open(pg_base_move_now(), 'catalogue')");
+	$read = strpos($sync, "pg_base_move_part_open(pg_base_move_now(), pg_base_move_sale_part())");
 	$priced = strpos($sync, 'pg_market_cart_rework($order_id)');
 	pg_assert_true(($read !== false) && ($read < $priced), 'asked before the cart is priced');
 	pg_assert_true(strpos($sync, 'if ($behind && !$waits)') > $priced);

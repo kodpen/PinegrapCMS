@@ -280,6 +280,12 @@ function pg_booking_pay_start($booking_id, $customer, $page, $now)
 {
     $failed = array('ok' => false, 'error' => 'failed', 'message' => lang('Something went wrong. Please try again.'));
 
+    // No deposit is asked while the shop's prices are carried over to another
+    // base currency.
+    if (pg_base_move_sale_held()) {
+        return array('message' => pg_base_move_sale_text()) + $failed;
+    }
+
     db_q("UPDATE bookings SET user_id = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ? WHERE id = ? AND status = 'held'",
         array($customer['user_id'], $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, (int) $booking_id)) or output_error('Query failed.');
 
@@ -294,6 +300,7 @@ function pg_booking_pay_start($booking_id, $customer, $page, $now)
 
     if (($pending === null) || ((int) $pending['order_id'] !== $order_id)) {
         $pending = array('booking_id' => (int) $booking_id, 'order_id' => $order_id, 'driver' => '', 'state' => array(), 'error' => '');
+        $pending['priced'] = pg_base_move_order_note($order_id);
     }
 
     $pending['page'] = pg_booking_pay_page($page);
@@ -318,10 +325,21 @@ function pg_booking_pay_html()
         return '';
     }
 
-    $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0);
-    $error = (string) ($pending['error'] ?? '');
+    $settled = pg_booking_pay_settle($pending, $order, false);
 
-    if ($error !== '') {
+    // The service asks for no such deposit any more: said once.
+    if ($settled['gone']) {
+        pg_booking_pay_pending_forget();
+
+        return '<div class="alert alert-warning" role="alert">' . h($settled['error']) . '</div>';
+    }
+
+    $pending = $settled['pending'];
+    $order = $settled['order'];
+    $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0);
+    $error = ((string) ($pending['error'] ?? '') !== '') ? (string) $pending['error'] : $settled['error'];
+
+    if ((string) ($pending['error'] ?? '') !== '') {
         $pending['error'] = '';
         pg_booking_pay_pending_set($pending);
     }
@@ -357,6 +375,27 @@ function pg_booking_pay_html()
    --------------------------------------------------------------------------- */
 
 /**
+ * Settles the open deposit with the shop's base currency before it is shown
+ * or charged (pg_base_move_deposit_settle()); a changed note is kept in the
+ * session.
+ *
+ * @param array $pending pg_booking_pay_pending()
+ * @param array $order   the orders row
+ * @param bool  $pay     Pay was pressed
+ * @return array pending, order, error, gone
+ */
+function pg_booking_pay_settle(array $pending, array $order, $pay)
+{
+    $settled = pg_base_move_deposit_settle($pending, $order, $pay);
+
+    if ($settled['pending'] !== $pending) {
+        pg_booking_pay_pending_set($settled['pending']);
+    }
+
+    return $settled;
+}
+
+/**
  * Charges the session's open deposit with the chosen method: the hold is
  * kept first, offline payment completes the order unpaid and sends the
  * booking as a request, a driver's authorize() completes the order, sends
@@ -382,6 +421,12 @@ function pg_booking_pay_charge($method, $token, $now)
 
     if (!isset(pg_form_payment_methods($order['offline_payment_allowed'])[(string) $method])) {
         return array('outcome' => 'failed', 'error' => lang('Please choose a payment method.'));
+    }
+
+    $settled = pg_booking_pay_settle($pending, $order, true);
+
+    if ($settled['error'] !== '') {
+        return array('outcome' => 'failed', 'error' => $settled['error']);
     }
 
     if (!pg_booking_pay_keep_hold((int) $pending['booking_id'], $now)) {

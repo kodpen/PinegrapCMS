@@ -81,6 +81,14 @@ if (pg_order_reorder_repeated($_SESSION['ecommerce']['last_reorder'] ?? null, $o
 
 include_once('liveform.class.php');
 
+// Nothing is sold while the shop's prices are carried over to another base
+// currency; the cart the shopper has stays as it is.
+$held = new liveform('my_account');
+
+if (pg_base_move_sale_refuse($held, 'reorder')) {
+    go($my_account_url);
+}
+
 // The lines whose product can be ordered now, and the ones left out. When
 // nothing can be, the cart the shopper has stays as it is.
 $lines = array();

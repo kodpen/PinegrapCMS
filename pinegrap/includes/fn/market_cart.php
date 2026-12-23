@@ -475,9 +475,9 @@ function pg_market_cart_sync()
         return false;
     }
 
-    // Asked before the cart is priced: while the move has not converted the
-    // prices the cart gets no note, and is priced again at its next reading.
-    $waits = $behind && pg_base_move_part_open(pg_base_move_now(), 'catalogue');
+    // Asked before the cart is priced: while sales are held for the move the
+    // cart gets no note, and is priced again at its next reading.
+    $waits = $behind && pg_base_move_part_open(pg_base_move_now(), pg_base_move_sale_part());
 
     pg_market_cart_rework($order_id);
 

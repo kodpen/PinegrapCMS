@@ -656,11 +656,22 @@ function pg_base_move_cart_behind($order_id)
  * the shop's base changed and the customer has not confirmed them since. The
  * cart is priced again here when no page did it yet. True once for a change.
  *
+ * While the shop's prices are not converted no order is placed: the sentence
+ * is marked on the checkout's form, which sends the customer back to it.
+ *
  * @param int $order_id
  * @return bool
  */
 function pg_base_move_cart_confirm($order_id)
 {
+    if (pg_base_move_sale_held()) {
+        include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+        $checkout = new liveform(pg_base_move_sale_checkout(get_included_files()));
+        $checkout->mark_error('', pg_base_move_sale_text());
+
+        return false;
+    }
+
     pg_market_cart_sync();
 
     $note = $_SESSION['ecommerce']['cart_base'] ?? null;
