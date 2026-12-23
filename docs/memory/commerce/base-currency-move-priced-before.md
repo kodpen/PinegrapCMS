@@ -24,12 +24,14 @@ Decision: `workflow/decisions-made-product-298.md`. `pg_base_move_market_sealed(
 - `pg_market_cart_sync()` prices it again on any page that prices the cart; `submit_order()` asks `pg_base_move_cart_confirm()` before the payment. A customer who saw the new amounts on another page confirms once more too.
 - Cost: one small read of the move's record in a request that prices a cart.
 
+## And a form's fee or a booking's deposit left open?
+- Worked out again from the form or the service: `base-currency-move-sale-places.md`.
+
 ## And a renewal the payment service confirms later?
 - While the profiles are not converted the message is answered 503 before anything is written, so the service sends it again; a charge of the daily job is skipped and stays due.
 - Only Stripe reports renewals this way (iyzico's are charged by the daily job). Stripe sends again for up to three days, more and more apart (docs.stripe.com). iyzico's own messages: every 15 minutes, three times at most (docs.iyzico.com).
 
 ## What is left?
-- A form's fee and a booking's deposit (`pg_form_payment_charge()`, `pg_booking_pay_charge()`): their order is written before the payment step and has no cart to price again. A step left open over the move asks the old figure in the new base.
 - A donation line keeps its figure when the cart is priced again: the catalogue's part converts it (`base-currency-move-catalogue.md`). The page shows the figure it charges.
 - An order without a market, paid partly by a gift card, whose visitor returns before the job reached its cart: the card is read in the new base, the order in the old.
 - A referral's smallest order is compared in the old base with a market's order already in the new, in a request of the old base.

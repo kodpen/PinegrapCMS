@@ -31,7 +31,7 @@ module: base_move_catalogue
 
 ## What is left open?
 - A compare-at price or a shipping fee saved by a request begun before the change stays in the old base.
-- Until the part ends the shop sells at the old figures: a step of its own stops new sales. The external API and webhooks give the figures as they are.
+- Until the part ends no new sale is taken (`base-currency-move-sale-places.md`). The external API and webhooks give the figures as they are.
 
 ## How was it tried?
 - 12,000 products and 13,000 other rows, InnoDB and MyISAM, rates 0.8, 41.375, 0.02417, two runs at once killed 16 to 20 times, about 1,400 prices saved by a request of each base meanwhile: every amount once. 50,000 products and 100,000 other amounts: 20 s of work (2026-12-23, sandbox).

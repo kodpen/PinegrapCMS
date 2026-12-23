@@ -448,6 +448,24 @@ function pg_base_move_deposit_today($service)
         : array('amount' => (int) $due['amount'], 'product_id' => (int) $due['product_id'], 'error' => '');
 }
 
+/**
+ * Settles the open deposit of a held booking before it is shown or charged
+ * (pg_base_move_payment_settle()).
+ *
+ * @param array $pending  the session's open deposit: booking_id, order_id
+ * @param array $order    its orders row
+ * @param bool  $pay      Pay was pressed
+ * @return array  pending, order, error, gone
+ */
+function pg_base_move_deposit_settle(array $pending, array $order, $pay)
+{
+    return pg_base_move_payment_settle($pending, $order, function () use ($pending) {
+        return pg_base_move_deposit_today(db_item("SELECT booking_services.price, booking_services.deposit, booking_services.deposit_product_id
+            FROM bookings INNER JOIN booking_services ON booking_services.id = bookings.service_id
+            WHERE bookings.id = '" . (int) ($pending['booking_id'] ?? 0) . "' LIMIT 1"));
+    }, $pay);
+}
+
 /* ---------------------------------------------------------------------------
    A form with a fee, before it is sent
    --------------------------------------------------------------------------- */
