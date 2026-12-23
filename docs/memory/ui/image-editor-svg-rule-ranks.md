@@ -7,6 +7,7 @@ module: svg_sanitize
 ## How does a cleaned sheet keep the order of its rules?
 - `pg_svg_sanitize_selectors()` raises every rule by the same rank, one id (the root's), so the source's order holds: `text` becomes `#root text`, `.big` becomes `#root .pgsvg-…-big`, `#star` becomes `#root #pgsvg-…-star`.
 - A selector whose every compound names a renamed id or class is written a second time, bare and just before (`.pgsvg-…-big{…}`): what a `<use>` draws matches only selectors inside the use's own tree.
+- An element rule (`path{…}`) is never bare, so it does not reach what a `<use>` draws; it did not before #18804 either.
 - A rule under the root's own id (`#logo rect`) names it twice (`#root#root rect`), so it stays above a class rule. A rule on the root alone (`#logo`) is not raised.
 - A first compound of classes the root itself carries (`.dark .big` with `<svg class="dark">`) is also written on the root (`#root.pgsvg-…-dark .pgsvg-…-big`): under the root it would match nothing.
 - Symptom before #18804: an element rule (`#root text`, rank 1,0,1) beat every class rule (`.pgsvg-…-big`, 0,1,0), so colours and sizes set by class were lost.
