@@ -6775,6 +6775,7 @@
     "The occasion, the day, how many it should serve and a picture or sketch if you have one.": "Vesile, gün, kaç kişilik olacağı ve varsa bir resim ya da çizim.",
     "The occasion, the people and pets, the style you love, anything we should know.": "Özel gün, kişiler ve evcil hayvanlar, sevdiğiniz tarz, bilmemiz gereken her şey.",
     "The offence counters were cleared and the ban shield was rewritten.": "İhlal sayaçları temizlendi ve yasak kalkanı yeniden yazıldı.",
+    "The offer \"{var:1}\" has ended, so it was removed from your order. Please check the total before you continue.": "\"{var:1}\" kampanyası sona erdi, bu yüzden siparişinizden kaldırıldı. Devam etmeden önce lütfen toplamı kontrol edin.",
     "The offer action has been created.": "Teklif hareketi oluşturuldu.",
     "The offer cannot be saved as it is: {var:1} Open it to fix this first.": "Teklif bu haliyle kaydedilemiyor: {var:1} Önce teklifi açıp bunu düzeltin.",
     "The offer code box is shown": "Teklif kodu kutusu gösteriliyor",
