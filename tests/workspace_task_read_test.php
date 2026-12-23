@@ -143,7 +143,7 @@ function test_workspace_task_read_wired_into_the_drawer()
 
 	pg_assert_contains('window.PGWsTaskRead.page(self, task, readHelpers())', $source, 'an existing task opens as a page');
 	pg_assert_contains('window.PGWsTaskRead.newForm(self, body, readHelpers())', $source, 'New task keeps a short form');
-	pg_assert_contains("window.PGWsTaskRead = { page: page, newForm: newForm };", workspace_task_read_test_source());
+	pg_assert_contains("window.PGWsTaskRead = { page: page, again: again, newForm: newForm };", workspace_task_read_test_source());
 
 	$bundles = pg_js_bundles()['assets/js/workspace.min.js'];
 
@@ -1139,6 +1139,68 @@ setTimeout(function () { out.saved = next.kept.box; console.log(JSON.stringify(o
 	pg_assert_same(2, $result['caret'], 'at the caret it has now');
 	pg_assert_same(null, $result['cancel'], '"Cancel" leaves the box behind');
 	pg_assert_same(null, $result['saved'], 'so does the save of the words');
+}
+
+// A new status (the pill, "Start work", "Mark done", the "⋯" menu) reads the
+// task again and draws the same page over it, so the words being written
+// stay; the drawer is not opened anew, which would drop the box.
+function test_workspace_task_read_words_stay_over_a_new_status()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$set_status = preg_match('/\n        setStatus: (function \(status, outcome, stage\) \{\n.*?\n        \})\n/s', $source, $match) ? $match[1] : '';
+	$parts = '';
+
+	pg_assert_true($set_status !== '', 'setStatus() of the drawer is in workspace.js');
+
+	foreach (array('stillShown', 'refresh', 'again') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var drawn = [], opened = [], listed = [], toasts = [], failed = [];
+var answers = {};
+function api(action, data) { return (action === "ws_task_get") ? (answers.get || Promise.resolve({ task: { id: data.task_id, status: "done" } })) : Promise.resolve({}); }
+function toast(text) { toasts.push(text); }
+function fail(error) { failed.push(error.message); }
+function t(key) { return key; }
+function redraw(ctx, task, state) { drawn.push([task.id, task.status, state.focus, state.writing !== false]); }
+h.api = api; h.fail = fail;
+global.window = { PGWsTaskRead: { again: again } };
+var setStatus = ' . $set_status . ';
+function run(meanwhile, get) {
+	drawn = []; opened = []; listed = []; toasts = []; failed = [];
+	answers.get = get;
+	var task = { id: 5, status: "todo" };
+	var drawer = { task: task, setStatus: setStatus, open: function (id) { opened.push(id); }, onSaved: function (id) { listed.push(id); }, changed: function () { this.onSaved(this.task.id); } };
+	drawer.page = { h: h, task: task, drawer: drawer };
+	drawer.setStatus("done");
+	if (meanwhile) { drawer.task = meanwhile.task; }
+	return new Promise(function (resolve) { setTimeout(function () { resolve({ drawn: drawn, opened: opened, listed: listed, toasts: toasts, failed: failed }); }, 5); });
+}
+var out = {};
+run(null).then(function (got) { out.same = got; return run({ task: { id: 8 } }); }).then(function (got) { out.other = got; return run({ task: null }); })
+	.then(function (got) { out.none = got; return run(null, Promise.reject(new Error("No line."))); })
+	.then(function (got) { out.unread = got; console.log(JSON.stringify(out)); });');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(array(5, 'done', 'status', true)), $result['same']['drawn'], 'the page is drawn again with the box carried over');
+	pg_assert_same(array(), $result['same']['opened'], 'the drawer is not opened anew');
+	pg_assert_same(array(5), $result['same']['listed'], 'the list behind it is told once');
+	pg_assert_same(array('task_saved'), $result['same']['toasts'], 'and the change is said');
+	pg_assert_same(array(), $result['other']['drawn'], 'another task opened meanwhile is not drawn over');
+	pg_assert_same(array(5), $result['other']['listed'], 'the list is told of the task that changed');
+	pg_assert_same(array(array(), array(5)), array($result['none']['drawn'], $result['none']['listed']), 'so it is with New task opened meanwhile');
+	pg_assert_same(array('No line.'), $result['unread']['failed'], 'a task that could not be read again is said');
+	$head = workspace_task_read_test_function('head');
+
+	pg_assert_contains("again(ctx.drawer, task.id, 'more')", $head, 'the "⋯" menu draws the page again the same way');
+	pg_assert_contains('ctx.drawer.open(task.id, null, list);', $head, 'after "Duplicate" the task opens with the list it had, not with this function itself');
 }
 
 // "Save" and "Cancel" of a box carried over a drawing work on the page drawn

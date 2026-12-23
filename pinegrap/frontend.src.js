@@ -103,11 +103,18 @@ software_$(document).ready(function() {
             //installment radio checked value remember with localstorage.
             //may software return user with error or notice, back to preview screen, than we auto set checkbox old status.
             software_$(this).find('input:radio[name=installment]').each(function() {
-                var state = JSON.parse( localStorage.getItem('radio_installment_'  + this.id) );
+                //reading localStorage itself throws where the browser refuses storage, a full one throws on writing:
+                //the choice then holds for the open page only.
+                var state = null;
+                try {
+                    state = JSON.parse( localStorage.getItem('radio_installment_'  + this.id) );
+                } catch (e) {}
                 if (state) this.checked = state.checked;
-                localStorage.setItem(
-                    'radio_installment_' + this.id, JSON.stringify({checked: this.checked})
-                );
+                try {
+                    localStorage.setItem(
+                        'radio_installment_' + this.id, JSON.stringify({checked: this.checked})
+                    );
+                } catch (e) {}
             }); 
         });
         //if card number input change,paste,keyup than control installment check again.
@@ -1943,6 +1950,42 @@ var software = {
             }
         }
 
+        // A control that goes with its press takes the focus with it, and
+        // the next Tab starts at the top of the page. The comment that
+        // stands in for it takes the focus, without a scroll.
+        var focus_comment = function(node) {
+            if (!node) {
+                return;
+            }
+
+            if (!node.hasAttribute('tabindex')) {
+                node.setAttribute('tabindex', '-1');
+            }
+
+            node.focus({preventScroll: true});
+        };
+
+        // The comment drawn after `row` (its replies go with it), or before
+        // it; without one, the box they stood in.
+        var comment_beside = function(row) {
+            var rows = document.querySelectorAll('[id^="c-"]');
+            var before = null;
+
+            for (var i = 0; i < rows.length; i++) {
+                if (!/^c-\d+$/.test(rows[i].id) || row.contains(rows[i]) || !rows[i].getClientRects().length) {
+                    continue;
+                }
+
+                if (row.compareDocumentPosition(rows[i]) & 4) {
+                    return rows[i];
+                }
+
+                before = rows[i];
+            }
+
+            return before || row.parentNode;
+        };
+
         // "View N more replies": the comment's closed replies are in the
         // page; the link draws the thread with them open where there is no
         // script.
@@ -1956,15 +1999,23 @@ var software = {
             }
 
             event.preventDefault();
+
+            var held = control.is(':focus');
+
             rows.prop('hidden', false).removeClass('d-none').removeAttr('data-pg-comment-closed');
             control.prop('hidden', true).addClass('d-none');
+
+            if (held) {
+                focus_comment(rows[0]);
+            }
         });
 
         // "Show more comments": the next page's comments go under the list,
         // found by the rows that name it (data-pg-comment-list); the link
         // then leads to the page after, or goes on the last. A comment
-        // already drawn (the thread grew meanwhile) is not drawn twice. When
-        // the page cannot be read, the link is followed.
+        // already drawn (the thread grew meanwhile) is not drawn twice. The
+        // focus goes from the link to the first of the new comments, which
+        // stand above it. When the page cannot be read, the link is followed.
         software_$(document).on('click', '[data-pg-comments-more]', function(event) {
             var control = software_$(this);
             var list = control.attr('data-pg-comments-more') || '';
@@ -1993,6 +2044,8 @@ var software = {
                 var page = new DOMParser().parseFromString(text, 'text/html');
                 var next = page.querySelector('[data-pg-comments-more="' + list + '"]');
                 var last = software_$(selector).last();
+                var held = control.is(':focus');
+                var added = null;
 
                 software_$(page.querySelectorAll(selector)).each(function() {
                     if (this.id && document.getElementById(this.id)) {
@@ -2003,6 +2056,7 @@ var software = {
 
                     last.after(row);
                     last = software_$(row);
+                    added = added || row;
                 });
 
                 if (next) {
@@ -2010,6 +2064,10 @@ var software = {
                 } else {
                     control.closest('.pg-comments-more').remove();
                     control.remove();
+                }
+
+                if (held) {
+                    focus_comment(added || (next ? null : last[0]));
                 }
             })['catch'](function() {
                 window.location.href = url;
@@ -2248,6 +2306,9 @@ var software = {
                 return;
             }
 
+            // Read before the button is disabled: that takes its focus.
+            var held = form[0].contains(document.activeElement);
+
             form.attr('aria-busy', 'true').find(submits).prop('disabled', true);
 
             window.fetch(form.attr('action') || '', {
@@ -2268,7 +2329,10 @@ var software = {
 
                 if (data.deleted === true) {
                     if (row) {
+                        var beside = held ? comment_beside(row) : null;
+
                         row.parentNode.removeChild(row);
+                        focus_comment(beside);
                     }
 
                     return;
@@ -3391,8 +3455,9 @@ var software = {
             software_$('#software_menu_' + name + ' li').css({'display': 'block'});
 
             // Loop through all the menu items in order to add click handler to ones
-            // that contain a submenu.
-            software_$('#software_menu_' + name + ' li:has(ul) > a:not(.software_pinegrap_inline_edit_button)').click(function(e) {
+            // that contain a submenu. A screen reader hears from aria-expanded
+            // whether the sub-menu is open.
+            software_$('#software_menu_' + name + ' li:has(ul) > a:not(.software_pinegrap_inline_edit_button)').attr('aria-expanded', 'false').click(function(e) {
                 // Disable link in case menu item has a link to another page,
                 // because this menu item has a sub menu that needs to be shown when clicked.
                 e.preventDefault();
@@ -3413,6 +3478,8 @@ var software = {
 
                 // If an old expanded menu item was found, then collapse it.
                 if (old_expanded_li.length) {
+                    old_expanded_li.find('a[aria-expanded]').attr('aria-expanded', 'false');
+
                     // Slide the old expanded menu item up, and after that finishes,
                     // collapse children menu items under it and remove expanded classes.
                     old_expanded_li.children('ul').slideUp('fast', function() {
@@ -3426,6 +3493,8 @@ var software = {
                 // If this menu item was not expanded before the visitor clicked it,
                 // then expand it and add classes.
                 if (expanded == false) {
+                    anchor.attr('aria-expanded', 'true');
+
                     li.children('ul').slideDown('fast', function() {
                         li.addClass('expanded');
                         anchor.addClass('expanded');
@@ -3436,6 +3505,8 @@ var software = {
             // Expand to the menu item for the page that the visitor is currently on.
             software_$('#software_menu_' + name + ' li:has(ul):has(.current)').each(function() {
                 var li = software_$(this);
+
+                li.children('a[aria-expanded]').attr('aria-expanded', 'true');
 
                 li.children('ul').slideDown('fast', function() {
                     li.addClass('expanded');

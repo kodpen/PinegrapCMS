@@ -70,6 +70,16 @@ function ws_talk_leave_kinds()
         'task'           => 'may',
         'task_note'      => 'may',
         'task_file'      => 'may',
+        // A person's own note and a hand-over are pressed every time; a copy
+        // posts its card in the channel (ai_task_kinds.php).
+        'task_note_edit' => 'asks',
+        'task_restore'   => 'may',
+        'task_copy'      => 'asks',
+        'task_item'      => 'may',
+        'task_repeat'    => 'may',
+        'task_handover'  => 'asks',
+        'task_time'      => 'may',
+        'task_timer'     => 'may',
         'note'           => 'may',
         // A flow run and a mail sent are tier 3 fields, asked one by one
         // (ai_ws_kinds.php); a row, a switch, a plan item, a memory entry and

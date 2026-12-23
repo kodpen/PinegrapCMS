@@ -162,8 +162,10 @@ function pg_explorer_handle_delete_check($type, $request, $user)
     }
 
     // Form upload and signature fields keep their folder id after the folder
-    // is binned or deleted, and their later uploads then show in no file
-    // list, so the confirmation says how many fields upload into the subtree.
+    // is binned or deleted. Their later uploads then go elsewhere
+    // (pg_cf_upload_folder()), those of the external API into a folder no
+    // file list shows, so the confirmation says how many fields upload into the
+    // subtree.
     $upload_fields = (int) db_value(
         "SELECT COUNT(*)
         FROM form_fields

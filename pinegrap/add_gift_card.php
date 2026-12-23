@@ -24,6 +24,7 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/gift_card_form.php');
 $liveform = new liveform('add_gift_card');
 
@@ -74,7 +75,7 @@ if (!$_POST) {
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
     <form name="form" action="add_gift_card.php" method="post">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         ' . $liveform->field(array(
             'type' => 'hidden',
             'name' => 'limit')) . '
@@ -104,6 +105,7 @@ if (!$_POST) {
 // Otherwise the form has been submitted so process it.
 } else {
     validate_token_field();
+    pg_form_saved_once_open('add_gift_card');
     
     $liveform->add_fields_to_session();
 
@@ -183,7 +185,7 @@ if (!$_POST) {
         $liveform_view_gift_cards->add_notice(lang('The gift cards have been created.'));
     }
 
-    
 
+    pg_form_saved_once_remember('add_gift_card', PATH . SOFTWARE_DIRECTORY . '/view_gift_cards.php', 'view_gift_cards');
     go(PATH . SOFTWARE_DIRECTORY . '/view_gift_cards.php');
 }

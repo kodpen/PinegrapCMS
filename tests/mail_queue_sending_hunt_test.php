@@ -56,3 +56,15 @@ function test_mail_queue_retry_outcome()
 	pg_assert_same('unsent', pg_mail_queue_retry_outcome(0, 'sending'), 'still being sent elsewhere');
 	pg_assert_same('unsent', pg_mail_queue_retry_outcome(0, ''), 'row gone');
 }
+
+// A database restarted while the mail server answered left the row in
+// 'sending', and the message went out again fifteen minutes later.
+function test_mail_queue_waits_for_the_database_before_the_row_is_sent()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php');
+	$send = (int) strpos($source, 'if (email($properties)) {');
+	$mark = (int) strpos($source, "status = 'sent',", $send);
+
+	pg_assert_true(($send > 0) && ($mark > $send), 'the row is marked after the send');
+	pg_assert_contains('pg_db_guard_wait_back(', substr($source, $send, $mark - $send));
+}

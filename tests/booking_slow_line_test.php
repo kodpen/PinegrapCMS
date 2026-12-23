@@ -4,7 +4,8 @@
  *
  * The booking widget on a slow line (assets/js/pg_booking.js run by Node
  * with a page of its own and answers given by hand) and the confirmation
- * asked for again after its answer was lost (fn/widgets_booking.php).
+ * asked for again after its answer was lost (fn/widgets_booking.php); with
+ * a second tab that holds another time, and with cookies blocked.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -206,4 +207,88 @@ function test_booking_confirmation_asked_again_gives_its_booking()
 	pg_assert_false(pg_booking_confirm_repeats($made, $same, array('name' => 'Bob', 'email' => 'ann@example.test')), 'another person');
 	pg_assert_false(pg_booking_confirm_repeats($made, array(), array('name' => 'Ann', 'email' => 'ann@example.test')), 'no time named');
 	pg_assert_false(pg_booking_confirm_repeats(null, $same, array('name' => 'Ann')), 'nothing booked in this visit');
+}
+
+function test_booking_confirm_books_only_the_time_its_form_shows()
+{
+	$slot = array(3, 5, 2000);
+	$form = array('service' => 3, 'staff' => 5, 'start' => 2000);
+
+	pg_assert_true(pg_booking_confirm_matches($slot, $form), 'the held time');
+	pg_assert_true(pg_booking_confirm_matches(array('3', '5', '2000'), $form), 'whatever type the session gives back');
+	pg_assert_false(pg_booking_confirm_matches($slot, array('start' => 1000) + $form), 'a time held in another tab since');
+	pg_assert_false(pg_booking_confirm_matches($slot, array('staff' => 6) + $form), 'the same time with another person');
+	pg_assert_false(pg_booking_confirm_matches($slot, array('service' => 4) + $form), 'the same time for another service');
+	pg_assert_false(pg_booking_confirm_matches($slot, array('staff' => 5, 'start' => 2000)), 'a form that leaves one out');
+	pg_assert_false(pg_booking_confirm_matches($slot, array('start' => array(2000)) + $form), 'a list is no time');
+	pg_assert_false(pg_booking_confirm_matches(array(), $form), 'no hold');
+}
+
+function test_booking_confirm_refuses_the_time_of_another_tab()
+{
+	$kept = $_SESSION ?? null;
+	$_SESSION = array('software' => array('booking_hold' => 7, 'booking_hold_slot' => array(3, 5, 2000)));
+	$form = array('service' => 3, 'staff' => 5, 'start' => 1000, 'name' => 'Ann', 'email' => 'ann@example.test');
+
+	$answer = pg_booking_confirm_request($form, 500);
+	$unfilled = pg_booking_confirm_request(array('name' => '') + $form, 500);
+	$held = $_SESSION['software']['booking_hold'] ?? 0;
+	$_SESSION = $kept;
+
+	pg_assert_same(false, $answer['ok']);
+	pg_assert_same('other_window', $answer['error']);
+	pg_assert_contains('different window', $answer['message'], 'the reason is said');
+	pg_assert_same('other_window', $unfilled['error'], 'before the fields are asked for');
+	pg_assert_same(7, $held, 'the other tab keeps its time');
+}
+
+function test_booking_refused_confirm_goes_back_to_the_times()
+{
+	$got = booking_slow_line_run("
+		picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: false, error: 'other_window', message: 'other tab' }); await answer(find('day', 1), two());
+		return [find('confirm').body.service, find('confirm').body.start, shown(), parts.status.textContent.indexOf('other tab'), parts.times.children.length, count('release')];");
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1000, 'step_when', 0, 2, 0), $got, 'the service goes with the time, the reason is said over the times read again, and the other tab\'s hold is left alone');
+}
+
+function test_booking_with_cookies_blocked_is_told_before_a_time_is_held()
+{
+	$cookies = pg_session_refusal_message(array());
+
+	$hold = pg_booking_cookies_refusal('hold', array('cookies' => false), array());
+	pg_assert_same(array('ok' => false, 'error' => 'cookies', 'message' => $cookies), $hold);
+	pg_assert_same(null, pg_booking_cookies_refusal('hold', array(), array()), 'a first request may come without a cookie');
+	pg_assert_same(null, pg_booking_cookies_refusal('hold', array('cookies' => false), array('pg_ret' => '1')), 'one that arrived proves they are kept');
+
+	$confirm = pg_booking_cookies_refusal('confirm', array(), array());
+	pg_assert_same('cookies', $confirm['error'], 'a confirmation follows a hold, whose session came with a cookie');
+	pg_assert_same(null, pg_booking_cookies_refusal('confirm', array(), array('PHPSESSID' => 'x')));
+	pg_assert_same(null, pg_booking_cookies_refusal('day', array('cookies' => false), array()), 'the free times are for everyone');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_slots.php');
+	$asked = strpos($source, 'pg_booking_cookies_refusal($action, $request, $_COOKIE)');
+	pg_assert_true(($asked !== false) && ($asked < strpos($source, 'pg_booking_slots_request($request, $now)')), 'asked before the hold is written');
+}
+
+function test_booking_script_says_that_cookies_are_blocked()
+{
+	$pick = "picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two()); await press(parts.times.children[0]);";
+	$blocked = booking_slow_line_run("Object.defineProperty(document, 'cookie', { get: function () { return ''; }, set: function () {} });
+		var seen = 0; parts.status.scrollIntoView = function () { seen++; };
+		" . $pick . " await answer(find('hold'), { ok: false, error: 'cookies', message: 'why' });
+		return [find('hold').body.cookies, parts.status.textContent, shown(), parts.times.children[0].disabled, seen];");
+
+	if ($blocked === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, 'why', 'step_when', false, 1), $blocked, 'the reason is said once and brought into view');
+	pg_assert_same(false, booking_slow_line_run($pick . " return 'cookies' in find('hold').body;"), 'nothing is said when they are kept');
 }

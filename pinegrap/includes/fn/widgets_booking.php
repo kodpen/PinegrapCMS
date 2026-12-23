@@ -1260,27 +1260,77 @@ function pg_booking_confirm_repeats($made, $request, $values)
 }
 
 /**
- * Books the slot this session holds with the visitor's details. A hold that
- * ran out is booked anyway while its time is still free; otherwise the
- * answer sends the visitor back to the times ("expired" or "taken").
+ * Whether the time a details form shows is the one its session holds. The
+ * session keeps the last hold only, so another tab of the browser may have
+ * held a different one since. A form that leaves one of the three out does
+ * not match. Pure; the meeting link's page asks the same of its posted form
+ * (pg_booking_link_form_matches()).
  *
- * @param array $request decoded body: name, email, phone, notes, consent
+ * @param array $slot    $_SESSION['software']['booking_hold_slot']: service,
+ *                       staff member, start
+ * @param array $request decoded body: service, staff, start
+ * @return bool
+ */
+function pg_booking_confirm_matches($slot, $request)
+{
+    $slot = array_values($slot);
+
+    foreach (array('service', 'staff', 'start') as $index => $key) {
+        if (!isset($slot[$index], $request[$key]) || !is_scalar($request[$key]) || ((int) $request[$key] !== (int) $slot[$index])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The answer to a visitor whose browser keeps no cookies, null for everyone
+ * else. The hold lives in the session, which their next request does not
+ * have, so a time held for them could only be lost. For a hold the script
+ * must have said so (it tried to write a cookie), because a first request
+ * may come without one; a confirmation follows a hold, whose answer set the
+ * session's cookie. Pure.
+ *
+ * @param string $action
+ * @param array  $request decoded body
+ * @param array  $cookies $_COOKIE
+ * @return array|null
+ */
+function pg_booking_cookies_refusal($action, $request, $cookies)
+{
+    $asked = ($action === 'confirm') || (($action === 'hold') && (($request['cookies'] ?? null) === false));
+
+    if (!$asked || !pg_request_sent_no_cookies($cookies)) {
+        return null;
+    }
+
+    return array('ok' => false, 'error' => 'cookies', 'message' => pg_session_refusal_message($cookies));
+}
+
+/**
+ * Books the slot this session holds with the visitor's details, when it is
+ * the time their form shows; a time held in another tab since is left alone
+ * ("other_window"). A hold that ran out is booked anyway while its time is
+ * still free; otherwise the answer sends the visitor back to the times
+ * ("expired" or "taken").
+ *
+ * @param array $request decoded body: name, email, phone, notes, consent,
+ *                       and service, staff, start of the form's time
  * @param int   $now
  * @return array
  */
 function pg_booking_confirm_request($request, $now)
 {
     $details = pg_booking_widget_details_clean($request);
-
-    if ($details['errors']) {
-        return array('ok' => false, 'error' => 'invalid', 'fields' => $details['errors'], 'message' => lang('Please check the marked fields.'));
-    }
-
     $expired = array('ok' => false, 'error' => 'expired', 'message' => lang('The time we kept for you ran out and is no longer free. Please pick another one.'));
     $id = isset($_SESSION['software']['booking_hold']) ? (int) $_SESSION['software']['booking_hold'] : 0;
     $slot = (isset($_SESSION['software']['booking_hold_slot']) && is_array($_SESSION['software']['booking_hold_slot'])) ? $_SESSION['software']['booking_hold_slot'] : array();
 
-    if (($id <= 0) || (count($slot) !== 3)) {
+    $holds = ($id > 0) && (count($slot) === 3);
+    $matches = $holds && pg_booking_confirm_matches($slot, $request);
+
+    if (!$matches && !$details['errors']) {
         $made = $_SESSION['software']['booking_made'] ?? null;
 
         if (pg_booking_confirm_repeats($made, $request, $details['values'])) {
@@ -1290,7 +1340,17 @@ function pg_booking_confirm_request($request, $now)
                 return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $made['id']));
             }
         }
+    }
 
+    if ($holds && !$matches) {
+        return array('ok' => false, 'error' => 'other_window', 'message' => lang('Another time was picked in a different window, so the time on this page is no longer kept for you. Please pick a time again, or go on in the other window.'));
+    }
+
+    if ($details['errors']) {
+        return array('ok' => false, 'error' => 'invalid', 'fields' => $details['errors'], 'message' => lang('Please check the marked fields.'));
+    }
+
+    if (!$holds) {
         return $expired;
     }
 

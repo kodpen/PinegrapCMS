@@ -18,6 +18,9 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
 // Draws the lines in a fresh PHP (DATE_FORMAT and TIME_FORMAT are constants a
 // test run cannot define twice); null when PHP cannot be started again.
 function workspace_dates_site_format_run($date_format, $time_format)
@@ -67,6 +70,11 @@ echo json_encode(array(
 	'holiday_yearly' => ws_team_fold_holiday_when($at, $at, true),
 	'trello'      => ws_board_import_comment_when($at),
 	'send_hours'  => ws_flow_hours_moment($at),
+	'moved_at'    => ws_calsync_due_text(array('due_date' => date('Y-m-d'), 'due_time' => '16:05:00')),
+	'moved_day'   => ws_calsync_due_text(array('due_date' => date('Y-m-d', time() + 86400), 'due_time' => null)),
+	'moved_want'  => array(pg_short_time_text(strtotime('today 16:05')), pg_short_time_text(time() + 86400, 'date')),
+	'moved_kept'  => ws_calsync_due_text(array('due_date' => '2026-12-24', 'due_time' => '16:05')),
+	'moved_none'  => ws_calsync_due_text(null),
 	'report'      => ws_agent_report_words($agent, $at + 60)['text'],
 	'window'      => ws_channel_activity_windows(array($agent))[0]['words'],
 	'claude_today' => ws_assistants_fold_claude($facts, $at + 60)['line'],
@@ -127,6 +135,9 @@ function workspace_dates_site_format_check($date_format, $time_format, $date_tim
 	pg_assert_same($day, $result['holiday_yearly'], 'kept every year: no year');
 	pg_assert_same($date_time, $result['trello']);
 	pg_assert_same($date_time, $result['send_hours']);
+	pg_assert_same($date_time, $result['moved_kept'], 'a task moved from a calendar, in the Site Log');
+	pg_assert_same($result['moved_want'], array($result['moved_at'], $result['moved_day']), 'today and tomorrow are dates in a kept line');
+	pg_assert_same('No due date', $result['moved_none']);
 	pg_assert_contains('resets ' . $day . ' ' . $time, $result['report']);
 	pg_assert_contains('resets ' . $day . ' ' . $time, $result['window']);
 	pg_assert_contains('last run ' . $time, $result['claude_today']);
@@ -147,6 +158,48 @@ function test_workspace_dates_site_format_month_first_twelve_hours()
 function test_workspace_dates_site_format_day_first_twenty_four_hours()
 {
 	workspace_dates_site_format_check('day_month', 'twenty_four_hours', '24.12.2026 16:05', '24.12.2026', '24.12', '16:05', '17:05', '25.12.2026', '16:05:09');
+}
+
+// The Site Log is read on later days: its line may hold no relative day.
+function test_workspace_dates_site_format_calendar_move_log()
+{
+	$source = pg_test_function_source('ws_calsync_apply_move');
+
+	pg_assert_contains('ws_calsync_due_text($after)', $source);
+	pg_assert_false(strpos($source, 'ws_task_due_label(') !== false, 'Today and Tomorrow are not kept');
+}
+
+// A run's moments on the flow canvas (when() of workspace_flow.js): the order
+// and the clock the page's date picker was given, in the site's zone.
+function test_workspace_dates_site_format_flow_run_moment()
+{
+	$found = preg_match('/\n    (function when\(iso\) \{\n.*?\n    \})\n/s', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $match);
+	pg_assert_same(1, $found, 'the canvas says a moment from one place');
+
+	$lines = array();
+	$code = 1;
+	@exec('node --version 2>&1', $lines, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwhen');
+	file_put_contents($file, "var CFG = { locale: 'tr', timezone: 'Europe/Istanbul' }, datetimepicker_options;\n" . $match[1] . "\n"
+		. "var out = [when('2026-12-22T09:45:00Z')];\n"
+		. "datetimepicker_options = { dateFormat: 'd/m/yy', timeFormat: 'HH:mm' }; out.push(when('2026-12-22T21:05:00Z'));\n"
+		. "datetimepicker_options = { dateFormat: 'm/d/yy', timeFormat: 'h:mm TT' }; out.push(when('2026-12-22T09:45:00Z'), when('2026-12-22T21:05:00Z'), when(Date.UTC(2026, 11, 22, 6, 5)));\n"
+		. "datetimepicker_options = { dateFormat: 'm/d/yy', timeFormat: 'HH:mm' }; out.push(when('2026-12-22T21:05:00Z'), when(''), when('x'));\n"
+		. "CFG.timezone = 'Nowhere/Else'; out.push(when('2026-12-22T09:45:00Z'));\nconsole.log(JSON.stringify(out));");
+	$lines = array();
+	@exec('TZ=UTC node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	pg_assert_same(array(
+		'22.12.2026 12:45', '23.12.2026 00:05',
+		'12/22/2026 12:45 PM', '12/23/2026 12:05 AM', '12/22/2026 9:05 AM',
+		'12/23/2026 00:05', '', '', '12/22/2026 09:45',
+	), json_decode(implode("\n", $lines), true), implode("\n", $lines));
 }
 
 // A fixed day.month pattern in the Workspace's code reads as a second format

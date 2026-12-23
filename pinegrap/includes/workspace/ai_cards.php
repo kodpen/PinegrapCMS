@@ -168,7 +168,8 @@ function ws_ai_card_work_told($request_id, $file)
         }
     }
 
-    return $out;
+    // A message to Kodpen, sent or not (ai_feedback.php).
+    return array_merge($out, function_exists('ws_ai_feedback_told') ? ws_ai_feedback_told((array) $file) : array());
 }
 
 /**

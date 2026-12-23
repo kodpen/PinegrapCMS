@@ -647,7 +647,7 @@ function get_custom_form_screen_content($properties) {
                             $attributes['maxlength'] = 11;
 
                         } else if (
-                            $field['maxlength']
+                            ($box_max_length = pg_cf_box_max_length($field, $connect_to_contact))
                             and
                             (
                                 ($field['type'] == 'text box')
@@ -656,7 +656,7 @@ function get_custom_form_screen_content($properties) {
                                 or ($field['type'] == 'email address')
                             )
                         ) {
-                            $attributes['maxlength'] = $field['maxlength'];
+                            $attributes['maxlength'] = $box_max_length;
                         }
 
                         // If this field is required, and it is not a check box,

@@ -1,6 +1,6 @@
 ---
 name: edit-page-opened-earlier
-description: Edit Page saved from a form opened earlier keeps the folder, name, texts, comments and robots settings changed meanwhile; the "_was" fields, what is still posted (#17900, #18013)
+description: Edit Page saved from a form opened earlier keeps the folder, name, texts, comments and robots settings changed meanwhile; the "_was" fields (#17900, #18013)
 ---
 
 ## What was the symptom?
@@ -24,8 +24,8 @@ description: Edit Page saved from a form opened earlier keeps the folder, name, 
 - `add_fields_to_session()` reads `$_REQUEST`, not the changed `$_POST`: the form comes back with what was posted and the first opened `_was` values, so the next save still keeps an untouched folder.
 - The picker is given the opened folder as the stored one while it is untouched (`$kept_form_folder`): one sent to the bin meanwhile stays selected. Otherwise the browser posts the first folder of the list as if it had been chosen.
 
-## What is still written as posted?
-- Parts of a page type: `edit-page-type-opened-earlier.md`.
+## And the parts of a page type?
+- `edit-page-type-opened-earlier.md`.
 
 ## Where are the tests?
 - `tests/page_form_opened_earlier_test.php`.

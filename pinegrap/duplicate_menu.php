@@ -30,6 +30,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM menus WHERE id = '" . $id
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('menu', $id);
+
 $old_name = (string) db_value("SELECT name FROM menus WHERE id = '" . $id . "'");
 
 $new_name = get_unique_name(array(
@@ -51,4 +55,7 @@ log_activity(lang(array('string'=>'menu was duplicated ({var:1} -> {var:2})','va
 $form = new liveform('edit_menu', $menu['id']);
 $form->add_notice(lang('The menu and all of its items have been duplicated. You are now editing the duplicate.'));
 
-go(PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $menu['id'] . '&from=' . urlencode(($_GET['from'] ?? '')) . '&send_to=' . urlencode(($_GET['send_to'] ?? '')));
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $menu['id'] . '&from=' . urlencode(($_GET['from'] ?? '')) . '&send_to=' . urlencode(($_GET['send_to'] ?? ''));
+pg_duplicate_remember('menu', $id, $menu['id'], $copy_url, $form);
+
+go($copy_url);

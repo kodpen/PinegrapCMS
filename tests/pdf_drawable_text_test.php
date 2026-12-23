@@ -35,4 +35,31 @@ function test_pdf_drawable_text_on_the_documents()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_design.php');
 
 	pg_assert_contains('$dompdf->loadHtml(pg_pdf_drawable_text(ws_talk_document_pdf_html(', $source, 'a document written in a talk');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+
+	pg_assert_contains('$dompdf->loadHtml(pg_pdf_drawable_text($html), ', $source, 'the personal data export and the documents drawn through its writer');
+}
+
+function test_pdf_drawable_text_in_the_personal_data_pdf()
+{
+	// An emoji that reaches the writer changes the page's text; left out, the
+	// file is as long as the one of the name without it.
+	$page = '<html><head><meta charset="utf-8"></head><body><p>Ali%s</p></body></html>';
+	$plain = pg_privacy_export_pdf(sprintf($page, ''));
+	$emoji = pg_privacy_export_pdf(sprintf($page, "\u{1F381}"));
+
+	pg_assert_same('%PDF-', substr((string) $emoji, 0, 5), 'a PDF is made');
+	pg_assert_same(strlen((string) $plain), strlen((string) $emoji), 'the emoji draws nothing');
+}
+
+function test_pdf_drawable_text_in_a_drawn_shipping_label()
+{
+	// The label's picture is base64 in the page, so the writer's own pass
+	// does not see its text.
+	$label = '<svg width="100mm" height="50mm" viewBox="0 0 400 200"><text x="10" y="40">Ali%s</text></svg>';
+	$plain = pg_shipment_label_svg_pdf(sprintf($label, ''));
+
+	pg_assert_same('%PDF-', substr($plain, 0, 5), 'a PDF is made');
+	pg_assert_same(strlen($plain), strlen(pg_shipment_label_svg_pdf(sprintf($label, "\u{1F381}"))), 'the emoji draws nothing');
 }

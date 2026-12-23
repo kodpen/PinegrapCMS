@@ -75,6 +75,34 @@ function ws_personal_plan_repeats($plan)
 }
 
 /**
+ * A rule with its step in words: "Every week", "Every 2 weeks".
+ *
+ * @param string $frequency
+ * @param int    $interval
+ * @return string '' for a plan that does not repeat
+ */
+function ws_personal_plan_repeat_label($frequency, $interval)
+{
+    $interval = max(1, (int) $interval);
+
+    switch ($frequency) {
+        case 'daily':
+            return ($interval === 1) ? lang('Every day') : lang(array('string' => 'Every {var:1} days', 'vars' => $interval));
+
+        case 'weekly':
+            return ($interval === 1) ? lang('Every week') : lang(array('string' => 'Every {var:1} weeks', 'vars' => $interval));
+
+        case 'monthly':
+            return ($interval === 1) ? lang('Every month') : lang(array('string' => 'Every {var:1} months', 'vars' => $interval));
+
+        case 'yearly':
+            return ($interval === 1) ? lang('Every year') : lang(array('string' => 'Every {var:1} years', 'vars' => $interval));
+    }
+
+    return '';
+}
+
+/**
  * The shortest and the longest step of a rule, in days. Pure.
  *
  * @param string $frequency

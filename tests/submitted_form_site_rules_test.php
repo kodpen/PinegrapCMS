@@ -155,7 +155,8 @@ function test_site_rules_run_for_a_visitor_edit_only_and_share_the_site_checks()
 	pg_assert_true((bool) preg_match('/if \(!\$submitted_forms_manager\) \{\s*pg_submitted_form_check_site_rules\(/', $edit), 'Edit Submitted Form holds only a visitor\'s edit to the site checks');
 
 	$site = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
-	pg_assert_true(strpos($site, 'pg_cf_max_length_error(') !== false, 'custom_form.php uses the shared maximum length check');
+	$outputs = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_outputs.php');
+	pg_assert_true((strpos($site, 'pg_cf_answer_length_error(') !== false) && (strpos($outputs, '$error = pg_cf_max_length_error($field, $value);') !== false), 'custom_form.php uses the shared maximum length check');
 	pg_assert_true(strpos($site, 'pg_cf_pattern_error(') !== false, 'custom_form.php uses the shared pattern check');
 	pg_assert_true(strpos($site, 'pg_cf_option_value_error(') !== false, 'custom_form.php uses the shared option check');
 }

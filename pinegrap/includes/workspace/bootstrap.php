@@ -306,3 +306,4 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_remind.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_gone.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/gone_work.php');

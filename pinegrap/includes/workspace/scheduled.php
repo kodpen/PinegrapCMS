@@ -550,13 +550,17 @@ function ws_scheduled_webhook_formats()
  * the workspace's own tasks and notes, which an assistant proposes, and a
  * sales quote or a variant set, which is only ever added, and the site's
  * settings and a person's own status and quiet hours, which a person applies
- * from their assistant's card.
+ * from their assistant's card, an earlier version of a page, a release
+ * bundle and a page's times, which a person presses, and the rest of a task
+ * (ai_task_kinds.php).
  *
  * @return string[]
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours');
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
+        'page_restore', 'bundle_publish', 'page_times',
+        'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
 
 /**
@@ -574,7 +578,9 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours'), true)) {
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
+            'page_restore', 'bundle_publish', 'page_times',
+            'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }
 

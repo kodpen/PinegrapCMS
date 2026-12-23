@@ -51,6 +51,7 @@
                         	<select
                             	id="<?=$page_id?>_browse_field_id"
                             	name="<?=$page_id?>_browse_field_id"
+                            	aria-label="<?=h(lang('Browse'))?>"
                         	></select>
                         </div>
 

@@ -1283,11 +1283,16 @@ var pgLazyOptions = {
 // form's submitshortcut attribute; without it the button marked
 // data-pg-save-shortcut (a save button whose name the screen shares with
 // Delete or Issue, or that has none), then submit_save, or submit_create
-// on a create screen that has no submit_save. Empty when the form has none;
-// the shortcut then submits nothing and no button gets its hint.
+// on a create screen that has no submit_save. A save bar outside the form
+// names it in its buttons' form attribute: those are read after the buttons
+// inside, and a button that names another form is never taken. Empty when the
+// form has none; the shortcut then submits nothing and no button gets its hint.
 function pgSaveShortcutButton($form) {
     var names = $form.attr('submitshortcut') ? [$form.attr('submitshortcut')] : ['submit_save', 'submit_create'];
-    var $buttons = $form.find('button');
+    var $inside = $form.find('button');
+    var $buttons = $($inside.get().concat($('button[form]').not($inside).get())).filter(function () {
+        return !this.hasAttribute('form') || this.form === $form[0];
+    });
 
     if (!$form.attr('submitshortcut')) {
         var $marked = $buttons.filter('[data-pg-save-shortcut]').first();

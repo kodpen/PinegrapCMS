@@ -39,7 +39,7 @@ function test_erp_waybill_reader_and_writer_ask_the_order_refusal()
 	$body = substr($source, $from, strpos($source, 'order_items.product_id', $from) - $from);
 	pg_assert_contains('erp_waybill_order_refusal(', $body, 'the reader refuses before the lines are read');
 
-	$from = strpos($source, 'function erp_waybill_create(');
+	$from = strpos($source, 'function erp_waybill_create_locked(');
 	$body = substr($source, $from, strpos($source, 'erp_tx_begin()', $from) - $from);
 	pg_assert_contains('erp_waybill_order_refusal(', $body, 'the writer refuses before a number is taken');
 }

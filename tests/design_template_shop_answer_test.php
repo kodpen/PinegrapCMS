@@ -19,12 +19,6 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-// The templates that still read the setting; the list only shrinks.
-function design_template_shop_answer_test_left()
-{
-	return array('pinegrap-launch', 'pinegrap-skiresort');
-}
-
 // Every PHP file of the shipped templates, name below design_templates/ =>
 // path.
 function design_template_shop_answer_test_files()
@@ -87,7 +81,7 @@ function test_design_template_shop_answer_no_file_reads_the_setting()
 			}
 		}
 	}
-	pg_assert_same(design_template_shop_answer_test_left(), array_keys($readers), 'a template file asks pg_design_template_shop_on(), never ECOMMERCE');
+	pg_assert_same(array(), array_keys($readers), 'a template file asks pg_design_template_shop_on(), never ECOMMERCE');
 }
 
 function test_design_template_shop_answer_held_only_while_a_template_is_read()
@@ -113,6 +107,8 @@ function test_design_template_shop_answer_shop_off_links()
 		'pinegrap-hotel'   => '{{page:vouchers}}',
 		'pinegrap-florist' => '__my_account_wishlist_url',
 		'pinegrap-gym'     => '{{page:memberships}}',
+		'pinegrap-launch'  => 'track_shipment.php',
+		'pinegrap-skiresort' => '#skr-shop-gifts',
 	);
 	$plain = array('hello-pinegrap', 'pinegrap-law');
 	$out = design_template_shop_answer_test_open(array_merge(array_keys($links), $plain), 0);

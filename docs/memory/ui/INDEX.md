@@ -137,6 +137,7 @@
 - command-palette-chips.md: Which Ctrl+K search chips a viewer gets (the main-menu entry's gate), how typed text matches their keys, Enter, fast typing and reopening the box
 - command-palette-full-name.md: Panel search box (Ctrl+K): a contact's first and last name typed together find the contact and their orders; word order, doubled spaces, a NULL half, what it costs
 - command-palette-hunt.md: Bug hunt of the panel search box (Ctrl+K), PR #17100: the four faults fixed, what read clean, what was left
+- command-palette-own-kinds.md: The record kinds only the panel's Ctrl+K box finds (menus, calendars, campaign profiles, styles, regions, short links): ws_panel_record_kinds(), who finds each, rows left out, how to add one
 - command-palette-ranking.md: Panel search box (Ctrl+K) results: the relevance score, Turkish I folding, a fixed per-type cap read best first and the full tie-break that keep Load More pages disjoint
 - command-palette-records.md: Panel search box (Ctrl+K) record results: which records a viewer gets, the Turkish match of each type, the result picture's address, what a failed request shows
 - command-palette.md: Panel search box (Ctrl+K): where the chips come from, how text is matched, why every key must be a string (the "503" crash), chips that open a dialog
@@ -198,6 +199,7 @@
 - contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses found and ordered without case, the user's copy first, and the view refused to the user role by the screen and the list source alike
 - contact-list-filters.md: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
+- contact-list-two-tabs.md: Contacts list in two browser tabs: next rows, sort and Excel file keep their own tab's filters (list_tab in pg_contact_list_source()); which list sources read the session
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed, each total in its order's currency
 - contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
 - contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, ERP Linked Contact card, order view, header, chat, Workspace, account widget
@@ -354,8 +356,8 @@
 - edit-contact-return-key.md: Return in an Edit Contact field saves through a hidden nameless first submit; before, with the address suppressed, it pressed Allow again, lifted the block and dropped the edits
 - edit-design-file-retired.md: Edit Design File (edit_design_file.php) is retired; the Design Files list, widget 7 and the code editors open the file window (view_folders.php?file=N&window=1) [decision: here]
 - edit-file-retired.md: Edit File (edit_file.php) is retired; every link to it opens the File Manager's file window at view_folders.php?file=N&window=1; what moved, what the Cleanup tool deletes, which tests went [decision: here]
-- edit-page-opened-earlier.md: Edit Page saved from a form opened earlier keeps the folder, name, texts, comments and robots settings changed meanwhile; the "_was" fields, what is still posted (#17900, #18013)
-- edit-page-type-opened-earlier.md: Edit Page saved from a form opened earlier keeps the page type a colleague gave the page, with its settings; an untouched setting of the same type is kept; what is still posted (#18013)
+- edit-page-opened-earlier.md: Edit Page saved from a form opened earlier keeps the folder, name, texts, comments and robots settings changed meanwhile; the "_was" fields (#17900, #18013)
+- edit-page-type-opened-earlier.md: Edit Page and the Page Type pane, opened earlier: a type a colleague set is kept with its settings, and so is each untouched setting, list or card of the same type (#18013, #18120)
 - edit-screen-wide-layout.md: Owner decision for panel edit screens: a wide screen is not spent on one column of stacked cards; form column, sticky status column, sticky save bar, modeled on product_builder.php. [decision: decisions-made-panel-3.md, decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-48.md]
 - edit-user-return-key.md: Return in an Edit User field saves through a hidden nameless first submit; the Create Contact button saves the form first, then creates and opens the contact
 - editor-edit-file-save-guards.md: The design file text editor (editor_edit_file.php) refuses a stale save, leaves Recycle Bin files out and names an unreadable file, as Edit JS and Edit CSS do (issue #14859)
@@ -674,10 +676,11 @@
 - link-rights.md: Names, orders and products link to their edit screen only when it admits the viewer (pg_can_open_user(), pg_can_open_contact(), USER_MANAGE_ECOMMERCE); Sessions rows drop refused actions
 - list-and-table-screens.md: Panel list and table rules: lists on the list table driver, which lists must stay plain tables, no form inside a table row, card-prefixed variables in long screen files, unclosed divs. [decision: here]
 - list-bars-shared-toolbar.md: Forms, Contacts, Users, Accessibility report, Database engine (#13285) and Subscriptions (#13397) draw their list bar with pg_screen_toolbar(): which control is in which slot, the phone rows they give
+- list-icon-words-hidden.md: Products list Enabled mark reads Yes, the icon before the Contacts and Forms list filters is hidden from screen readers; what the Excel export writes for the mark, where the same word is still read
 - list-label-sort.md: List columns that show a label for a stored code sort by that label (pg_list_label_order(), FIELD()); pg_list_sort_items() is left without a caller
 - list-modern-drawing.md: Drawing of the lists and the Details panel on the real screens (2026-12-08): 14 px rows, the name leading, quiet row buttons, the panel's actions under the name, SEO its last section [decision: decisions-made-product-185.md]
 - list-page-number.md: How a panel list screen reads its ?screen= page number (pg_list_page_number()), and why 1e400 no longer breaks the offset
-- list-period-navigator-and-clock.md: List screens: the month arrows step from the last shown month, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting (#2039, #2040, #2058)
+- list-period-navigator-and-clock.md: List screens: the month and year arrows step from the last one shown, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting
 - list-period-order.md: List date ranges: default a month ago to today on every request (pg_list_period_state(), PR #4463), reversed range swapped; Site Log presets in calendar days
 - list-period-week.md: Week's first day (pg_software_language_first_day()): the list screens' period navigator, the get_calendar() grids and the whole weeks of the Workspace's calendars (pg_list_period_whole_weeks())
 - list-quick-edit-keyboard.md: List quick edit keys (backend.src.js cells, the list table driver): Enter, Escape, Tab to the next row, textarea and multiselect, focus past the last row, the old editor's style scope
@@ -894,6 +897,7 @@
 - money-field-input-mask.md: Panel money boxes with the currency input mask: panel-language separators (pg_money_mask_attributes()), filled with pg_format_input_amount(), read with pg_normalize_amount() (#728, #986)
 - name-length-refusal.md: File and Catalog Manager and Pages Find & Replace refuse a name longer than its varchar column instead of letting the non-strict session cut it
 - narrow-column-status-dot-and-table-bar.md: In a narrow column a System Status detail row keeps its dot beside the label's first line (grid), and a message table's frame always draws a thin sideways bar (panel and guest page)
+- new-site-empty-screens-hunt.md: Bug hunt of a new site with no records of its own (2026-12-22, #18227): the panel's lists, reports, dashboard, ERP and Workspace screens empty, then the first record of each kind
 - no-side-stripe-count.md: How tools/check_look.php counts coloured bars on a left edge (pg_look_bar_count(), the sheets, what is not a bar) and the baseline left: one, the list tables' shown row [decision: decisions-made-product-197.md]
 - no-side-stripe-places.md: Which panel and Workspace places took the looks without a coloured left bar (cards of a kind, chosen items, states, PHP screens' own bars) with their classes and aria
 - no-side-stripe.md: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays [decision: decisions-made-product-197.md]
@@ -973,6 +977,7 @@
 - panel-money-base-currency.md: Panel amounts print in the base currency (prepare_amount()), never at the storefront currency the operator's browser picked; ERP documents in their own currency; Workspace and Marketplace helpers.
 - panel-offline-and-install.md: The panel's offline notice (sw.js answers offline.html when a page load fails), the worker registered on every panel page, "Install Pinegrap" in the account menu; the site manifest is Site Icon's
 - panel-old-browser-notice.md: The "update your browser" bar (pg_old_browser_notice()): its three CSS.supports tests, where it is printed (panel head, four standalone screens), the session close, why ES5 and fixed colours [decision: decisions-made-panel-3.md]
+- panel-open-overnight-hunt.md: Bug hunt of a panel screen left open until its session has ended and gone on with next morning; what lost work, which screens read clean, how it is driven on a sandbox, what is left (#18218)
 - panel-phone-screen-name.md: Below 768px a screen names itself in a line under the breadcrumb strip (pg_header_phone_name()), its back arrow on that line; what the hidden bar heading asks of a screen; the tour's phone step [decision: decisions-made-product-145.md]
 - panel-picture-viewer-focus.md: Panel picture viewer (pg_lightbox.js): focus moves in, Tab wraps, focus returns to the opener, the closed overlay is inert and hidden, named dialog and thumbnails, closes only on a background tap
 - panel-picture-viewer-zoom.md: Panel picture viewer (pg_lightbox.js): zoom measured from the fitted size, pans by drag and arrow keys, Left/Right change the picture only at the fit, a resize keeps the zoom, stale loads dropped
@@ -994,6 +999,8 @@
 - panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
 - panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it [decision: here]
 - panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test [decision: decisions-made-panel-27.md, decisions-made-product-145.md]
+- panel-touch-fields-and-hover-controls.md: Panel on a touch screen: native fields 16px in an unchanged box, hover controls drawn at rest; when the Planning Board bar and a Board card last line wrap
+- panel-touch-only.md: The panel by touch only (phone, tablet, no mouse): picking several list rows by a long press, the File Manager's selection circle, why the two differ, what a touch hunt of the panel found working [decision: decisions-made-product-288.md]
 - panel-unsaved-work-hunt.md: Bug hunt of work left unsaved in the panel and the Workspace (2026-12-22): leaving, an ended session, a refused save, a double press; what was fixed, what read clean, what was not tried
 - panel-validation-state.md: Invalid and valid fields in the panel on Bootstrap 6: why v6's own state was invisible, the panel rules on --pg-danger/--pg-success, focus ring, what stays on the bridge
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
@@ -1026,10 +1033,11 @@
 - picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script [decision: here]
 - picker-folder-zero-and-name-case.md: The picker leaves out files in no folder (ERP documents) and matches a stored file name without letter case (#13335)
 - picker-frame-hunt.md: Bug hunt of the framed picker on a site page in Edit mode: the dialog closed without a cancel event, the Close button under a theme rule, the frame size on a phone
+- picker-long-selects.md: Selects of every product or account that became picker fields (Short Link, Campaign Profile, Cheques and Notes), pg_picker_product_field(), the required mark, and the screens left
 - picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-42.md, decisions-made-product-48.md]
 - picker-page-fields-screens.md: Page picker fields outside the page form (#8803): product builder, Edit Offer, short links, menu item, calendar, e-mail campaign profile; why quick edit keeps its lists
 - picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra) [decision: here]
-- picker-product-kind.md: The picker's product kind (ES11), a catalog product by id without a tree, and the two screens that search through it, Product Group and Featured & New Items
+- picker-product-kind.md: The picker's product kind (ES11), a catalog product by id without a tree, and the screens that search through it
 - picker-registry.md: The picker's registry pg_picker_kinds() and endpoint picker.php (list, search, tree, resolve, upload): kinds, request checks, paging, access rule, value states
 - picker-remaining-screens.md: The product builder's pictures, the contact photo and the theme designer's background file on the picker (PK9, #8904); the image window editor_select_image.php deleted with its add_file.php return
 - picker-site-lists.md: Artifact Canvas From the site (Import, Video, Add sound) and the Workspace paperclip's "From the file manager" on the one picker (PK9b, #9256): kinds, site page fallback, refused mark
@@ -1093,10 +1101,12 @@
 - row-end-switch-feedback.md: Where the error sentence of a switch at the end of a list row goes: in the row's text column the switch names with data-pg-feedback-in (#16503)
 - save-bar-helper.md: pg_save_bar() (SH6a): the framed bar's markup, options, .pg-savebar frame, screens that took it; the buttons' order ghost, quiet, filled and the hidden Return button (SH6b)
 - save-bar-phone.md: The save bar below 576 px (SH6c): three actions share one row with their icons hidden, others two per row, .pg-bar-rows keeps kept screens on two per row
+- save-shortcut-outside-form.md: Ctrl+S with a save bar outside its form (form="..."): how pgSaveShortcutButton() finds the button, View Source and a stock count, the screens the lookup reaches and leaves
 - save-shortcut-screens-left.md: Panel save bars Ctrl+S did not find (Edit and Add Submitted Form, New quote link, Create File, expense categories, Theme Designer), the check that finds them, and the screens left
 - screen-composition-nesting.md: Frames and field sizes inside a settings pane's opened row: no card in a card, one frame at most, one field height, unit suffixes, selects that show their value; ask the architect first [decision: here]
 - screen-composition-rules.md: How a settings pane, a form drawer and a connect row are put together in look A: folded rows, one line of help, tabs, a remove button, one state everywhere; each rule's pattern [decision: decisions-made-product-118.md, decisions-made-product-209.md]
 - screen-focus-rings.md: Focus rings drawn by a screen's own styles use the 2px --pg-primary-ink outline, inset inside clipping boxes; which screens were moved and which still wait
+- screen-reader-user-hunt.md: Bug hunt of the panel with a screen reader (2026-12-22, #18214): what is named and said now, which helper does it, what read clean, what was left
 - screen-settings-general-email-hunt.md: Screen hunt of Site Settings › General, Communication and E-mail (E-mail sending, Mailboxes) on a sandbox (2026-12-08): five faults fixed, what read clean, what was left
 - screen-settings-seo-hunt.md: Screen hunt of Site Settings › SEO (2026-12-08): the five rows closed and open, held against boards A and C; what was fixed and what read clean
 - screen-toolbar-phone-rows.md: Below 768 px the shared screen toolbar (.pg-toolbar-rows) is a head row and a scrolling tools row that never wrap; the classes hand-written bars take [decision: here]
@@ -1235,6 +1245,7 @@
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
+- site-chat-text-size.md: The site chat window (#pg-chat-site, chat.php) follows the browser's text size with max(px, rem); which boxes grow, the message box's ceiling, how to try it on a sandbox
 - site-date-required-marks.md: A required or refused date, date-and-time or time field with a hidden store: the box takes its marks and its focus, is drawn refused, and a designed form's text goes after it
 - site-datetime-loader.md: The date-and-time control on site pages, loaded on demand (pg_site_datetime_inject()): the hooks that bring it, what it prints, site mode in pg_datetime.js and pg_fields.js, the library's own CSS
 - site-datetime-popup-in-modal.md: On a site page the date popup of a field in a Bootstrap 5 modal or offcanvas goes into that modal or offcanvas, because their focus trap made a popup under <body> lose its day click and its hour box
@@ -1345,6 +1356,7 @@
 - variable-chips.md: Variable chips (WA8b): a message's {{n}} drawn as chips naming what they stand for, the shared pgVarChips editor and pg_var_chip_html(), drag, click, move and remove, what the textarea keeps [decision: here]
 - verified-shipping-address-shared-form.md: The verified shipping address create and edit screens share includes/forms/verified_shipping_address_form.php: what it holds, what stays in the screens
 - view-windows-head.md: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since #12338: what each holds, Save and Undo there, Close asking
+- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): date box and keyboard, cookie button; issues on field zoom, pop-up menus and close button; how to look, what read clean, what was left
 - visitor-push-panel.md: Visitor notifications in the panel: the Notifications card on Channels, the screen Send a notification, Pick a page or record, the test to this device, the sent list
 - visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>" [decision: here]
 - visitors-ai-section.md: AI Visibility section of the Visitors overview (ai.php, #6475): bots and firewall, fetches by day, pages per bot, assistant visits, unfetched pages, old-screen redirect

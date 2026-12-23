@@ -5,7 +5,7 @@ description: Panel team chat attachments open only for the conversation's sides 
 
 ## Who may open a panel chat attachment?
 - A file referenced by `chat_messages.attachment_file_id` of a `chat_conversations.channel = 'backend'` conversation opens only for a signed-in side of a conversation carrying it (`initiator_user_id` or `target_user_id`) or a role-0 administrator. Pure verdict: `pg_chat_attachment_access_verdict()` in `includes/authentication.php` (shared by `get_file.php`, which never loads `functions.php`).
-- The folder's own setting does not decide: the attachment usually sits in the top folder, which is public (`pg_default_upload_folder('chat_upload_folder_id')`). Same principle as submitted-form files (#1989, `workflow/decisions-made-files.md`).
+- The folder's own setting does not decide: the attachment usually sits in the top folder, which is public (`pg_default_upload_folder('chat_upload_folder_id')`; a chosen folder in the Recycle Bin: `upload-folder-in-recycle-bin.md`). Same principle as submitted-form files (#1989, `workflow/decisions-made-files.md`).
 
 ## Which other doors ask it?
 - The Artifact Canvas (`image_editor_api.php`): before any action, the files a request names (`file_id`, `to`, `target`, `file_name`; `pg_image_editor_request_files()`) are looked up with `pg_chat_attachment_conversations_by_file()` and refused with a JSON 403 by `pg_chat_attachment_files_refused()` (all three in `includes/authentication.php`).

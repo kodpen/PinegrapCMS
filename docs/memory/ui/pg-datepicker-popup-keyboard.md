@@ -17,3 +17,6 @@ description: The popup date calendar from the keyboard: Tab on the field moves o
 
 ## How is it tested?
 - `tests/pg_datetime_tab_order_test.php`: Node, a fake document and a stand-in for the library's input mode (Tab and arrows taken into the calendar while shown). Checked by hand in Chromium against Bootstrap 6 and the vendored library: Create Gift Card's order, a dialog, date-and-time through Done.
+
+## And by touch?
+- The first tap opens the popup without the on-screen keyboard, which covered the calendar (`inputmode="none"`, `quietKeyboard()` in `pg_datetime.js`); a second tap on the box brings it, to type or clear the date. A mouse or a pen changes nothing, nor does the calendar in a drawer (#18228).

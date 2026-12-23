@@ -64,7 +64,7 @@ function test_panel_search_types_name_every_kind()
 
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 	preg_match_all('/\$add\(\s*\'(\w+)\'/', $php, $found);
-	$added = array_values(array_unique($found[1]));
+	$added = array_values(array_unique(array_merge($found[1], array_keys(ws_panel_record_kinds()))));
 	$known = pg_panel_search_types();
 	pg_assert_same(18, count($added), 'the kinds read from the file');
 	pg_assert_same(array(), array_values(array_diff($added, $known)), 'added');

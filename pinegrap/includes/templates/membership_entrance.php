@@ -23,8 +23,8 @@ if (!defined('PG_INIT_LOADED')) {
 		<h2><?=h(lang('Login'))?></h2>
 		<form <?=$attributes?>>
 			<div class="form-group">
-				<label for="login_email_address"><?=h(lang('Email'))?></label>
-				<input type="text" name="u" id="login_email_address" class="form-control">
+				<label for="login_email_address"><?=h(lang('Email or username'))?></label>
+				<input type="text" name="u" id="login_email_address" class="form-control" autocomplete="username" spellcheck="false">
 			</div>
 			<div class="form-group">
 				<label for="login_password"><?=h(lang('Password'))?></label>

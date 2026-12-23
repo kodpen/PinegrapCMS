@@ -2,11 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Source-reading test for the command palette's style results: the search
- * endpoint (includes/panel/search.php) sends the style's type, limited to
- * 'system' and 'custom', and the palette (assets/js/backend.src.js) opens
- * edit_<type>_style.php?id= like view_styles.php, or the style list when
- * the type is missing. It once linked page_designer.php?style_id=, a screen
+ * Source-reading test for the command palette's style results: the server
+ * sends the edit screen of the style's type, or the style list when the type
+ * is missing (ws_panel_record_kinds(), pinned by
+ * tests/panel_own_record_kinds_test.php), and the palette
+ * (assets/js/backend.src.js) opens it. It once linked page_designer.php?style_id=, a screen
  * that read no such parameter and is now gone.
  *
  * @author      Erdal Güral (Kodpen)
@@ -17,15 +17,6 @@
 
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
-}
-
-function test_panel_search_style_result_carries_its_type()
-{
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
-	pg_assert_contains('style_type AS style_type', $php, 'the query reads the style type');
-	pg_assert_contains("in_array(\$r['style_type'], array('system', 'custom'), true)", $php, 'only system and custom pass');
-	pg_assert_contains("'/edit_' . \$r['style_type'] . '_style.php?id='", $php, 'the edit screen of its type');
-	pg_assert_contains("'/view_styles.php'", $php, 'the style list without a type');
 }
 
 function test_panel_palette_style_link_opens_the_edit_screen()

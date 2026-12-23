@@ -195,6 +195,6 @@ function test_file_replace_keeps_old_site_migration_design_files()
 	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'INSERT INTO files'), 'the row is inserted only after a whole write');
 
 	$branch = file_replace_keeps_old_test_section($body, $write, "\n        }\n");
-	pg_assert_contains("\$out['kept'][] = \$name;", $branch, 'a failed write is listed as kept');
+	pg_assert_contains("\$out['unwritten'][] = \$name;", $branch, 'a failed write is listed as not written');
 	pg_assert_contains('continue;', $branch, 'a failed write inserts no row');
 }

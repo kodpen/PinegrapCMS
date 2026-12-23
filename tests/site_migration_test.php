@@ -530,3 +530,75 @@ function test_site_migration_design_install_gets_the_maps()
 	$install = strpos($screen, 'pg_migration_import_design($entry, $user, ');
 	pg_assert_true($copy !== false && $install !== false && $copy < $install, 'the classic page map is filled before the designs are installed');
 }
+
+// What the fake site of the write test holds and what was written.
+class PgTestMigrationFiles
+{
+	public static $taken = array();
+	public static $full = array();
+	public static $written = array();
+	public static $rows = array();
+}
+
+function site_migration_test_write($names)
+{
+	static $loaded = false;
+	if (!$loaded) {
+		$loaded = true;
+		eval('namespace PgTestMigrationFilesRun;'
+			. 'const FILE_DIRECTORY_PATH = "/no-such-folder-of-a-test";'
+			. 'function defined($name) { return true; }'
+			. 'function e($text) { return addslashes((string) $text); }'
+			. 'function prepare_file_name($name) { return $name; }'
+			. 'function pg_file_withheld($name) { return false; }'
+			. 'function get_unique_name($p) { return in_array($p["name"], \PgTestMigrationFiles::$taken, true) ? "other-" . $p["name"] : $p["name"]; }'
+			. 'function pg_migration_design_files_folder() { return 1; }'
+			. 'function pg_file_write_whole($path, $content) {'
+			. ' $name = basename($path);'
+			. ' if (in_array($name, \PgTestMigrationFiles::$full, true)) return false;'
+			. ' \PgTestMigrationFiles::$written[] = $name; return true; }'
+			. 'function db($sql) { \PgTestMigrationFiles::$rows[] = $sql; }'
+			. pg_test_function_source('pg_migration_write_design_files'));
+	}
+	PgTestMigrationFiles::$written = array();
+	PgTestMigrationFiles::$rows = array();
+	return \PgTestMigrationFilesRun\pg_migration_write_design_files(array_map(function ($name) {
+		return array('name' => $name, 'content' => 'x');
+	}, $names), 1);
+}
+
+// A file whose write failed is not one whose name is taken, and the notice
+// says each in its own sentence.
+function test_site_migration_unwritten_design_files()
+{
+	$notice = function ($files) {
+		return pg_migration_design_notice('Shop', array('style_name' => 'Shop', 'pages' => 1, 'files' => $files, 'warnings' => array()));
+	};
+	$taken = 'were not copied because this site already uses their names: ';
+	$failed = 'These design files could not be written: ';
+
+	PgTestMigrationFiles::$taken = array('taken.css');
+	PgTestMigrationFiles::$full = array('big.js');
+
+	$out = site_migration_test_write(array('big.js'));
+	pg_assert_same(array('written' => array(), 'kept' => array(), 'unwritten' => array('big.js')), $out, 'a write that fails');
+	pg_assert_same(array(), PgTestMigrationFiles::$rows, 'and leaves no row');
+	pg_assert_contains($failed . 'big.js.', $notice($out));
+	pg_assert_same(false, strpos($notice($out), $taken), 'no word of a taken name');
+
+	$out = site_migration_test_write(array('taken.css'));
+	pg_assert_same(array('written' => array(), 'kept' => array('taken.css'), 'unwritten' => array()), $out, 'a name that is taken');
+	pg_assert_contains($taken . 'taken.css.', $notice($out));
+	pg_assert_same(false, strpos($notice($out), $failed), 'no word of a failed write');
+
+	$out = site_migration_test_write(array('taken.css', 'big.js', 'free.css'));
+	pg_assert_same(array('written' => array('free.css'), 'kept' => array('taken.css'), 'unwritten' => array('big.js')), $out, 'both at once');
+	pg_assert_contains($taken . 'taken.css.', $notice($out));
+	pg_assert_contains($failed . 'big.js.', $notice($out));
+
+	// With room again the missing file is written; the taken name stays.
+	PgTestMigrationFiles::$full = array();
+	$out = site_migration_test_write(array('taken.css', 'big.js'));
+	pg_assert_same(array('written' => array('big.js'), 'kept' => array('taken.css'), 'unwritten' => array()), $out, 'a second run');
+	pg_assert_same(1, count(PgTestMigrationFiles::$rows), 'with its row');
+}

@@ -82,7 +82,8 @@ function test_workspace_my_tasks_hunt_mark_done_keeps_the_focus_in_the_list()
 	$restore = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'restoreFocus(box, kind)');
 
 	pg_assert_contains('(active !== document.body) && document.body.contains(active)', $restore, 'never taken from where the reader went meanwhile');
-	pg_assert_contains('rows[Math.min(wanted.at, rows.length - 1)].focus();', $restore);
+	pg_assert_contains('var next = rows[Math.min(wanted.at, rows.length - 1)];', $restore);
+	pg_assert_contains("(next.querySelector('.ws-today-task-open') || next).focus();", $restore, 'the row itself, but on Today the button in it');
 }
 
 // Enter, then Tab before the save answered, opened New task with the same

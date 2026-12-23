@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function test_erp_waybill_invoice_lines_use_the_editor_rate()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
-	$from = strpos($source, 'function erp_waybill_invoice(');
+	$from = strpos($source, 'function erp_waybill_invoice_locked(');
 	pg_assert_true($from !== false, 'the function is there');
 
 	$body = substr($source, $from, strpos($source, 'erp_invoice_draft_save(', $from) - $from);
@@ -34,7 +34,7 @@ function test_erp_waybill_invoice_lines_use_the_editor_rate()
 function test_erp_waybill_invoice_of_an_order_writes_the_waybill_back()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
-	$from = strpos($source, 'function erp_waybill_invoice(');
+	$from = strpos($source, 'function erp_waybill_invoice_locked(');
 	$body = substr($source, $from, strpos($source, '$lines = array();', $from) - $from);
 
 	pg_assert_contains('erp_waybill_write_back($waybill_id)', $body, 'the ship date and the carrier go onto the order\'s invoice');

@@ -24,6 +24,7 @@ if (!validate_erp_access($user, 'cash')
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_receipt');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_cash.php';
@@ -259,7 +260,7 @@ if ($preset_refusal !== '') {
             ' . $liveform->output_notices() . '
 
             <form name="form" action="add_erp_receipt.php" method="post">
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="direction" value="' . h($direction) . '" />
                 ' . (($back_order_id > 0) ? '<input type="hidden" name="back_order" value="' . $back_order_id . '" />' : '') . '
                 ' . (($preset_invoice !== null)
@@ -445,6 +446,7 @@ if ($preset_refusal !== '') {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_receipt');
 
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array account, till or invoice as record 1 and
@@ -561,17 +563,20 @@ if ($preset_refusal !== '') {
     if ($back_order_id > 0) {
         $liveform_order = new liveform('view_order');
         $liveform_order->add_notice($is_collection ? lang('Receipt recorded.') : lang('Payment recorded.'));
+        pg_form_saved_once_remember('add_erp_receipt', PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . $back_order_id . '#erp_order_documents', 'view_order');
         go(PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . $back_order_id . '#erp_order_documents');
     }
 
     if ($settled_invoice_id > 0) {
         $liveform_invoice = new liveform('edit_erp_invoice');
         $liveform_invoice->add_notice($is_collection ? lang('Receipt recorded.') : lang('Payment recorded.'));
+        pg_form_saved_once_remember('add_erp_receipt', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $settled_invoice_id, 'edit_erp_invoice');
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $settled_invoice_id);
     }
 
     $liveform_list = new liveform('erp_cash');
     $liveform_list->add_notice($is_collection ? lang('Receipt recorded.') : lang('Payment recorded.'));
 
+    pg_form_saved_once_remember('add_erp_receipt', PATH . SOFTWARE_DIRECTORY . '/erp_cash.php', 'erp_cash');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');
 }

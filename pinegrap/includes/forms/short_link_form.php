@@ -245,7 +245,7 @@ function pg_short_link_form_cards($liveform, $form)
                                             </div>
                                             <div class="col-12 pg-field-span-6 my-3" id="product_id_row"' . $style['product_id'] . '>
                                                 <label for="product_id" class="form-label">' . lang('Product') . '</label>
-                                                ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>get_product_options(true, $keep['product_id']))) . '
+                                                ' . pg_picker_product_field('product_id', $liveform->get_field_value('product_id'), $keep['product_id'], array('invalid' => $liveform->check_field_error('product_id'))) . '
                                             </div>
                                             <div class="col-12 my-3" id="url_row"' . $style['url'] . '>
                                                 <label for="url" class="form-label">' . lang('Destination URL') . '</label>

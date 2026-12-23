@@ -90,3 +90,24 @@ function test_course_blocks_js_refusal_labels()
 	pg_assert_true(isset($labels['Sign in']), 'the sign-in refusal has its words');
 	pg_assert_true(isset($labels['Access']), 'the ended access has its words');
 }
+
+// The pressed button is not disabled while it holds the focus: a browser
+// takes the focus from it and Tab starts again at the top of the page.
+function test_course_blocks_js_pressed_button_keeps_the_focus()
+{
+	$res = course_blocks_js_test_node('function b() { var a = {}, c = {}; return { disabled: false, a: a, c: c,'
+		. ' setAttribute: function (n, v) { a[n] = v; }, removeAttribute: function (n) { delete a[n]; }, getAttribute: function (n) { return a.hasOwnProperty(n) ? a[n] : null; },'
+		. ' classList: { add: function (n) { c[n] = 1; }, remove: function (n) { delete c[n]; } } }; }'
+		. ' function say(x) { return [x.disabled, x.a["aria-disabled"] || "", !!x.c.disabled, C.locked(x)]; }'
+		. ' var held = b(), other = b(); C.lock(held, true, held); C.lock(other, true, held); out = [say(held), say(other)];'
+		. ' C.lock(held, false); C.lock(other, false); out.push(say(held), say(other));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, 'true', true, true), $res[0], 'the focused button is marked, not disabled, and takes no second press');
+	pg_assert_same(array(true, '', false, true), $res[1], 'any other is disabled');
+	pg_assert_same(array(false, '', false, false), $res[2], 'the marks go with the lock');
+	pg_assert_same(array(false, '', false, false), $res[3]);
+}

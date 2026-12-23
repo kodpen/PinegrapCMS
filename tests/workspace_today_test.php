@@ -118,7 +118,7 @@ function test_workspace_today_waiting_and_due_cards_in_the_dashboard_rows()
 
 	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 
-	foreach (array('.ws-today .ws-today-row {', '.ws-today .ws-today-sign {', '.ws-today .ws-today-task-head {', '.ws-today .ws-today-task-done .ws-today-row-title {') as $rule) {
+	foreach (array('.ws-today .ws-today-row {', '.ws-today .ws-today-sign {', '.ws-today .ws-today-task-head {') as $rule) {
 		pg_assert_contains($rule, $css, $rule . ' is styled');
 	}
 }

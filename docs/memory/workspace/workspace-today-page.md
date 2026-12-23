@@ -19,11 +19,11 @@ description: The Workspace's first page, Today (?view=home, was Overview): the g
 ## What is in each card?
 - Waiting for you: approvals (`ws_approvals_waiting()`) and read receipts (`ws_acks_waiting()`) drawn by `homeRows()` of workspace_approvals.js and workspace_acks.js, then agent questions (`poll-agent-question-reach.md`), replies and mentions (`ws_home_talk()`), the unread marked; read ones only while the card has fewer than five rows. Its count: the unread rows and every request asked (`waiting_asked`); a discussion's row names its channel; signs sit in face-sized boxes.
 - Today and overdue: open tasks due today or before, in two reads (`ws_home_due_filters()`), else the ones coming up (`ws_home_coming_filters()`). `ws_home_due_pick()` keeps the ones due today first, fills the six with the earliest overdue, by due date; "N more task(s) · My Tasks" when the count (`tasks_due`) is larger (#4326, #4295).
-- The priority badge sits beside the shortened title in `.ws-today-task-head`, never inside it (#4296). Under them open, overdue, pressing chips; pressing is a COUNT like `?urgent=1` (urgent/high, due within 7 days or overdue), not the five listed. The box ticks a task off, the row opens it.
+- The priority badge sits beside the shortened title in `.ws-today-task-head`, never inside it (#4296). Under them open, overdue, pressing chips; pressing is a COUNT like `?urgent=1` (urgent/high, due within 7 days or overdue), not the five listed. My Tasks' circle ticks a task off, the row opens it.
 - Calendar · today: `ws_home_calendar()` (plan items about the person, own calendars' events, confirmed bookings: `workspace-bookings.md`), rows from `ws_home_calendar_rows()`: all-day first, then by the hour, at most eight, as `.pg-dash-items` rows with a time box, none over by midnight; the current one with Join for an http(s) meeting link, past dimmed.
 - What happened in the channels: `ws_home_digest()`, joined channels with unread messages, latest first (system lines ignored), its count ("3 new", in the accent with a mention) and the last message.
 - Latest decisions: the timeline's last five.
 
 ## Why?
 - Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): the drawn design; the name Today because the page leads with today's greeting, tasks and calendar.
-- Tests: `tests/workspace_overview_test.php`, `tests/workspace_today_test.php`. Fixes of #13683: bug hunt #13683.
+- Tests: `tests/workspace_overview_test.php`, `tests/workspace_today_test.php`. Bug hunt: #13683.

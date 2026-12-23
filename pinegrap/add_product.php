@@ -171,7 +171,9 @@ if ($_POST) {
     $liveform_target = new liveform('view_products');
     $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
 
-    go(PATH . SOFTWARE_DIRECTORY . '/view_products.php');
+    // The list keeps its Variant Sets view for the session, where a product
+    // without variants is not listed.
+    go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products');
 }
 
 

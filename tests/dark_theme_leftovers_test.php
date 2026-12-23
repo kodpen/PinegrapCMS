@@ -122,7 +122,7 @@ function test_dark_theme_badges_keep_their_ink()
 {
 	pg_assert_contains(
 		'translate-middle badge rounded-pill badge-subtle theme-success">',
-		dark_theme_leftovers_source('view_orders.php'),
+		dark_theme_leftovers_source('includes/fn/order_page_list.php'),
 		'tracking count badge');
 
 	// The profiles list's rows are built in includes/fn/commission_list.php.

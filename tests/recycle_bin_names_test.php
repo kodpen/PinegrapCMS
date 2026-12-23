@@ -40,3 +40,24 @@ function test_recycle_bin_names_parked_original()
 	pg_assert_same('', pg_recycle_parked_original('index.html', 12), 'not parked');
 	pg_assert_same('', pg_recycle_parked_original(null, 12), 'no name');
 }
+
+// A restored file whose name is free gets it back as it was: a name stored
+// before names were kept to plain characters came back as "Rapor_Subat.pdf",
+// said to be taken, and every link to the file broke.
+function test_recycle_bin_names_restored_file_name()
+{
+	$taken = array();
+	$unique = function ($name) use (&$taken) {
+		return in_array($name, $taken, true) ? str_replace('.pdf', '[1].pdf', $name) : $name;
+	};
+
+	pg_assert_same('Rapor Şubat.pdf', pg_recycle_restored_file_name('Rapor Şubat.pdf', $unique), 'free: as it was');
+	pg_assert_same('a.pdf', pg_recycle_restored_file_name('a.pdf', $unique), 'a plain name');
+
+	$taken = array('Rapor Şubat.pdf', 'a.pdf');
+	pg_assert_same('Rapor_Subat.pdf', pg_recycle_restored_file_name('Rapor Şubat.pdf', $unique), 'taken: the plain form');
+	pg_assert_same('a[1].pdf', pg_recycle_restored_file_name('a.pdf', $unique), 'taken: the numbered form');
+
+	$taken[] = 'Rapor_Subat.pdf';
+	pg_assert_same('Rapor_Subat[1].pdf', pg_recycle_restored_file_name('Rapor Şubat.pdf', $unique), 'both taken');
+}

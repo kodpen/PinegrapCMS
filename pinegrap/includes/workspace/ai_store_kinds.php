@@ -830,7 +830,7 @@ function ws_ai_store_cart_quote_text($lines, $products)
         $name = '';
 
         foreach (array('short_description', 'name') as $column) {
-            $name = ($name !== '') ? $name : trim(strip_tags((string) ($row[$column] ?? '')));
+            $name = ($name !== '') ? $name : pg_product_title_text($row[$column] ?? '');
         }
 
         $out[] = (($name !== '') ? $name : lang('Deleted product')) . ' (#' . $id . ') × ' . (int) $line['quantity'];

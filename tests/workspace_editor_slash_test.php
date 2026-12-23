@@ -72,6 +72,7 @@ function workspace_editor_slash_test_labels()
 		'checklist' => 'Checklist',
 		'table' => 'Table',
 		'calc' => 'Calculation',
+		'link' => 'Link (Ctrl+K)',
 		'codeblock' => 'Code block',
 		'highlight' => 'Highlight (Ctrl+Shift+H)',
 	);
@@ -103,7 +104,7 @@ function test_workspace_editor_slash_where_it_opens()
 
 	pg_assert_same(0, $answer[0]['start'], 'the slash at the start of the box');
 	pg_assert_same('', $answer[0]['word'], 'nothing typed yet');
-	pg_assert_same(8, count($answer[0]['names']), 'every insert offered');
+	pg_assert_same(9, count($answer[0]['names']), 'every insert offered');
 	pg_assert_same(11, $answer[1]['start'], 'at the start of a line');
 	pg_assert_same(11, $answer[2]['start'], 'after a space');
 	pg_assert_same(8, $answer[3]['start'], 'after a chip');
@@ -129,6 +130,7 @@ function test_workspace_editor_slash_filter()
 		array('/calc', false),
 		array('/zzz', false),
 		array('/ctrl', false),
+		array('/lin', false),
 	), $labels);
 
 	if ($answer === null) {
@@ -143,6 +145,7 @@ function test_workspace_editor_slash_filter()
 	pg_assert_same(array('calc'), $answer[4]['names'], 'the tool name');
 	pg_assert_same(null, $answer[5], 'nothing matches: no list');
 	pg_assert_same(null, $answer[6], 'the shortcut in the label is no word of it');
+	pg_assert_same(array('link'), $answer[7]['names'], 'a link');
 
 	$answer = workspace_editor_slash_test_run(array(
 		array('/tab', false),
@@ -165,7 +168,7 @@ function test_workspace_editor_slash_wiring()
 {
 	$slash = workspace_editor_lists_test_var('SLASH');
 
-	foreach (array('bullets', 'numbers', 'quote', 'checklist', 'table', 'calc', 'codeblock', 'highlight') as $name) {
+	foreach (array('bullets', 'numbers', 'quote', 'checklist', 'table', 'calc', 'link', 'codeblock', 'highlight') as $name) {
 		pg_assert_contains("'" . $name . "'", $slash, $name . ' is offered');
 	}
 
@@ -179,6 +182,7 @@ function test_workspace_editor_slash_wiring()
 	pg_assert_contains('toggleList(', $pick, 'lists through toggleList()');
 	pg_assert_contains('insertFrom(', $pick, 'cards through the tools\' windows');
 	pg_assert_contains('applyMark(', $pick, 'the highlight through applyMark()');
+	pg_assert_contains("self.format('link')", $pick, 'the link through format(), as its button does');
 	pg_assert_true(strpos($pick, 'execCommand') === false, 'no execCommand');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');

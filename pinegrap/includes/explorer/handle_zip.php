@@ -148,9 +148,17 @@ function pg_explorer_handle_zip_create($type, $request, $user)
         }
     }
 
-    $zip->close();
+    // The archive is written here, not when the files are added: a full disk
+    // says so only now.
+    $written = @$zip->close();
+    clearstatcache(true, $zip_path);
 
-    if (($added == 0) || (file_exists($zip_path) == false)) {
+    if (($added > 0) && (!$written || !is_file($zip_path))) {
+        @unlink($zip_path);
+        respond(array('status' => 'error', 'message' => lang('The zip archive could not be created.')));
+    }
+
+    if ($added == 0) {
         @unlink($zip_path);
         respond(array(
             'status' => 'error',

@@ -12,7 +12,7 @@ description: Panel save bars Ctrl+S did not find (Edit and Add Submitted Form, N
 - `tests/save_shortcut_test.php`, `test_save_shortcut_reaches_every_save_bar()`: every root screen, `includes/forms` and `includes/templates` file whose save bar has a Save or Create button must hold a button the key finds. A new screen fails there until its save is named or marked.
 
 ## Which screens are left?
-- Edit System Style's source (`view_system_style_source.php`) and a stock count (`erp_stock_count.php`): their buttons sit outside the form (`form="…"`), and the lookup reads only the buttons inside it. A mark does not help; the lookup would have to read the form's own `elements`.
+- None because its buttons stand outside the form: the key finds those (`save-shortcut-outside-form.md`).
 - ERP export: its button makes a download. Mass Edit carries `disable_shortcut` on purpose.
 - Settings cards with a Save of their own and no save bar (ERP settings, Connected accounts, Marketplace settings, Translations): not screens with one form, not covered by the test.
 

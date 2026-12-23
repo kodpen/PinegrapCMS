@@ -327,6 +327,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// A programme is added in the list's drawer.
+if ($vp === null) {
+    go($vp_list . '?add=1');
+}
+
 // What Set-up shows: the posted values after a refused save, else the
 // stored programme.
 $vp_values = ($vp_input !== null) ? ($vp_input['programme'] + $vp) : $vp;

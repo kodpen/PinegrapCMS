@@ -222,12 +222,14 @@
 
   /* ── Today and overdue ────────────────────────────────────────────────── */
 
-  /* A task: the box ticks it off, the rest opens it; a pressing one says
-     its priority in the kit's badge beside the title, no edge. */
+  /* A task: My Tasks' circle (.ws-mt-done) ticks it off, the rest opens it;
+     a pressing one says its priority in the kit's badge beside the title,
+     no edge. */
 
-  .ws-today .ws-today-done {
-    flex: none;
-    margin-top: .1875rem;
+  /* The circle's middle on the title's line, whatever its size (a finger's
+     on a phone). */
+  .ws-today .ws-mt-done {
+    margin-block: calc((1.3125rem - var(--pg-icon-button-size-sm)) / 2);
   }
 
   .ws-today .ws-today-task-open {
@@ -265,11 +267,6 @@
 
   .ws-today .ws-today-late {
     color: var(--pgd-bad);
-  }
-
-  .ws-today .ws-today-task-done .ws-today-row-title {
-    color: var(--pgd-muted);
-    text-decoration: line-through;
   }
 
   .ws-today .ws-today-due-more {

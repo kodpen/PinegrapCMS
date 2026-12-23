@@ -776,10 +776,12 @@
 
         setStyle(textarea, 'height', 'auto');
 
+        // The ceiling grows with the browser's text size.
         var wanted = textarea.scrollHeight;
+        var ceiling = parseFloat(window.getComputedStyle(textarea).maxHeight) || 96;
 
-        setStyle(textarea, 'height', Math.min(wanted, 96) + 'px');
-        setStyle(textarea, 'overflow-y', (wanted > 96) ? 'auto' : 'hidden');
+        setStyle(textarea, 'height', Math.min(wanted, ceiling) + 'px');
+        setStyle(textarea, 'overflow-y', (wanted > ceiling) ? 'auto' : 'hidden');
     }
 
     function refreshSendState() {

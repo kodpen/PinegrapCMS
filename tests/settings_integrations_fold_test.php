@@ -134,13 +134,13 @@ function test_settings_integrations_fold_reviews_connect_row()
 }
 
 // A folder chosen once and since moved into the Recycle Bin or the Workspace
-// still takes the uploads, and the pane's save refuses it: the row says so
-// and opens.
+// is refused by the pane's save, and in the bin takes no uploads: the row
+// names it without saying that they go there, and opens.
 function test_settings_integrations_fold_storage_folder_no_longer_offered()
 {
 	$moved = pg_integrations_fold_storage(true, 'Old uploads', 30, false);
 
-	pg_assert_contains(lang('(no longer offered)'), $moved['line'], 'the line names the refused folder');
+	pg_assert_same(0, strpos($moved['line'], '"Old uploads" ' . lang('(no longer offered)') . ' · '), 'the line names the refused folder, not where uploads go');
 	pg_assert_same(array(lang('Choose another folder'), 'pg-tone-amber'), $moved['pill']);
 	pg_assert_same(true, $moved['attention'], 'the row opens: the save refuses it');
 

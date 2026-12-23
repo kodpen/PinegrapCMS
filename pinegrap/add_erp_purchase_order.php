@@ -35,6 +35,7 @@ if (!validate_erp_access($user)
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_purchase_order');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_purchase_orders.php';
@@ -142,7 +143,7 @@ if (!$_POST || $plan_fill) {
     ' . $liveform->output_notices() . '
 
     <form name="form" action="add_erp_purchase_order.php" method="post" autocomplete="off">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
             'columns' => true,
             'save_bar' => '
@@ -162,6 +163,7 @@ if (!$_POST || $plan_fill) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_purchase_order');
 
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
@@ -200,5 +202,6 @@ if (!$_POST || $plan_fill) {
     $liveform_order = new liveform('edit_erp_purchase_order');
     $liveform_order->add_notice(h(lang(array('string' => 'Purchase order {var:1} saved.', 'vars' => $result['full_number']))));
 
+    pg_form_saved_once_remember('add_erp_purchase_order', PATH . SOFTWARE_DIRECTORY . '/edit_erp_purchase_order.php?id=' . (int) $result['order_id'], 'edit_erp_purchase_order');
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_purchase_order.php?id=' . (int) $result['order_id']);
 }

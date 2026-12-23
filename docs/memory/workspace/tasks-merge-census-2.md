@@ -5,7 +5,6 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 
 ## What is built twice?
 - The row is placed twice, by `taskRows()` (workspace.js; a channel's List, a room's Tasks tab, a record's window) and My Tasks' `row()`, from one set of parts (`workspace-task-row-parts.md`); number, title, labels and due text stay each row's own.
-- "Mark done" and the priority pill a second time on Today's card, the statuses' icons three times in channel_board.php.
 - The List/Board choice: in words (`ws-board-view`) and as two icons (`ws-tasks-layout`).
 
 ## What differs for a reason?
@@ -14,9 +13,9 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 - Initials without photos on My Tasks: one line.
 
 ## What differs for none?
-- "Today": My Tasks reads the reader's day, the channel's Board and List the site's; one task can be overdue on one alone. The week ends by the language on My Tasks, always on Sunday on the channel's figures.
+- "Today": My Tasks reads the reader's day, the channel's Board and List the site's; one task can be overdue on one alone.
 - The List of a channel reads 200 tasks, everything else 500 (#17649).
-- A cleared filter's empty state, progress as percent or as 3/5, "Message <name>" in the rows' menus alone; a channel's own row shows estimate, time, repeat, lock, assistant and notes, My Tasks' none.
+- Progress as percent or as 3/5, "Message <name>" in the rows' menus alone; a channel's own row shows estimate, time, repeat, lock, assistant and notes, My Tasks' none.
 - `decisions-made-workspace-90.md` is part built: Board first, agent channels shown at first, a file dropped on a card (#17651).
 
 ## Which other places draw a task?
@@ -28,7 +27,7 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 - Not one screen: My Tasks is a person's work, the Board tab a channel's. One row builder and one read; each screen keeps its grouping and layout.
 - 1 (small): `ws_channel_tasks` reads as the Board does (500, person and label in SQL, `ws_tasks_filters_sql()`); #17649.
 - 2 and 3 are built: one `menuTask()` and one set of row parts (`workspace-task-row-parts.md`).
-- 4 (small): `barEmptyFound()` in the channel's List; one status icon list in PHP.
+- 4 is built: the List's empty state, one list of status icons, the week's end (`channel-list-week-end.md`).
 - 5 (several, only on the owner's yes): `taskRows()` goes and the channel's List is My Tasks' one-line list with its date groups.
 
 ## What needs the owner's word?

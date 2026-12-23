@@ -127,6 +127,8 @@ function ws_ai_module_reads_catalogue()
 
         // ── Workspace ──
         'plan_items'            => $kind('workspace', '', '', 'tasks:read', array(), 'the team\'s plan: meetings, leave, visits (from/to: days, ' . WS_AI_MODULE_READS_PLAN_DAYS . ' days from today when left out)'),
+        'task_parts'            => $kind('workspace', '', '', 'tasks:read', array(), 'one task\'s notes and time entries with their ids, its checklist items by number, its repeat and the assistant it is with (id: the task)'),
+        'task_bin'              => $kind('workspace', '', '', 'tasks:read', array(), 'the deleted tasks the person who asked may bring back (of_id: a channel)'),
         'memory'                => $kind('workspace', '', '', 'workspace:read', array('search' => 'search'), 'the channel\'s memory (of_id: another channel; search: words; id: one entry with its text)'),
 
         // ── The day and the plan board, read through the routes' row
@@ -589,7 +591,11 @@ function ws_ai_module_reads_read($row, $asker, $args)
     }
 
     if ($kind['area'] === 'workspace') {
-        $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
+        if (in_array($key, array('task_parts', 'task_bin'), true)) {
+            $read = ws_ai_tk_read($asker, $key, (array) $args);
+        } else {
+            $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
+        }
 
         return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
     }
@@ -657,7 +663,7 @@ function ws_ai_module_reads_group()
 {
     return array(
         'tools' => array('read_module'),
-        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan, the planning board, departments, the day, time written, the / commands, the meeting link and the channel\'s memory',
-        'words' => array('cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
+        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan, the planning board, departments, the day, time written, a task\'s notes, checklist, repeat and time entries, the deleted tasks, the / commands, the meeting link and the channel\'s memory',
+        'words' => array('tekrar', 'repeat', 'sayaç', 'sayac', 'timer', 'kontrol listesi', 'checklist', 'görev not', 'gorev not', 'task note', 'silinen görev', 'deleted task', 'çöp kutusu', 'recycle bin', 'cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
     );
 }

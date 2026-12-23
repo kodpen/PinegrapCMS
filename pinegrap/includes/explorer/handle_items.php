@@ -834,7 +834,8 @@ function pg_explorer_handle_move($type, $request, $user)
 
     $moved = 0;
     $errors = array();
-    // What really moved, kind and id: only these may leave the bin.
+    // What really moved, kind, id and whether it came out of the bin: only
+    // these may leave it.
     $moved_items = array();
 
     foreach ($items as $item) {
@@ -867,6 +868,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 if ((int) $file['folder'] != $target_id) {
 
+                    $from_bin = pg_recycle_is_inside($file['folder']);
                     $audit_before = pg_audit_fetch('files', $item_id);
                     db(
                         "UPDATE files SET
@@ -880,7 +882,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     pg_picture_tr_follow(array($item_id));
 
                     $moved++;
-                    $moved_items[] = array('file', $item_id);
+                    $moved_items[] = array('file', $item_id, $from_bin);
                 }
                 break;
 
@@ -907,6 +909,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 if ((int) $page['page_folder'] != $target_id) {
 
+                    $from_bin = pg_recycle_is_inside($page['page_folder']);
                     $audit_before = pg_audit_fetch('page', $item_id);
                     db(
                         "UPDATE page SET
@@ -918,7 +921,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     pg_audit_record('update', 'page', $item_id, $audit_before);
 
                     $moved++;
-                    $moved_items[] = array('page', $item_id);
+                    $moved_items[] = array('page', $item_id, $from_bin);
                 }
                 break;
 
@@ -969,6 +972,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 if ((int) $folder['folder_parent'] != $target_id) {
 
+                    $from_bin = pg_recycle_is_inside($folder['folder_parent']);
                     $target_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($target_id) . "'");
 
                     db(
@@ -983,7 +987,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     pg_explorer_change_level($item_id, $target_level + 1);
 
                     $moved++;
-                    $moved_items[] = array('folder', $item_id);
+                    $moved_items[] = array('folder', $item_id, $from_bin);
                 }
                 break;
         }
@@ -993,23 +997,44 @@ function pg_explorer_handle_move($type, $request, $user)
     // gets its own name back, or the next free "[1]" form of it, as
     // Restore gives it, then its bin record goes. Dropping the record
     // alone would leave a file live under its parked "pgbin_<id>_" name.
+    // The design its pages were built on comes back too when it is in the
+    // bin, and a page that was the home page is named, as Restore does. A
+    // page inside a binned folder has no record of its own, yet its design
+    // may be there.
     $notes = array();
+    $home_marks = array();
 
     if (pg_recycle_ready()) {
         foreach ($moved_items as $moved_item) {
-            list($item_kind, $item_id) = $moved_item;
+            list($item_kind, $item_id, $from_bin) = $moved_item;
 
-            if (db_value("SELECT id FROM recycle_bin WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')") === null) {
-                continue;
+            $entry = db_item(
+                "SELECT id" . (pg_recycle_style_ready() ? ", item_data" : "") . "
+                FROM recycle_bin
+                WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
+
+            if ($entry) {
+
+                $released = pg_recycle_release_name($item_kind, $item_id, $user);
+
+                if (isset($released['from'], $released['to'])) {
+                    $notes = array_merge($notes, pg_explorer_restore_notes($released['from'], '', $released['to']));
+                }
+
+                $home_marks = array_merge($home_marks, pg_recycle_home_marks($entry['item_data'] ?? ''));
+
+                db("DELETE FROM recycle_bin WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
             }
 
-            $released = pg_recycle_release_name($item_kind, $item_id, $user);
-
-            if (isset($released['from'], $released['to'])) {
-                $notes = array_merge($notes, pg_explorer_restore_notes($released['from'], '', $released['to']));
+            if ($from_bin) {
+                $notes = array_merge($notes, pg_recycle_bring_styles($item_kind, $item_id, $user));
             }
+        }
 
-            db("DELETE FROM recycle_bin WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
+        $home_offer = pg_explorer_restore_home_offer($home_marks, $user);
+
+        if ($home_offer) {
+            $notes[] = pg_explorer_restore_home_note($home_offer);
         }
     }
 

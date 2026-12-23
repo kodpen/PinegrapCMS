@@ -14,6 +14,10 @@
  * sends again. A 429's wait is kept in the state file and refuses Send until
  * it passes.
  *
+ * An assistant only drafts: its card in a person's talk
+ * (includes/workspace/ai_feedback.php) is sent by the person, through the
+ * same action.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -301,6 +305,17 @@ function pg_vendor_feedback_message($result, $hold_until, $now)
 }
 
 /**
+ * What goes with a feedback, as its window and a talk's card say it. Pure
+ * but for lang().
+ *
+ * @return string
+ */
+function pg_vendor_feedback_sent_with()
+{
+    return lang('Sent with it: the screen you are on, the software version and the panel\'s language. It is kept for 90 days and no IP address is stored.');
+}
+
+/**
  * The Send feedback window: a drawer as the Design examples screen's form
  * drawer, one required text field of at most 2,000 characters with its
  * count, the optional reply address, the unticked check for the site's
@@ -342,7 +357,7 @@ function pg_vendor_feedback_dialog()
                             </div>
                         </div>
                         <div class="col-12">
-                            <p class="pg-text-meta mb-0">' . h(lang('Sent with it: the screen you are on, the software version and the panel\'s language. It is kept for 90 days and no IP address is stored.')) . '</p>
+                            <p class="pg-text-meta mb-0">' . h(pg_vendor_feedback_sent_with()) . '</p>
                             <p class="pg-text-meta fg-danger mb-0 mt-3 d-none" id="pg_feedback_error" role="alert"></p>
                         </div>
                     </div>
@@ -418,6 +433,8 @@ function pg_vendor_feedback_dialog()
                         if (answer && answer.status === "success") {
                             form.reset();
                             counted();
+                            // The card of a talk that filled the window in is done too.
+                            dialog.dispatchEvent(new CustomEvent("pg:feedback-sent"));
                             window.pgUI.drawer.hide(dialog).then(function () {
                                 if (typeof window.pgToast === "function") {
                                     window.pgToast({ message: answer.message, variant: "success" });

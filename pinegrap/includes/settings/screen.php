@@ -317,6 +317,7 @@ if (!$_POST) {
                 -->
                 <input id="fake_user_name" name="fake_user[name]" style="position:absolute; top:-100px;" type="text" tabindex="-1" aria-hidden="true" value="No Autofill for Site Settings">
                 ' . get_token_field() . '
+                ' . pg_settings_release_field() . '
 
                 <div class="pg-set-masonry pg-settings-body" id="pg_settings_sections">
                     ' . $pg_settings_body . '
@@ -361,8 +362,11 @@ if (!$_POST) {
     // be touched by a form that did not carry it -- which is what the single
     // form used to do, and what silently reset three affiliate fields and the
     // barcode label size on every save. A list where the cards draw one value
-    // refuses the save before the module reads anything.
-    if (!pg_settings_refuse_lists($pg_settings_key, $liveform)) {
+    // refuses the save before the module reads anything, and so does a form
+    // drawn before an update, which lacks the settings the update brought.
+    $pg_settings_outdated = pg_settings_refuse_outdated($liveform, true);
+
+    if (!$pg_settings_outdated && !pg_settings_refuse_lists($pg_settings_key, $liveform)) {
         // The config row before the module writes it; the audit trail keeps
         // the columns this category's save changed.
         $pg_settings_audit_before = pg_audit_fetch('config');
@@ -395,8 +399,9 @@ if (!$_POST) {
 
         $liveform->add_notice(pg_settings_saved_line());
 
-    } elseif ($liveform->check_form_errors()) {
-        // What was typed, for the redrawn screen to put back.
+    } elseif ($liveform->check_form_errors() && !$pg_settings_outdated) {
+        // What was typed, for the redrawn screen to put back. Not from a form
+        // of another release: a box it did not have would come back unticked.
         $_SESSION['software']['pg_settings_typed'][$pg_settings_key] = pg_settings_typed_values($_POST);
     }
 

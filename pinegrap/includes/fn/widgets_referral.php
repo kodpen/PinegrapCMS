@@ -6,8 +6,9 @@
  * signed-in customer's referral link with Copy and share links, the friends'
  * orders that earned a reward with their state, the store credit earned,
  * and why a customer cannot refer yet. Section "referral", flags
- * has_referral and can_refer, link ^^__referral_url^^. Read through the
- * rules of referral.php; nothing here writes.
+ * has_referral and can_refer, link ^^__referral_url^^; the same data as
+ * values, flags and the list account.referrals for the opened section.
+ * Read through the rules of referral.php; nothing here writes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -218,6 +219,116 @@ function pg_referral_account_totals($code)
 }
 
 /**
+ * The link box: the referral link in a read-only field and its Copy button.
+ * Copy selects the field first, so a browser without the clipboard API
+ * still leaves the link ready to copy by hand. The section
+ * "referral_link" of the opened part too; the designer canvas draws its
+ * twin (_sdAccountReferralLinkHtml()). Pure.
+ *
+ * @param string $link
+ * @return string HTML, '' without a link
+ */
+function pg_referral_account_link_html($link)
+{
+    if ((string) $link === '') {
+        return '';
+    }
+
+    return '<input type="text" id="pg_sw_referral_link" class="form-control" value="' . h($link) . '" readonly aria-label="' . h(lang('Your referral link')) . '" onclick="this.select()">'
+        . '<button type="button" class="btn btn-outline-primary" data-pg-done="' . h(lang('Copied')) . '"'
+        . ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand(\'copy\');}this.textContent=this.getAttribute(\'data-pg-done\');">'
+        . h(lang('Copy')) . '</button>';
+}
+
+/**
+ * What the opened section (pg_acct_part('referral')) stands on: its values
+ * and share links by token, plain text, the share links empty while the
+ * customer cannot refer; its flags; the link box. Pure.
+ *
+ * @param array $part as pg_referral_account_html() takes it
+ * @return array links, flags, link_box
+ */
+function pg_referral_account_open(array $part)
+{
+    $reason = (string) ($part['reason'] ?? 'hidden');
+    $ready = ($reason === 'ready');
+    $view = (array) ($part['view'] ?? array());
+    $rows = ($reason !== 'hidden') && !empty($view['rows']);
+    $links = array(
+        '__referral_reward'       => (string) ($part['reward_info'] ?? ''),
+        '__referral_smallest'     => (string) ($part['smallest_info'] ?? ''),
+        '__referral_count'        => (string) (int) ($view['rewarded'] ?? 0),
+        '__referral_earned'       => (string) ($view['earned_info'] ?? ''),
+        '__referral_whatsapp_url' => '',
+        '__referral_email_url'    => '',
+        '__referral_x_url'        => '',
+        '__referral_facebook_url' => '',
+    );
+
+    foreach ($ready ? (array) ($part['share'] ?? array()) : array() as $share) {
+        $links['__referral_' . $share['key'] . '_url'] = (string) $share['url'];
+    }
+
+    return array(
+        'links'    => $links,
+        'flags'    => array(
+            'referral_no_order'  => ($reason === 'no_order'),
+            'referral_affiliate' => ($reason === 'affiliate'),
+            'has_referrals'      => $rows,
+            'no_referrals'       => $ready && !$rows,
+        ),
+        'link_box' => $ready ? pg_referral_account_link_html((string) ($part['link'] ?? '')) : '',
+    );
+}
+
+/**
+ * The rows of the account.referrals list, as pg_sw_list_publish('account')
+ * files them: array('account.referrals' => array($account_id => rows)).
+ * Plain words, escaped once by the pass.
+ *
+ * @param int   $account_id
+ * @param array $view the rows of pg_referral_account_view()
+ * @return array
+ */
+function pg_sw_list_account_referral_rows($account_id, array $view)
+{
+    $rows = array();
+
+    foreach ($view as $row) {
+        $rows[] = array(
+            '__referral_friend'      => (string) $row['friend'],
+            '__referral_date'        => (string) $row['date'],
+            '__referral_amount'      => (string) $row['amount_info'],
+            '__referral_state'       => (string) $row['state'],
+            '__referral_state_label' => (string) $row['state_label'],
+            '__referral_tone'        => (string) $row['tone'],
+        );
+    }
+
+    return array('account.referrals' => array((int) $account_id => $rows));
+}
+
+/**
+ * The referrals read for a member in this page request, kept so the list
+ * (pg_sw_list_account_rows()) shows what the section shows without a second
+ * read. With $view the member's referrals are kept, without it they are given.
+ *
+ * @param int        $user_id
+ * @param array|null $view the rows of pg_referral_account_view()
+ * @return array the rows, empty for a member none were read for
+ */
+function pg_referral_account_shown($user_id, $view = null)
+{
+    static $shown = array();
+
+    if ($view !== null) {
+        $shown[(int) $user_id] = (array) $view;
+    }
+
+    return isset($shown[(int) $user_id]) ? $shown[(int) $user_id] : array();
+}
+
+/**
  * The my account referral section (Bootstrap 5.3.8, the site's): what the
  * programme gives, the link with Copy and the share links while the
  * customer can refer, else the reason, and the referrals. Pure; the
@@ -244,13 +355,7 @@ function pg_referral_account_html(array $part)
             $html .= ' ' . h(lang(array('string' => 'The order must be at least {var:1}.', 'vars' => array((string) $part['smallest_info']))));
         }
 
-        // Copy selects the box first, so a browser without the clipboard
-        // API still leaves the link ready to copy by hand.
-        $html .= '</p><div class="input-group mb-2">'
-            . '<input type="text" id="pg_sw_referral_link" class="form-control" value="' . h($part['link']) . '" readonly aria-label="' . h(lang('Your referral link')) . '" onclick="this.select()">'
-            . '<button type="button" class="btn btn-outline-primary" data-pg-done="' . h(lang('Copied')) . '"'
-            . ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand(\'copy\');}this.textContent=this.getAttribute(\'data-pg-done\');">'
-            . h(lang('Copy')) . '</button></div>';
+        $html .= '</p><div class="input-group mb-2">' . pg_referral_account_link_html($part['link']) . '</div>';
 
         if (!empty($part['share'])) {
             $html .= '<div class="d-flex flex-wrap gap-2 mb-3">';
@@ -294,15 +399,16 @@ function pg_referral_account_html(array $part)
 
 /**
  * The my account widget's referral part for the signed-in customer: the
- * section, the link and the flags; empty while hidden.
+ * section, the link, the flags and the data they are drawn from ('part',
+ * as pg_referral_account_html() takes it); empty while hidden.
  *
  * @param int $user_id
  * @param int $contact_id
- * @return array section, link, has, can
+ * @return array section, link, has, can, part
  */
 function pg_referral_account($user_id, $contact_id)
 {
-    $empty = array('section' => '', 'link' => '', 'has' => false, 'can' => false);
+    $empty = array('section' => '', 'link' => '', 'has' => false, 'can' => false, 'part' => array());
 
     if (((int) $user_id <= 0) || ((int) $contact_id <= 0)) {
         return $empty;
@@ -338,5 +444,5 @@ function pg_referral_account($user_id, $contact_id)
         'view'          => pg_referral_account_view(pg_referral_account_rows($code), $money, pg_sw_default_date_format('date'), pg_referral_account_totals($code)),
     );
 
-    return array('section' => pg_referral_account_html($part), 'link' => $link, 'has' => true, 'can' => ($reason === 'ready'));
+    return array('section' => pg_referral_account_html($part), 'link' => $link, 'has' => true, 'can' => ($reason === 'ready'), 'part' => $part);
 }

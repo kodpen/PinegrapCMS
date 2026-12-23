@@ -1041,8 +1041,12 @@ foreach ($order_items as $order_item) {
             $row = mysqli_fetch_assoc($result);
             $required_product_name = ($row['short_description'] != '') ? $row['short_description'] : $row['name'];
 
-            // add required product to cart
-            add_order_item($order_item['required_product'], 1, 0, '', '');
+            // add required product to cart, unless it cannot be bought now
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+            if (!pg_required_product_add($order_item['required_product'])) {
+                $liveform->mark_error('required_product', pg_required_product_error(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']));
+                continue;
+            }
 
             $liveform->add_notice(lang(array(
                 'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',

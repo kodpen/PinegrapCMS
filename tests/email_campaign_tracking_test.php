@@ -44,3 +44,17 @@ function test_email_campaign_tracking_codes_on_lists()
 		pg_mail_page_tracking_codes('<a href="/a?x=1&amp;t=old">A</a>', 'C', 'example.com'),
 		'a code already there is kept');
 }
+
+/**
+ * The page's own #anchor stays in the mail and gets no code, and an address
+ * without a scheme keeps its "//".
+ */
+function test_mail_tracking_codes_anchor_and_schemeless_address()
+{
+    $body = '<a href="#top">a</a><a href="//site.test/x">b</a><a href="//cdn.test/x">c</a>';
+
+    pg_assert_same(
+        '<a href="#top">a</a><a href="//site.test/x?t=code">b</a><a href="//cdn.test/x">c</a>',
+        pg_mail_page_tracking_codes($body, 'code', 'site.test')
+    );
+}

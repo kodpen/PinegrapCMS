@@ -72,6 +72,17 @@ function pg_currency_form_cards($liveform, $locked_base = false)
         $base_help = '';
     }
 
+    // Making this currency the base of a store that has one: said while the
+    // switch is on. A code not typed yet stands as "this currency".
+    if (!$locked_base && defined('BASE_CURRENCY_ID') && ((int) BASE_CURRENCY_ID > 0)) {
+        $base_move_note = pg_store_currency_base_move_note($base_code, (string) $liveform->get_field_value('code'));
+        $base_help = '<div id="base_move_note" class="alert theme-warning mt-3 mb-0 py-3 small"' . ($is_base ? '' : ' hidden') . '>'
+            . h(($base_move_note !== '') ? $base_move_note : lang(array(
+                'string' => 'A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in this currency instead of {var:1}. Enter the new prices yourself.',
+                'vars' => $base_code,
+            ))) . '</div>';
+    }
+
     $code = strtoupper((string) $liveform->get_field_value('code'));
     $summary_base = ($base_code !== '') ? $base_code : lang('Base');
 
@@ -193,7 +204,13 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                             return;
                         }
 
+                        var baseNote = document.getElementById("base_move_note");
+
                         base.addEventListener("change", function () {
+                            if (baseNote) {
+                                baseNote.hidden = !base.checked;
+                            }
+
                             rate.required = !base.checked;
                             marker.classList.toggle("d-none", base.checked);
                             summary();

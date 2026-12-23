@@ -163,3 +163,14 @@ function test_membership_warning_missed_members_are_logged()
 	pg_assert_true(($read !== false) && ($read < $removed), 'read before the members leave the group');
 	pg_assert_true(strpos($source, 'ended while the membership job was not running') !== false, 'the Site Log says so');
 }
+
+// The mail server's answer takes seconds; a database restarted meanwhile
+// left the member unmarked and the next run mailed the warning again.
+function test_membership_warning_waits_for_the_database_before_the_mark()
+{
+	$source = _membership_job_source();
+	$send = (int) strpos($source, '$sent = email(array(');
+	$mark = (int) strpos($source, 'UPDATE contacts SET warning_expiration_date = ?');
+
+	pg_assert_contains('pg_db_guard_wait_back(', substr($source, $send, $mark - $send));
+}

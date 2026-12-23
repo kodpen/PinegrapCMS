@@ -5,8 +5,8 @@ module: doc_head
 ---
 
 ## What is the document head?
-- The code of the head whose rule, order and windows are in `document-head.md`. Every window of that file builds it.
-- `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (once a page): the words as `window.pgDocHeadWords`, then the script.
+- The code of the head ruled by `document-head.md`. Every window of that file builds it.
+- `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are under `license-editors.txt` (proprietary header), not MIT. `pg_doc_head_includes()` prints the words, `window.pgDocHeadWords`, then the script (once a page).
 - No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, heard on ⋯ too (#14386), an outside press, a row, or Tab once the focus has left it). A row's key stops at the menu, Tab aside (#12485). Styles: block "Look A: document head" at the end of `backend.src.css`. The canvas repeats it in its own sheet.
 
 ## What does pgDocHead.build(options) take?
@@ -20,7 +20,7 @@ module: doc_head
 - States `saving`, `saved`, `unsaved`, `failed` with the note's words "Saving…", "Saved", "Unsaved changes", "Could not save"; `failed` shows the reason as tooltip, `saved` the time; with `ago` it adds "· 2 min ago" ("Just now" under a minute, the clock time after an hour, on an earlier day its date before it in the page's language, #12485) and redraws every 30 s. No state, nothing drawn.
 
 ## What does the more menu hold?
-- `menu` keys in this order, a group with no row left out, a line between: `open`, `fullscreen`; `copyLink`, `send`; `download`, `export`, `print`; `versions`; `own` (a list of {icon, label, onClick}); `help`, `delete` (rose). A key takes a function or {onClick, label, icon, count}. `pgDocHead.menuGroups()` is the pure order.
+- `menu` keys in this order, a group with no row left out, a line between: `open`, `fullscreen`; `copyLink`, `send`; `download`, `export`, `print`; `versions`; `own` (a list of {icon, label, onClick}); `help`, `delete` (rose). A key takes a function or {onClick, label, icon, count, shut} (`note-share-refused.md`). `pgDocHead.menuGroups()` is the pure order.
 - A menu of one row is drawn as that row's icon button (`pgDocHead.singleRow()`); ⋯ is then drawn only for the phone.
 
 ## How does it look on a phone?

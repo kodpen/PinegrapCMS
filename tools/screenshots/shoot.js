@@ -13,7 +13,7 @@
  * Usage:  node tools/screenshots/shoot.js [options]
  *   --out=DIR        output folder (default: $TMPDIR/pinegrap-screenshots)
  *   --base=URL       instance (default: http://127.0.0.1:8000)
- *   --user=NAME      panel user (default: admin, as setup_sandbox.sh makes it)
+ *   --user=NAME      panel user (default: the administrator setup_sandbox.sh makes)
  *   --password=PASS  (default: sandbox-admin)
  *   --only=a,b       only these screen names
  *   --theme=light|dark       one colour scheme only
@@ -36,6 +36,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
+const { signIn, SANDBOX_USER, SANDBOX_PASSWORD } = require('./sign_in.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -50,8 +51,8 @@ function parseArgs(argv) {
     const options = {
         out: path.join(os.tmpdir(), 'pinegrap-screenshots'),
         base: 'http://127.0.0.1:8000',
-        user: 'admin',
-        password: 'sandbox-admin',
+        user: SANDBOX_USER,
+        password: SANDBOX_PASSWORD,
         only: null,
         theme: null,
         viewport: null,
@@ -134,21 +135,6 @@ function runSeed() {
     const output = execFileSync('php', [path.join(__dirname, 'seed.php')], { cwd: ROOT, encoding: 'utf8' });
     const lines = output.trim().split('\n');
     return JSON.parse(lines[lines.length - 1]);
-}
-
-async function signIn(context, options) {
-    const page = await context.newPage();
-    await page.goto(options.base + '/pinegrap/', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[name="email"]', options.user);
-    await page.fill('input[name="password"]', options.password);
-    await Promise.all([
-        page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
-        page.click('input[type="submit"]')
-    ]);
-    if (await page.$('input[name="password"]')) {
-        throw new Error('Sign-in failed for ' + options.user + ' at ' + page.url());
-    }
-    await page.close();
 }
 
 // The panel reads the scheme from localStorage before it paints (output.php),
@@ -279,7 +265,9 @@ async function main() {
                         continue;
                     }
                     if (!screen.signed_out && !signedIn) {
-                        await signIn(context, options);
+                        const login = await context.newPage();
+                        await signIn(login, options.base, options.user, options.password);
+                        await login.close();
                         signedIn = true;
                     }
                     errors.length = 0;

@@ -117,3 +117,17 @@ function test_rights_note_by_role()
 	$note = pg_user_permission_everything();
 	pg_assert_contains('data-pg-title-areas="This role carries every right in the areas below."', $note);
 }
+
+// An invitation the mail server refused leaves the administrator the link:
+// "Forgot password" is sent by the same server, so naming it alone left the
+// new user no way in until the server came back.
+function test_new_user_notice_gives_the_link_when_the_mail_failed()
+{
+	$url = 'https://example.com/set-password?k=abc';
+
+	pg_assert_same('The user has been created, but the e-mail could not be sent. Pass this link on to set a password; it works once, for 24 hours.', pg_new_user_notice(true, false, $url));
+	pg_assert_contains('Forgot password', pg_new_user_notice(true, false, ''), 'no link was issued');
+
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_user.php');
+	pg_assert_contains("if (!\$sent) {\n        \$new_user_notice .= pg_new_user_notice_link_box(\$set_password_url);", $add, 'the box is drawn whenever no e-mail went');
+}

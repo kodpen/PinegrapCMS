@@ -83,8 +83,9 @@ function pg_integrations_fold_api($ready, $on, $https, $devices)
 /**
  * Uploads and logs' line: the folder uploads go to and how long the log is
  * kept. A folder moved into the Recycle Bin or the Workspace after it was
- * chosen still takes the uploads (pg_default_upload_folder()) while the
- * pane's save refuses it, so the row says so and asks attention.
+ * chosen is refused by the pane's save, and one in the bin takes no uploads
+ * (pg_default_upload_folder()), so the row does not say that they go there:
+ * it names the folder as no longer offered and asks attention.
  *
  * @param bool   $ready       the 2026.4.4 columns exist
  * @param string $folder_name the upload folder's name, '' when none is chosen
@@ -109,7 +110,7 @@ function pg_integrations_fold_storage($ready, $folder_name, $days, $offered = tr
         : lang('No upload folder chosen');
 
     if ($refused) {
-        $line .= ' ' . lang('(no longer offered)');
+        $line = '"' . $folder_name . '" ' . lang('(no longer offered)');
     }
 
     $line .= ' · ' . lang(array('string' => 'the log is kept {var:1} day{suffix:1}', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's')));

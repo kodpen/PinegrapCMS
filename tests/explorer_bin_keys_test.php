@@ -102,9 +102,9 @@ function test_explorer_move_out_of_the_bin_restores_the_name()
 {
 	$move = explorer_bin_keys_php_function('includes/explorer/handle_items.php', 'pg_explorer_handle_move');
 
-	pg_assert_contains("\$moved_items[] = array('file', \$item_id);", $move);
-	pg_assert_contains("\$moved_items[] = array('page', \$item_id);", $move);
-	pg_assert_contains("\$moved_items[] = array('folder', \$item_id);", $move);
+	pg_assert_contains("\$moved_items[] = array('file', \$item_id, \$from_bin);", $move);
+	pg_assert_contains("\$moved_items[] = array('page', \$item_id, \$from_bin);", $move);
+	pg_assert_contains("\$moved_items[] = array('folder', \$item_id, \$from_bin);", $move);
 	pg_assert_contains('foreach ($moved_items as $moved_item) {', $move, 'only what moved');
 	pg_assert_false(strpos($move, 'foreach ($items as $item) {' . "\n" . '                $item_kind') !== false, 'the old sweep over every requested item is gone');
 

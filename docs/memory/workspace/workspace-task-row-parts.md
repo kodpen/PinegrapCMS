@@ -4,19 +4,20 @@ description: The parts of a Workspace task's row are built once (PGWsMyTasks.par
 ---
 
 ## Where are the parts of a task's row built?
-- `window.PGWsMyTasks.parts` in `assets/js/workspace_my_tasks.js`: `stage`, `priority`, `progress`, `madeBy`, `agentChannel` (task, helpers); `files`, `notes` (task, helpers, className); `done` (task, helpers, onChange, tick); `menu` (node, task, helpers, onChange). Each part gives a node, or null for a task that has none. A new part of a row, or a change of one, goes there.
+- `window.PGWsMyTasks.parts` in `assets/js/workspace_my_tasks.js`: `stage`, `priority`, `progress`, `madeBy`, `agentChannel` (task, helpers); `files`, `notes` (task, helpers, className); `done` (task, helpers, onChange, tick); `mark` (task, helpers, onChange: My Tasks' circle, or the state of a task the reader may not change); `menu` (node, task, helpers, onChange). Each part gives a node, or null for a task that has none. A new part of a row, or a change of one, goes there.
 - The helpers are `rowHelpers()` in `workspace.js` (`partHelpers()` plus `progressBar`, `refMark`, `onContext`, `taskMenu`, `directMessage`); a Board card hands its kit.
 
 ## Who places them?
 - My Tasks' `row()` (same file): one line.
 - `taskRows()` (`workspace.js`): a channel's List, a room's Tasks tab, a record's window. It keeps its cards and adds what My Tasks does not show: repeat icon, status, estimate, time, lock, assistant, notes.
 - `taskCard()` (`workspace_board_channel.js`): the column chip, the notes' and the files' counts alone; its priority flag, "3/5" and due chip are its own.
-- Not yet on the set: Today's "due" card (`homeDue()`), the planning and calendar chips.
+- `homeDue()` (`workspace.js`), Today's "Today and overdue" card: `mark` and `priority`; the title, the number and the due day are its own.
+- Not yet on the set: the planning and calendar chips.
 - All of them run on pages that load `workspace.min.js`, where the set stands before `workspace.js`. A Data table's board has row cards only and never asks for it.
 
 ## What does Mark done do?
 - The same everywhere: the button is off while it saves; a refusal is said in a toast and the list is read again; a lost connection leaves the row and gives the button its focus back.
-- Pressed from the keyboard, the focus goes to the row that took the done one's place (the last row when it was the last). `parts.refocus(container)` does it once `taskRows()` has drawn; My Tasks' lists and "With a notification" each keep their own.
+- Pressed from the keyboard, the focus goes to the row that took the done one's place (the last row when it was the last). `parts.refocus(container)` does it once `taskRows()` has drawn; My Tasks' lists, "With a notification" and Today (`refocus(page, 'today')`, the button that opens the task) each keep their own. The button is named "Mark done: <title>".
 - `tick` draws the ticked circle at the end of a `taskRows()` row; without it, My Tasks' empty circle at the start.
 - Before: in a channel's List the focus fell to the page's start and a refused task stayed, to be refused again.
 
@@ -31,4 +32,4 @@ description: The parts of a Workspace task's row are built once (PGWsMyTasks.par
 
 Tests: `tests/workspace_task_row_parts_test.php` (the parts, the focus and the menu in Node).
 
-Related: docs/memory/workspace/workspace-my-tasks-screen.md, docs/memory/workspace/workspace-channel-panes.md, docs/memory/workspace/tasks-merge-census-2.md
+Related: docs/memory/workspace/workspace-my-tasks-screen.md, docs/memory/workspace/workspace-channel-panes.md, docs/memory/workspace/tasks-merge-census-2.md, docs/memory/workspace/channel-list-week-end.md

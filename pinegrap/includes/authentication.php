@@ -564,6 +564,41 @@ function pg_load_user_row($user_id)
         WHERE user.user_id = '" . (int) $user_id . "'");
 }
 
+// What a session keeps when another account signs in to it without a
+// sign-out in between (a password reset link or a provider's button used in a
+// browser somebody else is signed in to): the visit itself, and what the
+// sign-in under way left for its own later steps. The cart, the last
+// receipt, typed forms, the submissions and comments counted as this
+// browser's own and every panel state belong to the account before. Pure.
+function pg_session_leave_account(array $session)
+{
+    $kept = array();
+
+    foreach (array('currency_id', 'market_country') as $key) {
+        if (isset($session['ecommerce'][$key])) {
+            $kept['ecommerce'][$key] = $session['ecommerce'][$key];
+        }
+    }
+
+    foreach (array(
+        'visitor_id', 'device_type', 'cookie_id', 'kiosk', 'start_page_id', 'http_referer', 'lead_journey',
+        'tracking_code', 'affiliate_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+        'auth_selector', 'auth_user_id', 'auth_bind_attempted', 'signin_opened', 'signin_passkey', 'mfa_codes_show'
+    ) as $key) {
+        if (isset($session['software'][$key])) {
+            $kept['software'][$key] = $session['software'][$key];
+        }
+    }
+
+    foreach (array('login', 'register', 'membership_entrance', 'forgot_password', 'set_password', 'change_password', 'my_account') as $form) {
+        if (isset($session['software']['liveforms'][$form])) {
+            $kept['software']['liveforms'][$form] = $session['software']['liveforms'][$form];
+        }
+    }
+
+    return $kept;
+}
+
 // Promote the current session to a signed-in one. Every sign-in path ends
 // here - the password forms, remember-me, Google, registration, activation,
 // auto-registration, the device-limit confirmation - so the identity is
@@ -572,9 +607,10 @@ function pg_load_user_row($user_id)
 // The fresh id is what defeats session fixation: an id the browser held
 // before the visitor authenticated (planted through a link or a script on a
 // shared machine) refers to nothing once the sign-in completes, because the
-// old session is deleted. $_SESSION itself carries over, so the cart and
+// old session is deleted. $_SESSION itself carries over, so a guest's cart and
 // order keys and any pending redirect survive; only the form token is
-// renewed, below.
+// renewed, below. Another account's session does not
+// (pg_session_leave_account()).
 //
 // Regeneration needs a running session and unsent headers (the new id
 // travels in a Set-Cookie header); when either is missing the identity is
@@ -584,6 +620,12 @@ function pg_session_sign_in($user_id, $username)
 {
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
+    }
+
+    $user_before = (int) ($_SESSION['sessionuserid'] ?? 0);
+
+    if (($user_before > 0) && ($user_before !== (int) $user_id)) {
+        $_SESSION = pg_session_leave_account($_SESSION);
     }
 
     // A binding made for another account (login_as_user.php signs an
@@ -602,7 +644,8 @@ function pg_session_sign_in($user_id, $username)
     // this call. A mark left from an earlier "log in as" would make logout()
     // keep this account's remember-me token and cookie, and the browser would
     // stay signed in after the sign-out.
-    unset($_SESSION['software']['logged_in_as_different_user']);
+    // So do the operators behind it.
+    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators']);
 
     pg_session_sign_in_stamp($user_id);
 
@@ -708,10 +751,80 @@ function pg_session_unbind_token()
     unset($_SESSION['software']['auth_selector'], $_SESSION['software']['auth_user_id']);
 }
 
+/**
+ * Whether a "log in as" session (login_as_user.php) must end: one of its
+ * operators was deleted, disabled or demoted, or the account was given a role
+ * the operator may not sign in as. Without it a manager signed in as a user
+ * would become an administrator the moment that user is made one. Pure.
+ *
+ * @param int[] $operators the accounts that logged in as the next one, first to last
+ * @param int   $user_id   the session's account
+ * @param array $people    id => array('role' => int, 'disabled' => bool), a deleted account missing
+ * @return bool
+ */
+function pg_login_as_refused($operators, $user_id, $people)
+{
+    $chain = array_values((array) $operators);
+    $chain[] = (int) $user_id;
+
+    for ($i = 0; $i < count($chain) - 1; $i++) {
+        $operator = isset($people[$chain[$i]]) ? $people[$chain[$i]] : null;
+        $account = isset($people[$chain[$i + 1]]) ? $people[$chain[$i + 1]] : null;
+
+        if (!$operator || !$account || $operator['disabled']) {
+            return true;
+        }
+
+        // The rule of login_as_user.php: an administrator any account, a
+        // designer or manager only one below their own role.
+        if (($operator['role'] !== 0) && (($operator['role'] > 2) || ($operator['role'] >= $account['role']))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// pg_login_as_refused() on the accounts as they are now. A session that names
+// no operator (not "log in as", or opened before they were kept) and a failed
+// query answer false.
+function pg_login_as_broken()
+{
+    if (empty($_SESSION['sessionuserid']) || empty($_SESSION['software']['login_as_operators'])
+        || !is_array($_SESSION['software']['login_as_operators'])) {
+        return false;
+    }
+
+    $operators = array_map('intval', $_SESSION['software']['login_as_operators']);
+    $user_id = (int) $_SESSION['sessionuserid'];
+
+    // Asked directly for the reason pg_session_token_binding_broken() gives.
+    $result = @mysqli_query(db::$con, "SELECT user_id, user_role FROM user WHERE user_id IN (" . implode(', ', array_merge($operators, array($user_id))) . ")");
+
+    if (!$result) {
+        return false;
+    }
+
+    $people = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $people[(int) $row['user_id']] = array(
+            'role'     => (int) $row['user_role'],
+            'disabled' => pg_auth_user_disabled((int) $row['user_id']),
+        );
+    }
+
+    return pg_login_as_refused($operators, $user_id, $people);
+}
+
 // '' while a bound session is still backed by its token (or carries no
 // binding); otherwise the reason it is not, for the activity log.
 function pg_session_token_binding_broken()
 {
+    if (pg_login_as_broken()) {
+        return 'the operator may no longer log in as this account';
+    }
+
     if (empty($_SESSION['sessionuserid']) || empty($_SESSION['software']['auth_selector'])) {
         return '';
     }

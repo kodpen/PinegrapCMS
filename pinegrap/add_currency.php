@@ -121,6 +121,12 @@ if (!$_POST) {
     // Add a notice that the currency has been created, then send the user to the view currencies page.
     $liveform_view_currencies = new liveform('view_currencies');
     $liveform_view_currencies->add_notice(lang('The currency has been created.'));
+
+    if (((int) $liveform->get_field_value('base') === 1)
+        && (($base_move_note = pg_store_currency_base_move_note((int) BASE_CURRENCY_ID > 0 ? BASE_CURRENCY_CODE : '', (string) $liveform->get_field_value('code'))) !== '')) {
+        $liveform_view_currencies->add_warning(h($base_move_note));
+    }
+
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_currencies.php');
     
     $liveform->remove_form();

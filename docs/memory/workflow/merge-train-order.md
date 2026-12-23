@@ -1,20 +1,20 @@
 ---
 name: merge-train-order
-description: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 5,000 lines in all while a backlog lasts
+description: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 3,000 lines in all
 ---
 
 ## Which PRs make the next train?
-- `merge_train_order()` in `tools/merge_train.php`, which `--list` prints and `--build` without numbers merges. Docs-only PRs land alone; PRs each within 1,000 product lines (`working-mode.md`) form the train, longest-waiting first (`eligible_since`; equal waits smaller first, an unknown wait last), at most 35 (`MERGE_TRAIN_MAX_PRS`) and at most 5,000 product lines together (`MERGE_TRAIN_TOTAL_LIMIT`); the rest wait for a later train.
+- `merge_train_order()` in `tools/merge_train.php`, which `--list` prints and `--build` without numbers merges. Docs-only PRs land alone; PRs each within 1,000 product lines (`working-mode.md`) form the train, longest-waiting first (`eligible_since`; equal waits smaller first, an unknown wait last), at most 35 (`MERGE_TRAIN_MAX_PRS`) and at most 3,000 product lines together (`MERGE_TRAIN_TOTAL_LIMIT`); the rest wait for a later train.
 - A PR that does not fit waits at the head of the next train while a smaller one behind it rides.
 
 ## Why longest-waiting and not smaller first?
 - With smaller first each new small PR went to the top: on 2026-11-07 #7880 (979 lines, green since 13:55 UTC) and #7890 (818, since 14:26) starved while PRs ready at 16:46 landed within half an hour.
 
-## Why 5,000 product lines together, and until when?
+## Why 3,000 product lines together, and when 5,000?
 - Design-template steps run 300 to 800 product lines, so trains held to 1,000 lines in all carried one or two PRs (2026-11-07: 164 PRs in 122 trains). A train's CI takes about the same time whatever it carries. The total went to 2,000 on 2026-11-07.
 - 3,000 since 2026-11-25: at 2,000, 21 trains in 24 hours had 6 conflicts settled by hand and one real code clash, none from a train's size.
-- 5,000 since 2026-12-22, for a backlog (architect): 60 ready PRs, 13,300 lines; the last trains carried 9, 11 and 16 PRs, stopped by the lines and not the count, 45–75 minutes each. Two of that day's six trains went red, both from two PRs that did not fit each other, not from size.
-- Back to 3,000 by the merging session, whichever comes first: fewer than 30 ready PRs wait, or two trains running at 5,000 go red (then with a line in the channel). Write here how many ran at 5,000, how many went red and how long finding the PR took.
+- 5,000 was tried on 2026-12-22 for a backlog of 60 ready PRs, 13,300 lines (architect), until fewer than 30 waited. Five trains of 16 to 27 PRs landed 99 in half a day; none went red, so no search for a PR was needed, and a train took 30 to 70 minutes, as at 3,000.
+- When such a backlog returns, the merging session asks the architect for 5,000 again; it goes back once fewer than 30 ready PRs wait, or two trains running at 5,000 go red.
 - A red train is split in two, and the red half again, not PR by PR.
 - Keeping steps that touch the same plan file out of one train stays a suggestion, not a rule; settling such conflicts by hand is fine.
 

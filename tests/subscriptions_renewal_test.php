@@ -564,6 +564,31 @@ function test_subscription_price_decrease_is_noticed_the_same_way()
 	pg_assert_same(array('amount' => 12990 + 2338, 'detail' => '2027-03-31'), pg_subscription_price_notice_plan($row, $row, '12990', null, $next - 15 * 86400));
 }
 
+// products.price is in the store's base currency. A subscription kept in
+// another one (a market's order, or one made before the store's base currency
+// was changed) cannot be compared with it: 20,00 EUR next to 1.000,00 TRY is
+// no price change.
+function test_subscription_price_in_another_currency_is_no_price_change()
+{
+	$next = mktime(10, 0, 0, 3, 31, 2027);
+	$row = subscriptions_renewal_test_price_row(array('currency' => 'EUR', 'price' => '2000', 'tax_total' => '0', 'amount' => '2000', 'product_price' => '100000'));
+
+	pg_assert_same(null, pg_subscription_price_notice_plan($row, $row, $row['product_price'], null, $next - 20 * 86400, 'TRY'), 'no notice of 1000,00 EUR');
+	pg_assert_same(array('amount' => 100000, 'detail' => '2027-03-31'), pg_subscription_price_notice_plan($row, $row, $row['product_price'], null, $next - 20 * 86400, 'eur'), 'the base currency itself is compared');
+
+	// A notice such a comparison has written is neither charged nor shown.
+	$notice = array('amount' => '100000', 'detail' => '2027-03-31');
+	pg_assert_same(0, pg_subscription_price_due($row, $notice, $next, 'TRY'), 'not charged');
+	pg_assert_same(100000, pg_subscription_price_due($row, $notice, $next, 'EUR'));
+
+	pg_assert_true(pg_subscription_price_comparable(array(), 'TRY'), 'a row read without its currency is taken as base');
+	pg_assert_true(pg_subscription_price_comparable($row, ''), 'no base known');
+
+	$pending = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	$pending = substr($pending, strpos($pending, 'function pg_subscription_price_pending('), 260);
+	pg_assert_contains('pg_subscription_price_comparable($row)', $pending, 'the lists do not promise it either');
+}
+
 // The notice run: one event and one mail, under the lock; a second run
 // writes nothing for the same amount.
 function test_subscription_price_notice_run_writes_once()
@@ -1034,5 +1059,24 @@ function test_subscription_renewal_order_keeps_the_first_order_currency()
 	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency, charged_rate' : ''", $first_read);
 	pg_assert_contains("pg_schema_has('orders', 'market_id') ? ', market_id' : ''", $first_read);
 	$write = substr($source, strpos($source, 'function pg_subscription_renewal_order_write('), 1200);
-	pg_assert_contains("+ pg_subscription_renewal_currency_columns(\$order, pg_order_charged_for((string) (\$order['charged_currency'] ?? ''), \$now));", $write);
+	pg_assert_contains("+ pg_subscription_renewal_currency_columns(\$order, pg_order_charged_for(pg_subscription_renewal_charged_code(\$row, \$order), \$now));", $write);
+}
+
+// A shop that sold in lira makes the euro its base currency. The first order
+// carries no currency of its own (it was in the base of its day), the
+// subscription still charges its card 1.000,00 TRY: the renewal order is
+// kept in TRY, not read as 1.000,00 EUR.
+function test_subscription_renewal_order_after_the_base_currency_moved()
+{
+	$first = array('id' => '501', 'currency_code' => 'TRY', 'market_id' => '0', 'charged_currency' => '', 'charged_rate' => '0.00000000');
+
+	pg_assert_same('TRY', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), $first), 'the currency the card is charged in');
+	pg_assert_same('', pg_subscription_renewal_charged_code(array(), $first), 'a row without a currency stays in base');
+	pg_assert_same('EUR', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), array('charged_currency' => 'EUR') + $first), 'a market order keeps its own');
+
+	pg_assert_same(
+		array('market_id' => 0, 'charged_currency' => 'TRY', 'charged_rate' => '0.02000000'),
+		pg_subscription_renewal_currency_columns($first, array('currency' => 'TRY', 'rate' => '0.02000000')),
+		'written in the currency charged, at the rate of the day'
+	);
 }

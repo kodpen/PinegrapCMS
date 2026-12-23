@@ -385,7 +385,48 @@ function pg_recycle_style_record($style_id)
 // 'original_name', 'components'): the name it came back under and the one it
 // went in with, which differ when that one was taken meanwhile, and how many
 // components came back with it.
+//
+// One restore of a style at a time: two people pressing Restore at once (or
+// one restoring the style while the other restores its page) both read the
+// record, and the second wrote the style again as "Name[1]" and moved its
+// pages to that copy. The one that waited finds the record gone and answers
+// with the style the first brought back.
 function pg_recycle_restore_style($style_id, $user)
+{
+    $style_id = (int) $style_id;
+    $kept = ((int) $user['role'] <= 1) ? pg_recycle_style_record($style_id) : null;
+
+    if ($kept === null) {
+        return pg_recycle_restore_style_write($style_id, $user);
+    }
+
+    // GET_LOCK names belong to the whole database server, hence the database.
+    $lock = "CONCAT('pg_recycle_style_', MD5(CONCAT(DATABASE(), ':', " . $style_id . ")))";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") !== 1) {
+        return array('status' => 'error', 'message' => lang('Sorry, we could not accept your request.'), 'id' => 0, 'name' => '', 'original_name' => '', 'components' => 0);
+    }
+
+    try {
+
+        if (pg_recycle_style_record($style_id) === null) {
+
+            $name = (string) db_value("SELECT style_name FROM style WHERE style_id = '" . e($style_id) . "'");
+
+            if ($name !== '') {
+                return array('status' => 'success', 'message' => '', 'id' => $style_id, 'name' => $name, 'original_name' => $name, 'components' => 0);
+            }
+        }
+
+        return pg_recycle_restore_style_write($style_id, $user);
+
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
+
+// The writes of pg_recycle_restore_style(), under its lock.
+function pg_recycle_restore_style_write($style_id, $user)
 {
     $style_id = (int) $style_id;
     $out = array('status' => 'error', 'message' => '', 'id' => 0, 'name' => '', 'original_name' => '', 'components' => 0);
@@ -540,6 +581,81 @@ function pg_recycle_style_of_page($page_id)
     }
 
     return $style_id;
+}
+
+// The binned styles that pages coming out of the bin were built on: the
+// page's own, or those of the pages in a folder and below it. Returns style
+// id => the id of the first page built on it.
+function pg_recycle_styles_needed($item_kind, $item_id)
+{
+    if (
+        (in_array($item_kind, array('page', 'folder'), true) == false)
+        || (pg_recycle_style_ready() == false)
+        || ((int) db_value("SELECT COUNT(*) FROM recycle_bin WHERE item_type = 'style'") == 0)
+    ) {
+        return array();
+    }
+
+    $page_ids = array((int) $item_id);
+
+    if ($item_kind === 'folder') {
+
+        $folder_ids = array();
+        $map = pg_explorer_folder_map();
+
+        if (isset($map[(int) $item_id]) == false) {
+            return array();
+        }
+
+        foreach (pg_explorer_subtree_bottom_up($map, (int) $item_id) as $entry) {
+            $folder_ids[] = (int) $entry['id'];
+        }
+
+        $page_ids = (array) db_values(
+            "SELECT page.page_id FROM page
+            INNER JOIN recycle_bin ON (recycle_bin.item_type = 'style') AND (recycle_bin.item_id = page.page_style)
+            WHERE page.page_folder IN (" . implode(',', $folder_ids) . ")
+            ORDER BY page.page_id");
+    }
+
+    $needed = array();
+
+    foreach ($page_ids as $page_id) {
+
+        $style_id = pg_recycle_style_of_page($page_id);
+
+        if (($style_id > 0) && (isset($needed[$style_id]) == false)) {
+            $needed[$style_id] = (int) $page_id;
+        }
+    }
+
+    return $needed;
+}
+
+// Bring back the binned styles of a page or folder that came out of the bin,
+// as Restore does for a page: without them its pages have nothing to draw
+// them. A style this person may not restore stays, and the notes say which
+// page came back without it. Returns the notes for the answer.
+function pg_recycle_bring_styles($item_kind, $item_id, $user)
+{
+    $notes = array();
+
+    foreach (pg_recycle_styles_needed($item_kind, $item_id) as $style_id => $page_id) {
+
+        if ((int) $user['role'] <= 1) {
+
+            $style = pg_recycle_restore_style($style_id, $user);
+
+            if ($style['status'] == 'success') {
+                $notes = array_merge($notes, pg_explorer_restore_notes($style['original_name'], '', $style['name']));
+                continue;
+            }
+        }
+
+        $notes = array_merge($notes, pg_explorer_restore_style_note(pg_recycle_display_name('page', $page_id), pg_recycle_style_left_name($style_id)));
+    }
+
+    return $notes;
 }
 
 // The pages that went to the bin with a style and are still there.

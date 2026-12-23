@@ -550,12 +550,10 @@ if (!$_POST) {
             }
         }
         
-        $decrease_year['start_month'] = '01';
-        $decrease_year['start_day'] = '01';
-        $decrease_year['start_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] - 1;
-        $decrease_year['stop_month'] = '12';
-        $decrease_year['stop_day'] = '31';
-        $decrease_year['stop_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] - 1;
+        // The arrows of the year unit step from the last year on screen
+        // (pg_list_period_year_steps()).
+        $year_steps = pg_list_period_year_steps($_SESSION['software']['ecommerce']['view_order_report'][$session_index]);
+        $decrease_year = $year_steps['previous'];
 
         $current_year['start_month'] = '01';
         $current_year['start_day'] = '01';
@@ -564,12 +562,7 @@ if (!$_POST) {
         $current_year['stop_day'] = '31';
         $current_year['stop_year'] = date('Y', $report_now);
 
-        $increase_year['start_month'] = '01';
-        $increase_year['start_day'] = '01';
-        $increase_year['start_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] + 1;
-        $increase_year['stop_month'] = '12';
-        $increase_year['stop_day'] = '31';
-        $increase_year['stop_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] + 1;
+        $increase_year = $year_steps['next'];
 
         // The arrows of the month unit step from the last month on screen
         // (pg_list_period_month_steps()).

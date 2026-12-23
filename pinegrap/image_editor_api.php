@@ -18,7 +18,7 @@ include('init.php');
 // Answered in JSON before validate_user(), which sends a signed-out request
 // to the sign-in page.
 if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
-    list($image_editor_payload, $image_editor_status) = pg_image_editor_refusal(lang('Your session has expired. Reload the page and sign in again.'), 401, 'session');
+    list($image_editor_payload, $image_editor_status) = pg_image_editor_refusal(lang('You are signed out, so nothing was saved. What you wrote stays on this page. Sign in again in a new tab, come back here and save again.'), 401, 'session');
 } else {
     $image_editor_body = (string) file_get_contents('php://input');
     $image_editor_user = validate_user();
@@ -44,6 +44,12 @@ if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
         list($image_editor_payload, $image_editor_status) = pg_image_editor_refusal(lang('Access denied'), 403);
     } else {
         list($image_editor_payload, $image_editor_status) = pg_image_editor_api($image_editor_body, $image_editor_user);
+
+        // Signed in, so its 403 for the session is a stale form token: the
+        // page renews that one and sends again (pg_token_retry.js).
+        if (($image_editor_status === 403) && isset($image_editor_payload['code']) && ($image_editor_payload['code'] === 'session')) {
+            $image_editor_payload['code'] = 'token';
+        }
     }
 }
 

@@ -19,6 +19,7 @@
 include('init.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(dirname(__FILE__) . '/includes/fn/email_campaign_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_test_send.php');
@@ -63,6 +64,31 @@ $refusals = array();
 if ($_POST) {
         validate_token_field();
 
+        // The two answers to a held campaign (pg_campaign_held_card()) change
+        // the status and the start time only; the form below is not posted.
+        if (isset($_POST['held_answer'])) {
+            $held_answer = is_string($_POST['held_answer']) ? $_POST['held_answer'] : '';
+            $held_subject = (string) db_value("SELECT subject FROM email_campaigns WHERE id = '" . $id . "'");
+
+            include_once('liveform.class.php');
+            $edit_liveform = new liveform('edit_email_campaign');
+
+            if (!pg_email_campaign_held_answer($id, $held_answer, $user['id'], time())) {
+                $edit_liveform->add_warning(lang('Nothing was changed: the campaign is no longer paused.'));
+            } elseif ($held_answer === 'send') {
+                log_activity(lang(array('string' => 'campaign (subject: {var:1}) was released to be sent now', 'vars' => array($held_subject))), $_SESSION['sessionusername']);
+                $edit_liveform->add_notice(email_campaign_job_enabled()
+                    ? lang('The campaign goes out with the next run of the scheduled task.')
+                    : lang('The campaign is ready: press "Send Campaign" to send it.'));
+            } else {
+                log_activity(lang(array('string' => 'campaign (subject: {var:1}) was cancelled', 'vars' => array($held_subject))), $_SESSION['sessionusername']);
+                $edit_liveform->add_notice(lang('The campaign has been cancelled.'));
+            }
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
+            exit;
+        }
+
         // The sender name, body and return address are text: one posted as an
         // array (from_name[]=x) ended in a fatal error, a missing send_to in
         // warnings. The sender name goes into the From header, so it is trimmed
@@ -78,7 +104,8 @@ if ($_POST) {
                 status,
                 subject,
                 format,
-                page_id
+                page_id,
+                start_time
             FROM email_campaigns
             WHERE id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
@@ -220,6 +247,13 @@ if (!$_POST || $refusals) {
         ));
     }
     
+    // A campaign held for being more than a day late asks what to do with it.
+    $held = pg_email_campaign_held(array('id' => $id, 'type' => $type, 'status' => $status, 'start_time' => $start_time), time());
+
+    if ($held !== null) {
+        $output_button_bar .= pg_campaign_held_card('edit_email_campaign.php', $id, $held);
+    }
+
     // A completed campaign is shown with its values as text.
     $readonly = ($status == 'complete');
 
@@ -639,6 +673,17 @@ if (!$_POST || $refusals) {
         $sql_start_time = "start_time = '" . escape($start_time_check['value']) . "',";
     }
 
+    // A paused or cancelled bulk campaign made ready with a start time more
+    // than a day old goes now: the job would hold it again.
+    if ($type == 'manual') {
+        $kept_start_time = ($start_time_check !== null) ? (string) $start_time_check['value'] : (string) $row['start_time'];
+        $released_start_time = pg_email_campaign_released_start($kept_start_time, $status, $new_status, time());
+
+        if ($released_start_time !== $kept_start_time) {
+            $sql_start_time = "start_time = '" . escape($released_start_time) . "',";
+        }
+    }
+
     $query =
         "UPDATE email_campaigns
         SET
@@ -655,6 +700,10 @@ if (!$_POST || $refusals) {
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $id . "'";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+    if (($type == 'manual') && ($status == 'paused') && ($new_status != 'paused')) {
+        pg_campaign_held_bell_clear('email', $id);
+    }
     
     log_activity(lang(array('string'=>'campaign (subject: {var:1}) was modified','vars'=>$subject)), $_SESSION['sessionusername']);
 

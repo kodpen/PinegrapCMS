@@ -31,6 +31,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" .
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('page', $id);
+
 require_once(dirname(__FILE__) . '/duplicate_page_f.php');
 
 $page['id'] = $_GET['id'];
@@ -59,5 +63,8 @@ if (is_array($edit_row) && pg_page_is_visual_design($edit_row)) {
 
 $liveform_duplicate->add_notice(lang('The page has been duplicated. You are now editing the duplicate.'));
 
-header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . $edit_url
-    . (strpos($edit_url, '?') === false ? '?' : '&') . 'from=' . urlencode($_GET['from'] ?? ''));
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/' . $edit_url
+    . (strpos($edit_url, '?') === false ? '?' : '&') . 'from=' . urlencode($_GET['from'] ?? '');
+pg_duplicate_remember('page', $id, $new_page['id'], $copy_url, $liveform_duplicate);
+
+header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $copy_url);

@@ -399,3 +399,23 @@ function test_github_account_ended_names_the_hooks_github_kept()
 	pg_assert_true(strpos($screen, "\$ended = pg_connect_disconnect(\$account['id']);") !== false, 'Disconnect reads the answer');
 	pg_assert_true(strpos($screen, "!empty(\$ended['hooks_kept'])") !== false, 'and names the repositories');
 }
+
+// A disabled account keeps its role and rights, so ws_viewer() still calls it
+// a member: the link's maker is asked for by the account itself, with the
+// sentence of a maker who left the team, before anything is written.
+function test_github_link_of_a_disabled_maker_writes_nothing()
+{
+	$write = pg_test_function_source('ws_github_link_write');
+	$asked = strpos($write, "pg_user_id_is_disabled((int) \$link['created_by'])");
+
+	pg_assert_true($asked !== false, 'the maker\'s account is asked for');
+	pg_assert_true($asked < strpos($write, 'The person who made the link can no longer post in the channel. Link the repository again.'), 'answered as a maker who left');
+	pg_assert_true($asked < strpos($write, 'ws_github_app_id('), 'before the application is looked for');
+	pg_assert_true($asked < strpos($write, 'ws_message_send('), 'before the line is written');
+}
+
+// The rose text of a failure is the pair pg-field-help pg-field-error.
+function test_github_link_card_shows_the_failure_as_one()
+{
+	pg_assert_contains('class="pg-field-help pg-field-error d-block', pg_test_function_source('ws_github_links_page_card'));
+}
