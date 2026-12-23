@@ -1260,7 +1260,7 @@ if (!$_POST) {
             
             print
                 '<tr class="pg-report-l1">
-                    <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . h($summarize_by_1_name) . '</th>
+                    <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . h($summarize_by_1_name) . '</th>
                     ' . $output_report_detail_cells . '
                     <td class="align-middle text-end">' . pg_format_number($summarize_by_1_result['count'], 0) . '</td>
                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_1_result['count'], $grand_count)) . '</td>
@@ -1295,7 +1295,7 @@ if (!$_POST) {
                     print
                         '<tr class="pg-report-l2">
                             <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                            <th scope="row" class="align-middle text-nowrap" colspan="' . $colspan . '">' . h($summarize_by_2_name) . '</th>
+                            <th scope="row" class="align-middle" colspan="' . $colspan . '">' . h($summarize_by_2_name) . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($summarize_by_2_result['count'], 0) . '</td>
                             <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_2_result['count'], $summarize_by_1_result['count'])) . '</td>
@@ -1329,7 +1329,7 @@ if (!$_POST) {
                                 '<tr class="pg-report-l3">
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                                    <th scope="row" class="align-middle text-nowrap">' . h($summarize_by_3_name) . '</th>
+                                    <th scope="row" class="align-middle">' . h($summarize_by_3_name) . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($summarize_by_3_result['count'], 0) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_3_result['count'], $summarize_by_2_result['count'])) . '</td>
@@ -1453,7 +1453,7 @@ if (!$_POST) {
     if ($grand_count > 0) {
                             print
                                 '<tr class="pg-report-total">
-                                    <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
+                                    <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($grand_count, 0) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($grand_count, $grand_count)) . '</td>

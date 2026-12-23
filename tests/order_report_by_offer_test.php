@@ -136,6 +136,17 @@ function test_report_screens_refuse_a_level_before_they_save()
 	}
 }
 
+// On a phone the stylesheet wraps a row's name; text-nowrap on the cell beat
+// it and a long name ran over the figures.
+function test_report_row_names_can_wrap_on_a_phone()
+{
+	foreach (array('view_order_report.php', 'view_visitor_report.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(0, preg_match('/<th scope="row" class="[^"]*text-nowrap/', $source), $file);
+	}
+}
+
 // The chart's shares are of the report's total, as the table's are.
 function test_order_report_offer_chart_shares_are_of_the_grand_total()
 {

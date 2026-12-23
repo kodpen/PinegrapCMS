@@ -87,8 +87,8 @@ function test_report_tables_name_their_rows()
 		pg_assert_false(strpos($source, "<th colspan=\"' . \$number_of_summarize_bys . '\">&nbsp;</th>") !== false, $screen . ': empty corner heading');
 		pg_assert_contains("array_search(\$liveform->get_field_value('summarize_by_' . \$level), \$summarize_by_options, true)", $source, $screen . ': corner reads the chosen levels');
 		pg_assert_contains("'<th colspan=\"' . \$number_of_summarize_bys . '\">' . h(implode(' / ', \$summarize_by_labels)) . '</th>'", $source, $screen . ': named corner');
-		pg_assert_contains("<th scope=\"row\" class=\"align-middle text-nowrap\" colspan=\"' . \$number_of_summarize_bys . '\">' . lang('Grand Total') . '</th>", $source, $screen . ': Grand Total row header');
-		pg_assert_contains("<th scope=\"row\" class=\"align-middle text-nowrap\" colspan=\"' . \$colspan . '\">", $source, $screen . ': level 2 row header');
+		pg_assert_contains("<th scope=\"row\" class=\"align-middle\" colspan=\"' . \$number_of_summarize_bys . '\">' . lang('Grand Total') . '</th>", $source, $screen . ': Grand Total row header');
+		pg_assert_contains("<th scope=\"row\" class=\"align-middle\" colspan=\"' . \$colspan . '\">", $source, $screen . ': level 2 row header');
 		pg_assert_false((bool) preg_match('/<td[^>]*>\' \. (nl2br\()?h\(\$summarize_by_[123]_name/', $source), $screen . ': a group name in a td');
 		pg_assert_same(3, preg_match_all('/<th scope="row"[^>]*>\' \. (nl2br\()?h\(\$summarize_by_[123]_name/', $source), $screen . ': three group-name row headers');
 	}
