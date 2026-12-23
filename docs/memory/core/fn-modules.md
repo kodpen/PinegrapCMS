@@ -89,6 +89,7 @@ description: Generated from the module field of the memory files: each includes/
 - `base_move_erp`: [[base-currency-move-erp]]
 - `base_move_in_flight`: [[base-currency-move-in-flight]], [[base-currency-move-priced-before]]
 - `base_move_orders`: [[base-currency-move-orders]]
+- `base_move_sale`: [[base-currency-move-sale-places]]
 - `blog_form`: [[write-a-post-blog-form]]
 - `booking_agenda`: [[booking-agenda]], [[booking-agenda-hunt]], [[booking-agenda-start-rules]], [[booking-disabled-staff]], [[workspace-booking-record]], [[workspace-bookings]]
 - `booking_deposit_pay`: [[booking-deposit-gateway-return]], [[booking-deposit-payment]]
