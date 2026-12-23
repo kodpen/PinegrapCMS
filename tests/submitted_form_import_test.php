@@ -23,6 +23,14 @@ function submitted_form_import_test_source()
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
 }
 
+// How the headings are read, pg_submitted_form_import_map().
+function submitted_form_import_test_map_source()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+
+	return (string) substr($source, (int) strpos($source, 'function pg_submitted_form_import_map('));
+}
+
 function test_submitted_form_import_reference_names_only_existing_records()
 {
 	$codes = array('AB12' => true, 'CD34' => true);
@@ -79,7 +87,7 @@ function test_submitted_form_import_keeps_an_option_value_with_a_comma()
 
 function test_submitted_form_import_screen_passes_the_options()
 {
-	pg_assert_true(strpos(submitted_form_import_test_source(), "pg_submitted_form_option_values(\$field_id)") !== false, 'the field\'s option values are read');
+	pg_assert_true(strpos(submitted_form_import_test_map_source(), "pg_submitted_form_option_values(\$field_id)") !== false, 'the field\'s option values are read');
 }
 
 function test_submitted_form_import_stores_a_number_as_the_add_screen_does()
@@ -129,7 +137,7 @@ function test_submitted_form_import_heading_never_fills_an_information_block()
 	pg_assert_same(null, pg_submitted_form_import_field(array($info), 'notice'), 'an information block takes no column');
 	pg_assert_same($text, pg_submitted_form_import_field(array($text), 'city'), 'a field does');
 	pg_assert_same(null, pg_submitted_form_import_field(array(), 'city'), 'no field of that name');
-	pg_assert_true(strpos(submitted_form_import_test_source(), 'pg_submitted_form_import_field($matches, $field_name)') !== false, 'the screen picks the field through pg_submitted_form_import_field()');
+	pg_assert_true(strpos(submitted_form_import_test_map_source(), 'pg_submitted_form_import_field($matches, $field_name)') !== false, 'the screen picks the field through pg_submitted_form_import_field()');
 }
 
 function test_submitted_form_import_heading_with_spaces_names_its_field()
@@ -139,5 +147,56 @@ function test_submitted_form_import_heading_with_spaces_names_its_field()
 
 	pg_assert_same($city, pg_submitted_form_import_field(array($other, $city), ' city'), 'a space after the comma of "name, city"');
 	pg_assert_same($city, pg_submitted_form_import_field(array($other, $city), "city \t"), 'spaces after it');
-	pg_assert_true(strpos(submitted_form_import_test_source(), '$field_name = trim((string) $field_name);') !== false, 'the screen looks the field up by the trimmed heading');
+	pg_assert_true(strpos(submitted_form_import_test_map_source(), '$field_name = trim((string) $field_name);') !== false, 'the screen looks the field up by the trimmed heading');
+}
+
+// Which cells the line about the date order is for: a date the field stores
+// that is another day with day and month the other way round.
+function test_submitted_form_import_knows_a_date_read_two_ways()
+{
+	foreach (array('05.04.2026', '05/04/2026', ' 5-4-2026 ', '05/04/2026 00:00') as $cell) {
+		pg_assert_true(pg_submitted_form_import_date_two_ways($cell, 'date'), $cell . ' is 5 April or 4 May');
+	}
+
+	pg_assert_true(pg_submitted_form_import_date_two_ways('05.04.2026 17:05', 'date and time'), 'with its time');
+
+	foreach (array('', '29.10.2026', '10/29/2026', '05.05.2026', '2026-04-05', '2026/04/05', 'soon', '05.04.2026 17:05') as $cell) {
+		pg_assert_false(pg_submitted_form_import_date_two_ways($cell, 'date'), '"' . $cell . '" has no second reading a date field stores');
+	}
+
+	pg_assert_false(pg_submitted_form_import_date_two_ways('05.04.2026', 'date and time'), 'refused without a time');
+	pg_assert_false(pg_submitted_form_import_date_two_ways('17:05', 'time'), 'a time has no order');
+	pg_assert_false(pg_submitted_form_import_date_two_ways('05.04.2026', 'text box'), 'a text is stored as written');
+}
+
+function test_submitted_form_import_finds_the_date_column_of_the_file()
+{
+	$types = function ($headings) {
+		$fields = array('visit' => 'date', 'arrival' => 'date and time', 'city' => 'text box');
+		$found = array();
+
+		foreach ($headings as $key => $heading) {
+			if (isset($fields[$heading])) {
+				$found[$key] = $fields[$heading];
+			}
+		}
+
+		return $found;
+	};
+
+	pg_assert_true(pg_submitted_form_import_reads_two_ways(array(array('city', 'visit'), array('Bursa', '2026-04-05'), array('Bursa', '05.04.2026')), $types), 'a later row counts');
+	pg_assert_true(pg_submitted_form_import_reads_two_ways(array(array('city', 'other', 'arrival'), array('Bursa', '', '05.04.2026 09:00')), $types), 'a date and time column');
+	pg_assert_false(pg_submitted_form_import_reads_two_ways(array(array('city', 'other'), array('05.04.2026', '05.04.2026')), $types), 'a date in a text column or a column of no field');
+	pg_assert_false(pg_submitted_form_import_reads_two_ways(array(array('visit'), array('29.10.2026'), array()), $types), 'no date that can be read both ways');
+	pg_assert_false(pg_submitted_form_import_reads_two_ways(array(), $types), 'an empty file');
+}
+
+function test_submitted_form_import_screen_says_the_date_order()
+{
+	$source = submitted_form_import_test_source();
+
+	pg_assert_same(1, substr_count($source, 'pg_import_cell_date_order_text()'), 'the sentence of the Data tables import, once');
+	pg_assert_contains("isset(\$_POST['read_dates'])", $source, 'the screen answers its form before the import');
+	pg_assert_same(1, substr_count($source, 'pg_submitted_form_import_map('), 'the import reads the headings with the map');
+	pg_assert_same(2, substr_count(submitted_form_import_test_map_source(), 'pg_submitted_form_import_map('), 'and so does the answer');
 }
