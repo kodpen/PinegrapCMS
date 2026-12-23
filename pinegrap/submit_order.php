@@ -1703,6 +1703,13 @@ function submit_order($type) {
         }
     }
 
+    // An order that charges nothing, today or later, keeps no payment method: one
+    // chosen before an offer code or a gift card took the total to 0 named a
+    // payment nobody makes. A payment service's return keeps its method.
+    if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+        $liveform->assign_field_value('payment_method', pg_order_payment_method_shown(array('total' => $total, 'payment_method' => $liveform->get_field_value('payment_method')), $recurring_transaction));
+    }
+
     // if a nonrecurring transaction or recurring transaction is required, then prepare for communication with payment service differently based on selected payment method
     if (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE)) {
         switch ($liveform->get_field_value('payment_method')) {
