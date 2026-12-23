@@ -4,7 +4,7 @@ description: Census of the Translations screen before its redraw (2026-11-27): i
 ---
 
 ## Which views does it have? (`translations.php`, query string)
-- `language`: a served target language. No `page_id` or `group`: "All texts". `page_id`: one page. `group=` a key of `pg_tr_owner_groups()` (catalog, services, shipping, lists, forms, pictures, ui). `group=pictures&draw=1`: "Draw the waiting pictures".
+- `language`: a served target language. No `page_id` or `group`: "All texts". `page_id`: one page. `group=` a key of `pg_tr_owner_groups()` (catalog, services, events, shipping, lists, forms, pictures, ui). `group=pictures&draw=1`: "Draw the waiting pictures".
 - `filter=all|pending|machine|reviewed|suspicious|blocking`, `q`, `p` (100 texts a page). Every move is a link and a reload.
 
 ## Which controls? (actions of `translations_action.php`)
