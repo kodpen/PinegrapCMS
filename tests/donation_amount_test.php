@@ -79,3 +79,16 @@ function test_donation_amount_boxes_refuse()
 	pg_assert_contains('pg_donation_amount_refusal($typed_donation, $donation_amount', $express, 'quick add of express order');
 	pg_assert_contains("pg_donation_amount_unreadable(\$_POST['donations'][\$order_item['id']])", $express, 'a row of express order');
 }
+
+// The counter has no amount box: a donation is sold at its price or refused.
+function test_counter_donation()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
+
+	pg_assert_true(local_sale_product_refusal(array('selection_type' => 'donation', 'price' => '0')) !== '', 'no price');
+	pg_assert_same('', local_sale_product_refusal(array('selection_type' => 'donation', 'price' => '2500')), 'a price');
+	pg_assert_same('', local_sale_product_refusal(array('selection_type' => 'checkbox', 'price' => '0')), 'a free product');
+
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
+	pg_assert_same(false, strpos($api, "=== 'donation') ? 0"), 'POST /orders writes no donation of 0');
+}

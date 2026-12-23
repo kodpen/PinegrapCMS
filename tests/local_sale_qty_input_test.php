@@ -95,8 +95,8 @@ function test_local_sale_stock_rows_carry_back_orders()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	$sale = (string) file_get_contents($root . 'includes/local_sale.php');
 
-	pg_assert_contains('$columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card";', $sale, 'a scanned product');
-	pg_assert_contains("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '", $sale, 'a product picked from the search');
+	pg_assert_contains('$columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price";', $sale, 'a scanned product');
+	pg_assert_contains("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '", $sale, 'a product picked from the search');
 	pg_assert_contains('p.inventory, p.inventory_quantity, p.backorder, p.taxable', $sale, 'the cart lines');
 	pg_assert_contains('p.short_description, p.inventory, p.inventory_quantity, p.backorder', $sale, 'a line\'s quantity');
 	pg_assert_contains('inventory, inventory_quantity, backorder, price, taxable', (string) file_get_contents($root . 'add_order.php'), 'the search list');

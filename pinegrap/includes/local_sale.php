@@ -356,7 +356,7 @@ function local_sale_lines($order_id)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
                 p.name, p.short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -372,9 +372,10 @@ function local_sale_lines($order_id)
  * open a long time; the site's cart reprices its lines on every view
  * (update_order_item_prices()) and POST /orders writes the price of the
  * call, so the till charges the same. The price is the base one: a counter
- * sale is in the store's base currency. A donation keeps the amount given
- * and a line an offer wrote or changed keeps the offer's price. Only while
- * the order is still a cart.
+ * sale is in the store's base currency. A donation with a price is sold at
+ * it like any product; one without keeps its amount, and a line an offer
+ * wrote or changed keeps the offer's price. Only while the order is still a
+ * cart.
  *
  * @param int $order_id
  */
@@ -394,7 +395,7 @@ function local_sale_reprice($order_id)
           AND o.status = 'incomplete'
           AND oi.added_by_offer = '0'
           AND oi.offer_id = '0'
-          AND p.selection_type <> 'donation'
+          AND (p.selection_type <> 'donation' OR p.price > 0)
           AND oi.price <> p.price");
 }
 
@@ -532,15 +533,21 @@ function local_sale_stock_error($product, $wanted, $completing = false)
  * card is issued from the recipient form of the site's checkout (one per
  * unit, order_item_gift_cards), which the counter does not have: the scan,
  * the search, the cart and the external API's POST /orders refuse it before
- * any money is taken.
+ * any money is taken. A donation without a price has its amount typed by the
+ * giver, and the counter has no box for it: it was sold for 0.
  *
- * @param array $product  keys: gift_card
+ * @param array $product  keys: gift_card, selection_type, price (the
+ *                        product's, or the line's own for a cart line)
  * @return string
  */
 function local_sale_product_refusal($product)
 {
     if (!empty($product['gift_card'])) {
         return lang('Gift cards cannot be sold at the counter: each card needs the recipient form of the site\'s checkout.');
+    }
+
+    if ((($product['selection_type'] ?? '') === 'donation') && ((int) ($product['price'] ?? 0) <= 0)) {
+        return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
     return '';
@@ -565,7 +572,7 @@ function local_sale_product_refusal($product)
 function local_sale_find_product($code)
 {
     $code = trim((string) $code);
-    $columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card";
+    $columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price";
 
     if ($code === '') {
         return array('product' => null, 'matches' => 0, 'refusal' => '');
@@ -671,7 +678,7 @@ function local_sale_add_item($code, $product_id, $quantity)
     $product = null;
 
     if ((int) $product_id > 0) {
-        $product = db_item("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+        $product = db_item("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
     } elseif ($code !== '') {
         $found = local_sale_find_product($code);
         $product = $found['product'];
@@ -723,7 +730,8 @@ function local_sale_add_item($code, $product_id, $quantity)
         // local order in base currency.
         local_sale_mark_cart((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
-        return add_order_item($product['id'], $quantity, 0, 'myself', '');
+        // The amount of a donation is its price; other products ignore it.
+        return add_order_item($product['id'], $quantity, (int) $product['price'], 'myself', '');
     });
 
     if ($added === false) {
@@ -732,6 +740,13 @@ function local_sale_add_item($code, $product_id, $quantity)
 
     $order_id = local_sale_order_id();
     $line_id = (int) db_value("SELECT id FROM order_items WHERE order_id = '" . $order_id . "' AND product_id = '" . (int) $product['id'] . "' AND added_by_offer = '0' ORDER BY id DESC LIMIT 1");
+
+    // add_order_item() adds a second donation to the line's amount; at the
+    // counter it is one more unit at the product's price.
+    if (($product['selection_type'] === 'donation') && ($in_cart > 0)) {
+        db("UPDATE order_items SET quantity = '" . (int) ($in_cart + $quantity) . "', price = '" . (int) $product['price'] . "'
+            WHERE id = '" . $line_id . "' AND order_id = '" . (int) $order_id . "'");
+    }
 
     return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id));
 }

@@ -996,6 +996,7 @@
     "A donate page that stands without the shop: gift amounts, a bank transfer box and a pledge followed from the account; with the shop on, gifts of any amount in the cart, once or every month.": "Mağaza olmadan da çalışan bir bağış sayfası: bağış tutarları, banka havalesi kutusu ve hesaptan izlenen bağış taahhüdü; mağaza açıkken sepette bir kez ya da her ay istenen tutarda bağış.",
     "A donate page that stands without the shop: gift amounts, a bank transfer box and a pledge followed from the account; with the shop on, gifts of any amount in the cart.": "Mağaza olmadan da çalışan bir bağış sayfası: bağış tutarları, banka havalesi kutusu ve hesaptan takip edilen bağış taahhüdü; mağaza açıkken sepette istenen tutarda bağış.",
     "A donation cannot be part of a bundle.": "Bağış bir paketin parçası olamaz.",
+    "A donation without a price cannot be sold at the counter: its amount is entered on the site.": "Fiyatı olmayan bir bağış kasada satılamaz: tutarı sitede girilir.",
     "A donut shows one value column.": "Halka grafik tek bir değer sütunu gösterir.",
     "A door is push or poll.": "Kapı ya itme ya da yoklamadır.",
     "A dot path inside the value, such as data.items; empty when the value is the list itself.": "Değerin içinde noktalı bir yol, örneğin data.items; değer listenin kendisiyse boş bırakın.",
