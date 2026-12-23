@@ -168,7 +168,7 @@ function ws_timeline_where($channel_ids, $filters, $content = true)
     }
 
     if ($content && ($filters['search'] !== '')) {
-        $where[] = ws_search_like_sql($filters['search'], array('body'), pg_list_search_connection_charset());
+        $where[] = ws_search_like_sql($filters['search'], ws_palette_text_columns('body', $filters['search']), pg_list_search_connection_charset());
     }
 
     return $where;

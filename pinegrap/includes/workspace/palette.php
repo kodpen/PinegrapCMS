@@ -81,6 +81,44 @@ function ws_palette_mode($q)
 }
 
 /**
+ * What a text column is searched in: the column itself and, for more than
+ * one word, the column as a line of the answer reads it. A line end, a
+ * doubled blank or a bold mark between two words is not seen there, so words
+ * that stand next to each other on the screen are found together. Pure.
+ *
+ * @param string $column a column name the caller wrote, never input
+ * @param string $query
+ * @return string[] SQL expressions
+ */
+function ws_palette_text_columns($column, $query)
+{
+    if (!preg_match('/\S\s+\S/u', (string) $query)) {
+        return array($column);
+    }
+
+    $line = "REPLACE(REPLACE(REPLACE(" . $column . ", '**', ''), CHAR(13), ' '), CHAR(10), ' ')";
+
+    // Twice: a blank line with its two line ends is up to four blanks.
+    return array($column, "REPLACE(REPLACE(" . $line . ", '  ', ' '), '  ', ' ')");
+}
+
+/**
+ * The condition that finds the words in a message's text, the Turkish i
+ * folded (ws_text_like_sql()), over line ends and bold marks too.
+ *
+ * @param string      $column  a column name the caller wrote, never input
+ * @param string      $query
+ * @param string|null $charset as for ws_text_like_sql()
+ * @return string parenthesised SQL condition
+ */
+function ws_palette_text_sql($column, $query, $charset = null)
+{
+    return '(' . implode(' OR ', array_map(function ($expression) use ($query, $charset) {
+        return ws_text_like_sql($expression, $query, $charset);
+    }, ws_palette_text_columns($column, $query))) . ')';
+}
+
+/**
  * The part of a long text around the first place the words are found, so a
  * line shows why it matched. Cut at a word where it can be.
  *
@@ -848,11 +886,11 @@ function ws_palette_search($viewer, $q, $options = array())
             case 'messages':
                 // The decisions have their own group. A voice message is
                 // found by its transcript too.
-                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind <> 'decision' AND (" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $read_limit), 'message', $query);
+                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind <> 'decision' AND (" . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $read_limit), 'message', $query);
                 break;
 
             case 'decisions':
-                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind = 'decision' AND " . ws_text_like_sql('body', $query), $channel_id, $read_limit), 'decision', $query);
+                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind = 'decision' AND " . ws_palette_text_sql('body', $query), $channel_id, $read_limit), 'decision', $query);
                 break;
 
             case 'tasks':
@@ -864,7 +902,7 @@ function ws_palette_search($viewer, $q, $options = array())
                 break;
 
             case 'files':
-                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "file_id > 0 AND (" . ws_text_like_sql('file_name', $query) . ' OR ' . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $read_limit), 'file', $query);
+                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "file_id > 0 AND (" . ws_text_like_sql('file_name', $query) . ' OR ' . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $read_limit), 'file', $query);
                 break;
 
             case 'records':

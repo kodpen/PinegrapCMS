@@ -85,6 +85,29 @@ function test_workspace_find_old_box_reads_on()
 	pg_assert_same(array('Messages2', 'm9', 'm8'), $got['whole'], 'nothing more, nothing said');
 }
 
+// Words that stand together on the screen are found together, whatever the
+// text holds between them: a line end, two blanks, a bold mark.
+function test_workspace_find_old_words_over_a_line_end()
+{
+	pg_assert_same(array('body'), ws_palette_text_columns('body', 'price'), 'one word: the column alone');
+	pg_assert_same(array('body'), ws_palette_text_columns('body', ' price '), 'blanks around it are no second word');
+
+	$columns = ws_palette_text_columns('body', 'agreed price');
+
+	pg_assert_same(2, count($columns));
+	pg_assert_same('body', $columns[0], 'the text as written stays');
+
+	foreach (array("'**', ''", "CHAR(13), ' '", "CHAR(10), ' '", "'  ', ' '") as $part) {
+		pg_assert_contains($part, $columns[1]);
+	}
+
+	$sql = ws_palette_text_sql('body', 'agreed price', '');
+
+	pg_assert_same("((body LIKE '%agreed price%') OR (" . $columns[1] . " LIKE '%agreed price%'))", $sql);
+	pg_assert_contains("ws_palette_text_columns('n.body', ", pg_test_function_source('ws_notes_filter_sql'), 'the notes too');
+	pg_assert_contains("ws_palette_text_columns('body', ", pg_test_function_source('ws_timeline_where'), 'and the decisions screen');
+}
+
 // The Tasks group reads on past the tasks the person may not see.
 function test_workspace_find_old_tasks_read_past_hidden_ones()
 {
