@@ -10,11 +10,11 @@ description: New dashboard Site chat card (DG9): offered while site chat is on, 
 
 ## Who is offered it?
 - Gate `chats`, `pg_dashboard_v2_chats_gate(pg_chat_site_enabled())`: the chat on, its site switch on and an operator who can answer (`site-chat-operator-gone.md`). Site chat off: not offered.
-- The chats are the person's own list, `pg_chat_conversation_list()` (its newest 50, the chats addressed to them; role 0 every site chat), so nobody sees a chat the Chat screen does not show them.
+- The chats are the person's own list, `pg_chat_conversation_list()` (its newest 50 and every open one they have not read, the chats addressed to them; role 0 every site chat), so nobody sees a chat the Chat screen does not show them.
 
 ## Which chat waits?
 - Open site chats only (`channel = 'site'`, `status = 'open'`); a member's own chat started from the site, seen from their side, is left out.
-- Waiting: the last line is the visitor's, `sender_kind = 'visitor'` or `'user'` by the member who started the chat (`initiator_user_id`). A staff answer or a system line is answered. One read joins each listed chat to its last message (`pg_dashboard_v2_chat_lasts()`, at most the list's 50 ids).
+- Waiting: the last line is the visitor's, `sender_kind = 'visitor'` or `'user'` by the member who started the chat (`initiator_user_id`). A staff answer or a system line is answered. One read joins each listed chat to its last message (`pg_dashboard_v2_chat_lasts()`, at most the list's 500 ids).
 - The wait counts from that last line: "Just now", "4 min", "2 h", "3 d"; warn tone from two minutes (`PG_DASHBOARD_V2_CHATS_WARN`).
 
 ## What does it show?
