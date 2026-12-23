@@ -134,6 +134,104 @@ function pg_contact_merge_conflicts($contact_ids)
 }
 
 /**
+ * Whether merging a group of duplicates would drop an affiliate code that
+ * earned or still earns. A commission and a recurring commission profile
+ * name their affiliate by the code (commissions.affiliate_code), and the
+ * contact that stays keeps one code, so a second approved code, or a code
+ * that is not approved but has commissions, would name nobody. A waiting
+ * code without a commission earned nothing and may go. Pure.
+ *
+ * @param array $rows   id, affiliate_code, affiliate_approved of the group
+ * @param array $earned codes of the group a commission or a profile names
+ * @return bool
+ */
+function pg_contact_merge_affiliate_code_lost(array $rows, array $earned)
+{
+    $fold = function ($code) {
+        return mb_strtolower(trim((string) $code));
+    };
+    $approved = array();
+
+    foreach ($rows as $row) {
+        $code = $fold($row['affiliate_code'] ?? '');
+
+        if ($code !== '') {
+            $approved[$code] = !empty($approved[$code]) || ((int) ($row['affiliate_approved'] ?? 0) === 1);
+        }
+    }
+
+    if (count($approved) < 2) {
+        return false;
+    }
+
+    $waiting = array_map('strval', array_keys(array_diff_key($approved, array_filter($approved))));
+
+    return (count(array_filter($approved)) > 1) || (bool) array_intersect($waiting, array_map($fold, $earned));
+}
+
+/**
+ * Why a group of duplicates is not merged: more than one contact with a row
+ * only one may hold ("erp", pg_contact_merge_conflicts()), or an affiliate
+ * code that would name nobody any more ("affiliate").
+ *
+ * @param array $contacts rows of pg_contact_merge_select(), the whole group
+ * @return array reasons, empty when the group may be merged
+ */
+function pg_contact_merge_refused(array $contacts)
+{
+    $reasons = pg_contact_merge_conflicts(array_column($contacts, 'id')) ? array('erp') : array();
+    $codes = array_values(array_unique(array_filter(array_map('trim', array_map('strval', array_column($contacts, 'affiliate_code'))), 'strlen')));
+    $earned = array();
+
+    if (count($codes) > 1) {
+        $in = implode(', ', array_fill(0, count($codes), '?'));
+        $result = db_q(
+            "SELECT affiliate_code FROM commissions WHERE affiliate_code IN (" . $in . ")
+            UNION SELECT affiliate_code FROM recurring_commission_profiles WHERE affiliate_code IN (" . $in . ")",
+            array_merge($codes, $codes)) or output_error(lang('Query failed.'));
+
+        while ($row = mysqli_fetch_row($result)) {
+            $earned[] = $row[0];
+        }
+    }
+
+    if (pg_contact_merge_affiliate_code_lost($contacts, $earned)) {
+        $reasons[] = 'affiliate';
+    }
+
+    return $reasons;
+}
+
+/**
+ * The notice of a merge, for both screens that start one: how many contacts
+ * were merged, and why each group that was left was left. Pure.
+ *
+ * @param int   $merged  what merge_contacts() returned
+ * @param array $refused reason => number of groups, as merge_contacts() counted
+ * @return string plain text
+ */
+function pg_contact_merge_notice($merged, array $refused)
+{
+    $notice = array();
+
+    if ((int) $merged > 0) {
+        $notice[] = lang(array('string' => '{var:1} contact(s) have been merged successfully.', 'vars' => pg_format_number($merged, 0)));
+    } elseif (!array_filter($refused)) {
+        $notice[] = lang('No contacts were merged. Contacts tied to User accounts cannot be merged.');
+    }
+
+    if (!empty($refused['erp'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has a current account.', 'vars' => pg_format_number($refused['erp'], 0)));
+    }
+
+    if (!empty($refused['affiliate'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has an affiliate code of its own.', 'vars' => pg_format_number($refused['affiliate'], 0)));
+    }
+
+    return implode(' ', $notice);
+}
+
+/**
  * Re-points the rows of every "move" and "one" holder from the merged
  * contacts to the contact that stays. Runs before the merged contacts are
  * deleted, so a merge stopped half-way leaves no row naming a deleted
@@ -1438,10 +1536,11 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
 
 // This function merges duplicate contacts together and then forwards the user back to the all duplicate contacts view.
 // Every record that names a merged contact is re-pointed to the contact that stays (pg_contact_holders()); a group
-// of duplicates where more than one contact has an ERP account is left as it is and counted in $refused.
-function merge_contacts($contacts, &$refused = 0)
+// of duplicates that cannot become one contact is left as it is and counted in $refused by its reason
+// (pg_contact_merge_refused()).
+function merge_contacts($contacts, &$refused = array())
 {
-    $refused = 0;
+    $refused = array();
 
     if (!pg_contact_merge_lock()) {
         return 0;
@@ -1507,9 +1606,12 @@ function merge_contacts($contacts, &$refused = 0)
                     $processed_contact_ids[] = $orphan['id'];
                 }
             }
-            // a group where more than one contact has an ERP account is not merged: one of the accounts would have to go
-            if ((count($orphans_to_merge) > 0) && pg_contact_merge_conflicts(array_merge(array($child['id']), array_column($orphans_to_merge, 'id')))) {
-                $refused++;
+            // a group that would lose an ERP account or an earning affiliate code is not merged
+            $reasons = (count($orphans_to_merge) > 0) ? pg_contact_merge_refused(array_merge(array($child), $orphans_to_merge)) : array();
+            if ($reasons) {
+                foreach ($reasons as $reason) {
+                    $refused[$reason] = ($refused[$reason] ?? 0) + 1;
+                }
                 $orphans_to_merge = array();
             }
             // if there are orphans to merge, then run the logic to merge them
@@ -1562,9 +1664,12 @@ function merge_contacts($contacts, &$refused = 0)
                     $processed_contact_ids[] = $orphan['id'];
                 }
             }
-            // a group where more than one contact has an ERP account is not merged: one of the accounts would have to go
-            if ((count($orphans_to_merge) > 1) && pg_contact_merge_conflicts(array_column($orphans_to_merge, 'id'))) {
-                $refused++;
+            // a group that would lose an ERP account or an earning affiliate code is not merged
+            $reasons = (count($orphans_to_merge) > 1) ? pg_contact_merge_refused($orphans_to_merge) : array();
+            if ($reasons) {
+                foreach ($reasons as $reason) {
+                    $refused[$reason] = ($refused[$reason] ?? 0) + 1;
+                }
                 $orphans_to_merge = array();
             }
             // if there are orphans to merge, then run the logic to merge them
