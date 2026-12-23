@@ -7,12 +7,12 @@ module: email_address_moved
 ## Who does an e-mail's preferences link open the whole page for?
 - Only the person it was sent to (`pg_email_link_contact()`, visitor not signed in, right signature). The signature carries the contact's number: `sig=<contact id>-<mac>`, the mac over the contact and the address with `ENCRYPTION_KEY` (`pg_email_preferences_signature()`, `includes/fn/mail.php`).
 - That contact still has the address: the page, with that contact's lists. It moved, was deleted or merged away, or another contact has the address: the card below.
-- A signature without a contact (the bare mac: a mail without a contact, a link sent before links carried one): the page of the address's contact, unless `audit_log` shows that a contact left the address, whatever the line's source; then the card.
-- The page, its save, the system layout and the designed page all ask this one function. `sig` is passed on as it is, so a custom layout needs no change.
+- A signature without a contact (the bare mac: a mail without a contact, a link sent before links carried one): the page of the address's contact, unless `audit_log` shows that a contact left the address (moved, emptied, deleted), whoever did it (`pg_email_left()`); then the card.
+- The page, its save, the system layout and the designed page all ask this function; `sig` is passed on as it is.
 
 ## Which e-mails sign for a contact?
-- Campaigns by the job, by Send now and in the web version (the recipient row's `contact_id`), a flow's marketing mail (the contact that has the address at the send), the link on `confirm_email_address.php` after a confirmed change.
-- The address alone: a recipient typed by hand, a campaign's test, a form's `^^email_preferences_url^^`, the `List-Unsubscribe` header. The API builds no link of its own: its campaigns go through the job.
+- Campaigns by the job, by Send now and in the web version (the recipient row's `contact_id`), a flow's marketing mail (the contact that has the address at the send), the `List-Unsubscribe` address of both, the link on `confirm_email_address.php` after a confirmed change.
+- The address alone: a recipient typed by hand, a campaign's test, a form's `^^email_preferences_url^^`. The API's campaigns go through the job.
 
 ## What does the link open in the other cases?
 - A card of its own (`pg_email_link_left_html()`), on every site, whichever Email Preferences page the site has.

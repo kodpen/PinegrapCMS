@@ -469,7 +469,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
         }
         
-        $properties = pg_email_campaign_mail_properties(array('id' => $id, 'reference_code' => $email_recipient['reference_code']) + $email_campaign, $email_recipient['email_address'], $mail_merge_dynamic_data, $subject, $body);
+        $properties = pg_email_campaign_mail_properties(array('id' => $id, 'reference_code' => $email_recipient['reference_code'], 'contact_id' => $email_recipient['contact_id']) + $email_campaign, $email_recipient['email_address'], $mail_merge_dynamic_data, $subject, $body);
 
         if ($retry_ready) {
 

@@ -198,6 +198,24 @@ function test_link_without_a_contact_asks_who_left_the_address()
 	pg_assert_same('old@example.com', $seen['answer'], 'another contact has it now');
 	pg_assert_false(strpos($seen['reads'][0], 'source'), 'whoever made the change');
 
+	foreach (array(
+		'a deleted contact' => '',
+		'an emptied address' => '{"email_address":""}',
+		'an address set to nothing' => '{"email_address":null}',
+	) as $label => $after) {
+		$row = array('entity_id' => 3, 'before_json' => '{"email_address":"Old@example.com"}', 'after_json' => $after);
+		pg_assert_same('old@example.com', _email_moved_run('pg_email_link_left', array($id, 'good'), array(9), array(array($row)))['answer'], $label);
+	}
+
+	foreach (array(
+		'another field held the address' => array('{"email_address":"","website":"old@example.com"}', ''),
+		'only the letter case changed' => array('{"email_address":"old@example.com"}', '{"email_address":"OLD@example.com"}'),
+		'a longer address' => array('{"email_address":"very-old@example.com"}', ''),
+	) as $label => $sides) {
+		$row = array('entity_id' => 3, 'before_json' => $sides[0], 'after_json' => $sides[1]);
+		pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'good'), array(9), array(array($row)))['answer'], $label);
+	}
+
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'good'), array(9), array(), array('audit_log.'))['answer'], 'no audit table');
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'bad'), array(0))['answer'], 'a wrong signature');
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array('', ''), array(0))['answer'], 'no link');

@@ -126,31 +126,6 @@ function pg_email_moved_from_in($rows, $email)
 }
 
 /**
- * The contacts the audit log saw leave an address.
- *
- * @param string $email
- * @param bool   $site  only moves a person made on the site, not staff's
- * @return int[] contact ids, each once; none without the audit table
- */
-function pg_email_moved_from($email, $site)
-{
-    if (!pg_audit_ready()) {
-        return array();
-    }
-
-    return pg_email_moved_from_in(
-        db_items(
-            "SELECT entity_id, before_json, after_json
-            FROM audit_log
-            WHERE
-                (entity_type = 'contact')
-                AND (action = 'update')
-                " . ($site ? "AND (source = 'site')" : '') . "
-                AND (before_json LIKE '%" . e(escape_like((string) $email)) . "%')"),
-        $email);
-}
-
-/**
  * The addresses an unsubscribe pressed in a mail to $email is for: $email
  * itself while a contact has it, else the addresses its contacts moved to
  * since; for a contact merged into another one, the address the person gave
@@ -165,11 +140,20 @@ function pg_email_unsubscribe_addresses($email)
 {
     $email = (string) $email;
 
-    if ((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) {
+    if (((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) || !pg_audit_ready()) {
         return array($email);
     }
 
-    $ids = pg_email_moved_from($email, true);
+    $ids = pg_email_moved_from_in(
+        db_items(
+            "SELECT entity_id, before_json, after_json
+            FROM audit_log
+            WHERE
+                (entity_type = 'contact')
+                AND (action = 'update')
+                AND (source = 'site')
+                AND (before_json LIKE '%" . e(escape_like($email)) . "%')"),
+        $email);
 
     if (!$ids) {
         return array($email);
@@ -300,6 +284,53 @@ function pg_email_unsubscribe($email)
 }
 
 /**
+ * Whether an audit line shows a contact leaving an address: it had the
+ * address before, and after it another one, none, or was deleted. Pure.
+ *
+ * @param mixed  $rows  audit_log rows of contacts: before_json, after_json
+ * @param string $email
+ * @return bool
+ */
+function pg_email_left_in($rows, $email)
+{
+    $address = function ($json) {
+        $side = json_decode((string) $json, true);
+
+        return (is_array($side) && is_string($side['email_address'] ?? null)) ? mb_strtolower(trim($side['email_address']), 'UTF-8') : '';
+    };
+
+    $email = mb_strtolower(trim((string) $email), 'UTF-8');
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if (($email !== '') && ($address($row['before_json'] ?? '') === $email) && ($address($row['after_json'] ?? '') !== $email)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the audit log saw a contact leave an address, whoever made the
+ * change. No without the audit table.
+ *
+ * @param string $email
+ * @return bool
+ */
+function pg_email_left($email)
+{
+    return pg_audit_ready() && pg_email_left_in(
+        db_items(
+            "SELECT before_json, after_json
+            FROM audit_log
+            WHERE
+                (entity_type = 'contact')
+                AND (action IN ('update', 'delete'))
+                AND (before_json LIKE '%" . e(escape_like((string) $email)) . "%')"),
+        $email);
+}
+
+/**
  * The contact whose preferences a link opens, 0 when it opens only the
  * unsubscribe card. The whole page is for the person the e-mail was sent to:
  * a link that carries its contact opens while that contact has the address.
@@ -322,7 +353,7 @@ function pg_email_link_contact($email, $signature)
 
     $contact_id = pg_contact_of_address($email);
 
-    return (($contact_id > 0) && pg_email_moved_from($email, false)) ? 0 : $contact_id;
+    return (($contact_id > 0) && pg_email_left($email)) ? 0 : $contact_id;
 }
 
 /**

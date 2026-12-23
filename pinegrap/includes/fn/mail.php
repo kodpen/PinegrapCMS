@@ -2393,7 +2393,7 @@ function pg_mail_campaign_bcc_split(array $properties, array $marks)
     unset($customer['bcc']);
 
     $copy = $customer;
-    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code']);
+    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code'], $copy['contact_id']);
     $copy['to'] = $bcc;
     $copy['to_name'] = '';
     $copy['notify_sender'] = false;
@@ -2734,7 +2734,8 @@ function email($properties)
         if (($type === 'campaign') && isset($properties['purpose']) && ($properties['purpose'] === 'commercial')) {
             $list_unsubscribe_headers = pg_mail_list_unsubscribe_for(
                 is_array($to) ? (string) reset($to) : (string) $to,
-                !empty($reply_to) ? $reply_to : $from_email_address);
+                !empty($reply_to) ? $reply_to : $from_email_address,
+                (int) ($properties['contact_id'] ?? 0));
 
             foreach ($list_unsubscribe_headers as $header_name => $header_value) {
                 $mail->addCustomHeader($header_name, $header_value);

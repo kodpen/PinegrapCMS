@@ -69,13 +69,41 @@ function test_preferences_signature_refuses_a_changed_contact()
 	pg_assert_same(array_fill(0, count($calls), false), _email_preferences_link_run($calls), 'another address, another contact, a cut or foreign signature');
 }
 
+// The List-Unsubscribe address opened in a browser follows the same rule, so
+// it carries the contact as well; its POST accepts both signatures.
+function test_list_unsubscribe_address_carries_the_contact()
+{
+	list($signed, $plain, $for_contact, $alone) = _email_preferences_link_run(array(
+		array('pg_email_preferences_signature', array('ann@example.com', 12)),
+		array('pg_email_preferences_signature', array('ann@example.com')),
+		array('pg_mail_list_unsubscribe_for', array('ann@example.com', '', 12)),
+		array('pg_mail_list_unsubscribe_for', array('ann@example.com', '')),
+	));
+
+	pg_assert_contains('&sig=' . $signed . '&unsubscribe=1>', $for_contact['List-Unsubscribe'] ?? '', 'a contact');
+	pg_assert_same('List-Unsubscribe=One-Click', $for_contact['List-Unsubscribe-Post'] ?? '', 'the POST stays one-click');
+	pg_assert_contains('&sig=' . $plain . '&unsubscribe=1>', $alone['List-Unsubscribe'] ?? '', 'no contact');
+
+	$properties = pg_email_campaign_mail_properties(array('purpose' => 'commercial', 'contact_id' => '12'), 'ann@example.com', 'Ann', 'S', 'B');
+	pg_assert_same(12, $properties['contact_id'] ?? null, 'the campaign send hands it on');
+	pg_assert_false(isset(pg_email_campaign_mail_properties(array('purpose' => 'commercial', 'contact_id' => '0'), 'ann@example.com', 'Ann', 'S', 'B')['contact_id']), 'a typed recipient has none');
+
+	foreach (array(
+		'includes/fn/mail.php' => "(int) (\$properties['contact_id'] ?? 0));",
+		'send_email_campaign.php' => "'contact_id' => \$email_recipient['contact_id'])",
+		'includes/workspace/scheduled.php' => "\$properties['contact_id'] = pg_contact_of_address(\$address);",
+	) as $file => $call) {
+		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $call) !== false, $file . ': ' . $call);
+	}
+}
+
 // Every mail that goes to a contact signs the link for that contact.
 function test_preferences_link_builders_give_the_contact()
 {
 	foreach (array(
 		'send_email_campaign.php' => array("pg_email_preferences_query(\$email_recipient['email_address'], \$email_recipient['contact_id'])", "pg_email_preferences_placeholder_value(\$email_recipient['email_address'], \$email_recipient['contact_id'])"),
 		'view_email_campaign.php' => array('pg_email_preferences_placeholder_value($email_address, $contact_id)'),
-		'includes/workspace/scheduled.php' => array('pg_email_preferences_placeholder_value($address, pg_contact_of_address($address))', 'pg_email_preferences_url($address, pg_contact_of_address($address))'),
+		'includes/workspace/scheduled.php' => array("pg_email_preferences_placeholder_value(\$address, \$properties['contact_id'])", "pg_email_preferences_url(\$address, \$properties['contact_id'])"),
 		'confirm_email_address.php' => array('pg_email_preferences_url($pg_eap_new, '),
 	) as $file => $calls) {
 		foreach ($calls as $call) {
