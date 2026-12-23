@@ -78,6 +78,7 @@
 - cloudflare-tools-token-refused.md: Cloudflare Tools stops calling Cloudflare once the API token itself is refused (HTTP 401 or a token-unknown code) and shows one reason with a link to Cloudflare's API Tokens page (#13082)
 - code-editor-files-hunt.md: Bug hunt of Edit JS and editor_edit_file.php (2026-12-08): non-UTF-8 file emptied by Save, code over post_max_size lost, send_to array fatal, leading line break dropped; what read clean
 - comment-attachment-upload-refusal.md: The comment form's attachment (add_comment.php) refuses a file PHP did not take in whole before the comment is written, and writes a files row only after a successful copy.
+- company-renamed-hunt.md: What follows a company's new name, address and e-mail address saved in Site Settings (PR #18655), what the save says still holds the old ones, and what keeps the old ones on purpose.
 - connections-unsplash-cloudflare-hunt.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
 - consent-anonymous-counts.md: The one cookie notice check of the anonymous counts (clicks and scroll depth, a pop-up's events): counted unless statistics were refused; why it is not pg_consent_allows() [decision: here]
 - content-import-hunt.md: Bug hunt of the content import (2026-12-12, #15156): what was fixed, what read clean and what was left, for the next hunt of the area

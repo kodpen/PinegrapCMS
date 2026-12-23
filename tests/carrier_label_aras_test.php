@@ -663,3 +663,18 @@ function test_carrier_label_aras_phone_with_country_code_and_zero()
 	$order = pg_label_aras_order(carrier_label_aras_test_shipment(array('recipient' => array_merge(carrier_label_aras_test_shipment()['recipient'], array('phone' => '+90 0532 123 45 67')))), carrier_label_aras_test_account(), 'C1');
 	pg_assert_same('05321234567', $order['ReceiverPhone1']);
 }
+
+// The address goes in one field of 250 characters: a longer one is refused
+// with its length, never cut.
+function test_carrier_label_aras_long_address_is_refused()
+{
+	$shipment = carrier_label_aras_test_shipment();
+	$shipment['recipient']['address_1'] = str_repeat('ş', 200);
+	$shipment['recipient']['address_2'] = str_repeat('b', 49);
+
+	pg_assert_same('', pg_label_aras_shipment_error($shipment), '250 characters');
+	pg_assert_same(str_repeat('ş', 200) . ' ' . str_repeat('b', 49), pg_label_aras_order($shipment, carrier_label_aras_test_account(), 'X1')['ReceiverAddress'], 'whole');
+
+	$shipment['recipient']['address_2'] .= 'c';
+	pg_assert_contains('Aras Kargo takes an address of at most 250 characters and this one has 251', pg_label_aras_shipment_error($shipment));
+}

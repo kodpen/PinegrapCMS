@@ -89,15 +89,16 @@ function test_booking_settings_policy_numbers()
 function test_booking_settings_texts_clean()
 {
 	$texts = pg_booking_settings_texts_clean(array(
-		'title' => '  <b>Book</b> a visit ',
-		'intro' => str_repeat('a', 900),
-		'done'  => '',
+		'title' => 'Book a visit',
+		'intro' => 'Pick a time',
+		'done'  => '  <b>See</b> you ' . str_repeat('a', 900),
 		'other' => 'x',
 		'taken' => array('x'),
 	));
 
-	pg_assert_same(array('title' => 'Book a visit', 'intro' => str_repeat('a', 500)), $texts);
-	pg_assert_same(array('title', 'intro', 'done', 'taken'), array_keys(pg_booking_settings_text_fields()));
+	pg_assert_same(array('done' => 'See you ' . str_repeat('a', 492)), $texts, 'a stored heading or introduction is not read');
+	pg_assert_same(array(), pg_booking_settings_texts_clean(array('done' => '')));
+	pg_assert_same(array('done', 'taken'), array_keys(pg_booking_settings_text_fields()));
 }
 
 // A "<" that opens no tag is text: "We <3 you" and "Kids <12" keep it and
@@ -113,7 +114,7 @@ function test_booking_settings_lone_angle_bracket_kept()
 
 	pg_assert_same('Kids <12', $values['name']);
 	pg_assert_same('Price<100 x', $values['description']);
-	pg_assert_same('Book', pg_booking_settings_texts_clean(array('title' => '<b>Book</b><!-- x -->'))['title']);
+	pg_assert_same('Book', pg_booking_settings_texts_clean(array('done' => '<b>Book</b><!-- x -->'))['done']);
 	pg_assert_same('Hialert(1)', pg_booking_settings_plain("Hi<<b>script>alert(1)</b>", 100), 'a tag left behind by taking one out is taken out too');
 	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
 }
@@ -429,12 +430,12 @@ function test_booking_settings_fold_lines()
 	);
 	$policy = array('horizon_days' => 60, 'auto_confirm' => true);
 
-	$lines = pg_booking_settings_fold_lines($services, $staff, $policy, array('title' => 'Book a table'));
+	$lines = pg_booking_settings_fold_lines($services, $staff, $policy, array('title' => 'Book a table', 'done' => 'See you soon'));
 
 	pg_assert_same('3 services, 2 can be booked', $lines['services']);
 	pg_assert_same('1 takes bookings', $lines['staff']);
 	pg_assert_same('Up to 60 days ahead · confirmed at once', $lines['policy']);
-	pg_assert_same('1 of 4 texts set', $lines['texts']);
+	pg_assert_same('1 of 2 texts set', $lines['texts']);
 
 	$lines = pg_booking_settings_fold_lines(array(1 => array('enabled' => 1)), array(2 => array('enabled' => 1), 4 => array('enabled' => 1)),
 		array('horizon_days' => 1, 'auto_confirm' => false), array());

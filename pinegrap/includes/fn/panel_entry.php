@@ -1,0 +1,195 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Who enters the panel, and what a given right opens there: the ways into
+ * the panel that no column of the user row carries (a record names the
+ * person), whether an account is in the panel at all, and the rights and the
+ * start page of a saved account that open nothing yet.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether a record on its own lets a User-role person into the panel: an
+ * enabled booking staff row (Calendars > Bookings), a volunteer programme
+ * they coordinate or an application programme they review. The checks are the
+ * ones the main menu draws these entries by. False for roles 0-2, whose role
+ * lets them in already.
+ *
+ * @param array $user id and role
+ * @return bool
+ */
+function pg_panel_entry_by_record($user)
+{
+    if (!is_array($user) || ((int) ($user['role'] ?? 0) !== 3) || ((int) ($user['id'] ?? 0) <= 0)) {
+        return false;
+    }
+
+    $person = array('id' => (int) $user['id'], 'role' => 3);
+
+    return pg_menu_bookings_open($person)
+        || pg_volunteer_coordinator($person['id'])
+        || pg_application_review_member($person['id']);
+}
+
+/**
+ * The columns of the user table that each open the panel to a User-role
+ * person.
+ *
+ * @return string[]
+ */
+function pg_panel_entry_columns()
+{
+    return array(
+        'user_manage_calendars', 'user_manage_forms', 'user_manage_visitors', 'user_manage_contacts',
+        'user_manage_emails', 'user_manage_ecommerce', 'manage_ecommerce_reports', 'manage_erp',
+        'manage_workspace', 'manage_packing',
+    );
+}
+
+/**
+ * Whether a user row's role or one of its columns opens the panel. Pure.
+ *
+ * @param array $row user_role and the pg_panel_entry_columns() the site has
+ * @return bool
+ */
+function pg_panel_entry_by_row($row)
+{
+    if ((int) ($row['user_role'] ?? 3) < 3) {
+        return true;
+    }
+
+    foreach (pg_panel_entry_columns() as $column) {
+        if (in_array((string) ($row[$column] ?? ''), array('yes', '1'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether an account is in the panel now: by its role, a right, a folder or
+ * an ad region it edits, or a record that names it.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_panel_entry_open($user_id)
+{
+    $user_id = (int) $user_id;
+    $row = ($user_id > 0) ? db_item("SELECT * FROM user WHERE user_id = '" . $user_id . "'") : array();
+
+    if (!$row) {
+        return false;
+    }
+
+    return pg_panel_entry_by_row($row)
+        || no_acl_check($user_id)
+        || pg_waiting_user_is_staff(array('id' => $user_id, 'role' => 3))
+        || (count(get_items_user_can_edit('ad_regions', $user_id)) > 0);
+}
+
+/**
+ * The rights of a User-role account that open nothing yet, as nothing is
+ * chosen for them. Pure.
+ *
+ * @param array $rights calendars, contacts, forms: the right is on
+ * @param array $chosen calendars, contacts, forms: how many calendars,
+ *                      contact groups and folders to edit the account has
+ * @return string[] of 'calendars', 'contacts', 'forms'
+ */
+function pg_user_empty_rights($rights, $chosen)
+{
+    $empty = array();
+
+    foreach (array('calendars', 'contacts', 'forms') as $right) {
+        if (!empty($rights[$right]) && ((int) ($chosen[$right] ?? 0) === 0)) {
+            $empty[] = $right;
+        }
+    }
+
+    return $empty;
+}
+
+/**
+ * What the administrator reads after saving an account that has a right with
+ * nothing chosen for it, or a start page it cannot open: one sentence each.
+ *
+ * @param int $user_id the saved account
+ * @return string[] plain text
+ */
+function pg_user_rights_warnings($user_id)
+{
+    $user_id = (int) $user_id;
+    $row = db_item("SELECT user_role, user_home, user_manage_calendars, user_manage_contacts, user_manage_forms FROM user WHERE user_id = '" . $user_id . "'");
+
+    if (!$row || ((int) $row['user_role'] !== 3)) {
+        return array();
+    }
+
+    $words = array(
+        'calendars' => lang('Calendars is on, but no calendar is chosen: this user cannot open the calendars yet.'),
+        'contacts' => lang('Contacts and Campaigns is on, but no contact group is chosen: this user cannot open the contacts yet.'),
+        'forms' => lang('"Reach the data submitted through forms" is on, but no folder to edit is chosen: this user sees no form entries yet.'),
+    );
+    $warnings = array();
+
+    $empty = pg_user_empty_rights(
+        array(
+            'calendars' => (CALENDARS == true) && ($row['user_manage_calendars'] === 'yes'),
+            'contacts' => ($row['user_manage_contacts'] === 'yes'),
+            'forms' => (FORMS === true) && ($row['user_manage_forms'] === 'yes'),
+        ),
+        array(
+            'calendars' => db_value("SELECT COUNT(*) FROM users_calendars_xref WHERE user_id = '" . $user_id . "'"),
+            'contacts' => db_value("SELECT COUNT(*) FROM users_contact_groups_xref WHERE user_id = '" . $user_id . "'"),
+            'forms' => no_acl_check($user_id) ? 1 : 0,
+        )
+    );
+
+    foreach ($empty as $right) {
+        $warnings[] = $words[$right];
+    }
+
+    $page_name = pg_live_page_name($row['user_home']);
+
+    if (($page_name !== '') && !pg_user_opens_page($user_id, (int) $row['user_home'])) {
+        $warnings[] = lang(array(
+            'string' => 'The start page {var:1} is in a private folder this user cannot view: signing in would end on a refusal. Give access to its folder or choose another start page.',
+            'vars' => array($page_name),
+        ));
+    }
+
+    return $warnings;
+}
+
+/**
+ * Whether a User-role account may view a page in a private folder. Only a
+ * private folder is asked: membership is read from the contact and may start
+ * later.
+ *
+ * @param int $user_id
+ * @param int $page_id
+ * @return bool
+ */
+function pg_user_opens_page($user_id, $page_id)
+{
+    $folder_id = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
+
+    if (get_access_control_type($folder_id) !== 'private') {
+        return true;
+    }
+
+    $access = pg_folder_private_access($folder_id, (int) $user_id, 3);
+
+    return ($access['access'] == true);
+}

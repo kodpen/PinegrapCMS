@@ -4,7 +4,7 @@
 
 - accounting-sync-hunt.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - address-autocomplete-hunt.md: Bug hunt of address autocomplete (2026-12-17, PR #16113): İl written as İlçe, picks past a box's maxlength, a malformed provider field ending the list; what read clean
-- address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 past 50 characters; each provider's field [decision: decisions-made-schema-80.md]
+- address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field [decision: decisions-made-schema-80.md]
 - address-autocomplete.md: Address autocomplete: drivers (Google Places, Mapbox, Photon) behind address_suggest.php, account in connect_apps addr_<key>, Turkish box mapping, Ecommerce settings card
 - address-book-save.md: When a shipping step copies a recipient's address into the signed-in customer's address book (pg_address_book_writable()), and how an address book edit reaches an open order
 - address-form-places.md: Every place an address's city, state or district is asked, shown, saved or read: widgets, templates, classic pages, layouts, panel and ERP forms, save and read paths [decision: decisions-made-product-16.md]
@@ -69,6 +69,7 @@
 - base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find [decision: here]
 - base-currency-move-parts.md: How a part joins the base currency move (BC3 balances, BC4 ERP, BC5 catalogue): its name in the list, the three functions of its module, what a planned write is, batch size, the rounding rule
 - base-currency-move-rules.md: The base currency move's rules (architect, 2026-12-23): why its door is built last, orders in flight, iyzico refunds, open carts, balances, the rounding of every part, what stays outside [decision: decisions-made-product-293.md, decisions-made-product-298.md]
+- base-currency-move-sale-held.md: A base currency move holds every new sale until its catalogue part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move [decision: decisions-made-product-305.md]
 - base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find [decision: decisions-made-product-293.md]
 - base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what [decision: decisions-made-product-290.md]
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: here]
@@ -92,9 +93,11 @@
 - booking-visitor-hunt.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bookings-decisions.md: Lasting rules of appointment bookings (plan closed in BK10): UTC times, no account needed, no new calendar engine, deposits via the form payment step, open retention work [decision: decisions-made-product-19.md, decisions-made-product-25.md, decisions-made-schema-10.md, decisions-made-schema-9.md]
 - bookings-model.md: Appointment bookings model and slot engine: the three tables (11.0.157), hours JSON, slot rules (DST, buffers, lead, horizon, holidays), hold/confirm on the unique key, manage token [decision: decisions-made-product-19.md]
+- bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
 - calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, what is still floating.
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
+- calendar-separate-places-locked.md: Edit Event's "Manage Reservations Separately" switch cannot change while a placed order holds places of the event (#18560): what counts as sold, what the screen shows, what was left
 - card-brand-switches.md: How the checkout reads the accepted card brand switches (Visa, MasterCard, American Express, ...) and why American Express was never counted
 - card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep [decision: decisions-made-product-39.md]
 - card-expiration-split.md: How submit_order.php splits the card's single Expiration field into month and year (pg_card_expiration_split()), and the "Undefined array key 1" fault it fixed (#13038)
@@ -185,10 +188,12 @@
 - checkout-state-list.md: The checkout's state as a text box and a pick list (_eo_fit_state_lists(), #6146), one state script per address (data-pg-sa-for)
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms or the designer express order's agree_terms): a checkout page with a Terms Page whose last draw carried a box
 - classic-order-pages-language.md: The classic order view, receipt and preview write every label through lang(): billing Phone/Fax/PO Number, shipping method and arrival date, the order view's headings and totals (PR #5202)
+- classic-product-page-set.md: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
 - commission-list-hunt.md: Bug hunt of the Commissions and Recurring Commission Profiles lists, Edit Commission and the status save (2026-12-19): what was fixed, what read clean, what was left
+- company-buys-hunt.md: Bug hunt of a business buying (2026-12-23, PR #18670): the company's name on carrier labels and panel returns, the tax boxes of the classic express order layout, what read clean, open issues
 - container-packing.md: How checkout packs cart items into shipping containers for a real-time rate (shipping.php, includes/fn/container_packing.php): which items go in, the BoxPacker box and item
 - counter-sale-2-hunt.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - counter-sale-back-orders.md: A product that takes back orders (products.backorder = 1) is sold at the counter past its stock, as the site's cart sells it; the till refused it as out of stock before PR #12615
@@ -273,7 +278,7 @@
 - eu-vat-customer-views.md: Where the customer sees the EU VAT check and the reverse charge: checkout notices, the Order Preview, the Order Receipt page and e-mails, the designer widgets (#13245)
 - eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096 [decision: here]
 - eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: here]
-- event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read
+- event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read [decision: decisions-made-product-301.md]
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, name search, counts, undo
@@ -310,7 +315,7 @@
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
 - gateway-masked-keys.md: Legacy gateway keys kept plain, never drawn back on their Connections pages; a blank box keeps them; the Givex password kept only for its saved hostnames
-- geliver-basitkargo-drivers-hunt.md: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address cut to 200 characters, what read clean against both public references, what was left [decision: decisions-made-product-258.md]
+- geliver-basitkargo-drivers-hunt.md: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address limit of 200 characters, what read clean against both public references, what was left [decision: decisions-made-product-258.md]
 - gift-card-balance-edit.md: Edit Gift Card writes the balance only over the one it opened with, the notes and date only over the notes it opened with; why, and what a stale save sees
 - gift-card-code-in-site-log.md: Site Log lines name a gift card by its last four characters (pg_gift_card_log_code()), never the full spendable code.
 - gift-card-email-variables.md: The product screen's Email Gift Card variable buttons (^^code^^, ^^amount^^ …): where the list lives, how it stays in step with the sender (#4449), what ^^amount^^ prints, the starter dumps' texts
@@ -327,6 +332,7 @@
 - gift-card-use-at-submit.md: The checkout's submit locks each gift card and each customer's store credit the order spends before it reads their balances, until the request ends (pg_order_gift_card_use_lock())
 - gift-cards-hunt.md: Bug hunts of the gift card screens, the card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 12-18 #16177, 12-21 #17260): fixed, read clean, left
 - givex-gift-card.md: How Givex gift card replies are read (pg_givex_parse_response), what an unreadable reply does at apply, at the submit check and at redemption, and how to test Givex without the real service.
+- guest-becomes-member-hunt.md: Bug hunt of a guest who later becomes a member with the same e-mail address (2026-12-23): what the new account takes over, what stays with the contact, what read clean, what was left
 - guest-shipment-lookup-hunt.md: Bug hunt of the guest parcel lookup (track_shipment.php): per-address 429 Retry-After fixed; matching, escaping, cache, CSRF, limits and template links read clean
 - guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions [decision: here]
 - guest-shipment-lookup.md: Guest parcel lookup (track_shipment.php, PR #2116): order number + billing e-mail, neutral not-found answer, shipping fields only, how operators place it; limits in guest-shipment-lookup-limits [decision: decisions-made-product-176.md]
@@ -413,6 +419,7 @@
 - merchant-center.md: Google Merchant Center via the Merchant API (PR #3213): feed.php as a fetched data source, cached product issues on System Status, state in config.product_feeds
 - minimum-order-hunt.md: Bug hunt of a contact group's minimum order at checkout (2026-12-18): the express order page now warns, the cart warning is added once; what read clean and what was left
 - minimum-order.md: A contact group's minimum order value (WS4): the one setting, the highest of a customer's groups, guests, the amount compared, the refusal at submit and the cart's warning
+- month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ [decision: here]
 - my-account-hunt.md: Bug hunt of My Account and the address book as a member sees them (2026-12-15): the two faults fixed, what read clean, what was left
 - n11-api-facts.md: n11 REST API facts for the connector: headers, connection test, async price/stock task flow, REJECT vs IN_QUEUE, order endpoints and page cap, GMT+3 dates, discount fields, stockCode.
 - n11-hunt.md: Bug hunt of the n11 connector: the empty country of imported addresses (now TR), what read clean, what was left unverified
@@ -429,14 +436,16 @@
 - offer-order-discount-ladder.md: Tiered order discount (ladder) and how the order discount is chosen: rungs, nothing below the first rung, every valid order discount weighed against the final subtotal
 - offer-percent-rounding.md: A coupon (offer code) percentage as a figure (order, product, gift, shipping): the exact product rounded half away from zero, pg_percent_of() / pg_percent_off(), any PHP version (PR #1367)
 - offer-rule-gift-lines-not-counted.md: An offer's required products, required subtotal, group condition and up-sell count only lines the shopper added (added_by_offer = 0), so a gift cannot keep its own offer alive
+- offer-same-customer.md: Which earlier orders count as this customer's for an offer: the "at most N time(s) per customer" limit and the "new customer" condition, for a member and for a guest (#18651, #18652)
 - offer-screens-hunt.md: Bug hunts of the offer screens (2026-12-06, 2026-12-12, 2026-12-21): All Offers, the offer editor, duplicate; what each fixed, what read clean, what was left
 - offer-use-at-submit.md: The checkout's submit asks again whether the offers an order uses still hold (dates, usage limit, code), under a lock per limited offer and single-use key code (pg_order_offer_use_check(), PR #11414) [decision: decisions-made-schema-69.md]
 - offline-payment-hunt.md: Bug hunt of cash on delivery, bank transfer and orders on account (2026-12-22, PR #17593): what the unpaid transfer sweep leaves out, credit limit, collection and payment name fixes, what read clean
 - one-sale-same-figures-hunt.md: Bug hunt (2026-12-22, PR #17981): one sale's count, total, tax, refund and profit read in every report, screen, export and API answer; what was fixed, what differs on purpose, what was not tried
 - only-required-fields-hunt.md: Bug hunt of records saved with only their required fields (#18528): names shown for a product with only its SKU, an offer without a message, an order without a name; what was left
 - open-cart-tax-switches.md: Tax or Allow tax-exempt switched off while carts are open: the Commerce save takes the stored tax and the ticked exemption off them (pg_open_cart_tax_clear()), which carts are left alone and why
-- order-access-account.md: An order that sells private folder access opens the buyer's account with auto-registration off too (#17809); the checkout's line, the order screen's notice and the bell row when none took it [decision: decisions-made-product-283.md, decisions-made-product-300.md]
-- order-access-contact.md: Whose membership an order renews: the contact of the account the order went to, not the contact made at checkout (pg_order_rights_contact_id())
+- order-access-account.md: Access an order sells (private folder, membership days): the account it opens (#17809), the checkout's lines, the staff's notice and bell row while it waits [decision: decisions-made-product-283.md, decisions-made-product-300.md, decisions-made-product-301.md, decisions-made-product-304.md]
+- order-access-after-sale.md: What the buyer of access reads after paying (#18612): the receipt while it waits or once cancelled, the closed page's last day, My Account's Purchased Access list
+- order-access-contact.md: Whose membership an order renews: the contact of the account the order went to, not the contact made at checkout (pg_order_rights_contact_id()) [decision: decisions-made-product-301.md]
 - order-address-postcode-note.md: The order screen's warning-only note when a Turkish postcode belongs to another province than the address's state (pg_shipping_postcode_province())
 - order-address-province-once.md: The order documents write a province named like its city once, compared the Turkish way (pg_order_view_same_place()); the symptom "09100 AYDIN Aydın" it fixed
 - order-auto-registration-set-password-link.md: An account an order's auto-registration opens has no password and gets the set password link; the receipt e-mail is split so the store's BCC copy never carries the link (PR #1220).
@@ -658,6 +667,7 @@
 - product-form-uploads.md: A File Upload field in product forms: what the feature does from field editor to sweep, which PR built each part, the owner's and architect's decisions, what was left out [decision: decisions-made-product-80.md]
 - product-group-copy.md: Product group copies (duplicate_product_group.php, pg_catalog_copy_group()): product copy links, Recycle Bin, duplicate notice, default options, variant set form and price rules [decision: decisions-made-product-26.md]
 - product-group-edit-checks.md: Edit Product Group, Duplicate Product Group and Featured and New Items (PR #5551): the Recycle Bin left out of status changes and lists, the parent checked on the server, the duplicate form cleared
+- product-group-open-parent.md: No product group opens under a parent that is gone or in the Recycle Bin (New product, import, template); upgrade step 11.0.347 moves the lost ones of older sites under the root [decision: decisions-made-product-292.md]
 - product-group-status-switch.md: update_product_group_status() and its doors (Edit Product Group, variant set, Workspace, API, Catalog Manager Publish/Unpublish of a group): cascade, SEO stale mark, tag cloud, marketplace send
 - product-groups-hunt.md: Bug hunt of the product group screens (2026-12-06, PR #13919): add, edit, duplicate, status switch, list, get_product_group_for_product; four faults fixed, what read clean
 - product-hs-code-import.md: Import Products and an HS code a spreadsheet rewrote (0901.21 as 901.21, issue #16416): the stored code is kept, a new short code is refused, the general rule is not tightened [decision: here]
@@ -725,7 +735,7 @@
 - referral-settings-card.md: Referral programme settings card (RF2): Settings › Ecommerce › Referral programme, its six config_text rows, what the save refuses, the referrer's reward mail and its texts
 - referral-sources-hunt.md: Bug hunt of referral sources on the panel and at checkout (2026-12-18): the double-escaped code on the billing and express order pages, drawn and designed, what read clean, what was left
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
-- reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md]
+- reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - sales-watch-flow.md: Sales watch, orders stopped and payment broken (#10735): channels, the hourly norm and its cache, the windows, the store alert, the payment share, the timing
 - sales-watch-hunt.md: Bug hunt of Sales watch (settings, flow pass, price error shield, return spike, GET /reports/sales-watch, PR #15137): what was fixed, what read clean, what was left
@@ -814,7 +824,7 @@
 - subscriptions-account.md: The customer's subscriptions in My Account (slice 5a): the my_account "subscriptions" section, pause/resume/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-5.md]
 - subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job [decision: here]
 - subscriptions-completion-paths.md: Which order completion makes a store-run subscription (the visitor's return or the payment service's message, under one lock), and what a renewal payment no row waits for does (#11422)
-- subscriptions-decisions.md: Why driver subscriptions are built as they are (approved 2026-10-19, #3183): store-run renewals first, legacy profiles untouched, renewals as normal orders, no proration; the PRs of each slice [decision: decisions-made-product-5.md]
+- subscriptions-decisions.md: Why driver subscriptions are built as they are (approved 2026-10-19, #3183): store-run renewals first, legacy profiles untouched, renewals as normal orders, no proration; the PRs of each slice [decision: decisions-made-product-302.md, decisions-made-product-5.md]
 - subscriptions-held-renewal.md: How a held subscription renewal (confirmation, pending or unclear charge) ends: Stripe's payment_intent.payment_failed puts it on the 1/3/7 ladder, no outcome in 7 days ends it (#11427, PR #11448) [decision: here]
 - subscriptions-hunt.md: The bug hunt of store-run subscriptions (2026-12-11): a resumed later-start line kept on its start date series, the cancel words of a paused row; what read clean, what was left
 - subscriptions-iyzico.md: iyzico store-run subscriptions (PR #3249, decided in #3183): the stored-card renewals switch, card_ref, charge_renewal, update_card, subscription_cancel, the checkout row [decision: decisions-made-product-5.md]
@@ -825,7 +835,8 @@
 - subscriptions-number-of-payments.md: What a product's Number of Payments (recurring_number_of_payments) counts on store-run subscriptions (#4623): N charges in all, the order's own charge included; legacy gateway profiles differ [decision: here]
 - subscriptions-operator-screen.md: Operator Subscriptions screen (#3343): view_subscriptions.php list and filters, ?id= row page, pause/resume/cancel at period end through the shared move, operator named in the event [decision: decisions-made-product-6.md]
 - subscriptions-operator-words-errors.md: Operator Subscriptions screen: staff event words, the Event type column, 404 and the not_found move error, the one-line next-charge range on a phone (#5744, #5745, #5746)
-- subscriptions-price-notice.md: Subscription price change (decided in #3311, PR #3495): price_notice event 14 days ahead, subscription_price_changed mail, applied from the first renewal on or after its date, step 11.0.132 [decision: decisions-made-product-6.md]
+- subscriptions-price-notice.md: Subscription price change (decided in #3311, PR #3495): price_notice event 14 days ahead, subscription_price_changed mail, applied from the first renewal on or after its date, step 11.0.132 [decision: decisions-made-product-302.md, decisions-made-product-6.md]
+- subscriptions-renewal-tax-rate.md: Which tax rate a subscription renewal takes: today's, as the cart would for the first order's address, told 14 days ahead as a price change; how the renewal order's line is split
 - subscriptions-renewal.md: Renewals of store-run subscriptions (PR #3290, decided in #3183): job branch, per-row lock, renewal order, next date, 1/3/7 ladder, held rows and Stripe's paid report [decision: decisions-made-product-5.md]
 - subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426) [decision: here]
 - subscriptions-stripe.md: Stripe store-run subscriptions (PR #3270, decided in #3183): Customer and setup_future_usage on the first payment, card_ref, off-session charge_renewal, Checkout setup page, detach on cancel [decision: decisions-made-product-5.md]

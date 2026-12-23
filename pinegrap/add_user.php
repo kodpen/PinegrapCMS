@@ -380,6 +380,12 @@ if (!$_POST) {
     if ($past_expiry_folders) {
         $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
     }
+
+    // A right with nothing chosen for it, or a start page the user cannot
+    // view, was saved as asked and opens nothing yet.
+    foreach (pg_user_rights_warnings($user_id) as $rights_warning) {
+        $liveform_view_users->add_warning(h($rights_warning));
+    }
     
     // If there is a send to value then send user back to that screen
     if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {

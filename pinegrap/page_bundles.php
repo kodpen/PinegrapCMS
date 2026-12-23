@@ -509,7 +509,7 @@ if ($output_preview !== '' && pg_proto_link_bundles_ready()) {
 
 if ($may_change) {
     list($copy_body, $copy_ok) = $page_select('page_bundle_live_page', 'live_page_id', lang('Page on the site'),
-        lang('A copy is made in Drafts and stands for this page: publishing the bundle puts the copy\'s design, title and description on the page. A page with an open experiment cannot be added.'),
+        lang('A copy is made in Drafts and stands for this page: publishing the bundle puts the copy\'s design, title, description and changed page settings on the page. A page with an open experiment cannot be added.'),
         pg_page_bundle_copy_choices(), lang('No page of a visual design can be added: every page is already in an open bundle or in an open experiment.'));
 
     list($draft_body, $draft_ok) = $page_select('page_bundle_draft_page', 'draft_page_id', lang('Draft'),

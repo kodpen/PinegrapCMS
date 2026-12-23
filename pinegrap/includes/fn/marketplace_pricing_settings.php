@@ -531,7 +531,9 @@ function mp_pricing_settings_categories()
         $names[$id] = implode(' › ', $path);
     }
 
-    asort($names, SORT_NATURAL | SORT_FLAG_CASE);
+    uasort($names, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $names;
 }

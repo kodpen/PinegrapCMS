@@ -56,6 +56,30 @@ function pg_photo_copy_new($source, $destination)
 }
 
 /**
+ * pg_file_write_whole() for a new file, the location of a photo left out;
+ * the size to record is the one on the disk afterwards.
+ *
+ * @param string $path  a name no file has: what is there is removed when the
+ *                      location could not be taken out
+ * @param string $bytes
+ * @return bool false when the file could not be stored, with nothing left behind
+ */
+function pg_photo_write_new($path, $bytes)
+{
+    if (!pg_file_write_whole($path, $bytes)) {
+        return false;
+    }
+
+    if (pg_photo_location_clean_file($path)) {
+        return true;
+    }
+
+    @unlink($path);
+
+    return false;
+}
+
+/**
  * Removes the location from a stored photo. A file that is no picture, or
  * carries no location, is not written to.
  *

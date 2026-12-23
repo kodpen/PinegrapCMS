@@ -162,6 +162,48 @@ function test_merge_train_newest_run_of_each_name()
 	pg_assert_same(strtotime('2026-11-29T03:00:00Z'), merge_train_eligible_since(merge_train_gating_runs(array($checks, $new_pass, $old_fail)), true));
 }
 
+// A run that was only skipped decides nothing while another run of its name
+// did more: a draft marked ready seconds after it was opened starts its
+// skipped run and the real one together, and either may get the higher id.
+function test_merge_train_skipped_run_does_not_decide()
+{
+	$skipped = array('id' => 70, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'skipped');
+
+	foreach (array('older' => 60, 'newer' => 80) as $order => $id) {
+		$real = array('id' => $id, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+		$fail = array('conclusion' => 'failure') + $real;
+		$queued = array('status' => 'queued', 'conclusion' => null) + $real;
+
+		foreach (array(false, true) as $reverse) {
+			$list = function (array $run) use ($skipped, $reverse) {
+				return $reverse ? array($run, $skipped) : array($skipped, $run);
+			};
+
+			pg_assert_same('green', merge_train_checks_state($list($real)), "$order passed");
+			pg_assert_same(array($real), merge_train_gating_runs($list($real)), "$order passed");
+			pg_assert_same('red', merge_train_checks_state($list($fail)), "$order failed");
+			pg_assert_same('check not green: checks failure', merge_train_checks_reason($list($fail)), "$order failed");
+			pg_assert_same('running', merge_train_checks_state($list($queued)), "$order queued");
+			pg_assert_false(merge_train_checks_green($list($queued)), "$order queued");
+		}
+	}
+
+	// The newest of the runs that did more decides, a skipped one after them
+	// or not. The commit is the same, so a red result stays red until a new
+	// push or a re-run of the check.
+	$pass = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	$fail = array('id' => 60, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'failure');
+	$rerun = array('id' => 90, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	pg_assert_same('red', merge_train_checks_state(array($pass, $fail, $skipped)));
+	pg_assert_same('green', merge_train_checks_state(array($rerun, $skipped, $fail, $pass)));
+
+	// Skipped every time: skipped, which passes, the newest one kept.
+	$older = array('id' => 40) + $skipped;
+	pg_assert_same(array($skipped), merge_train_gating_runs(array($older, $skipped)));
+	pg_assert_same(array($skipped), merge_train_gating_runs(array($skipped, $older)));
+	pg_assert_same('green', merge_train_checks_state(array($older, $skipped)));
+}
+
 // Why a gating run set keeps a ready PR out, in a few words.
 function test_merge_train_checks_reason()
 {

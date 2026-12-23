@@ -815,3 +815,31 @@ function test_carrier_label_shippo_rate_without_rates_or_answer()
 		pg_assert_false($answer['unclear'], $case . ': a shipment costs nothing');
 	}
 }
+
+// Shippo takes 121 characters in street1 and 100 in street2: what does not
+// fit in the first goes on in the second, and an address both cannot hold is
+// refused with its length before a call.
+function test_carrier_label_shippo_long_address_goes_on_in_the_second_line()
+{
+	$shipment = carrier_label_shippo_test_shipment();
+	$shipment['recipient']['address_1'] = str_repeat('Lange Straße ', 10) . '12';
+	$shipment['recipient']['address_2'] = 'Hinterhaus';
+	$to = pg_label_shippo_shipment_body($shipment, carrier_label_shippo_test_account())['address_to'];
+
+	pg_assert_same(trim(str_repeat('Lange Straße ', 9)), $to['street1'], 'cut between two words');
+	pg_assert_same('Lange Straße 12 Hinterhaus', $to['street2']);
+
+	$shipment['recipient']['address_1'] = str_repeat('a', 121);
+	$shipment['recipient']['address_2'] = str_repeat('b', 101);
+	carrier_label_shippo_test_stub(array());
+	$answer = pg_label_call('shippo', 'create', array($shipment, carrier_label_shippo_test_account()));
+	$rate = pg_label_call('shippo', 'rate', array($shipment, carrier_label_shippo_test_account()));
+	$sent = carrier_label_shippo_test_sent();
+	carrier_label_shippo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('Shippo takes an address of at most 221 characters and this one has 223', $answer['error']);
+	pg_assert_false($rate['success']);
+	pg_assert_same(array(), $sent, 'nothing reaches Shippo');
+}

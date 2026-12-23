@@ -15,7 +15,7 @@ module: mail_link_gone
 
 ## What does the product page show once the product is gone?
 - Review requests and back in stock notices link to the product page. The classic page (`get_catalog_detail.php`) now says "This product is no longer in our shop, or its address is not complete." (404) or "This product is not on sale at the moment." (410), with "Continue Shopping" to the shop page, or "Visit the site" without one (`pg_catalog_item_gone_link_html()`).
-- The classic catalog page (`get_catalog.php`) keeps its older texts: no e-mail links to it.
+- The classic catalog page (`get_catalog.php`) keeps its older texts, as no e-mail links to it, except for a variant set with every variant off sale: that has the product page's sentence and link (`classic-product-page-set.md`).
 
 ## What is left?
 - #18452: the designed product page (Catalog Item View widget) has no link in the same state.

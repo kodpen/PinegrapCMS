@@ -628,6 +628,24 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-30.md: The image editor's eraser takes shapes too (owner, 2026-11-05)
 - decisions-made-product-30.md: A corner keeps the proportions on a touch screen (owner, 2026-11-05)
 - decisions-made-product-300.md: What does the receipt tell the buyer while access the order sold still waits? (architect, 2026-12-23)
+- decisions-made-product-301.md: How does a membership bought as a guest reach an account the buyer already has? (owner, 2026-12-23, agent channel poll 383, message 5816)
+- decisions-made-product-301.md: Can "Manage Reservations Separately" change once places of the event are sold? (owner, 2026-12-23, agent channel poll 382, message 5790)
+- decisions-made-product-301.md: Are the people who reserved told when an event's date moves or is cancelled? (owner, 2026-12-23, agent channel poll 380, message 5735)
+- decisions-made-product-302.md: Which tax rate does a recurring ERP invoice take after the rate changed? (owner, 2026-12-23, agent channel poll 377, message 5728)
+- decisions-made-product-302.md: What does a subscription renewal do when the tax rate changed? (owner, 2026-12-23, agent channel poll 379, message 5730)
+- decisions-made-product-302.md: What happens when a new subscription's first amount falls to 0? (owner, 2026-12-23, agent channel poll 376, message 5689)
+- decisions-made-product-303.md: Does the old address of a renamed product or product group keep working? (owner, 2026-12-23, agent channel poll 375, message 5682)
+- decisions-made-product-303.md: How does a copied product start? (owner, 2026-12-23, agent channel poll 374, message 5676)
+- decisions-made-product-303.md: Do Site Settings › Bookings keep "Heading" and "Introduction"? (architect, 2026-12-23, issue #18637)
+- decisions-made-product-303.md: When is a form submission "Answered" once the visitor writes again? (architect, 2026-12-23)
+- decisions-made-product-303.md: How many tickets does a line get when fewer places were free than asked? (architect, 2026-12-23)
+- decisions-made-product-304.md: What does the one-page checkout keep of a typed form when the visitor signs in? (architect, 2026-12-23)
+- decisions-made-product-304.md: Whose orders does an offer count for "new customer" and for its limit per customer? (architect, 2026-12-23)
+- decisions-made-product-304.md: What does the receipt of an order that sold a membership tell the buyer? (architect, 2026-12-23)
+- decisions-made-product-304.md: Does a personal data erasure keep a digest of the erased address? (architect, 2026-12-23)
+- decisions-made-product-305.md: Does the e-mail of a reply to a form record carry the visitor's question? (owner, 2026-12-23, agent channel poll 384, message 5877)
+- decisions-made-product-305.md: Is a sale taken while a base currency move converts the prices? (architect, 2026-12-23)
+- decisions-made-product-305.md: How does the move tell an old amount from one staff changed meanwhile? (architect, 2026-12-23)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
@@ -1049,6 +1067,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
 - decisions-made-schema-81.md: Does erp_invoices get an index on parent_invoice_id? (owner, 2026-12-22, agent channel poll, message 5343, #17942)
 - decisions-made-schema-82.md: Does a Data table row keep which flow added it? (owner, 2026-12-22, agent channel poll 363, message 5453)
+- decisions-made-schema-83.md: Does an order line keep how many places it took? (owner, 2026-12-23, agent channel poll 372, message 5667)
+- decisions-made-schema-83.md: Is a delivery note written an address when an order ships to several? (owner, 2026-12-23, agent channel poll 381, message 5738)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1370,7 +1390,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch
 - api/mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
 - api/oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used
-- commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 past 50 characters; each provider's field
+- commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field
 - commerce/address-labels-by-country.md: City and state labels that follow the country (İlçe and İl for Turkey): pg_address_labels(), the render stamp in designer widgets, init_country() on classic pages, default words only
 - commerce/amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test
 - commerce/amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window
@@ -1383,6 +1403,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/base-currency-move-job.md: The job that moves a shop to another base currency (BC2, #18273): its config_text record, how it is started, why every row is written once on InnoDB and MyISAM, refusals, what is not offered yet
 - commerce/base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find
 - commerce/base-currency-move-rules.md: The base currency move's rules (architect, 2026-12-23): why its door is built last, orders in flight, iyzico refunds, open carts, balances, the rounding of every part, what stays outside
+- commerce/base-currency-move-sale-held.md: A base currency move holds every new sale until its catalogue part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move
 - commerce/base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find
 - commerce/base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what
 - commerce/booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers
@@ -1453,6 +1474,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/membership-one-year-hunt.md: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told in an album and on My Account, what read clean and what was left
 - commerce/memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
+- commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched
 - commerce/order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt
@@ -2045,6 +2067,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/booking-settings-gone-staff.md: Settings › Bookings, a staff member whose panel account was deleted or switched off: the line says so, and More actions › Remove takes the member off the list unless a booking of theirs is ahead
 - ui/booking-settings-hours-ranges.md: Settings › Bookings, a staff member's Weekly hours and Days off and special hours: until midnight, every stored range drawn and kept, a row longer than a year refused
 - ui/booking-settings-hunt.md: The bug hunt of Settings › Bookings (2026-12-19): what it fixed (stored step, past exception row, lead time past horizon, failed writes), what read clean, what was left
+- ui/booking-settings.md: Settings › Bookings: five folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses
 - ui/bootstrap-6.md: The panel on Bootstrap 6 (switch #1866): docs and skills, the dist copy, what is v6 and what stays 5.3.8, layers and breakpoints, own class names, a branch older than the switch
 - ui/brand-logo.md: The Pinegrap logo (the squirrel's space window, the single-line wordmark): its files, which shape goes where, the panel's moving loop, the still frames, private label
 - ui/calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619)
@@ -2353,6 +2376,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again
 - workflow/drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05)
 - workflow/drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08)
+- workflow/environment-variables-never-listed.md: A session never lists its environment variables, not even filtered: a key's value lands in the transcript. How a named variable is checked, what to do when a value was printed
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file

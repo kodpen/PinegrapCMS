@@ -499,7 +499,7 @@ function pg_image_editor_keep_picture($bytes, $type, $folder, $user, $stem)
         pg_process_image_file($temporary);
     }
 
-    if (!@rename($temporary, $path)) {
+    if (!pg_photo_location_clean_file($temporary) || !@rename($temporary, $path)) {
         @unlink($temporary);
         return null;
     }

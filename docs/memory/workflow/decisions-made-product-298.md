@@ -16,11 +16,11 @@ description: Decisions made, product part 298 (2026-12-23, architect): a recurri
 - Its `charged_rate` times the move's rate only when it was surely sealed against the old base; a pure function of the job decides. Never multiplied twice.
 - It keeps its rate when the job sealed the cart again or its payment began after the new base was saved.
 - When it cannot be told: rate 0 (not known) and a Site Log line that names the order.
+- "Surely" is a mark: the checkout notes the base and the sealed rate in `orders.legal_acceptance` in the write that sends the visitor to pay. The rate is multiplied only when the mark names the old base and the line still holds exactly that rate, compared as text. A missing, broken or erased mark cannot be told. It reaches no kept document and no API.
 
 ## What happens to an order preview opened before a move and sent after it? (architect, 2026-12-23)
 - No payment is asked for a cart whose figures were written under another base: the cart is priced again and the preview shown again with one sentence; the customer confirms again.
-- The server decides, from the moment of the move's record (`pg_base_move_read()`) against when the cart's figures were last written, never from a form field. It holds after the move has finished too.
-- A column for it would be a schema question.
+- The server decides, never from a form field: the session notes the base and the move record's moment (`pg_base_move_read()`) the cart was last priced whole under; if either differs today, it is priced again. Without a note the cart's start is held against the move's record; when unsure it is priced again. It holds after the move too; no moment of the last pricing is stored.
 
 ## Does a converted gift card or store credit short by the conversion's rounding leave the order unpaid? (architect, 2026-12-23)
 - No, when all four hold; the order then counts as paid: `gift_card_short` 0, the applied amount is the asked one, the card's history notes what was taken and the difference, no "Gift card error" mail.

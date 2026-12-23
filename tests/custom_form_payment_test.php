@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/wide_address_lines.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function _test_form_fee_settings($extra = array())
@@ -281,4 +283,19 @@ function test_form_fee_designer_bounds_read_grouping()
 	);
 	pg_assert_same(array(150000, 150000, 150000, 150000, 200000000, 1999, 1999, 1999, 150000, 0, 0, 0, 0),
 		_form_fee_box_js($cases), 'minor units of each typed bound');
+}
+
+// The order of a form's fee keeps the address as its columns hold it.
+function test_custom_form_payment_order_keeps_a_long_address()
+{
+	$fee = array('ok' => true, 'amount' => 12500, 'product_id' => 7);
+	$contact = array('address_1' => str_repeat('ş', 300), 'address_2' => str_repeat('b', 60));
+
+	$order = pg_test_with_address_lines(255, function () use ($fee, $contact) {
+		return pg_form_payment_order_columns($fee, $contact, 'Fee', 'TRY', false)['order'];
+	});
+
+	pg_assert_same(255, mb_strlen($order['billing_address_1'], 'UTF-8'));
+	pg_assert_same(str_repeat('b', 60), $order['billing_address_2']);
+	pg_assert_same(50, mb_strlen(pg_form_payment_order_columns($fee, $contact, 'Fee', 'TRY', false)['order']['billing_address_1'], 'UTF-8'), 'before the upgrade');
 }

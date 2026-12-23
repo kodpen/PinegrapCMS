@@ -630,11 +630,11 @@ function get_billing_information($properties) {
                     </tr>
                     <tr>
                         <td>' . h(lang('Address 1')) . '*</td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_1', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
                         <td>' . h(lang('Address 2')) . '</td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
                         <td><label for="billing_city">' . h(lang('City')) . '*</label></td>
@@ -738,10 +738,10 @@ function get_billing_information($properties) {
 
         $form->set('billing_company', 'maxlength', 50);
         
-        $form->set('billing_address_1', 'maxlength', 50);
+        $form->set('billing_address_1', 'maxlength', pg_address_line_length());
         $form->set('billing_address_1', 'required', true);
 
-        $form->set('billing_address_2', 'maxlength', 50);
+        $form->set('billing_address_2', 'maxlength', pg_address_line_length());
 
         $form->set('billing_city', 'maxlength', 50);
         $form->set('billing_city', 'required', true);

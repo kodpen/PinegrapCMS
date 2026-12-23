@@ -238,3 +238,20 @@ function test_workspace_flow_form_answers_source()
 	pg_assert_true(strpos($run, 'ws_step_fill_action(') < strpos($run, 'ws_flow_form_answers_put('));
 	pg_assert_contains('ws_flow_form_answers_put(', pg_test_function_source('ws_flow_box_try'));
 }
+
+function test_workspace_flow_form_answers_text_has_the_choices()
+{
+	$fields = ws_flow_form_answer_fields_pick(array(
+		array('id' => 1, 'name' => 'email', 'label' => 'E-mail:', 'type' => 'email address'),
+		array('id' => 2, 'name' => 'topic', 'label' => 'Topic', 'type' => 'pick list', 'multiple' => 0),
+		array('id' => 3, 'name' => 'days', 'label' => 'Days', 'type' => 'check box'),
+		array('id' => 4, 'name' => 'visit', 'label' => 'Visit', 'type' => 'date'),
+		array('id' => 5, 'name' => 'photo', 'label' => 'Photo', 'type' => 'file upload'),
+		array('id' => 6, 'name' => 'message', 'label' => 'Message', 'type' => 'text area'),
+	));
+	$answers = ws_flow_form_answers_named($fields, array(1 => array('a@example.test'), 2 => array('Şikâyet'), 3 => array('Mon', 'Tue'), 4 => array('2027-01-15'), 5 => array('x')));
+
+	pg_assert_same(array('email' => 'a@example.test', 'topic' => 'Şikâyet', 'days' => 'Mon, Tue', 'visit' => '2027-01-15', 'message' => ''), $answers,
+		'the one text of all answers names the choices and dates as well as the typed ones');
+	pg_assert_contains('ws_flow_form_answers_named(', pg_test_function_source('ws_step_record_get_do'), 'the box reads the submission through it');
+}

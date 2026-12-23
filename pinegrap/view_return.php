@@ -230,7 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $order = db_item(
     "SELECT id, order_number, status, payment_method, order_date, user_id,
-        billing_first_name, billing_last_name, billing_email_address, billing_phone_number"
+        billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
         . (pg_order_charged_ready() ? ', charged_currency' : '') . "
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
@@ -720,7 +720,7 @@ $output_close = in_array('closed', $actions, true) ? '
                         <button type="submit" name="action" value="close" class="btn btn-sm btn-outline theme-warning" data-confirm-content="' . h(lang('The return will be closed and can no longer be moved. A request closed before the goods were sent frees them to be asked for again.')) . '"><i class="bi bi-archive me-1" aria-hidden="true"></i>' . h(lang('Close the Return')) . '</button>
                     </form>' : '';
 
-$customer = $order ? trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name'])) : '';
+$customer = pg_return_customer_name($order);
 
 $output_customer_note = ((string) $return['customer_note'] !== '') ? '
                     <div class="mt-5"><div class="small fg-secondary mb-1">' . h(lang('The customer\'s note')) . '</div><div class="border rounded-4 p-3 bg-1">' . nl2br(h((string) $return['customer_note'])) . '</div></div>' : '';

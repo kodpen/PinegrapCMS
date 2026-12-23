@@ -232,9 +232,10 @@ function pg_designer_screen_render($ctx)
             // The stored tree this tab starts from, sent back with Save: a
             // page somebody else wrote in the meantime is not overwritten
             // (pg_page_base_is_stale()). A converted page's tree is not the
-            // stored one, so its base is read from the row.
-            'baseHash'              => !empty($p['converted'])
-                                           ? pg_page_base_hash(pg_page_tree_json((int)$p['page_id'])) : $page_tree['hash'],
+            // stored one, so its base is read from the row. The settings'
+            // digests go with it (pg_page_base_settings_merge()).
+            'baseHash'              => pg_page_base_with_settings(!empty($p['converted'])
+                                           ? pg_page_base_hash(pg_page_tree_json((int)$p['page_id'])) : $page_tree['hash'], $p),
         );
     }
     if (empty($js_pages)) {
@@ -3991,6 +3992,32 @@ function pg_designer_screen_post($ctx)
         if ($stored_tree !== '') $pages[$pi]['tree_json'] = $stored_tree;
     }
 
+    // ── Settings somebody else changed meanwhile ──────────────────────────
+    // Every setting is posted with every page, also those the person never
+    // touched. One changed elsewhere since the tab loaded it (the Pages
+    // list, Bulk Edit, the scheduled-publish job) keeps its stored value
+    // unless this tab changed it too. What the tab posted is kept for the
+    // base it gets back.
+    require_once(dirname(__FILE__) . '/designer_access.php');
+    $tab_pages     = array();
+    $base_settings = array();
+    $base_stored   = array();
+    foreach ($pages as $pi => $pp) {
+        if (!is_array($pp) || !empty($pp['unchanged'])) continue;
+        $tab_pages[isset($pp['key']) ? (string)$pp['key'] : ''] = $pp;
+        $spid = isset($pp['page_id']) ? (int)$pp['page_id'] : 0;
+        if ($spid <= 0 || !pg_page_base_settings_read(isset($pp['base_hash']) ? $pp['base_hash'] : null)) continue;
+        // A page picked from another design is still that design's here.
+        $spid_style = (int)db_value("SELECT page_style FROM page WHERE page_id = '$spid'");
+        if (!isset($base_stored[$spid_style])) {
+            $base_stored[$spid_style] = array_column(pg_designer_load_pages($spid_style), null, 'page_id');
+        }
+        if (!isset($base_stored[$spid_style][$spid])) continue;
+        $base_settings[$pi] = pg_page_base_settings_merge($pp, $pp['base_hash'], $base_stored[$spid_style][$spid]);
+        $pages[$pi] = $base_settings[$pi]['page'];
+    }
+    unset($base_stored);
+
     $seen_names   = array();
     $warnings     = array();
     $locked_pages = array();
@@ -4070,6 +4097,15 @@ function pg_designer_screen_post($ctx)
                         'string' => 'The page "{var:1}" was changed by somebody else after you opened it, so your changes to it were not saved. Reload the editor to see the latest version.',
                         'vars'   => $base_label));
                 }
+                continue;
+            }
+        }
+        if (isset($base_settings[$i])) {
+            foreach (pg_page_base_settings_messages($base_settings[$i], $nm, pg_designer_is_full($user)) as $w) $warnings[] = $w;
+            // Put on the site meanwhile: a draft's unfinished work is not
+            // written onto a live page.
+            if ($base_settings[$i]['live'] === 'published') {
+                $locked_pages[$base_pid] = true;
                 continue;
             }
         }
@@ -4479,12 +4515,17 @@ function pg_designer_screen_post($ctx)
         }
         // The base the next save of each written page starts from: the tree
         // as it is stored now, after the merges and references above.
+        // The settings' digests say what the tab holds and what is stored.
+        $stored_now = $written ? array_column(pg_designer_load_pages($style_id), null, 'page_id') : array();
         foreach ($id_map as $mi => $m) {
             $pid = (int)$m['page_id'];
             if ($pid > 0 && in_array($pid, $written, true)) {
-                $id_map[$mi]['base_hash'] = pg_page_base_hash(pg_page_tree_json($pid));
+                $base_hash = pg_page_base_hash(pg_page_tree_json($pid));
+                $id_map[$mi]['base_hash'] = isset($stored_now[$pid], $tab_pages[$m['key']])
+                    ? pg_page_base_with_settings($base_hash, $tab_pages[$m['key']], $stored_now[$pid]) : $base_hash;
             }
         }
+        unset($stored_now);
         $reply = array(
             'status'     => 'success',
             'message'    => $notice,
