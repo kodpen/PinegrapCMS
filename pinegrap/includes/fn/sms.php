@@ -749,6 +749,60 @@ function pg_sms_number_sql($column)
 }
 
 /**
+ * The digits a phone number typed into a search is looked for by: without
+ * separators, the Turkish country code or the leading 0, so 0532…, +90 532…
+ * and 0090 532… find one another whichever of them is stored. '' when the
+ * text is not a phone number, or is a part too short to tell (fewer than
+ * seven digits).
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_phone_search_digits($text)
+{
+    if (!is_scalar($text)) {
+        return '';
+    }
+
+    $digits = str_replace(pg_sms_number_separators(), '', trim((string) $text));
+
+    if (!preg_match('/^\+?\d{7,17}$/D', $digits)) {
+        return '';
+    }
+
+    if (preg_match('/^(?:\+?90|0090|0)([1-9]\d{9})$/D', $digits, $match)) {
+        return $match[1];
+    }
+
+    return (string) preg_replace('/^(?:\+|00(?=[1-9]))/', '', $digits);
+}
+
+/**
+ * A phone column for pg_list_search_where(), compared by digits
+ * (pg_phone_search_digits()); a word that is no phone number skips it.
+ *
+ * @param string $column a trusted column name
+ * @return array
+ */
+function pg_phone_search_column($column)
+{
+    return array('expr' => pg_sms_number_sql($column), 'term' => 'pg_phone_search_digits');
+}
+
+/**
+ * The condition of a phone filter box: the text as typed, or the same number
+ * written another way.
+ *
+ * @param string $column a trusted column name
+ * @param string $value  the box
+ * @return array pg_list_search_where()
+ */
+function pg_phone_search_where($column, $value)
+{
+    return pg_list_search_where(array($value), array($column, pg_phone_search_column($column)));
+}
+
+/**
  * The SQL condition that keeps, of a contact's orders, the latest placed one:
  * the order whose billing phone a checkout SMS answer was about. An open
  * basket (status 'incomplete') carries the contact of a logged-in visitor

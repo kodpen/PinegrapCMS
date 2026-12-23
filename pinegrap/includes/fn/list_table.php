@@ -803,6 +803,28 @@ function pg_list_table_search_where(array $source, array $terms)
 }
 
 /**
+ * The words of a list's search box (pg_list_search_terms()). In a list that
+ * searches phone columns (pg_phone_search_column()) a whole phone number
+ * typed with spaces is one word, not four.
+ *
+ * @param array $source pg_list_table_source()
+ * @param mixed $search the search box
+ * @return array list of strings
+ */
+function pg_list_table_search_terms(array $source, $search)
+{
+    if (strlen(pg_phone_search_digits($search)) >= 10) {
+        foreach ($source['search']['columns'] as $column) {
+            if (is_array($column) && ($column['term'] === 'pg_phone_search_digits')) {
+                return array(trim((string) $search));
+            }
+        }
+    }
+
+    return pg_list_search_terms($search);
+}
+
+/**
  * One batch of a list's rows: the first when there is no cursor, with the
  * count of the condition; else the rows after the cursor, uncounted.
  *
@@ -1486,7 +1508,7 @@ function pg_list_table_selection_where(array $source, array $selection)
 
     $parts = array();
     $params = array();
-    $search = pg_list_table_search_where($source, pg_list_search_terms($selection['search']));
+    $search = pg_list_table_search_where($source, pg_list_table_search_terms($source, $selection['search']));
 
     if ($search['sql'] !== '') {
         $parts[] = $search['sql'];
