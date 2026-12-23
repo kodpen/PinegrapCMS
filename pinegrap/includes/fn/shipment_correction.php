@@ -77,7 +77,13 @@ function pg_shipment_correction_delivery($rows, $before, $after, $now)
             return array();
         }
 
-        if (pg_shipment_correction_entered($row, $before)) {
+        // A cleared date says nothing has arrived, so it also takes back a
+        // parcel entered with an earlier date than the one stored last.
+        $entered = pg_shipment_correction_entered($row, $before)
+            || (($after === '') && ((int) $row['delivered_at'] > 0)
+                && ((int) $row['delivered_at'] === strtotime(date('Y-m-d', (int) $row['delivered_at']) . ' 12:00:00')));
+
+        if ($entered) {
             $times[(int) $row['id']] = $arrived ? pg_shipment_day_time($after, $now) : 0;
         }
     }

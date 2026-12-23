@@ -182,3 +182,16 @@ function test_shipment_correction_audit_fields()
 	pg_assert_same('B1', $fields['ship_to_2.tracking_numbers']);
 	pg_assert_same(8, count($fields));
 }
+
+// Two parcels entered on two days: the address holds the later day, and
+// clearing it takes both back. A carrier's time stays.
+function test_shipment_correction_cleared_date_takes_every_entered_delivery_back()
+{
+	$first = shipment_correction_test_typed();
+	$second = array('id' => 6, 'delivered_at' => strtotime('2026-12-20 12:00:00')) + $first;
+	$carrier = array('id' => 7, 'delivered_at' => strtotime('2026-12-18 10:42:00')) + $first;
+	$rows = array($first, $second, $carrier);
+
+	pg_assert_same(array(5 => 0, 6 => 0), pg_shipment_correction_delivery($rows, '2026-12-20', '', shipment_correction_test_now()));
+	pg_assert_same(array(6 => strtotime('2026-12-19 12:00:00')), pg_shipment_correction_delivery($rows, '2026-12-20', '2026-12-19', shipment_correction_test_now()));
+}
