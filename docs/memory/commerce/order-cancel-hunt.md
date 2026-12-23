@@ -22,6 +22,6 @@ module: ecommerce
 
 ## What was left?
 - Issues opened: Restore of an order whose money already went back (void, returned gift cards) makes it complete unpaid.
-- Known, not faults: the mail in the canceller's language (#11423).
+- The mail in the canceller's language: `core/reader-language.md`.
 
 Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/commerce/refund-amounts-base-currency.md
