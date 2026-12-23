@@ -42,8 +42,9 @@ function test_report_filter_row_names_every_control_named()
 		pg_assert_contains('aria-label="\' + prepare_content_for_html(pg_filter_control_name(' . $heading . ', filter_number))', $script, $heading);
 	}
 
-	// both value controls: the pick list and the text or date box
-	pg_assert_same(2, substr_count($script, "pg_filter_control_name(lang('Value'), filter_number)"));
+	// the value controls: the pick list, the text or date box and the box of
+	// a stored filter whose field is not in the form
+	pg_assert_same(3, substr_count($script, "pg_filter_control_name(lang('Value'), filter_number)"));
 }
 
 function test_report_filter_row_names_delete_button_named()
