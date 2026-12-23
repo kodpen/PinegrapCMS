@@ -23,7 +23,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `backup_stale`: `pg_backup_age_state()` gives `'warn'` (a month, `backup-age-rule.md`); never backed up: no alert. `backup_failed`: `auto_backup.php` with `pg_backup_last_error()`, or no pdo_mysql. `backup_remote_failed`: `pg_backup_remote_record()`.
 - `integrity`: `check_directory_file_integrity()`, cwd = software dir; not in development mode.
 - `error_spike`: last MB of `php_errors.log` (and `.1` when written within the hour), lines dated in the site zone; names the commonest message.
-- `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: a day's `mail_outbox` rows, attempts > 0. `webhook_failing`: `api_webhooks.status` failing.
+- `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: a day's `mail_outbox` rows, failed or queued again after an attempt. `webhook_failing`: `api_webhooks.status` failing.
 - `security_finding`: a new open critical or high finding, told once (`waf/security-scan-card.md`); not in development mode.
 - `supplier_feed`: a feed's brake (`commerce/supplier-feed-sync.md`).
 - `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: a payment callback's log line (`commerce/payment-callback.md`).

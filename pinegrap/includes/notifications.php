@@ -1282,7 +1282,7 @@ function pg_notification_display($notification, $reader_role = null)
 			$display['details']     = h($notification['title'] ?? '');
 		} else {
 			$display['title']       = lang('E-mails could not be sent');
-			$display['description'] = lang(array('string' => '{var:1} e-mail(s) were given up and will not be sent.', 'vars' => array((int) ($notification['title'] ?? 0))));
+			$display['description'] = lang(array('string' => '{var:1} e-mail(s) did not leave. Retry in Communication › Sends sends them again.', 'vars' => array((int) ($notification['title'] ?? 0))));
 		}
 
 		$display['url']    = 'mail_queue.php';

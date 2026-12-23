@@ -23,7 +23,7 @@ description: Double opt-in for custom forms that add to a contact group (11.0.27
 - `contacts.opt_in` is never set: a contact with every e-mail turned off keeps that, because a yes to one group must not restart the other groups' mail (non-subscription groups read only `contacts.opt_in`). The page then says to turn e-mail back on in the e-mail preferences. Open for the owner: whether the confirm page should offer that switch itself.
 
 ## What goes into consent_log?
-- channel `email`, purpose `group:<id>`, source `form`, ip and user agent. `pending` is written before each confirmation mail; no row, no mail. At most one mail a day per address and group (`pg_fs_resend_allowed()`, newest pending row by person token).
+- channel `email`, purpose `group:<id>`, source `form`, ip and user agent. `pending` is written before each confirmation mail; no row, no mail. At most one mail a day per address and group (`pg_fs_resend_allowed()`, newest pending row by person token). Asked again within the day, a mail that never left is tried again instead (`mail-refused-kept.md`).
 - The limit is per exact address: plus tags and Gmail dots make new tokens, so a variant gets its own mail a day. #1386's per-address day limit (`cfr`, folded inbox) counts these forms, so the variants share 3 a day; the domain limit only when switched on (`waf/form-submission-limits.md`).
 - Pending is never consent: the privacy export prints it as "Waiting for confirmation".
 

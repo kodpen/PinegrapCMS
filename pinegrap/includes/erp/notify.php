@@ -723,6 +723,9 @@ function erp_overdue_notify_customers($rows, $now)
             'body'               => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
             'type'               => 'system',
             'queue'              => true,
+            // Stamped as mailed: the next digest would mail the customer again
+            // beside the kept message.
+            'keep_refused'       => 'handed',
         ));
 
         if ($sent) {

@@ -2425,10 +2425,14 @@ function email($properties)
 
     // 'queue' => true asks for the message to be handed to the general job
     // (includes/fn/mail_queue.php) instead of being sent within this request.
-    // 'keep_refused' => false is for a caller that keeps a waiting record of
-    // its own, or whose person reads the answer and sends again: a message
-    // kept here as well could go twice.
-    $keep_refused = !isset($properties['keep_refused']) || $properties['keep_refused'];
+    // What a queued message refused where it was sent at once becomes. Left
+    // out, it is kept to be sent again (pg_mail_keep_refused()) and the
+    // answer is still false: it did not go, and a screen says so. 'handed'
+    // keeps it and answers true, as queueing does, for a caller that would
+    // send again, or undo its record, on false. false keeps nothing, for a
+    // caller whose own waiting record, or whose person, sends it again: a
+    // message kept as well could go twice.
+    $keep_refused = isset($properties['keep_refused']) ? $properties['keep_refused'] : true;
     unset($properties['keep_refused']);
 
     if (!empty($properties['queue'])) {
@@ -2443,15 +2447,14 @@ function email($properties)
         }
 
         // Queue unavailable or the general job has not run lately: send now,
-        // so no site that has not set up cron waits on a queue. Refused, the
-        // message is kept to be sent again (pg_mail_keep_refused()) and the
-        // answer is that of a queued one: it is in the queue's hands, and a
-        // caller that tried again would send it twice.
+        // so no site that has not set up cron waits on a queue.
         if (email($properties)) {
             return true;
         }
 
-        if (!$keep_refused || (pg_mail_keep_refused($properties, pg_mail_last_error(), pg_mail_last_error_permanent()) <= 0)) {
+        $kept = $keep_refused && (pg_mail_keep_refused($properties, pg_mail_last_error(), pg_mail_last_error_permanent()) > 0);
+
+        if (!$kept || ($keep_refused !== 'handed')) {
             return false;
         }
 

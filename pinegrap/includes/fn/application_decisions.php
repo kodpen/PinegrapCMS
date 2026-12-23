@@ -542,6 +542,8 @@ function pg_application_mail_send(array $program)
             'format'             => 'plain_text',
             'body'               => $mail['body'],
             'queue'              => true,
+            // A refused entry keeps waiting here for the next press.
+            'keep_refused'       => false,
         ));
 
         return array('sent' => $sent, 'error' => $sent ? '' : pg_mail_last_error(), 'permanent' => !$sent && pg_mail_last_error_permanent());

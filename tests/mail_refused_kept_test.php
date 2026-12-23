@@ -112,14 +112,25 @@ function test_mail_refused_again_due()
 }
 
 // Callers with a waiting record of their own, or whose person sends again,
-// keep the refusal as their answer: a row beside it could be sent as well.
+// keep no row: it could be sent as well. Callers that would send again on
+// false, but have nothing to try later with, take the kept row as queued.
 function test_mail_refused_callers_that_send_again_keep_no_row()
 {
 	foreach (array(
 		'includes/workspace/approval_guests.php' => "/'queue'\s*=> true,[^)]*'keep_refused'\s*=> false/s",
+		'includes/fn/application_decisions.php'  => "/'queue'\s*=> true,[^)]*'keep_refused'\s*=> false/s",
 		'includes/erp/notify.php'                => "/'keep_refused'\s*=> !erp_overdue_digest_undelivered\(/",
 	) as $file => $pattern) {
 		pg_assert_true((bool) preg_match($pattern, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
+	}
+
+	foreach (array(
+		'includes/fn/feedback_answer.php',
+		'includes/workspace/scheduled.php',
+		'includes/workspace/mail_status.php',
+		'includes/erp/notify.php',
+	) as $file) {
+		pg_assert_contains("'handed'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 
 	// Sent at once without a job, they are asked for without the queue.

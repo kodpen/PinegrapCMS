@@ -12,12 +12,12 @@ module: mail, mail_queue
 - The `!function_exists('mail')` branch of `email()` (its own sentence, "…the PHP mail() function is disabled.") is permanent too.
 
 ## What is recorded?
-- `pg_mail_failure_outcome($error, $permanent, $transport_failed)` (`includes/fn/mail_queue.php`): for the transport failure the error is `pg_mail_transport_failure_sentence()` ("The server cannot send e-mail with PHP mail(). Set up an SMTP server in SMTP Settings."), permanent, and `notify` false: no "Email delivery failed" notice, it would go through the same broken `mail()`. Other permanent failures keep their notice.
+- `pg_mail_failure_outcome($error, $permanent, $transport_failed)` (`includes/fn/mail_queue.php`): for the transport failure the error is `pg_mail_transport_failure_sentence()` ("The server cannot send e-mail with PHP mail(). Set up an SMTP server in SMTP Settings."), permanent, and `notify` false: no "Email delivery failed" notice, it would go through the same broken `mail()`. Nor for an SMTP server that did not answer (`mail-refused-kept.md`). Other permanent failures keep their notice.
 - The Site Log line and `pg_mail_last_error()` carry that sentence. PHPMailer's files are not edited.
 
 ## What does the queue and the panel do?
 - Permanent: given up at attempt 1 (`mail-queue-permanent-errors.md`), one bell row per message, or the summary row for more than 3 in one run, as for any permanent failure.
-- Ops `mail_failures` counts rows with attempts > 0 that are queued or failed, once per row: a row given up at once counts exactly as a retrying one did, so the alert fires at the same volume; its text is now the sentence.
+- Ops `mail_failures` counts failed rows and rows queued again after an attempt, once per row: a row given up at once counts exactly as a retrying one did, so the alert fires at the same volume; its text is now the sentence.
 - `messages_sends.php` shows one warning above the counters, with Open E-mail sending (`pg_settings_link('mail_sending', 'pgset-mail-system')`), while the newest tried row (sent, or attempts > 0) is failed with one of the two sentences (`pg_mail_transport_warning_shown()`, English source or current translation). A message sent after SMTP is set up ends it. No schema change.
 - The warning stands only while system e-mail has no way but PHP `mail()` (`pg_mail_way_read('system')['way']` is `mail` or `none`, the second argument): a row that failed while an account, a sending service or a server was set does not raise it (#15562; `mail-route-other-types.md`).
 

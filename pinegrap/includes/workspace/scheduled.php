@@ -4890,6 +4890,8 @@ function ws_scheduled_mail($to, $subject, $body, $format = 'plain_text', $market
         // it (email() sends at once otherwise), carrying the source along.
         if ((string) $source !== '') {
             $properties['queue'] = true;
+            // A box that fails may try itself again: the kept message counts as queued.
+            $properties['keep_refused'] = 'handed';
             $properties['source'] = (string) $source;
         }
 
