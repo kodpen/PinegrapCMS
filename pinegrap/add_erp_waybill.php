@@ -10,6 +10,9 @@
  * what was planned. The note is numbered when it is saved; a form opened and
  * abandoned costs the series nothing.
  *
+ * An order whose goods go to several addresses takes a note for each: the
+ * screen asks which address (&ship_to_id=) and fills that one.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -24,6 +27,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_waybill');
@@ -38,9 +42,12 @@ if (!$_POST) {
     // note from the first order or invoice.
     $order_id = is_scalar($_GET['order_id'] ?? null) ? (int) $_GET['order_id'] : 0;
     $invoice_id = is_scalar($_GET['invoice_id'] ?? null) ? (int) $_GET['invoice_id'] : 0;
+    $ship_to_id = is_scalar($_GET['ship_to_id'] ?? null) ? (int) $_GET['ship_to_id'] : 0;
     $order = null;
     $invoice = null;
     $given_lines = array();
+    $addresses = null;
+    $source_url = 'add_erp_waybill.php?' . (($invoice_id > 0) ? ('invoice_id=' . $invoice_id) : ('order_id=' . $order_id));
 
     // Opened from an invoice: the note is for what that invoice sold. An
     // invoice written from an order is the order's note with the invoice
@@ -54,9 +61,13 @@ if (!$_POST) {
             go($list_url);
         }
 
-        $existing_for_invoice = erp_waybills_for_invoice($invoice_id);
+        // An order's invoice carries the notes of all its addresses, so one
+        // note is no answer there: the addresses below say what is missing.
+        $addresses = ((int) $invoice['order_id'] > 0) ? erp_waybill_addresses_read((int) $invoice['order_id']) : null;
+        $existing_for_invoice = (($addresses !== null) && $addresses['several']) ? array() : erp_waybills_for_invoice($invoice_id);
 
         if ($existing_for_invoice) {
+            $liveform->remove_form();
             $liveform_document = new liveform('edit_erp_waybill');
             $liveform_document->add_notice(lang(array('string' => 'Invoice {var:1} already has delivery note {var:2}.', 'vars' => array(h($invoice['full_number']), h($existing_for_invoice[0]['full_number'])))));
             go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $existing_for_invoice[0]['id']);
@@ -79,30 +90,86 @@ if (!$_POST) {
     }
 
     if ($order_id > 0) {
-        $existing = erp_waybills_for_order($order_id);
-
-        if ($existing) {
-            // One shipment, one note. The one that exists is where to go.
-            $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
-            $liveform_document = new liveform('edit_erp_waybill');
-            $liveform_document->add_notice(lang(array('string' => 'Order #{var:1} already has delivery note {var:2}.', 'vars' => array(($order_number !== '') ? $order_number : (string) $order_id, h($existing[0]['full_number'])))));
-            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $existing[0]['id']);
+        if ($addresses === null) {
+            $addresses = erp_waybill_addresses_read($order_id);
         }
+
+        $pick = erp_waybill_address_pick($addresses, $ship_to_id);
+
+        if ($pick['do'] === 'note') {
+            // One address, one note. The one that exists is where to go.
+            $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+            $order_number = ($order_number !== '') ? $order_number : (string) $order_id;
+            $liveform->remove_form();
+            $liveform_document = new liveform('edit_erp_waybill');
+
+            if (!$addresses['several']) {
+                $liveform_document->add_notice(lang(array('string' => 'Order #{var:1} already has delivery note {var:2}.', 'vars' => array($order_number, h($pick['waybill']['full_number'])))));
+            } elseif ($addresses['missing']) {
+                $liveform_document->add_notice(lang(array('string' => 'This address of order #{var:1} already has delivery note {var:2}.', 'vars' => array($order_number, h($pick['waybill']['full_number'])))));
+            } else {
+                $liveform_document->add_notice(lang(array('string' => 'Every address of order #{var:1} already has its delivery note.', 'vars' => $order_number)));
+            }
+
+            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $pick['waybill']['id']);
+        }
+
+        // With several addresses to ask about, the first one answers whether
+        // the order takes a note at all; no account is opened for a question.
+        $choosing = ($pick['do'] === 'choose');
+        $read_ship_to_id = $choosing ? $addresses['missing'][0] : $pick['ship_to_id'];
 
         // With an invoice in hand its carrier fills what the order's shipping
         // method leaves blank; the invoice is attached either way. Without one
         // the order's own invoice, if any, is attached when the note is saved.
         $from_order = ($invoice !== null)
-            ? erp_waybill_data_from_invoice($invoice_id, (int) $user['id'])
-            : erp_waybill_data_from_order($order_id, (int) $user['id']);
+            ? erp_waybill_data_from_invoice($invoice_id, (int) $user['id'], !$choosing, $read_ship_to_id)
+            : erp_waybill_data_from_order($order_id, (int) $user['id'], !$choosing, $read_ship_to_id);
 
         if (!$from_order['success']) {
+            $liveform->remove_form();
             $liveform_list = new liveform('erp_waybills');
             $liveform_list->mark_error('_error', $from_order['error']);
             go($list_url);
         }
 
         $order = db_item("SELECT id, order_number FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+
+        if ($choosing) {
+            if ($pick['error'] !== '') {
+                $liveform->mark_error('_error', h($pick['error']));
+            }
+
+            echo
+            pg_page_shell([
+                'title' => lang('New Delivery Note'),
+                'extra classes' => 'erp erp_waybills pg-measure-edit',
+                'icon' => 'erp',
+                'heading' => lang('New Delivery Note'),
+                'heading_description' => lang('What left, to whom, where, when and with which vehicle. Prices come later, on the invoice.'),
+                'cancel' => array('enable' => 'true', 'url' => 'erp_waybills.php'),
+                'breadcrumb' => array(
+                    array('label' => lang('Delivery Notes'), 'url' => $list_url),
+                    array('label' => lang('New Delivery Note')),
+                ),
+            ]) . '
+<main id="content" class="container-fluid">
+    ' . $liveform->output_errors() . '
+    <div class="card pg-card my-7">
+        <div class="card-header bg-reset border-0">
+            <h2 class="pg-title-section mb-0">' . lang('Which address is the note for?') . '</h2>
+            <div class="small fg-secondary">' . h(lang(array('string' => 'The goods of order #{var:1} go to {var:2} addresses, and each takes a note of its own. Still without one: {var:3}.', 'vars' => array((string) $order['order_number'], (string) count($addresses['rows']), (string) count($addresses['missing']))))) . '</div>
+        </div>
+        <div class="list-group list-group-flush">' . erp_waybill_address_choices($addresses, $source_url) . '
+        </div>
+    </div>
+</main>' .
+            output_footer();
+
+            $liveform->remove_form();
+            exit();
+        }
+
         $given_lines = $from_order['data']['lines'];
         erp_waybill_form_prefill($liveform, $from_order['data']);
 
@@ -145,6 +212,7 @@ if (!$_POST) {
         ' . get_token_field() . pg_form_saved_once_field() . '
         ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'order_id', 'name' => 'order_id')) . '
         ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'invoice_id', 'name' => 'invoice_id')) . '
+        ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'ship_to_id', 'name' => 'ship_to_id')) . '
         <div class="row">
 
             <!--
@@ -172,6 +240,8 @@ if (!$_POST) {
                     ' . erp_waybill_form_aside_cards($liveform, array(
                         'order' => $order,
                         'invoice' => $invoice,
+                        'address' => (($addresses !== null) && $addresses['several']) ? erp_waybill_addresses_name($addresses, $pick['ship_to_id']) : '',
+                        'address_url' => (($addresses !== null) && (count($addresses['missing']) > 1)) ? $source_url : '',
                     )) . '
                 </div>
             </div>
@@ -202,7 +272,7 @@ if (!$_POST) {
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) wrote "Array" into the address, the carrier and the driver.
-    pg_request_single_values(array('account_id', 'order_id', 'invoice_id', 'issue_date', 'ship_date', 'ship_time', 'ship_to_title', 'ship_to_address',
+    pg_request_single_values(array('account_id', 'order_id', 'invoice_id', 'ship_to_id', 'issue_date', 'ship_date', 'ship_time', 'ship_to_title', 'ship_to_address',
         'ship_to_district', 'ship_to_city', 'ship_to_state', 'ship_to_country', 'carrier_title', 'carrier_vkn', 'plate', 'driver_name', 'driver_tckn', 'notes'));
 
     $liveform->add_fields_to_session();
@@ -215,6 +285,9 @@ if (!$_POST) {
         $back_url .= '?invoice_id=' . (int) $liveform->get_field_value('invoice_id');
     } elseif ((int) $liveform->get_field_value('order_id') > 0) {
         $back_url .= '?order_id=' . (int) $liveform->get_field_value('order_id');
+    }
+    if (($back_url !== $self_url) && ((int) $liveform->get_field_value('ship_to_id') > 0)) {
+        $back_url .= '&ship_to_id=' . (int) $liveform->get_field_value('ship_to_id');
     }
 
     if (!$read['success']) {
@@ -235,6 +308,14 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_document = new liveform('edit_erp_waybill');
     $liveform_document->add_notice(lang(array('string' => 'Delivery note {var:1} created.', 'vars' => h($result['full_number']))));
+
+    // The order's other addresses still wait for theirs.
+    $noted_order_id = (int) $read['data']['order_id'];
+    $addresses = ($noted_order_id > 0) ? erp_waybill_addresses_read($noted_order_id) : null;
+    if (($addresses !== null) && $addresses['missing']) {
+        $liveform_document->add_notice(h(lang(array('string' => 'Addresses of the order still without a delivery note: {var:1}.', 'vars' => (string) count($addresses['missing']))))
+            . ' <a href="add_erp_waybill.php?order_id=' . $noted_order_id . '">' . lang('Write the next one') . '</a>');
+    }
 
     // What the note filled in elsewhere, said once.
     $written_back = (array) ($result['written_back'] ?? array());
