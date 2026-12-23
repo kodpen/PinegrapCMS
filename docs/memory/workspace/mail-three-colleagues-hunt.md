@@ -1,6 +1,6 @@
 ---
 name: mail-three-colleagues-hunt
-description: Bug hunt of one customer e-mail conversation three colleagues handle at once (2026-12-23, #19034): seven faults fixed, what read clean, what was left
+description: Bug hunt of one customer e-mail conversation three colleagues handle at once (2026-12-23, #19034): eight faults fixed, what read clean, what was left
 ---
 
 ## What was walked?
@@ -12,6 +12,7 @@ description: Bug hunt of one customer e-mail conversation three colleagues handl
 - An answer set for later counted as the first answer from when it was written, and stood above the mail that came before it left: `mail-answer-left.md`.
 - "Remind me if no answer comes" on a Send later mail was lost when the customer wrote before it left: `mail-no-answer.md`.
 - The list's search found neither a subject changed on the way nor an attachment's name: `mail-list.md`.
+- An answer to a conversation in an archived channel stopped the reading of the whole mailbox (#19054): `mail-archived-channel.md`.
 
 ## What read clean? (read in the code)
 - Recipients: To is always the conversation's customer; Reply to all takes the newest mail's others without the box and the customer; Bcc and Cc survive a draft and Undo.

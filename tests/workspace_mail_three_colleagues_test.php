@@ -139,3 +139,19 @@ function test_workspace_mail_three_search_finds_files_and_subjects()
 	pg_assert_contains("m.file_name LIKE '%lamp%'", $where, 'an attachment\'s name');
 	pg_assert_contains('m.deleted_at = 0', $where, 'not a file taken away');
 }
+
+// ── An archived channel ──────────────────────────────────────────────────
+
+function test_workspace_mail_three_answer_to_an_archived_channel()
+{
+	$ingest = pg_test_function_source('ws_mail_ingest');
+	$place = strpos($ingest, 'ws_mail_phone_ingest_place($conversation, $conversation ? ws_channel((int) $conversation[\'channel_id\']) : null, ws_mail_route_channel($box, $parsed))');
+
+	pg_assert_true($place !== false, 'placed as a WhatsApp or SMS message is: a new conversation in the mailbox\'s channel');
+	pg_assert_true(($place !== false) && ($place < strpos($ingest, "'reason' => 'no_channel'")), 'refused only when the mailbox has no channel either');
+	pg_assert_true(strpos($ingest, '$opened = !$conversation;') > strpos($ingest, "'reason' => 'no_channel'"), 'the conversation left there is not joined');
+
+	$archived = array('id' => 9, 'archived_at' => 5);
+	pg_assert_same(null, ws_mail_phone_ingest_place(array('id' => 41), array('id' => 3, 'archived_at' => 5), $archived)['channel']);
+	pg_assert_same('stop', ws_mail_fetch_outcome(array('status' => 'refused', 'reason' => 'no_channel')), 'the mailbox\'s own channel archived: the reading stops as before');
+}
