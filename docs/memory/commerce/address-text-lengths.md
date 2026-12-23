@@ -1,6 +1,6 @@
 ---
 name: address-text-lengths
-description: How long a name, address or phone may be on the checkout, the address book and the profile, who checks it, and what a marketplace address longer than the columns does
+description: How long a name, address or phone may be on the checkout, the address book and the profile, who checks it, and what a marketplace address longer than 50 characters does
 module: address_lengths
 ---
 
@@ -17,12 +17,12 @@ module: address_lengths
 ## What was the symptom?
 - A designed checkout drew its boxes without a length: "Atatürk Mahallesi Cumhuriyet Caddesi Gül Apartmanı No:123 Kat:4 Daire:17" was stored up to "Apartmanı" and the order went through; nobody was told the door number was gone.
 
-## What happens to a marketplace address longer than Address 1?
+## What happens to a marketplace address over 50 characters?
 - `mp_order_address_lines()` (`includes/api/outbound/orders.php`): the first line goes on in Address 2, cut between two words, in front of what the marketplace sent there (Trendyol and n11 send the whole street in one line). The order's billing address, the recipient and the contact are written the same way. Before, each line was cut on its own.
 - More than both lines hold: the delivery address is written whole to the site log (the activity log). Not to the package's note (`last_error`): a note takes the package out of the shipment report.
 
 ## What is left?
-- Still 50 (#17946): the boxes of `get_shipping_address_and_arrival.php` and `get_express_order.php`, the Site API's contact fields (`includes/api/schema.php`), the Workspace's contact change (`includes/workspace/changes.php`) and the 50 the designer's cards write.
+- Still 50 (#17946): the marketplace split (`mp_order_address_lines()`), the boxes of `get_shipping_address_and_arrival.php` and `get_express_order.php`, the Site API's contact fields (`includes/api/schema.php`), the Workspace's contact change (`includes/workspace/changes.php`) and the 50 the designer's cards write.
 
 ## What does a carrier or a payment service with a shorter limit do?
 - The whole address goes out or nothing does: `pg_address_carrier_limit_error()` tells the shop before the call. Basit Kargo 200, Aras 250 (the driver's own number, Aras states none), Shippo 121 + 100 in two lines (`pg_address_lines_fit()` moves the rest to the second), PayTR 400 (the payment is refused with a sentence).
