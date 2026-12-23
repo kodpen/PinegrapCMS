@@ -81,7 +81,11 @@ function test_log_screens_share_the_notices()
 	pg_assert_contains('pg_log_missing_table_notice(', $audit);
 	pg_assert_contains('pg_log_unread_notice(', $audit);
 	pg_assert_contains('pg_log_unread_list(', $audit);
-	pg_assert_same(0, preg_match('/=== false\) \{\s*output_error\(/', $audit), 'Audit trail: no error page for its list');
+	// The CSV export stands first and answers with a file, so a failed one has
+	// no screen to show a notice on; the list is everything after it.
+	$list = (string) strstr($audit, 'fclose($audit_view_file);');
+	pg_assert_contains('pg_log_unread_list(', $list, 'Audit trail: the list comes after the export');
+	pg_assert_same(0, preg_match('/=== false\) \{\s*output_error\(/', $list), 'Audit trail: no error page for its list');
 	pg_assert_same(0, preg_match('/\bdb_(values|items|item|value)\(/', $audit), 'a read that may fail uses db_q()');
 	pg_assert_same(0, preg_match('/=== false\) \{\s*output_error\(/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php')), 'Sends: no error page for its list');
 }
