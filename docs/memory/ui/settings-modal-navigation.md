@@ -12,7 +12,7 @@ description: Settings modal vs rest of panel: no settings breadcrumbs/back butto
 ## How does a non-link control navigate without being swallowed?
 - Call `pgSettingsGo(url)`. The header back button is a `<button>` with `onclick`; the delegated listener never sees it. `pg_page_shell`'s `cancel['url']` therefore goes through it; a screen writing `window.location` by hand via `cancel['onclick']` bypasses the dialog.
 - A link the dialog answers cancels its click, so `pg_preloader_markup()`'s leaving bar never starts: it follows real navigations only (`loading-curtain.md`). `pgSettingsModal.asked(a)` is the one list of the addresses the dialog claims.
-- A dialog does its own link handoff: the command palette's settings chip calls `stopPropagation()`, hides the search box and opens the settings in its `hidden` handler (`pgUI.dialog.on($modal, 'hidden', …, {once: true})`), so one dialog gives way to the other instead of opening while the first is still closing.
+- A dialog does its own link handoff: the panel search's settings line asks `pgSettingsModal.asked()` and opens the settings once the search window has closed (`choose()` in `pg_panel_search.js`), so one dialog gives way to the other instead of opening while the first is still closing.
 
 ## How does a tool that ends on another screen return to settings?
 - Use `pg_settings_return_url()`. There is no settings screen to return to; the address becomes `welcome.php#settings/<pane>/<card>` and the dialog opens itself on arrival. Users: `cloudflare`, `software_update`, `view_parasut_inbox`. Clear Cache and Clean Up are started from `system_tools.php` and return there with `liveform('system_tools')`, which that screen prints (#5872: they landed on the dashboard under the unrelated General pane).

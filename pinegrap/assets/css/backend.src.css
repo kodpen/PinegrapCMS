@@ -34099,8 +34099,13 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     font-size: .8125rem;
     color: var(--pg-warning-fg-emphasis);
 }
-/* The search window (assets/js/pg_search_window.js); its colour is the
-   Workspace's, whose box it is (assets/js/workspace_palette.js). */
+/* The search window (assets/js/pg_search_window.js) of the panel's search box
+   and the Workspace's: the Workspace's accent where that is set, else the
+   panel's own, each with its dark value. */
+.pg-search-window {
+    --pg-search-window-accent: var(--ws-accent, var(--pg-primary-ink));
+    --pg-search-window-accent-rgb: var(--ws-accent-rgb, var(--pg-primary-ink-rgb));
+}
 .pg-search-window.dialog {
     margin-top: 8vh;
 }
@@ -34117,9 +34122,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     font-size: 1.1rem;
     text-align: center;
 }
-/* A bare search box in the window's head: the head draws the frame. */
+/* A bare search box in the window's head: the head draws the frame, also
+   where a Workspace screen rings every focused field. */
 .pg-search-window-input,
-.pg-search-window-input:focus {
+.pg-search-window .pg-search-window-input:focus-visible {
     flex: 1;
     min-width: 0;
     -webkit-appearance: none;
@@ -34178,8 +34184,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .pg-search-window-kind.active {
     border-color: transparent;
-    background: rgba(var(--ws-accent-rgb), .14);
-    color: var(--ws-accent);
+    background: rgba(var(--pg-search-window-accent-rgb), .14);
+    color: var(--pg-search-window-accent);
 }
 .pg-search-window-kind:disabled {
     opacity: .65;
@@ -34218,7 +34224,13 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     cursor: pointer;
 }
 .pg-search-window-item.active {
-    background: rgba(var(--ws-accent-rgb), .1);
+    background: rgba(var(--pg-search-window-accent-rgb), .1);
+}
+.pg-search-window-more {
+    color: var(--pg-search-window-accent);
+}
+.pg-search-window-more > .pg-search-window-icon {
+    color: inherit;
 }
 .pg-search-window-icon {
     flex: 0 0 1.6rem;
@@ -34227,6 +34239,13 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .pg-search-window-face {
     flex: 0 0 auto;
+}
+.pg-search-window-picture {
+    display: block;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: .35rem;
+    object-fit: cover;
 }
 .pg-search-window-main {
     flex: 1 1 auto;
@@ -34246,7 +34265,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     color: var(--pg-fg-2);
     text-decoration: line-through;
 }
-.pg-search-window-date {
+.pg-search-window-date,
+.pg-search-window-type {
     flex: 0 0 auto;
     color: var(--pg-fg-2);
     font-size: .75rem;

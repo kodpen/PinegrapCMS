@@ -169,6 +169,15 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Short Links' => lang('Short Links'),
         'Search...' => lang('Search...'),
         'Load More' => lang('Load More'),
+        // The panel's search box (assets/js/pg_panel_search.js).
+        'Search' => lang('Search'),
+        '↑ ↓ to move, Enter to open, Esc to close' => lang('↑ ↓ to move, Enter to open, Esc to close'),
+        '{var:1} found' => lang('{var:1} found'),
+        'Searching…' => lang('Searching…'),
+        'Show all ({var:1})' => lang('Show all ({var:1})'),
+        'Type for results' => lang('Type for results'),
+        'Screens and settings' => lang('Screens and settings'),
+        'Best matches' => lang('Best matches'),
         'No Search Result' => lang('No Search Result'),
         'The picker is not loaded on this screen.' => lang('The picker is not loaded on this screen.'),
         'No text yet. Aim for {var:1} to {var:2} characters.' => lang('No text yet. Aim for {var:1} to {var:2} characters.'),
@@ -3309,10 +3318,10 @@ function output_header($properties = false)
     // Expanded search, centred in the header, wide screens only.
     //
     // A button dressed as a field rather than a second input. The search is a
-    // command palette -- results, keyboard navigation, paging and the Ctrl+K
-    // binding all live inside #SearchBox -- and a real input out here would be
-    // a second implementation of every one of them. This opens the same
-    // dialog, so there is one search with two ways in, and the compact button
+    // window of its own -- results, keyboard navigation, paging and the Ctrl+K
+    // binding all live in assets/js/pg_panel_search.js -- and a real input out
+    // here would be a second implementation of every one of them. This opens
+    // the same window, so there is one search with two ways in, and the compact button
     // in the right cluster stands down while this is on screen.
     //
     // The toolbar gets it too. It did not use to: output_toolbar() filled the
@@ -3383,7 +3392,7 @@ function output_header($properties = false)
     if (empty($properties['hide_menu'])) {
         $output_header_search = '
                 <div class="pg-searchbar pg-search-enable d-none">
-                    <button type="button" class="pg-searchbar-field no-popover" data-bs-toggle="dialog" data-bs-target="#SearchBox" aria-label="' . lang('Search') . '">
+                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '">
                         <span class="bi bi-search pg-searchbar-icon" aria-hidden="true"></span>
                         <span class="pg-searchbar-text">' . lang('Search...') . '</span>
                         <span class="pg-searchbar-kbd" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
@@ -3428,7 +3437,7 @@ function output_header($properties = false)
     $output_search_button = '
                 <ul class="navbar-nav d-none" id="EnableSearch">
                     <li class="nav-item  no-popover"  title="' . lang('Search') . ' (Ctrl+K | &#8984;+K)">
-                        <button type="button" class="btn" data-bs-toggle="dialog" data-bs-target="#SearchBox" aria-label="' . lang('Search') . '"><span class="bi bi-search"></span></button>
+                        <button type="button" class="btn" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '"><span class="bi bi-search"></span></button>
                     </li>
                 </ul>';
 
@@ -3566,27 +3575,6 @@ function output_header($properties = false)
     <div class="software-container ' . $menu_expanded_class . $menu_hidden_class . $menu_drawer_class . '"' . $menu_navigator_attribute . '>
         ' . $output_navbar . '
         ' . $output_bell_drawer . $output_software_sidebar . $output_settings_modal . $output_ask_drawer . '
-        <dialog class="dialog dialog-lg pg-dialog-centered shadow" id="SearchBox" aria-label="' . h(lang('Search')) . '">
-              <div class="dialog-header border-0 px-5 py-3 gap-3 ">
-                <span class="bi bi-search fs-lg fg-secondary flex-shrink-0"></span>
-                <form class="search_form disable_shortcut d-flex align-items-center flex-grow-1 position-relative" role="search">
-                    <label for="query" class="visually-hidden">' . lang('Search') . '</label>
-                    <input type="text" id="query" class="query form-control border-0 shadow-none no-popover fs-lg px-1" name="query" placeholder="' . lang('Search...') . '" value="" autocomplete="off">
-                    <button type="button" class="clear btn btn-sm btn-link fg-secondary no-popover d-none position-absolute end-0 bi bi-x-lg" title="' . lang('Reset') . '"></button>
-                </form>
-                <span class="fg-secondary small flex-shrink-0 d-none md:d-inline opacity-50 user-select-none" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
-                <button type="button" class="btn-close ms-1 flex-shrink-0" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
-              </div>
-              <div class="dialog-body px-5 py-5" style="min-height:200px;max-height:65vh;overflow-y:auto;">
-                <div class="search_results_empty_box text-center py-12 fg-secondary">
-                  <span class="bi bi-search d-block fs-4xl mb-3 opacity-25"></span>
-                  <span class="d-block">' . lang('Type for results') . '</span>
-                </div>
-                <div id="search_results"></div>
-              </div>
-        </dialog>
-
-
         ' . $output_shortcuts_dialog . '
 
         <div class="software-content' . ($output_section_nav_slot !== '' ? ' pg-awaiting-rail' : '') . '">

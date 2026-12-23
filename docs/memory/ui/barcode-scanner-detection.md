@@ -7,7 +7,7 @@ description: Barcode stock screens and Create Order: the scanner listener ignore
 - `barcode_increase_inventory.php`, `barcode_decrease_inventory.php` (inline copy of jQuery Scanner Detection 1.2.1) and Create Order (`assets/js/add_order.js`, its own copy; not a `pg_js_bundles()` bundle). Each binds `scannerDetection()` on `document` with `timeBeforeScanTest: 200`, `avgTimeByChar: 100`, minLength 2.
 
 ## Why must the listener ignore fields?
-- On `document` it sees every keypress, the panel header's too (Ctrl+K search `input#query`, Workspace quick note, Site Settings dialog). Two keys under 200 ms apart and a pause count as a scan. The stock screens then wrote the fragment into Last Scan and posted it: an alert "No product found with this barcode/sku/id." broke the typing, and a fragment equal to a SKU (`products.name`) really moved the stock. The plugin's keydown branch also swallowed a quick Tab or Enter after such a key.
+- On `document` it sees every keypress, the panel header's too (Ctrl+K search, Workspace quick note, Site Settings dialog). Two keys under 200 ms apart and a pause count as a scan. The stock screens then wrote the fragment into Last Scan and posted it: an alert "No product found with this barcode/sku/id." broke the typing, and a fragment equal to a SKU (`products.name`) really moved the stock. The plugin's keydown branch also swallowed a quick Tab or Enter after such a key.
 - Now all three pass `ignoreIfFocusOn: 'input, textarea, select, [contenteditable="true"], [contenteditable=""]'`, so keys typed in a field are never collected. A scan with focus on the page or on a button works as before; the screens' own Last Scan / Quantity fields were already skipped.
 
 ## What does onComplete drop?
