@@ -240,26 +240,28 @@ function pg_design_ai_picture_box($layer, $op, $bw, $bh)
  * @param mixed      $layers     the tool's layers
  * @param array      $catalog    lower case family => family (the Google
  *                               catalogue and the site's fonts)
- * @return array error ('' or why not), doc (arrays), texts (how many)
+ * @return array error ('' or why not), doc (arrays), texts (how many), code
+ *               (what was refused: background, layers, kept or a code of
+ *               pg_design_ai_picture_layer_error()), at (that layer's place)
  */
 function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalog)
 {
-    $fail = function ($error) {
-        return array('error' => $error, 'doc' => null, 'texts' => 0);
+    $fail = function ($error, $code, $at = null) {
+        return array('error' => $error, 'doc' => null, 'texts' => 0, 'code' => $code, 'at' => $at);
     };
 
     if (!preg_match('/^#[0-9a-f]{6}$/i', (string) $background)) {
-        return $fail('background is a colour such as #ffffff. Nothing was drawn.');
+        return $fail('background is a colour such as #ffffff. Nothing was drawn.', 'background');
     }
 
     if (($layers !== null) && !is_array($layers)) {
-        return $fail('layers is a list. Nothing was drawn.');
+        return $fail('layers is a list. Nothing was drawn.', 'layers');
     }
 
     $layers = array_values((array) $layers);
 
     if (count($layers) > PG_DESIGN_AI_PICTURE_LAYERS) {
-        return $fail('A picture takes at most ' . PG_DESIGN_AI_PICTURE_LAYERS . ' layers. Nothing was drawn.');
+        return $fail('A picture takes at most ' . PG_DESIGN_AI_PICTURE_LAYERS . ' layers. Nothing was drawn.', 'layers');
     }
 
     $doc = array(
@@ -281,13 +283,13 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
 
     foreach ($layers as $i => $op) {
         if (!is_array($op)) {
-            return $fail(pg_design_ai_picture_layer_error($i, 'type'));
+            return $fail(pg_design_ai_picture_layer_error($i, 'type'), 'type', $i);
         }
 
         $type = (string) ($op['type'] ?? '');
 
         if (!in_array($type, array('text', 'shape'), true)) {
-            return $fail(pg_design_ai_picture_layer_error($i, 'type'));
+            return $fail(pg_design_ai_picture_layer_error($i, 'type'), 'type', $i);
         }
 
         // A text in no named font is set in Roboto, which the server has a
@@ -300,13 +302,13 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
         $layer = ws_canvas_write_layer($doc, $op, null, $catalog);
 
         if (!is_array($layer)) {
-            return $fail(pg_design_ai_picture_layer_error($i, (string) $layer));
+            return $fail(pg_design_ai_picture_layer_error($i, (string) $layer), (string) $layer, $i);
         }
 
         $layer = pg_design_ai_picture_box($layer, $op, $bw, $bh);
 
         if ($layer === null) {
-            return $fail(pg_design_ai_picture_layer_error($i, 'box'));
+            return $fail(pg_design_ai_picture_layer_error($i, 'box'), 'box', $i);
         }
 
         if ($type === 'text') {
@@ -320,10 +322,10 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
     // documents (a data: address in a text, too long): refused here, before
     // a blank picture is saved that no browser would ever draw.
     if (pg_image_editor_canvas_doc_json(json_decode(json_encode($doc))) === '') {
-        return $fail('The layers cannot be kept as a canvas picture; a text may not hold a data: address. Nothing was drawn.');
+        return $fail('The layers cannot be kept as a canvas picture; a text may not hold a data: address. Nothing was drawn.', 'kept');
     }
 
-    return array('error' => '', 'doc' => $doc, 'texts' => $texts);
+    return array('error' => '', 'doc' => $doc, 'texts' => $texts, 'code' => '', 'at' => null);
 }
 
 /**
@@ -428,16 +430,7 @@ function pg_design_ai_picture_precheck($tree, $earlier, $args)
  */
 function pg_design_ai_picture_forget($drawn)
 {
-    $file_id = (int) ($drawn['file_id'] ?? 0);
-    $name = basename((string) ($drawn['name'] ?? ''));
-
-    if (($file_id <= 0) || ($name === '')) {
-        return;
-    }
-
-    pg_file_versions_delete_file($file_id);
-    db_q("DELETE FROM files WHERE id = ?", array($file_id));
-    @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+    pg_picture_drawing_forget((int) ($drawn['file_id'] ?? 0), (string) ($drawn['name'] ?? ''));
 }
 
 /**
@@ -454,8 +447,6 @@ function pg_design_ai_picture_forget($drawn)
 function pg_design_ai_picture_draw($user, $page, $tree, $args)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
 
     $node_id = pg_design_ai_picture_arg($args, 'node');
     $nodes = array();
@@ -506,54 +497,25 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         return array('error' => $folder['error']);
     }
 
-    $doc = $made['doc'];
-    $png = '';
-
-    // Drawn here where this server draws every part; the base file is the
-    // one picture it reads, from its own copy.
-    if (!empty(pg_image_draw_can()['shapes'])) {
-        $png = pg_image_draw_document($doc, function ($src) use ($base) {
-            return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
-        });
-    }
-
-    $pending = ($png === '');
-
-    if ($pending) {
-        $png = ws_canvas_blank_png($bw, $bh, $doc['artboard']['background']);
-        $doc['picture'] = 'pending';
-    }
-
-    $name = get_unique_name(array('name' => prepare_file_name(pg_image_editor_canvas_file_name(mb_substr(pg_design_ai_picture_arg($args, 'name'), 0, 80), 'png', lang('Picture'))), 'type' => 'file'));
-
-    if (pg_upload_name_blocked($name) || !pg_image_editor_put(FILE_DIRECTORY_PATH . '/' . $name, $png)) {
-        return array('error' => 'The picture could not be saved.');
-    }
-
-    if (!$pending) {
-        pg_process_image_file(FILE_DIRECTORY_PATH . '/' . $name);
-    }
-
-    $record = pg_image_editor_record('new', $name, (int) $folder['folder'], 'png', null, $user);
-
-    if (($record[0]['status'] ?? '') !== 'success') {
-        @unlink(FILE_DIRECTORY_PATH . '/' . $name);
-
-        return array('error' => 'The picture could not be saved.');
-    }
-
-    $file_id = (int) $record[0]['id'];
-
     // Kept as an agent's version: the Artifact Canvas opens it with its
-    // layers, and its texts enter the site's translation.
-    // A pending picture whose document was not kept is a blank no browser
-    // draws: it is taken away again rather than proposed for the page.
-    if (!pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $user['id'], 'agent', true) && $pending) {
-        db_q("DELETE FROM files WHERE id = ?", array($file_id));
-        @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+    // layers, and its texts enter the site's translation. A pending one is
+    // drawn by its card.
+    $written = pg_picture_drawing_write((int) $user['id'], $made['doc'], array(
+        'folder' => (int) $folder['folder'],
+        'name'   => pg_image_editor_canvas_file_name(mb_substr(pg_design_ai_picture_arg($args, 'name'), 0, 80), 'png', lang('Picture')),
+        'paths'  => function ($src) use ($base) {
+            return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+        },
+    ));
 
+    if ($written['error'] !== '') {
         return array('error' => 'The picture could not be saved.');
     }
+
+    $file_id = $written['file_id'];
+    $name = $written['name'];
+
+    log_activity(lang(array('string' => 'file ({var:1}) was created in the Artifact Canvas', 'vars' => $name)), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
 
     return array(
         'ok'      => true,
@@ -566,7 +528,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         'folder'  => $folder['name'],
         'alt'     => mb_substr(pg_design_ai_picture_arg($args, 'alt'), 0, 250),
         'node'    => $node_id,
-        'pending' => $pending,
+        'pending' => $written['pending'],
     );
 }
 
@@ -782,26 +744,10 @@ function pg_design_ai_picture_take($user, $file_id, $version, $picture)
         return $refuse;
     }
 
-    $claimed = db_q("UPDATE file_versions SET doc_json = ?, doc_hash = ?, size = ? WHERE version_id = ? AND doc_hash = ?", array(
-        $json, sha1($json), strlen($png['data']), (int) $newest['version_id'], (string) $newest['doc_hash']));
+    $error = pg_picture_drawing_claim($newest, (string) $file['name'], $json, $png['data']);
 
-    if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
-        return $refuse;
-    }
-
-    $path = FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']);
-
-    if (!pg_image_editor_put(pg_file_versions_path($newest), $png['data']) || !pg_image_editor_put($path, $png['data'])) {
-        db_q("UPDATE file_versions SET doc_json = ?, doc_hash = ?, size = ? WHERE version_id = ?", array(
-            (string) $newest['doc_json'], (string) $newest['doc_hash'], (int) $newest['size'], (int) $newest['version_id']));
-
-        return array('ok' => false, 'error' => lang('The file could not be saved.'));
-    }
-
-    db_q("UPDATE files SET size = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(strlen($png['data']), (int) $file_id));
-
-    if (function_exists('pg_file_cache_forget')) {
-        pg_file_cache_forget((int) $file_id);
+    if ($error !== '') {
+        return array('ok' => false, 'error' => $error);
     }
 
     return array('ok' => true, 'error' => '');

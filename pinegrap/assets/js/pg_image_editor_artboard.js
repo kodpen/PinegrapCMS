@@ -2486,6 +2486,22 @@
         return body;
     }
 
+    // A painter for a still: the editor's prototype on doc, with the state
+    // its layer types read while loading and painting, and no stage.
+    function stillPainter(doc, fileId, name) {
+        var painter = Object.create(Editor.prototype);
+
+        painter.doc = doc;
+        painter.opts = { fileId: fileId, fileName: name };
+        painter.file = { name: name };
+        painter.pictures = {};
+        painter.textFonts = {};
+        painter.layersDirty = true;
+        painter.renderView = function () { /* no stage to draw */ };
+
+        return painter;
+    }
+
     // One language's picture: its words in the layers, each changed text
     // fitted by M.languageFitted() (grown into its free room, wrapped
     // between words past its width, smaller only past that, never under the
@@ -2505,15 +2521,7 @@
             return Promise.resolve(null);
         }
 
-        var painter = Object.create(Editor.prototype), mark = false, size = M.docSize(put.doc);
-
-        painter.doc = put.doc;
-        painter.opts = { fileId: this.langFileId, fileName: data.name || '' };
-        painter.file = { name: data.name || '' };
-        painter.pictures = {};
-        painter.textFonts = {};
-        painter.layersDirty = true;
-        painter.renderView = function () { /* no stage to draw */ };
+        var painter = stillPainter(put.doc, this.langFileId, data.name || ''), mark = false, size = M.docSize(put.doc);
 
         return (photo ? this.langBaseImage(data) : Promise.resolve(null)).then(function (img) {
             painter.img = img;
@@ -2780,6 +2788,53 @@
             });
         }).then(null, function () {
             return { status: 'failed', message: '' };
+        });
+    };
+
+    // A picture written into Files that the server left to a browser (its
+    // version marked pending, includes/fn/picture_drawing.php), drawn as a
+    // save draws it and taken once. Answers { status: drawn | skipped (drawn
+    // or changed meanwhile) | failed, message }.
+    X.drawPending = function (fileId, version) {
+        var d = drawer(fileId), end = function (r) {
+            return { status: (r && (r.status === 'success')) ? 'drawn' : 'failed', message: (r && r.message) || '' };
+        };
+
+        return d.request({ action: 'drawing', file_id: fileId, version: version }).then(function (data) {
+            var photo, opened, painter;
+
+            if (!data || (data.status !== 'success')) {
+                return { status: 'skipped', message: (data && data.message) || '' };
+            }
+
+            photo = (data.kind === 'photo');
+            opened = photo ? M.versionOpenDoc(data.doc, fileId) : M.canvasOpenDoc(data.doc);
+
+            if (!opened) {
+                return end(null);
+            }
+
+            painter = stillPainter(opened, fileId, data.name || '');
+
+            return (photo ? d.langBaseImage(data) : Promise.resolve(null)).then(function (img) {
+                painter.img = img;
+
+                return painter.layersReady();
+            }).then(function () {
+                var body = photo ? photoParts(painter) : { picture: painter.drawArtboard() };
+
+                if (!body) {
+                    return end(null);
+                }
+
+                body.action = 'drawing_take';
+                body.file_id = fileId;
+                body.version = version;
+
+                return d.request(body).then(end);
+            });
+        }).then(null, function () {
+            return end(null);
         });
     };
 
