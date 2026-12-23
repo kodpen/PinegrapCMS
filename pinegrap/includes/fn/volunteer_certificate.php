@@ -362,9 +362,12 @@ function pg_volunteer_thanks_send(array $programme, $volunteer_id)
     }
 
     if (($person['email'] !== '') && ($person['state'] !== 'left')) {
-        $message = pg_volunteer_message($programme['texts'] ?? array(), 'thanks', array('name' => $person['name'], 'programme' => (string) $programme['name']));
-        $message['body'] .= "\n\n" . lang(array('string' => 'You have given {var:1} approved hours so far. You can print your hours certificate on your volunteering page.', 'vars' => array($due)));
-        _pg_volunteer_mail($person['email'], $message);
+        _pg_volunteer_mail($person['email'], function () use ($programme, $person, $due) {
+            $message = pg_volunteer_message($programme['texts'] ?? array(), 'thanks', array('name' => $person['name'], 'programme' => (string) $programme['name']));
+            $message['body'] .= "\n\n" . lang(array('string' => 'You have given {var:1} approved hours so far. You can print your hours certificate on your volunteering page.', 'vars' => array($due)));
+
+            return $message;
+        });
     }
 
     return $due;

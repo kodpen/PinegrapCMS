@@ -451,13 +451,19 @@ function pg_volunteer_week_copy_store($programme_id, $monday, $user_id)
 }
 
 /**
- * Sends one plain-text e-mail to a volunteer through the queue.
+ * Sends one plain-text e-mail to a volunteer or a coordinator through the
+ * queue. The text is built here, in the reader's language: the request may
+ * be a coordinator's, another volunteer's or the job's.
  *
- * @param string $to
- * @param array  $message subject, body
+ * @param string   $to
+ * @param callable $build  gives array(subject, body)
+ * @param string   $reader 'volunteer' (the site's language), 'own' (the
+ *                         volunteer whose request this may be) or 'staff'
  */
-function _pg_volunteer_mail($to, array $message)
+function _pg_volunteer_mail($to, callable $build, $reader = 'volunteer')
 {
+    $message = ($reader === 'staff') ? pg_staff_lang($build) : pg_site_lang($build, $reader === 'own');
+
     email(array(
         'to'                 => $to,
         'from_name'          => ORGANIZATION_NAME,
@@ -521,10 +527,12 @@ function pg_volunteer_shift_remove(array $programme, array $shift)
     foreach ($shift['signups'] as $signup) {
         if (in_array((int) $signup['volunteer_id'], $told, true) && validate_email_address((string) $signup['email_address'])) {
             $told = array_diff($told, array((int) $signup['volunteer_id']));
-            _pg_volunteer_mail((string) $signup['email_address'], array(
-                'subject' => strtr(lang('{programme}: a shift was cancelled'), array('{programme}' => $programme['name'])),
-                'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . strtr(lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
-            ));
+            _pg_volunteer_mail((string) $signup['email_address'], function () use ($programme, $shift, $signup) {
+                return array(
+                    'subject' => strtr(lang('{programme}: a shift was cancelled'), array('{programme}' => $programme['name'])),
+                    'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . strtr(lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
+                );
+            });
         }
     }
 

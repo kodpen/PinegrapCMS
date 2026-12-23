@@ -122,3 +122,29 @@ function test_reader_language_store_credit()
 
 	pg_assert_same($site, pg_order_mail_lang(array(), 'pg_tr_language'), 'a row without the column');
 }
+
+// A volunteer's e-mail is built by the sender's request; no caller hands over
+// a text worded before the reader's language is held.
+function test_reader_language_volunteer_mails()
+{
+	$source = pg_test_function_source('_pg_volunteer_mail');
+
+	pg_assert_contains("(\$reader === 'staff') ? pg_staff_lang(\$build) : pg_site_lang(\$build, \$reader === 'own')", $source, 'each reader\'s language');
+
+	$calls = 0;
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_*.php') as $file) {
+		preg_match_all('/^\s+_pg_volunteer_mail\(.*$/m', pg_test_read_source($file), $found);
+
+		foreach ($found[0] as $line) {
+			pg_assert_contains(', function () use (', $line, basename($file));
+			$calls++;
+		}
+	}
+
+	pg_assert_same(9, $calls, 'every call is read');
+	pg_assert_contains("}, 'staff');", pg_test_function_source('_pg_volunteer_self_move'), 'the coordinators read the software language');
+	pg_assert_contains("}, 'staff');", pg_test_function_source('pg_volunteer_document_notices_run'), 'of a document too');
+	reader_language_test_inside('pg_volunteer_send', 'pg_site_lang(', '_pg_volunteer_send(', 'calls and reminders');
+	reader_language_test_inside('pg_volunteer_move', '$message = pg_site_lang(', "'welcome'", 'the welcome');
+}
