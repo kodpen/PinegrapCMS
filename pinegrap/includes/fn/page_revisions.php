@@ -845,6 +845,9 @@ function pg_page_revision_get($page_id, $revision_no)
         'user_username'  => (string) ($row['user_username'] ?? ''),
         'source'         => (string) $row['source'],
         'created_at'     => (int) $row['created_at'],
+        // What the revision needs that is no longer there, for the question
+        // before it is loaded.
+        'gone'           => pg_page_revision_gone($row['page_tree_json']),
     );
 }
 
