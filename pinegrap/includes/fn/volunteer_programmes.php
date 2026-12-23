@@ -891,7 +891,9 @@ function pg_volunteer_move(array $programme, array $volunteer, $to, $user_id)
     }
 
     if (($volunteer['state'] === 'applied') && validate_email_address((string) $volunteer['email_address'])) {
-        $message = pg_volunteer_message($programme['texts'], 'welcome', array('name' => (string) $volunteer['first_name'], 'programme' => $programme['name']));
+        $message = pg_site_lang(function () use ($programme, $volunteer) {
+            return pg_volunteer_message($programme['texts'], 'welcome', array('name' => (string) $volunteer['first_name'], 'programme' => $programme['name']));
+        });
         email(array(
             'to'                 => (string) $volunteer['email_address'],
             'from_name'          => ORGANIZATION_NAME,

@@ -390,7 +390,11 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
         $channel = ((int) $survey['ws_channel_id'] > 0) ? ws_channel((int) $survey['ws_channel_id']) : null;
         $channel = (is_array($channel) && ((int) $channel['archived_at'] === 0)) ? $channel : null;
         $viewer = ($owner_id > 0) ? ws_change_viewer_for_id($owner_id) : null;
-        $input = pg_feedback_followup_input($row, $survey, $owner_id, $channel ? (int) $channel['id'] : 0, $now);
+        // Staff read the task and the line; the request is the customer's
+        // answer, which a page in another site language may have sent.
+        $input = pg_staff_lang(function () use ($row, $survey, $owner_id, $channel, $now) {
+            return pg_feedback_followup_input($row, $survey, $owner_id, $channel ? (int) $channel['id'] : 0, $now);
+        });
 
         if (is_array($viewer) && !empty($viewer['member']) && $input) {
             $opened = ws_followup_task_open($viewer, $input);
@@ -402,7 +406,9 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
         }
 
         if ($channel) {
-            ws_message_system((int) $channel['id'], pg_feedback_followup_line($row, $survey, $task_id), $task_id);
+            ws_message_system((int) $channel['id'], pg_staff_lang(function () use ($row, $survey, $task_id) {
+                return pg_feedback_followup_line($row, $survey, $task_id);
+            }), $task_id);
         }
     }
 

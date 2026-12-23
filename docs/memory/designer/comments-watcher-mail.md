@@ -18,6 +18,8 @@ description: Who gets the watcher e-mail about a new comment: only watchers who 
 - Architect (2026-12-13): a watcher who lost access getting the comment's text by mail is an access leak, not a product choice; the mail follows the page's own view access.
 - Before #1668 a member watching a thread was mailed about their own comment. The submitter e-mail already left the writer out (`pg_comment_submitter_mail_due()`, [[comments-moderation-counters]]).
 
+- Its words and date are in the site's language, not the writer's or the publisher's ([[reader-language]]).
+
 ## How is it checked?
 - `tests/comment_watcher_mail_test.php`: the pure list, the access filter (taken access: no mail; held access: mail; public page: mail), the record check (live: mail; hidden, closed, failed: no mail), and the sender's query and loop.
 - `tests/comments_widget_email_test.php` freezes the function's text without the widget branch (sha1 and length); a change on purpose updates both values in the same commit.
