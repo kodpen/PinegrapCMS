@@ -28,7 +28,9 @@
  * payment of an order with a recurring line registers the card and answers
  * it as card_ref ("<card user key>|<card token>"); charge_renewal() charges
  * it without 3-D Secure, update_card() opens iyzico's card page and
- * subscription_cancel() deletes it at iyzico.
+ * subscription_cancel() deletes it at iyzico. save_card() stores the card of
+ * an order that charges nothing today; its form is the checkout's own card
+ * fields, so there is no prepare().
  *
  * Each operation is a thin wrapper around a *_with() function that takes the
  * settings (and, for the 3-D Secure row, the functions that write, read and
@@ -80,6 +82,17 @@ function pg_payment_iyzico_update_card($subscription)
 function pg_payment_iyzico_subscription_cancel($subscription)
 {
     return pg_payment_iyzico_subscription_cancel_with($subscription, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_save_card($order, $payment)
+{
+    // iyzico charges a stored card only for a merchant it approved: without
+    // that a saved card would never renew anything.
+    if (!pg_payment_iyzico_stored_card_renewals()) {
+        return pg_payment_failure(lang('This payment method cannot do that.'));
+    }
+
+    return pg_payment_iyzico_save_card_with($order, $payment, pg_payment_iyzico_settings(), 'pg_payment_iyzico_known_user_key');
 }
 
 function pg_payment_iyzico_authorize($order, $amount, $payment)
@@ -2124,6 +2137,148 @@ function pg_payment_iyzico_refusal($status, $error_code, $error_message)
             'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
             'vars'   => array(($error_message !== '') ? $error_message : lang('no answer')))),
         'raw'     => $raw,
+    );
+}
+
+/**
+ * The card user key iyzico knows a customer by, from the card of their latest
+ * iyzico subscription. Only for a signed-in customer's own account: an e-mail
+ * address alone never leads to somebody's card wallet.
+ *
+ * @param int $user_id
+ * @return string '' when the store has none
+ */
+function pg_payment_iyzico_known_user_key($user_id)
+{
+    if (((int) $user_id <= 0) || !pg_subscriptions_ready()) {
+        return '';
+    }
+
+    $stored = db_values("SELECT card_ref FROM subscriptions WHERE (user_id = '" . (int) $user_id . "') AND (driver = 'iyzico') AND (card_ref != '') ORDER BY id DESC LIMIT 5");
+
+    foreach (is_array($stored) ? $stored : array() as $sealed) {
+        $card = pg_payment_iyzico_card_ref_parts(pg_subscription_card_ref_open($sealed));
+
+        if ($card !== null) {
+            return $card[0];
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A text of iyzico's without the typed card number, also when it is written
+ * in groups: what it says goes to the visitor and into the log. Pure.
+ *
+ * @param mixed  $text
+ * @param string $card_number as the visitor typed it
+ * @return string
+ */
+function pg_payment_iyzico_without_card($text, $card_number)
+{
+    $text = is_scalar($text) ? trim((string) $text) : '';
+    $digits = preg_replace('/[^0-9]/', '', (string) $card_number);
+
+    if ($digits === '') {
+        return $text;
+    }
+
+    return (string) preg_replace('/' . implode('[^0-9]*', str_split($digits)) . '/', '****', $text);
+}
+
+/**
+ * Stores the typed card at iyzico without a payment, for the renewals of an
+ * order that charges nothing today. A customer iyzico knows gets the card in
+ * their own wallet; when iyzico no longer knows them (error 3005: removed, or
+ * the key of the other mode) they start anew with their e-mail address.
+ *
+ * Nothing is charged, so no failure is unclear: at worst iyzico keeps a card
+ * the store has no token of.
+ *
+ * @param array    $order    orders row (billing_*, user_id)
+ * @param array    $payment  card_number, expiration_month, expiration_year
+ * @param array    $settings pg_payment_iyzico_settings()
+ * @param callable $known    the customer's card user key by user id
+ *                           (pg_payment_iyzico_known_user_key())
+ * @return array an answer: saved with card_ref, or a failure with iyzico's reason
+ */
+function pg_payment_iyzico_save_card_with($order, $payment, $settings, $known)
+{
+    pg_payment_iyzico_sdk();
+
+    $payment = is_array($payment) ? $payment : array();
+    $card_number = isset($payment['card_number']) ? (string) $payment['card_number'] : '';
+    $user_key = (string) call_user_func($known, (int) pg_payment_iyzico_order_value($order, 'user_id'));
+
+    $card = new \Iyzipay\Model\CardInformation();
+    $card->setCardHolderName(trim(pg_payment_iyzico_order_value($order, 'billing_first_name') . ' ' . pg_payment_iyzico_order_value($order, 'billing_last_name')));
+    $card->setCardNumber($card_number);
+    $card->setExpireMonth(isset($payment['expiration_month']) ? $payment['expiration_month'] : '');
+    $card->setExpireYear(isset($payment['expiration_year']) ? $payment['expiration_year'] : '');
+
+    // iyzico takes either the key of a customer it knows or the e-mail
+    // address of a new one.
+    $store = function ($user_key) use ($order, $card, $settings) {
+        $request = new \Iyzipay\Request\CreateCardRequest();
+        $request->setLocale($settings['locale']);
+        $request->setConversationId((string) pg_payment_iyzico_conversation_id());
+
+        if ($user_key !== '') {
+            $request->setCardUserKey($user_key);
+        } else {
+            $request->setEmail((string) pg_payment_iyzico_order_value($order, 'billing_email_address'));
+        }
+
+        $request->setCard($card);
+
+        // The SDK's mapper fails with a TypeError on a body that is not a
+        // JSON object.
+        try {
+            return \Iyzipay\Model\Card::create($request, pg_payment_iyzico_options($settings));
+        } catch (\TypeError $exception) {
+            return new \Iyzipay\Model\Card();
+        }
+    };
+
+    $stored = $store($user_key);
+
+    if (($user_key !== '') && ($stored->getStatus() !== 'success') && ((string) $stored->getErrorCode() === '3005')) {
+        $user_key = '';
+        $stored = $store('');
+    }
+
+    $status = (string) $stored->getStatus();
+    $answered_key = (string) $stored->getCardUserKey();
+    $card_ref = ($status === 'success') ? pg_payment_iyzico_card_ref(($answered_key !== '') ? $answered_key : $user_key, $stored->getCardToken()) : '';
+
+    if ($card_ref !== '') {
+        return array(
+            'success'    => true,
+            'status'     => 'saved',
+            'card_ref'   => $card_ref,
+            'card_brand' => pg_payment_iyzico_without_card($stored->getCardAssociation(), $card_number),
+            'card_last4' => (string) $stored->getLastFourDigits(),
+        );
+    }
+
+    $code = pg_payment_iyzico_without_card($stored->getErrorCode(), $card_number);
+    $message = pg_payment_iyzico_without_card($stored->getErrorMessage(), $card_number);
+
+    // iyzico's own words only for iyzico's own refusal: what cURL says about
+    // a lost request tells the visitor nothing.
+    $refused = ($status !== '') && ($status !== 'success') && ($message !== '') && (strpos($code, 'curl_') !== 0);
+
+    return array(
+        'success' => false,
+        'error'   => $refused
+            ? lang(array('string' => 'Your card could not be saved ({var:1}). Please try again or use another card.', 'vars' => array($message)))
+            : lang('Your card could not be saved. Please try again or use another card.'),
+        'raw'     => array('message' => $message, 'code' => $code),
+        'log'     => array(pg_log_lang(array(
+            'string' => 'iyzico did not save the card of order #{var:1}: code {var:2}, message {var:3}',
+            'vars'   => array((int) pg_payment_iyzico_order_value($order, 'id'), ($code !== '') ? $code : '-', ($message !== '') ? $message : '-'),
+        ))),
     );
 }
 
