@@ -23,6 +23,29 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 
 /**
+ * The bytes of a phone photo with its EXIF turn made into pixels, for a
+ * reader that does not know the tag (the PDF renderer), at most $edge pixels
+ * on its longest side. '' for a picture that needs no turn, or that cannot
+ * be turned here: the caller then uses the file as it is.
+ *
+ * @param string $path
+ * @param int    $edge
+ * @return string JPEG bytes, or ''
+ */
+function pg_image_upright_bytes($path, $edge = 1600)
+{
+    $path = (string) $path;
+
+    if (!is_file($path) || (pg_image_jpeg_exif_orientation($path) < 2)) {
+        return '';
+    }
+
+    $report = pg_process_image_file($path, array('write' => false, 'quality' => 90, 'max_dimension' => (int) $edge));
+
+    return (($report['status'] === 'success') && is_string($report['data'])) ? $report['data'] : '';
+}
+
+/**
  * Whether a file's first bytes say it is a HEIC or HEIF photo: the format
  * phones take pictures in, which no browser but Safari shows and the image
  * engine does not read. Read from the ftyp box, never from the name. An AVIF

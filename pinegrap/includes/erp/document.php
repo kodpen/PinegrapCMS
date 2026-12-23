@@ -241,7 +241,14 @@ function erp_document_logo()
     $extension = mb_strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
     if (isset($types[$extension]) && is_file($path) && is_readable($path)) {
-        $contents = @file_get_contents($path);
+        // The PDF renderer does not read a photo's EXIF turn: a logo taken
+        // with a phone goes in already upright.
+        $contents = pg_image_upright_bytes($path);
+
+        if ($contents === '') {
+            $contents = @file_get_contents($path);
+        }
+
         if ($contents !== false && $contents !== '') {
             $logo['data_uri'] = 'data:' . $types[$extension] . ';base64,' . base64_encode($contents);
         }

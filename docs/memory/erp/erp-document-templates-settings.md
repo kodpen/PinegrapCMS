@@ -19,4 +19,7 @@ description: Per-document template settings in erp_settings.php (config.erp_<doc
 ## Can a value bring placeholders into a document?
 - No. `erp_template_render()` prints every value with its `{` masked (`erp_template_mask()`, `ERP_TEMPLATE_BRACE_MASK`) and unmasks once at the end. Before, a section's output was scanned again by the outer passes, so an account address typed as `{{{account.title}}}` (from a checkout) printed the title unescaped in `get_erp_invoice_pdf.php?html=1`, the PDF and the e-mail. Test: `tests/erp_template_render_test.php`.
 
+## Which way up is the logo?
+- Upright: dompdf does not read a photo's EXIF turn, so `erp_document_logo()` puts a phone photo in with its pixels turned (`pg_image_upright_bytes()`, longest side 1,600 px); any other logo goes in as the file is. Before, every ERP PDF printed a logo taken with a phone on its side while the site showed it upright. Pinned by `tests/photo_upright_copies_test.php`.
+
 Related: docs/memory/erp/erp-invoice-document-pdf.md

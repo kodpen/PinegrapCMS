@@ -1,0 +1,69 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A phone photo (a JPEG whose EXIF tag says how to turn it) where the reader
+ * does not know the tag: the logo of an ERP document's PDF, a note's Word
+ * file, the share card's logo box.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+/**
+ * A 40 x 20 JPEG, its left half red and its right half blue, with the given
+ * EXIF orientation. '' without GD.
+ */
+function photo_upright_picture($orientation)
+{
+	if (!function_exists('imagejpeg')) {
+		return '';
+	}
+
+	$image = imagecreatetruecolor(40, 20);
+	imagefilledrectangle($image, 0, 0, 19, 19, imagecolorallocate($image, 255, 0, 0));
+	imagefilledrectangle($image, 20, 0, 39, 19, imagecolorallocate($image, 0, 0, 255));
+	ob_start();
+	imagejpeg($image, null, 95);
+	$bytes = (string) ob_get_clean();
+	pg_image_destroy($image);
+
+	// One IFD of one entry: tag 0x0112, a short, once.
+	$exif = "Exif\0\0" . 'MM' . pack('nNn', 42, 8, 1) . pack('nnNnn', 0x0112, 3, 1, $orientation, 0) . pack('N', 0);
+	$path = tempnam(sys_get_temp_dir(), 'pg_upright_');
+	file_put_contents($path, "\xFF\xD8\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($bytes, 2));
+
+	return $path;
+}
+
+function test_photo_upright_bytes_turn_the_pixels()
+{
+	$path = photo_upright_picture(6);
+
+	if ($path === '') {
+		pg_assert_true(true, 'GD is not installed');
+		return;
+	}
+
+	$bytes = pg_image_upright_bytes($path);
+	$size = getimagesizefromstring($bytes);
+	pg_assert_same(array(20, 40), array($size[0], $size[1]), 'a quarter turn swaps the sides');
+
+	$image = imagecreatefromstring($bytes);
+	$top = imagecolorsforindex($image, imagecolorat($image, 10, 5));
+	pg_assert_true(($top['red'] > 200) && ($top['blue'] < 80), 'the stored left side stands on top');
+	pg_image_destroy($image);
+	unlink($path);
+
+	$straight = photo_upright_picture(1);
+	pg_assert_same('', pg_image_upright_bytes($straight), 'an upright picture is used as it is');
+	unlink($straight);
+	pg_assert_same('', pg_image_upright_bytes('/no/such/file.jpg'));
+	pg_assert_contains('pg_image_upright_bytes($path)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'the ERP document\'s logo');
+}
