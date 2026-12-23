@@ -193,9 +193,11 @@ function pg_payment_iyzico_currencies()
  * The settings with the currency an order is charged in. An order kept in
  * another currency than the base one (a market's order, charged_currency)
  * is charged in it as stored: nothing is converted, so the protected
- * currency is not used for it and its refund is sent like any other. Every
- * other order keeps the settings as they are, the protected currency
- * included. Pure; giving it its own answer again changes nothing.
+ * currency is not used for it. Every other order keeps the settings as they
+ * are, the protected currency included. An order from before a move of the
+ * base also names its own currency, though its card may have been charged in
+ * the protected one: a refund asks iyzico
+ * (pg_payment_iyzico_card_refund_with()). Pure; giving it its own answer again changes nothing.
  *
  * @param array $settings pg_payment_iyzico_settings()
  * @param array $order    the orders row (charged_currency)
@@ -1786,37 +1788,98 @@ function pg_payment_iyzico_refund_with($order, $amount, $settings)
 }
 
 /**
- * The card driver's refund. With a protected currency the card is charged in
- * that currency at the day's rate, which the order does not keep, while the
- * amount here is in the base currency and iyzico's amount-based refund reads
- * its price in the payment's own currency: sent as it is, 20.00 TRY would
- * give back 20.00 USD. Such a refund is refused before anything is sent; the
- * operator refunds in the iyzico panel and records it on the order's return
- * request as a refund made another way (view_return.php), since the order
- * screen has nothing to record it with. Card orders charged in the base
- * currency before the protected currency was turned on are refused too: the
- * order does not keep the currency it was charged in. An order kept in its
- * own currency (a market's) was charged in it unconverted and is refunded
- * as any other (pg_payment_iyzico_order_settings()).
+ * The card driver's refund, sent only when iyzico says the payment was taken
+ * in the currency the order's amounts are in. iyzico's amount-based refund
+ * names no currency: it reads its price in the payment's own, so 20.00 TRY
+ * of a card charged in USD (the protected currency) would give back 20.00
+ * USD. The order does not keep the currency its card was charged in, and
+ * neither the protected currency's switch nor the base currency has to be
+ * what it was on that day, so iyzico is asked before every refund.
  *
- * @param array $order    orders row (transaction_id)
- * @param int   $amount   hundredths to give back, in the base currency
+ * A payment taken in another currency, and one whose currency iyzico does
+ * not tell, is refused with nothing sent: the operator refunds in the iyzico
+ * panel and records it on the order's return request as a refund made
+ * another way (view_return.php), since the order screen has nothing to
+ * record it with. The question moves no money, so the refusal is never
+ * unclear.
+ *
+ * Pay With Iyzico does not come here: its payments are always taken in the
+ * currency of the order's amounts.
+ *
+ * @param array $order    orders row (transaction_id, charged_currency; id,
+ *                        status and order_date for an order a move of the
+ *                        base currency has not reached)
+ * @param int   $amount   hundredths to give back, in the order's currency
  * @param array $settings pg_payment_iyzico_settings()
  * @return array an answer (pg_payment_iyzico_refund_with()), or a refusal
  */
 function pg_payment_iyzico_card_refund_with($order, $amount, $settings)
 {
     // The order's own currency: its amounts are kept in it (order_currency.php).
-    $settings = pg_payment_iyzico_order_settings($settings, $order);
-    $protected_currency = isset($settings['protected_currency']) ? (string) $settings['protected_currency'] : '';
+    $currency = pg_order_amount_currency(is_array($order) ? $order : array(), isset($settings['currency']) ? $settings['currency'] : '');
+    $taken = pg_payment_iyzico_payment_currency(pg_payment_iyzico_order_value($order, 'transaction_id'), $settings);
 
-    if ($protected_currency !== '') {
+    if (($taken['currency'] === '') || ($currency === '')) {
+        // An exception's text is PHP's, for the log alone.
+        $words = isset($taken['raw']['exception']) ? '' : (string) ($taken['raw']['message'] ?? '');
+
+        return pg_payment_failure(lang(array(
+            'string' => 'iyzico did not say which currency this payment was taken in ({var:1}), so no refund was sent. Try again later. If it stays so, refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+            'vars'   => array(($words !== '') ? $words : lang('no answer')))), $taken['raw']);
+    }
+
+    if ($taken['currency'] !== $currency) {
         return pg_payment_failure(lang(array(
             'string' => 'Card payments are taken in the protected currency ({var:1}), so this refund cannot be sent from here. Refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
-            'vars'   => array($protected_currency))));
+            'vars'   => array($taken['currency']))));
     }
 
     return pg_payment_iyzico_refund_with($order, $amount, $settings);
+}
+
+/**
+ * The currency iyzico took a payment in, from its payment detail. Asked by
+ * iyzico's payment id as the order keeps it; reading takes no money.
+ *
+ * @param mixed $payment_id orders.transaction_id
+ * @param array $settings   pg_payment_iyzico_settings()
+ * @return array currency (upper-case code, '' when iyzico does not tell it
+ *               or answers about another payment), raw (message, code or
+ *               exception of an answer without one, for pg_payment_failure())
+ */
+function pg_payment_iyzico_payment_currency($payment_id, $settings)
+{
+    $payment_id = trim((string) $payment_id);
+
+    if ($payment_id === '') {
+        return array('currency' => '', 'raw' => array());
+    }
+
+    // Whatever fails here fails before the refund is sent. Left to
+    // pg_payment_call(), an exception would read as a refund that may have
+    // gone out; the SDK's mapper adds a TypeError on a body that is not JSON.
+    try {
+        pg_payment_iyzico_sdk();
+
+        $request = new \Iyzipay\Request\RetrievePaymentRequest();
+        $request->setLocale(\Iyzipay\Model\Locale::TR);
+        $request->setConversationId((string) pg_payment_iyzico_conversation_id());
+        $request->setPaymentId($payment_id);
+
+        $payment = \Iyzipay\Model\Payment::retrieve($request, pg_payment_iyzico_options($settings));
+    } catch (\Throwable $exception) {
+        return array('currency' => '', 'raw' => array('message' => $exception->getMessage(), 'exception' => get_class($exception)));
+    }
+
+    $answered_id = trim((string) $payment->getPaymentId());
+    $currency = ((string) $payment->getStatus() === 'success') && (($answered_id === '') || ($answered_id === $payment_id))
+        ? pg_order_currency_code($payment->getCurrency())
+        : '';
+
+    return array(
+        'currency' => $currency,
+        'raw'      => ($currency === '') ? array('message' => (string) $payment->getErrorMessage(), 'code' => (string) $payment->getErrorCode()) : array(),
+    );
 }
 
 /**
