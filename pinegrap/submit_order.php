@@ -189,34 +189,9 @@ function submit_order($type) {
         }
     }
 
-    // check if there is already a contact group record for Orders
-    $query = "SELECT id FROM contact_groups WHERE name = 'Orders'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    
-    // if there is a contact group record for Orders contact group, get id
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
-        $contact_group_id = $row['id'];
-        
-    // else there is not a contact group record for the Orders contact group, so create contact group
-    } else {
-        $query =
-            "INSERT INTO contact_groups (
-                name,
-                created_timestamp,
-                last_modified_timestamp)
-            VALUES (
-                'Orders',
-                UNIX_TIMESTAMP(),
-                UNIX_TIMESTAMP())";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        
-        $contact_group_id = mysqli_insert_id(db::$con);
-    }
-    
-    // add contact to Orders contact group (unless already in it or the group
+    // add contact to the Orders contact group (unless already in it or the group
     // is filled by rules) and announce the join
-    pg_audience_door_join($contact_id, (int) $contact_group_id);
+    pg_audience_door_join($contact_id, pg_audience_orders_group_id());
     
     // add user id and contact id to order record in database
     $query = "UPDATE orders
