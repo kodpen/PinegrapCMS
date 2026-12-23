@@ -445,7 +445,15 @@ if (!$_POST) {
                 $problems[] = array($line, $email_address['problem']);
             }
 
-            switch ($_POST['import_mode']) {
+            // A member's row with an unreadable end date makes no contact; a no
+            // to e-mail in it still counts below.
+            $member_end_problem = pg_contact_import_member_end_problem($row, $column_names);
+
+            if ($member_end_problem !== '') {
+                $problems[] = array($line, $member_end_problem);
+            }
+
+            switch (($member_end_problem === '') ? $_POST['import_mode'] : '') {
                 case 'import_all_contacts':
                     $data_list = $contact_values($row, $line) . "'$user[id]', UNIX_TIMESTAMP()";
                     
