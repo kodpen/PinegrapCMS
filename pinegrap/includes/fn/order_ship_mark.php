@@ -118,6 +118,22 @@ function pg_order_shipped_mail_ready()
 }
 
 /**
+ * The address the shipping e-mail of an order goes to, as
+ * create_auto_email_campaigns() picks it: the contact's, else the order's
+ * billing address; '' for a customer without one, who gets no e-mail.
+ *
+ * @param  array $order orders row: contact_id, billing_email_address
+ * @return string
+ */
+function pg_order_ship_mail_address($order)
+{
+    $contact_id = (int) ($order['contact_id'] ?? 0);
+    $address = ($contact_id > 0) ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'") : '';
+
+    return ($address !== '') ? $address : (string) ($order['billing_email_address'] ?? '');
+}
+
+/**
  * The line under "Mark as shipped": who gets the shipping e-mail, or the
  * warning with "Set it up"; '' when the screen says nothing (a flow sends
  * it, a marketplace tells its buyer, or the order has no address to mail).
