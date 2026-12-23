@@ -6,7 +6,7 @@
  * and phone columns of orders, ship_tos, address_book and contacts. The
  * session is not strict, so a longer value lost its end in the database
  * without a word, and a parcel went out with half a street on it. The classic
- * screens draw the same numbers as maxlength; the forms drawn from a design
+ * screens write their own maxlength; the forms drawn from a design
  * take them here, and every page that saves an address checks them again.
  *
  * @author      Erdal Güral (Kodpen)
@@ -20,13 +20,76 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The columns that hold Address 1 and Address 2.
+ *
+ * @return array table => column names
+ */
+function pg_address_line_columns()
+{
+    return array(
+        'orders'       => array('billing_address_1', 'billing_address_2'),
+        'ship_tos'     => array('address_1', 'address_2'),
+        'address_book' => array('address_1', 'address_2'),
+        'contacts'     => array('business_address_1', 'business_address_2', 'home_address_1', 'home_address_2'),
+    );
+}
+
+/**
+ * How many characters Address 1 and Address 2 may hold: 255 where every one
+ * of their columns is that wide, else 50. The files of a version land before
+ * its upgrade runs, and the upgrade can pause between two tables; one
+ * address is copied from table to table, so a single short column would cut
+ * it. The types come from the schema cache, which an upgrade empties when it
+ * is done.
+ *
+ * @return int
+ */
+function pg_address_line_length()
+{
+    $types = array();
+
+    foreach (pg_address_line_columns() as $table => $columns) {
+        foreach ($columns as $column) {
+            $types[] = pg_schema_column_type($table, $column);
+        }
+    }
+
+    return pg_address_line_length_from_types($types);
+}
+
+/**
+ * The answer of pg_address_line_length() for the types of its columns, as
+ * pg_schema_column_type() gives them ('' for one that is missing or cannot
+ * be read). Pure.
+ *
+ * @param  array $types
+ * @return int
+ */
+function pg_address_line_length_from_types($types)
+{
+    foreach ($types as $type) {
+        $wide = (preg_match('/^varchar\((\d+)\)/', (string) $type, $match) === 1)
+            ? ((int) $match[1] >= 255)
+            : (preg_match('/^(?:medium|long)?text\b/', (string) $type) === 1);
+
+        if (!$wide) {
+            return 50;
+        }
+    }
+
+    return (count($types) > 0) ? 255 : 50;
+}
+
+/**
  * The text fields of an address form and the characters each may hold.
- * Pure but for lang().
+ * Pure but for lang() and the width of the address lines.
  *
  * @return array field name without its prefix => array(characters, label)
  */
 function pg_address_text_fields()
 {
+    $line = pg_address_line_length();
+
     return array(
         'ship_to_name'  => array(50, lang('Ship to Name')),
         'salutation'    => array(50, lang('Salutation')),
@@ -35,8 +98,8 @@ function pg_address_text_fields()
         'suffix'        => array(50, lang('Suffix')),
         'company'       => array(50, lang('Company')),
         'title'         => array(50, lang('Title')),
-        'address_1'     => array(50, lang('Address 1')),
-        'address_2'     => array(50, lang('Address 2')),
+        'address_1'     => array($line, lang('Address 1')),
+        'address_2'     => array($line, lang('Address 2')),
         'city'          => array(50, lang('City')),
         'district'      => array(50, lang('District')),
         'state'         => array(50, lang('State / Province')),
@@ -113,7 +176,7 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
 /**
  * Gives the address boxes of a designed form the maxlength the classic
  * screens draw, found by the controls' names. A shorter one the design set
- * is kept. Pure but for lang().
+ * is kept. Pure but for pg_address_text_fields().
  *
  * @param  array $tree a designer tree
  * @return void

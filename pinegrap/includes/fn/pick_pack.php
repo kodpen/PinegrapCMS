@@ -159,21 +159,23 @@ function pg_pick_sort_lines(array $lines)
 
 /**
  * The moment an order became the shop's to send, which its ship-by day is
- * counted from: when it was paid, or, for an unpaid cash-on-delivery order,
- * when it was placed. 0 while the order waits for its payment.
+ * counted from: when it was paid, or, for an order with nothing to pay and an
+ * unpaid cash-on-delivery order, when it was placed. 0 while the order waits
+ * for its payment.
  *
  * @param int  $paid_at    orders.paid_at
  * @param int  $order_date orders.order_date
  * @param bool $cod        pg_order_is_cod()
+ * @param int  $total      orders.total
  * @return int unix time
  */
-function pg_pick_payable_from($paid_at, $order_date, $cod)
+function pg_pick_payable_from($paid_at, $order_date, $cod, $total)
 {
     if ((int) $paid_at > 0) {
         return (int) $paid_at;
     }
 
-    return $cod ? max(0, (int) $order_date) : 0;
+    return ($cod || ((int) $total <= 0)) ? max(0, (int) $order_date) : 0;
 }
 
 /**

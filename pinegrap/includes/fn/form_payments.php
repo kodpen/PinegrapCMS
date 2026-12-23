@@ -342,10 +342,11 @@ function pg_form_payment_order_insert($columns)
  * The statement that marks the records of a paid order paid. Pure.
  * paid_at is written once: a second completion message for the same order
  * finds no record still at 0 and changes nothing. The order's own paid_at
- * decides: an offline payment completes the order with paid_at 0, and its
- * record waits until staff record the payment (pg_order_mark_paid()). A
- * part the order's gift cards left unpaid holds it too, until staff record
- * that part (pg_order_gift_card_short_paid()).
+ * decides, or a total of 0 on a placed order (pg_order_payment_settled_sql()):
+ * an offline payment completes the order with paid_at 0, and its record waits
+ * until staff record the payment (pg_order_mark_paid()). A part the order's
+ * gift cards left unpaid holds it too, until staff record that part
+ * (pg_order_gift_card_short_paid()).
  *
  * @param  int  $order_id
  * @param  int  $now
@@ -362,7 +363,7 @@ function pg_form_payment_mark_paid_query($order_id, $now, $short_known = false)
 
     return array(
         'sql'    => 'UPDATE forms INNER JOIN orders ON orders.id = forms.order_id'
-            . ' SET forms.paid_at = ? WHERE forms.order_id = ? AND forms.paid_at = 0 AND orders.paid_at > 0'
+            . ' SET forms.paid_at = ? WHERE forms.order_id = ? AND forms.paid_at = 0 AND ' . pg_order_payment_settled_sql()
             . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array(max(1, (int) $now), $order_id),
     );
@@ -485,7 +486,7 @@ function pg_form_payment_record($record_id)
 
     $row = db_item(
         "SELECT forms.order_id, forms.paid_at, orders.id AS found_order_id, orders.order_number,
-            orders.payment_method, orders.transaction_id, orders.status, orders.paid_at AS order_paid_at,
+            orders.payment_method, orders.transaction_id, orders.status, orders.total, orders.paid_at AS order_paid_at,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . "
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
@@ -505,6 +506,7 @@ function pg_form_payment_record($record_id)
             'transaction_id' => (string) $row['transaction_id'],
             'status'         => (string) $row['status'],
             'paid_at'        => (int) $row['order_paid_at'],
+            'total'          => (int) $row['total'],
             'gift_card_short' => (int) $row['gift_card_short'],
         ) : null,
     );

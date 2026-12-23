@@ -66,7 +66,7 @@ function pg_waiting_join_input($post, $place, $ask_priority = false, $takes_book
 
     $phone_typed = pg_waiting_text($post['phone'] ?? '', 40);
     $phone = ($phone_typed === '') ? '' : pg_sms_number($phone_typed);
-    $email = pg_waiting_text($post['email'] ?? '', 190);
+    $email = pg_email_address_pasted(pg_waiting_text($post['email'] ?? '', 190));
     $party = empty($place['settings']['party_size']) ? 0 : pg_waiting_int($post['party_size'] ?? '', 1, PG_WAITING_PARTY_MAX, 1);
     $priority = $ask_priority ? pg_waiting_priority_clean($post['priority'] ?? '', $place['settings']['priority'] ?? array()) : '';
     $booking = $takes_bookings && !empty($post['booking']);

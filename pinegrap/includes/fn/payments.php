@@ -1294,6 +1294,35 @@ function pg_order_payment_name_of($order_id, $payment_method)
 }
 
 /**
+ * The method an order's customer screens and receipt name. '' for an order
+ * with nothing to pay (total 0): a method chosen before a code or a gift card
+ * took the total to 0 stays in orders.payment_method, and naming it asked for
+ * a bank transfer nobody owes. A priced recurring line is still charged with
+ * the method, so it keeps the name. The query runs only for a total of 0.
+ *
+ * @param array     $order     orders row: id, total and payment_method
+ * @param bool|null $recurring it has a priced recurring line; null reads it
+ * @return string
+ */
+function pg_order_payment_method_shown(array $order, $recurring = null): string
+{
+    $payment_method = (string) ($order['payment_method'] ?? '');
+
+    if (($payment_method === '') || !isset($order['total']) || ((int) round((float) $order['total']) > 0)) {
+        return $payment_method;
+    }
+
+    if ($recurring === null) {
+        $recurring = (int) db_value("SELECT COUNT(*) FROM order_items
+            INNER JOIN products ON products.id = order_items.product_id
+            WHERE order_items.order_id = '" . (int) ($order['id'] ?? 0) . "'
+                AND products.recurring = 1 AND order_items.price > 0") > 0;
+    }
+
+    return $recurring ? $payment_method : '';
+}
+
+/**
  * Whether a card order's card_type names the method that paid rather than a
  * card's brand: the Stripe driver keeps iDEAL, Klarna, SEPA Direct Debit,
  * BLIK, Link, ... there (pg_payment_stripe_card_details()). The order has no
