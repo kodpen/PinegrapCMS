@@ -322,27 +322,68 @@ function safeTarget(url) {
     }
 }
 
+// One question to the panel, answered as an object or null. A question that
+// writes needs the session's form token; the worker has no page to have been
+// handed one, so it asks for it first (session_token), as a page whose token
+// went stale does. Signed out there is none, and nothing is sent.
+function askPanel(body) {
+    return fetch('api.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(function (response) {
+        return response.ok ? response.json() : null;
+    });
+}
+
+function writePanel(body) {
+    return askPanel({ action: 'session_token' }).then(function (answer) {
+        var token = (answer && answer.status === 'success' && answer.data) ? answer.data.token : '';
+
+        if (!token) {
+            return null;
+        }
+
+        body.token = token;
+
+        return askPanel(body);
+    });
+}
+
 // The panel hands over a fresh subscription when the browser rotates one behind
-// its back, which happens without any page being open.
+// its back, which happens without any page being open. Some browsers bring the
+// new one, some only end the old one: then one is made with the old one's key.
 self.addEventListener('pushsubscriptionchange', function (event) {
 
+    var old = event.oldSubscription || null;
+    var key = (old && old.options) ? old.options.applicationServerKey : null;
+    var manager = self.registration.pushManager;
+
+    var renewed = event.newSubscription ? Promise.resolve(event.newSubscription)
+        : manager.getSubscription().then(function (subscription) {
+            if (subscription || !key) {
+                return subscription;
+            }
+
+            return manager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        });
+
     event.waitUntil(
-        self.registration.pushManager.getSubscription().then(function (subscription) {
+        renewed.then(function (subscription) {
 
             if (!subscription) {
                 return null;
             }
 
-            return fetch('api.php', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'push_subscribe',
-                    subscription: subscription.toJSON(),
-                    old_endpoint: (event.oldSubscription ? event.oldSubscription.endpoint : '')
-                })
+            return writePanel({
+                action: 'push_subscribe',
+                subscription: subscription.toJSON(),
+                old_endpoint: (old ? old.endpoint : '')
             });
+        }).catch(function () {
+            // Out of reach: the bell's switch then reads off on the next visit.
+            return null;
         })
     );
 });
