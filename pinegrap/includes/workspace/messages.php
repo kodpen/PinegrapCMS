@@ -32,6 +32,13 @@ define('WS_MESSAGE_MAX', 4000);
 define('WS_DELETE_TRACE_DEPTH', 8);
 
 /**
+ * The most messages read after a given one at once: a look's new messages
+ * (ws_sync), and what may lie between a message a link points at and the
+ * newest one for the screen to open on both.
+ */
+define('WS_MESSAGES_SINCE_MAX', 200);
+
+/**
  * One message row.
  *
  * @param int $message_id
@@ -97,9 +104,10 @@ function ws_messages_around($channel_id, $message_id)
  *
  * @param int $channel_id
  * @param int $since_id
+ * @param int $limit
  * @return array[]
  */
-function ws_messages_since($channel_id, $since_id)
+function ws_messages_since($channel_id, $since_id, $limit = WS_MESSAGES_SINCE_MAX)
 {
     // A file joining a group brings its group with it, so the screen
     // redraws the one message.
@@ -108,7 +116,48 @@ function ws_messages_since($channel_id, $since_id)
     return ws_file_group_whole((array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . $after . "'
         ORDER BY id ASC
-        LIMIT 200"), $after);
+        LIMIT " . max(1, min(WS_MESSAGES_SINCE_MAX, (int) $limit))), $after);
+}
+
+/**
+ * How many messages a channel holds after a given one, counted up to $most
+ * and no further.
+ *
+ * @param int $channel_id
+ * @param int $last_id
+ * @param int $most
+ * @return int
+ */
+function ws_messages_newer_count($channel_id, $last_id, $most = 1)
+{
+    return (int) db_value("SELECT COUNT(*) FROM (SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $last_id . "'
+        LIMIT " . max(1, (int) $most) . ") AS newer");
+}
+
+/**
+ * The messages around one, as the screen opens on it: up to the newest one
+ * when WS_MESSAGES_SINCE_MAX or fewer lie between, else the messages around
+ * it alone. The screen then holds a window of the conversation and reads on
+ * from its end (ws_messages_after); joined to the newest messages, the
+ * window would hide the ones left between them.
+ *
+ * @param int $channel_id
+ * @param int $message_id
+ * @return array rows, has_newer (messages are left after the last row)
+ */
+function ws_messages_window($channel_id, $message_id)
+{
+    $rows = ws_messages_around($channel_id, $message_id);
+    $last_id = empty($rows) ? 0 : (int) $rows[count($rows) - 1]['id'];
+    $newer = ws_messages_newer_count($channel_id, $last_id, WS_MESSAGES_SINCE_MAX + 1);
+
+    if (($newer > 0) && ($newer <= WS_MESSAGES_SINCE_MAX)) {
+        $rows = array_merge($rows, ws_messages_since($channel_id, $last_id));
+        $newer = 0;
+    }
+
+    return array('rows' => $rows, 'has_newer' => ($newer > 0));
 }
 
 /**

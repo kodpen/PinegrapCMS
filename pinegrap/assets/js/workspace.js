@@ -16270,6 +16270,7 @@
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 self.tab = (self.pendingTab && !messageId) ? self.pendingTab : 'messages';
                 self.pendingTab = null;
 
@@ -18546,6 +18547,15 @@
 
             self.foldAppLines();
             self.drawAppAnswers();
+
+            // The conversation goes on past what is loaded.
+            if (self.hasNewer) {
+                var newer = button('pg-button pg-button-ghost pg-button-sm ws-newer d-block mx-auto mt-3', t('newer_messages'), 'bi-arrow-down');
+                newer.addEventListener('click', function () { self.loadNewer(newer); });
+                pane.appendChild(newer);
+            }
+
+            self.drawJump();
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -25153,6 +25163,64 @@
             trigger.disabled = true;
         },
 
+        // What was written after the last message loaded: a screen opened on
+        // an old message (hasNewer) reads on from there, a page at a time.
+        loadNewer: function (trigger) {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            trigger.disabled = true;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: last, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                var top = self.pane.scrollTop;
+
+                // The place read stays: the new lines come under it.
+                self.leaveEnd();
+                self.messages = self.messages.concat(data.messages);
+                self.lastId = data.last_id;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.pane.scrollTop = top;
+                }
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
+        },
+
+        // From an old part of the conversation to its newest page, which
+        // takes its place on the screen.
+        showNewest: function () {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: 0, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                self.messages = data.messages;
+                self.lastId = data.last_id;
+                self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.scrollToEnd();
+                }
+            }).catch(fail);
+        },
+
         // Down to the newest line, following it from now on.
         scrollToEnd: function () {
             this.followEvent('stick');
@@ -25277,6 +25345,12 @@
             jump.appendChild(self.jumpCount);
             jump.addEventListener('click', function () {
                 self.unseenBelow = 0;
+
+                if (self.hasNewer) {
+                    self.showNewest();
+                    return;
+                }
+
                 self.scrollToEnd();
             });
             self.jump = jump;
@@ -25299,8 +25373,11 @@
             var count = this.unseenBelow > 99 ? '99+' : String(this.unseenBelow || '');
             var title = this.unseenBelow ? t('jump_new_count', this.unseenBelow) : t('jump_to_end');
 
-            if (this.jump.hidden !== !!this.atEnd) {
-                this.jump.hidden = !!this.atEnd;
+            // The last line loaded is not the newest one: the way to it stays.
+            var hidden = !!this.atEnd && !this.hasNewer;
+
+            if (this.jump.hidden !== hidden) {
+                this.jump.hidden = hidden;
             }
 
             if (this.jumpCount.hidden !== !this.unseenBelow) {
@@ -31155,11 +31232,13 @@
             // The channel this look is for: another may be open by the time
             // it is back.
             var syncedId = self.channel.id;
+            var heldId = self.lastId;
 
             api('ws_sync', {
                 channel_id: syncedId,
-                since_id: self.lastId,
+                since_id: heldId,
                 since_ts: self.sinceTs,
+                window: self.hasNewer ? 1 : 0,
                 era_id: self.era ? self.era.id : 0,
                 read: (document.hasFocus() && !self.era && !self.heldUnread) ? 1 : 0,
                 counts: (counts && !self.isThread) ? 1 : 0,
@@ -31182,7 +31261,9 @@
                 // while the look was out: its answer is about a channel no
                 // longer on the screen and is left unused. The open channel's
                 // own look follows (open() asked for it meanwhile).
-                if (!self.channel || (self.channel.id !== syncedId)) {
+                // So is the answer for another part of the same conversation
+                // (a jump to a message, a page read on meanwhile).
+                if (!self.channel || (self.channel.id !== syncedId) || (self.lastId !== heldId)) {
                     self.afterSync();
                     return;
                 }
@@ -31277,6 +31358,22 @@
 
                 if (data.messages.length) {
                     self.lastId = data.messages[data.messages.length - 1].id;
+                }
+
+                // More than one look reads came meanwhile: the rest is read
+                // on from here, as after a jump.
+                if (data.has_newer && !self.hasNewer) {
+                    self.hasNewer = true;
+
+                    if (self.tab === 'messages') {
+                        var place = self.pane.scrollTop;
+
+                        self.leaveEnd();
+                        self.drawMessages();
+                        self.pane.scrollTop = place;
+                    }
+
+                    stick = false;
                 }
 
                 // Messages already on the screen that changed: a reaction, a
@@ -31494,6 +31591,7 @@
             lastId: 0,
             sinceTs: 0,
             hasMore: false,
+            hasNewer: false,
             tab: 'messages',
             reply: null,
             replyMore: null,
@@ -31792,6 +31890,7 @@
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 main.root.classList.add('ws-thread-open');
 
                 if (storedWidth()) {

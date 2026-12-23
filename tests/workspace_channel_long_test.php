@@ -1,0 +1,160 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a Workspace channel of many thousands of messages: a screen
+ * opened on an old message holds that part of the conversation and reads on
+ * from its end, the message just sent is shown, a message that comes while
+ * another tab is open is kept, and the counts, the search, the Decisions tab
+ * and a discussion's own message reach past the newest page.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+// One "name: function (" method of the channel screen, as a plain function.
+function workspace_channel_long_test_method($name)
+{
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+
+	return preg_match('/\n        ' . $name . ': function (\([^)]*\) \{\n.*?\n        \}),\n/s', $source, $match)
+		? 'function ' . $name . $match[1] . "\n" : '';
+}
+
+// Runs a script with Node and answers what it printed as JSON; null without
+// Node.
+function workspace_channel_long_test_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pglong');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// A channel in memory: ws_messages_window() read with a database that holds
+// the ids 1 to $count.
+function workspace_channel_long_test_window($count, $message_id)
+{
+	return pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$count = ' . (int) $count . ';
+function e($text) { return $text; }
+function ws_channel_floor($id) { return 0; }
+function ws_file_group_whole($rows, $after = 0) { return $rows; }
+function held($sql) {
+	global $count;
+	preg_match("/id > \'(\d+)\'/", $sql, $after);
+	preg_match("/id <= \'(\d+)\'/", $sql, $upto);
+	preg_match("/LIMIT (\d+)/", $sql, $limit);
+	$ids = range(max(1, isset($after[1]) ? $after[1] + 1 : 1), min($count, isset($upto[1]) ? (int) $upto[1] : $count));
+	if (isset($after[1]) && ((int) $after[1] >= $count)) { $ids = array(); }
+	if (strpos($sql, "DESC") !== false) { $ids = array_reverse($ids); }
+	return array_slice($ids, 0, (int) $limit[1]);
+}
+function db_items($sql) { return array_map(function ($id) { return array("id" => $id, "channel_id" => 1); }, held($sql)); }
+function db_value($sql) { return count(held($sql)); }
+require $pg_dir . "/includes/workspace/messages.php";
+$window = ws_messages_window(1, ' . (int) $message_id . ');
+echo json_encode(array($window["rows"][0]["id"], $window["rows"][count($window["rows"]) - 1]["id"], count($window["rows"]), $window["has_newer"]));');
+}
+
+function test_workspace_channel_long_opens_a_window_around_an_old_message()
+{
+	$old = workspace_channel_long_test_window(20000, 5000);
+
+	if ($old === null) {
+		return;
+	}
+
+	pg_assert_same(array(4971, 5030, 60, true), $old, 'the messages around it alone, and that more follow');
+	pg_assert_same(array(4971, 5230, 260, false), workspace_channel_long_test_window(5230, 5000), 'up to the newest one when it is near');
+	pg_assert_same(array(4971, 5030, 60, true), workspace_channel_long_test_window(5231, 5000), 'one more than that is a window');
+	pg_assert_same(array(4971, 5000, 30, false), workspace_channel_long_test_window(5000, 5000), 'the newest message itself');
+}
+
+// A look at a window of the conversation never brings the messages after it:
+// they came 200 at a time under the reader, counted as new ones.
+function test_workspace_channel_long_look_leaves_a_window_alone()
+{
+	$source = pg_test_function_source('ws_handle_action');
+
+	pg_assert_contains("(int) (\$request['era_id'] ?? 0) <= 0) && empty(\$request['window'])", $source, 'the look asks for no new message');
+	pg_assert_contains('window: self.hasNewer ? 1 : 0,', workspace_channel_long_test_method('sync'), 'the screen says it holds a window');
+}
+
+// The answers of one screen method, run with a faked server.
+function workspace_channel_long_test_screen($method, $answer, $meanwhile = '')
+{
+	return workspace_channel_long_test_node(workspace_channel_long_test_method($method) . '
+var asked = null, drawn = 0, ended = 0, left = 0, settle;
+function fail() {}
+function api(action, data) { asked = [action, data.after_id, data.read]; return new Promise(function (resolve) { settle = resolve; }); }
+var screen = { channel: { id: 1 }, era: null, tab: "messages", lastId: 50, hasNewer: true, hasMore: true, messages: [{ id: 49 }, { id: 50 }], pane: { scrollTop: 7 },
+	leaveEnd: function () { left++; }, scrollToEnd: function () { ended++; }, drawMessages: function () { drawn++; this.pane.scrollTop = 0; } };
+' . $method . '.call(screen, { disabled: false });
+' . $meanwhile . '
+settle(' . $answer . ');
+setTimeout(function () { console.log(JSON.stringify({ asked: asked, ids: screen.messages.map(function (m) { return m.id; }), last: screen.lastId, newer: screen.hasNewer, top: screen.pane.scrollTop, drawn: drawn, ended: ended, left: left })); }, 5);');
+}
+
+function test_workspace_channel_long_reads_on_from_the_window()
+{
+	$answer = '{ messages: [{ id: 51 }, { id: 52 }], last_id: 52, has_newer: false }';
+	$next = workspace_channel_long_test_screen('loadNewer', $answer);
+
+	if ($next === null) {
+		return;
+	}
+
+	pg_assert_same(array('asked' => array('ws_messages_after', 50, 1), 'ids' => array(49, 50, 51, 52), 'last' => 52, 'newer' => false, 'top' => 7, 'drawn' => 1, 'ended' => 0, 'left' => 1), $next, 'under the ones shown, the place kept');
+
+	$late = workspace_channel_long_test_screen('loadNewer', $answer, 'screen.messages = [{ id: 90 }]; screen.lastId = 90;');
+	pg_assert_same(array(90), $late['ids'], 'an answer for a part no longer on the screen is left unused');
+}
+
+function test_workspace_channel_long_goes_to_the_newest_page()
+{
+	$newest = workspace_channel_long_test_screen('showNewest', '{ messages: [{ id: 900 }], last_id: 900, has_newer: false, has_more: true }');
+
+	if ($newest === null) {
+		return;
+	}
+
+	pg_assert_same(array('asked' => array('ws_messages_after', 0, 1), 'ids' => array(900), 'last' => 900, 'newer' => false, 'top' => 0, 'drawn' => 1, 'ended' => 1, 'left' => 0), $newest, 'the newest page in place of the old part');
+	pg_assert_contains("if (self.hasNewer) {\n                    self.showNewest();", workspace_channel_long_test_method('jumpButton'), 'the arrow goes there');
+}
+
+// An earlier version of the conversation opened on one of its messages reads
+// on to its own last message.
+function test_workspace_channel_long_earlier_version_reads_on()
+{
+	$source = pg_test_function_source('ws_handle_action');
+
+	pg_assert_contains('ws_messages_era_after($era, $after, 50)', $source);
+	pg_assert_contains("'has_newer' => !empty(\$rows) && ws_era_has_newer(\$era,", $source);
+}

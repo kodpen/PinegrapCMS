@@ -408,6 +408,7 @@ function ws_js_strings()
         'notify_none'            => lang('Never'),
         'ok'                     => lang('OK'),
         'older_messages'         => lang('Earlier messages'),
+        'newer_messages'         => lang('Later messages'),
         'one_week'               => lang('1 week'),
         'only_me'                => lang('Only me'),
         'open'                   => lang('Go to the channel'),
