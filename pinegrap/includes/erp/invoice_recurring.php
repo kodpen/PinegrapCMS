@@ -111,6 +111,44 @@ function erp_invoice_recurring_day($issue_date, $first_date)
 }
 
 /**
+ * The days to pay a repeat keeps from its invoice: null when the invoice
+ * fell due by the account's term, so its repeats follow that term as it
+ * stands on their day. Pure.
+ *
+ * @param string $issue_date  Y-m-d
+ * @param string $due_date    Y-m-d
+ * @param string $term_due    Y-m-d, erp_account_due_date() of the invoice
+ * @return int|null
+ */
+function erp_invoice_recurring_due_days($issue_date, $due_date, $term_due)
+{
+    if (!erp_recurring_date_ok((string) $issue_date) || !erp_recurring_date_ok((string) $due_date)
+        || ((string) $due_date < (string) $issue_date) || ((string) $due_date === (string) $term_due)) {
+        return null;
+    }
+
+    return (int) date_create((string) $issue_date)->diff(date_create((string) $due_date))->days;
+}
+
+/**
+ * The day a repeat's invoice of a date falls due: its own days to pay
+ * (erp_invoice_recurring_due_days()), or the account's term.
+ *
+ * @param array|null $data        The repeat's form_data
+ * @param int        $account_id
+ * @param string     $date        Y-m-d
+ * @return string  Y-m-d
+ */
+function erp_invoice_recurring_due_date($data, $account_id, $date)
+{
+    if (!isset($data['due_days'])) {
+        return erp_account_due_date((int) $account_id, (string) $date);
+    }
+
+    return date('Y-m-d', strtotime((string) $date . ' +' . max(0, (int) $data['due_days']) . ' days'));
+}
+
+/**
  * Whether the state of the invoice a recurrence repeats stops it: a
  * cancelled invoice cannot be started repeating, and one cancelled while it
  * repeated must not go on being copied. A source no longer there (null)
@@ -606,6 +644,13 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
         'lines' => $lines,
     );
 
+    $due_days = erp_invoice_recurring_due_days((string) $invoice['issue_date'], (string) $invoice['due_date'],
+        erp_account_due_date((int) $invoice['account_id'], (string) $invoice['issue_date']));
+
+    if ($due_days !== null) {
+        $data['due_days'] = $due_days;
+    }
+
     $ok = db("INSERT INTO erp_invoice_recurrences SET
             source_invoice_id = '" . (int) $invoice['id'] . "',
             account_id = '" . (int) $invoice['account_id'] . "',
@@ -901,7 +946,7 @@ function erp_invoice_recurring_make($recurrence, $date)
     $currency = strtoupper((string) ($data['currency'] ?? $base));
 
     $data['issue_date'] = $date;
-    $data['due_date'] = '';
+    $data['due_date'] = erp_invoice_recurring_due_date($data, (int) $recurrence['account_id'], $date);
     $data['created_by'] = (int) $recurrence['created_by'];
     $data['exchange_rate'] = 1.0;
     $data['exchange_rate_date'] = $date;

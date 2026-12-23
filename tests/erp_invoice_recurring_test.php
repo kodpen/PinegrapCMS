@@ -99,3 +99,15 @@ function test_erp_invoice_recurring_first_before_resume()
 	pg_assert_false(erp_invoice_recurring_first_before_resume('2026-12-18', ''), 'never repeated');
 	pg_assert_false(erp_invoice_recurring_first_before_resume('2026-12-18', '0000-00-00'), 'no date kept');
 }
+
+// The days to pay a repeat keeps: null while the invoice followed the
+// account's term, which the repeats then follow too.
+function test_erp_invoice_recurring_due_days()
+{
+	pg_assert_same(10, erp_invoice_recurring_due_days('2026-01-05', '2026-01-15', '2026-01-05'), 'typed by hand');
+	pg_assert_same(31, erp_invoice_recurring_due_days('2026-03-01', '2026-04-01', '2026-03-31'), 'across a clock change');
+	pg_assert_same(0, erp_invoice_recurring_due_days('2026-01-05', '2026-01-05', '2026-02-04'), 'due on the day, against the term');
+	pg_assert_same(null, erp_invoice_recurring_due_days('2026-01-05', '2026-02-04', '2026-02-04'), 'the account\'s term');
+	pg_assert_same(null, erp_invoice_recurring_due_days('2026-01-05', '0000-00-00', '2026-02-04'), 'no due date');
+	pg_assert_same(null, erp_invoice_recurring_due_days('2026-01-05', '2026-01-01', '2026-02-04'), 'before the invoice');
+}

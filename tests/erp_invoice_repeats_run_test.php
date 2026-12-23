@@ -69,6 +69,7 @@ function erp_fx_rate_for($currency, $date) { return null; }
 function erp_lock_date() { return $GLOBALS['lock']; }
 function erp_lock_refusal($date) { return (($GLOBALS['lock'] !== '') && ($date <= $GLOBALS['lock'])) ? 'locked' : ''; }
 function erp_db_error() { return 'busy'; }
+function erp_account_due_date($account_id, $issue_date) { return date('Y-m-d', strtotime($issue_date . ' +30 days')); }
 function erp_lock_rows($table, array $ids) { return $GLOBALS['row_free']; }
 function erp_stock_apply_pending() { $GLOBALS['stock'][] = $GLOBALS['depth']; return 0; }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $GLOBALS['depth'] . ' ' . $text; }
@@ -92,7 +93,7 @@ function invoice_write($data, $issue)
 {
 	erp_tx_begin();
 	$id = 100 + count($GLOBALS['invoices']) + 1;
-	$GLOBALS['invoices'][$id] = array('date' => $data['issue_date'], 'price' => $data['lines'][0]['unit_price'], 'issued' => $issue);
+	$GLOBALS['invoices'][$id] = array('date' => $data['issue_date'], 'due' => $data['due_date'], 'price' => $data['lines'][0]['unit_price'], 'issued' => $issue);
 
 	// The invoice's e-mail is put off to the end of the request, as
 	// erp_mail_defer() does: it goes when the invoice can be read then.
@@ -385,4 +386,23 @@ function test_erp_invoice_repeats_run_issues_without_the_product()
 	pg_assert_same('2027-01-05', $run['row']['next_date'], 'moved on');
 	pg_assert_contains('Hosting', $run['row']['last_error'], 'the line is named');
 	pg_assert_contains('stored rate', $run['row']['last_error'], 'what was done');
+}
+
+// A contract's invoice of the 5th, due on the 15th: each repeat came out due
+// by the account's term, or on its own day, and was chased the day after.
+function test_erp_invoice_repeats_run_keeps_the_days_to_pay()
+{
+	$data = array('direction' => 'sales', 'account_id' => 3, 'currency' => 'TRY', 'series' => 'PGF', 'notes' => '', 'lines' => array(array('unit_price' => 10000)));
+
+	if (($run = erp_invoice_repeats_run(array('next_date' => '2026-11-25', 'day_of_month' => 25, 'mode' => 'issue', 'form_data' => json_encode($data + array('due_days' => 10))), '2026-12-26')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-05', '2027-01-04'), array_column($run['invoices'], 'due'), 'ten days after each');
+
+	$run = erp_invoice_repeats_run(array('form_data' => json_encode($data + array('due_days' => 0))), '2026-12-22');
+	pg_assert_same(array('2026-12-05'), array_column($run['invoices'], 'due'), 'due on the day');
+
+	$run = erp_invoice_repeats_run(array('form_data' => json_encode($data)), '2026-12-22');
+	pg_assert_same(array('2027-01-04'), array_column($run['invoices'], 'due'), 'the account\'s term when the invoice followed it');
 }

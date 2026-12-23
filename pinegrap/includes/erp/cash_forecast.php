@@ -375,6 +375,7 @@ function erp_cash_forecast_items($today, $horizon)
         }
 
         $amount = erp_cash_forecast_to_base((int) $row['next_total'], (string) $row['currency'], $today);
+        $data = json_decode((string) ($row['form_data'] ?? ''), true);
 
         foreach (erp_cash_forecast_repeats((string) $row['next_date'], (int) $row['every_months'], (int) $row['day_of_month'], (string) $row['end_date'], $today, $last) as $date) {
             if ($amount === null) {
@@ -384,7 +385,7 @@ function erp_cash_forecast_items($today, $horizon)
 
             $items[] = array(
                 'kind' => 'recurring_invoice',
-                'date' => erp_account_due_date((int) $row['account_id'], $date),
+                'date' => erp_invoice_recurring_due_date($data, (int) $row['account_id'], $date),
                 'amount' => $amount,
                 'title' => lang('Repeating invoice'),
                 'party' => (string) ($row['account_title'] ?? ''),
