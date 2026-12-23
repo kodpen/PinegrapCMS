@@ -57,6 +57,7 @@ function db_item($sql) { $GLOBALS['queries'][] = $sql; return $GLOBALS['row']; }
 function db_q($sql, $params = array()) { $GLOBALS['queries'][] = $sql; return false; }
 function lang($text) { return $text; }
 function encode_url_path($path) { return $path; }
+function pg_file_page_address($name) { return ((string) $name === '') ? '' : PATH . encode_url_path($name); }
 function pg_visitor_money($amount, $symbol) { return $symbol . $amount; }
 function _pg_format_price_with_discount($original, $effective, $symbol) { return 'block:' . $original . ':' . $effective . ':' . $symbol; }
 function get_discounted_product_prices() { return $GLOBALS['discounts']; }
