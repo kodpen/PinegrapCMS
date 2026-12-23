@@ -27,5 +27,6 @@ module: image_font_fetch
 
 ## How was it tried?
 - `tests/image_font_fetch_test.php` with a service of its own. On a sandbox (PR #18798): an agent's save fetched three faces of Inter and was drawn in 0.8 s; the job drew a waiting English picture in 1.2 s; with the service out of reach both went on, the next run made no call.
+- PR #18986, `data/fonts` empty: `POST /files/drawings` (a canvas, words over a JPEG), the Studio's draw and a talk's draw each fetched Inter and were drawn in under a second; with the service out of reach they waited, the second without a call.
 
 Related: docs/memory/platform/image-server-draw.md, docs/memory/core/picture-text-auto-server.md, docs/memory/workspace/agent-canvas-picture.md
