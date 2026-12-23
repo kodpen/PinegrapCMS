@@ -283,6 +283,103 @@ function pg_calendar_event_messages_cancel_gone($log_user)
 }
 
 /**
+ * Whether a person gave back every place they had on an event's date
+ * (pure). A cart holds no place and gave none back, and with no order known
+ * nothing is said.
+ *
+ * @param array $lines rows of status (orders.status), quantity and returned
+ *                     (units of refunded returns), the person's order lines
+ *                     of that date
+ * @return bool
+ */
+function pg_calendar_event_place_given_back(array $lines)
+{
+    $given_back = false;
+
+    foreach ($lines as $line) {
+        if ((string) $line['status'] === 'incomplete') {
+            continue;
+        }
+
+        if (((string) $line['status'] !== 'cancelled') && ((int) $line['quantity'] > (int) $line['returned'])) {
+            return false;
+        }
+
+        $given_back = true;
+    }
+
+    return $given_back;
+}
+
+/**
+ * Cancels the messages that are due for a person whose orders of the
+ * reserved date are all cancelled or returned. The message names no order,
+ * so its contact's orders are read. Asked by the campaign job before it
+ * picks recipients, so an order restored before its message is due loses
+ * nothing.
+ *
+ * @param string $log_user
+ * @return int how many were cancelled
+ */
+function pg_calendar_event_messages_cancel_given_back($log_user)
+{
+    $cancelled = array();
+
+    $messages = (array) db_items(
+        "SELECT
+            email_campaigns.id,
+            email_campaigns.action_item_id,
+            email_campaigns.calendar_event_recurrence_number,
+            email_recipients.contact_id
+        FROM email_campaigns
+        INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+        WHERE
+            (email_campaigns.status = 'ready')
+            AND (email_campaigns.action = 'calendar_event_reserved')
+            AND (email_campaigns.start_time <= NOW())
+            AND (email_recipients.contact_id > 0)");
+
+    foreach ($messages as $message) {
+        $event_id = (int) $message['action_item_id'];
+
+        $lines = (array) db_items(
+            "SELECT orders.status, order_items.quantity, " . pg_calendar_event_returned_sql() . " AS returned
+            FROM orders
+            INNER JOIN order_items ON order_items.order_id = orders.id
+            WHERE
+                (orders.contact_id = '" . (int) $message['contact_id'] . "')
+                AND (order_items.calendar_event_id = '" . $event_id . "')
+                AND (order_items.recurrence_number = '" . (int) $message['calendar_event_recurrence_number'] . "')" . pg_order_item_active_sql());
+
+        if (!pg_calendar_event_place_given_back($lines)) {
+            continue;
+        }
+
+        $result = db_q(
+            "UPDATE email_campaigns
+            SET status = 'cancelled', last_modified_user_id = '', last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE (id = ?) AND (status = 'ready')",
+            array((string) (int) $message['id']));
+
+        if ($result && (mysqli_affected_rows(db::$con) === 1)) {
+            $cancelled[$event_id] = ($cancelled[$event_id] ?? 0) + 1;
+        }
+    }
+
+    foreach ($cancelled as $event_id => $count) {
+        $name = (string) db_value("SELECT name FROM calendar_events WHERE id = '" . (int) $event_id . "'");
+
+        log_activity(lang(array(
+            'string' => '{var:1} message{suffix:1} about the event "{var:2}" cancelled: the reserved place was given back.',
+            'vars'   => array($count, ($name !== '') ? $name : lang('Deleted')),
+            'suffix' => array(($count === 1) ? '' : 's'),
+        )), $log_user);
+    }
+
+    return array_sum($cancelled);
+}
+
+/**
  * Whether an event counts its places on each of its dates: a repeating event
  * with separate, limited reservations. Pure.
  *

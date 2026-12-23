@@ -1981,6 +1981,7 @@
     "{var:1} mention{suffix:1}": "{var:1} anılma",
     "{var:1} messages": "{var:1} mesaj",
     "{var:1} message{suffix:1} about the event \"{var:2}\" cancelled: the reserved date no longer takes place.": "\"{var:2}\" etkinliğiyle ilgili {var:1} ileti iptal edildi: ayrılan tarih artık yapılmıyor.",
+    "{var:1} message{suffix:1} about the event \"{var:2}\" cancelled: the reserved place was given back.": "\"{var:2}\" etkinliğiyle ilgili {var:1} ileti iptal edildi: ayrılan yer geri verildi.",
     "{var:1} min": "{var:1} dk",
     "{var:1} min ago": "{var:1} dk önce",
     "{var:1} min {var:2} s": "{var:1} dk {var:2} sn",

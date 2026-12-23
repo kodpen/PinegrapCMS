@@ -182,3 +182,27 @@ function test_calendar_event_changed_tells_staff_who_has_reserved()
 	pg_assert_true(strpos($remove, 'pg_calendar_event_places_reserved(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove counts before the date is gone');
 	pg_assert_contains('pg_calendar_event_notice_words(', $remove, 'and says so');
 }
+
+function test_calendar_event_changed_place_given_back()
+{
+	$line = function ($status, $quantity = 1, $returned = 0) {
+		return array('status' => $status, 'quantity' => (string) $quantity, 'returned' => (string) $returned);
+	};
+
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('cancelled'))), 'the order was cancelled');
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('complete', 2, 2))), 'both places were returned');
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('cancelled'), $line('exported', 1, 1))), 'one order cancelled, the other returned');
+	pg_assert_false(pg_calendar_event_place_given_back(array($line('complete', 2, 1))), 'one of two places is kept');
+	pg_assert_false(pg_calendar_event_place_given_back(array($line('cancelled'), $line('complete'))), 'cancelled, then signed up again');
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('cancelled'), $line('incomplete'))), 'a cart holds no place');
+	pg_assert_false(pg_calendar_event_place_given_back(array($line('incomplete'))), 'a cart gave none back');
+	pg_assert_false(pg_calendar_event_place_given_back(array()), 'no order is known: the message stays');
+}
+
+function test_calendar_event_changed_job_asks_who_gave_the_place_back()
+{
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
+	$asked = strpos($job, 'pg_calendar_event_messages_cancel_given_back(');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($job, 'pg_email_campaigns_close_begun(time()')), 'before a begun event\'s message is closed and its follow-ups are made');
+}
