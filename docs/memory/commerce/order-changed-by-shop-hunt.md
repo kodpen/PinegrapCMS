@@ -23,4 +23,7 @@ module: shipment_correction
 - Now a ship date the save changes to a day that has come (`pg_shipment_correction_ship_time()`) is the time of the numbers added in it. With no number added it moves the parcels that left on the old date, and an address's only parcel when its time was just the save of its number (`pg_shipment_correction_shipped()`).
 - An unchanged date is no statement (it starts as checkout's estimate): a number added then is shipped now. Cleared or a day to come leaves `shipped_at`.
 
+## Is a shipping change in the audit trail?
+- Yes: `update_order()` writes one `update` line of the order with the ship and delivery date, the tracking numbers with their carrier and each line's shipped quantity that changed (`pg_shipment_correction_audit_fields()`). On an order with several addresses a field names its address (`ship_to_<id>.ship_date`). Before, only the site log said "was updated".
+
 Related: docs/memory/commerce/shipment-write-path.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md

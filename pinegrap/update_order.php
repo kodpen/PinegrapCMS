@@ -111,6 +111,8 @@ function update_order($request) {
 
     $order['recipients'] = array();
 
+    $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
+
     foreach ($request['order']['recipients'] as $recipient_request) {
 
         $recipient = db_item(
@@ -336,6 +338,13 @@ function update_order($request) {
         WHERE id = '" . e($order['id']) . "'");
 
     log_activity(lang(array('string' => 'Shipping info for order ({var:1}) was updated.', 'vars' => array($order['order_number']))));
+
+    // Who changed which date, number or quantity, from what. A save that
+    // changed none leaves no line.
+    if ($audit_before !== null) {
+        pg_audit('update', 'order', (int) $order['id'], $audit_before,
+            pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+    }
 
     // The event, once per address that gained a number. Announced here rather
     // than in the screen and the endpoint separately: order.shipped has to mean

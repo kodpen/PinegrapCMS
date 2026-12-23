@@ -151,3 +151,34 @@ function test_shipment_correction_ship_date_moves_its_own_parcels()
 	pg_assert_same(array(), pg_shipment_correction_shipped(array($stated), '2026-12-17'));
 	pg_assert_same(array(), pg_shipment_correction_shipped(array(array('shipped_at' => 0) + $stated), ''));
 }
+
+// The audit trail's fields: plain for one address, named by it for more.
+function test_shipment_correction_audit_fields()
+{
+	$ship_tos = array(array('id' => 1, 'ship_date' => '2026-12-15', 'delivery_date' => '0000-00-00'));
+	$parcels = array(
+		array('ship_to_id' => 1, 'number' => 'A1', 'carrier' => 'ups'),
+		array('ship_to_id' => 1, 'number' => 'A2', 'carrier' => ''),
+		array('ship_to_id' => 2, 'number' => 'B1', 'carrier' => ''),
+	);
+	$items = array(
+		array('id' => 7, 'ship_to_id' => 1, 'product_name' => 'M20', 'shipped_quantity' => 2, 'show_shipped_quantity' => 1),
+		array('id' => 8, 'ship_to_id' => 1, 'product_name' => 'M30', 'shipped_quantity' => 0, 'show_shipped_quantity' => 0),
+	);
+
+	pg_assert_same(array(
+		'ship_date'              => '2026-12-15',
+		'delivery_date'          => '',
+		'tracking_numbers'       => 'A1 (ups), A2',
+		'shipped_quantity.7 M20' => '2',
+		'shipped_quantity.8 M30' => '',
+	), pg_shipment_correction_audit_fields($ship_tos, $parcels, $items));
+
+	$ship_tos[] = array('id' => 2, 'ship_date' => '', 'delivery_date' => '2026-12-22');
+	$fields = pg_shipment_correction_audit_fields($ship_tos, $parcels, $items);
+
+	pg_assert_same('2026-12-15', $fields['ship_to_1.ship_date']);
+	pg_assert_same('2026-12-22', $fields['ship_to_2.delivery_date']);
+	pg_assert_same('B1', $fields['ship_to_2.tracking_numbers']);
+	pg_assert_same(8, count($fields));
+}

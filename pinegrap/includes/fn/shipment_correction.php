@@ -5,7 +5,8 @@
  * What a correction made on an order's shipping details does to the parcels
  * the first entry was recorded on: the delivery date, the tracking number and
  * the ship date. Used by update_order() only, so the order screen, the API, the Workspace and the imports follow
- * one rule. A time a carrier reported is never moved by a typed day.
+ * one rule. A time a carrier reported is never moved by a typed day. Also
+ * the audit trail's line of the change.
  *
  * Loaded by update_order.php, not by functions.php.
  *
@@ -272,4 +273,65 @@ function pg_shipment_correction_shipped_write($ship_to_id, $before, $shipped_at)
     foreach (pg_shipment_correction_shipped(pg_shipment_correction_rows($ship_to_id), $before) as $id) {
         db("UPDATE shipping_tracking_numbers SET shipped_at = '" . (int) $shipped_at . "' WHERE id = '" . $id . "'");
     }
+}
+
+/**
+ * An order's shipping details as its audit trail line compares them, a flat
+ * list of fields. With more than one address each field names its address
+ * (ship_to_<id>.ship_date). Pure.
+ *
+ * @param  array $ship_tos rows: id, ship_date, delivery_date
+ * @param  array $parcels  rows: ship_to_id, number, carrier
+ * @param  array $items    rows: id, ship_to_id, product_name,
+ *                         shipped_quantity, show_shipped_quantity
+ * @return array field => value
+ */
+function pg_shipment_correction_audit_fields($ship_tos, $parcels, $items)
+{
+    $fields = array();
+
+    foreach ((array) $ship_tos as $ship_to) {
+        $id = (int) $ship_to['id'];
+        $prefix = (count($ship_tos) > 1) ? 'ship_to_' . $id . '.' : '';
+        $numbers = array();
+
+        foreach ((array) $parcels as $parcel) {
+            if ((int) $parcel['ship_to_id'] === $id) {
+                $carrier = trim((string) ($parcel['carrier'] ?? ''));
+                $numbers[] = $parcel['number'] . (($carrier !== '') ? ' (' . $carrier . ')' : '');
+            }
+        }
+
+        $fields[$prefix . 'ship_date'] = pg_shipment_date((string) $ship_to['ship_date']);
+        $fields[$prefix . 'delivery_date'] = pg_shipment_date((string) $ship_to['delivery_date']);
+        $fields[$prefix . 'tracking_numbers'] = implode(', ', $numbers);
+
+        foreach ((array) $items as $item) {
+            if ((int) $item['ship_to_id'] === $id) {
+                $fields[$prefix . 'shipped_quantity.' . (int) $item['id'] . ' ' . $item['product_name']] = !empty($item['show_shipped_quantity'])
+                    ? (string) (int) $item['shipped_quantity']
+                    : '';
+            }
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * pg_shipment_correction_audit_fields() of an order as it is stored now.
+ *
+ * @param  int $order_id
+ * @return array
+ */
+function pg_shipment_correction_audit_read($order_id)
+{
+    $order = "order_id = '" . (int) $order_id . "'";
+
+    return pg_shipment_correction_audit_fields(
+        (array) db_items("SELECT id, ship_date, delivery_date FROM ship_tos WHERE " . $order . " ORDER BY id"),
+        (array) db_items("SELECT ship_to_id, number, " . (pg_shipment_rows_ready() ? 'carrier' : "'' AS carrier") . "
+            FROM shipping_tracking_numbers WHERE (" . $order . ") AND (TRIM(number) != '') ORDER BY id"),
+        (array) db_items("SELECT id, ship_to_id, product_name, shipped_quantity, show_shipped_quantity
+            FROM order_items WHERE (" . $order . ") AND (ship_to_id > 0) ORDER BY id"));
 }
