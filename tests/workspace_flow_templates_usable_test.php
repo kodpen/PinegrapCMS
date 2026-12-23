@@ -51,7 +51,7 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 	return $overrides + array(
 		'me' => 5, 'channel' => 0, 'site' => 'https://example.com/', 'email' => 'owner@example.com', 'today' => '2026-10-27',
 		'metrics' => $metrics, 'site_metrics' => $metrics, 'events' => $events, 'site_events' => $events,
-		'recap_ai' => true, 'join' => true, 'records_mail' => true,
+		'recap_ai' => true, 'join' => true, 'records_mail' => true, 'form_rows' => true,
 		'modules' => array('store' => true, 'erp' => true), 'workspace' => true,
 	);
 }
