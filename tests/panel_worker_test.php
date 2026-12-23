@@ -146,3 +146,57 @@ function test_panel_worker_renewal_signed_out_sends_nothing()
 		pg_assert_same(array('session_token'), array_column($r, 'action'), 'no token, no write; no subscription, nothing asked');
 	}
 }
+
+// -- which banners a wake-up draws --------------------------------------------
+
+function test_panel_worker_draws_each_piece_of_news_once()
+{
+	$r = _panel_worker_node('
+		var item = function (id, at) { return {id: String(id), tag: "pg-notification-" + id, title: "N" + id, timestamp: at}; };
+		var wake = async function (data) { W.shown = []; W.answers.push_pending = {status: "success", data: data}; await fire("push", {data: null}); return W.shown.map(function (s) { return s.title; }); };
+		out = {};
+		out.first = await wake([item(5, 50), item(4, 40), item(3, 30), item(2, 20), item(1, 10)]);
+		out.next = await wake([item(6, 60), item(5, 50), item(4, 40), item(3, 30), item(2, 20), item(1, 10)]);
+		out.again = await wake([item(6, 60), item(5, 50)]);
+		out.later = await wake([item(6, 60), item(5, 70)]);
+		out.held = await wake([item(6, 60), item(5, 70), item(9, 35)]);
+		out.none = await wake([]);');
+
+	if (_panel_worker_ran($r)) {
+		pg_assert_same(array('N5', 'N4', 'N3'), $r['first'], 'the three newest of a burst');
+		pg_assert_same(array('N6'), $r['next'], 'then only what is new, not the rest of the burst');
+		pg_assert_same(array('N6'), $r['again'], 'nothing new: a push must show something, the newest');
+		pg_assert_same(array('N5'), $r['later'], 'sent again at a later time');
+		pg_assert_same(array('N9'), $r['held'], 'older news held back until now');
+		pg_assert_same(array('Notification'), $r['none']);
+	}
+}
+
+// Storage refused (a private window, a full disk): the banners still come.
+function test_panel_worker_draws_without_its_store()
+{
+	$r = _panel_worker_node('
+		caches.open = function () { return Promise.reject(new Error("no storage")); };
+		W.answers.push_pending = {status: "success", data: [{id: "1", tag: "a", title: "N1", timestamp: 1}]};
+		await fire("push", {data: null});
+		out = W.shown.map(function (s) { return s.title; });');
+
+	if (_panel_worker_ran($r)) {
+		pg_assert_same(array('N1'), $r);
+	}
+}
+
+// The worker can tell held news from old only if the panel names more rows
+// than it draws.
+function test_panel_worker_is_named_more_than_it_draws()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	if (!defined('PG_PANEL_ACTIONS')) {
+		define('PG_PANEL_ACTIONS', true);
+	}
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+
+	pg_assert_same(20, PG_PUSH_PENDING_MAX);
+	pg_assert_contains('count($array) >= PG_PUSH_PENDING_MAX', pg_test_function_source('pg_panel_push_pending'));
+}

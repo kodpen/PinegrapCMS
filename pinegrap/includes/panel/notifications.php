@@ -483,6 +483,12 @@ function pg_panel_push_held($notification, $quiet)
     return ((int) $quiet > 0) && is_array($notification) && ((string) ($notification['action'] ?? '') === 'workspace');
 }
 
+// How many bell rows the worker is named: more than it draws, so that a line
+// held back until now (quiet hours) is found behind newer ones already drawn.
+if (!defined('PG_PUSH_PENDING_MAX')) {
+    define('PG_PUSH_PENDING_MAX', 20);
+}
+
 // Whether a bell row's kind has its device notice switched off in Site
 // Settings: an operations alert, the overdue receivables digest. Its own push
 // is not sent (pg_ops_alert(), erp_overdue_send()), so the wake-up of an order
@@ -574,8 +580,9 @@ function pg_panel_push_pending($request, $action)
             'call'      => ($display['kind'] === 'call')
         );
 
-        // A device banner is not a list. Three is what the worker will show.
-        if (count($array) >= 3) {
+        // A device banner is not a list: the worker draws three at most, and
+        // of these only the ones it has not drawn before (sw.js).
+        if (count($array) >= PG_PUSH_PENDING_MAX) {
             break;
         }
     }

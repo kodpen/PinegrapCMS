@@ -169,11 +169,70 @@ function handlePush(event) {
         .then(function (items) {
             tellCallRings(items);
 
-            return showNotifications(items && items.length ? items : [defaultItem()]);
+            if (!items || !items.length) {
+                return showNotifications([defaultItem()]);
+            }
+
+            return seenBanners().then(function (seen) {
+                return showNotifications(pickBanners(items, seen)).then(function () {
+                    return rememberBanners(items, seen);
+                });
+            });
         })
         .catch(function () {
             return showNotifications([defaultItem()]);
         });
+}
+
+// The banners this device has drawn, so that each piece of news comes once: a
+// wake-up says only "look", and the panel names everything still unread, news
+// swiped away an hour ago included. One entry a banner, its tag and its time;
+// a line sent again carries a later time and is drawn again.
+var PG_SEEN_CACHE = 'pg-banners';
+var PG_SEEN_URL = 'pg-banners-seen';
+var PG_SEEN_MAX = 200;
+
+function bannerKey(item) {
+    return String(item.tag || item.id || '') + '|' + String(item.timestamp || 0);
+}
+
+function seenBanners() {
+    return caches.open(PG_SEEN_CACHE).then(function (cache) {
+        return cache.match(PG_SEEN_URL);
+    }).then(function (kept) {
+        return kept ? kept.json() : [];
+    }).then(function (seen) {
+        return Array.isArray(seen) ? seen : [];
+    }).catch(function () {
+        // Without storage every waiting row counts as new.
+        return [];
+    });
+}
+
+// Everything named counts as seen, drawn or not: the rest of a burst stays in
+// the bell and does not trickle out with the next news.
+function rememberBanners(items, seen) {
+    var keys = items.map(bannerKey);
+
+    var kept = keys.concat(seen.filter(function (key) {
+        return keys.indexOf(key) === -1;
+    })).slice(0, PG_SEEN_MAX);
+
+    return caches.open(PG_SEEN_CACHE).then(function (cache) {
+        return cache.put(PG_SEEN_URL, new Response(JSON.stringify(kept)));
+    }).catch(function () {
+        return null;
+    });
+}
+
+// The items not drawn before; with none, the newest, since every push must
+// show something.
+function pickBanners(items, seen) {
+    var fresh = items.filter(function (item) {
+        return seen.indexOf(bannerKey(item)) === -1;
+    });
+
+    return fresh.length ? fresh : items.slice(0, 1);
 }
 
 function defaultItem() {
