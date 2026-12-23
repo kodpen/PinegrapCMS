@@ -924,7 +924,8 @@ function ws_ai_store_record_label($type, $id)
 
 /**
  * A record by the first of its kind's name columns that is filled, as
- * ws_change_record_name() names it, else by its number. Pure.
+ * ws_change_record_name() names it (whole, a "<" in it too), else by its
+ * number. Unescaped. Pure.
  *
  * @param array $kind one of ws_ai_store_kinds()
  * @param int   $id
@@ -934,7 +935,7 @@ function ws_ai_store_record_label($type, $id)
 function ws_ai_store_name_of($kind, $id, $row)
 {
     foreach ((array) ($kind['names'] ?? array()) as $column) {
-        $name = trim(strip_tags((string) ($row[$column] ?? '')));
+        $name = ws_change_name_text($row[$column] ?? '');
 
         if ($name !== '') {
             return mb_substr($name, 0, 120);
