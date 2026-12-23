@@ -68,3 +68,12 @@ function test_workspace_flow_approval_asks_the_others_when_one_account_is_delete
 	pg_assert_contains("ws_step_approvers_gone(\$config['approvers'])", pg_test_function_source('ws_step_run'), 'the run leaves both out');
 	pg_assert_contains("ws_step_approvers_gone(\$config['approvers'])", pg_test_function_source('ws_flow_box_try'), 'and so does Try');
 }
+
+function test_workspace_flow_open_task_says_nobody_is_on_it()
+{
+	pg_assert_true(ws_step_open_unassigned('task_open', array('assignees' => array(7)), array('assignees' => array())), 'its one person is gone');
+	pg_assert_false(ws_step_open_unassigned('task_open', array('assignees' => array(7, 8)), array('assignees' => array(8))), 'one is left');
+	pg_assert_false(ws_step_open_unassigned('task_open', array('assignees' => array()), array('assignees' => array())), 'it was meant for nobody');
+	pg_assert_false(ws_step_open_unassigned('notify', array('assignees' => array(7)), array()), 'another box');
+	pg_assert_contains('ws_step_open_unassigned($kind, $config, $check[\'action\'])', pg_test_function_source('ws_step_run'), 'the run says it');
+}

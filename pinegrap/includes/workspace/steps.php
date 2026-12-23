@@ -2489,6 +2489,11 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $done = ws_scheduled_do($owner, $row, $action, $step_context);
     }
 
+    // Everybody the task was for is gone: it is open with nobody on it.
+    if (ws_step_open_unassigned($kind, $config, $check['action']) && !empty($done['ok'])) {
+        $done['text'] = (string) $done['text'] . ' · ' . lang('with nobody on it: the people it was meant for could not be given it');
+    }
+
     // The labels go on the task it opened; no scheduled action's step
     // carries them.
     if (($kind === 'task_open') && !empty($done['ok']) && ((int) ($done['task_id'] ?? 0) > 0)) {
@@ -2524,6 +2529,22 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $end = ws_step_settlement(!empty($done['ok']), $routed);
 
     ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], (string) ($done['text'] ?? ''), $data);
+}
+
+/**
+ * Does a box that opens a task without waiting name people of whom nobody is
+ * left to give it to? The check leaves out whoever is out of the team or
+ * disabled (ws_scheduled_people()), and the task is opened all the same.
+ * Pure.
+ *
+ * @param string     $kind
+ * @param array      $config the box's settings
+ * @param array|null $action ws_step_check() action
+ * @return bool
+ */
+function ws_step_open_unassigned($kind, $config, $action)
+{
+    return ((string) $kind === 'task_open') && !empty($config['assignees']) && empty($action['assignees']);
 }
 
 /**
