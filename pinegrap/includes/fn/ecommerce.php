@@ -1538,19 +1538,39 @@ function pg_order_awaiting_payment(array $order): bool
 /**
  * Whether the money of an order's payment has not arrived: a bank transfer
  * or a payment that may pend (pg_order_payment_may_pend()) with paid_at
- * still 0, on a complete or exported order. Pure.
+ * still 0, on a complete or exported order. An order with nothing to pay
+ * (total 0: free, discounted or covered by gift cards) waits for none,
+ * whatever method was chosen before its total became 0. Pure.
  *
- * @param array $order Row carrying payment_method, transaction_id, paid_at
- *                     and status
+ * @param array $order Row carrying payment_method, transaction_id, paid_at,
+ *                     status and total (absent: taken as owed)
  * @return bool
  */
 function pg_order_payment_not_arrived(array $order): bool
 {
+    if (isset($order['total']) && ((int) round((float) $order['total']) <= 0)) {
+        return false;
+    }
+
     $method = (string) ($order['payment_method'] ?? '');
 
     return (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')))
         && ((int) ($order['paid_at'] ?? 0) === 0)
         && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true);
+}
+
+/**
+ * The condition, over the joined orders row, that a placed order's payment is
+ * settled: it arrived (paid_at), or the order had nothing to pay (total 0),
+ * whose paid_at stays 0. A cart's total is 0 until it is placed, so its
+ * status is asked too. A part the gift cards left unpaid is not told here
+ * (pg_order_gift_card_short_none_sql()).
+ *
+ * @return string
+ */
+function pg_order_payment_settled_sql(): string
+{
+    return "((orders.paid_at > 0) OR ((orders.total <= 0) AND (orders.status IN ('complete', 'exported'))))";
 }
 
 /**
@@ -1645,9 +1665,10 @@ function pg_order_gift_card_short_label(array $order): string
 /**
  * The store records that the part an order's gift cards left unpaid was
  * paid: orders.gift_card_short goes to 0 (paid_at is not touched) and an
- * activity log line names the amount. A payment whose own money had arrived
- * then runs what waited for it (pg_order_paid_steps()). A no-op when the
- * order waits for nothing of the kind.
+ * activity log line names the amount. An order with nothing else to pay then
+ * runs what waited for it (pg_order_gift_card_short_paid_runs_steps(),
+ * pg_order_paid_steps()). A no-op when the order waits for nothing of the
+ * kind.
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
@@ -1659,7 +1680,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    $order = db_item("SELECT order_number, paid_at, gift_card_short" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT order_number, paid_at, total, gift_card_short" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
     $amount = (int) ($order['gift_card_short'] ?? 0);
 
     if ($amount <= 0) {
@@ -1675,11 +1696,25 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
 
     log_activity(lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => array((string) $order['order_number'], pg_order_money($order, $amount)))));
 
-    if ((int) $order['paid_at'] > 0) {
+    if (pg_order_gift_card_short_paid_runs_steps($order)) {
         pg_order_paid_steps($order_id);
     }
 
     return $amount;
+}
+
+/**
+ * Whether an order is paid in full once the part its gift cards left unpaid
+ * is recorded: its own payment had arrived, or the cards were to pay all of
+ * it (total 0, whose paid_at stays 0). Pure.
+ *
+ * @param array $order Row carrying paid_at and total
+ * @return bool
+ */
+function pg_order_gift_card_short_paid_runs_steps(array $order): bool
+{
+    return ((int) ($order['paid_at'] ?? 0) > 0)
+        || (isset($order['total']) && ((int) round((float) $order['total']) <= 0));
 }
 
 /**
@@ -14716,6 +14751,7 @@ function _order_has_shipped($order_id)
  * row every restore writes), or the next run would cancel it again at once.
  * The deposit of a booking that still stands is paid on arrival, so its
  * order is left out until the booking is cancelled or missed.
+ * An order with nothing to pay (total 0) expects no transfer either.
  * Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
@@ -14735,6 +14771,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
         WHERE
             (orders.payment_method = 'Offline Payment')
             AND (orders.paid_at = 0)
+            AND (orders.total > 0)
             AND (orders.status = 'complete')
             AND (orders.order_date < '" . (int) $cancel_before . "')
             AND (COALESCE(orders.erp_invoice_id, 0) = 0)
