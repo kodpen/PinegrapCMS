@@ -258,6 +258,24 @@ function test_ws_ai_store_card_names_the_record()
 	pg_assert_contains('ws_ai_store_record_label(', pg_test_function_source('ws_assist_up_record_label'), 'and the name');
 }
 
+// The record is named whole when its name holds a "<", as the other change
+// cards name theirs (ws_change_name_text()): "Size <M>" was shown as "Size"
+// and a name that begins with "<" by its number alone.
+function test_ws_ai_store_card_names_the_record_whole()
+{
+	$attribute = array('names' => array('name'));
+	$address = array('names' => array('company', 'address_1'));
+
+	pg_assert_same('Size <M>', ws_ai_store_name_of($attribute, 3, array('name' => ' Size <M> ')), 'a size in signs');
+	pg_assert_same('<M> & <L>', ws_ai_store_name_of($attribute, 3, array('name' => '<M> & <L>')), 'a name that begins with one');
+	pg_assert_same('Cable <5 m', ws_ai_store_name_of($attribute, 3, array('name' => 'Cable <5 m')), 'a measure');
+	pg_assert_same('A &lt; B', ws_ai_store_name_of($attribute, 3, array('name' => 'A &lt; B')), 'a plain text is not decoded');
+	pg_assert_same('Main St <1', ws_ai_store_name_of($address, 3, array('company' => ' ', 'address_1' => 'Main St <1')), 'the first name filled');
+	pg_assert_same('Size', ws_ai_store_name_of($attribute, 3, array('name' => 'Size <@user:5>')), 'no mention');
+	pg_assert_same('#3', ws_ai_store_name_of($attribute, 3, array('name' => '<@user:5>')), 'a mention alone is no name');
+	pg_assert_same(120, mb_strlen(ws_ai_store_name_of($attribute, 3, array('name' => '<' . str_repeat('ş', 200)))), 'cut at 120 characters');
+}
+
 // A refund goes back in the order's currency: a EUR order's 50.00 reads as
 // 50 euros on the card, in the decision, in the API's answer and in the
 // difference drawer, never under the base currency's symbol.
