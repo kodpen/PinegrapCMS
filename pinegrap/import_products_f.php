@@ -228,6 +228,40 @@ function pg_products_import_blank_cells($row)
     }, (array) $row);
 }
 
+// A barcode as it is compared: digits lose their first zeros, since the same
+// GTIN is written with 12, 13 or 14 of them. '' for none.
+function pg_products_import_gtin_key($gtin)
+{
+    $gtin = trim((string) $gtin);
+
+    return ctype_digit($gtin) ? ltrim($gtin, '0') : mb_strtolower($gtin, 'UTF-8');
+}
+
+// The products on file by their barcode: key => product code, the first
+// product of a barcode. $products are rows with name and gtin.
+function pg_products_import_gtin_holders($products)
+{
+    $holders = array();
+
+    foreach ((array) $products as $product) {
+        $key = pg_products_import_gtin_key($product['gtin']);
+
+        if (($key !== '') && !isset($holders[$key])) {
+            $holders[$key] = (string) $product['name'];
+        }
+    }
+
+    return $holders;
+}
+
+// The code of the product that already has a barcode, '' when none has.
+function pg_products_import_gtin_holder($gtin, $holders)
+{
+    $key = pg_products_import_gtin_key($gtin);
+
+    return (($key !== '') && isset($holders[$key])) ? (string) $holders[$key] : '';
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns

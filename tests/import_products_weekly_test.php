@@ -81,3 +81,25 @@ function test_products_import_weekly_blank_cells()
 	$source = import_products_weekly_test_source();
 	pg_assert_contains('$row = pg_products_import_blank_cells($row);', $source, 'every row is read so');
 }
+
+// A product whose code the shop changed comes back as a second product: the
+// result says whose barcode it carries, and a code that is another product's
+// barcode is refused as on the product screen.
+function test_products_import_weekly_renamed_products()
+{
+	$holders = pg_products_import_gtin_holders(array(
+		array('name' => 'MUG-RED', 'gtin' => '08690000000011'),
+		array('name' => 'MUG-BLUE', 'gtin' => ' '),
+		array('name' => 'MUG-TWO', 'gtin' => '8690000000011'),
+	));
+
+	pg_assert_same('MUG-RED', pg_products_import_gtin_holder('8690000000011', $holders), 'found without its first zero');
+	pg_assert_same('', pg_products_import_gtin_holder('8690000000028', $holders), 'a free barcode');
+	pg_assert_same('', pg_products_import_gtin_holder('', $holders), 'no barcode');
+	pg_assert_same('', pg_products_import_gtin_holder('000', $holders), 'zeros alone are no barcode');
+
+	$source = import_products_weekly_test_source();
+	$check = strpos($source, 'pg_product_name_holder($row[$name_key])');
+	pg_assert_true(($check !== false) && ($check < strpos($source, 'INSERT INTO products (')), 'the code is checked against barcodes before the product is made');
+	pg_assert_contains('pg_products_import_gtin_holder(', $source, 'the barcode is looked up');
+}

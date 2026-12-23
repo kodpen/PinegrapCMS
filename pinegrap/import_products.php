@@ -406,6 +406,12 @@ if (!$_POST) {
         }
     }
 
+    // The products on file by GTIN, before the import adds any: a new row with
+    // the GTIN of one is often that product under a code the shop changed.
+    $gtin_holders = isset($number_positions['gtin'])
+        ? pg_products_import_gtin_holders(db_items("SELECT name, gtin FROM products WHERE gtin != ''" . pg_catalog_bin_live_sql('products') . " ORDER BY id"))
+        : array();
+
     // The picture column, by position, and what its cells are read against
     // (pg_products_import_picture_cell()).
     $picture_position = array_search('image_name', $column_names, true);
@@ -482,6 +488,10 @@ if (!$_POST) {
     // Rows whose picture cell is an address on another site, or names no file.
     $rows_picture_address = array();
     $rows_picture_missing = array();
+    // New rows whose code is another product's barcode, never imported, and new
+    // products that carry the GTIN of a product already on file.
+    $rows_code_is_barcode = array();
+    $rows_gtin_on_file = array();
     $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
@@ -1121,6 +1131,15 @@ if (!$_POST) {
 
             // Else, the product name was not already in use.
             } else {
+                // A code that is another product's barcode is refused as on the
+                // product screen: a scan could not tell the two apart.
+                $code_holder = pg_product_name_holder($row[$name_key]);
+
+                if ($code_holder) {
+                    $rows_code_is_barcode[] = $row_label . ': ' . h($code_holder['name']);
+                    continue;
+                }
+
                 if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), '', $contact_group_may)) {
                     $rows_contact_group_denied[] = $row_label;
                     continue;
@@ -1419,6 +1438,14 @@ if (!$_POST) {
                         WHERE id = '$product_id'");
                 }
                 
+                $gtin_holder = isset($number_positions['gtin'])
+                    ? pg_products_import_gtin_holder(pg_products_import_row_value($row, $number_positions['gtin']), $gtin_holders)
+                    : '';
+
+                if ($gtin_holder !== '') {
+                    $rows_gtin_on_file[] = $row_label . ': ' . h($gtin_holder);
+                }
+
                 $product_imported_count ++;
                 $rows_cut = array_merge($rows_cut, $row_cut_labels);
             }
@@ -1586,6 +1613,18 @@ if (!$_POST) {
     if ($rows_picture_missing) {
         $rows_listed = implode(', ', array_slice($rows_picture_missing, 0, 50)) . ((count($rows_picture_missing) > 50) ? ', ...' : '');
         $liveform_view_products->add_warning(lang(array('string' => 'These rows name a picture that is not in Files: {var:1}. A product that has a picture keeps it; for the others the name was stored, and the picture shows once a file with that name is uploaded.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because their code is another product's barcode.
+    if ($rows_code_is_barcode) {
+        $rows_listed = implode(', ', array_slice($rows_code_is_barcode, 0, 50)) . ((count($rows_code_is_barcode) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their product ID is the barcode of a product you already have: {var:1}. If you changed the ID of that product, write its new ID in the file.', 'vars' => array($rows_listed))));
+    }
+
+    // New products with the GTIN of a product already on file.
+    if ($rows_gtin_on_file) {
+        $rows_listed = implode(', ', array_slice($rows_gtin_on_file, 0, 50)) . ((count($rows_gtin_on_file) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These new products have the GTIN of a product you already had, which is named after each: {var:1}. If you changed the ID of that product, it now exists twice: delete the new one and write the changed ID in the file.', 'vars' => array($rows_listed))));
     }
 
     // Cells the workbook cut to the 32,767 characters an Excel cell holds,
