@@ -22,6 +22,10 @@ module: classic_catalog
 - The groups are filtered before any text is compared, so a match in the translated texts does not bring the set back either. One variant on sale keeps it listed.
 - A set inside a switched-off group was never listed: the search walks down from the page's group through groups that are on.
 
+## What is left?
+- The Catalog widget of a designed shop page still gives such a set a card, and its link answers 404 (#18741).
+- The Tag Cloud keeps the set's keywords (#18742).
+
 Tests: `tests/classic_catalog_test.php`, `tests/catalog_search_set_off_sale_test.php`.
 
 Related: docs/memory/commerce/mail-link-thing-gone.md, docs/memory/commerce/catalog-page-hunt.md, docs/memory/designer/order-form-widget.md
