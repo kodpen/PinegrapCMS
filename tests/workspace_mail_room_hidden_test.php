@@ -362,8 +362,9 @@ function test_workspace_mail_room_hidden_nothing_is_posted_and_nobody_manages()
 
 function test_workspace_mail_room_hidden_from_search_the_api_and_the_channels_screen()
 {
-	pg_assert_contains('!ws_channel_is_mailbox($channels[$id])', pg_test_function_source('ws_message_search'), 'the message search');
-	pg_assert_contains('!ws_channel_is_mailbox($channels[$id])', pg_test_function_source('ws_palette_message_rows'), 'the palette\'s searches');
+	pg_assert_contains('!ws_channel_is_mailbox($channel)', pg_test_function_source('ws_message_readable_rows'), 'the rows both searches read');
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_message_search'), 'the message search');
+	pg_assert_contains('ws_message_readable_rows($viewer, ', pg_test_function_source('ws_palette_message_rows'), 'the palette\'s searches');
 	pg_assert_contains('ws_channel_is_mailbox($channel) ||', pg_test_function_source('ws_api_channel_or_404'), 'no channel to an application');
 
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');

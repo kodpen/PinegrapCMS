@@ -228,7 +228,7 @@ function test_workspace_channel_panes_decisions_are_one_list()
 // The body of loadList() in workspace.js, which draws the Decisions tab.
 function workspace_channel_look_list()
 {
-	preg_match('/\n        loadList: function \(action, emptyText\) \{\n(.*?)\n        \},\n/s', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
+	preg_match('/\n        loadList: function \(action, emptyText, next\) \{\n(.*?)\n        \},\n/s', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
 
 	return $match[1] ?? '';
 }
