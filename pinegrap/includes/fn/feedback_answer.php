@@ -241,6 +241,8 @@ function pg_feedback_message_send($row, $survey, $reminder)
         'format'             => 'html',
         'body'               => pg_feedback_mail_html($survey['kind'], $texts['question'], $texts['comment'], $links),
         'queue'              => true,
+        // A false answer cancels the survey, and the kept message's link with it.
+        'keep_refused'       => 'handed',
     ));
 }
 

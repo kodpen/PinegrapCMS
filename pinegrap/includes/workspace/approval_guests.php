@@ -514,6 +514,9 @@ function ws_approval_guest_mail($approval, $guest, $url, $expires)
         'format'             => 'plain_text',
         'body'               => implode("\n\n", $lines) . "\n",
         'queue'              => true,
+        // The person who asks reads that it was not sent and sends a new
+        // link, which ends this one.
+        'keep_refused'       => false,
     );
 
     if (filter_var((string) ($asker['email_address'] ?? ''), FILTER_VALIDATE_EMAIL) !== false) {
