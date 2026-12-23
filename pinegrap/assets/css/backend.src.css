@@ -7984,6 +7984,77 @@ table.monthly_calendar td.today {
   margin-bottom: .18rem;
   cursor: pointer;
 }
+.pg-calmonth-none {
+  display: none;
+}
+/* The Calendars screen on a phone: one column of the month's days that hold
+   an event (and today), each named in full, as the Sends calendar's. */
+@media (max-width: 767.98px) {
+  .ws-cal.pg-calmonth {
+    min-width: 0;
+  }
+  .pg-calmonth .ws-cal-head {
+    display: none;
+  }
+  .pg-calmonth .ws-cal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-calmonth .ws-cal-day {
+    min-height: 0;
+    padding: 8px 10px;
+    border-right: 0;
+  }
+  .pg-calmonth .ws-cal-day:is(.is-empty, .ws-cal-out) {
+    display: none;
+  }
+  .pg-calmonth .ws-cal-day-top {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .pg-calmonth .ws-cal-num {
+    min-width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+    font-size: 14px;
+  }
+  .pg-calmonth-day-name {
+    display: inline;
+  }
+  /* A row a finger opens, its name whole, and at its end, apart from the
+     link, the button that removes the date. */
+  .pg-calmonth .ws-cal-event.pg-calmonth-chip {
+    gap: 8px;
+    padding: 0 0 0 10px;
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+  .pg-calmonth-event {
+    min-height: var(--pg-icon-button-touch);
+    padding-block: 4px;
+  }
+  .pg-calmonth .ws-cal-task-title {
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pg-calmonth-change {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+    opacity: 1;
+  }
+  .pg-calmonth .ws-cal-more {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .pg-calmonth-none {
+    display: block;
+    margin: 0;
+    padding: 12px 10px;
+  }
+}
 
 /* Weekly list: one card per day. */
 .pg-cal-day .card-body > p:last-child {
