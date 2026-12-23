@@ -148,3 +148,47 @@ function test_reader_language_volunteer_mails()
 	reader_language_test_inside('pg_volunteer_send', 'pg_site_lang(', '_pg_volunteer_send(', 'calls and reminders');
 	reader_language_test_inside('pg_volunteer_move', '$message = pg_site_lang(', "'welcome'", 'the welcome');
 }
+
+// An application programme's links go to people outside the panel; a member
+// of staff presses Send, and reads what stopped a link in the panel's language.
+function test_reader_language_application_links()
+{
+	$juror = 'pg_application_juror_send';
+	reader_language_test_inside($juror, '= pg_site_lang(function () use (', "'Hello {var:1},'", 'the juror\'s body');
+	reader_language_test_inside($juror, '= pg_site_lang(function () use (', "'{var:1}: your link to review entries'", 'the juror\'s subject');
+
+	$fix = 'pg_application_fix_send';
+	reader_language_test_inside($fix, "lang('The correction link could not be made.')", '= pg_site_lang(function () use (', 'the refusals stay in the panel\'s language');
+	reader_language_test_inside($fix, '= pg_site_lang(function () use (', 'get_absolute_time(', 'the last day');
+	reader_language_test_inside($fix, '= pg_site_lang(function () use (', "'{var:1}: please correct your entry'", 'the correction\'s subject');
+	reader_language_test_inside($fix, '= pg_site_lang(function () use (', 'does not meet the programme', 'the correction\'s body');
+
+	foreach (array($juror, $fix) as $function) {
+		reader_language_test_inside($function, "\n    });", 'email(array(', $function . ': the language is let go before the mail is sent');
+	}
+}
+
+// The reminder is one text for two readers.
+function test_reader_language_application_reminder()
+{
+	$function = 'pg_application_reminders_run';
+
+	reader_language_test_inside($function, '$build = function () use (', 'pg_application_reminder_subject(', 'the subject');
+	reader_language_test_inside($function, '$build = function () use (', 'get_absolute_time(', 'the round\'s end');
+	pg_assert_contains("((int) \$reviewer['user_id'] > 0) ? pg_staff_lang(\$build) : pg_site_lang(\$build)", pg_test_function_source($function), 'each reader\'s language');
+	reader_language_test_inside($function, 'pg_site_lang($build)', 'email(array(', 'the language is let go before the mail is sent');
+}
+
+// "New Account": an account sent to the panel reads its language, a customer
+// the site's.
+function test_reader_language_new_account()
+{
+	$function = 'pg_user_new_account_mail';
+	$source = pg_test_function_source($function);
+
+	reader_language_test_inside($function, '$build = function () use (', "lang('Login')", 'the sign-in line');
+	reader_language_test_inside($function, '$build = function () use (', "lang('New Account')", 'the subject');
+	reader_language_test_inside($function, '$build = function () use (', 'pg_new_user_email_body(', 'the body');
+	pg_assert_contains('$panel ? pg_staff_lang($build) : pg_site_lang($build)', $source, 'each reader\'s language');
+	reader_language_test_inside($function, 'pg_site_lang($build)', 'email(array(', 'the language is let go before the mail is sent');
+}

@@ -178,6 +178,7 @@ function test_erp_waybills_says_its_order_list_is_cut()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_waybills.php');
 
-	pg_assert_contains('LIMIT " . ($open_orders_limit + 1)', $source, 'one more is read, to know there are more');
+	pg_assert_contains('$rows_read = $limit + 1;', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php'), 'one more is read, to know there are more');
+	pg_assert_contains('if ($open_orders[\'cut\'])', $source);
 	pg_assert_contains('Only the newest {var:1} orders are listed', $source);
 }

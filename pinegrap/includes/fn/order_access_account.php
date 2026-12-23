@@ -357,8 +357,16 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
         return false;
     }
 
+    $bought = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
+    // The receipt e-mail is drawn before the lines give the contact its days.
+    if (pg_order_receipt_audience() !== 'screen') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+        $bought = pg_order_receipt_member_after($bought, $lines, (string) db_value("SELECT reference_code FROM orders WHERE id = '" . (int) $order_id . "'"), date('Y-m-d'));
+    }
+
     return pg_order_access_membership_missing(
-        db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'"),
+        $bought,
         db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . $held_contact_id . "'"));
 }
 
@@ -373,12 +381,12 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
  * @param int $order_id
  * @return array folders (names by folder id), membership (bool), reason (''
  *               when nothing waits), user_id (the account with the billing
- *               e-mail, 0 for none)
+ *               e-mail, 0 for none), order_id
  */
 function pg_order_access_waiting($order_id)
 {
-    $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
     $order_id = (int) $order_id;
+    $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0, 'order_id' => $order_id);
 
     $order = db_item(
         "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
@@ -437,6 +445,7 @@ function pg_order_access_waiting($order_id)
         'membership' => $membership,
         'reason' => $reason,
         'user_id' => $user_id,
+        'order_id' => $order_id,
     );
 }
 
@@ -507,7 +516,8 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled)
 
 /**
  * The order screen's notice of access that waits: the folders and the
- * membership, the reason and what staff do about it.
+ * membership, the reason and what staff do about it; and, for the order it
+ * names, that its subscription will not renew.
  *
  * @param array $waiting pg_order_access_waiting()
  * @return string '' when nothing waits
@@ -532,6 +542,11 @@ function pg_order_access_waiting_html(array $waiting)
             lang('Membership waits'),
             '',
             lang('The account with the buyer\'s e-mail address has not verified it, so the days went to the contact made with this order and the account does not have them. Set the end date on the account\'s own contact by hand once you know the account is the buyer\'s.'));
+    }
+
+    if (!empty($waiting['order_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+        $out .= pg_order_receipt_no_renewal_notice($waiting['order_id']);
     }
 
     return $out;

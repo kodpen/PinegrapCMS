@@ -5,7 +5,7 @@ module: subscriptions_account
 ---
 
 ## Where does the customer see them?
-- The my_account system widget's section binding `subscriptions` (designer: "Subscriptions (shop sites; hidden when there are none)"), filled in `_pg_my_account_extras()` by `pg_subscription_customer_view_rows()` + `_view_html()`: product (the first order line's name), amount + currency, status, next charge date (cancelled: "Runs until"), card last 4, the last event.
+- The my_account system widget's section binding `subscriptions` (designer: "Subscriptions (shop sites; hidden when there are none)"), filled in `_pg_my_account_extras()` by `pg_subscription_customer_view_rows()` + `_view_html()`: product (the first order line's name), amount + currency, status, next charge date (cancelled: "Runs until"; paused: "Next charge if resumed", nothing once that day has passed), card last 4, the last event.
 - Site output, Bootstrap 5.3.8. Not in any starter or design template yet: a designer adds the section; the legacy `get_my_account.php` page shows nothing.
 - A past_due row whose latest renewal event is `confirm_needed` shows its https link ("Confirm the payment", `pg_subscription_customer_confirm_url()`).
 
@@ -16,7 +16,7 @@ module: subscriptions_account
 - update_card: the driver's `update_card()` with `return_url` = the page and `order` = the first order (iyzico's card page sends its e-mail, empty before; `subscription_card.php` too); only an https answer redirects (303), with event `card_update_opened`.
 
 ## How does cancel at period end work? (#3183: no proration)
-- Cancel moves the row to `cancelled` at once and keeps `next_charge_at`; a cancelled row is never due (`pg_subscription_renewal_due_sql()`), so nothing is charged again. The stored card is forgotten (`subscription_cancel`) unless another active/past_due/paused row of the same order and driver uses it; a refusal there is logged and the cancel stands.
+- Cancel moves the row to `cancelled` at once and keeps `next_charge_at`; a cancelled row is never due (`pg_subscription_renewal_due_sql()`), so nothing is charged again. The stored card is forgotten (`subscription_cancel`) unless another live row is charged to it (`subscriptions-iyzico-replaced-card.md`); a refusal there is logged and the cancel stands.
 - `recurring_payment_job.php` runs `pg_subscription_cancelled_ends_run()` after the renewals: rows with `pg_subscription_cancelled_is_over()` (next_charge_at reached or 0, or cancelled while past_due: `retry_count` > 0) move to `ended`; `status_ended` after a cancel mails nothing.
 - Membership days and folder access were bought per paid order, so they run out on their own.
 

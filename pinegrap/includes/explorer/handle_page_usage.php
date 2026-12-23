@@ -243,23 +243,25 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
             'url' => $usage_folder_editable($row['page_folder']) ? ('edit_page.php?id=' . (int) $row['page_id']) : '');
     };
 
-    // Menu items: chosen by id, or a typed address that is the page's.
+    // Menu items: chosen by id, or a typed address that is the page's, also
+    // one stored without its start (pg_menu_item_url_whole()).
     if (count($usage_columns('menu_items', array('link_page_id', 'link_url'))) == 2) {
         $usage_menus = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('menus', $user['id'])) : array();
 
         $usage_add(lang('Menu Items'), pg_explorer_page_usage_take_paged(
-            function ($offset, $limit) use ($usage_page_id, $usage_like) {
+            function ($offset, $limit) use ($usage_page_id, $usage_like, $usage_name) {
                 return db_items(
                     "SELECT menu_items.id, menu_items.name, menu_items.menu_id, menu_items.link_page_id, menu_items.link_url, menus.name AS menu_name
                     FROM menu_items
                     LEFT JOIN menus ON menus.id = menu_items.menu_id
                     WHERE menu_items.link_page_id = '" . $usage_page_id . "'
                     OR menu_items.link_url LIKE '" . e($usage_like) . "'
+                    OR menu_items.link_url LIKE '" . e(escape_like($usage_name)) . "%'
                     ORDER BY menus.name, menu_items.sort_order, menu_items.id
                     LIMIT " . (int) $offset . ", " . (int) $limit);
             },
             function ($row) use ($usage_page_id, $usage_name) {
-                return ((int) $row['link_page_id'] === $usage_page_id) || pg_explorer_page_link_found($row['link_url'], $usage_name);
+                return ((int) $row['link_page_id'] === $usage_page_id) || pg_explorer_page_link_found(pg_menu_item_url_whole($row['link_url'], PATH), $usage_name);
             },
             function ($row) use ($usage_role, $usage_menus) {
                 return array(

@@ -18,7 +18,7 @@ description: What a base currency move does in the ERP (BC4; architect, 2026-12-
 ## What if the ERP's foreign currency is off?
 - The move switches it on (`config.erp_fx_enabled`) and allows the old base's code, when the ERP holds a row in the old base; else nothing changes. `erp_fx_auto_diff` stays as stored.
 - Why: with it off every form writes the base silently, and a receipt in the new base closed an old invoice one to one (tried). After the move the ERP holds two currencies, which is what the switch is for.
-- The question's screen (BC6) says so before the answer; the Site Log line names it.
+- The question's screen says so before the answer; the Site Log line names it.
 
 ## What about a closed period?
 - The move is no dated entry: it writes no ledger or till row and does not pass `erp_account_post()` or `erp_cash_post()`, which would refuse. The lock date is not moved.

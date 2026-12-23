@@ -883,8 +883,8 @@ function api_schema() {
 			'status'  => 201,
 			'returns' => 'LocalSale',
 			'summary' => 'Record a counter sale',
-			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at their catalogue price with their VAT. A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
-			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means no order number could be taken: nothing is left written and the stock is untouched, so the call can be sent again with the same Idempotency-Key. A dry run makes every check and answers the line count, units, total and customer.',
+			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at the customer\'s price with their VAT. A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
+			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means no order number could be taken: nothing is left written and the stock is untouched, so the call can be sent again with the same Idempotency-Key. A dry run makes every check and answers the line count, units, total and customer.',
 			'params'  => array(
 				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity}: quantity a whole number from 1 to 9999. A product named twice is one line of both quantities.'),
 				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers). Left out with account_id, the sale is a walk-in sale.'),
@@ -2389,13 +2389,14 @@ function api_schema() {
 			'returns' => 'StoreCurrency',
 			'status'  => 201,
 			'summary' => 'Create a currency',
-			'description' => 'Adds a currency visitors can see prices in, as the currency screen does. A blank name, a code that is not three letters or a rate of zero is 422; a code another currency has is 409 code_taken. Announces currency.created.',
+			'description' => 'Adds a currency visitors can see prices in, as the currency screen does. A blank name, a code that is not three letters or a rate of zero is 422; a code another currency has is 409 code_taken. Created as the base in a shop with orders or balances, it needs base_change: correction (the old one was wrong all along, nothing is converted); a move needs the currency saved with its rate first. Announces currency.created.',
 			'params'  => array(
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'required' => true, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
-				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
+				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2422,14 +2423,16 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreCurrency',
 			'summary' => 'Change a currency',
-			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. In a shop with orders or balances it needs base_change, else 422. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'details' => 'base_change is asked for in a shop with orders, gift cards, store credit or accounting records. move converts prices, settings and balances at the currency\'s stored rate and cannot be taken back; no order is taken until the prices are converted. correction converts nothing. While a move is under way another change of the base is 409 base_move_open.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
-				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
+				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2442,7 +2445,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a currency',
-			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. Announces currency.deleted. Cannot be undone.',
+			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. The two currencies of a base currency move under way are refused with 409 base_move_open. Announces currency.deleted. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5695,6 +5698,30 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'files.drawings.create',
+			'method'  => 'POST',
+			'path'    => '/files/drawings',
+			'scope'   => 'files:write',
+			'handler' => 'api_file_drawings_create',
+			'dry_run' => true,
+			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
+			'status'  => 201,
+			'summary' => 'Draw a picture with words into Files',
+			'description' => 'A new file in the applications\' folder whose words stay text layers, so another language shows it translated. Send svg, or layers (texts and shapes); file lays a picture of the site under them. The answer gives texts (words that became layers) and texts_left with reasons; pending is true while an open panel page still has to draw it.',
+			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
+			'params'  => array(
+				array('name' => 'name',        'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'File name; the extension is set by the picture. A name already in use gets a [1] suffix.'),
+				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture shows: the site uses it as the image\'s alternative text.'),
+				array('name' => 'svg',         'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'The drawing as SVG, at most 1 MB. Its texts, at any depth, become text layers; its pictures are public files of the site, named by their address. Send this or layers.'),
+				array('name' => 'layers',      'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 12, 'description' => 'Texts and shapes from back to front: type text (text; preset heading, subheading or body; font, size, weight, align, color) or shape (shape rectangle or ellipse with w and h, or line with x1, y1, x2, y2; color, fill solid or none), x and y the top left corner in pixels of the board, centred when left out; opacity 0 to 1. Send this or svg.'),
+				array('name' => 'file',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A picture of the site under the drawing, by its id or address, filling the board and cut to it. One that GET /files lists.'),
+				array('name' => 'width',       'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 1200. An SVG is fitted into the size asked for.'),
+				array('name' => 'height',      'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 600.'),
+				array('name' => 'background',  'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => '#rrggbb or transparent; white when left out.')
+			)
+		),
+
+		array(
 			'id'      => 'files.update',
 			'method'  => 'POST',
 			'also_accepts' => array('PATCH'),
@@ -7347,7 +7374,10 @@ function api_schema() {
 	// file by a second pair of hands - see includes/api/modules.php.
 	require_once(dirname(__FILE__) . '/modules.php');
 
-	return array_merge($routes, api_module_contributions('api_routes'));
+	// The storefront's rows are the core's, in a file of their own.
+	require_once(dirname(__FILE__) . '/storefront.php');
+
+	return array_merge($routes, api_storefront_routes(), api_module_contributions('api_routes'));
 
 }
 
@@ -7391,7 +7421,12 @@ function api_error_catalogue() {
 		'unauthorized'             => array(401, 'The key is unknown or the secret is wrong. The two are not told apart on purpose.'),
 		'token_expired'            => array(401, 'The device\'s access token has run out. Renew it with POST /auth/refresh and repeat the call.'),
 		'pairing_invalid'          => array(401, 'The pairing code is unknown, was used already or has run out. The person shows a new one on the site.'),
-		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login wants the code from the authenticator app, or a recovery code, in otp.'),
+		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login and POST /storefront/customer/sign-in want the code from the authenticator app, or a recovery code, in otp.'),
+
+		'sign_in_failed'           => array(401, 'The customer\'s user name or password is wrong, or the code in otp is. The first two are not told apart on purpose.'),
+		'customer_token_required'  => array(401, 'The endpoint needs a signed-in customer. Send the customer token in Pinegrap-Customer-Token.'),
+		'customer_token_invalid'   => array(401, 'The customer token or the refresh token is unknown, was given to another application, or its session has ended. Sign the customer in again.'),
+		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),

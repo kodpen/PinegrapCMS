@@ -12,9 +12,16 @@ module: lang, mail
 - Staff read it (a Workspace line or task, the bell, a coordinator's e-mail): `pg_staff_lang($build)`, one line `pg_log_lang()`; a text stored for the bell is worded then, so it is held when it is written.
 - Somebody outside whose language is not known (a comment's watcher, a survey's customer, the asker of a product question, a volunteer): `pg_site_lang($build)` (`includes/fn/lang.php`), the site's source language.
 - The same, where the request may be the reader's own (a queue number just taken): `pg_site_lang($build, true)` keeps the language of the translated page they are on.
-- The customer of a placed order: `pg_order_mail_lang($order, $build)` (`includes/fn/mail.php`), the checkout's language from `orders.legal_acceptance`, else the source language.
+- The customer of a placed order: `pg_order_mail_lang($order, $build)` (`includes/fn/mail.php`), the checkout's language from `orders.legal_acceptance`, else the source language. The cancellation and return e-mails: [[order-mails-language]].
 - The names of months and days are worded with the text: build a date inside the holder, not before it.
 - A page drawn for an e-mail goes through `pg_staff_lang()`: a page in the source language takes its software words from the panel's language, as on the site.
+
+## Who reads an application programme's e-mails and "New Account"?
+- An outside juror's link (`pg_application_juror_send()`) and an entry's correction link with its last day (`pg_application_fix_send()`): `pg_site_lang()`. What stopped a correction link is answered to the member of staff, in the panel's language.
+- The reminder before a round's end (`pg_application_reminders_run()`): `pg_staff_lang()` for a reviewer who is a panel user, `pg_site_lang()` for an outside juror.
+- "New Account" (`pg_user_new_account_mail()`): `pg_staff_lang()` when the account reaches the panel (the same test that puts the panel's address in the e-mail), else `pg_site_lang()`.
+- The decision e-mails (`pg_application_mail_render()`) are the owner's own text and stay as written.
+- Only the text is built inside the holder; `email()` runs after it, so a failed delivery is logged in the request's own language.
 
 ## What did the hunt fix (2026-12-23)?
 - On a sandbox with a Turkish panel, a German site and a visitor on the English pages, these came in the sender's language:
@@ -29,3 +36,4 @@ module: lang, mail
 
 ## What was left?
 - A language kept per form sender, booking or member would need a column.
+- Import Users words its own "New Account" e-mail (`import_users.php`), in the language of the panel for every reader.

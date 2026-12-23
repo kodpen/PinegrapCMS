@@ -1714,7 +1714,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $pin_column = function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin();
     $pk_column  = pg_auth_tokens_have_passkey();
     $devices = (array)db_items(
-        "SELECT selector, user_agent, ip_address, created_at, last_used_at" . ($pin_column ? ", pinned" : "") . ($pk_column ? ", passkey_id" : "") . "
+        "SELECT selector, user_agent, ip_address, created_at, last_used_at" . ($pin_column ? ", pinned" : "") . ($pk_column ? ", passkey_id" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
          FROM auth_tokens WHERE user_id = '" . $user_id . "'
          ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC");
 
@@ -1836,7 +1836,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($devices as $i => $d) {
             $fresh  = max((int)$d['last_used_at'], (int)$d['created_at']);
-            $locked = $pin_column && isset($d['pinned']) && (int)$d['pinned'] === 1;
+            $locked = $pin_column && isset($d['pinned']) && (int)$d['pinned'] === 1 && pg_auth_token_row_is_web($d);
             // The passkey that opened this session, while the account keeps
             // it (pg_passkey_remove() ends its sessions anyway).
             $d_pk   = isset($d['passkey_id']) ? (int)$d['passkey_id'] : 0;
@@ -1854,7 +1854,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
             $html = '';
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
-                '__device_label'      => pg_user_agent_label($d['user_agent']),
+                '__device_label'      => pg_account_session_label($d),
                 '__device_user_agent' => trim((string)$d['user_agent']),
                 '__device_ip'         => (string)$d['ip_address'],
                 '__device_last_used'  => strip_tags(get_relative_time(array('timestamp' => $fresh))),
@@ -3074,6 +3074,17 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
         'format'             => 'html',
         'body'               => $body,
         'queue'              => true));
+}
+
+// What a session list calls an auth_tokens row: the browser and system of a
+// website session, the application's name of a customer session a shop
+// application holds for the person (includes/api/storefront_session.php
+// keeps the name in user_agent).
+function pg_account_session_label($row)
+{
+    $agent = trim((string)($row['user_agent'] ?? ''));
+    if (pg_auth_token_row_is_web($row)) return pg_user_agent_label($agent);
+    return ($agent === '') ? lang('Shop application') : lang(array('string' => 'Shop application: {var:1}', 'vars' => $agent));
 }
 
 // The unknown-address answer of a forgot password request draws the reset

@@ -32,6 +32,18 @@ define('WS_MESSAGE_MAX', 4000);
 define('WS_DELETE_TRACE_DEPTH', 8);
 
 /**
+ * The most messages read after a given one at once: a look's new messages
+ * (ws_sync), and what may lie between a message a link points at and the
+ * newest one for the screen to open on both.
+ */
+define('WS_MESSAGES_SINCE_MAX', 200);
+
+/**
+ * How many decisions the Decisions tab reads at once.
+ */
+define('WS_DECISIONS_PAGE', 300);
+
+/**
  * One message row.
  *
  * @param int $message_id
@@ -97,9 +109,10 @@ function ws_messages_around($channel_id, $message_id)
  *
  * @param int $channel_id
  * @param int $since_id
+ * @param int $limit
  * @return array[]
  */
-function ws_messages_since($channel_id, $since_id)
+function ws_messages_since($channel_id, $since_id, $limit = WS_MESSAGES_SINCE_MAX)
 {
     // A file joining a group brings its group with it, so the screen
     // redraws the one message.
@@ -108,7 +121,48 @@ function ws_messages_since($channel_id, $since_id)
     return ws_file_group_whole((array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . $after . "'
         ORDER BY id ASC
-        LIMIT 200"), $after);
+        LIMIT " . max(1, min(WS_MESSAGES_SINCE_MAX, (int) $limit))), $after);
+}
+
+/**
+ * How many messages a channel holds after a given one, counted up to $most
+ * and no further.
+ *
+ * @param int $channel_id
+ * @param int $last_id
+ * @param int $most
+ * @return int
+ */
+function ws_messages_newer_count($channel_id, $last_id, $most = 1)
+{
+    return (int) db_value("SELECT COUNT(*) FROM (SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $last_id . "'
+        LIMIT " . max(1, (int) $most) . ") AS newer");
+}
+
+/**
+ * The messages around one, as the screen opens on it: up to the newest one
+ * when WS_MESSAGES_SINCE_MAX or fewer lie between, else the messages around
+ * it alone. The screen then holds a window of the conversation and reads on
+ * from its end (ws_messages_after); joined to the newest messages, the
+ * window would hide the ones left between them.
+ *
+ * @param int $channel_id
+ * @param int $message_id
+ * @return array rows, has_newer (messages are left after the last row)
+ */
+function ws_messages_window($channel_id, $message_id)
+{
+    $rows = ws_messages_around($channel_id, $message_id);
+    $last_id = empty($rows) ? 0 : (int) $rows[count($rows) - 1]['id'];
+    $newer = ws_messages_newer_count($channel_id, $last_id, WS_MESSAGES_SINCE_MAX + 1);
+
+    if (($newer > 0) && ($newer <= WS_MESSAGES_SINCE_MAX)) {
+        $rows = array_merge($rows, ws_messages_since($channel_id, $last_id));
+        $newer = 0;
+    }
+
+    return array('rows' => $rows, 'has_newer' => ($newer > 0));
 }
 
 /**
@@ -414,6 +468,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'time'        => ws_time_label($row['created_at']),
         'timestamp'   => (int) $row['created_at'],
         'file'        => null,
+        // Its file deleted for good: the name alone, null for any other
+        // message, so file stays a file that is there.
+        'file_gone'   => null,
         'task_id'     => (int) $row['task_id'],
         'task_html'   => '',
         'marked'      => in_array($row['kind'], array('decision', 'note'), true)
@@ -541,7 +598,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
         $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
-        if ($stored !== '') {
+        if ($stored === '') {
+            $payload['file_gone'] = array('name' => (string) $row['file_name']);
+        } else {
             $kind = ws_file_kind($row['file_name']);
 
             // A canvas's picture: shown under its version's address, and
@@ -3360,33 +3419,74 @@ function ws_message_mark($viewer, $message, $kind, $app_id = 0)
 }
 
 /**
- * The decisions and notes of a channel, newest first, with its answered
- * agent questions among them by the time they were answered.
+ * The rows of a channel's Decisions tab, the last marked first: its decisions
+ * and notes, and the agent questions answered in it.
  *
- * @param array      $viewer
- * @param int        $channel_id
- * @param int[]|null $channel_ids the channels read instead of the one alone
- *                                (an agent channel's All agent channels)
- * @return array[]
+ * @param int[] $channel_ids
+ * @param int   $from  how many of them to pass over
+ * @param int   $limit
+ * @return array[] ws_messages rows
  */
-function ws_channel_decisions($viewer, $channel_id, $channel_ids = null)
+function ws_channel_decision_rows($channel_ids, $from, $limit)
 {
-    $ids = array_values(array_unique(array_map('intval', ($channel_ids === null) ? array($channel_id) : (array) $channel_ids)));
+    $ids = array_values(array_unique(array_map('intval', (array) $channel_ids)));
 
     if (!$ids) {
         return array();
     }
 
+    // The two lists are put together before the cut, so each is read down
+    // to the end of the page.
+    $end = max(0, (int) $from) + max(1, (int) $limit);
     $rows = (array) db_items("SELECT * FROM ws_messages
         WHERE channel_id IN (" . implode(',', $ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0
         ORDER BY marked_at DESC, id DESC
-        LIMIT 300");
+        LIMIT " . $end);
 
     if (function_exists('ws_agent_question_decision_messages')) {
-        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, 300), 300);
+        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, $end), $end);
     }
 
-    return ws_message_payloads($viewer, $rows);
+    return array_slice($rows, max(0, (int) $from));
+}
+
+/**
+ * The decisions, notes and answered agent questions of a channel, the last
+ * marked first.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id
+ * @param int[]|null $channel_ids the channels read instead of the one alone
+ *                                (an agent channel's All agent channels)
+ * @param int        $limit
+ * @return array[]
+ */
+function ws_channel_decisions($viewer, $channel_id, $channel_ids = null, $limit = 5000)
+{
+    return ws_message_payloads($viewer, ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, 0, $limit));
+}
+
+/**
+ * One page of them for the Decisions tab: a channel some years old has more
+ * than one answer should carry.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id
+ * @param int[]|null $channel_ids as for ws_channel_decisions()
+ * @param int        $from        where the page before ended (its next), 0 for the first
+ * @return array messages, more (older ones are left), next
+ */
+function ws_channel_decisions_page($viewer, $channel_id, $channel_ids = null, $from = 0)
+{
+    $from = max(0, (int) $from);
+    $rows = ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, $from, WS_DECISIONS_PAGE + 1);
+    $page = array_slice($rows, 0, WS_DECISIONS_PAGE);
+
+    return array(
+        'messages' => ws_message_payloads($viewer, $page),
+        'more'     => (count($rows) > WS_DECISIONS_PAGE),
+        'next'     => $from + count($page),
+    );
 }
 
 /**
@@ -3480,6 +3580,60 @@ function ws_channel_file_rows($channel_id, $before = 0, $limit = 300)
 }
 
 /**
+ * The newest messages under a condition that this person can read. A channel
+ * they cannot read is left out of the next read, so its hits, however many,
+ * never use up the places of the ones they can. The mail of a mailbox kept
+ * in no channel is left out too: it is searched on the E-mails screen, the
+ * only place that opens it.
+ *
+ * @param array  $viewer
+ * @param string $where  built from escaped values
+ * @param int    $limit
+ * @return array[] ws_messages rows, newest first, each with _channel (its channel row)
+ */
+function ws_message_readable_rows($viewer, $where, $limit)
+{
+    $channels = array();
+    $closed = array();
+    $visible = array();
+    $before = 0;
+
+    do {
+        $rows = (array) db_items("SELECT * FROM ws_messages
+            WHERE deleted_at = 0 AND " . $where
+            . (($before > 0) ? " AND id < '" . $before . "'" : '')
+            . (!empty($closed) ? " AND channel_id NOT IN (" . implode(',', $closed) . ")" : '') . "
+            ORDER BY id DESC
+            LIMIT 200");
+
+        foreach ($rows as $row) {
+            $id = (int) $row['channel_id'];
+            $before = (int) $row['id'];
+
+            if (!array_key_exists($id, $channels)) {
+                $channel = ws_channel($id);
+                $channels[$id] = (ws_can_read_channel($viewer, $channel) && !ws_channel_is_mailbox($channel)) ? $channel : null;
+
+                if ($channels[$id] === null) {
+                    $closed[] = $id;
+                }
+            }
+
+            if ($channels[$id] !== null) {
+                $row['_channel'] = $channels[$id];
+                $visible[] = $row;
+            }
+
+            if (count($visible) >= $limit) {
+                return $visible;
+            }
+        }
+    } while (count($rows) >= 200);
+
+    return $visible;
+}
+
+/**
  * Searches the messages of the channels this person can read.
  *
  * @param array  $viewer
@@ -3498,32 +3652,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 
     // A voice message is found by its transcript too.
     $like = e(escape_like($query));
-    $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE deleted_at = 0 AND (" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ")"
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)) . "
-        ORDER BY id DESC
-        LIMIT 200");
-
-    $channels = array();
-    $visible = array();
-
-    foreach ($rows as $row) {
-        $id = (int) $row['channel_id'];
-
-        if (!isset($channels[$id])) {
-            $channels[$id] = ws_channel($id);
-        }
-
-        // The mail of a mailbox kept in no channel is searched on the
-        // E-mails screen, the only place that opens it.
-        if (ws_can_read_channel($viewer, $channels[$id]) && !ws_channel_is_mailbox($channels[$id])) {
-            $visible[] = $row;
-        }
-
-        if (count($visible) >= 50) {
-            break;
-        }
-    }
+    $visible = ws_message_readable_rows($viewer, "(" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ")"
+        . ws_channel_search_sql(ws_channel_search_ids($channel_id)), 50);
+    $channels = array_column($visible, '_channel', 'channel_id');
 
     $out = ws_message_payloads($viewer, $visible);
 

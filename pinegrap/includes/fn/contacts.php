@@ -2167,18 +2167,16 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
 
         db("UPDATE contacts SET " . implode(', ', $set) . ", timestamp = UNIX_TIMESTAMP() WHERE id = '" . $contact_id . "'");
     } else {
-        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, file_id, user, timestamp)
-            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
+        // The form asks for no opt-in, so the new contact starts opted out; the
+        // other contacts of the address keep theirs.
+        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, opt_in, file_id, user, timestamp)
+            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . pg_consent_contact_opt_in(false, true, 0) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
 
         $contact_id = (int) mysqli_insert_id(db::$con);
 
         if ($contact_id <= 0) {
             return array('ok' => false, 'error' => lang('Your name could not be saved.'));
         }
-
-        // The form asks for no opt-in, so an opt-out of the address stays.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
-        pg_email_keep_opt_out($contact_id, $user['user_email'], true);
 
         // The group new accounts are put in, as the profile screen does; a
         // group filled by rules (pg_audience_hand_sql()) is skipped.
@@ -2705,6 +2703,173 @@ function pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_na
 }
 
 /**
+ * How a save moves an affiliate's Approved switch: 'on', 'off', or '' when
+ * it stays where it was. Pure.
+ *
+ * @param mixed $was contacts.affiliate_approved before the save, null for a new contact
+ * @param mixed $is  the value saved
+ * @return string
+ */
+function pg_affiliate_switch_moved($was, $is)
+{
+    $was = ((int) $was === 1);
+    $is = ((int) $is === 1);
+
+    if ($was === $is) {
+        return '';
+    }
+
+    return $is ? 'on' : 'off';
+}
+
+/**
+ * Closes an affiliate's key codes with the Approved switch, or opens them:
+ * every key code that is the affiliate's code, whichever offer it gives.
+ * Called only when the switch moves, after the contact is written. A code an
+ * approved contact holds is not closed: contacts of older imports can share
+ * one, and an order through it still earns that affiliate a commission.
+ *
+ * @param string     $affiliate_code
+ * @param bool       $on
+ * @param int|string $user_id        who moved the switch
+ * @return void
+ */
+function pg_affiliate_codes_switch($affiliate_code, $on, $user_id)
+{
+    $affiliate_code = trim((string) $affiliate_code);
+
+    if ($affiliate_code === '') {
+        return;
+    }
+
+    if (!$on) {
+        $result = db_q("SELECT id FROM contacts WHERE affiliate_code = ? AND affiliate_approved = '1' LIMIT 1", array($affiliate_code)) or output_error('Query failed.');
+
+        if (mysqli_num_rows($result) > 0) {
+            return;
+        }
+    }
+
+    $enabled = $on ? '1' : '0';
+
+    db_q(
+        "UPDATE key_codes
+        SET enabled = ?, user = ?, timestamp = UNIX_TIMESTAMP()
+        WHERE code = ? AND enabled <> ?",
+        array($enabled, (string) (int) $user_id, $affiliate_code, $enabled)) or output_error('Query failed.');
+}
+
+/**
+ * Opens the key codes of a contact an import has just written as an
+ * approved affiliate; any other contact is left.
+ *
+ * @param int        $contact_id
+ * @param int|string $user_id
+ * @return void
+ */
+function pg_affiliate_codes_open_for($contact_id, $user_id)
+{
+    $result = db_q("SELECT affiliate_code FROM contacts WHERE id = ? AND affiliate_approved = '1'", array((string) (int) $contact_id)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    if (is_array($row)) {
+        pg_affiliate_codes_switch($row['affiliate_code'], true, $user_id);
+    }
+}
+
+/**
+ * Whether the commissions of a code are this contact's alone, asked for a
+ * contact that is not approved: commissions name their affiliate by the code
+ * only, so with a second contact holding it they may be the other's.
+ *
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @return bool
+ */
+function pg_affiliate_commissions_are_own($contact_id, $affiliate_code)
+{
+    if (!pg_aff_code_earned($affiliate_code)) {
+        return false;
+    }
+
+    $result = db_q("SELECT id FROM contacts WHERE affiliate_code = ? AND id <> ? LIMIT 1", array(trim((string) $affiliate_code), (string) (int) $contact_id)) or output_error('Query failed.');
+
+    return mysqli_num_rows($result) === 0;
+}
+
+/**
+ * Whether a code has a commission still to be paid: pending or payable.
+ *
+ * @param string $affiliate_code
+ * @return bool
+ */
+function pg_affiliate_commission_owed($affiliate_code)
+{
+    $result = db_q("SELECT id FROM commissions WHERE affiliate_code = ? AND status IN ('pending', 'payable') LIMIT 1", array((string) $affiliate_code)) or output_error('Query failed.');
+
+    return mysqli_num_rows($result) > 0;
+}
+
+/**
+ * How many commissions name a code, whatever their status.
+ *
+ * @param mixed $affiliate_code contacts.affiliate_code
+ * @return int
+ */
+function pg_affiliate_commission_count($affiliate_code)
+{
+    $affiliate_code = trim((string) $affiliate_code);
+
+    if ($affiliate_code === '') {
+        return 0;
+    }
+
+    $result = db_q("SELECT COUNT(*) AS number FROM commissions WHERE affiliate_code = ?", array($affiliate_code)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    return (int) ($row['number'] ?? 0);
+}
+
+/**
+ * What the staff are told where they approve an affiliate whose code
+ * commissions name already. Pure but for lang().
+ *
+ * @param int $count pg_affiliate_commission_count()
+ * @return string plain text, '' without commissions
+ */
+function pg_affiliate_approval_commissions_note($count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return lang(array('string' => 'Commissions that already name this affiliate code: {var:1}. Approving gives them to this person.', 'vars' => array((string) (int) $count)));
+}
+
+/**
+ * The affiliate's part of My Account: whole for an approved affiliate;
+ * without the link, and saying so, for one who is switched off while a
+ * commission is still to be paid; not shown otherwise. Pure but for lang().
+ *
+ * @param bool   $approved
+ * @param bool   $owed     pg_affiliate_commission_owed()
+ * @param string $url      the affiliate's link
+ * @return array shown, url ('' without a link), note (plain text, '' without one)
+ */
+function pg_affiliate_account_part($approved, $owed, $url)
+{
+    if ($approved) {
+        return array('shown' => true, 'url' => (string) $url, 'note' => '');
+    }
+
+    return array(
+        'shown' => (bool) $owed,
+        'url'   => '',
+        'note'  => $owed ? lang('Your affiliate account is not active.') : '',
+    );
+}
+
+/**
  * Approves a contact as an affiliate, as approve_affiliate.php (the link in
  * the sign-up e-mail) and the external API (POST /affiliates/{id}/approve)
  * do: the code is kept or made, the contact is marked approved, it gets a
@@ -2764,6 +2929,7 @@ function pg_affiliate_approve($contact_id, $user_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
     pg_contact_form_affiliate_key_code($affiliate_code, $user_id);
+    pg_affiliate_codes_switch($affiliate_code, true, $user_id);
 
     // The welcome page reads the code from the session, as the sign-up
     // form's own welcome does.

@@ -153,3 +153,125 @@ function test_designer_ai_photo_wiring()
 	pg_assert_true(in_array('ai_photo_keep', pg_page_cache_panel_sub_actions()['designer']['clean'], true), 'it writes no page');
 	pg_assert_contains("_pgApiPost('ai_photo_keep'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'), 'the Studio asks at Apply');
 }
+
+/**
+ * draw_illustration is given the drawing guide's Illustration part alone.
+ */
+function test_designer_ai_photo_illustration_guide()
+{
+	$tools = array();
+
+	foreach (pg_design_ai_photo_tools() as $tool) {
+		$tools[$tool['function']['name']] = $tool['function'];
+	}
+
+	$draw = $tools['draw_illustration'];
+	$svg = ((array) $draw['parameters']['properties'])['svg']['description'];
+
+	pg_assert_contains(ws_canvas_guide_illustration_text(), $draw['description']);
+	pg_assert_false(strpos($draw['description'], 'Chart kinds') !== false, 'the part alone');
+	pg_assert_contains('at most 120 elements', $svg);
+	pg_assert_contains('no filter, mask or blend mode', $svg, 'the server draws it alone');
+	pg_assert_false(strpos($tools['place_photo']['description'], 'Illustration:') !== false, 'a photo needs none of it');
+}
+
+/** What pg_site_banner_state() answers on a server that draws, for a person who may. */
+function _designer_ai_photo_state($changes = array())
+{
+	return $changes + array('ai' => '', 'ready' => true, 'reason' => '', 'assistants' => true, 'versions' => true, 'draws' => true);
+}
+
+/**
+ * A server that cannot draw says so whatever place the call names, and the
+ * request's first message says it before a tool is called.
+ */
+function test_designer_ai_photo_cannot_draw_said_first()
+{
+	$tree = _designer_ai_photo_tree();
+	$cannot = _designer_ai_photo_state(array('draws' => false));
+	$places = array(
+		'a heading'        => array('node' => 'sd_3'),
+		'no such element'  => array('node' => 'sd_9'),
+		'beside a heading' => array('after' => 'sd_3'),
+		'a picture'        => array('node' => 'sd_2'),
+	);
+
+	foreach ($places as $label => $place) {
+		$answer = pg_design_ai_photo_call($tree, $place + array('op' => 'draw_illustration', 'svg' => _designer_ai_photo_svg()), array(), array(), $cannot);
+		pg_assert_contains('This server cannot draw a canvas picture.', $answer['error'], $label);
+		pg_assert_contains('find_photos', $answer['error'], $label . ': the free photo is offered');
+	}
+
+	$line = pg_design_ai_photo_start_line(array(), $cannot);
+	pg_assert_contains('This server cannot draw a canvas picture.', $line);
+	pg_assert_contains('find_photos', $line);
+	pg_assert_contains('propose nothing', $line);
+	pg_assert_same('', pg_design_ai_photo_start_line(array(), _designer_ai_photo_state()), 'a server that draws has nothing to say');
+	pg_assert_same(2, substr_count(pg_test_function_source('pg_design_ai_start'), '$page) . $drawing'), 'both first messages carry it');
+}
+
+/**
+ * One call adds the picture and fills it: the new image stands in the tree
+ * empty, and the Studio is given its id.
+ */
+function test_designer_ai_photo_adds_its_own_place()
+{
+	$tree = _designer_ai_photo_tree();
+	$op = pg_design_ai_tool_op('draw_illustration', array('page_id' => 4, 'node' => 'sd_3', 'where' => 'after', 'svg' => _designer_ai_photo_svg(), 'alt' => 'A <b>bike</b> & "bell"'));
+
+	pg_assert_same('sd_3', $op['after'] ?? '', 'the element it goes beside');
+	pg_assert_false(isset($op['node']), 'not the element it fills');
+
+	$result = pg_design_ai_apply_ops($tree, array($op));
+	pg_assert_true($result['ok'], $result['error']);
+	pg_assert_same(4, count($result['tree']['children']));
+	$new = $result['tree']['children'][2];
+	pg_assert_same(array('image', '', 'A bike & "bell"'), array($new['props']['contentType'], $new['props']['src'], $new['props']['alt']));
+	pg_assert_same((string) $new['_id'], $result['place'][0]['node'], 'the Studio fills the new image');
+	pg_assert_same('sd_3', $result['tree']['children'][1]['_id'], 'right under the heading');
+
+	$checked = pg_design_ai_photo_filled_tree($result['tree'], $result['place']);
+	pg_assert_true($checked['children'][2]['props']['src'] !== '', 'the check sees no picture without a file');
+	pg_assert_same('/a.jpg', $checked['children'][0]['props']['src'], 'the others as they are');
+	pg_assert_same($tree, pg_design_ai_photo_filled_tree($tree, array(array('kind' => 'site'))), 'nothing to fill');
+
+	$photo = pg_design_ai_tool_op('place_photo', array('node' => 'sd_1', 'where' => 'last_inside', 'id' => DESIGNER_AI_PHOTO_TEST_ID));
+	$inside = pg_design_ai_apply_ops($tree, array($photo, $op));
+	pg_assert_true($inside['ok'], $inside['error']);
+	pg_assert_true($inside['place'][0]['node'] !== $inside['place'][1]['node'], 'two pictures, two places');
+	pg_assert_same(5, count($inside['tree']['children']));
+
+	pg_assert_same('design_node_unknown', pg_design_ai_apply_ops($tree, array(array('after' => 'sd_9') + $op))['code']);
+	pg_assert_same('sd_2', pg_design_ai_tool_op('place_photo', array('node' => 'sd_2', 'id' => 'x', 'where' => ''))['node'], 'without where the picture named is filled');
+}
+
+/** A picture an earlier call of the proposal added is a place too. */
+function test_designer_ai_photo_fills_what_the_proposal_added()
+{
+	$tree = _designer_ai_photo_tree();
+	$earlier = array(array('op' => 'insert', 'after' => 'sd_3', 'html' => '<section><h2>Bikes</h2><img alt="Bike"></section>'));
+	$result = pg_design_ai_apply_ops($tree, $earlier);
+	$new = pg_design_ai_photo_new($tree, $result['tree']);
+
+	pg_assert_same(1, count($new));
+	$op = array('op' => 'draw_illustration', 'node' => $new[0], 'svg' => _designer_ai_photo_svg());
+	pg_assert_same($op, pg_design_ai_photo_call($tree, $op, $earlier, array(), _designer_ai_photo_state()));
+	pg_assert_contains('no node ' . $new[0], pg_design_ai_photo_call($tree, $op, array(), array(), _designer_ai_photo_state())['error'], 'only with the call that added it');
+	pg_assert_same(array(), pg_design_ai_photo_new($tree, $tree));
+}
+
+/** A sample picture on its own is no answer; a section's stays. */
+function test_designer_ai_photo_sample_alone()
+{
+	$sample = '<img src="https://picsum.photos/seed/a/1200/600" alt="Bike">';
+
+	foreach (array($sample, '<div class="text-center">' . $sample . '</div>', '<figure><img src="https://placehold.co/600x400"></figure>') as $html) {
+		pg_assert_true(pg_design_ai_photo_sample_alone($html), $html);
+	}
+
+	foreach (array('<section><h2>Bikes</h2>' . $sample . '</section>', $sample . $sample, '<img src="/files/bike.jpg">', '<p>picsum.photos</p>', '<img alt="Bike">', '') as $html) {
+		pg_assert_false(pg_design_ai_photo_sample_alone($html), $html);
+	}
+
+	pg_assert_contains('pg_design_ai_photo_sample_alone(', pg_test_function_source('pg_design_ai_tool_run'));
+}

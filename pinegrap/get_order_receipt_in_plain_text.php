@@ -55,6 +55,11 @@ function get_order_receipt_in_plain_text_content($order_id)
     $payment_installment = (int) $row['payment_installment'];
     $installment_charges = $row['installment_charges'] / 100;
 
+    // The member number under a membership's line and a subscription that
+    // will not renew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    $receipt_notes = pg_order_receipt_notes($order_id);
+
     // The discount, tax and total the order was charged (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
@@ -451,6 +456,7 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                     $output_products .=
                         '- ' . $name . ' - ' . $short_description . ', ' . $output_amount . "\n" .
+                        pg_order_receipt_member_text($receipt_notes, $order_item['id']) .
                         "\n" .
                         $output_recurring_schedule .
                         $output_gift_cards .
@@ -463,6 +469,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     
                     $output_recurring_products .=
                         '- ' . $name . ' - ' . $short_description . ', ' . lang($recurring_payment_period) . ', ' . $output_amount . "\n" .
+                        ($in_nonrecurring ? '' : pg_order_receipt_member_text($receipt_notes, $order_item['id'])) .
                         "\n";
                     
                     // if product is not in non-recurring, then prepare recurring schedule and form rows
@@ -784,6 +791,11 @@ function get_order_receipt_in_plain_text_content($order_id)
     // is not open, or once the order is cancelled.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
     $access_messages = pg_order_access_receipt_messages($order_id);
+    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+
+    if ($no_renewal_text !== '') {
+        $output_order_receipt_messages .= $no_renewal_text . "\n" . "\n";
+    }
 
     foreach (array_filter($access_messages) as $access_message) {
         $output_order_receipt_messages .= trim(convert_html_to_text($access_message)) . "\n" . "\n";

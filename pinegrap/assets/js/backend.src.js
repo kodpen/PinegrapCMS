@@ -6419,8 +6419,7 @@ function init_product_attribute_options(properties) {
 
     var options = properties.options;
     var label = properties.labels;
-
-
+    var option_products = properties.products || {};
 
     var current_id = 0;
 
@@ -6531,6 +6530,32 @@ function init_product_attribute_options(properties) {
         });
 
         $('#product_attribute_summary_options').text(count);
+        update_save_question();
+    }
+
+    // Save asks first when an option that products have is gone from the list
+    // or has no label left: the save takes it off those products.
+    function update_save_question() {
+        var kept = {};
+        var products = 0;
+
+        $('.option').each(function () {
+            if ($.trim($('.option_label', this).val()) !== '') {
+                kept[$('.option_id', this).val()] = true;
+            }
+        });
+
+        $.each(option_products, function (option_id, count) {
+            if (!kept[option_id]) {
+                products += count;
+            }
+        });
+
+        if (products > 0) {
+            $('#submit_save').attr('data-confirm-content', label['Removed'].replace('{count}', products));
+        } else {
+            $('#submit_save').removeAttr('data-confirm-content');
+        }
     }
 
     // Prepare options when form is submitted.
@@ -7503,6 +7528,12 @@ function create_filter(properties) {
         properties['dynamic_value_attribute'] = '';
     }
 
+    // A stored filter that cannot be applied: 'field' (its field is not in the
+    // form) or 'operator' (Edit Form List View; the other screens send none).
+    // The row keeps what is stored and says so until another one is chosen.
+    var problem = properties['problem'] || '';
+    var again = ' ' + lang('(incompatible — choose again)');
+
     // get filter number by adding one to the current number of filters
     var filter_number = last_filter_number + 1;
 
@@ -7537,6 +7568,10 @@ function create_filter(properties) {
         }
     }
 
+    if (problem == 'field') {
+        field_cell_html += '<option value="' + prepare_content_for_html(properties['field']) + '" selected="selected">' + prepare_content_for_html(lang('Field') + again) + '</option>';
+    }
+
     field_cell_html += '</select>';
 
     // insert content into field cell
@@ -7564,6 +7599,11 @@ function create_filter(properties) {
             operator_cell_html += '<option value="' + operators[i] + '"' + status + '>' + lang(operators[i]) + '</option>';
         }
 
+    }
+
+    // the server stores any value outside the list as no operator
+    if (problem == 'operator') {
+        operator_cell_html += '<option value="unknown" selected="selected">' + prepare_content_for_html(lang('Operator') + again) + '</option>';
     }
 
     operator_cell_html += '</select>';
@@ -7608,10 +7648,46 @@ function create_filter(properties) {
     update_value_cell(filter_number, properties['value']);
     update_dynamic_value(filter_number, properties['dynamic_value'], properties['dynamic_value_attribute']);
 
+    if (problem) {
+        show_filter_problem(filter_number, problem, properties);
+    }
+
     // update number of filters
     last_filter_number++;
     document.getElementById('last_filter_number').value = last_filter_number;
 
+}
+
+// Says under a filter's field or operator why the list shows no record, until
+// another one is chosen there. A field that is not in the form has no type, so
+// its row gets a plain value box and its stored dynamic value here.
+function show_filter_problem(filter_number, problem, properties) {
+    var select = document.getElementsByName('filter_' + filter_number + '_' + problem)[0];
+    var stored = select.value;
+    var note = document.createElement('div');
+
+    if (problem == 'field') {
+        document.getElementById('filter_' + filter_number + '_value_cell').innerHTML = '<input class="form-control" id="filter_' + filter_number + '_value" name="filter_' + filter_number + '_value" type="text" value="' + prepare_content_for_html(properties['value']) + '" maxlength="255" aria-label="' + prepare_content_for_html(pg_filter_control_name(lang('Value'), filter_number)) + '" />';
+
+        if (properties['dynamic_value']) {
+            document.getElementById('filter_' + filter_number + '_dynamic_value').add(new Option(properties['dynamic_value'], properties['dynamic_value'], true, true));
+        }
+    }
+
+    note.id = 'filter_' + filter_number + '_problem';
+    note.className = 'small fg-emphasis-warning mt-2';
+    // on a phone the table scrolls sideways rather than breaking the line at every word
+    note.style.minWidth = '15rem';
+    document.getElementById('filter_' + filter_number + '_value_cell').style.minWidth = '9rem';
+    note.innerHTML = '<span class="bi bi-exclamation-triangle me-2" aria-hidden="true"></span>' + prepare_content_for_html((problem == 'field')
+        ? lang('This field is not in the form, so no record is shown. Choose the field again.')
+        : lang('This operator is not known, so no record is shown. Choose the operator again.'));
+    select.setAttribute('aria-describedby', note.id);
+    select.parentNode.appendChild(note);
+
+    select.addEventListener('change', function () {
+        note.hidden = (select.value != stored);
+    });
 }
 
 function delete_filter(tr) {

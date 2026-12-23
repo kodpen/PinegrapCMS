@@ -13,6 +13,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The samples a template's preview draws in its lists and its sign-in pages.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_samples.php');
+
 // ========================= LIVE PICTURES OF DESIGNS ==============================================
 //
 // A template or a design is shown as its real page, not as a stored image:
@@ -121,10 +124,15 @@ function pg_design_preview_address($where, $args = array())
 }
 
 // The tour of a template: a bar (the template's name and theme, a list of
-// its pages with an E-mails group, previous and next, "n / total", desktop
+// its pages with an Account group (pg_design_template_visitor_pages()) and an
+// E-mails group, previous and next, "n / total", desktop
 // or phone, the continue button) over a frame showing one page full size.
-// The frame's own links open the template's other pages in place; each page
-// says which it is (postMessage {pgDesignPreview: key}) and the bar follows.
+// A link in the frame opens the template's other page in place: the page asks
+// the tour for it (postMessage {pgDesignPreviewOpen: key},
+// _pg_tpl_preview_foot()), since a frame without allow-same-origin sends no
+// session cookie with a page it opens itself, and the panel's address then
+// refuses it. Each page says which it is ({pgDesignPreview: key}) and the bar
+// follows.
 // The whole HTML document; '' for a template with nothing to show. $opts:
 //   where           'install' or 'panel' (pg_design_preview_address())
 //   template        the template's id
@@ -144,9 +152,10 @@ function pg_design_tour_html($opts = array())
     $summary = pg_design_template_summary($tpl);
 
     $pages = pg_design_template_preview_pages($tpl);
-    $mails = array_diff_key(pg_design_template_email_pages($tpl), $pages);
+    $account = array_diff_key(pg_design_template_visitor_pages($tpl), $pages);
+    $mails = array_diff_key(pg_design_template_email_pages($tpl), $pages, $account);
     if (!$pages && !$mails) return '';
-    $keys = array_merge(array_keys($pages), array_keys($mails));
+    $keys = array_merge(array_keys($pages), array_keys($account), array_keys($mails));
     $start = $opt('page');
     if (!in_array($start, $keys, true)) $start = (string)$keys[0];
 
@@ -177,6 +186,7 @@ function pg_design_tour_html($opts = array())
         return $out;
     };
     $select = $options($pages);
+    if ($account) $select .= '<optgroup label="' . h(lang('Account')) . '">' . $options($account) . '</optgroup>';
     if ($mails) $select .= '<optgroup label="' . h(lang('E-mails')) . '">' . $options($mails) . '</optgroup>';
 
     $continue_label = $opt('continue_label') !== '' ? $opt('continue_label') : lang('Continue with this template');
@@ -210,7 +220,7 @@ function pg_design_tour_html($opts = array())
         . '<div class="pg-tour-end">' . $continue . '</div>'
         . '</header>'
         . '<main class="pg-tour-stage" id="pg_tour_stage">'
-        . '<iframe id="pg_tour_frame" title="' . h($summary['name']) . '" sandbox="allow-scripts" src="' . h($address($start)) . '" data-src="' . h($address('{page}')) . '"></iframe>'
+        . '<iframe id="pg_tour_frame" name="pg-design-tour" title="' . h($summary['name']) . '" sandbox="allow-scripts" src="' . h($address($start)) . '" data-src="' . h($address('{page}')) . '"></iframe>'
         . '</main>'
         . '<script>' . _pg_design_tour_js() . '</script>'
         . '</body></html>';
@@ -245,7 +255,8 @@ function _pg_design_tour_css()
 }
 
 // The tour's script: the page list, previous and next, the count and the
-// device follow the frame; the frame's message is taken only from the frame.
+// device follow the frame; a message is taken only from the frame, and a page
+// it asks for is opened only when the list has it.
 function _pg_design_tour_js()
 {
     return '(function(){'
@@ -263,7 +274,9 @@ function _pg_design_tour_js()
         . 'function device(phone){st.classList.toggle("pg-phone",phone);d.classList.toggle("active",!phone);m.classList.toggle("active",phone);'
         . 'd.setAttribute("aria-pressed",String(!phone));m.setAttribute("aria-pressed",String(phone));}'
         . 'd.addEventListener("click",function(){device(false);});m.addEventListener("click",function(){device(true);});'
-        . 'window.addEventListener("message",function(e){if(e.source!==f.contentWindow||!e.data||typeof e.data.pgDesignPreview!=="string")return;mark(e.data.pgDesignPreview);});'
+        . 'window.addEventListener("message",function(e){if(e.source!==f.contentWindow||!e.data)return;'
+        . 'if(typeof e.data.pgDesignPreviewOpen==="string"){if(keys.indexOf(e.data.pgDesignPreviewOpen)>=0)open(e.data.pgDesignPreviewOpen);return;}'
+        . 'if(typeof e.data.pgDesignPreview==="string")mark(e.data.pgDesignPreview);});'
         . 'if(cl&&go){go.addEventListener("click",function(){try{window.close();}catch(x){}setTimeout(function(){cl.hidden=false;},300);});}'
         . 'if(window.matchMedia&&window.matchMedia("(max-width:600px)").matches)device(true);'
         . '})();';
@@ -368,11 +381,11 @@ function pg_design_preview_etag($page_id, $page_changed, $style_changed, $versio
 if (!defined('PG_DESIGN_TEMPLATE_STILL_MAX_AGE')) define('PG_DESIGN_TEMPLATE_STILL_MAX_AGE', 86400);
 
 // The edition of the code that draws a template's still
-// (pg_design_template_preview_html()): its file's time, so a fix to the
+// (pg_design_template_preview_html()): its files' times, so a fix to the
 // drawing shows on the cards at once, inside one software version too.
 function pg_design_template_still_code()
 {
-    return (string)@filemtime(__DIR__ . '/designer.php');
+    return @filemtime(__DIR__ . '/designer.php') . '-' . @filemtime(__DIR__ . '/design_preview_samples.php');
 }
 
 // The ETag of a template's still (design_preview.php ?template=&still=1):

@@ -379,7 +379,10 @@ const StyleDesigner = (function () {
     // own stack; Bootstrap 6's Toast pauses the timer while it is hovered or
     // focused, and the element is removed once hidden. Its Close never
     // counts as a click on the toast (a note's route). Returns the element.
-    function sdToast(msg, type, duration) {
+    // A notice whose copy is still on screen renews that copy, its time
+    // started again, instead of putting a second one under it. `apart`: the
+    // caller listens on the element (a note's route), so each stays its own.
+    function sdToast(msg, type, duration, apart) {
         type = type || 'info';
         var dur = (duration !== undefined) ? duration : (type === 'error' ? 0 : 4500);
         var tones = { success: 'success', error: 'danger', warning: 'warning', info: 'info' };
@@ -391,6 +394,12 @@ const StyleDesigner = (function () {
             container.className = 'sd-toast-container';
             document.body.appendChild(container);
         }
+        var shown = apart ? null : _sdToastShown(container, (tones[type] || 'info') + '\n' + String(msg));
+        var running = shown && window.pgUI ? pgUI.toast.find(shown) : null;
+        if (running) {
+            running.show();
+            return shown;
+        }
         return window.pgToast.make({
             html: String(msg),
             variant: tones[type] || 'info',
@@ -399,6 +408,15 @@ const StyleDesigner = (function () {
             container: container,
             className: 'sd-toast'
         }).element;
+    }
+    // The toast of `container` that says the same (pgToast()'s key: its
+    // variant and its text) and is not on its way out, or null.
+    function _sdToastShown(container, key) {
+        for (var i = 0; i < container.children.length; i++) {
+            var el = container.children[i];
+            if (el.getAttribute('data-pg-toast-key') === key && el.classList.contains('show')) return el;
+        }
+        return null;
     }
     function _dismissToast(toast) {
         var t = window.pgUI ? pgUI.toast.find(toast) : null;
@@ -32700,6 +32718,11 @@ const StyleDesigner = (function () {
                 '</div>' +
             '</div>' +
             '<div id="sd-tab-shared" style="display:none" class="sd-tab-pane">' +
+                '<div class="sd-search-box">' +
+                    '<span class="bi bi-search"></span>' +
+                    '<input type="text" id="sd-shared-search" placeholder="' + esc(_sdT('Search shared components')) + '" aria-label="' + esc(_sdT('Search shared components')) + '" autocomplete="off">' +
+                    '<button type="button" class="sd-search-clear bi bi-x" id="sd-shared-search-clear" aria-label="' + esc(_sdT('Clear search')) + '" style="display:none"></button>' +
+                '</div>' +
                 '<div class="sd-comp-items-scroll" id="sd-shared-list">' +
                     '<div class="sd-shared-tab-loading" id="sd-shared-tab-msg">' +
                         '<span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading...')) +
@@ -32707,6 +32730,11 @@ const StyleDesigner = (function () {
                 '</div>' +
             '</div>' +
             '<div id="sd-tab-system" style="display:none" class="sd-tab-pane">' +
+                '<div class="sd-search-box">' +
+                    '<span class="bi bi-search"></span>' +
+                    '<input type="text" id="sd-system-search" placeholder="' + esc(_sdT('Search system widgets')) + '" aria-label="' + esc(_sdT('Search system widgets')) + '" autocomplete="off">' +
+                    '<button type="button" class="sd-search-clear bi bi-x" id="sd-system-search-clear" aria-label="' + esc(_sdT('Clear search')) + '" style="display:none"></button>' +
+                '</div>' +
                 '<div class="sd-comp-items-scroll" id="sd-system-list"></div>' +
             '</div>';
 
@@ -32878,10 +32906,13 @@ const StyleDesigner = (function () {
         _sdFavWire(compList);
         _sdFavWire(blockList);
 
-        _sdWirePaletteSearch(document.getElementById('sd-search'),
-                             document.getElementById('sd-search-clear'), compList);
-        _sdWirePaletteSearch(document.getElementById('sd-blocks-search'),
-                             document.getElementById('sd-blocks-search-clear'), blockList);
+        ['components', 'blocks', 'shared', 'system'].forEach(_sdWirePaletteSearch);
+        // The first search asks for the two lists that come from the server
+        // and are not drawn yet; the Shared list's request answers for both.
+        _sdPalSearchFetch = function () {
+            if (document.getElementById('sd-shared-tab-msg')) loadSharedTab();
+            else if (!document.getElementById('sd-system-new-items')) loadSystemTab();
+        };
         _sdPalSwitchWire(compOuter);
         // My library leads the Blocks list, or the Components list in a
         // design without Bootstrap.
@@ -33220,7 +33251,7 @@ const StyleDesigner = (function () {
                             '<span class="sd-pal-group-showall">' + esc(open ? _sdT('Hide') : _sdT('Show all')) + '</span>' +
                             '</button>' +
                         '</div>' +
-                        '<div class="sd-category-items" id="' + listId + '-all"' + (open ? '' : ' style="display:none"') + '>' + body(rest) + '</div>';
+                        '<div class="sd-category-items" id="' + listId + '-all"' + (open ? '' : ' data-pal-folded style="display:none"') + '>' + body(rest) + '</div>';
             }
             return html;
         }
@@ -33231,6 +33262,8 @@ const StyleDesigner = (function () {
         function _bindPaletteGroupToggles(listEl, reload) {
             listEl.querySelectorAll('.sd-pal-group-toggle').forEach(function (h) {
                 h.addEventListener('click', function () {
+                    // A search shows the group's hits whether it is folded or not.
+                    if (listEl.classList.contains('sd-pal-searching')) return;
                     var k = this.dataset.palKind;
                     _paletteShowAll[k] = !_paletteShowAll[k];
                     _paletteToggleFocus = this.contains(document.activeElement) ? k : null;
@@ -33302,7 +33335,7 @@ const StyleDesigner = (function () {
                         var _titleText = _sharedUsageTip(_usage);
                         var _badgeCls = _cnt ? 'sd-shared-usage-badge' : 'sd-shared-usage-badge sd-shared-usage-unused';
                         html += '<div class="sd-drag-item sd-shared-drag-item" draggable="true" tabindex="0" role="button"' +
-                            ' data-type="shared_ref" data-search="' + esc(item.name || '').toLowerCase() + '"' +
+                            ' data-type="shared_ref" data-search="' + _sdPalNameSearch([item.name]) + '"' +
                             ' data-label="' + esc(item.name || '') + '" data-icon="bi-puzzle-fill"' +
                             ' data-sid="' + _sid + '"' +
                             " data-extra='" + extraStr + "'>" +
@@ -33321,6 +33354,11 @@ const StyleDesigner = (function () {
                 _bindPaletteGroupToggles(listEl, loadSharedTab);
                 _sharedListItems = items;
                 _bulkDecorate('shared', listEl);
+                if (_sdPalSearchAsked && !document.getElementById('sd-system-new-items')) {
+                    _systemTabFetched = true;
+                    loadSystemTab();
+                }
+                _sdPalSearchDrawn('shared');
 
                 // Drag + double-click
                 listEl.querySelectorAll('.sd-shared-drag-item').forEach(function (el) {
@@ -33501,7 +33539,7 @@ const StyleDesigner = (function () {
             var newItems = SW_TYPES.map(function (t) {
                 return '<div class="sd-drag-item sd-system-drag-item sd-system-new-item" draggable="true" tabindex="0" role="button"' +
                        ' data-label="' + esc(t.label) + '" data-region-type="' + esc(t.type) + '"' +
-                       ' data-search="' + esc(t.label.toLowerCase()) + '"' +
+                       ' data-search="' + _sdPalNameSearch([t.label]) + '"' +
                        ' title="' + esc(_sdT('{var} — added to this page with its ready-made layout.', t.label)) + '">' +
                        '<span class="sd-drag-icon bi ' + esc(t.icon) + '" style="color:#6366f1"></span>' +
                        '<span class="sd-drag-label">' + esc(t.label) + '</span>' +
@@ -33509,6 +33547,7 @@ const StyleDesigner = (function () {
             }).join('') +
                 '<div class="sd-drag-item sd-system-drag-item sd-system-new-item" draggable="true" tabindex="0" role="button"' +
                 ' data-label="' + esc(_sdT('Empty System Widget')) + '" data-region-type=""' +
+                ' data-search="' + _sdPalNameSearch([_sdT('Empty System Widget')]) + '"' +
                 ' title="' + esc(_sdT('An empty data-binding area; the content type is chosen in the right-hand panel.')) + '">' +
                 '<span class="sd-drag-icon bi bi-cpu" style="color:#6366f1;opacity:.7"></span>' +
                 '<span class="sd-drag-label">' + esc(_sdT('Empty System Widget')) + '</span>' +
@@ -33547,6 +33586,7 @@ const StyleDesigner = (function () {
                     html +=
                         '<div class="sd-drag-item sd-system-drag-item sd-system-existing-item" draggable="true" tabindex="0" role="button"' +
                         ' data-sid="' + sid + '"' +
+                        ' data-search="' + _sdPalNameSearch([name, kind ? kind.label : '']) + '"' +
                         ' data-label="' + esc(name) + '" title="' + esc(tip) + '"' +
                         " data-extra='" + extraStr + "'>" +
                         '<span class="sd-drag-icon bi ' + (kind ? esc(kind.icon) : 'bi-cpu') + '" style="color:#6366f1;opacity:.85"></span>' +
@@ -33562,6 +33602,7 @@ const StyleDesigner = (function () {
             listEl.innerHTML = html;
             _bindPaletteGroupToggles(listEl, loadSystemTab);
             _bulkDecorate('system', listEl);
+            _sdPalSearchDrawn('system');
 
             // Refresh button
             var refreshBtn = document.getElementById('sd-system-refresh');
@@ -33911,8 +33952,9 @@ const StyleDesigner = (function () {
                 if (act === 'delete') { _bulkDelete(kind); return; }
                 var hiddenPick = false;
                 rows.forEach(function (el) {
-                    var on = (act === 'all') ? true
-                           : (act === 'none') ? false
+                    // A row the search leaves out is not picked unseen.
+                    var on = (act === 'none' || el.style.display === 'none') ? false
+                           : (act === 'all') ? true
                            : _bulkUsageLines(parseInt(el.dataset.sid, 10)).length === 0;
                     pick(el, on);
                     if (on && el.offsetParent === null) hiddenPick = true;
@@ -83422,7 +83464,9 @@ const StyleDesigner = (function () {
                 var mrLink = function (cls, name, extra) {
                     var p = { tag: 'a', cssClass: cls, text: _sdT('Menu item'), href: '#', customName: name,
                         _bindings: { href: '__menu_item_url', text: '__menu_item_name' } };
-                    Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+                    // The condition joins the link's own bindings: in their
+                    // place, the link kept no address and no name.
+                    Object.keys(extra || {}).forEach(function (k) { p[k] = Object.assign({}, p[k], extra[k]); });
                     return createNode('semantic', p);
                 };
                 var mrLoop = createNode('loop_area', {}, [
@@ -83435,8 +83479,17 @@ const StyleDesigner = (function () {
                                 _bindings: { text: '__menu_item_name' } }),
                             createNode('semantic', { tag: 'ul', cssClass: 'dropdown-menu', customName: _sdT('Sub-items of a menu item') }, [
                                 createNode('loop_area', { source: 'menu.children' }, [
+                                    // The third level stands under its item, set in.
                                     createNode('semantic', { tag: 'li', cssClass: '', customName: _sdT('Sub-item') }, [
-                                        mrLink('dropdown-item', _sdT('Link'))
+                                        mrLink('dropdown-item text-wrap', _sdT('Link')),
+                                        createNode('semantic', Object.assign({ tag: 'ul', cssClass: 'list-unstyled ps-3', customName: _sdT('Sub-items of a menu item') },
+                                            mrWhen('__menu_item_has_children', 'not_empty')), [
+                                            createNode('loop_area', { source: 'menu.children' }, [
+                                                createNode('semantic', { tag: 'li', cssClass: '', customName: _sdT('Sub-item') }, [
+                                                    mrLink('dropdown-item text-wrap', _sdT('Link'))
+                                                ])
+                                            ])
+                                        ])
                                     ])
                                 ])
                             ])
@@ -86364,6 +86417,10 @@ const StyleDesigner = (function () {
         var worn = _sdThemeWornLook();
         if (doc.documentElement.getAttribute('data-pg-look') !== worn) doc.documentElement.setAttribute('data-pg-look', worn);
         var want = _sdThemeAssets();
+        // Without the bridge the inks of a dark page have a file of their own;
+        // linked whatever the mode, since the canvas can be turned dark.
+        var th = _sdThemes();
+        if (!want.length && th && th.darkText && _sdUsesBootstrap()) want.push({ id: 'pg-dark-text', url: th.darkText });
         var sig = want.map(function (a) { return a.id + '|' + (a.url || ('css:' + a.css.length + ':' + a.css.slice(-80))); }).join(';');
         var anchor = null;
         Array.prototype.forEach.call(doc.head.querySelectorAll('link[rel="stylesheet"]'), function (l) {
@@ -87298,6 +87355,11 @@ const StyleDesigner = (function () {
         // The look and the palette follow the last Bootstrap link: the
         // framework's here, or the assets panel's Bootstrap row below.
         var _pvTheme = _sdThemeHeadHtml('        ');
+        // Without them, the inks of a dark page, as on the canvas (_sdThemeApply()).
+        var _pvThemes = _sdThemes();
+        if (!_pvTheme && _pvThemes && _pvThemes.darkText && _sdUsesBootstrap()) {
+            _pvTheme = '        <link rel="stylesheet" id="pg-dark-text" href="' + _thAttr(_pvThemes.darkText) + '">';
+        }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
             (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
@@ -100933,7 +100995,7 @@ const StyleDesigner = (function () {
                 '</div>' +
                 '<div class="sd-note-toast-body">' + esc(text) + '</div>' +
                 '<div class="sd-note-toast-cta">' + esc(_sdT('Show')) + '</div>' +
-            '</div>', 'info', 9000);
+            '</div>', 'info', 9000, true);
 
         if (!el) return;
         el.classList.add('sd-toast-clickable');
@@ -106368,6 +106430,12 @@ const StyleDesigner = (function () {
         return _sdI18nRev[String(label || '')] || [];
     }
 
+    // What a Shared or System row is found by: its names (a widget's own and
+    // its kind's), each with its English source text.
+    function _sdPalNameSearch(names) {
+        return names.map(function (n) { return n ? _sdPalSearchText({ label: n }) : ''; }).join(' ').trim();
+    }
+
     // Everything a palette row is found by, folded once when it is drawn.
     function _sdPalSearchText(it) {
         var x = (it && it.extra) || {};
@@ -108115,37 +108183,169 @@ const StyleDesigner = (function () {
         });
     }
 
-    function _sdWirePaletteSearch(input, clear, list) {
+    // ── The palette's search ──────────────────────────────────────────────
+    // Each list has its own box. Under the results a line names the other
+    // lists that hold the word, and opens one with the word carried over.
+    var _SD_PAL_SEARCH = {
+        components: { input: 'sd-search',        list: 'sd-comp-list',   tab: 'components' },
+        blocks:     { input: 'sd-blocks-search', list: 'sd-blocks-list', tab: 'components' },
+        shared:     { input: 'sd-shared-search', list: 'sd-shared-list', tab: 'shared' },
+        system:     { input: 'sd-system-search', list: 'sd-system-list', tab: 'system' }
+    };
+    var _sdPalSearchAsked = false;   // the lists not drawn at open were asked for
+    var _sdPalSearchFetch = null;    // asks for them; assigned inside initLeftPanel
+    var _sdPalSearchLines = {};      // list → its line; kept, as two lists are redrawn whole
+
+    function _sdPalQueryWords(q) {
+        return _sdFold(q).split(/\s+/).filter(Boolean);
+    }
+
+    // Every word has to match, in any order: "link a", "button group".
+    // A word of one or two letters ("a", "hr", "ul") has to start a word of
+    // the item, or "a" would match nearly every row; a longer one may sit
+    // anywhere in it.
+    function _sdPalRowHit(text, words) {
+        var hay = ' ' + (text || '');
+        return words.every(function (w) {
+            return hay.indexOf((w.length < 3 ? ' ' : '') + w) !== -1;
+        });
+    }
+
+    // How many rows of a list hold the words. The Recently used and
+    // Favourites strips repeat rows of the lists and are not counted.
+    function _sdPalSearchCount(list, words) {
+        var n = 0;
+        if (!list || !words.length) return n;
+        list.querySelectorAll('.sd-drag-item:not(.sd-recent-item)').forEach(function (item) {
+            if (_sdPalRowHit(item.dataset.search, words)) n++;
+        });
+        return n;
+    }
+
+    // A list the person can open: a design without Bootstrap has no Blocks,
+    // content mode hides the Shared and System tabs.
+    function _sdPalSearchOpens(which) {
+        var tab = document.querySelector('#sd-panel-tabs .sd-panel-tab[data-tab="' + _SD_PAL_SEARCH[which].tab + '"]');
+        return !!(tab && tab.style.display !== 'none' && document.getElementById(_SD_PAL_SEARCH[which].list));
+    }
+
+    // The line's markup: `own` results in the list itself, `others` the
+    // lists that hold the word ({ which, label, n }).
+    function _sdPalSearchLineHTML(own, others) {
+        var out = own ? '' : '<span class="sd-pal-elsewhere-none">' + esc(_sdT('No results in this list.')) + '</span>';
+        if (!others.length) return out;
+        return out + '<span class="sd-pal-elsewhere-label">' + esc(_sdT('In other lists')) + '</span>' +
+            others.map(function (o) {
+                return '<button type="button" class="sd-bulk-btn" data-pal-go="' + o.which + '">' +
+                    esc(o.label + ': ' + (o.n === 1 ? _sdT('1 result') : _sdT('{var} results', o.n))) + '</button>';
+            }).join('');
+    }
+
+    function _sdPalSearchLine(which) {
+        var at = _SD_PAL_SEARCH[which];
+        var input = document.getElementById(at.input), list = document.getElementById(at.list);
         if (!input || !list) return;
+        var line = _sdPalSearchLines[which];
+        if (!line) {
+            line = _sdPalSearchLines[which] = document.createElement('div');
+            line.className = 'sd-pal-elsewhere';
+            line.setAttribute('role', 'status');
+            line.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-pal-go]');
+                if (b) _sdPalSearchGo(b.getAttribute('data-pal-go'), input.value);
+            });
+        }
+        if (line.parentNode !== list) list.appendChild(line);
+        var words = _sdPalQueryWords(input.value), html = '';
+        if (words.length) {
+            var labels = { components: _sdT('Components'), blocks: _sdT('Blocks'), shared: _sdT('Shared'), system: _sdT('System') };
+            var others = Object.keys(_SD_PAL_SEARCH).filter(function (k) { return k !== which && _sdPalSearchOpens(k); })
+                .map(function (k) {
+                    return { which: k, label: labels[k], n: _sdPalSearchCount(document.getElementById(_SD_PAL_SEARCH[k].list), words) };
+                }).filter(function (o) { return o.n > 0; });
+            html = _sdPalSearchLineHTML(_sdPalSearchCount(list, words), others);
+        }
+        // Unchanged, it is left alone: nothing is read out again and a
+        // focused button keeps the focus.
+        if (line._sdHtml !== html) { line.innerHTML = html; line._sdHtml = html; }
+        line.hidden = !html;
+    }
+
+    // Shows a list's rows by what its box holds.
+    function _sdPalSearchApply(which) {
+        var at = _SD_PAL_SEARCH[which];
+        var input = document.getElementById(at.input), list = document.getElementById(at.list);
+        if (!input || !list) return;
+        var q = input.value.trim(), words = _sdPalQueryWords(q);
+        var clear = document.getElementById(at.input + '-clear');
+        if (clear) clear.style.display = q ? 'block' : 'none';
+        _sdPalTipHide();
+        list.classList.toggle('sd-pal-searching', !!q);
+        list.querySelectorAll('.sd-drag-item').forEach(function (item) {
+            item.style.display = _sdPalRowHit(item.dataset.search, words) ? '' : 'none';
+        });
+        var shows = function (box) {
+            return Array.prototype.some.call(box.querySelectorAll('.sd-drag-item'), function (it) { return it.style.display !== 'none'; });
+        };
+        list.querySelectorAll('.sd-category').forEach(function (cat) {
+            cat.style.display = (q && !shows(cat)) ? 'none' : '';
+            if (q) {
+                cat.classList.remove('collapsed');
+                _sdPalSyncExpanded(cat);
+            }
+        });
+        // The Shared and System lists: a heading with its rows after it, the
+        // "Site-wide" one folded until asked for or searched.
+        list.querySelectorAll('.sd-category-items').forEach(function (box) {
+            var head = box.previousElementSibling;
+            if (!head || box.closest('.sd-category')) return;
+            var folded = box.hasAttribute('data-pal-folded');
+            var gone = !!q && !shows(box);
+            head.style.display = gone ? 'none' : '';
+            box.style.display = (gone || (!q && folded)) ? 'none' : '';
+            var btn = head.querySelector('.sd-category-toggle');
+            if (btn) {
+                btn.disabled = !!q;
+                btn.setAttribute('aria-expanded', (q || !folded) ? 'true' : 'false');
+            }
+        });
+        _sdPalSearchLine(which);
+    }
+
+    // A list was drawn: its own search is applied to the new rows, and a
+    // word typed in another list is counted in it.
+    function _sdPalSearchDrawn(which) {
+        _sdPalSearchApply(which);
+        Object.keys(_SD_PAL_SEARCH).forEach(function (k) {
+            var input = document.getElementById(_SD_PAL_SEARCH[k].input);
+            if (k !== which && input && input.value.trim()) _sdPalSearchLine(k);
+        });
+    }
+
+    // Opens a list with the word in its box.
+    function _sdPalSearchGo(which, q) {
+        var at = _SD_PAL_SEARCH[which];
+        var tab = document.querySelector('#sd-panel-tabs .sd-panel-tab[data-tab="' + at.tab + '"]');
+        if (tab && !tab.classList.contains('active')) tab.click();
+        if (at.tab === 'components') _sdPalSwitchShow(document.getElementById('sd-comp-outer'), which, true);
+        var input = document.getElementById(at.input);
+        if (!input) return;
+        input.value = q;
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+    }
+
+    function _sdWirePaletteSearch(which) {
+        var input = document.getElementById(_SD_PAL_SEARCH[which].input);
+        var clear = document.getElementById(_SD_PAL_SEARCH[which].input + '-clear');
+        if (!input) return;
         input.addEventListener('input', function () {
-            var q = this.value.trim();
-            // Every word has to match, in any order: "link a", "button group".
-            // A word of one or two letters ("a", "hr", "ul") has to start a
-            // word of the item, or "a" would match nearly every row; a
-            // longer one may sit anywhere in it, as before.
-            var words = _sdFold(q).split(/\s+/).filter(Boolean);
-            if (clear) clear.style.display = q ? 'block' : 'none';
-            _sdPalTipHide();
-            list.querySelectorAll('.sd-drag-item').forEach(function (item) {
-                var hay = ' ' + (item.dataset.search || '');
-                var hit = words.every(function (w) {
-                    return hay.indexOf((w.length < 3 ? ' ' : '') + w) !== -1;
-                });
-                item.style.display = hit ? '' : 'none';
-            });
-            list.querySelectorAll('.sd-category').forEach(function (cat) {
-                var hasVisible = false;
-                cat.querySelectorAll('.sd-drag-item').forEach(function (it) {
-                    if (it.style.display !== 'none') hasVisible = true;
-                });
-                if (q) {
-                    cat.style.display = hasVisible ? '' : 'none';
-                    cat.classList.remove('collapsed');
-                    _sdPalSyncExpanded(cat);
-                } else {
-                    cat.style.display = '';
-                }
-            });
+            if (!_sdPalSearchAsked && input.value.trim()) {
+                _sdPalSearchAsked = true;
+                _sdLibMount().then(function () { _sdPalSearchDrawn('blocks'); });
+                if (_sdPalSearchFetch && _sdPalSearchOpens('shared')) _sdPalSearchFetch();
+            }
+            _sdPalSearchApply(which);
         });
         if (clear) {
             clear.addEventListener('click', function () {
@@ -110996,8 +111196,8 @@ const StyleDesigner = (function () {
     }
 
     function _sdLibMount() {
-        if (!_sdLib.host) return;
-        _sdPartCall('mylibrary', 'mount', [_sdLib.host]).catch(function () { /* the next showing asks again */ });
+        if (!_sdLib.host) return Promise.resolve();
+        return _sdPartCall('mylibrary', 'mount', [_sdLib.host]).catch(function () { /* the next showing asks again */ });
     }
 
     // The copy a row of the group adds (createFromPalette()); the rows are

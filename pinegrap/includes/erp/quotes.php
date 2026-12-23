@@ -143,7 +143,37 @@ function erp_quote($quote_id)
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
         WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
 
-    return is_array($quote) ? $quote : null;
+    return is_array($quote) ? (erp_quote_rate_origin($quote) + $quote) : null;
+}
+
+/**
+ * Where a quote's stored rate came from and the day it is of. erp_quotes has
+ * no column for either; the form kept with the quote (form_data) names them
+ * for the rate and currency it was saved with. When these are not the stored
+ * ones, the source is unknown ('') and the day is the quote's own.
+ *
+ * Without the source the rate box of an edited quote read as typed by hand:
+ * a quote moved to another day kept the old day's rate (erp_fx_rate_pick()).
+ * Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  exchange_rate_source and exchange_rate_date
+ */
+function erp_quote_rate_origin($quote)
+{
+    $form = json_decode((string) ($quote['form_data'] ?? ''), true);
+    $kept = function ($name) use ($form) {
+        return (is_array($form) && is_scalar($form[$name] ?? null)) ? (string) $form[$name] : '';
+    };
+    $same = ($kept('currency') !== '')
+        && (strtoupper(trim($kept('currency'))) === strtoupper(trim((string) ($quote['currency'] ?? ''))))
+        && erp_rate_same($kept('exchange_rate'), $quote['exchange_rate'] ?? 0);
+    $date = $same ? $kept('exchange_rate_date') : '';
+
+    return array(
+        'exchange_rate_source' => $same ? $kept('exchange_rate_source') : '',
+        'exchange_rate_date' => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1) ? $date : (string) ($quote['issue_date'] ?? ''),
+    );
 }
 
 /**
@@ -186,13 +216,29 @@ function erp_quote_lines($quote)
 }
 
 /**
+ * A quote's lines as they go onto a new document: a product deleted since
+ * the quote was written is let go, and its line keeps its description,
+ * quantity and price (erp_quote_template_lines_known()).
+ *
+ * @param array $lines  From erp_quote_lines()
+ * @return array ['lines' => array, 'dropped' => int lines that lost their product]
+ */
+function erp_quote_lines_known($lines)
+{
+    $ids = array_filter(array_map('intval', array_column($lines, 'product_id')));
+    $known = $ids ? (array) db_values("SELECT id FROM products WHERE id IN (" . implode(', ', array_unique($ids)) . ")") : array();
+
+    return erp_quote_template_lines_known($lines, $known);
+}
+
+/**
  * What a stored quote line shows: its discount, its VAT rate and VAT, and its
  * total after the discount with the VAT added. The amounts were rounded when
  * the quote was saved, so the line totals add up to subtotal - discount + VAT,
  * the totals printed under the lines.
  *
  * @param array $line  A row of erp_quote_lines()
- * @return array  discount, tax_rate (float), tax and total, in minor units
+ * @return array  discount, tax_rate and tax2_rate (float), tax (both taxes) and total, in minor units
  */
 function erp_quote_line_amounts($line)
 {
@@ -202,9 +248,24 @@ function erp_quote_line_amounts($line)
     return array(
         'discount' => $discount,
         'tax_rate' => (float) ($line['tax_rate'] ?? 0),
+        'tax2_rate' => (float) ($line['tax2_rate'] ?? 0),
         'tax' => $tax,
         'total' => (int) ($line['line_total'] ?? 0) - $discount + $tax,
     );
+}
+
+/**
+ * A quote's VAT and its second tax apart: tax_total holds both, and the
+ * invoice and the PDF print them on a line each. Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  tax and tax2, in minor units
+ */
+function erp_quote_tax_split($quote)
+{
+    $tax2 = (int) ($quote['tax2_total'] ?? 0);
+
+    return array('tax' => (int) ($quote['tax_total'] ?? 0) - $tax2, 'tax2' => $tax2);
 }
 
 /**
@@ -245,9 +306,12 @@ function erp_quote_editor_rows($quote)
  *                         the date the quote runs to
  * @param int   $quote_id  0 for a new quote
  * @param int   $user_id
- * @return array ['success' => bool, 'quote_id' => int, 'full_number' => string, 'error' => string, 'field' => string]
+ * @param string $shown_hash  erp_quote_shown_hash() of the quote the form was
+ *                            opened on; '' for a caller that has none
+ * @return array ['success' => bool, 'quote_id' => int, 'full_number' => string, 'error' => string, 'field' => string],
+ *               and 'changed_meanwhile' => true when somebody saved it since
  */
-function erp_quote_save($data, $quote_id, $user_id)
+function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
 {
     $fail = function ($message, $field = '_error') {
         return array('success' => false, 'quote_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field);
@@ -327,7 +391,7 @@ function erp_quote_save($data, $quote_id, $user_id)
     }
 
     if ((int) $quote_id > 0) {
-        $existing = db_item("SELECT id, status, full_number, valid_until FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
+        $existing = db_item("SELECT * FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
 
         if (!is_array($existing)) {
             erp_tx_rollback();
@@ -337,6 +401,13 @@ function erp_quote_save($data, $quote_id, $user_id)
         if ((string) $existing['status'] !== 'open') {
             erp_tx_rollback();
             return $fail(lang('Only an open quote can be changed. Open it again first, or write a new one.'));
+        }
+
+        // Saved by somebody else since the form was opened: writing the
+        // whole form over it would undo their change unseen.
+        if (($shown_hash !== '') && !erp_quote_link_shown_matches($shown_hash, $existing)) {
+            erp_tx_rollback();
+            return $fail(lang('Somebody changed this quote while you were editing it. What you typed is still here: look at the saved quote in another tab, then save again to replace it.')) + array('changed_meanwhile' => true);
         }
 
         // A new date is a new run: the quote may be announced again as it
@@ -542,7 +613,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines($quote);
+    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {
@@ -647,7 +718,7 @@ function erp_quote_document_source($quote)
         'parent_invoice_id' => 0,
         'currency' => (string) $quote['currency'],
         'exchange_rate' => (float) $quote['exchange_rate'],
-        'exchange_rate_date' => (string) $quote['issue_date'],
+        'exchange_rate_date' => (string) ($quote['exchange_rate_date'] ?? $quote['issue_date']),
         'grand_total_base' => (int) $quote['grand_total_base'],
         'is_internet_sale' => 0,
         'payment_method' => '',
@@ -947,7 +1018,7 @@ function erp_quote_rows($filters = array())
     // quote (uniq_doc), so the join adds no rows.
     $signed = (function_exists('erp_signatures_ready') && erp_signatures_ready());
 
-    return (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
+    $rows = (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
             q.status, q.invoice_id, a.title AS account_title,
             i.status AS invoice_status, i.full_number AS invoice_number,
             " . ($signed ? "(s.id IS NOT NULL)" : "0") . " AS signed
@@ -959,6 +1030,42 @@ function erp_quote_rows($filters = array())
         WHERE " . implode(' AND ', $where) . "
         ORDER BY q.id DESC
         LIMIT " . max(1, min(1000, (int) ($filters['limit'] ?? 300))));
+
+    // signed_changed: 1 when the quote was changed after it was signed, so
+    // the total beside the mark is not the one the customer signed.
+    $signed_ids = array();
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['signed_changed'] = 0;
+
+        if (!empty($row['signed'])) {
+            $signed_ids[(int) $row['id']] = $index;
+        }
+    }
+
+    if (!empty($signed_ids)) {
+        foreach ((array) db_items("SELECT q.*, s.document_hash FROM erp_quotes q
+            INNER JOIN erp_signatures s ON s.doc_type = 'quote' AND s.doc_id = q.id
+            WHERE q.id IN (" . implode(', ', array_keys($signed_ids)) . ")") as $quote) {
+            $rows[$signed_ids[(int) $quote['id']]]['signed_changed'] = (erp_signature_document_matches($quote, $quote) === false) ? 1 : 0;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The pen beside a signed quote's status; a quote changed after it was
+ * signed says so.
+ *
+ * @param bool $changed
+ * @return string HTML
+ */
+function erp_quote_signed_mark($changed)
+{
+    $label = h($changed ? lang('Changed after it was signed') : lang('Signed'));
+
+    return ' <i class="bi bi-pen ' . ($changed ? 'fg-warning' : 'fg-success') . ' fs-md align-middle" title="' . $label . '" aria-hidden="true"></i><span class="visually-hidden">' . $label . '</span>';
 }
 
 /**

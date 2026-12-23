@@ -9,6 +9,7 @@ description: Which exchange rate a saved foreign-currency form takes (empty box,
 - Recorded sources are the feeds; `manual`, `api`, `document`, `order` and `base` are not (`erp_fx_rate_source_recorded()`).
 - Used on Edit Expense (`add_erp_expense.php`, #13185) and on the draft invoice, quote and purchase order editors (#13187): `erp_invoice_form_read($liveform, $user, $stored)` picks through `erp_invoice_form_rate()`, `$kept` from `erp_invoice_form_rate_kept()` (stored rate and source while the form keeps the stored currency). Before, a document moved to another date kept the old day's rate, stored as `manual`, and View invoice said "Entered by hand".
 - The editor screens pass the stored row as the cards' `stored` option; `erp_invoice_form_rate_auto()` then marks the rate box `data-erp-rate-auto="1"` when it shows the stored recorded rate, so `refreshRate()` in `erp_invoice_editor.js` refetches it on a date change. A typed figure loses the mark on input and stays. New documents pass no stored row. Issued invoices are not edited here (`edit_erp_invoice.php`).
+- A quote has no source column: `erp_quote()` reads the source and the day from `form_data` (`erp_quote_rate_origin()`, #18999). A purchase order keeps neither, so its rate still stays on a changed date (issue #19005).
 - The API keeps its own rule: a stored rate stays unless the currency, rate or issue date is sent (`erp_api_document_header()` in `api_documents.php`).
 
 ## How is the source shown?

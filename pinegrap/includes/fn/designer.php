@@ -2502,6 +2502,29 @@ function pg_designer_home_stays_note($names)
 }
 
 /**
+ * What the notice of "Put on the site" says about the drafts that stayed
+ * drafts: the reasons of the first two, then how many more there are. Pure
+ * but for lang().
+ *
+ * @param int   $held    how many stayed drafts
+ * @param array $reasons a sentence for each (pg_designer_design_set_draft())
+ * @return string '' when none did
+ */
+function pg_designer_held_note($held, $reasons)
+{
+    $parts = array_slice(array_values(array_filter(array_map('strval', (array)$reasons), 'strlen')), 0, 2);
+    $more  = (int)$held - count($parts);
+
+    if ($more === 1) {
+        $parts[] = lang('One more draft stays off the site.');
+    } elseif ($more > 1) {
+        $parts[] = str_replace('{var}', (string)$more, lang('{var} more drafts stay off the site.'));
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
  * Every page of a design taken off the site, or every draft of it put back
  * on (the designs list): the move the editor's save makes for one page
  * (pg_designer_save_page()) - into the private drafts folder with the folder
@@ -2514,13 +2537,14 @@ function pg_designer_home_stays_note($names)
  * @param bool  $on   true: off the site; false: on it
  * @param array $user
  * @return array ok, error, changed, home (pages kept on the site as the home page),
- *               home_names (their names), held (drafts a prototype link holds
- *               until they are approved)
+ *               home_names (their names), held (drafts that stayed drafts because
+ *               an experiment, a release bundle or a prototype link holds them),
+ *               reasons (why, one sentence for each of them)
  */
 function pg_designer_design_set_draft($style_id, $on, $user)
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0);
+    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0, 'reasons' => array());
 
     if (!pg_page_draft_ready()) {
         $out['error'] = lang('Drafts are not available on this site yet.');
@@ -2565,9 +2589,19 @@ function pg_designer_design_set_draft($style_id, $on, $user)
             log_activity(lang(array('string' => 'page ({var:1}) was taken off the site as a draft', 'vars' => array($r['page_name']))), $who);
         } else {
             if (!$draft) continue;
-            // A draft waiting for a prototype link's approval stays a draft.
+            // A draft an open experiment or release bundle holds stays a
+            // draft, as a save that would publish it is refused.
+            $hold = function_exists('pg_experiment_variant_hold_message')
+                ? pg_experiment_variant_hold_message($pid, (string)$r['page_name']) : '';
+            if ($hold !== '') { $out['held']++; $out['reasons'][] = $hold; continue; }
             $audit_before = pg_audit_fetch('page', $pid);
-            if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) { $out['held']++; continue; }
+            // So does one waiting for a prototype link's approval.
+            if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) {
+                $out['held']++;
+                $out['reasons'][] = function_exists('pg_proto_approval_hold_message')
+                    ? pg_proto_approval_hold_message($pid, (string)$r['page_name']) : '';
+                continue;
+            }
             pg_audit_record('update', 'page', $pid, $audit_before);
             log_activity(lang(array('string' => 'page ({var:1}) was published', 'vars' => array($r['page_name']))), $who);
         }
@@ -5446,22 +5480,55 @@ function _pg_fancybox_assets_once()
          // the document, so per-widget renders only need to stamp the
          // attribute. Re-bind hook for AJAX-injected content (variant
          // chooser swap) is exposed as window.pgFancyboxRebind().
+         // The viewer names a picture after data-alt, else "Image #0": the
+         // link's own name or its picture's alt is given first.
          . '<script>(function(){'
+         . 'var opts={Hash:false,l10n:' . json_encode(pg_fancybox_words(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '};'
+         . 'function names(){'
+         .   'document.querySelectorAll("[data-fancybox]:not([data-alt])").forEach(function(a){'
+         .     'var i=a.querySelector("img"),n=a.getAttribute("aria-label")||(i&&i.getAttribute("alt"))||a.getAttribute("title");'
+         .     'if(n){a.setAttribute("data-alt",n);a.setAttribute("data-thumb-alt",n);}'
+         .   '});'
+         . '}'
          . 'function pgInit(){'
          .   'if(!window.Fancybox){setTimeout(pgInit,80);return;}'
-         .   'try{window.Fancybox.bind("[data-fancybox]",{Hash:false});}catch(_){}'
+         .   'try{names();window.Fancybox.bind("[data-fancybox]",opts);}catch(_){}'
          . '}'
          . 'window.pgFancyboxRebind=function(){'
-         .   'try{if(window.Fancybox){window.Fancybox.unbind("[data-fancybox]");window.Fancybox.bind("[data-fancybox]",{Hash:false});}}catch(_){}'
+         .   'try{if(window.Fancybox){window.Fancybox.unbind("[data-fancybox]");names();window.Fancybox.bind("[data-fancybox]",opts);}}catch(_){}'
          . '};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",pgInit);}else{pgInit();}'
          . '})();</script>';
 }
 
 /**
+ * The words of the full screen picture viewer (Fancybox), whose own are
+ * English: its buttons' tips, its dialog's name and its error line, by
+ * Fancybox's keys.
+ *
+ * @return array
+ */
+function pg_fancybox_words()
+{
+    return array(
+        'CLOSE'             => lang('Close'),
+        'NEXT'              => lang('Next'),
+        'PREV'              => lang('Previous'),
+        'MODAL'             => lang('Image viewer'),
+        'IMAGE_ERROR'       => lang('The image could not be loaded.'),
+        'TOGGLE_FULL'       => lang('Change the zoom'),
+        'ITERATE_ZOOM'      => lang('Change the zoom'),
+        'TOGGLE_AUTOPLAY'   => lang('Slideshow on or off'),
+        'TOGGLE_FULLSCREEN' => lang('Full screen on or off'),
+        'TOGGLE_THUMBS'     => lang('Small pictures on or off'),
+    );
+}
+
+/**
  * The name of one image of an image carousel, for its slide link, its
  * thumbnail link and its indicator: the links wrap pictures with an empty
- * alt, so without it a screen reader reads out the file's address. The
+ * alt, so without it a screen reader reads out the file's address. Without
+ * the full screen viewer there is no link, and it is the picture's alt. The
  * variant chooser (pg_civ_variants.js) rebuilds the same links with the same
  * words.
  *
@@ -5525,12 +5592,16 @@ function _pg_render_carousel_thumbs($slides, $crl_id, $thumb_size, $lightbox, $f
                   . ' alt="" loading="lazy">'
                   . '</a>';
         } else {
-            // No lightbox — bare <img> with Bootstrap slide-sync only.
-            $out .= '<img src="' . h($_slide) . '"'
+            // No lightbox: a button that shows the slide, for the keyboard
+            // too, named by its picture.
+            $out .= '<button type="button"'
                   . ' data-bs-target="#' . h($crl_id) . '" data-bs-slide-to="' . (int)$_si . '"'
+                  . ' class="d-flex p-0 border-0 bg-transparent">'
+                  . '<img src="' . h($_slide) . '"'
                   . ' class="pg-carousel-thumb' . $_active_cls . '"'
                   . ' style="' . $_thumb_style . '"'
-                  . ' alt="" loading="lazy">';
+                  . ' alt="' . h(pg_carousel_image_label($_si + 1, count($slides))) . '" loading="lazy">'
+                  . '</button>';
         }
     }
     $out .= '</div>';
@@ -7704,7 +7775,7 @@ function _render_content_html($props, $pad, $kids = '')
                 } else {
                     $out .= '<div class="carousel-item' . $_active . '">'
                           . '<img src="' . h($_slide) . '" class="d-block w-100' . $_zoom_cls . '"'
-                          . ' alt="" loading="lazy"' . $_zoom_src . '>'
+                          . ' alt="' . h(pg_carousel_image_label($_si + 1, count($crl_slides))) . '" loading="lazy"' . $_zoom_src . '>'
                           . '</div>';
                 }
             }
@@ -11331,10 +11402,10 @@ function pg_design_template_install($template_id, $user, $opts = array())
 
 // The flags a template widget shows a part for, as a first-time visitor sees
 // the page: signed out, looking at a record that exists, at a list page
-// whose address names no value, at a listing that found records (the
-// preview repeats a listing's card three times). Every other flag (signed
-// in, has orders, just submitted, a list that found nothing...) is off in a
-// preview.
+// whose address names no value, at a listing that found records. Every other
+// flag (signed in, has orders, just submitted, a list that found nothing...)
+// is off in a preview, but for a flag of the sample row drawn
+// (_pg_tpl_preview_bind()).
 function _pg_tpl_preview_flag_on($flag)
 {
     return in_array((string)$flag, array('is_signed_out', 'record_found', 'no_filter_value', 'has_records'), true);
@@ -11342,11 +11413,14 @@ function _pg_tpl_preview_flag_on($flag)
 
 // A template tree made drawable without a site: every shared component the
 // tree names is put in its place, every widget is drawn from its own layout
-// with the words and pictures the canvas shows (its data bindings dropped),
-// a listing repeats its card three times (fewer when its own limit is
-// lower: a buy box lists one product), and a widget whose layout the editor
-// builds ('starter') is left out.
-function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $rows = 3)
+// with its bindings turned into the template's samples or, where it ships
+// none, left with the words and pictures the canvas shows
+// (_pg_tpl_preview_bind()). A listing draws a card a sample, three at most
+// (fewer when its own limit is lower: a buy box lists one product), and one
+// card when it has no sample (_pg_tpl_preview_context()). A widget whose
+// layout the editor builds ('starter') is left out, but for the sign-in ones
+// (_pg_tpl_preview_starter_tree()). $context: the widget being drawn.
+function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $context = null)
 {
     if (!is_array($node) || $depth > 60) return null;
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
@@ -11358,35 +11432,35 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $rows = 3)
         if (isset($node['props']['templateWidget'])) {
             $key = (string)$node['props']['templateWidget'];
             $w = isset($tpl['widgets'][$key]) ? $tpl['widgets'][$key] : null;
-            if (!$w || !isset($w['tree']) || !is_array($w['tree'])) return null;
+            if (!$w || !isset($w['tree'])) return null;
             if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) return null;
+            $layout = ($w['tree'] === 'starter') ? _pg_tpl_preview_starter_tree(pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())) : $w['tree'];
+            if (!is_array($layout)) return null;
             $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => ''),
-                          'children' => isset($w['tree']['children']) ? $w['tree']['children'] : array());
-            $most = isset($w['config']['max_results']) ? (int)$w['config']['max_results'] : 0;
-            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, ($most > 0) ? min(3, $most) : 3);
+                          'children' => isset($layout['children']) ? $layout['children'] : array());
+            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, _pg_tpl_preview_context($tpl, $w));
         }
         return null;
     }
-    if (isset($node['props']['_bindings']['eo_visible_if'])
-        && !_pg_tpl_preview_flag_on($node['props']['_bindings']['eo_visible_if'])) {
-        return null;
-    }
-    if (isset($node['props']) && is_array($node['props'])) unset($node['props']['_bindings']);
+    $node = _pg_tpl_preview_bind($node, $tpl, $context);
+    if ($node === null) return null;
     $children = array();
     foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
         if (is_array($child) && isset($child['type']) && $child['type'] === 'loop_area') {
-            // The repeated part: the sample records.
-            $inner = array();
-            foreach ((isset($child['children']) && is_array($child['children'])) ? $child['children'] : array() as $c) {
-                $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1, $rows);
-                if ($r !== null) $inner[] = $r;
-            }
-            for ($i = 0; $i < $rows; $i++) {
-                foreach ($inner as $r) $children[] = $r;
+            // The repeated part: the sample records. A list inside a record
+            // is drawn once, in that record.
+            $rows = ($context && !$context['row']) ? $context['rows'] : array(null);
+            foreach ($rows as $row) {
+                $inner = $context;
+                if ($row) $inner['row'] = $row;
+                foreach ((isset($child['children']) && is_array($child['children'])) ? $child['children'] : array() as $c) {
+                    $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1, $inner);
+                    if ($r !== null) $children[] = $r;
+                }
             }
             continue;
         }
-        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1, $rows);
+        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1, $context);
         if ($r !== null) $children[] = $r;
     }
     $node['children'] = $children;
@@ -11563,13 +11637,13 @@ function _pg_tpl_preview_assets($tpl, $page_key)
  *
  * Returns the whole HTML document, or '' when the template or the page is
  * not one a preview can show (pg_design_template_preview_pages(),
- * pg_design_template_email_pages()).
+ * pg_design_template_visitor_pages(), pg_design_template_email_pages()).
  */
 function pg_design_template_preview_html($template_id, $page_key, $look = '', $palette = '', $link = '#')
 {
     $tpl = pg_design_template($template_id);
     if (!$tpl) return '';
-    $pages = pg_design_template_preview_pages($tpl) + pg_design_template_email_pages($tpl);
+    $pages = pg_design_template_preview_pages($tpl) + pg_design_template_visitor_pages($tpl) + pg_design_template_email_pages($tpl);
     if (!isset($pages[$page_key])) return '';
     $page = null;
     foreach ($tpl['pages'] as $p) {
@@ -11604,6 +11678,8 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
     $head .= '<style>form{pointer-events:none}</style>';
     $foot = ($fw['js'] !== '') ? '<script src="' . h($fw['js']) . '"></script>' : '';
     $foot .= '<script>try{parent.postMessage({pgDesignPreview:' . json_encode((string)$page_key) . '},"*")}catch(e){}</script>';
+    $html = pg_sw_hide_empty_fields($html);
+    $foot .= _pg_tpl_preview_foot($html);
 
     $html = preg_replace('~<!--pg-active:(?:begin|end)-->~', '', $html);
     $html = preg_replace('~<html lang="[^"]*">~', '<html lang="' . h(lang(array('info' => true))) . '">', $html, 1);

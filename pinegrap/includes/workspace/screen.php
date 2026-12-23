@@ -378,6 +378,7 @@ function ws_js_strings()
         'no_channels'            => lang('All quiet here - no channels yet.'),
         'no_conflicts'           => lang('No clashes in the next two weeks.'),
         'no_customer'            => lang('Not about a customer'),
+        'decisions_older'        => lang('Show older decisions'),
         'no_decisions'           => lang('No decisions or notes yet. Any message can be kept as one from its menu.'),
         // An agent channel's Decisions tab and the channel form's Agent
         // channel switch (agent_channel.php).
@@ -408,6 +409,7 @@ function ws_js_strings()
         'notify_none'            => lang('Never'),
         'ok'                     => lang('OK'),
         'older_messages'         => lang('Earlier messages'),
+        'newer_messages'         => lang('Later messages'),
         'one_week'               => lang('1 week'),
         'only_me'                => lang('Only me'),
         'open'                   => lang('Go to the channel'),
@@ -795,6 +797,8 @@ function ws_js_strings()
         'unpin'                  => lang('Unpin'),
         'unpinned_done'          => lang('Unpinned.'),
         'uploading_count'        => ws_js_template('Uploading {var:1} of {var:2}…', 2),
+        // A message whose file was deleted for good.
+        'file_gone'              => lang('This file was deleted.'),
         // Files sent together (ws_file_groups.php).
         'group_files'            => ws_js_template('{var:1} files', 1),
         'group_more_files'       => ws_js_template('{var:1} more files', 1),

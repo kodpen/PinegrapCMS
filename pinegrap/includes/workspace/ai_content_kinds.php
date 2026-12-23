@@ -147,7 +147,9 @@ function ws_ai_content_menu_link($values)
     }
 
     if (($url !== null) && ($url !== '')) {
-        return array('link_url' => $url, 'link_page_id' => 0);
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
+
+        return array('link_url' => pg_menu_item_url_stored($url, defined('PATH') ? PATH : '/'), 'link_page_id' => 0);
     }
 
     $out = array();
@@ -739,6 +741,8 @@ function ws_change_write_menu_item($viewer, $action, $record, $values)
         }
 
         ws_ai_content_menu_renumber($menu_id, $parent_id, $user_id, $id);
+        // The menu's names in the languages that translate on save.
+        pg_tr_owner_auto_saved('menu', $menu_id, $user_id);
         ws_change_log(lang(array('string' => 'Menu item ({var:1}) was created in the Workspace.', 'vars' => array(trim((string) $values['name'])))));
 
         return array('ok' => true, 'error' => '', 'id' => $id);
@@ -800,6 +804,7 @@ function ws_change_write_menu_item($viewer, $action, $record, $values)
     }
 
     ws_ai_content_menu_renumber($menu_id, $old_parent, $user_id);
+    pg_tr_owner_auto_saved('menu', $menu_id, $user_id);
     ws_change_log(lang(array('string' => 'Menu item ({var:1}) was modified in the Workspace.', 'vars' => array($set['name'] ?? (string) $record['name']))));
 
     return array('ok' => true, 'error' => '', 'id' => $id);

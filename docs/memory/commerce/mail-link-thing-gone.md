@@ -19,7 +19,6 @@ module: mail_link_gone
 
 ## What is left?
 - #18453: the review form is still drawn under the message.
-- #18454: the order receipt page tells a guest who comes back that no order was completed.
 - #18455: a page for members says an ended membership "could not be verified", without its date.
 
 ## What was read clean?

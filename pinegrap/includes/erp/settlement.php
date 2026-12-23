@@ -1088,6 +1088,7 @@ function erp_unsettle_gift_card($invoice_id, $created_by = 0)
             'amount_base' => (int) $credit['left_base'],
             'doc_type' => 'cancel',
             'doc_id' => $invoice_id,
+            'reverses' => (int) $credit['id'],
             'description' => lang(array(
                 'string' => '{var:1} cancelled',
                 'vars' => (string) $credit['description'],
@@ -1332,8 +1333,9 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
  * What follows an allocation being taken off a foreign-currency invoice.
  *
  * The status has already been worked out again; if the invoice is no longer
- * paid, the exchange difference its closing posted is reversed. Runs inside
- * the caller's transaction.
+ * paid, the exchange difference its closing posted is reversed. One that is
+ * still paid, its returns covering what went, has it worked out again
+ * (erp_fx_refresh_difference()). Runs inside the caller's transaction.
  *
  * @param int    $invoice_id
  * @param string $currency  The invoice's currency
@@ -1349,7 +1351,7 @@ function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
     $status = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
     if ($status === 'paid') {
-        return true;
+        return erp_fx_refresh_difference((int) $invoice_id, $created_by);
     }
 
     return erp_fx_reverse_difference((int) $invoice_id, $created_by);

@@ -2267,6 +2267,10 @@ function ws_handle_action($action, $request)
 
             $stored = ((int) $message['file_id'] > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'") : '';
 
+            if (($stored === '') && ((int) $message['file_id'] > 0)) {
+                return ws_action_error(lang('The file could not be found.'));
+            }
+
             if (($stored === '') || (pg_office_preview_kind($message['file_name']) === '')) {
                 return ws_action_error(lang('There is no preview for this kind of file.'));
             }
@@ -2623,7 +2627,11 @@ function ws_handle_action($action, $request)
 
             ws_channel_mark_unread($channel['id'], $viewer['id'], $checked['mark']);
 
-            return ws_action_ok(array('read_mark' => $checked['mark']));
+            return ws_action_ok(array(
+                'read_mark' => $checked['mark'],
+                'new_count' => ws_channel_new_since($viewer['id'], $channel['id'], $checked['mark'])['count'],
+                'newest_id' => (int) db_value("SELECT MAX(id) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "'"),
+            ));
 
         // "Mark all as read" of the list's Unread filter (ws_read_all()):
         // the list is asked again after it.
@@ -2718,22 +2726,17 @@ function ws_handle_action($action, $request)
                     'era'      => ws_era_present($era),
                     'messages' => ws_message_payloads($viewer, $rows),
                     'has_more' => !empty($rows) && ws_era_has_more($era, (int) $rows[0]['id']),
+                    'has_newer' => !empty($rows) && ws_era_has_newer($era, (int) $rows[count($rows) - 1]['id']),
                     'last_id'  => empty($rows) ? 0 : (int) $rows[count($rows) - 1]['id'],
                     'now'      => time(),
                 ));
             }
 
-            $rows = ($around > 0) ? ws_messages_around($channel['id'], $around) : ws_messages_page($channel['id'], 0, 50);
+            // Around an old message only its part of the conversation is read;
+            // the screen reads on from there (ws_messages_after).
+            $window = ($around > 0) ? ws_messages_window($channel['id'], $around) : array('rows' => ws_messages_page($channel['id'], 0, 50), 'has_newer' => false);
+            $rows = $window['rows'];
             $last_id = empty($rows) ? 0 : (int) $rows[count($rows) - 1]['id'];
-
-            if ($around > 0) {
-                $newest = (int) db_value("SELECT MAX(id) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "'");
-
-                if ($newest > $last_id) {
-                    $rows = array_merge($rows, ws_messages_since($channel['id'], $last_id));
-                    $last_id = empty($rows) ? 0 : (int) $rows[count($rows) - 1]['id'];
-                }
-            }
 
             // The greeting reads the visit as it was before this one marked
             // anything read.
@@ -2764,7 +2767,14 @@ function ws_handle_action($action, $request)
                 // The reader's read mark before this visit moved it: the
                 // channel's "New" line stands over what came after it.
                 'read_mark'  => $membership_before ? (int) $membership_before['last_read_id'] : 0,
+                // How many came after it, up to which message: the line's
+                // count while only a part of them is loaded.
+                'new_count'  => (int) ($briefing['new_count'] ?? 0),
+                'newest_id'  => $window['has_newer'] ? (int) db_value("SELECT MAX(id) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "'") : $last_id,
                 'channel'    => ws_channel_detail($viewer, $channel),
+                // The message a discussion is about, which the channel beside
+                // it may not have loaded.
+                'about'      => ws_channel_is_thread($channel) ? ws_thread_about($viewer, $channel) : null,
                 // Polls, agent questions, the check-in and approval requests
                 // still open, over the conversation (open_items.php).
                 'open_items' => ws_channel_open_items($viewer, $channel),
@@ -2775,6 +2785,8 @@ function ws_handle_action($action, $request)
                 'flows'      => $flows_here,
                 'messages'   => ws_message_payloads($viewer, $rows),
                 'has_more'   => !empty($rows) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) $rows[0]['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'") > 0),
+                // Messages are left between the last one read and the newest.
+                'has_newer'  => $window['has_newer'],
                 'era'        => null,
                 'last_id'    => $last_id,
                 'now'        => time(),
@@ -2816,11 +2828,12 @@ function ws_handle_action($action, $request)
 
                 if ($channel && ws_can_read_channel($viewer, $channel)) {
                     // An earlier version open on the screen takes nothing
-                    // new. Messages the reader already has that changed since
+                    // new, nor does a part of the conversation that does not
+                    // reach its newest message (window). Messages the reader already has that changed since
                     // the last look come as well: an edit, a reaction, a tick,
                     // a vote, and one they deleted for themselves elsewhere.
                     $news = ws_channel_news($channel_id, (int) ($request['since_id'] ?? 0), (int) ($request['since_ts'] ?? 0), array(
-                        'new'     => ((int) ($request['era_id'] ?? 0) <= 0),
+                        'new'     => ((int) ($request['era_id'] ?? 0) <= 0) && empty($request['window']),
                         'user_id' => (int) $viewer['id'],
                     ));
                     $rows = $news['new'];
@@ -2887,6 +2900,9 @@ function ws_handle_action($action, $request)
                     }
 
                     $out['messages'] = ws_message_payloads($viewer, $rows);
+                    // More came than one look reads (a screen asleep for
+                    // days): the screen reads on from the last one.
+                    $out['has_newer'] = (count($rows) >= WS_MESSAGES_SINCE_MAX) && (ws_messages_newer_count($channel_id, (int) $rows[count($rows) - 1]['id']) > 0);
                     $out['changed'] = ws_message_payloads($viewer, $news['changed'], array('hidden_as_deleted' => true));
 
                     // The open items line follows what redraws their cards: a
@@ -3002,6 +3018,50 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array(
                 'messages' => ws_message_payloads($viewer, $rows),
                 'has_more' => !empty($rows) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) $rows[0]['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'") > 0),
+            ));
+
+        // The messages after the last one a screen holds, for a screen opened
+        // on an old message; after_id 0 gives the newest page. What is read
+        // is marked read as a look marks it (read).
+        case 'ws_messages_after':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $after = max(0, (int) ($request['after_id'] ?? 0));
+            $era = ((int) ($request['era_id'] ?? 0) > 0) ? ws_channel_era($channel['id'], (int) $request['era_id']) : null;
+
+            if ($era) {
+                $rows = ($after > 0) ? ws_messages_era_after($era, $after, 50) : ws_messages_era_page($era, 0, 50);
+            } else {
+                $rows = ($after > 0) ? ws_messages_since($channel['id'], $after, 50) : ws_messages_page($channel['id'], 0, 50);
+            }
+
+            $last_id = empty($rows) ? $after : (int) $rows[count($rows) - 1]['id'];
+
+            if (!$era && !empty($rows) && !empty($request['read'])) {
+                if (ws_channel_membership($channel['id'], $viewer['id'])) {
+                    ws_channel_mark_read($channel['id'], $viewer['id'], $last_id);
+                } else {
+                    ws_channel_notices_read($channel['id'], $viewer['id'], $last_id);
+                }
+
+                if (function_exists('ws_mail_read_rows')) {
+                    ws_mail_read_rows($viewer, $rows);
+                }
+            }
+
+            $first_id = empty($rows) ? 0 : (int) $rows[0]['id'];
+
+            return ws_action_ok(array(
+                'messages'  => ws_message_payloads($viewer, $rows),
+                'last_id'   => $last_id,
+                'has_newer' => $era ? ws_era_has_newer($era, $last_id) : (ws_messages_newer_count($channel['id'], $last_id) > 0),
+                // Only the newest page starts the list anew.
+                'has_more'  => ($first_id > 0) && ($after === 0) && ($era ? ws_era_has_more($era, $first_id)
+                    : ((int) db_value("SELECT id FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . $first_id . "' AND id > '" . ws_channel_floor($channel['id']) . "' LIMIT 1") > 0)),
             ));
 
         case 'ws_send':
@@ -5571,8 +5631,12 @@ function ws_handle_action($action, $request)
             $readable = (ws_agent_channel_is($channel) && ($scope === 'agents')) ? ws_agent_channel_readable($viewer) : array();
             $ids = ws_agent_channel_decision_ids($channel, $readable, $scope);
 
+            $page = ws_channel_decisions_page($viewer, $channel['id'], $ids, (int) ($request['from'] ?? 0));
+
             return ws_action_ok(array(
-                'messages' => ws_agent_channel_decision_names(ws_channel_decisions($viewer, $channel['id'], $ids), $channel['id'], $readable),
+                'messages' => ws_agent_channel_decision_names($page['messages'], $channel['id'], $readable),
+                'more'     => $page['more'],
+                'next'     => $page['next'],
                 'scope'    => (count($ids) > 1) ? 'agents' : 'channel',
             ));
 

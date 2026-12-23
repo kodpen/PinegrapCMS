@@ -404,3 +404,34 @@ function pg_fx_inject($content, $src = null)
     $body = strripos($content, '</body>');
     return ($body !== false) ? substr_replace($content, $file, $body, 0) : $content . $file;
 }
+
+/**
+ * The script that keeps a Bootstrap carousel playing by itself still for a
+ * visitor who asks for less motion, and holds it while the keyboard's focus
+ * is inside it (assets/js/pg_carousel_calm.js), before the last </body> of a
+ * page that holds one. Bootstrap 5.3.8 does neither. A page without such a
+ * carousel is left as it is.
+ *
+ * @param string      $content page HTML
+ * @param string|null $src     the script's address
+ * @return string
+ */
+function pg_carousel_calm_inject($content, $src = null)
+{
+    $content = (string) $content;
+
+    if (!preg_match('/<[a-z][^>]*\sdata-bs-ride\s*=\s*["\']?(?:carousel|true)\b/i', $content) /* @pg-site-output */
+        || strpos($content, '/assets/js/pg_carousel_calm.js') !== false) {
+        return $content;
+    }
+
+    if ($src === null) {
+        $src = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_carousel_calm.js?v='
+             . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_carousel_calm.js');
+    }
+
+    $file = '<script src="' . h($src) . '" defer></script>' . "\n";
+    $body = strripos($content, '</body>');
+
+    return ($body !== false) ? substr_replace($content, $file, $body, 0) : $content . $file;
+}

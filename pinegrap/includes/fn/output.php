@@ -208,6 +208,9 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Dynamic Value' => lang('Dynamic Value'),
         'Filter {var:1}' => lang('Filter {var:1}'),
         'Delete filter' => lang('Delete filter'),
+        '(incompatible — choose again)' => lang('(incompatible — choose again)'),
+        'This field is not in the form, so no record is shown. Choose the field again.' => lang('This field is not in the form, so no record is shown. Choose the field again.'),
+        'This operator is not known, so no record is shown. Choose the operator again.' => lang('This operator is not known, so no record is shown. Choose the operator again.'),
         'Current Time' => lang('Current Time'),
         'Viewer' => lang('Viewer'),
         'Viewer\'s E-mail Address' => lang('Viewer\'s E-mail Address'),
@@ -4240,11 +4243,12 @@ function pg_shortcuts_dialog()
 }
 
 /**
- * The panel's background draw of translated Design Canvas pictures
- * (assets/js/picture_auto.js): its tag with the rows this person may draw,
- * after the Design Canvas's loader it draws with. Printed only while the
- * mark says a row may wait (no query while it is clear) and the person's
- * queue is not empty; never for a visitor.
+ * The panel's background draw of translated Artifact Canvas pictures and of
+ * the drawings the server left to a browser (assets/js/picture_auto.js):
+ * its tag with the rows this person may draw, after the Artifact Canvas's
+ * loader it draws with. Printed only while a mark says a row may wait (no
+ * query while both are clear) and the person's queue is not empty; never
+ * for a visitor.
  *
  * @return string HTML
  */
@@ -4257,8 +4261,11 @@ function pg_picture_tr_auto_tag()
     // An animation's rows come marked (anim): the script takes one under its
     // bound of frames times pixels. One found too large to copy is left out
     // until its source is saved again.
-    return pg_picture_tr_auto_tag_with('pg_picture_tr_marked', function () {
-        return pg_picture_tr_queue_kinds(200);
+    return pg_picture_tr_auto_tag_with(function () {
+        return pg_picture_tr_marked() || pg_picture_tr_marked(pg_picture_drawing_mark_path());
+    }, function () {
+        // A drawing whose picture is still missing comes first.
+        return array_merge(pg_picture_drawing_queue(), pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array());
     }, function ($rows) {
         $file = 'assets/js/picture_auto.js';
 
@@ -4270,11 +4277,15 @@ function pg_picture_tr_auto_tag()
  * The tag with the mark, the queue and the drawing of the tag handed in:
  * nothing while $marked() is false ($queue is not asked) or the queue is
  * empty; else $render() with each row's picture and language, anim 1 on an
- * animation's row. A row too large to copy (large) is left out.
+ * animation's row. A row too large to copy (large) is left out. A drawing
+ * that waits (pg_picture_drawing_queue()) names its version in place of a
+ * language.
  *
  * @param callable $marked () => bool
- * @param callable $queue  () => rows of pg_picture_tr_queue_kinds()
- * @param callable $render (rows of file_id, language, anim?) => HTML
+ * @param callable $queue  () => rows of pg_picture_tr_queue_kinds() and
+ *                         pg_picture_drawing_queue()
+ * @param callable $render (rows of file_id, language, anim? or file_id,
+ *                         drawing) => HTML
  * @return string HTML
  */
 function pg_picture_tr_auto_tag_with($marked, $queue, $render)
@@ -4288,6 +4299,11 @@ function pg_picture_tr_auto_tag_with($marked, $queue, $render)
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         if (!empty($row['large'])) {
+            continue;
+        }
+
+        if (!empty($row['drawing'])) {
+            $list[] = array('file_id' => (int) $row['file_id'], 'drawing' => (int) $row['drawing']);
             continue;
         }
 

@@ -2283,12 +2283,53 @@ function pg_payment_iyzico_save_card_with($order, $payment, $settings, $known)
 }
 
 /**
+ * The wallet's card a customer changed to on iyzico's card page: the one card
+ * beside the stored one that no other subscription of theirs is charged to.
+ * None, more than one, or another subscription whose card cannot be read (it
+ * may be any of them): the stored card while it is in the wallet, as no card
+ * is guessed. Pure.
+ *
+ * @param array    $card      cardUserKey, cardToken of the stored card
+ * @param string[] $tokens    the wallet's card tokens
+ * @param string[] $elsewhere card_refs of the customer's other subscriptions,
+ *                            '' for one that cannot be read
+ * @return string a card token, '' when the stored card is gone and no one
+ *                card is left to follow
+ */
+function pg_payment_iyzico_changed_token($card, $tokens, $elsewhere)
+{
+    $stored = in_array($card[1], $tokens, true) ? $card[1] : '';
+    $known = array($card[1]);
+
+    foreach ($elsewhere as $card_ref) {
+        $other = pg_payment_iyzico_card_ref_parts($card_ref);
+
+        if ($other === null) {
+            return $stored;
+        }
+
+        if ($other[0] === $card[0]) {
+            $known[] = $other[1];
+        }
+    }
+
+    $new = array_values(array_diff($tokens, $known));
+
+    return (count($new) === 1) ? $new[0] : $stored;
+}
+
+/**
  * Charges one period of a subscription to the stored card, without 3-D
  * Secure. The card is looked up in the customer's iyzico card wallet first:
  * after the customer replaced it on iyzico's card page
  * (pg_payment_iyzico_update_card_with()) the stored token is gone, and the
- * one card left in the wallet is charged instead and answered as the new
- * card_ref, for the caller to keep.
+ * one card left in the wallet, those of cards_elsewhere (the card_refs of
+ * their other subscriptions) aside, is charged instead and answered as the
+ * new card_ref, for the caller to keep; raw.stored_card is then 'gone'. A
+ * customer who added the new card and left the old one there has both: with
+ * card_page_opened that one other card is charged, and the card it replaced
+ * is deleted once the new one paid, unless another subscription is charged
+ * to it.
  *
  * $subscription is the subscriptions row with card_ref opened
  * (pg_subscription_driver_row()) and, under order, the orders row of the
@@ -2358,13 +2399,15 @@ function pg_payment_iyzico_charge_renewal_with($subscription, $settings)
     }
 
     $token = $card[1];
+    $elsewhere = (array) ($subscription['cards_elsewhere'] ?? array());
+    $gone = !in_array($token, $tokens, true);
 
-    if (!in_array($token, $tokens, true)) {
-        if (count($tokens) !== 1) {
-            return pg_payment_failure(lang('The stored card is no longer at the payment service. The customer needs to enter a card again.'));
-        }
+    if ($gone || !empty($subscription['card_page_opened'])) {
+        $token = pg_payment_iyzico_changed_token($card, $tokens, $elsewhere);
+    }
 
-        $token = $tokens[0];
+    if ($token === '') {
+        return pg_payment_failure(lang('The stored card is no longer at the payment service. The customer needs to enter a card again.'));
     }
 
     $payment = array(
@@ -2433,6 +2476,18 @@ function pg_payment_iyzico_charge_renewal_with($subscription, $settings)
 
         if ($answer['card_last4'] === '') {
             $answer['card_last4'] = $last4[$token];
+        }
+
+        // Left in the wallet, the replaced card would make the next change a
+        // choice between two others.
+        if ($gone) {
+            $answer['raw'] = array('stored_card' => 'gone');
+        } elseif (!in_array(pg_payment_iyzico_card_ref($card[0], $card[1]), $elsewhere, true)) {
+            $deleted = pg_payment_iyzico_subscription_cancel_with(array('card_ref' => pg_payment_iyzico_card_ref($card[0], $card[1])), $settings);
+
+            if (empty($deleted['success'])) {
+                $answer['log'][] = pg_log_lang(array('string' => 'iyzico kept the replaced card of subscription #{var:1}: {var:2}.', 'vars' => array($id, (string) ($deleted['error'] ?? ''))));
+            }
         }
     }
 

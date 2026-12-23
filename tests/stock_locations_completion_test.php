@@ -154,7 +154,7 @@ function test_stock_completion_bundle_cart_counts_the_order_location()
 
 	$bundles = stock_completion_test_source('includes/fn/bundles.php');
 	$check = substr($bundles, (int) strpos($bundles, 'function pg_bundle_check_inventory('));
-	pg_assert_contains('$location_id = pg_stock_order_location((int) $order_id);', $check, 'the bundle cart reads the order location');
+	pg_assert_contains('$location_id = pg_stock_pickup_cart_location((int) $order_id);', $check, 'the bundle cart reads the cart\'s location');
 	pg_assert_contains('pg_stock_quantity_at($stock_product_id, $location_id, $entry[\'quantity\'])', $check, 'and counts each product there');
 	pg_assert_contains('$stock = pg_bundle_stock_at_location($stock, $at_location);', $check);
 }

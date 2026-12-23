@@ -31,7 +31,7 @@ function api_customer_subscriptions_test_row(array $over = array())
 	return array_merge(array(
 		'id' => '7', 'user_id' => '17', 'product_id' => '44', 'order_id' => '501', 'order_item_id' => '9001',
 		'driver' => 'stripe', 'remote_id' => '', 'status' => 'active', 'period' => 'monthly', 'amount' => '17688',
-		'currency' => 'TRY', 'next_charge_at' => '1806476400', 'retry_count' => '0', 'card_last4' => '4242',
+		'currency' => 'TRY', 'next_charge_at' => '4015551600', 'retry_count' => '0', 'card_last4' => '4242',
 		'card_ref' => 'sealed:iv', 'created_at' => '1801213200', 'updated_at' => '1801213200',
 		'cancelled_at' => '0', 'ended_at' => '0', 'product_name' => 'Coffee box',
 	), $over);
@@ -68,7 +68,7 @@ function test_api_customer_subscription_present()
 	pg_assert_same(7, $out['id'], 'id');
 	pg_assert_same('Coffee box', $out['product_name'], 'product name');
 	pg_assert_same(17688, $out['amount'], 'minor units');
-	pg_assert_same('2027-03-31T07:00:00Z', $out['next_charge_at'], 'next charge as UTC');
+	pg_assert_same('2097-03-31T07:00:00Z', $out['next_charge_at'], 'next charge as UTC');
 	pg_assert_same(null, $out['cancelled_at'], 'not cancelled');
 	pg_assert_same(array('pause', 'cancel'), $out['actions'], 'moves of an active row, no card page');
 	pg_assert_true(!array_key_exists('card_ref', $out) && !array_key_exists('remote_id', $out), 'no token, no remote id');
@@ -156,7 +156,7 @@ function test_subscription_webhook_data()
 	pg_assert_same('renewal_failed', $data['kind'], 'event kind');
 	pg_assert_same(null, $data['order_id'], 'no renewal order');
 	pg_assert_same(17688, $data['amount'], 'amount');
-	pg_assert_same('2027-03-31T07:00:00Z', $data['next_charge_at'], 'next charge');
+	pg_assert_same('2097-03-31T07:00:00Z', $data['next_charge_at'], 'next charge');
 	pg_assert_true(!array_key_exists('card_ref', $data), 'no card token');
 
 	$paid = pg_subscription_webhook_data(api_customer_subscriptions_test_row(), 0, 'renewed', 'active', 812);
@@ -178,8 +178,9 @@ function test_subscription_webhook_data_names_no_charge_that_will_not_come()
 	};
 
 	pg_assert_same(null, $next(array('status' => 'cancelled', 'retry_count' => '1'), 'status_cancelled', 'past_due'), 'cancelled with a payment due');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'cancelled'), 'status_cancelled', 'active'), 'cancelled in a paid period: the day it runs until');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1'), 'renewal_failed', 'active'), 'the next retry');
-	pg_assert_same('2027-03-31T07:00:00Z', $next(array('status' => 'paused'), 'status_paused', 'active'), 'paused');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'cancelled'), 'status_cancelled', 'active'), 'cancelled in a paid period: the day it runs until');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'past_due', 'retry_count' => '1'), 'renewal_failed', 'active'), 'the next retry');
+	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'paused'), 'status_paused', 'active'), 'paused');
+	pg_assert_same(null, $next(array('status' => 'paused', 'next_charge_at' => (string) (time() - 40 * 86400)), 'status_paused', 'active'), 'paused past its day: nothing is charged on a date gone by');
 	pg_assert_same(null, $next(array('status' => 'past_due', 'next_charge_at' => '0'), 'confirm_needed', 'active'), 'held');
 }

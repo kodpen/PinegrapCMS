@@ -15,6 +15,7 @@ description: Why an Ask Pinegrap AI box of a flow waited: each call that gave no
 
 ## Why was an answer lost although Pinegrap AI gave it?
 - A model takes a minute or more; a database with a short `wait_timeout` closes the idle connection meanwhile. The write after the answer failed, the answer and the reason were both lost, and each hourly look did the same. `ws_ai_http()` now calls `pg_db_guard_wait_back()` after a chat call (`platform/senders-wait-for-database.md`).
+- In `workspace_recurring_job.php` nothing had loaded `includes/translate/engine_ai.php`, so the look of a waiting box ended there with "undefined function pg_ai_chat()" and only a request that had loaded it could be answered; `ws_step_ai_call()` loads it itself since PR #18816 (seen on a sandbox).
 - Reproduced on a sandbox with `wait_timeout` 3 s and an answer after 6 s. That this was the cause on the site of #18759 is not proved; its next long wait names the reason.
 - A model assistant's call (`ws_model_http()`) does not wait: it runs under a `GET_LOCK` a new connection would not hold.
 

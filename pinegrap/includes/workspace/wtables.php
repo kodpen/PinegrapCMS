@@ -483,6 +483,12 @@ function ws_wtable_cell_check($column, $value)
             return $ok(($decimals === 0) ? (int) $value : $value);
 
         case 'money':
+            // An amount of a file in another currency than the column's
+            // (ws_wtable_import_cell()).
+            if (is_array($value) && isset($value['currency'])) {
+                return $fail('currency_other');
+            }
+
             if (!ws_wtable_is_whole($value)) {
                 return $fail('not_minor_units');
             }
@@ -2014,7 +2020,8 @@ function ws_wtable_options_convert_cells($column, $options)
  * written into the table's formulas that name the column
  * (ws_wtable_formulas_renamed()): formulas holds what they become, and a
  * name that would make one work out something else is refused (409, the
- * formula columns in formula_names).
+ * formula columns in formula_names). So is taking away a status choice rows
+ * still hold (choices_held, 409, the choices and their rows in choices).
  *
  * @param array      $viewer
  * @param array|null $table
@@ -2043,6 +2050,14 @@ function ws_wtable_column_update_check($viewer, $table, $column, $input, $column
 
     if ($refused === null) {
         $refused = ws_wtable_rollup_column_refusal($viewer, $table, array('type' => (string) $column['type']) + $check['sets']);
+    }
+
+    // A choice rows still hold is not taken away from under them.
+    if (($refused === null) && ((string) $column['type'] === 'status') && isset($check['sets']['options']['choices'])) {
+        $was = (array) ($column['options']['choices'] ?? array());
+        $gone = array_diff(array_map('strval', array_column($was, 'key')), array_map('strval', array_column($check['sets']['options']['choices'], 'key')));
+        $lost = empty($gone) ? array() : ws_wtable_choices_lost($was, $check['sets']['options']['choices'], ws_wtable_column_held_counts((int) $table['id'], (int) $column['id']));
+        $refused = empty($lost) ? null : ws_wtable_refusal('choices_held', 'options', 409) + array('choices' => $lost);
     }
 
     if ($refused !== null) {

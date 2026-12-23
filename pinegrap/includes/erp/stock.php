@@ -704,6 +704,91 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
 }
 
 /**
+ * What a claimed move really did to the count, signed, or null when nobody
+ * wrote it down. With stock locations every change the ERP makes has its row
+ * in the stock history (reason erp, ref erp:<move id>), and a move with no
+ * row there changed nothing: the location held none. A move from before the
+ * first location was added, or of a site without locations, is not known. A
+ * product that tracked no stock when the move was applied (stock_applied 2)
+ * was left alone on any site.
+ *
+ * @param array $move  erp_stock_moves row: id, product_id, stock_applied, created_at
+ * @return int|null
+ */
+function erp_stock_move_counted($move)
+{
+    if ((int) $move['stock_applied'] === 2) {
+        return 0;
+    }
+
+    if (((int) $move['stock_applied'] !== 1) || !pg_stock_has_locations()) {
+        return null;
+    }
+
+    if ((int) $move['created_at'] < (int) db_value("SELECT MIN(created_at) FROM stock_locations")) {
+        return null;
+    }
+
+    return (int) db_value("SELECT COALESCE(SUM(delta), 0) FROM stock_moves
+        WHERE product_id = '" . (int) $move['product_id'] . "' AND reason = 'erp' AND ref = 'erp:" . (int) $move['id'] . "'");
+}
+
+/**
+ * How much of a move that undoes another reaches the count: no more than the
+ * undone moves changed it by. Pieces that never left cannot come back, and
+ * pieces that never came in cannot leave. Pure.
+ *
+ * @param int   $delta    the move's own change, signed
+ * @param array $counted  what each move it undoes did (erp_stock_move_counted()),
+ *                        and what was undone of them so far; one null: not known
+ * @return int
+ */
+function erp_stock_undo_delta($delta, array $counted)
+{
+    $delta = (int) $delta;
+
+    if (!$counted || in_array(null, $counted, true)) {
+        return $delta;
+    }
+
+    $sum = (int) array_sum($counted);
+
+    return ($delta > 0) ? min($delta, max(0, -$sum)) : max($delta, min(0, -$sum));
+}
+
+/**
+ * What the moves a pending move undoes did to the count, for
+ * erp_stock_undo_delta(): a cancellation undoes the move it turns round; a
+ * customer's return undoes the sale of its line, less what the line's other
+ * returns, and their cancellations, already moved. Empty for any other move.
+ *
+ * @param array $move  erp_stock_moves row
+ * @return array
+ */
+function erp_stock_undone_counts($move)
+{
+    $columns = 'm.id, m.product_id, m.stock_applied, m.created_at';
+    $undone = array();
+
+    if ((string) $move['kind'] === 'cancel') {
+        $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m WHERE m.id = '" . (int) $move['reverses_id'] . "'");
+    } elseif ((string) $move['kind'] === 'sales_return') {
+        $parent_line = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . (int) $move['line_id'] . "'");
+
+        if ($parent_line > 0) {
+            $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m
+                WHERE m.product_id = '" . (int) $move['product_id'] . "' AND m.stock_wanted = 1 AND m.stock_applied > 0
+                  AND m.id <> '" . (int) $move['id'] . "'
+                  AND ((m.kind = 'sale' AND m.line_id = '" . $parent_line . "')
+                    OR (m.kind IN ('sales_return', 'cancel')
+                        AND m.line_id IN (SELECT i.id FROM erp_invoice_items i WHERE i.parent_line_id = '" . $parent_line . "')))");
+        }
+    }
+
+    return array_map('erp_stock_move_counted', $undone);
+}
+
+/**
  * Change the stock counts the committed moves ask for. Does nothing inside a
  * transaction: products is MyISAM, and a count changed there would survive
  * a rollback of the document it belongs to.
@@ -711,7 +796,9 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
  * Each move is claimed before its count is changed, so two requests cannot
  * apply the same move. The count moves in the statement itself and stops at
  * zero, the way the API writes stock; a product that has stopped tracking
- * stock since is left alone and the move says so (stock_applied 2).
+ * stock since is left alone and the move says so (stock_applied 2). A move
+ * that undoes another changes the count by no more than that one did
+ * (erp_stock_undo_delta()).
  *
  * @param int $limit
  * @return int  Moves applied
@@ -725,7 +812,7 @@ function erp_stock_apply_pending($limit = 200)
     $applied = 0;
     $touched = array();
 
-    foreach ((array) db_items("SELECT id, product_id, direction, quantity FROM erp_stock_moves
+    foreach ((array) db_items("SELECT id, product_id, line_id, kind, direction, quantity, reverses_id FROM erp_stock_moves
         WHERE stock_wanted = 1 AND stock_applied = 0
         ORDER BY id ASC
         LIMIT " . max(1, (int) $limit)) as $move) {
@@ -742,10 +829,20 @@ function erp_stock_apply_pending($limit = 200)
 
         $delta = (int) round((float) $move['quantity']) * (((string) $move['direction'] === 'in') ? 1 : -1);
 
+        // A sale past what the default location held took fewer pieces than
+        // its invoice names: its cancellation and its returns give back those.
+        $delta = erp_stock_undo_delta($delta, erp_stock_undone_counts($move));
+
         // With stock locations the move lands at the default location
         // through the writer (a decrease takes what it holds there), then
         // the flag follows the total it wrote.
+        $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
         $written = pg_stock_total_write((int) $move['product_id'], 'adjust', $delta, 0, 'erp', 'erp:' . (int) $move['id']);
+
+        // What the count really changed by: a decrease takes no more than
+        // is there, and a write that failed took nothing.
+        erp_stock_changed_note((int) $move['id'], $delta,
+            ($written === null) ? max($delta, -$before) : (!empty($written['ok']) ? (int) $written['delta'] : 0));
 
         if ($written === null) {
             $quantity_sql = "GREATEST(0, CAST(inventory_quantity AS SIGNED) + (" . $delta . "))";
@@ -790,6 +887,127 @@ function erp_stock_apply_pending($limit = 200)
     }
 
     return $applied;
+}
+
+/**
+ * Keep what a move this request applied asked of the count and what it
+ * changed, both signed. They differ when a decrease met fewer pieces than it
+ * takes out.
+ *
+ * @param int $move_id
+ * @param int $asked
+ * @param int $changed
+ * @return void
+ */
+function erp_stock_changed_note($move_id, $asked, $changed)
+{
+    $GLOBALS['erp_stock_changed'][(int) $move_id] = array('asked' => (int) $asked, 'changed' => (int) $changed);
+}
+
+/**
+ * What erp_stock_changed_note() kept for these moves. A move applied by
+ * another request is not known and is left out.
+ *
+ * @param array $move_ids
+ * @return array  move id => array(asked, changed)
+ */
+function erp_stock_changed(array $move_ids)
+{
+    return array_intersect_key((array) ($GLOBALS['erp_stock_changed'] ?? array()), array_flip(array_map('intval', $move_ids)));
+}
+
+/**
+ * The products whose stock gave fewer pieces than the moves took out, the
+ * lines of one product added up. Pure.
+ *
+ * @param array $moves    rows with id, product_id, product_name, product_sku
+ * @param array $changed  erp_stock_changed()
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_shortage_rows(array $moves, array $changed)
+{
+    $rows = array();
+
+    foreach ($moves as $move) {
+        $known = $changed[(int) $move['id']] ?? null;
+
+        if (($known === null) || ($known['asked'] >= 0)) {
+            continue;
+        }
+
+        $product_id = (int) $move['product_id'];
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $move['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $move['product_sku'], 'asked' => 0, 'taken' => 0);
+        }
+
+        $rows[$product_id]['asked'] -= $known['asked'];
+        $rows[$product_id]['taken'] -= $known['changed'];
+    }
+
+    return array_filter($rows, function ($row) {
+        return $row['taken'] < $row['asked'];
+    });
+}
+
+/**
+ * The shortage in words, escaped for the page: a line per product, then
+ * what is left to do. The stock is not corrected here: nothing tells which
+ * later purchase brings the same goods in again.
+ *
+ * @param array  $rows        erp_stock_shortage_rows()
+ * @param string $place       the stock location the goods left, '' without locations
+ * @param string $counts_url  the Stock counts screen
+ * @return array  HTML, empty when nothing was short
+ */
+function erp_stock_shortage_texts(array $rows, $place, $counts_url)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $asked = erp_quantity_text($row['asked']);
+        $taken = erp_quantity_text($row['taken']);
+        $missing = erp_quantity_text($row['asked'] - $row['taken']);
+
+        // The pieces missing at one location may stand at another one.
+        $texts[] = h(((string) $place !== '')
+            ? lang(array('string' => '{var:1}: {var:2} of {var:3} pieces were no longer at {var:4}, {var:5} were taken from the stock there.',
+                'vars' => array($row['name'], $missing, $asked, (string) $place, $taken)))
+            : lang(array('string' => '{var:1}: {var:2} of {var:3} pieces were already sold, {var:4} were taken from the stock.',
+                'vars' => array($row['name'], $missing, $asked, $taken))));
+    }
+
+    $texts[] = h(lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it returned or cancelled a document: the pieces
+ * the stock no longer held. Asked in the request that wrote the document.
+ *
+ * @param int $invoice_id  the return, or the cancelled document
+ * @return array  HTML lines for liveform's warnings, empty when nothing was short
+ */
+function erp_stock_shortage_warnings($invoice_id)
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    $moves = erp_stock_document_moves($invoice_id);
+    $rows = erp_stock_shortage_rows($moves, erp_stock_changed(array_column($moves, 'id')));
+
+    return erp_stock_shortage_texts($rows,
+        ($rows && pg_stock_has_locations()) ? pg_stock_location_name(pg_stock_default_location()) : '',
+        'erp_stock_counts.php');
 }
 
 /**

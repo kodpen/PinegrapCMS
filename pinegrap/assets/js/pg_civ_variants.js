@@ -33,6 +33,7 @@
  *          into the run of words the design's markup wraps (textSlot()).
  *        - Refresh the carousel: rebuild slides + thumbs from new gallery.
  *        - Update product_id hidden input on the wrapping form.
+ *        - Give the quantity box the variant's own limit.
  *        - Dispatch `pg-civ-product-change` on the form (detail.productId),
  *          which the favourite heart follows (pg_wishlist.js).
  *        - Say the product now shown in a role="status" region (its name,
@@ -369,10 +370,19 @@
 
             // 2. Refresh the carousel — rebuild slides + thumbnails from
             //    the new product's gallery. Walks all carousels inside
-            //    the form scope.
-            if (p.gallery && p.gallery.length && form) {
+            //    the form scope. A variant without a picture shows the
+            //    placeholder its own page shows, never the pictures of the
+            //    variant picked before; a page drawn with the placeholder
+            //    shows the first picture of the variant picked.
+            var gallery = (p.gallery && p.gallery.length) ? p.gallery
+                : (data.api_url ? [String(data.api_url).replace(/api\.php.*$/, 'assets/images/no-image.svg')] : []);
+            if (gallery.length && form) {
                 var carousels = form.querySelectorAll('.pg-carousel-wrapper, .carousel.pg-carousel');
-                carousels.forEach(function (cw) { rebuildCarousel(cw, p.gallery); });
+                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery); });
+                form.querySelectorAll('.pg-carousel-empty').forEach(function (box) {
+                    var picture = box.querySelector('img');
+                    if (picture) picture.src = gallery[0];
+                });
             }
 
             // 3. Update product_id hidden input on the form, and on the
@@ -386,6 +396,9 @@
                 var notifyPid = notifyForm ? notifyForm.querySelector('input[name="product_id"]') : null;
                 if (notifyPid) notifyPid.value = String(p.id);
             }
+
+            // 3a. The quantity box lets through what this variant allows.
+            setQuantityLimit(p);
 
             // 3b. Announce the product the form now shows, for the scripts
             //     that follow it (the favourite heart, pg_wishlist.js). The
@@ -414,6 +427,25 @@
             // 6. The "Quantity prices" box: each variant has breaks of its
             //    own, worked out on its own price.
             refreshQuantityPrices(p.id);
+        }
+
+        /**
+         * Set the max of the form's quantity boxes to the variant's limit
+         * (quantity_max, _civ_quantity_limit() on the server), or take it
+         * away when there is none (0), and lower a typed quantity above it.
+         * Data without the key (a page cached earlier) leaves them alone.
+         */
+        function setQuantityLimit(p) {
+            if (!form || !('quantity_max' in p)) return;
+            var limit = parseInt(p.quantity_max, 10) || 0;
+            form.querySelectorAll('input[name="quantity"]').forEach(function (box) {
+                if (limit <= 0) {
+                    box.removeAttribute('max');
+                    return;
+                }
+                box.setAttribute('max', String(limit));
+                if (Number(box.value) > limit) box.value = String(limit);
+            });
         }
 
         /**
@@ -547,7 +579,7 @@
                 }
                 return '<div class="carousel-item' + act + '">'
                     + '<img src="' + escAttr(url) + '" class="d-block w-100' + zoomCls + '"'
-                    + ' alt="" loading="lazy"' + zoomAttr + '>'
+                    + ' alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
                     + '</div>';
             }).join('');
 
@@ -565,7 +597,7 @@
 
             // Rebuild thumbs (preserve size + active-border style by reading
             // the first existing thumb's inline style). Fancybox-enabled
-            // thumbs use <a data-fancybox> wrap; plain thumbs are bare <img>.
+            // thumbs use <a data-fancybox> wrap; plain thumbs are buttons.
             if (thumbs && gallery.length > 1) {
                 var firstThumb = thumbs.querySelector('.pg-carousel-thumb');
                 var thumbStyle = firstThumb ? firstThumb.getAttribute('style') : 'width:60px;height:60px;object-fit:cover;cursor:pointer';
@@ -586,8 +618,11 @@
                             + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">'
                             + '</a>';
                     }
-                    return '<img src="' + escAttr(url) + '" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
-                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">';
+                    return '<button type="button" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
+                        + ' class="d-flex p-0 border-0 bg-transparent">'
+                        + '<img src="' + escAttr(url) + '"'
+                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy">'
+                        + '</button>';
                 }).join('');
             } else if (thumbs && gallery.length <= 1) {
                 thumbs.innerHTML = '';

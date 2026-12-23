@@ -165,7 +165,8 @@ function ws_flow_kind_settings($kind, $empty)
  * settings: kind, label, starts (it starts the flow), step (a scheduled
  * action's step), outcomes, outputs (key, type, label; a web check's carry
  * the mode they belong to, a report adds one per count it sends), texts (the
- * settings that take {{node.ID.FIELD}}) and settings.
+ * settings that take {{node.ID.FIELD}}) and settings. A kind the canvas does
+ * not draw yet is left out (ws_flow_kinds_unfinished()).
  *
  * @return array[]
  */
@@ -174,7 +175,7 @@ function ws_flow_kind_catalogue()
     $steps = function_exists('ws_step_kinds') ? ws_step_kinds() : array();
     $out = array();
 
-    foreach (ws_flow_kinds() as $kind => $info) {
+    foreach (array_diff_key(ws_flow_kinds(), array_flip(ws_flow_kinds_unfinished())) as $kind => $info) {
         $outputs = array();
 
         foreach ((array) $info['outputs'] as $output) {
@@ -296,7 +297,8 @@ function ws_flow_draft_checks($viewer, $flow, $draft)
     $builder = ((int) $flow['owner_id'] === (int) ($viewer['id'] ?? 0)) ? ws_flow_builder_kind($viewer) : '';
 
     return array(
-        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft)),
+        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft),
+            ws_step_post_box_draft_problems((int) $flow['owner_id'], $draft)),
         'warnings' => ws_flow_warnings($draft),
     );
 }
@@ -380,6 +382,7 @@ function ws_flow_choice_kinds($kinds, $config)
         'list_records'  => $count('list_pages') > 0,
         'contact_group' => $count('groups') > 0,
         'ai'            => !empty($steps['ai']),
+        'write_post'    => !empty($steps['ai']) && ($count('posts') > 0),
         'sms'           => !empty($steps['sms']),
         'whatsapp'      => !empty($steps['whatsapp']),
         'agent'         => $count('agents') > 0,

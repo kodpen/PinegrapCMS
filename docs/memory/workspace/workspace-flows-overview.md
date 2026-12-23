@@ -13,10 +13,10 @@ description: Workspace Flows ("Akışlar") as a whole: what it is, the decisions
 - Start, one per flow: Started by hand `manual`, At a time `schedule`, When something happens `event`, … joins a channel `join`, … a table row changes `row`, … a customer stops ordering `no_order`, … the flow is mentioned `mention`, … a web address is called `web`.
 - Messages: Post a message `post`, Send an e-mail `email`, Send an SMS `sms`, Send a WhatsApp message `whatsapp`, Let people know `notify`, Send a summary of counts `report`.
 - People: Task `task` (waits for it), Open a task without waiting `task_open`, E-mail people their tasks `task_digest`, Ask for a check-in `checkin`, Bring a customer into a channel `lead`, Ask for approval `approval`.
-- Assistant: Complete with an assistant `assist`.
+- Assistant: Write a post `write_post`, Complete with an assistant `assist`.
 - Logic: Condition `condition`, Split `split`, Wait `delay`, Set a variable `set_variable`, For each `for_each` with End for each `for_each_end`, End `end`.
 - System: Call a webhook `webhook`, Check a web address `web_check`, Start a flow `start_flow`, Change a record `change`, Run a tool of an MCP server `mcp`, Add / Change / Read a row `row_add` / `row_set` / `row_get`, Read rows of a table `rows_get`, Read a record `record_get`, Read the records of a list `list_records`, Add to / take out of a contact group `contact_group`, Ask Pinegrap AI `ai`, Ask an agent `agent`.
-- Values, no arrows: Constants `constants`, Derived value `value`. Never offered: Start a scheduled action `start_action`.
+- Values, no arrows: Constants `constants`, Derived value `value`. Not offered: `start_action`.
 
 ## What is on the editor? (`workspace-flows-canvas.md`)
 - Bar: the name's window with Leaving the flow and Variables, Problems, Counts, Flow runs, Try, Run, Publish (`-window-bar.md`, `-name-window.md`, `-leave.md`, `-set-variable-box.md`). Over the canvas: add rail and list, bottom strip and layout (`-canvas-tools.md`, `-palette.md`, `-tidy-map.md`, `-layout-down.md`), "+" on an arrow (`-add-here.md`), the chosen box's card (`-side-panel.md`, `-panel-fields.md`).

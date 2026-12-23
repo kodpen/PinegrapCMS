@@ -192,7 +192,15 @@ function ws_talk_picture_draw($asker, $row, $args)
     $file = (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'");
 
     // Kept as an agent's version: the Artifact Canvas opens it with its layers.
-    pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $asker['id'], 'agent', true);
+    $layers = pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $asker['id'], 'agent', true);
+
+    // A picture left to a browser is a blank that nothing draws without its
+    // document: it is taken away again.
+    if (!$layers && $pending) {
+        ws_upload_discard($file_id);
+
+        return array('error' => 'The picture could not be saved.');
+    }
 
     // Left to an open panel tab of the person (assistant_talk_pieces.php).
     if ($pending) {
@@ -215,7 +223,8 @@ function ws_talk_picture_draw($asker, $row, $args)
         'width'   => $bw,
         'height'  => $bh,
         'pending' => $pending,
-        'note'    => 'Shown under your answer. For a record, give ' . $file . ' in its pictures (images).',
+        'note'    => 'Shown under your answer. For a record, give ' . $file . ' in its pictures (images).'
+            . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
 }
 

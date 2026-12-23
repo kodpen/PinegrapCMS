@@ -297,6 +297,8 @@ if (!$_POST) {
     // the record's values in the fields.
     $prefill = $liveform->prefill();
 
+    $form_fields = db_items("SELECT id, type, office_use_only, multiple, default_value FROM form_fields WHERE page_id = '" . (int) $page_id . "'");
+
     // if edit submitted form screen has not been submitted already, pre-populate fields with form data
     if ($prefill) {
         $query = "SELECT
@@ -337,32 +339,27 @@ if (!$_POST) {
                 }
             }
             
-            // A rich-text field loads into the editor, which parses the value
-            // as HTML. Rows stored as 'standard' (answers saved before the
-            // field became rich text, API writes) were never filtered, so the
-            // value goes through the staff profile first.
-            if (
-                ($field['type'] == 'text area')
-                && ($field['wysiwyg'] == 1)
-                && is_string($field['data'])
-            ) {
-                $field['data'] = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($field['data'], 'staff'));
-            }
-            
-            if (pg_submitted_form_unreadable_answer($field['type'], $field['data'])) {
-                $liveform->assign_field_value($field['form_field_id'], $field['data']);
-                continue;
-            }
+            $shown_answer = pg_submitted_form_shown_answer($field, $field['data']);
 
-            $liveform->assign_field_value($field['form_field_id'], prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
+            $liveform->assign_field_value($field['form_field_id'], $shown_answer);
+            $liveform->assign_field_value($field['form_field_id'] . '_was', pg_submitted_form_was_value($shown_answer));
         }
 
         // A field added to the form after this submission was sent.
-        $form_fields = db_items("SELECT id, type, office_use_only FROM form_fields WHERE page_id = '" . (int) $page_id . "'");
-
         foreach (pg_submitted_form_unanswered_ids($form_fields, array_column($fields, 'form_field_id')) as $unanswered_id) {
             $liveform->assign_field_value($unanswered_id, '');
+            $liveform->assign_field_value($unanswered_id . '_was', pg_submitted_form_was_value(array()));
         }
+
+        // An office use only field without an answer is drawn with its default.
+        foreach ($form_fields as $form_field) {
+            if (!$liveform->field_in_session($form_field['id']) && !in_array($form_field['type'], array('file upload', 'signature', 'information'), true)) {
+                $liveform->assign_field_value($form_field['id'] . '_was', pg_submitted_form_was_value(pg_submitted_form_default_answer($form_field,
+                    db_items("SELECT value, default_selected FROM form_field_options WHERE form_field_id = '" . (int) $form_field['id'] . "' ORDER BY sort_order"))));
+            }
+        }
+
+        $liveform->assign_field_value('form_editor_username_was', pg_submitted_form_was_value((string) $form_editor_username));
     }
     
     // The History section of a collection item: Compare shows one revision
@@ -388,6 +385,15 @@ if (!$_POST) {
     );
 
     $form_markup = pg_submitted_form_fields_markup($liveform, $user, $custom_form_page_id, $office_use_only_access, (string) $id);
+
+    // What each field opened with, for the save (pg_submitted_form_keeps_stored()).
+    $was_names = array('form_editor_username');
+
+    foreach ($form_fields as $form_field) {
+        if (($form_field['office_use_only'] == 0) || $office_use_only_access) {
+            $was_names[] = $form_field['id'];
+        }
+    }
 
     // If the form is incomplete then show certain buttons.
     if (!$complete) {
@@ -541,7 +547,7 @@ if (!$_POST) {
         )
     ) . '
 <main id="content" class="container-fluid">
-            ' . $form_markup['wysiwyg_javascript'] . '
+            ' . $form_markup['wysiwyg_javascript'] . (($form_markup['wysiwyg_javascript'] !== '') ? pg_submitted_form_was_editor_script() : '') . '
         ' . $liveform->output_errors() . '
         ' . $liveform->get_warnings() . '
         ' . $liveform->output_notices() . '
@@ -549,6 +555,7 @@ if (!$_POST) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
                         ' . (($send_to !== '') ? '<input type="hidden" name="send_to" value="' . h($send_to) . '" />' : '') . '
+                        ' . pg_submitted_form_was_fields($liveform, $was_names) . '
                         ' . ($history_revision ? '<input type="hidden" name="restore_revision" value="' . (int) $history_revision['revision_no'] . '" />' : '') . '
                         ' . pg_submitted_form_layout(
                             pg_submitted_form_data_card($form_markup['fields'], ($history_revision ? pg_record_revision_loaded_notice($history_revision, $history_notes) : '')),
@@ -770,8 +777,14 @@ if (!$_POST) {
             ($submitted_forms_manager == TRUE)
             && ($liveform->field_in_session('form_editor_username') == TRUE)
         ) {
+            $stored_form_editor = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $form_editor_user_id . "'");
+
+            // A form editor a colleague gave meanwhile stays.
+            if (pg_submitted_form_keep_stored($liveform, array('id' => 'form_editor_username', 'type' => 'text box'), $stored_form_editor)) {
+                $sql_form_editor = "";
+
             // if a username was entered, then validate username
-            if ($liveform->get_field_value('form_editor_username') != '') {
+            } elseif ($liveform->get_field_value('form_editor_username') != '') {
                 // try to find a user with the username that was entered for the form editor
                 $query = "SELECT user_id FROM user WHERE user_username = ?";
                 $result = db_q($query, array((string) $liveform->get_field_value('form_editor_username'))) or output_error('Query failed.');
@@ -841,13 +854,38 @@ if (!$_POST) {
         $new_complete = pg_submitted_form_edit_status($pressed_button, $complete);
 
         // The fields this save leaves as they are stored: an answer older
-        // than the field's type shown as it was given, and a field added
-        // after the submission was sent that is still empty.
+        // than the field's type shown as it was given, a field added after
+        // the submission was sent that is still empty, and one a colleague
+        // changed while this screen was open and nobody touched on it.
         $stored_answers = array();
         $untouched_answers = array();
 
         foreach (db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id") as $stored_row) {
             $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
+        }
+
+        // Who the save loop below lets write an office use only field.
+        $office_use_only_access = (
+            ($user['role'] < 3)
+            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+            || ($user['id'] == $form_editor_user_id)
+        );
+
+        // Before the checks: the address name's reads the slug and the title.
+        foreach ($fields as $field) {
+            $stored_answer = $stored_answers[(int) $field['id']] ?? array();
+
+            if (!$stored_answer || ($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
+                continue;
+            }
+
+            if (($field['office_use_only'] != 0) && !$office_use_only_access) {
+                continue;
+            }
+
+            if (pg_submitted_form_keep_stored($liveform, $field, pg_submitted_form_shown_answer($field, (count($stored_answer) > 1) ? $stored_answer : $stored_answer[0]))) {
+                $untouched_answers[] = $field['id'];
+            }
         }
 
         // Loop through fields in order to validate them.
@@ -941,14 +979,10 @@ if (!$_POST) {
         // written (includes/fn/collection_rows.php); a record saved
         // incomplete asks no row field to be filled. An office use only
         // rows field is written by whoever the save loop below lets write it.
-        $rows_office_access = (
-            ($user['role'] < 3)
-            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
-            || ($user['id'] == $form_editor_user_id)
-        );
+        pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $rows_office_access);
+            $office_use_only_access);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -957,7 +991,13 @@ if (!$_POST) {
             && (!empty($_POST['form_item_view_page_id']))
             && ($hook_code != '')
         ) {
+            $values_before_hook = array_map(array($liveform, 'get_field_value'), $untouched_answers);
+
             eval(prepare_for_eval($hook_code));
+
+            // A value the hook code changed is written, also in a field this
+            // save would have left as it is stored.
+            $untouched_answers = pg_submitted_form_untouched_by_hook($liveform, $untouched_answers, $values_before_hook);
         }
         
         // A draft of an application programme is finished until the
@@ -1015,12 +1055,7 @@ if (!$_POST) {
                 }
 
                 // if this is not an office use only field or the user has access to edit office use only fields, then update field
-                if (
-                    ($field['office_use_only'] == 0)
-                    || ($user['role'] < 3)
-                    || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
-                    || ($user['id'] == $form_editor_user_id)
-                ) {
+                if (($field['office_use_only'] == 0) || $office_use_only_access) {
                     // If field is a file upload type then save data in a certain way.
                     if ($field['type'] == 'file upload') {
                         // If this field appeared on the form, then determine if we need to save data for it.
@@ -1110,7 +1145,7 @@ if (!$_POST) {
 
             // The rows of its rows fields, before the record's revision is
             // taken, so its History holds the list as saved.
-            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $rows_office_access));
+            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access));
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 

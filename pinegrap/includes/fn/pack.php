@@ -320,12 +320,37 @@ function pg_pack_line_forms(array $lines, array $forms)
 }
 
 /**
+ * Whether an answer is an e-mail address and nothing else. A field deleted
+ * since has no type left and a text field takes an address too, so the answer
+ * itself is read. A sentence that names an address is not one. Pure.
+ *
+ * @param mixed $data form_data.data
+ * @param mixed $type form_data.type, "html" for an answer stored as markup
+ * @return bool
+ */
+function pg_pack_answer_is_email($data, $type)
+{
+    $text = (string) $data;
+
+    if ((string) $type === 'html') {
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
+    }
+
+    // Read as bytes, so an address with letters beyond ASCII or a broken one
+    // counts too; a no-break or zero-width space around it is a space.
+    $text = trim(str_replace(array("\xC2\xA0", "\xE2\x80\x8B", "\xEF\xBB\xBF"), ' ', $text));
+
+    return preg_match('/^<?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/D', $text) === 1;
+}
+
+/**
  * The buyer's answers as a user of the Pack screen reads them. Who sees
  * orders reads all of them. The "Packing only" right alone reads the notes
- * for the parcel: the answer of an e-mail address field is emptied, which
- * leaves it out, and a file is its name as text, since get_file.php opens a
- * product answer's file to the buyer and to order staff only. A row emptied
- * stays, so a line's pieces keep their numbers. Pure.
+ * for the parcel: the answer of an e-mail address field, and any answer that
+ * is an address and nothing else, is emptied, which leaves it out, and a file
+ * is its name as text, since get_file.php opens a product answer's file to
+ * the buyer and to order staff only. A row emptied stays, so a line's pieces
+ * keep their numbers. Pure.
  *
  * @param array $rows        pg_recipient_answers_rows() or pg_recipient_line_rows()
  * @param bool  $sees_orders pg_pick_user_sees_orders()
@@ -338,7 +363,7 @@ function pg_pack_rows_shown(array $rows, $sees_orders)
     }
 
     foreach ($rows as $index => $row) {
-        if ((string) ($row['field_type'] ?? '') === 'email address') {
+        if ((string) ($row['field_type'] ?? '') === 'email address' || pg_pack_answer_is_email($row['data'] ?? '', $row['type'] ?? '')) {
             $rows[$index]['data'] = '';
         } elseif ((string) ($row['file_name'] ?? '') !== '') {
             $rows[$index]['data'] = (string) $row['file_name'];
@@ -797,7 +822,17 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
         $code = (string) db_value("SELECT name FROM products WHERE id = '" . (int) $product_id . "'");
 
         if (!empty($set['ok'])) {
-            pg_marketplace_product_changed((int) $product_id);
+            // A count is a stock write like any other: the sold-out mark
+            // follows the new total and the change is announced.
+            pg_stock_refresh_out_of_stock((int) $product_id);
+
+            if ((int) $set['total_before'] !== (int) $set['total']) {
+                pg_product_stock_changed((int) $product_id, (int) $set['total_before'], (int) $set['total'], 'count',
+                    $set['location_id'] ? array('id' => (int) $set['location_id'], 'name' => pg_stock_location_name($set['location_id']), 'quantity' => (int) $set['after']) : null);
+            } else {
+                pg_marketplace_product_changed((int) $product_id);
+            }
+
             $rows[] = array('tone' => 'teal', 'text' => lang(array('string' => 'The count of {var:1} was set to {var:2}', 'vars' => array($code, (int) $units))));
         } else {
             $rows[] = array('tone' => 'amber', 'text' => lang(array('string' => 'The count of {var:1} was not changed', 'vars' => array($code))));

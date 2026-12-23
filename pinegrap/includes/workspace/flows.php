@@ -190,7 +190,39 @@ function ws_flow_kinds()
  */
 function ws_flow_kinds_not_offered()
 {
-    return array('start_action');
+    return array_merge(array('start_action'), ws_flow_kinds_unfinished());
+}
+
+/**
+ * The kinds of box the server knows and the canvas does not draw yet: they
+ * are offered nowhere (ws_flow_kinds_not_offered()), stand in no catalogue
+ * (ws_flow_kind_catalogue()) and no draft may be saved with one
+ * (ws_flow_save_check()). A kind leaves this list with its form on the
+ * canvas. Pure.
+ *
+ * @return string[]
+ */
+function ws_flow_kinds_unfinished()
+{
+    return array();
+}
+
+/**
+ * Why a graph may not be saved for a box of a kind that is not finished,
+ * '' when it may. Pure but for lang().
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return string
+ */
+function ws_flow_unfinished_refusal($graph)
+{
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if (in_array((string) $node['kind'], ws_flow_kinds_unfinished(), true)) {
+            return lang(array('string' => 'The box {var:1} is of a kind the flow does not know ({var:2}).', 'vars' => array(ws_flow_box_name($node), (string) $node['kind'])));
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -220,7 +252,7 @@ function ws_flow_kinds_workspace()
         'row', 'row_add', 'row_set', 'row_get', 'rows_get',
         // Pinegrap AI, whose settings are the Workspace's; an MCP server's
         // tool; a scheduled action started.
-        'ai', 'mcp', 'start_action',
+        'ai', 'write_post', 'mcp', 'start_action',
     );
 }
 
@@ -2703,6 +2735,12 @@ function ws_flow_save_check($viewer, $data, $flow = null)
             return ws_flow_refusal(lang(array('string' => 'The flow is too large to keep: at most {var:1} KB.', 'vars' => (int) (WS_FLOW_GRAPH_BYTES / 1024))), 422, 'graph');
         }
 
+        $unfinished = ws_flow_unfinished_refusal($graph);
+
+        if ($unfinished !== '') {
+            return ws_flow_refusal($unfinished, 422, 'graph');
+        }
+
         // A group e-mail's campaign takes no BCC; refused, not dropped, so
         // the writer learns the address gets nothing.
         $bcc = function_exists('ws_flow_mail_group_bcc_refusal') ? ws_flow_mail_group_bcc_refusal($graph) : '';
@@ -2742,7 +2780,8 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'field'     => '',
         'sets'      => $sets,
         'graph'     => $graph,
-        'problems'  => array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph)),
+        'problems'  => array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph),
+            ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'warnings'  => ws_flow_warnings($graph),
         'draft_rev' => $draft_rev,
     );
@@ -4001,6 +4040,17 @@ function ws_flow_js_strings()
         'fl_kind_agent'       => lang('Ask an agent'),
         'fl_kind_assist'      => lang('Complete with an assistant'),
         'fl_group_assist'     => lang('Assistant'),
+        'fl_kind_write_post'  => lang('Write a post'),
+        'fl_post_box_home'    => lang('Where'),
+        'fl_post_box_home_help' => lang('The place on the site the post goes to: a blog, a collection, a form shown on a public page, or a folder of article pages.'),
+        'fl_post_box_home_only' => lang('The site\'s only place for posts'),
+        'fl_post_box_home_pick' => lang('Choose where the post goes'),
+        'fl_post_box_home_none' => lang('No place chosen'),
+        'fl_post_box_prompt'  => lang('What about'),
+        'fl_post_box_prompt_help' => lang('What the post is to be about. Pinegrap AI reads the newest posts of that place first and writes in their shape; the site\'s Pinegrap AI quota is used.'),
+        'fl_post_box_publish' => lang('Publish without asking'),
+        'fl_post_box_publish_help' => lang('On: live at once, read by nobody first. Off: the post is saved as a draft.'),
+        'fl_post_box_live'    => lang('live at once'),
         'fl_on_changed'       => lang('Made changes'),
         'fl_on_nothing'       => lang('Nothing to do'),
         'fl_on_question'      => lang('Has a question'),
@@ -5095,6 +5145,9 @@ function ws_flow_js_config($viewer, $mode)
         // The Pinegrap AI box is offered while the site has it set up
         // (ws_step_ai_check()).
         $steps['ai'] = function_exists('ws_ai_ready') && ws_ai_ready();
+        // The places a "Write a post" box may write in; none, and the
+        // palette has no such box (flow_post_box.php).
+        $steps['posts'] = (!$member['member'] && $steps['ai'] && function_exists('ws_ai_posts_card_homes')) ? ws_ai_posts_card_homes($viewer) : array();
         // The SMS box is offered while the site can send SMS
         // (ws_step_sms_check()).
         $steps['sms'] = function_exists('pg_sms_ready') && pg_sms_ready();

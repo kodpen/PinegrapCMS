@@ -19,7 +19,7 @@ description: Bug hunt of site menus (2026-12-13, #15326): menu and item screens,
 ## What read clean?
 - Rights: designer gate on the menu screens, role 3 per menu (`users_menus_xref`) on items, Sort Items and the widget's edit chip. Name rule, 100 characters and uniqueness on create, edit and quick edit; classes 255.
 - Parent checks (`pg_menu_item_parent_allowed()`, `pg_menu_item_sort_plan()`), URL refusal, recursive delete, menu delete with items and grants.
-- Site: printing order (sort order, then id), current item (first by id), holds-current, translated names, offline and secured pages with their subtree, noopener, encoded page addresses, a duplicate's name (dash suffix, so `#software_menu_<name>` stays a valid selector).
+- Site: printing order (sort order, then id), current item (first by id the visitor sees, `data/menu-tree-queries.md`), holds-current, translated names, offline and secured pages with their subtree, noopener, encoded page addresses, a duplicate's name (dash suffix, so `#software_menu_<name>` stays a valid selector).
 
 ## What was left?
 - An item row made with timestamp 0 shows 1969 in Created and Last Modified; the screens always stamp the time, so only hand-made rows show it.

@@ -116,3 +116,23 @@ function test_api_inventory_list_where_in_stock()
 	pg_assert_true(strpos($held, "held.location_id = '2'") !== false, 'units at the location');
 	pg_assert_true(strpos($held, 'seeded') === false, 'not the default location: no seeded total');
 }
+
+// A bundle's units at a location are what the components kept there allow; its
+// own rows, seeded once and never kept up, are not read.
+function test_api_inventory_bundle_rows()
+{
+	$components = array(
+		array('product_id' => '5', 'quantity' => '2', 'inventory' => '1', 'inventory_quantity' => '9', 'backorder' => '0'),
+		array('product_id' => '6', 'quantity' => '1', 'inventory' => '1', 'inventory_quantity' => '3', 'backorder' => '0'),
+		array('product_id' => '8', 'quantity' => '1', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0'),
+	);
+
+	// Product 5: 4 in the warehouse, 5 in the store. Product 6 has no rows yet:
+	// its 3 stand at the default location.
+	pg_assert_same(array(1 => 2, 2 => 0), api_inventory_bundle_rows($components, array(5 => array(1 => 4, 2 => 5)), array(1, 2), 1), 'the least of the components there');
+	pg_assert_same(array(1 => 0, 2 => 2), api_inventory_bundle_rows($components, array(5 => array(1 => 0, 2 => 5), 6 => array(2 => 3)), array(1, 2), 1), 'after both were moved to the store');
+
+	$held = implode(' ', api_inventory_list_where(array('in_stock' => true), 2, 1, true, true));
+	pg_assert_true(strpos($held, "part_held.location_id = '2'") !== false, 'the in_stock filter counts the components there');
+	pg_assert_true(strpos(implode(' ', api_inventory_list_where(array('in_stock' => true), 2, 1, true)), 'bundle') === false, 'no bundle columns, not named');
+}

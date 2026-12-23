@@ -15,6 +15,9 @@ entered (…) could not be found" / "is not available at this time" and sets
   code still applies;
 - the affiliate check does not run for the refused code.
 
+`express_order.php` does the same for a code sent with "Complete Order"
+(`express-order-code-with-purchase.md`).
+
 An emptied box still clears the order's code; a valid code whose offer's
 requirements are not met is kept with a notice, as before.
 
@@ -32,6 +35,8 @@ wrote an invalid code, and the classic handlers now match it.
 is true (the code resolves and one of its offers runs today). Otherwise it
 marks the box "The coupon "…" is invalid or expired." and leaves the order's
 code as it was.
+A code sent with Checkout or Update is taken the same way
+(`cart-widget-code-with-checkout.md`).
 
 Before, it asked only `get_offer_code_for_special_offer_code()`, which finds a
 disabled or expired offer's code too: the code replaced the applied one,

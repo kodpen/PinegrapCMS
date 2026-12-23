@@ -103,7 +103,7 @@ if ($subscription_id > 0) {
     $row = $record['row'];
     $status = (string) $row['status'];
     $actions = pg_subscription_operator_actions($row);
-    $next_label = (($status === 'cancelled') && ((int) $row['retry_count'] === 0)) ? lang('Runs until') : lang('Next charge');
+    $next_label = (($status === 'cancelled') && ((int) $row['retry_count'] === 0)) ? lang('Runs until') : (($status === 'paused') ? lang('Next charge if resumed') : lang('Next charge'));
 
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
@@ -279,7 +279,7 @@ if ($subscription_id > 0) {
     foreach ($rows as $row) {
         $id = (int) $row['id'];
         $status = (string) $row['status'];
-        $next = in_array($status, array('active', 'past_due', 'paused'), true) ? (int) $row['next_charge_at'] : 0;
+        $next = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_operator_next_charge($row) : 0;
         $amount = pg_list_cell($output_amount($row['amount'], $row['currency']), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount']));
         $amount = $one_currency ? pg_list_cell_export($amount, 'money', (int) $row['amount']) : $amount;
         $list_rows[] = array(

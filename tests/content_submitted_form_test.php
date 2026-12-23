@@ -50,3 +50,13 @@ function test_form_reference_title_row_escapes_label_and_title()
 	pg_assert_true(strpos($row, 'style="width: 30%"') !== false, 'label width kept');
 	pg_assert_same('', pg_form_reference_title_row('', '', '', 'Title', ''), 'no title, no row');
 }
+
+// "[[text ^^field^^]]" without "||" has no second part: with the field empty
+// it draws nothing, and reading the missing part raises no warning.
+function test_submitted_form_conditional_without_second_part()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+
+	pg_assert_contains("\$negative_string = \$conditional[4] ?? '';", $source, 'the missing part reads empty');
+	pg_assert_true(strpos($source, "\$conditional[4];") === false, 'nowhere read without a guard');
+}

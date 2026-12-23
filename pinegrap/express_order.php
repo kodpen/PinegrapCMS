@@ -431,6 +431,14 @@ if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_chang
     $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
 }
 
+// So is an offer or affiliate code typed, replaced or emptied and sent with
+// "Complete Order": the notice waits for the code to be accepted below.
+$offer_code_sent_with_purchase = false;
+if ($order_submitted && !$is_gateway_return && pg_express_order_code_changed($_POST['special_offer_code'] ?? null, db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"))) {
+    $order_submitted = false;
+    $offer_code_sent_with_purchase = true;
+}
+
 // if the order has not been submitted yet, then update order items
 if ($order_submitted == false) {
     // The form posts its quantities and donation amounts as lists keyed by item
@@ -705,6 +713,10 @@ if ($order_submitted == false) {
                     $sql_affiliate_code
                 WHERE id = ?";
             $result = db_q($query, array_merge(array((string) $special_offer_code), $affiliate_code_values, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error('Query failed.');
+
+            if ($offer_code_sent_with_purchase) {
+                $liveform->add_notice(lang('Your offer code has been updated. Please review the new total and submit the order again.'));
+            }
         }
     }
     
@@ -1031,15 +1043,19 @@ if ($order_submitted == false) {
         
         // If we could not find a contact, then create one.
         if (!$contact_id) {
-            
+
+            // The contact starts opted out: an answer of the e-mail box is
+            // written below, and only when the buyer lets the contact be updated.
             $query =
                 "INSERT INTO contacts (
+                    opt_in,
                     user,
                     timestamp)
                 VALUES (
                     ?,
+                    ?,
                     UNIX_TIMESTAMP())";
-            $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
+            $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
             $contact_id = mysqli_insert_id(db::$con);
             $new_contact_id = $contact_id;
 
@@ -1098,6 +1114,8 @@ if ($order_submitted == false) {
             $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
             $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "', ") : '';
 
+            $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
             // a contact made above is traced once it is filled in, as a create
             $audit_before = empty($new_contact_id) ? pg_audit_fetch('contacts', (int) $contact_id) : array();
             $query = "UPDATE contacts " .
@@ -1122,6 +1140,18 @@ if ($order_submitted == false) {
                          "timestamp = UNIX_TIMESTAMP() " .
                      "WHERE id = '" . $contact_id . "'";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+            // An address that had unsubscribed stays so when the contact takes it
+            // and the box was not drawn; an answer given here stands. The contact's
+            // own 0 is a refusal only for a signed-in buyer: one found through the
+            // order started at 0 because nobody was asked.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+            if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
+            }
+
+            pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
             if (empty($new_contact_id)) {
                 pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);

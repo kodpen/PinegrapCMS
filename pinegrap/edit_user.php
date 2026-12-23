@@ -741,7 +741,7 @@ if (!$_POST) {
 
     $edit_user_sessions = db_items(
         "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
-        . ($edit_user_pin_column ? ", pinned" : "") . "
+        . ($edit_user_pin_column ? ", pinned" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
         FROM auth_tokens
         WHERE user_id = '" . escape($_GET['id']) . "' AND expires_at > '" . time() . "'
         ORDER BY GREATEST(last_used_at, created_at) DESC");
@@ -768,7 +768,11 @@ if (!$_POST) {
                 $edit_user_session_tags .= '<span class="badge theme-success fw-light">' . h(lang('Online')) . '</span>';
             }
 
-            $edit_user_session_pinned = ($edit_user_pin_column && isset($edit_user_session['pinned']) && (((int) $edit_user_session['pinned']) === 1));
+            // A customer session a shop application holds is listed with
+            // them, so it can be ended here; only a browser can be locked.
+            $edit_user_session_web = pg_auth_token_row_is_web($edit_user_session);
+
+            $edit_user_session_pinned = ($edit_user_session_web && $edit_user_pin_column && isset($edit_user_session['pinned']) && (((int) $edit_user_session['pinned']) === 1));
 
             if ($edit_user_session_pinned) {
                 $edit_user_session_tags .= '<span class="badge theme-secondary fw-light" title="' . h(lang('Locked by the site owner: the device limit cannot evict it and the member cannot sign it out.')) . '"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>';
@@ -776,7 +780,7 @@ if (!$_POST) {
 
             $edit_user_session_pin_button = '';
 
-            if ($edit_user_pin_column) {
+            if ($edit_user_session_web && $edit_user_pin_column) {
                 $edit_user_session_pin_button =
                     '<form method="post" action="view_sessions.php" style="margin:0">' . get_token_field()
                     . '<input type="hidden" name="pg_session_action" value="' . ($edit_user_session_pinned ? 'unpin' : 'pin') . '"/>'
@@ -788,9 +792,9 @@ if (!$_POST) {
 
             $edit_user_session_rows .=
                 '<div class="pg-session">'
-                . '<i class="bi ' . (preg_match('/(iphone|android|mobile|ipad)/i', (string) $edit_user_session['user_agent']) ? 'bi-phone' : 'bi-laptop') . '"></i>'
+                . '<i class="bi ' . (!$edit_user_session_web ? 'bi-bag' : (preg_match('/(iphone|android|mobile|ipad)/i', (string) $edit_user_session['user_agent']) ? 'bi-phone' : 'bi-laptop')) . '"></i>'
                 . '<div class="pg-session-text">'
-                . '<div class="pg-session-name">' . h(pg_user_agent_label($edit_user_session['user_agent'])) . $edit_user_session_tags . '</div>'
+                . '<div class="pg-session-name">' . h(pg_account_session_label($edit_user_session)) . $edit_user_session_tags . '</div>'
                 . '<div class="pg-session-meta">' . h((string) $edit_user_session['ip_address'])
                 . ' &middot; ' . h(lang(array('string' => 'Opened {var:1}', 'vars' => get_absolute_time(array('timestamp' => (int) $edit_user_session['created_at'], 'format' => 'plain_text')))))
                 . ' &middot; ' . h(lang(array('string' => 'Expires {var:1}', 'vars' => get_absolute_time(array('timestamp' => (int) $edit_user_session['expires_at'], 'format' => 'plain_text')))))
@@ -1471,23 +1475,23 @@ if (!$_POST) {
             $result = db_q("SELECT COUNT(*) AS found FROM contacts WHERE id = ?", array((string) $contact_id)) or output_error('Query failed.');
             $contact_found = (int) (mysqli_fetch_assoc($result)['found'] ?? 0);
 
+            // Nobody was asked for an opt-in, so the new contact starts opted out;
+            // the other contacts of the address keep theirs.
             if (($contact_id < 1) || ($contact_found < 1)) {
                 $result = db_q(
                     "INSERT INTO contacts (
                         email_address,
+                        opt_in,
                         user,
                         timestamp)
                     VALUES (
                         ?,
                         ?,
+                        ?,
                         UNIX_TIMESTAMP())",
-                    array((string) ($saved_user['user_email'] ?? ''), (string) $user['id'])) or output_error('Query failed.');
+                    array((string) ($saved_user['user_email'] ?? ''), pg_consent_contact_opt_in(false, true, 0), (string) $user['id'])) or output_error('Query failed.');
 
                 $contact_id = (int) mysqli_insert_id(db::$con);
-
-                // Nobody was asked for an opt-in, so an opt-out of the address stays.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
-                pg_email_keep_opt_out($contact_id, $saved_user['user_email'] ?? '');
 
                 // A user account that had no contact record now has one.
                 pg_announce_contact_created($contact_id);

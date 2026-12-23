@@ -12,7 +12,7 @@ description: Changing a workflow table column's type (wtable_retype.php, PR #851
 - A text is read the site's way, as the file import reads it (`ws_wtable_import_number()`, `_money()`, `_date()`, `_checkbox()`); into a list, one item a line.
 - A number or amount into text the site's way without grouping (12,50), so it reads back the same; into a tick only 0 and 1 (money: one unit); into a list, one item.
 - A ticked box: "1", 1, one unit, [1]. A date: its text, or a one-item list of texts. A list: its items one a line into text; a list of one item converts as that item; several into one value is `list_many`.
-- Never lost silently: a number the new column would round, or an amount with more decimals than money keeps, is `decimals_lost`; a text date with a time other than 00:00 into a date without time is `time_lost`. No form at all (a date into a number) is `no_conversion`.
+- Never lost silently: a number the new column would round, or an amount with more decimals than money keeps, is `decimals_lost`; a text date with a time other than 00:00 into a date without time is `time_lost`; a text such as 0532… or +90… into a number is `digits_lost`, an amount in another currency `currency_other` (`workflow-table-year-hunt.md`). No form at all (a date into a number) is `no_conversion`.
 
 ## When is it refused?
 - `ws_wtable_column_retype_check()` converts every cell of the column in the rows and the bin (`ws_wtable_retype_read()`, `ws_wtable_retype_rows()`): while any does not convert, `cells_not_converted` (422) with every such cell (row # number, binned or not, value cut to 80 characters, code). That check is the dry run.
@@ -21,6 +21,7 @@ description: Changing a workflow table column's type (wtable_retype.php, PR #851
 ## How is it written?
 - `ws_wtable_column_retype()`: one transaction; rows and binned rows read once `FOR UPDATE`, checked, each changed row written with its revision moved on (so an open edit form answers `changed_meanwhile`), the column updated, `ws_wtable_columns_changed()`. Refused, `ROLLBACK`. No `workspace.wtable.row.*` event.
 - What flows typed for the column converts in the same transaction, or refuses the change: `workflow-tables-type-change-flows.md`.
+- Conditions of rollups that read the column are written in the new type (`ws_wtable_retype_rollups()`).
 
 ## Where is it offered?
 - Table screen: the column's form, "Change type" (`column_retype`): New type (Text, Number, Money, Date, Date with the time of day, List of texts, List of numbers, Checkbox, its own left out; `ws_wtable_screen_retype_choices()`), Decimals (empty: money 2, a number the money's decimals), a confirmation. A refusal opens the column and lists up to 100 cells (`ws_wtable_screen_retype_fault_text()`).

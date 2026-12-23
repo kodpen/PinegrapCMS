@@ -281,8 +281,16 @@ function get_form_view_directory_screen_content($properties) {
             WHERE page_id = '" . $form_list_view['page_id'] . "'
             ORDER BY form_field_id ASC");
 
+        // A filter that cannot be applied closes the list: the directory
+        // counts and names none of its records.
+        $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+        if ($filters_closed) {
+            $sql_where = " AND (0 = 1)";
+        }
+
         // Loop through all filters in order to prepare SQL.
-        foreach ($filters as $filter) {
+        foreach ($filters_closed ? array() : $filters as $filter) {
             // get operand 1
             $operand_1 = '';
             

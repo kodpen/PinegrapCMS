@@ -31,7 +31,9 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 ## Clusters
 
 - `content-review-*`: 6 files; start at `content-review.md`.
+- `cookie-consent-*`: 6 files.
 - `get-file-*`: 6 files.
+- `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.

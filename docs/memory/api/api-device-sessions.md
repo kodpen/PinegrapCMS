@@ -15,7 +15,7 @@ description: The three external API callers (application key, team devices sessi
 
 ## Which scopes does each hold? (computed on every call, never stored)
 - Key: its scopes ∩ what the owner may delegate (`api_effective_scopes()`).
-- Device: the device app's ceiling ∩ owner, never `webhooks:manage`, always `account:read` and `account:write`, and with `workspace:write` both `workspace:mail_send` and `workspace:personal_plans`, each only when `api_owner_scopes()` lists it (`api_device_scopes_adjust()`, pure, tested; #9605).
+- Device: the device app's ceiling ∩ owner, never `webhooks:manage` or `storefront:*`, always `account:read` and `account:write`, and with `workspace:write` both `workspace:mail_send` and `workspace:personal_plans`, each only when `api_owner_scopes()` lists it (`api_device_scopes_adjust()`, pure, tested; #9605).
 - Owner (2026-11-15): a team devices session gets `workspace:personal_plans` without the operator ticking "My plans": their own sign-in on the device stands in for the tick, the routes serve only their own plans, and a device's Today and My calendar screens need it.
 - Connection: consented ∩ OAuth ceiling ∩ owner (`pg_oauth_effective_scopes()`): no `webhooks:manage`, no automatic `account:*`.
 - A person's own endpoints (notifications, devices, push) ask `account:read`/`account:write`; a server application holds them only when the operator grants them.

@@ -426,7 +426,7 @@ function _pg_sw_badge_html($row, $badge_column, $label_column)
 // drawing, and everything else is escaped the way the classic screens escape it.
 // A format that is a text filter chain (%%upper%%, %%number:2%%;
 // widgets_fill.php) works on that output, a date in its default format
-// included, and on an $extra value.
+// included, and on an $extra value; a signature takes no filter.
 //
 // Each token is replaced once per match rather than globally, because the same
 // identifier may appear twice with two different formats and a global replace
@@ -542,7 +542,12 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
             $date_format = pg_sw_default_date_format($type);
         }
 
-        $data = prepare_form_data_for_output($data, $type, $prepare_for_html, $date_format);
+        if ($type === 'signature' && $data !== '') {
+            $data    = pg_sw_signature_output($data, pg_sw_token_wants_text($template, $whole_string));
+            $filters = null;
+        } else {
+            $data = prepare_form_data_for_output($data, $type, $prepare_for_html, $date_format);
+        }
 
         if ($is_standard) {
             switch ($name) {
@@ -602,6 +607,34 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
     }
 
     return $template;
+}
+
+// What a signature field prints: $names is the drawing's file name, several
+// joined with ', ' (pg_sw_index_form_data()). In text the pictures, as a
+// written layout prints them; with $as_text the first one's address, escaped.
+function pg_sw_signature_output($names, $as_text)
+{
+    $names = explode(', ', (string)$names);
+    if ($as_text) return h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($names[0]));
+    $out = array();
+    foreach ($names as $name) $out[] = prepare_form_data_for_output($name, 'signature');
+    return implode(' ', $out);
+}
+
+// Whether the first $token in $template stands where markup is no markup: in
+// a tag (an attribute's value), in an element that holds text alone, or in
+// the hidden carrier a condition or an attribute reads (widgets_finish.php),
+// which keeps the words and drops the tags.
+function pg_sw_token_wants_text($template, $token)
+{
+    $at = strpos($template, $token);
+    if ($at === false) return false;
+    $before = substr($template, 0, $at);
+    $open = strrpos($before, '<');
+    if ($open === false) return false;
+    $tail = substr($before, $open);
+    if (strpos($tail, '>') === false) return (bool)preg_match('/^<[a-z]/i', $tail);
+    return (bool)preg_match('/^<(?:!--pg-cv:[^>]*--|(?:textarea|title|option|script|style)\b[^>]*)>/i', $tail);
 }
 
 // Whether the first $token in $template opens an href, action, formaction,
@@ -1094,6 +1127,11 @@ function pg_sw_sweep_tokens($html)
 // A file upload's value is the file's address; its name stands beside it under
 // the same identifiers with pg_sw_file_name_suffix() added (cv__file_name),
 // unless the form has a field of that very name.
+//
+// A signature is a file too, but it is there to be seen: its value is the
+// file's name and its type stays, and pg_sw_apply_tokens() prints the picture.
+// Two signatures under one label are joined like other values; a signature
+// and another answer never are, the first that was given stands.
 function pg_sw_index_form_data($data_rows)
 {
     $index = array();
@@ -1112,6 +1150,8 @@ function pg_sw_index_form_data($data_rows)
             $file_name = (string)$data_row['file_name'];
             $value = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . $data_row['file_name'];
             $type  = '';
+        } elseif ($type === 'signature') {
+            $value = isset($data_row['file_name']) ? (string)$data_row['file_name'] : '';
         }
 
         $keys = array();
@@ -1138,6 +1178,8 @@ function pg_sw_index_form_data($data_rows)
             if ($key === '') continue;
             if ($file_name !== '') $file_names[$form_id][$key . pg_sw_file_name_suffix()][] = $file_name;
             if (isset($index[$form_id][$key]) && $index[$form_id][$key]['data'] !== '') {
+                $signed = ($type === 'signature') + ($index[$form_id][$key]['type'] === 'signature');
+                if ($signed === 1 || ($signed === 2 && $value === '')) continue;
                 $index[$form_id][$key]['data'] .= ', ' . $value;
             } else {
                 $index[$form_id][$key] = array(
@@ -1868,7 +1910,9 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 if ($url_param !== '') $exact_sql = $operand_1;
                 $value     = '1';
                 $dynamic   = '';
-            } elseif ($type === 'file upload') {
+            } elseif ($type === 'file upload' || $type === 'signature') {
+                // The answer is a file (a signature's drawing too, whose
+                // form_data.data is always empty): compared by its name.
                 $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
             } else {
                 $operand_1 = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
@@ -2868,6 +2912,35 @@ function pg_sw_form_widget_public($cfg)
     return empty($cfg['viewer_filter']);
 }
 
+// Whether a record view shows Complete records only: every visitor reads the
+// same records there. A view for the submitter or signed-in visitors, or one
+// with a filter on the viewer, is where people read their own records, the
+// unfinished ones too. An access setting the renderer does not know is drawn
+// as public, so it counts as public here. Pure.
+function pg_sw_record_view_complete_only($cfg)
+{
+    if (!is_array($cfg)) return true;
+    $access = isset($cfg['access_control']) ? $cfg['access_control'] : 'public';
+    if ($access === 'submitter_only' || $access === 'logged_in') return false;
+    return !pg_sw_filters_compare_viewer(pg_sw_record_view_filters($cfg));
+}
+
+// The same for the record being drawn now: a widget drawn in the Preview takes
+// its record from pg_preview_as_record_target(), which picks a Complete one
+// unless the operator chose another they may edit.
+function pg_sw_record_draw_complete_only($cfg)
+{
+    return !pg_preview_as_current() && pg_sw_record_view_complete_only($cfg);
+}
+
+// The condition that holds a query over `forms` to the records a record view
+// shows by their status (pg_sw_record_view_complete_only()), '' for none.
+// Pure.
+function pg_sw_record_view_complete_sql($cfg)
+{
+    return pg_sw_record_view_complete_only($cfg) ? ' AND (forms.complete = 1)' : '';
+}
+
 // Whether a record view shows its record without its filters: only on an
 // e-mail drawn for a record the server named (a form's confirmation or
 // notification, $form_id passed with the call). An address's ?r= on a page
@@ -2930,7 +3003,8 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
 
 // How one record of a form stands against a record view's filters: 'pass',
 // 'rows' (the filters apply and the record's rows fail them: a draft, a
-// future date), 'closed' (a filter names a field the form lacks, an unknown
+// future date; or the record is not Complete and $complete_only, the view's
+// pg_sw_record_view_complete_only(), is on), 'closed' (a filter names a field the form lacks, an unknown
 // operator or a value from the address), 'error' (a failed query) or 'none'
 // (no form or record named). A query of its own: the standard fields' joins
 // use fixed aliases (submitter, submitted_form_info, ...) that the record
@@ -2938,16 +3012,18 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
 //
 // One request asks the same question up to three times (the pretty address,
 // the head context, the widget), so the answer is kept for the request.
-function pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
+function pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id = 0, $complete_only = false)
 {
     static $cache = array();
     $custom_form_page_id = (int)$custom_form_page_id;
     $form_id             = (int)$form_id;
     if ($custom_form_page_id <= 0 || $form_id <= 0) return 'none';
-    if (!is_array($filters) || !$filters) return 'pass';
-    $key = $custom_form_page_id . '|' . $form_id . '|' . (int)$detail_page_id . '|' . md5(serialize($filters));
+    if (!is_array($filters)) $filters = array();
+    if (!$filters && !$complete_only) return 'pass';
+    $key = $custom_form_page_id . '|' . $form_id . '|' . (int)$detail_page_id . '|' . ($complete_only ? '1' : '0') . '|' . md5(serialize($filters));
     if (isset($cache[$key])) return $cache[$key];
     $clause = pg_sw_record_filter_clause($custom_form_page_id, $filters, $detail_page_id, true);
+    if ($complete_only && !$clause['closed']) $clause['where'] .= ' AND (forms.complete = 1)';
     $count  = null;
     if (!$clause['closed'] && $clause['where'] !== '') {
         $count = db_value(
@@ -2977,9 +3053,9 @@ function pg_sw_record_filter_state_of($clause, $count)
 // Whether one record of a form passes a record view's filters
 // (pg_sw_record_filter_state()). A failed query, or a filter naming a field
 // the form no longer has or an unknown operator, counts as not passing.
-function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
+function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $detail_page_id = 0, $complete_only = false)
 {
-    return pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id) === 'pass';
+    return pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id, $complete_only) === 'pass';
 }
 
 // Whether a record that is not live is drawn on its designed page for the
@@ -3107,7 +3183,7 @@ function pg_sw_record_staff_preview_page_url($row)
     if (!function_exists('pg_ap_record_page')) return '';
     $page = pg_ap_record_page($form_page_id);
     if ($page === null) return '';
-    $state = pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($page['cfg']), (int)$row['id'], (int)$page['page_id']);
+    $state = pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($page['cfg']), (int)$row['id'], (int)$page['page_id'], pg_sw_record_view_complete_only($page['cfg']));
     if (!pg_sw_record_staff_preview($state, true, function () use ($form_page_id) {
         return pg_sw_can_edit_submitted_forms($form_page_id);
     })) return '';
@@ -3133,7 +3209,8 @@ function pg_sw_record_staff_preview_panel_button($url)
  * ?r= - taken from the widget's own custom form only, and whether the
  * visitor may see it under the widget's access setting.
  *
- * A record outside the widget's filters (pg_sw_record_view_filters()) is
+ * A record outside the widget's filters (pg_sw_record_view_filters()), or
+ * one not Complete on a public view (pg_sw_record_view_complete_only()), is
  * not visible either, except on an e-mail drawn for a record the server
  * named ($email with $form_id, pg_sw_record_filter_bypass()): a form's
  * confirmation or notification shows the record just submitted, whatever
@@ -3194,7 +3271,7 @@ function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
         $found,
         $found && pg_sw_submitted_form_visible($form, $access, $page_id),
         $email,
-        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id) : 'none',
+        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id, pg_sw_record_draw_complete_only($cfg)) : 'none',
         pg_sw_edit_chips_on(),
         function () use ($custom_form_page_id) {
             return pg_sw_can_edit_submitted_forms($custom_form_page_id);
@@ -3853,7 +3930,7 @@ function pg_sw_route_record_address($page_id, $segment)
             // who may edit it (pg_sw_record_staff_preview()); for everyone
             // else the name answers like an unknown one.
             if ($record && !pg_sw_record_route_keeps(
-                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id),
+                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id, pg_sw_record_view_complete_only($item_view['cfg'])),
                 pg_sw_edit_chips_on(),
                 function () use ($form_page_id) {
                     return pg_sw_can_edit_submitted_forms($form_page_id);
@@ -3904,7 +3981,7 @@ function pg_sw_route_record_address($page_id, $segment)
         if (!$record) continue;
         // A record the detail page's filters keep out gets no redirect: the
         // answer would tell which names exist.
-        if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($detail_view['cfg']), $record['id'], $detail_page_id)) continue;
+        if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($detail_view['cfg']), $record['id'], $detail_page_id, pg_sw_record_view_complete_only($detail_view['cfg']))) continue;
         // Under the language directory the visitor came in with (/en/...).
         return pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'],
             pg_sw_record_named_on_page($detail_page_id, $form_page_id), defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
@@ -3935,7 +4012,7 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
     $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1");
     $page_name = is_array($page) ? (string)$page['page_name'] : '';
     if ($page_name === '' || !pg_preview_as_view_access($page['page_folder'], true)) return '';
-    if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($cfg), $record['id'], $page_id)) return '';
+    if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($cfg), $record['id'], $page_id, pg_sw_record_view_complete_only($cfg))) return '';
     return pg_sw_record_url($page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
 }
 
@@ -4187,7 +4264,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             true,
             pg_sw_submitted_form_visible($form_row, $access_control, _pg_sw_current_page_id()),
             false,
-            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id()),
+            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id(), pg_sw_record_draw_complete_only($cfg)),
             pg_sw_edit_chips_on(),
             function () use ($custom_form_page_id) {
                 return pg_sw_can_edit_submitted_forms($custom_form_page_id);

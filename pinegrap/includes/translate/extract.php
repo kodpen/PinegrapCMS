@@ -826,6 +826,20 @@ function pg_tr_extract_menu($menu_id)
 }
 
 /**
+ * Whether a translatable page shows the menu, itself or through a shared
+ * component, as the last reading of the pages left it (pg_tr_extract_page()).
+ * The names of any other menu are drawn in no other language, and
+ * pg_tr_uses_prune() removes them.
+ *
+ * @param int $menu_id
+ * @return bool
+ */
+function pg_tr_menu_shown($menu_id)
+{
+    return (bool) db_value("SELECT 1 FROM translation_uses WHERE owner_type = 'page_ref' AND node_id = 'menu' AND field = '" . (int) $menu_id . "' LIMIT 1");
+}
+
+/**
  * The pages that can be translated: pages of a visual design that have a
  * tree, outside the recycle bin.
  *

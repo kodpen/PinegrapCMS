@@ -163,7 +163,8 @@ function pg_campaign_test_merge($contact)
  * fields filled, and a commercial plain text mail ending with the
  * organization and the preferences link of that address, as
  * email_campaign_job.php ends it. An HTML body keeps its footer, without
- * the reference code and address id a recipient row would give.
+ * the reference code and address id a recipient row would give; its links
+ * carry no tracking code.
  *
  * @param array  $campaign subject, body, format, purpose
  * @param array  $fields   merge fields for replace_variables()
@@ -171,14 +172,21 @@ function pg_campaign_test_merge($contact)
  * @param string $base     scheme, host and software directory, no trailing
  *                         slash (null: this site's)
  * @param int    $contact_id the contact of the address, 0 for none
+ * @param string|null $hostname this site's host name (null: HOSTNAME_SETTING)
  * @return string
  */
-function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null, $contact_id = 0)
+function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null, $contact_id = 0, $hostname = null)
 {
     $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
     $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $fields, 'format' => $format));
 
     if ($format === 'html') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+
+        // A visit from a test is not one of the campaign's: no link to this
+        // site keeps a tracking code.
+        $body = pg_email_campaign_without_tracking_codes($body, ($hostname !== null) ? $hostname : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : ''), true);
+
         return str_replace(array('<reference_code></reference_code>', '<email_address_id></email_address_id>'), '', $body);
     }
 

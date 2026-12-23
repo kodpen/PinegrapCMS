@@ -88,6 +88,7 @@ if (!$_POST) {
 
     $query =
         "SELECT
+            contacts.id,
             contacts.image,
             contacts.file_id,
             contacts.salutation,
@@ -147,6 +148,11 @@ if (!$_POST) {
     }
 
     $stored_opt_in = $row['opt_in'];
+
+    // Told beside the Approved switch before a contact is approved.
+    if ((AFFILIATE_PROGRAM == true) && ($row['affiliate_approved'] != 1)) {
+        $row['affiliate_commission_count'] = pg_affiliate_commission_count($row['affiliate_code']);
+    }
 
     if ($sent) {
         // The form shows a refused date as typed, not the stored one.
@@ -332,6 +338,7 @@ if (!$_POST) {
 
         // A switch nobody moved here keeps what is stored now: the person may
         // have unsubscribed while the screen was open.
+        $opt_in_moved = pg_contact_form_opt_in_moved($_POST);
         $_POST = pg_contact_form_keep_unmoved(
             $_POST,
             $stored_contact['opt_in'] ?? 0,
@@ -358,6 +365,11 @@ if (!$_POST) {
 
         $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
 
+        // Nobody answered the opt-in here, so its status is not written.
+        if (!$opt_in_moved) {
+            unset($columns['opt_in']);
+        }
+
         $assignments = array();
 
         foreach (array_keys($columns) as $column) {
@@ -370,15 +382,14 @@ if (!$_POST) {
             WHERE id = ?",
             array_merge(array_values($columns), array($contact_id))) or output_error('Query failed');
 
-        // The other contacts with this address take its opt-in status; this
-        // contact's own line is written below. A contact moved to another
-        // address with the switch left alone answers nothing for that
-        // address: an opt-out there stays.
-        if (pg_email_given($stored_contact['email_address'] ?? '', $_POST['email_address'])
-            && !pg_email_opt_in_answered($stored_contact['opt_in'] ?? 0, $columns['opt_in'])) {
-            pg_email_keep_opt_out((int) $contact_id, $_POST['email_address']);
-        } else {
+        // The other contacts with this address take a switch moved here; this
+        // contact's own line is written below. With the switch left alone they
+        // keep theirs, but a contact given another address answers nothing for
+        // that address: an opt-out on either side holds.
+        if ($opt_in_moved) {
             pg_contact_form_sync_opt_in((int) $contact_id, $_POST['email_address'], $columns['opt_in']);
+        } elseif (pg_email_given($stored_contact['email_address'] ?? '', $_POST['email_address'])) {
+            pg_email_keep_opt_out((int) $contact_id, $_POST['email_address']);
         }
 
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
@@ -399,6 +410,16 @@ if (!$_POST) {
         // code gave no offer.
         if ((AFFILIATE_PROGRAM == TRUE) && pg_contact_form_affiliate_key_code_due($_POST, $original_affiliate, $affiliate_code)) {
             pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
+        }
+
+        // The affiliate's key codes close and open with the switch. Going
+        // off, the code the contact had counts: the box may name another.
+        $affiliate_moved = (AFFILIATE_PROGRAM == TRUE) ? pg_affiliate_switch_moved($original_affiliate_approved, $columns['affiliate_approved']) : '';
+
+        if ($affiliate_moved === 'on') {
+            pg_affiliate_codes_switch($affiliate_code, true, $user['id']);
+        } elseif ($affiliate_moved === 'off') {
+            pg_affiliate_codes_switch((string) $original_affiliate['affiliate_code'], false, $user['id']);
         }
 
         // The approval is announced as the approval link's

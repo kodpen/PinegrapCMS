@@ -27,7 +27,8 @@
         done: 'text-bg-success',
         open: 'text-bg-primary',
         opens: 'text-bg-secondary',
-        locked: 'bg-body-secondary text-body-secondary'
+        locked: 'bg-body-secondary text-body-secondary',
+        away: 'bg-body-secondary text-body-secondary'
     };
 
     // A text in the page's language by its English key; %1 and %2 take
@@ -57,6 +58,7 @@
         if (lesson.state === 'done') return text(labels, 'Done');
         if (lesson.state === 'opens') return text(labels, 'Opens on', day(lesson.opens_on, lang));
         if (lesson.state === 'locked') return text(labels, 'Locked');
+        if (lesson.state === 'away') return text(labels, 'Away');
         return text(labels, 'Open');
     }
 
@@ -70,11 +72,13 @@
     }
 
     // The words a refused press shows. A member whose session ended is
-    // asked to sign in again and one whose access ended is told so: trying
-    // again cannot help either of them.
+    // asked to sign in again, one whose access ended is told so, and so is one
+    // whose lesson was taken out of the course or off the site while they had
+    // it open: trying again cannot help any of them.
     function refusal(labels, answer, status) {
         var error = answer && answer.error;
         if (error === 'quiz') return text(labels, 'Quiz', answer.need);
+        if (error === 'lesson') return text(labels, 'Gone');
         if (error === 'closed') return text(labels, 'Closed');
         if (error === 'sign_in' || status === 401) return text(labels, 'Sign in');
         if (error === 'access') return text(labels, 'Access');

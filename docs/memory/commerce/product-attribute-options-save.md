@@ -28,7 +28,10 @@ product_attribute_id = ?`, and a posted id that is not one of the attribute's
 stored options is inserted as a new option. A removed option loses its
 `products_attributes_xref` rows and every `product_groups_attributes_xref`
 `default_option_id` pointing at it becomes `0`, as the external API does
-(#5453). The Site Log line names the new name, `old → new` when it changed
+(#5453). Save asks first when such an option is on products ("WARNING: The
+options you removed are on …"): they stay on sale and nobody can pick them in
+their set any more; the counts come from
+`pg_product_attribute_form_option_products()`. The API does not ask. The Site Log line names the new name, `old → new` when it changed
 (#5454).
 
 ## How does the list show long names?

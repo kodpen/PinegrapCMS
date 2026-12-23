@@ -85,21 +85,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $refused = function ($result) use ($liveform) {
         $liveform->add_error(h(ws_wtable_screen_refusal_text($result)));
     };
-    // A refused type change, or one that names its flows first, for the
-    // column's part of the drawer.
-    $retype_refused = function ($result, $column) use ($table) {
-        if (empty($result['faults']) && empty($result['flows']) && empty($result['flow_faults']) && empty($result['flow_run'])) {
-            return;
-        }
-
-        $_SESSION['software']['ws_wtable_retype'] = array(
-            'table'  => (int) $table['id'],
-            'column' => (int) $column['id'],
-            'count'  => count($result['faults']),
-            'faults' => array_slice($result['faults'], 0, 100),
-            'flows'  => ws_wtable_retype_flows_state($result, $_POST),
-        );
-    };
     // The page of rows and the query a post from the grid or the row
     // drawer came from, which it goes back to.
     $back_qs = ws_wtable_grid_back_qs($field('wt_back'));
@@ -221,10 +206,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $result['ok'] ? $liveform->add_notice(h(ws_wtable_screen_column_saved_text($result))) : $refused($result);
 
-            // Fewer decimals for an amount a cell holds: the cells are
-            // listed under the column, as a type change lists them.
-            if (!$result['ok'] && $column) {
-                $retype_refused($result, $column);
+            // The Columns drawer covers the head that says it was not saved:
+            // the reason stands under the column too, with the cells fewer
+            // decimals would cut, as a type change lists them.
+            if (!$result['ok'] && $table) {
+                $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
+                    + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
             }
 
             $back .= '#ws-wt-columns';
@@ -240,9 +227,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $refused($result);
 
-                // The cells and flows that do not convert are listed under
+                // The reason, and the cells that do not convert, stand under
                 // the column.
-                $retype_refused($result, (array) $column);
+                if ($table && $column) {
+                    $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
+                    + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
+                }
             }
 
             $back .= '#ws-wt-columns';
@@ -655,6 +645,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
                     ws_wtable_link_texts($viewer, $columns, $read)), $lookup_targets);
+                $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, $read));
                 $answer['revision'] = (int) $read[0]['revision'];
                 $answer['cells'] = (object) ws_wtable_grid_row_cells($columns, $shapes, $read[0], $people, true);
 
@@ -729,6 +720,7 @@ if ($table && (($_GET['board_json'] ?? '') === '1')) {
     }
 
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)), ws_wtable_link_texts($viewer, $columns, $rows)), $lookup_targets);
+    $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, $rows));
     $board = ws_wtable_board($columns, $rows, $status_id, $people, ws_wtable_may($table['access'], 'write'), (($_GET['all'] ?? '') === '1'));
 
     header('Content-Type: application/json; charset=utf-8');
@@ -1404,6 +1396,7 @@ if (!$table) {
     // link to each row shown, for its delete confirmation.
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
         ws_wtable_link_texts($viewer, $columns, array_merge($shown_rows, $bin_rows), $linked_kept)), $lookup_targets);
+    $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, array_merge($shown_rows, $bin_rows)));
     $link_counts = ($can_write && !empty($page['rows'])) ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
 
     // The rows: each column's cells take the width and alignment of the
@@ -1889,7 +1882,7 @@ if (!$table) {
 
         $faults = '';
 
-        if ($retype_state && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
+        if ((!empty($retype_state['faults']) || !empty($retype_state['flows'])) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
             $items = '';
 
             foreach ((array) $retype_state['faults'] as $fault) {
@@ -1953,7 +1946,7 @@ if (!$table) {
                         <input type="text" class="pg-input pg-input-sm" name="name" id="' . $prefix . '_name" value="' . h($column['name']) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" required></div>
                     ' . $option_fields($column['type'], $column, $prefix) . '
                     <button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Save')) . '</button>
-                </form>' . $retype_form($column_id, $column, $prefix) . '
+                </form>' . ($refused_here ? ws_wtable_screen_column_refused_html($retype_state) : '') . $retype_form($column_id, $column, $prefix) . '
             </details>';
         } else {
             $line = '<div class="py-3 border-bottom">' . $line . '</div>';
@@ -1990,7 +1983,7 @@ if (!$table) {
                             <div class="pg-field-help">' . h(lang('Text, number, money, date, list and checkbox columns can change type later; the other types cannot.')) . '</div></div>
                         ' . $type_fields . '
                         <button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Add column')) . '</button>
-                    </form>';
+                    </form>' . (($retype_state && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === 0)) ? ws_wtable_screen_column_refused_html($retype_state) : '');
     }
 
     $columns_card = ws_wtable_screen_drawer('ws-wt-columns', 'bi-layout-three-columns', 'blue', lang('Columns'),
@@ -2290,6 +2283,7 @@ if (!$table) {
 
         $gallery_people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($gallery_person_ids) ? array() : ws_people(array_unique($gallery_person_ids)),
             ws_wtable_link_texts($viewer, $columns, $gallery_rows, $linked_kept)), $gallery_lookups);
+        $gallery_people = ws_wtable_people_with_records($gallery_people, ws_wtable_record_names($viewer, $columns, $gallery_rows));
         $cards = array();
 
         foreach ($gallery_rows as $row) {
@@ -2616,8 +2610,15 @@ $shell . '
                     url: function (id) { chosen = id; return cfg.save + id; }
                 },
                 onSave: function (result) {
-                    var id = (result && result.file) ? Number(result.file.message_id || 0) : 0;
-                    window.location.href = cfg.open + (cfg.channel ? "" : chosen) + (id ? "&message=" + id : "");
+                    var file = (result && result.file) || {}, id = Number(file.message_id || 0);
+                    var open = cfg.open + (cfg.channel ? "" : chosen) + (id ? "&message=" + id : "");
+                    // Its layers were not kept: the reason is read here, with
+                    // the way to the channel, before anything moves on.
+                    if (file.kept === false && file.why_text && window.pgToast) {
+                        window.pgToast({ message: file.why_text, variant: "warning", link: { url: open, label: cfg.open_label } });
+                        return;
+                    }
+                    window.location.href = open;
                 }
             });
         });

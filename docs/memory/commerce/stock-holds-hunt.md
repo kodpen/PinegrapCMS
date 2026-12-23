@@ -12,7 +12,7 @@ module: stock_holds
 - Placing (`pg_stock_hold_place()`): per-product `GET_LOCK` around the read and the upsert, id order, every hold dropped when one product is short; rows at another location or of products no longer needed go first.
 - Clocks: placing, the checks, Edit Product and the sweep all compare PHP `time()` with `expires_at`; no MySQL `NOW()`.
 - A failed query is fatal in `pg_db_run()`, so no read returns false as zero held.
-- Locations: placing, `check_inventory()` and `pg_bundle_check_inventory()` all use `pg_stock_order_location()`. No stock per variant exists (a variant is its own product).
+- Locations: placing, `check_inventory()` and `pg_bundle_check_inventory()` use `pg_stock_order_location()`; the two checks may count at a pickup place while no method is chosen (`stock-pickup-cart-count.md`). No stock per variant exists (a variant is its own product).
 - Releases: every way back in `submit_order.php` after the placing releases; the PayPal return goes straight to `submit_order.php`; the cart pages and widgets release on a real visit; every order delete goes through `delete_order()`.
 
 ## What was left?

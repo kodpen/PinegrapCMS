@@ -68,51 +68,24 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
 $liveform = new liveform('edit_menu_item', $id);
 
+// The item as it is stored now: what the form is drawn from, and what a save
+// is compared with.
+$stored_item = pg_menu_item_form_stored($menu_id, $id);
+
 if (!$_POST) {
     // if edit menu item screen has not been submitted already, pre-populate fields with data
     if (isset($_SESSION['software']['liveforms']['edit_menu_item'][$id]) == false) {
-        // get menu item information
-        $query =
-            "SELECT
-                name,
-                sort_order,
-                link_page_id,
-                link_url,
-                link_target,
-                security,
-                class
-            FROM menu_items
-            WHERE id = ?";
-        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        
         // Assign the values to the fields.
-        $liveform->assign_field_value('name', $row['name']);
-        $liveform->assign_field_value('link_page_id', $row['link_page_id']);
-        $liveform->assign_field_value('link_url', $row['link_url']);
-        $liveform->assign_field_value('link_target', $row['link_target']);
-        $liveform->assign_field_value('security', $row['security']);
-        $liveform->set('class', $row['class']);
-        
-        // The position is the item printed just above this one, in the
-        // site's order: items sharing a sort order print by id, and a
-        // sort order comparison would skip them and move the item on Save.
-        $query =
-            "SELECT id
-            FROM menu_items
-            WHERE
-                (menu_id = ?)
-                AND (parent_id = ?)
-            ORDER BY sort_order, id";
-        $result = db_q($query, array((string) $menu_id, (string) $parent_id)) or output_error('Query failed.');
-        $level_ids = array();
+        $liveform->assign_field_value('name', $stored_item['name']);
+        $liveform->assign_field_value('link_page_id', $stored_item['link_page_id']);
+        $liveform->assign_field_value('link_url', $stored_item['link_url']);
+        $liveform->assign_field_value('link_target', $stored_item['link_target']);
+        $liveform->assign_field_value('security', $stored_item['security']);
+        $liveform->set('class', $stored_item['class']);
 
-        while ($row = mysqli_fetch_assoc($result)) {
-            $level_ids[] = $row['id'];
-        }
-
-        // The first item on its level has nothing above it.
-        $liveform->assign_field_value('sort_order', pg_menu_item_form_id_above($level_ids, $id));
+        // The position is the item printed just above this one; the first
+        // item on its level has nothing above it.
+        $liveform->assign_field_value('sort_order', $stored_item['sort_order']);
     }
     
     // After a refused save the form shows the parent that was posted.
@@ -146,6 +119,10 @@ if (!$_POST) {
     // those of this menu: another menu's item never goes with it.
     $child_count = (int) db_value("SELECT COUNT(*) FROM menu_items WHERE parent_id = '" . (int) $id . "' AND menu_id = '" . (int) $menu_id . "'");
 
+    // Every item under this one as the screen is drawn: Delete asks again
+    // when more came meanwhile.
+    $items_under = implode(',', array_slice(pg_menu_item_subtree_ids($id, pg_menu_item_parents($menu_id)), 1));
+
     print pg_page_shell([
         'title'=> lang('Edit Menu Item'),
         'extra classes'=>'design pg-measure-edit',
@@ -170,6 +147,8 @@ if (!$_POST) {
                     <input type="hidden" name="from" value="' . h(($_GET['from'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="id" value="' . $id . '" />
+                    <input type="hidden" name="items_under" value="' . h($items_under) . '" />
+                    <input type="hidden" name="item_was" value="' . h(encode_json($stored_item)) . '" />
                     <input type="hidden" id="menu_id" name="menu_id" value="' . h($menu_id) . '" />
                     ' . pg_menu_item_form_layout(
                         pg_menu_item_form_cards($liveform, array(
@@ -217,18 +196,33 @@ if (!$_POST) {
     // A field posted as a list (name[]=x) would be saved as "Array".
     pg_request_refuse_lists($liveform, 'edit_menu_item.php?id=' . $id . '&from=' . urlencode((string) ($_POST['from'] ?? '')) . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
     
+    // A field nobody moved on this form keeps what another editor saved
+    // meanwhile: an old form put a moved item and an old link back.
+    $_POST = pg_menu_item_form_keep_unmoved($_POST, $_POST['item_was'] ?? null, $stored_item);
+
     // if menu_item was selected for deletion
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         // The item and every item under it in this menu, read in one query:
         // an item of another menu that names one of them as its parent (old
         // data) is not this menu's and stays.
-        $parent_of = array();
-        $result = db_q("SELECT id, parent_id FROM menu_items WHERE menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
-        while ($item_row = mysqli_fetch_assoc($result)) {
-            $parent_of[(int) $item_row['id']] = (int) $item_row['parent_id'];
-        }
+        $parent_of = pg_menu_item_parents($menu_id);
 
         $delete_ids = pg_menu_item_subtree_ids($id, $parent_of);
+
+        // Items another editor moved under this one after the screen was
+        // drawn are not deleted unseen: the screen comes back with their
+        // names, and a second Delete removes them too.
+        $unseen_ids = pg_menu_item_unseen_ids($_POST['items_under'] ?? null, $delete_ids, $id);
+
+        if ($unseen_ids) {
+            $unseen_names = db_values("SELECT name FROM menu_items WHERE id IN (" . implode(',', $unseen_ids) . ") ORDER BY sort_order, id");
+
+            $liveform->add_fields_to_session();
+            $liveform->mark_error('items_under', lang(array('string' => 'Nothing was deleted: these items came under this one after the page was opened: {var:1}. Press Delete again to delete them with it.', 'vars' => h(implode(', ', $unseen_names)))));
+
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_menu_item.php?id=' . $id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
+            exit();
+        }
 
         if ($delete_ids) {
             db_q("DELETE FROM menu_items WHERE id IN (" . implode(',', array_map('intval', $delete_ids)) . ") AND menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
@@ -282,7 +276,7 @@ if (!$_POST) {
         // A chosen page wins over the URL.
         $link = pg_menu_item_form_link($_POST);
         $link_page_id = $link['link_page_id'];
-        $link_url = $link['link_url'];
+        $link_url = pg_menu_item_url_stored($link['link_url'], PATH);
         
         // The position list belongs to the stored level: on a new parent the
         // item goes last on its new level.
@@ -342,6 +336,10 @@ if (!$_POST) {
         }
         
         /* end: update sort orders for menu items */
+
+        // The menu's names in the languages that translate on save.
+        pg_tr_owner_auto_saved('menu', (int) $menu_id, (int) $user['id']);
+
         log_activity(lang(array('string'=>'menu item ({var:1}) on menu ({var:2}) was modified','vars'=>array($_POST['name'],$menu_name) )), $_SESSION['sessionusername']);
 
         include_once('liveform.class.php');

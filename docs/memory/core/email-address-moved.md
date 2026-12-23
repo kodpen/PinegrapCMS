@@ -13,7 +13,7 @@ module: email_address_moved
 - Before, Edit Contact and the Contacts list gave the address the moved contact's own status: a contact moved to an address that had unsubscribed switched its e-mails on again.
 - A contact changed or made in the Workspace (`ws_change_contact_address_kept()`), one made by `POST /customers` without `opt_in` and the affiliate sign-up form keep it as well (#18333, #18334).
 - A new contact's own yes goes to the whole address, as on a change.
-- A switch turned in the same save is an answer (`pg_email_opt_in_answered()`): Edit Contact then gives its status to the whole address, and a member's own yes on E-mail Preferences stands. A box that only stood ticked is no yes, and none goes to `consent_log`.
+- A switch turned in the same save is an answer: Edit Contact gives it to the whole address, and a member's own yes on E-mail Preferences stands (`pg_email_opt_in_answered()`). A box that only stood ticked is no yes; `consent_log` gets none.
 
 ## What does the unsubscribe button of an old mail do?
 - `pg_email_unsubscribe_addresses()`: with no contact left on the address, the one-click POST follows the contacts that moved off it, read from `audit_log`, to the address they have now. Before, it answered "Unsubscribed" and changed nothing.
@@ -37,6 +37,6 @@ module: email_address_moved
 - An address changed on Edit User does not change the contact, nor the reverse: a question for the owner (`person-records-merge-proposal.md`).
 - Orders keep the billing e-mail they were placed with, so their later e-mails go there.
 - A satisfaction survey already queued goes to the address it was queued for.
-- Not on this module yet: checkout writing the billing e-mail to the contact (#18244). MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
+- The checkout keeps an opt-out as well: [[checkout-billing-email-opt-out]]. MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
 
-Related: docs/memory/core/reset-link-revoked-on-change.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/person-records-merge-census-links.md
+Related: docs/memory/core/edit-contact-opt-in-moved.md, docs/memory/core/reset-link-revoked-on-change.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/person-records-merge-census-links.md

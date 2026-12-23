@@ -86,7 +86,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $id)) . '
                     ' . pg_product_attribute_form_layout(
-                        pg_product_attribute_form_cards($liveform, $usage),
+                        pg_product_attribute_form_cards($liveform, $usage, pg_product_attribute_form_option_products($id)),
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(implode(' ', array_map('lang', pg_product_attribute_form_delete_confirm(...$usage)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>

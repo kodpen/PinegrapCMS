@@ -33,6 +33,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM currencies WHERE id = '" 
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/base_move_form.php');
 $liveform = new liveform('edit_currency', $id);
 
 // Whether the stored row is the base currency: it can be neither deleted nor
@@ -65,6 +66,14 @@ if (!$_POST) {
         $liveform->assign_field_value('exchange_rate', pg_format_input_amount($row['exchange_rate'], PG_STORE_CURRENCY_RATE_DECIMALS));
     }
 
+    // A save that changes the base currency came back to be answered: the
+    // question takes the form's place and carries what was typed.
+    $question = '';
+
+    if (isset($_GET['question']) && ((string) $liveform->get_field_value('name') !== '')) {
+        $question = pg_currency_form_question($liveform, $id, 'edit_currency.php');
+    }
+
     print
     pg_page_shell(
         array(
@@ -85,7 +94,8 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 ' . pg_base_move_sale_card($id) . '
-                <form name="form" action="edit_currency.php" method="post">
+                ' . pg_base_move_card($id, $stored_base == 1, isset($_GET['go_on'])) . '
+                ' . (($question !== '') ? $question : '<form name="form" action="edit_currency.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_currency_form_layout(
@@ -95,7 +105,7 @@ if (!$_POST) {
                                 ' . (($stored_base == 1) ? '' : '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1  btn-solid theme-danger " data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('currency')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>') . '
                                 <button type="submit" id="submit_save" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>'
                     ) . '
-                </form>
+                </form>') . '
             </div>
         </div>
 </main>' .
@@ -120,6 +130,22 @@ if (!$_POST) {
         exit();
     }
 
+    // The move carried on from its card; the page goes on until it is through.
+    if (isset($_POST['submit_base_move_on'])) {
+        $stopped = pg_base_move_go_on();
+        $move = pg_base_move_decode((string) pg_base_move_read());
+        $on = pg_base_move_is_open($move);
+
+        if ($stopped !== '') {
+            $liveform->mark_error('', h(lang(array('string' => 'The conversion stopped: {var:1}', 'vars' => array($stopped)))));
+        } elseif (($move !== null) && !$on) {
+            $liveform->add_notice(lang('The move is complete.'));
+        }
+
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id . (($on && ($stopped === '')) ? '&go_on=1' : ''));
+        exit();
+    }
+
     // if currency was selected for delete
     if (isset($_POST['submit_delete']) && ($_POST['submit_delete'] ?? '') === 'Delete') {
         $delete_error = pg_currency_form_delete_error($stored_base);
@@ -127,6 +153,10 @@ if (!$_POST) {
         // A market priced in it would be left in a currency nobody chose.
         if ($delete_error === '') {
             $delete_error = pg_store_currency_market_refusal($id, null);
+        }
+
+        if ($delete_error === '') {
+            $delete_error = h(pg_base_move_delete_refusal($id));
         }
 
         if ($delete_error !== '') {
@@ -199,46 +229,32 @@ if (!$_POST) {
             exit();
         }
 
-        // One change of the base at a time: the records of the last one are
-        // still being carried over (includes/fn/base_move.php).
-        $move_error = pg_base_move_save_refusal((int) $id, array(
-            'code' => (string) $liveform->get_field_value('code'),
-            'base' => (int) $liveform->get_field_value('base'),
-        ));
-
-        if ($move_error !== '') {
-            $liveform->mark_error('base', $move_error);
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id);
-            exit();
-        }
-
         $exchange_rate = pg_currency_form_exchange_rate($liveform->get_field_value('exchange_rate'), $liveform->get_field_value('base'));
         
-        // The shared write path (includes/fn/store_currencies.php) also keeps
-        // a single base currency and announces the change.
-        $saved = pg_store_currency_save($id, array(
+        // The one way to save a currency (includes/fn/base_move_door.php): a
+        // changed base that has to be answered comes back as the question.
+        $answer = pg_base_move_posted_answer($_POST);
+        $saved = pg_base_move_save($id, array(
             'name' => (string) $liveform->get_field_value('name'),
             'base' => (int) $liveform->get_field_value('base'),
             'code' => (string) $liveform->get_field_value('code'),
             'symbol' => (string) $liveform->get_field_value('symbol'),
             'exchange_rate' => (string) $exchange_rate,
-        ), (int) $user['id']);
+        ), (int) $user['id'], array(), $answer['answer'], $answer['rate']);
 
-        if ($saved <= 0) {
-            output_error('Query failed.');
+        if ($saved['id'] <= 0) {
+            pg_currency_form_not_saved($liveform, $saved, $answer);
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id . (in_array($saved['code'], array('question', 'refused', 'rate'), true) ? '&question=1' : ''));
+            exit();
         }
 
-        // Read before the form leaves the session.
-        $liveform_base = (int) $liveform->get_field_value('base');
-        $liveform_code = (string) $liveform->get_field_value('code');
-        
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('Currency'),$liveform->get_field_value('name') ))), $_SESSION['sessionusername']);
         $liveform->remove_form();
-        $liveform_view_currencies = new liveform('view_currencies');
+        // A move that was started is followed on the new base's own screen.
+        $liveform_view_currencies = $saved['move'] ? $liveform : new liveform('view_currencies');
         $liveform_view_currencies->add_notice(lang('The currency has been saved.'));
 
-        if (($stored_base != 1) && ($liveform_base == 1)
-            && (($base_move_note = pg_store_currency_base_move_note((int) BASE_CURRENCY_ID > 0 ? BASE_CURRENCY_CODE : '', $liveform_code)) !== '')) {
+        if (($base_move_note = pg_currency_form_saved_note($saved, $answer['answer'])) !== '') {
             $liveform_view_currencies->add_warning(h($base_move_note));
         }
 
@@ -246,9 +262,12 @@ if (!$_POST) {
         if (($unwritten = pg_store_currency_rebase_unwritten()) !== array()) {
             $liveform_view_currencies->add_warning(lang(array('string' => 'The rate of {var:1} could not be worked out on the new base and is kept until the next rate update.', 'vars' => h(implode(', ', $unwritten)))));
         }
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_currencies.php');
-        
-        
+
+        if ($saved['stopped'] !== '') {
+            $liveform_view_currencies->add_warning(h(lang(array('string' => 'The conversion stopped: {var:1}', 'vars' => array($saved['stopped'])))));
+        }
+
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . ($saved['move'] ? 'edit_currency.php?id=' . $id : 'view_currencies.php'));
     }
 }
 ?>

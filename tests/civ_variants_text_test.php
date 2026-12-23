@@ -89,7 +89,8 @@ function civ_variants_text_test_variant($id, $option)
 // buttons for the options 71 and 72 stand beside the select, 71 lit as the
 // server draws it, and the picks are made on them) and 'twice' (true: the
 // attribute is drawn a second time, as buttons, and every second pick is made
-// there). Prints what each element was given after the
+// there) and 'typed' (what the visitor writes in the quantity box before each
+// pick, '' for nothing). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
 // refresh; a rich element also its markup; what the status region says and
 // the notice, with the class of the element holding it; which buttons are
@@ -300,6 +301,12 @@ var rich = RICH.map(function (r) {
 	return el;
 });
 
+// Other parts of the page, looked at by 'parts': a quantity box, a carousel.
+var more = MORE;
+build(form, more);
+var typed = TYPED;
+form.querySelectorAll('input[name="quantity"]').forEach(function (q) { q.value = q.attrs.value || ''; });
+
 var replies = REPLIES;
 var asked = [];
 function fakeFetch(url, opts) {
@@ -329,6 +336,13 @@ function look() {
 		el.writes = [];
 		return r;
 	});
+	seen.parts = {};
+	var box = form.querySelector('input[name="quantity"]');
+	if (box) seen.parts.quantity = [box.getAttribute('max'), box.value];
+	var slides = form.querySelector('.carousel-inner');
+	if (slides) seen.parts.slides = slides.innerHTML;
+	var empty = form.querySelector('.pg-carousel-empty');
+	if (empty) seen.parts.empty = empty.querySelector('img').src;
 	var status = form.querySelectorAll('[role="status"]');
 	seen.regions = status.length;
 	seen.lit = Object.keys(radios).filter(function (oid) { return radios[oid].label.classList.contains('active'); });
@@ -350,6 +364,7 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 	out.load = look();
 	out.steps = [];
 	for (var i = 0; i < PICKS.length; i++) {
+		if (typed[i]) form.querySelector('input[name="quantity"]').value = typed[i];
 		if (second && i % 2) {
 			second.radios[PICKS[i]].checked = true;
 			second.radios[PICKS[i]].dispatchEvent(new FakeEvent('change'));
@@ -377,6 +392,8 @@ JS;
 	$script = strtr($script, array(
 		'BINDINGS' => json_encode(civ_variants_text_test_bindings()),
 		'RICH'     => json_encode(isset($options['rich']) ? $options['rich'] : array(), JSON_UNESCAPED_UNICODE),
+		'MORE'     => json_encode(isset($options['more']) ? $options['more'] : array(), JSON_UNESCAPED_UNICODE),
+		'TYPED'    => json_encode(isset($options['typed']) ? $options['typed'] : array()),
 		'BUTTONS'  => !empty($options['buttons']) ? 'true' : 'false',
 		'TWICE'    => !empty($options['twice']) ? 'true' : 'false',
 		'PLACED'   => !empty($options['placed']) ? 'true' : 'false',
@@ -713,5 +730,83 @@ function test_civ_variants_text_script_version_moved()
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
 	pg_assert_same(1, preg_match('/\$_civ_v_v\s*=\s*\'([0-9]+)\';/', $view, $stamp), 'version stamp');
-	pg_assert_true((int) $stamp[1] >= 15, 'stamp moved with the choice shown in every copy');
+	pg_assert_true((int) $stamp[1] >= 18, 'stamp moved with the quantity limit');
+}
+
+// A variant without a picture shows the placeholder, not the pictures of the
+// variant picked before it; a page drawn with the placeholder shows the
+// picture of the variant picked.
+function test_civ_variants_carousel_of_a_variant_without_pictures()
+{
+	$carousel = array(array('tag' => 'div', 'attrs' => array('class' => 'carousel pg-carousel'), 'kids' => array(
+		array('tag' => 'div', 'attrs' => array('class' => 'carousel-inner'), 'kids' => array()))));
+	$run = civ_variants_text_test_run(array(null, null, null), array(
+		'more' => $carousel, 'picks' => array('72', '71'),
+		'variants' => array(1 => array('gallery' => array('/red.jpg')), 2 => array('gallery' => array()))));
+
+	if ($run === null) {
+		pg_assert_true(true, 'no Node here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_contains('"/software/assets/images/no-image.svg"', $run['steps'][0]['pick']['parts']['slides']);
+	pg_assert_contains('/red.jpg', $run['steps'][1]['pick']['parts']['slides']);
+
+	$run = civ_variants_text_test_run(array(null, null), array(
+		'more' => array(array('tag' => 'div', 'attrs' => array('class' => 'pg-carousel-empty'), 'kids' => array(array('tag' => 'img', 'attrs' => array('src' => '/none.svg'), 'kids' => array())))),
+		'variants' => array(1 => array('gallery' => array()), 2 => array('gallery' => array('/blue.jpg')))));
+	pg_assert_same('/blue.jpg', $run['pick']['parts']['empty']);
+}
+
+// The quantity box of the page, drawn for variant 1 with $max.
+function civ_variants_text_test_quantity_box($max)
+{
+	$attrs = array('type' => 'number', 'name' => 'quantity', 'min' => '1', 'value' => '1');
+
+	if ($max !== null) {
+		$attrs['max'] = $max;
+	}
+
+	return array(array('tag' => 'input', 'attrs' => $attrs, 'kids' => array()));
+}
+
+// The quantity box takes the limit of the variant picked, back and forth; a
+// typed quantity above it is lowered, one under it stays.
+function test_civ_variants_quantity_limit_follows_the_variant()
+{
+	$run = civ_variants_text_test_run(array(null, null, null, null), array(
+		'more' => civ_variants_text_test_quantity_box('1'), 'picks' => array('72', '71', '72'), 'typed' => array('', '40', ''),
+		'variants' => array(1 => array('quantity_max' => 1), 2 => array('quantity_max' => 50))));
+
+	if ($run === null) {
+		pg_assert_true(true, 'no Node here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_same(array('1', '1'), $run['load']['parts']['quantity'], 'as drawn');
+	pg_assert_same(array('50', '1'), $run['steps'][0]['pick']['parts']['quantity'], 'fifty of the second');
+	pg_assert_same(array('1', '1'), $run['steps'][1]['pick']['parts']['quantity'], 'forty typed, one left of the first');
+	pg_assert_same(array('50', '1'), $run['steps'][2]['pick']['parts']['quantity'], 'back again');
+}
+
+// A variant without a limit takes the limit away and leaves the quantity
+// typed; data without the key (a page cached earlier) changes nothing.
+function test_civ_variants_quantity_limit_taken_away_or_unknown()
+{
+	$run = civ_variants_text_test_run(array(null, null), array(
+		'more' => civ_variants_text_test_quantity_box('5'), 'typed' => array('4'),
+		'variants' => array(1 => array('quantity_max' => 5), 2 => array('quantity_max' => 0))));
+
+	if ($run === null) {
+		pg_assert_true(true, 'no Node here');
+		return;
+	}
+
+	pg_assert_same(array(null, '4'), $run['pick']['parts']['quantity'], 'no limit');
+
+	$run = civ_variants_text_test_run(array(null, null), array(
+		'more' => civ_variants_text_test_quantity_box('5'), 'typed' => array('9')));
+	pg_assert_same(array('5', '9'), $run['pick']['parts']['quantity'], 'no key');
 }

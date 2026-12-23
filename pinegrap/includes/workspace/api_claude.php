@@ -864,7 +864,8 @@ function ws_api_claude_task_present($row)
         return $out;
     }
 
-    $asker = ws_change_viewer_for_id((int) $row['requested_by']);
+    // A disabled account stands for nobody: nothing of the task is read.
+    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
     $context = $asker ? ws_task_delegation_context($asker, $row) : null;
 
     if (!$context) {
@@ -1066,14 +1067,15 @@ function ws_api_claude_record_line_schema()
 }
 
 /**
- * The person a request was asked by, as the changes check them, or a 404.
+ * The person a request was asked by, as the changes check them, or a 404
+ * when they are gone or their account is disabled.
  *
  * @param array $row ws_ai_requests
  * @return array viewer
  */
 function ws_api_claude_asker($row)
 {
-    $asker = function_exists('ws_change_viewer_for_id') ? ws_change_viewer_for_id((int) $row['requested_by']) : null;
+    $asker = (function_exists('ws_change_viewer_for_id') && !pg_user_id_is_disabled((int) $row['requested_by'])) ? ws_change_viewer_for_id((int) $row['requested_by']) : null;
 
     if (!$asker) {
         api_fail_not_found(lang('Request'));

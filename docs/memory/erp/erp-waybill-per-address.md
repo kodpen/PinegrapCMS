@@ -26,5 +26,5 @@ description: An order sent to several addresses takes one delivery note for each
 ## Where does an address longer than 255 characters go?
 - The note's address is cut at 255; the whole of it goes first into the note's Notes (`erp_waybill_long_address_notes()`), once. Before, the end (door number, floor) was lost without a word (#18645).
 
-## What is not done yet?
-- The order's documents card and New Delivery Note do not offer the address: with several they show the refusal, and such an order's notes are written through the API.
+## Which screens write a note for each address?
+- The order's documents card and New Delivery Note: erp-waybill-per-address-screens.md.

@@ -19,4 +19,4 @@ description: Bug hunt of My Notes and of the personal plans the calendar census 
 
 ## What was left?
 - Two quick row clicks in My Notes: if the first note's answer comes last, it opens instead of the second. Harmless, the list and address follow the note shown.
-- A meeting's task tags (`meetings.php`) written while the person saves the same note meet the new guard and are dropped as a conflict, no longer written over the person's words.
+- A meeting's task tags written while somebody saves the note: settled in `meeting-start-to-end-hunt.md` (#18933).

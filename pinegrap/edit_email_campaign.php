@@ -140,6 +140,13 @@ if ($_POST) {
 
         $field_errors = pg_email_campaign_field_errors($checked_fields);
 
+        // A plain text body emptied by a correction is refused as on create.
+        $body_error = pg_email_campaign_body_error($format, $_POST['body']);
+
+        if ($body_error !== '') {
+            $field_errors['body'] = $body_error;
+        }
+
         if ($new_status === null) {
             $field_errors['status'] = lang('Select a status.');
         }
@@ -217,6 +224,7 @@ if (!$_POST || $refusals) {
     $subject = $row['subject'];
     $format = $row['format'];
     $body = $row['body'];
+    $row_body = $row['body'];
     $status = $row['status'];
     $email_campaign_profile_id = $row['email_campaign_profile_id'];
     $email_campaign_profile_name = $row['email_campaign_profile_name'];
@@ -460,7 +468,7 @@ if (!$_POST || $refusals) {
         if ($design) {
             $content['page_name'] = pg_row_own_name($design['page_name'], $design['page_id']);
             $content['edit_url'] = check_edit_access($design['page_folder']) ? pg_page_edit_url($design) : '';
-            $content['changed'] = ($type == 'manual') && check_view_access($design['page_folder']) && pg_campaign_content_design_changed($design['page_timestamp'], $last_modified_timestamp);
+            $content['changed'] = ($type == 'manual') && check_view_access($design['page_folder']) && pg_campaign_content_design_changed($design['page_timestamp'], pg_campaign_content_taken_at($row_body, $last_modified_timestamp));
         } else {
             $content['page_name'] = '[' . lang('Deleted') . ']';
         }
@@ -541,13 +549,13 @@ if (!$_POST || $refusals) {
                 $output_entered_email_address = '[' . lang('None') . ']';
             }
 
-            // The groups are fixed once the campaign is created: the look's
+            // The recipients are fixed once the campaign is created: the look's
             // alert says so, and each list is a value row (Design examples ›
             // Value rows).
             $output_to_rows = pg_email_campaign_card(
                 lang('Recipients'),
                 '<div class="col-12 my-3">
-                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The groups were chosen when the campaign was created; a contact in an excluded group does not get it.')) . '</div>
+                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The recipients were picked when the campaign was created. A contact added to an included group since then does not get it, and one added to an excluded group since then still does.')) . '</div>
                     <div class="pg-card-inner">
                         ' . pg_email_campaign_value_row('teal', 'bi-people', lang('Include'), $output_included_contact_groups) . '
                         ' . pg_email_campaign_value_row('amber', 'bi-person-dash', lang('Exclude'), $output_excluded_contact_groups) . '
@@ -635,15 +643,16 @@ if (!$_POST || $refusals) {
         $sql_body = "body = '" . escape($_POST['body']) . "',";
 
     // Pasted HTML is cleaned again, without the footer it was stored with,
-    // and made ready as on create.
+    // and made ready as on create, under the code its links have: a link
+    // added by a correction got one of its own, and the visits were split.
     } elseif ($body_kind === 'html') {
-        $pasted_html = pg_mail_html_clean_outgoing(pg_campaign_content_without_footer(pg_email_campaign_posted_text($_POST, 'html_body')));
+        $pasted_html = pg_email_campaign_pasted_html(pg_email_campaign_posted_text($_POST, 'html_body'));
 
         if ($pasted_html === '') {
             output_error(lang('Paste the HTML of the e-mail: nothing that can be sent was left of it.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        $sql_body = "body = '" . escape(pg_email_campaign_prepare_html_body($pasted_html, trim((string) $_POST['subject']))) . "',";
+        $sql_body = "body = '" . escape(pg_email_campaign_prepare_html_body($pasted_html, trim((string) $_POST['subject']), true, pg_email_campaign_tracking_code_in((string) db_value("SELECT body FROM email_campaigns WHERE id = '" . $id . "'"), HOSTNAME_SETTING))) . "',";
 
     // "Take the design again": a manual campaign's page drawn anew, on the
     // same terms as on create (the user may view the page).

@@ -888,9 +888,12 @@ function pg_video_codec_warning($facts)
 /**
  * The codec warning for a file just uploaded to Files: its facts read
  * once (within the clip read's limit, kept beside its frames for the
- * lists), only for an MP4 or WebM and only where the host's ffmpeg reads
- * clips. A read that fails, runs out of time or finds the reader busy
+ * lists), only for an MP4, WebM or MOV and only where the host's ffmpeg
+ * reads clips. A read that fails, runs out of time or finds the reader busy
  * says nothing. Never a refusal: the file is kept either way.
+ *
+ * A .mov is what an iPhone's camera saves, HEVC by default. It gets no
+ * frame, so its facts are read here alone and kept nowhere.
  *
  * @param string      $path      the video on this disk
  * @param int|string  $key       files.id
@@ -899,8 +902,25 @@ function pg_video_codec_warning($facts)
  */
 function pg_video_upload_warning($path, $key, $directory = null)
 {
-    if (!pg_video_frame_source_ok(strtolower(pathinfo((string) $path, PATHINFO_EXTENSION))) || !pg_video_list_frames()) {
+    $extension = strtolower(pathinfo((string) $path, PATHINFO_EXTENSION));
+
+    if ((($extension !== 'mov') && !pg_video_frame_source_ok($extension)) || !pg_video_list_frames()) {
         return '';
+    }
+
+    if ($extension === 'mov') {
+        $binary = pg_ffmpeg_binary();
+        $demuxer = ($binary !== '') ? pg_video_demuxer($path) : '';
+        $slot = ($demuxer !== '') ? pg_image_encode_slot_take(($directory === null) ? pg_image_derivative_directory() : $directory) : null;
+
+        if ($slot === null) {
+            return '';
+        }
+
+        $run = pg_ffmpeg_run($binary, pg_video_facts_args($path, $demuxer), pg_ffmpeg_limits()['clip']);
+        pg_image_encode_slot_release($slot);
+
+        return $run['timeout'] ? '' : pg_video_codec_warning(pg_video_facts_from($run['log']));
     }
 
     $state = pg_video_facts_state($path, $key, $directory);

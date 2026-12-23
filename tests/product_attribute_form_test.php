@@ -229,3 +229,21 @@ function test_product_attribute_options_reach_translation()
 	pg_assert_contains("pg_tr_has_column('product_attribute_options', 'product_attribute_id')", $source, 'the options table is checked by its own column');
 	pg_assert_contains('SELECT id, product_attribute_id AS attribute_id, label FROM product_attribute_options', $source, 'the options are read by their attribute');
 }
+
+// Save asks first when an option products have was removed or emptied: the
+// save takes it off them, and nobody can pick them in their set any more.
+function test_product_attribute_form_asks_before_an_option_in_use_goes()
+{
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
+	pg_assert_contains('pg_product_attribute_form_option_products($id)', $edit, 'the edit screen counts the products of each option');
+
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+	pg_assert_contains('json_encode((object) $option_products)', $form, 'the counts reach the script');
+	pg_assert_contains('"Removed": ', $form, 'and the question');
+
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = strpos($script, 'function init_product_attribute_options(');
+	$init = substr($script, $start, strpos($script, 'function init_product_attributes(') - $start);
+	pg_assert_contains("$('#submit_save').attr('data-confirm-content'", $init, 'Save asks');
+	pg_assert_contains("$('#submit_save').removeAttr('data-confirm-content')", $init, 'and asks nothing when nothing in use goes');
+}

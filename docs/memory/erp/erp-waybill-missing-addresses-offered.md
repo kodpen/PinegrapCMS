@@ -1,0 +1,21 @@
+---
+name: erp-waybill-missing-addresses-offered
+description: Where an order partly noted (some of its addresses have a delivery note, some none) is still offered: the order list of Delivery Notes and the issued invoice; how the 300-row list reads it
+---
+
+## When does an order leave "Delivery note for an order" on Delivery Notes?
+- When every address whose goods can go on a note has an open one, or an open note stands for the whole order. A cancelled note brings the order back. Before (#18826) the first note of any address took it off the list.
+- An order without shipping addresses, or with one, leaves with its one note, as before.
+- A partly noted order says in its option how many addresses are left ("Addresses left: 2"); an order without any note has its usual label.
+
+## How is the 300-row list read without a query an order?
+- The SQL of `erp_waybill_open_orders()` (`includes/erp/waybill_addresses.php`) only narrows: no open note, or no whole order's note and an address with goods without one. `erp_waybill_addresses()` decides, as on the order's documents card.
+- `erp_waybill_addresses_read_many()` reads the partly noted orders together: at most three queries whatever their number, none when there are none. `erp_waybill_addresses_read()` is the same reader for one order.
+- An order the reader finds fully noted is replaced from the next rows, so the list stays full and its "Only the newest 300" line stays true.
+
+## What does an issued invoice show for an order of several addresses?
+- A "Delivery Note" card (`erp_waybill_addresses_invoice_card()`) with the rows, the "n / m" and the button of the order's documents card's step: each open note with its link and PDF, each missing address, and the button opens New Delivery Note filled for the first missing one. No toolbar button then.
+- An order that takes one note, and an invoice without an order, keep the toolbar button: the note's number, or "Issue the Delivery Note".
+- A read-only accountant sees the notes and no button; a cancelled order lists only what was written.
+
+Related: docs/memory/erp/erp-waybill-per-address-screens.md, docs/memory/erp/erp-waybill-per-address.md

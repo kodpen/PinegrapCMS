@@ -171,7 +171,7 @@
     // A stroke being drawn on cannot be cut on a canvas (it has no path
     // length): its node with the stage's dash, as a picture, at scale k.
     Editor.prototype.drawCut = function (l, draw, k) {
-        var node = this.layerNode(l), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20;
+        var node = this.layerNode(l), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20 + M.lightReach(l);
 
         if (!node) {
             return Promise.resolve(null);
@@ -185,6 +185,13 @@
         svg.setAttribute('width', String(Math.max(1, Math.ceil(box.w * k))));
         svg.setAttribute('height', String(Math.max(1, Math.ceil(box.h * k))));
         svg.appendChild(node);
+
+        // The fonts of a drawing's words, as its own picture has them.
+        var fonts = this.svgWordStyle ? this.svgWordStyle(l) : null;
+
+        if (fonts) {
+            svg.insertBefore(fonts, node);
+        }
 
         Array.prototype.forEach.call(svg.querySelectorAll('path, line, polyline, polygon, rect, ellipse, circle'), function (s) {
             // The eraser's mask (pg_image_editor_draw.js) is not drawn on.

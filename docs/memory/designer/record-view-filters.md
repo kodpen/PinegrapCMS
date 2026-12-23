@@ -29,7 +29,7 @@ description: form_item_view filters (opt-in record visibility, e.g. Status = Pub
 - E-mail bypass only for a server-named record: `email_record_id` in the renderer, `pg_sw_record_filter_bypass($email, $form_id)` in the context. `?r=<draft>&email=true` is still filtered.
 - Not for the comment watcher mail: no watcher is mailed a record the view answers 404 (#15370, [[comments-watcher-mail]]).
 - Staff who may edit it see it marked not live (`record-view-staff-preview.md`).
-- `complete = 0` records are not hidden (legacy `get_form_item_view.php` shows them); `Complete is equal to Complete` hides them.
+- A public record view shows Complete records (`record-view-complete-only.md`).
 - Legacy layer and API unchanged.
 
 ## What changed for lists?

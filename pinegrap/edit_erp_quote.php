@@ -66,7 +66,12 @@ if ($_POST) {
         $valid_typed = trim((string) $liveform->get_field_value('due_date'));
         $read = erp_invoice_form_read($liveform, $user, $quote);
 
+        // The quote the form was opened on, kept over a refusal so that a
+        // form sent again still names what its editor has read.
+        $shown_hash = (string) ($_POST['d'] ?? '');
+
         if (!$read['success']) {
+            $_SESSION['software']['erp_quote_shown'][$quote_id] = $shown_hash;
             $liveform->mark_error($read['field'], $read['error']);
             go($self_url);
         }
@@ -76,9 +81,13 @@ if ($_POST) {
             $data['due_date'] = '';
         }
 
-        $result = erp_quote_save($data, $quote_id, (int) $user['id']);
+        $result = erp_quote_save($data, $quote_id, (int) $user['id'], $shown_hash);
 
         if (!$result['success']) {
+            if (empty($result['changed_meanwhile'])) {
+                $_SESSION['software']['erp_quote_shown'][$quote_id] = $shown_hash;
+            }
+
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }
@@ -336,11 +345,15 @@ if ($editable) {
         ));
     }
 
+    $shown_hash = (string) ($_SESSION['software']['erp_quote_shown'][$quote_id] ?? erp_quote_shown_hash($quote));
+    unset($_SESSION['software']['erp_quote_shown'][$quote_id]);
+
     $output_body = '
             <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
+                <input type="hidden" name="d" value="' . h($shown_hash) . '" />
                 ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'stored' => $quote, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '
@@ -348,6 +361,8 @@ if ($editable) {
             ' . erp_account_quick_modal();
 } else {
     $rows = '';
+    $taxes = erp_quote_tax_split($quote);
+    $has_tax2 = ($taxes['tax2'] !== 0);
     foreach (erp_quote_editor_rows($quote) as $line) {
         $amounts = erp_quote_line_amounts($line);
         $rows .= '
@@ -357,7 +372,7 @@ if ($editable) {
                 <td class="text-end">' . h(erp_quantity_text($line['quantity'])) . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>
-                <td class="text-end">' . h(erp_percent_text($amounts['tax_rate'])) . '</td>
+                <td class="text-end">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>
                 <td class="text-end">' . $money($amounts['total']) . '</td>
             </tr>';
     }
@@ -366,7 +381,7 @@ if ($editable) {
             <div class="card my-7">
                 <div class="card-body p-0 table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead><tr><th>#</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Quantity') . '</th><th class="text-end">' . lang('Unit price') . '</th><th class="text-end">' . lang('Discount') . '</th><th class="text-end">' . h(erp_tax_label('percent')) . '</th><th class="text-end">' . lang('Line total') . '</th></tr></thead>
+                        <thead><tr><th>#</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Quantity') . '</th><th class="text-end">' . lang('Unit price') . '</th><th class="text-end">' . lang('Discount') . '</th><th class="text-end">' . h($has_tax2 ? erp_line_tax_label('tax', true) : erp_tax_label('percent')) . '</th><th class="text-end">' . lang('Line total') . '</th></tr></thead>
                         <tbody>' . $rows . '</tbody>
                     </table>
                 </div>
@@ -376,7 +391,8 @@ if ($editable) {
                         <div class="col-12 lg:col-5">
                             <div class="d-flex justify-content-between py-1"><span>' . lang('Subtotal') . '</span><b>' . $money($quote['subtotal']) . '</b></div>
                             ' . (((int) $quote['discount_total'] !== 0) ? '<div class="d-flex justify-content-between py-1"><span>' . lang('Discount') . '</span><b>&minus;' . $money($quote['discount_total']) . '</b></div>' : '') . '
-                            <div class="d-flex justify-content-between py-1"><span>' . h(erp_tax_label('tax')) . '</span><b>' . $money($quote['tax_total']) . '</b></div>
+                            <div class="d-flex justify-content-between py-1"><span>' . h(erp_tax_label('tax')) . '</span><b>' . $money($taxes['tax']) . '</b></div>' . ($has_tax2 ? '
+                            <div class="d-flex justify-content-between py-1"><span>' . h((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) . '</span><b>' . $money($taxes['tax2']) . '</b></div>' : '') . '
                             ' . (((int) $quote['withholding_total'] !== 0) ? '<div class="d-flex justify-content-between py-1"><span>' . lang('VAT withholding') . '</span><b>&minus;' . $money($quote['withholding_total']) . '</b></div>' : '') . '
                             <div class="d-flex justify-content-between py-3 border-top h5 mb-0"><span>' . lang('Total') . '</span><b>' . $money($quote['grand_total']) . '</b></div>
                         </div>
@@ -482,7 +498,7 @@ if ($signature !== null) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
     };
 
-    $output_signature_icon = ' <i class="bi bi-pen fg-success fs-md align-middle" title="' . h(lang('Signed')) . '" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Signed')) . '</span>';
+    $output_signature_icon = erp_quote_signed_mark($document_matches === false);
     $output_signature = '
             <div class="card my-7" id="erp-signature">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Customer signature') . '</h2>

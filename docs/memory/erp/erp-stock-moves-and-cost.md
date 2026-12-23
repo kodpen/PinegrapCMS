@@ -15,6 +15,7 @@ description: ERP stock and cost from documents (4.77): which invoices change the
 - `erp_stock_moves` has `UNIQUE (kind, line_id, product_id)` (11.0.54; was `(kind, line_id)`) and is written with `INSERT IGNORE`: writing the same line again counts nothing twice. A bundle line writes one move per component (`commerce/product-bundles.md`). A cancellation writes `kind = 'cancel'` with `reverses_id` = the move it turns round.
 - `stock_applied`: 0 waiting, 1 applied, 2 the product no longer tracks stock. Each move is claimed with a conditional UPDATE before its count changes, the count stops at 0 and sets `out_of_stock`, a move a dead request left waiting is applied by the next caller, and every product touched is announced (`pg_marketplace_product_changed()`, `inventory.changed`).
 - Exception: the stock count sets `products.inventory_quantity` directly inside its own transaction, without moves (`erp_stock_count_apply()`: docs/memory/erp/erp-stock-count.md).
+- A move that undoes another changes the count by no more than that one did: `erp-stock-undo.md`.
 
 ## How is the cost kept?
 - `erp_product_costs`: weighted average `avg_cost` and last purchase price `last_cost` / `last_cost_date`, in the home currency.

@@ -126,6 +126,8 @@ function pg_panel_actions()
         'assistant_talk_command' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_command', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_decide' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_leave' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_leave', 'exempt' => true, 'token' => true, 'write' => true),
+        // What the column wrote of an answer's fill of the open screen.
+        'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_download' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_download', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;
@@ -383,7 +385,7 @@ function pg_panel_actions()
         'ws_scheduled_status', 'ws_scheduled_run_now',
         'ws_scheduled_message_save', 'ws_scheduled_messages',
         'ws_scheduled_message_delete', 'ws_scheduled_message_send',
-        'ws_sync', 'ws_call_start', 'ws_call_join', 'ws_call_leave', 'ws_call_end', 'ws_call_signal', 'ws_call_decline', 'ws_call_sync', 'ws_calls_test_ice', 'ws_messages_before', 'ws_send', 'ws_command_suggest', 'ws_edit', 'ws_edit_hold', 'ws_delete', 'ws_delete_check',
+        'ws_sync', 'ws_call_start', 'ws_call_join', 'ws_call_leave', 'ws_call_end', 'ws_call_signal', 'ws_call_decline', 'ws_call_sync', 'ws_calls_test_ice', 'ws_messages_before', 'ws_messages_after', 'ws_send', 'ws_command_suggest', 'ws_edit', 'ws_edit_hold', 'ws_delete', 'ws_delete_check',
         'ws_mark', 'ws_attach', 'ws_library_channels',
         'ws_library_attach', 'ws_channel_create', 'ws_templates',
         'ws_template_apply', 'ws_template_from_channel',

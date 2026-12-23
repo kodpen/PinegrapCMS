@@ -307,6 +307,8 @@
         contact_group: ['M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M1.5 13c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5', 'M9.5 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0', 'M10.5 8.5c1.75 0 3 1 3.5 2.5', 'M12.5 11.5v3.5M10.75 13.25h3.5'],
         ai: ['M6 2l1.25 3.25L10.5 6.5L7.25 7.75L6 11L4.75 7.75L1.5 6.5l3.25-1.25z', 'M12 9l.75 1.75l1.75.75l-1.75.75L12 14l-.75-1.75L9.5 11.5l1.75-.75z'],
         agent: ['M3.5 5.5h9v7.5h-9z', 'M8 2.5v3', 'M6 9v.5M10 9v.5', 'M6.5 11.25h3'],
+        // A page of text and a pen.
+        write_post: ['M9 13.5H2.5v-11h9V6', 'M5 5.5h4M5 8h3', 'M13 8l1.5 1.5l-4.25 4.25H8.75v-1.5z'],
         // A record with a spark: an assistant completes it.
         assist: ['M2.5 2.5h7v11h-7z', 'M4.5 5.5h3M4.5 8h3M4.5 10.5h2', 'M12.5 6l.6 1.4l1.4.6l-1.4.6l-.6 1.4l-.6-1.4l-1.4-.6l1.4-.6z'],
         approval: ['M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7c-3-1-5.5-3.5-5.5-7v-4z', 'M5.5 8l1.75 1.75l3.5-3.5'],
@@ -1622,6 +1624,20 @@
         toast((error && error.message) ? error.message : t('error_generic'), 'danger');
     }
 
+    // After the image editor wrote a picture into a channel or a note and
+    // closed: the screen's own line (said, none for a note), or why the
+    // canvas's layers were not kept with it (workspace_file_save.php: kept,
+    // why_text). That sentence is long, so it stays longer.
+    function canvasSaid(result, said) {
+        var file = (result && result.file) || {};
+
+        if ((file.kept === false) && file.why_text) {
+            toast(file.why_text, 'warning', { delay: 20000 });
+        } else if (said) {
+            toast(said, 'success');
+        }
+    }
+
     // Uploads on their way, for the guard against leaving the page. It
     // stands only while one runs: a standing listener keeps the page out of
     // the browser's back-forward cache.
@@ -2543,8 +2559,20 @@
             pgUI.dialog.on(previewModal, 'hide', function (event) {
                 var state = previewSheets;
 
-                if (leaving || !state || state.saving || !state.view || state.view.count() <= 0) {
+                if (leaving || !state || state.sent || !state.view) {
                     leaving = false;
+                    return;
+                }
+
+                // A save on its way answers first: once it is stored the
+                // window closes, refused it stays with its changes.
+                if (state.saving) {
+                    event.preventDefault();
+                    state.closing = true;
+                    return;
+                }
+
+                if (state.view.count() <= 0) {
                     return;
                 }
 
@@ -2563,6 +2591,16 @@
                 previewSheets = null;
                 previewNow = null;
                 drawPreviewHead();
+            });
+
+            // Leaving the page closes the window too.
+            window.addEventListener('beforeunload', function (event) {
+                var state = previewSheets;
+
+                if (state && !state.sent && state.view && (state.saving || state.view.count() > 0)) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
             });
         }
 
@@ -2650,7 +2688,9 @@
                     drawPreviewHead();
                 }
 
-                var state = { view: null, saving: false };
+                // sent: the changes are stored; closing: Close was pressed
+                // while they were on their way.
+                var state = { view: null, saving: false, sent: false, closing: false };
 
                 // A .csv or .tsv, only looked at, is read again with the
                 // separator and character set chosen above its sheet.
@@ -2729,9 +2769,14 @@
 
                     request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
 
+                    // Nothing is typed into a view the saved file is about
+                    // to take the place of.
+                    state.view.hold(true);
+
                     api('ws_file_office_save', request).then(function (result) {
                         var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
 
+                        state.sent = true;
                         toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
                         if (typeof onSaved === 'function') {
@@ -2746,7 +2791,7 @@
                         // read again, where it was left; the next save is
                         // checked against the version just written. A copy
                         // sent goes as another message: the window closes.
-                        if (!fresh) {
+                        if (!fresh || state.closing) {
                             pgUI.dialog.hide(previewModal);
                             return;
                         }
@@ -2764,6 +2809,8 @@
                         });
                     }).catch(function (error) {
                         state.saving = false;
+                        state.closing = false;
+                        state.view.hold(false);
                         now.failed = (error && error.message) ? error.message : t('error_generic');
 
                         if (previewNow === now) {
@@ -2843,6 +2890,12 @@
                 };
                 drawPreviewHead();
             }).catch(function (error) {
+                // The file read again after a save: the old view goes, its
+                // changes are stored and the next ones could not be.
+                if (again && (previewNow === now)) {
+                    clear(body).appendChild(box);
+                }
+
                 if (box.isConnected) {
                     clear(box);
                     box.appendChild(el('div', 'ws-empty', (error && error.message) ? error.message : t('error_generic')));
@@ -6400,8 +6453,10 @@
     // messages and the reader's own are passed over. Null when there is no
     // mark (not a member, an earlier version), nothing new, or the loaded
     // messages begin after the mark (complete false) so the line's place is
-    // not on the screen. Pure (tests/workspace_new_line_test.php).
-    function newLineAt(messages, mark, upto, complete) {
+    // not on the screen. total is the server's count of the new messages,
+    // taken while the messages loaded end before upto. Pure
+    // (tests/workspace_new_line_test.php).
+    function newLineAt(messages, mark, upto, complete, total) {
         var first = null;
         var count = 0;
 
@@ -6420,6 +6475,10 @@
 
             count++;
         });
+
+        if (messages[messages.length - 1].id < upto) {
+            count = Math.max(count, total || 0);
+        }
 
         return (first === null) ? null : { id: first, count: count };
     }
@@ -7161,6 +7220,22 @@
         return box;
     }
 
+    // A file deleted for good, where its card stood: its name and what
+    // became of it, with nothing to press.
+    function goneFileCard(file) {
+        var card = el('div', 'ws-file-card');
+        var text = el('div', 'ws-grow');
+        var name = el('span', 'ws-file-name', voiceFile(file) ? t('voice_message') : file.name);
+
+        name.title = name.textContent;
+        text.appendChild(name);
+        text.appendChild(el('div', 'pg-text-meta', t('file_gone')));
+        card.appendChild(icon('bi-file-earmark-x', 'fg-secondary'));
+        card.appendChild(text);
+
+        return card;
+    }
+
     function messageRefBody(node, chip, data) {
         var ref = (data && data.ref) || null;
         var message = (data && data.message) || null;
@@ -7216,6 +7291,8 @@
             line.appendChild(icon('bi-file-earmark'));
             line.appendChild(el('span', 'text-truncate', file.name));
             node.appendChild(line);
+        } else if (message.file_gone) {
+            node.appendChild(goneFileCard(message.file_gone));
         }
 
         if (message.poll) {
@@ -8035,6 +8112,29 @@
         return list;
     }
 
+    // The messages of a head's group, the head first, whose file was
+    // deleted for good (file_gone, ws_message_payload()); a message alone
+    // answers for itself. Pure.
+    function goneFileMessages(head, messages) {
+        var list = (head.file_gone && !head.deleted) ? [head] : [];
+
+        (messages || []).forEach(function (message) {
+            if (!head.deleted && (message.file_group === head.id) && (message.id !== head.id) && !message.deleted && message.file_gone) {
+                list.push(message);
+            }
+        });
+
+        return list;
+    }
+
+    // The name a message's file is told by where only a line of the message
+    // shows: also of a file deleted since; '' without one. Pure.
+    function messageFileName(message) {
+        var file = (message && (message.file || message.file_gone)) || null;
+
+        return file ? (file.name || '') : '';
+    }
+
     // A recording made with the writing box's microphone (workspace_voice.js).
     function voiceFile(file) {
         return !!(file && window.PGWsVoice && window.PGWsVoice.isVoice(file.name));
@@ -8115,7 +8215,7 @@
         if (!message || message.deleted || (message.sender_kind !== 'app') || (message.kind !== 'message') || !sender.app_id
             || sender.claude || sender.ai || sender.mcp || sender.agent
             || !message.one_line || message.mentions_me || message.parent_id || message.task_id
-            || message.file || message.poll || message.approval || message.ack || message.status_card || message.has_list
+            || message.file || message.file_gone || message.poll || message.approval || message.ack || message.status_card || message.has_list
             || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
             || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
@@ -8748,6 +8848,30 @@
             }
 
             return node;
+        },
+
+        // The last day goes along with the first, as the API moves an item
+        // (ws_api_plan_item_input()): a day moved earlier would else stretch
+        // it over every day between, one moved later end it before it starts.
+        keepDays: function (first, last) {
+            var before = first.value;
+
+            function day(value) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T00:00:00Z') : NaN;
+            }
+
+            first.addEventListener('change', function () {
+                var start = day(first.value);
+                var length = day(last.value) - day(before);
+
+                if (isNaN(start)) {
+                    return;
+                }
+
+                last.value = new Date(start + (length > 0 ? length : 0)).toISOString().slice(0, 10);
+                before = first.value;
+                dateShown(last);
+            });
         },
 
         // Two fields side by side, on every width.
@@ -14087,6 +14211,8 @@
 
                 if (message.file) {
                     lines.push(t('sel_copy_file', message.file.name));
+                } else if (message.file_gone) {
+                    lines.push(t('sel_copy_file', message.file_gone.name) + ' (' + t('file_gone') + ')');
                 }
 
                 return '[' + when + '] ' + (message.sender ? message.sender.name : '') + ':\n' + lines.filter(Boolean).join('\n');
@@ -14122,7 +14248,7 @@
 
             messages.forEach(function (message) {
                 var line = el('div', 'ws-fwd-preview-line');
-                var words = self.plain(message.html) || (message.file ? message.file.name : '');
+                var words = self.plain(message.html) || messageFileName(message);
 
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
                 line.appendChild(document.createTextNode(words));
@@ -16227,7 +16353,8 @@
                 // channel after the server moved the mark, so it keeps them.
                 if (!messageId || !self.channel || (self.channel.id !== data.channel.id)) {
                     self.readMark = data.read_mark || 0;
-                    self.readMarkUpto = data.last_id || 0;
+                    self.readMarkUpto = data.newest_id || data.last_id || 0;
+                    self.readNew = data.new_count || 0;
                     self.newRead = {};
                 }
 
@@ -16270,6 +16397,7 @@
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 self.tab = (self.pendingTab && !messageId) ? self.pendingTab : 'messages';
                 self.pendingTab = null;
 
@@ -16425,7 +16553,7 @@
         shareBar: function (channel) {
             var self = this;
             var info = channel.shares;
-            var open = info ? info.guests.filter(function (guest) { return guest.open; }) : [];
+            var open = openShares(channel);
 
             if (!open.length) {
                 return null;
@@ -16822,7 +16950,8 @@
 
                 self.heldUnread = true;
                 self.readMark = data.read_mark;
-                self.readMarkUpto = self.lastId;
+                self.readMarkUpto = Math.max(self.lastId, data.newest_id || 0);
+                self.readNew = data.new_count || 0;
                 self.newRead = {};
                 self.drawMessages();
 
@@ -16897,9 +17026,11 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
-            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
+            if (mayWriteIn(channel)) {
+                var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+                addTask.addEventListener('click', function () { self.newChannelTask(); });
+                actions.appendChild(addTask);
+            }
 
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
@@ -18201,7 +18332,7 @@
         timelineMarks: function () {
             var self = app;
             var out = [];
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // The new messages' badge goes once they have been read in this
             // visit, the way an unread count goes; the "New" line in the
@@ -18520,7 +18651,7 @@
             }
 
             var previous = null;
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // A message deleted leaves no trace in the conversation, unless
             // somebody else had written after it: then its line "This
@@ -18546,6 +18677,15 @@
 
             self.foldAppLines();
             self.drawAppAnswers();
+
+            // The conversation goes on past what is loaded.
+            if (self.hasNewer) {
+                var newer = button('pg-button pg-button-ghost pg-button-sm ws-newer d-block mx-auto mt-3', t('newer_messages'), 'bi-arrow-down');
+                newer.addEventListener('click', function () { self.loadNewer(newer); });
+                pane.appendChild(newer);
+            }
+
+            self.drawJump();
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -19148,6 +19288,14 @@
                 main.appendChild(fileBox);
             }
 
+            // Its files deleted for good, a group's under the ones left.
+            goneFileMessages(message, self.messages).forEach(function (item) {
+                var goneBox = el('div', 'ws-msg-file');
+
+                goneBox.appendChild(goneFileCard(item.file_gone));
+                main.appendChild(goneBox);
+            });
+
             if (message.task_html) {
                 var card = el('div');
                 setHtml(card, message.task_html);
@@ -19371,7 +19519,7 @@
         // in includes/workspace/forward.php), so both say the same.
         quoteText: function (message) {
             var text = this.plain(message.html);
-            var file = message.file;
+            var file = message.file || message.file_gone;
 
             if (text) {
                 return text;
@@ -19381,7 +19529,7 @@
                 return (message.forwards || []).reduce(function (found, card) { return found || card.quote || ''; }, '');
             }
 
-            return ((file.kind === 'audio') && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
+            return ((message.file_gone || (file.kind === 'audio')) && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
         },
 
         findMessage: function (id) {
@@ -20809,8 +20957,8 @@
                 var options = {
                     fileName: message.file.name,
                     save: { mode: 'url', url: url, label: mine ? t('file_edit_put') : t('file_edit_send'), short: mine ? t('file_edit_put_short') : t('file_edit_send') },
-                    onSave: function () {
-                        toast(mine ? t('file_replaced') : t('file_copy_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, mine ? t('file_replaced') : t('file_copy_sent'));
                         self.sync(!mine);
                     }
                 };
@@ -20865,8 +21013,8 @@
                     fileName: presentation ? '' : t('canvas_new'),
                     save: { mode: 'url', url: CFG.urls.file_save + '?channel=' + channel.id, label: t('canvas_send'), short: t('canvas_send_short') },
                     send: self.canvasSend(channel),
-                    onSave: function () {
-                        toast(t('canvas_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, t('canvas_sent'));
 
                         if (self.channel === channel) {
                             self.sync(true);
@@ -21348,11 +21496,12 @@
                 (data.versions || []).forEach(function (version) {
                     items.push({
                         icon: 'bi-file-earmark',
-                        label: version.name + ' · ' + version.time + (version.by ? ' · ' + t('file_versions_by', version.by) : ''),
+                        // The name last: it is the same in most rows, and a
+                        // narrow menu cuts the row's end.
+                        label: [version.time, version.url ? '' : t('file_versions_gone'), version.by ? t('file_versions_by', version.by) : '', version.name].filter(Boolean).join(' · '),
+                        disabled: !version.url,
                         action: function () {
-                            if (version.url) {
-                                window.open(version.url, '_blank', 'noopener');
-                            }
+                            window.open(version.url, '_blank', 'noopener');
                         }
                     });
                 });
@@ -25087,9 +25236,13 @@
             }
 
             items.push('-');
-            items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
-                taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
-            } });
+
+            if (mayWriteIn(channel)) {
+                items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
+                    taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
+                } });
+            }
+
             items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.workspace + '?channel=' + channel.id)); } });
 
             if (mayManage || channel.joined) {
@@ -25151,6 +25304,64 @@
             });
 
             trigger.disabled = true;
+        },
+
+        // What was written after the last message loaded: a screen opened on
+        // an old message (hasNewer) reads on from there, a page at a time.
+        loadNewer: function (trigger) {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            trigger.disabled = true;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: last, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                var top = self.pane.scrollTop;
+
+                // The place read stays: the new lines come under it.
+                self.leaveEnd();
+                self.messages = self.messages.concat(data.messages);
+                self.lastId = data.last_id;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.pane.scrollTop = top;
+                }
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
+        },
+
+        // From an old part of the conversation to its newest page, which
+        // takes its place on the screen.
+        showNewest: function () {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: 0, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                self.messages = data.messages;
+                self.lastId = data.last_id;
+                self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.scrollToEnd();
+                }
+            }).catch(fail);
         },
 
         // Down to the newest line, following it from now on.
@@ -25277,6 +25488,12 @@
             jump.appendChild(self.jumpCount);
             jump.addEventListener('click', function () {
                 self.unseenBelow = 0;
+
+                if (self.hasNewer) {
+                    self.showNewest();
+                    return;
+                }
+
                 self.scrollToEnd();
             });
             self.jump = jump;
@@ -25299,8 +25516,11 @@
             var count = this.unseenBelow > 99 ? '99+' : String(this.unseenBelow || '');
             var title = this.unseenBelow ? t('jump_new_count', this.unseenBelow) : t('jump_to_end');
 
-            if (this.jump.hidden !== !!this.atEnd) {
-                this.jump.hidden = !!this.atEnd;
+            // The last line loaded is not the newest one: the way to it stays.
+            var hidden = !!this.atEnd && !this.hasNewer;
+
+            if (this.jump.hidden !== hidden) {
+                this.jump.hidden = hidden;
             }
 
             if (this.jumpCount.hidden !== !this.unseenBelow) {
@@ -30217,7 +30437,9 @@
 
         // ── Other tabs ──
 
-        loadList: function (action, emptyText) {
+        // next: where the page before ended; the older ones are drawn under
+        // those on the screen.
+        loadList: function (action, emptyText, next) {
             var self = this;
             var pane = self.pane;
             var channel = self.channel;
@@ -30227,16 +30449,27 @@
             var scoped = (action === 'ws_channel_decisions') && !!channel.agent_channel;
             var scope = scoped ? decisionScope(self.decisionScope) : 'channel';
 
-            pane.appendChild(skeleton(2, 'ws-skeleton-sm'));
+            var params = { channel_id: channel.id, scope: scope };
+            var waiting = skeleton(2, 'ws-skeleton-sm');
 
-            api(action, { channel_id: channel.id, scope: scope }).then(function (data) {
-                if ((self.channel !== channel) || (self.pane !== pane)) {
+            if (next) {
+                params.from = next;
+            }
+
+            pane.appendChild(waiting);
+
+            api(action, params).then(function (data) {
+                if ((self.channel !== channel) || (self.pane !== pane) || !waiting.isConnected) {
                     return;
                 }
 
-                clear(pane);
+                if (next) {
+                    waiting.remove();
+                } else {
+                    clear(pane);
+                }
 
-                if (scoped) {
+                if (scoped && !next) {
                     var holder = el('div', 'ws-decisions-scope');
                     var seg = formParts.seg(t('dec_scope'), [['channel', t('dec_scope_channel')], ['agents', t('dec_scope_agents')]], function (value) {
                         if (value !== scope) {
@@ -30254,7 +30487,7 @@
                     pane.appendChild(holder);
                 }
 
-                if (!data.messages.length) {
+                if (!data.messages.length && !next) {
                     var empty = el('div', 'ws-empty');
                     empty.appendChild(icon(action === 'ws_channel_files' ? 'bi-paperclip' : 'bi-patch-check'));
                     empty.appendChild(document.createTextNode(emptyText));
@@ -30288,7 +30521,20 @@
                 });
 
                 self.foldLong(bodies);
-            }).catch(fail);
+
+                if (data.more) {
+                    var older = lookButton('pg-button pg-button-quiet pg-button-sm ws-files-older', t('decisions_older'), 'bi-chevron-down');
+
+                    older.addEventListener('click', function () {
+                        older.remove();
+                        self.loadList(action, emptyText, data.next);
+                    });
+                    pane.appendChild(older);
+                }
+            }).catch(function (error) {
+                waiting.remove();
+                fail(error);
+            });
         },
 
         // A decision longer than about eight lines stays folded (.ws-folded
@@ -30702,11 +30948,14 @@
             });
             bar.appendChild(status);
 
-            var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
-            add.addEventListener('click', function () {
-                taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
-            });
-            bar.appendChild(add);
+            if (mayWriteIn(self.channel)) {
+                var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
+                add.addEventListener('click', function () {
+                    taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
+                });
+                bar.appendChild(add);
+            }
+
             pane.appendChild(bar);
             self.taskListInto(pane, { status: self.taskStatus || 'open' });
         },
@@ -31121,6 +31370,14 @@
                 self.countsAt = 0;
             }
 
+            // Sent from an old part of the conversation: the line is on the
+            // newest page, which takes that part's place.
+            if (scroll && self.channel && self.hasNewer) {
+                self.showNewest();
+                self.schedule();
+                return;
+            }
+
             // A look is under way: one more follows as soon as it is back
             // (right after sending, the new line must not wait for the timer).
             if (self.syncing) {
@@ -31155,11 +31412,13 @@
             // The channel this look is for: another may be open by the time
             // it is back.
             var syncedId = self.channel.id;
+            var heldId = self.lastId;
 
             api('ws_sync', {
                 channel_id: syncedId,
-                since_id: self.lastId,
+                since_id: heldId,
                 since_ts: self.sinceTs,
+                window: self.hasNewer ? 1 : 0,
                 era_id: self.era ? self.era.id : 0,
                 read: (document.hasFocus() && !self.era && !self.heldUnread) ? 1 : 0,
                 counts: (counts && !self.isThread) ? 1 : 0,
@@ -31182,7 +31441,9 @@
                 // while the look was out: its answer is about a channel no
                 // longer on the screen and is left unused. The open channel's
                 // own look follows (open() asked for it meanwhile).
-                if (!self.channel || (self.channel.id !== syncedId)) {
+                // So is the answer for another part of the same conversation
+                // (a jump to a message, a page read on meanwhile).
+                if (!self.channel || (self.channel.id !== syncedId) || (self.lastId !== heldId)) {
                     self.afterSync();
                     return;
                 }
@@ -31275,8 +31536,38 @@
                     }
                 }
 
+                // Another tab is open: kept for the conversation, which draws
+                // them when it is opened again.
+                if ((self.tab !== 'messages') && data.messages.length) {
+                    data.messages.forEach(function (message) {
+                        var known = self.findMessage(message.id);
+
+                        if (known) {
+                            known.file_group = message.file_group;
+                        } else {
+                            self.messages.push(message);
+                        }
+                    });
+                }
+
                 if (data.messages.length) {
                     self.lastId = data.messages[data.messages.length - 1].id;
+                }
+
+                // More than one look reads came meanwhile: the rest is read
+                // on from here, as after a jump.
+                if (data.has_newer && !self.hasNewer) {
+                    self.hasNewer = true;
+
+                    if (self.tab === 'messages') {
+                        var place = self.pane.scrollTop;
+
+                        self.leaveEnd();
+                        self.drawMessages();
+                        self.pane.scrollTop = place;
+                    }
+
+                    stick = false;
                 }
 
                 // Messages already on the screen that changed: a reaction, a
@@ -31494,6 +31785,8 @@
             lastId: 0,
             sinceTs: 0,
             hasMore: false,
+            hasNewer: false,
+            about: null,
             tab: 'messages',
             reply: null,
             replyMore: null,
@@ -31550,6 +31843,7 @@
             // "Mark as unread" holds it (markUnread()).
             readMark: 0,
             readMarkUpto: 0,
+            readNew: 0,
             newRead: {},
             heldUnread: false
         };
@@ -31786,12 +32080,14 @@
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
                 self.channel = data.channel;
+                self.about = data.about || null;
                 self.messages = data.messages;
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 main.root.classList.add('ws-thread-open');
 
                 if (storedWidth()) {
@@ -31931,7 +32227,7 @@
             }
 
             // The message it talks over, as the channel shows it.
-            var about = main.findMessage(thread.message_id);
+            var about = main.findMessage(thread.message_id) || self.about;
             var source = el('div', 'ws-thread-source');
             var sourceHead = el('div', 'ws-thread-source-head');
 
@@ -31964,7 +32260,7 @@
                 var line = el('div', 'ws-thread-source-line');
                 line.appendChild(el('b', '', about.sender ? about.sender.name : ''));
                 line.appendChild(el('span', 'ws-thread-source-time', about.time));
-                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || (about.file ? about.file.name : '')));
+                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || messageFileName(about)));
                 source.appendChild(line);
 
                 var fold = button('pg-icon-button pg-icon-button-sm ws-thread-source-fold', '', 'bi-chevron-down', t('th_about_toggle'));
@@ -31986,7 +32282,7 @@
                     keepThreadSource(folded);
                 });
             } else {
-                source.appendChild(el('div', 'small fg-secondary', channel.name));
+                source.appendChild(el('div', 'small fg-secondary', t('message_deleted')));
             }
 
             center.appendChild(source);
@@ -35712,6 +36008,7 @@
         var start = part.input('date', event ? event.start : (defaults.start || CFG.today));
         var end = part.input('date', event ? event.end : (defaults.start || CFG.today));
         body.appendChild(part.pair(part.field(t('first_day'), start), part.field(t('end_date'), end)));
+        part.keepDays(start, end);
 
         var allDaySwitch = part.switchRow(t('all_day'), event ? (String(event.all_day) === '1') : false);
         var allDay = allDaySwitch.input;
@@ -36283,6 +36580,32 @@
         }
 
         return String(original === null || original === undefined ? '' : original) !== String(value === null || value === undefined ? '' : value);
+    }
+
+    // May the reader write in this channel, a task included? The channel
+    // opened carries the server's answer (can_post); a row of the sidebar
+    // does not, and is read by what it has. The one place that decides what
+    // a channel offers to add. Pure (tests/workspace_channel_offers_test.php).
+    function mayWriteIn(channel) {
+        if (!channel || channel.archived) {
+            return false;
+        }
+
+        if (channel.can_post !== undefined) {
+            return !!channel.can_post;
+        }
+
+        return (channel.kind === 'public') || ((channel.kind !== 'mailbox') && !!channel.joined);
+    }
+
+    // The guests who read the channel now, by an open link. An archived
+    // channel is closed to them until it is brought back. Pure.
+    function openShares(channel) {
+        if (!channel.shares || channel.archived) {
+            return [];
+        }
+
+        return channel.shares.guests.filter(function (guest) { return guest.open; });
     }
 
     // The channel a save in the drawer names and may leave its decision in: 0
@@ -40595,6 +40918,8 @@
                         fileName: t('canvas_new'),
                         save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id, label: t('canvas_to_note') }
                     }).then(function (result) {
+                        canvasSaid(result);
+
                         if (current && (current.id === note.id) && field && result && result.file) {
                             field.rich.insertFile(result.file.name, result.file.url);
                         }
@@ -40656,6 +40981,8 @@
                     fileName: media.label,
                     save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id + '&file=' + encodeURIComponent(media.name), label: t('file_edit_put') }
                 }).then(function (result) {
+                    canvasSaid(result);
+
                     if (current && (current.id === note.id) && field && result && result.file) {
                         field.rich.replaceFile(media.url, result.file.name, result.file.url);
                     }
@@ -41943,6 +42270,8 @@
         window.PGWsKit = {
             cfg: CFG,
             foldText: foldText,
+            // What a channel offers to add (the Board tab's "New task").
+            mayWriteIn: mayWriteIn,
             t: t,
             el: el,
             icon: icon,

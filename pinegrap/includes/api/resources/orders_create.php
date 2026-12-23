@@ -132,6 +132,44 @@ function api_local_sale_refuse($result, $line_products, $method) {
 
 }
 
+// The account whose agreed prices the lines take: the customer's own, when it
+// is one that buys (local_sale_account_buys(), the counter's rule). 0 for a
+// walk-in sale and with the ERP off. config.erp_storefront_account_prices is
+// about the site's own prices and is not read here.
+function api_local_sale_price_account($customer) {
+
+	$account_id = is_array($customer) ? (int)$customer['account_id'] : 0;
+
+	if (($account_id <= 0) || !local_sale_erp_on()) {
+
+		return 0;
+
+	}
+
+	$account = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
+
+	return local_sale_account_buys($account, defined('ERP_WALKIN_ACCOUNT_ID') ? (int)ERP_WALKIN_ACCOUNT_ID : 0) ? $account_id : 0;
+
+}
+
+// The rows about to be written, each at the price the counter would charge
+// (local_sale_line_price()). price comes in as the product's list price;
+// terms is product id => erp_account_price_terms(), empty without an account
+// (pure).
+function api_local_sale_priced_rows($rows, $terms) {
+
+	foreach ($rows as $index => $row) {
+
+		$pick = local_sale_line_price(array_merge($row, array('list_price' => $row['price'])), $terms[$row['product_id']] ?? null);
+
+		$rows[$index]['price'] = $pick['price'];
+
+	}
+
+	return $rows;
+
+}
+
 function api_orders_create($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
@@ -167,7 +205,6 @@ function api_orders_create($params) {
 	}
 
 	$rows = array();
-	$items = array();
 
 	foreach ($read['items'] as $product_id => $quantity) {
 
@@ -190,12 +227,9 @@ function api_orders_create($params) {
 
 		}
 
-		$price = (int)$product['price'];
-
 		$line_id = count($rows) + 1;
 
-		$rows[] = array_merge($product, array('id' => $line_id, 'product_id' => $product_id, 'quantity' => $quantity, 'price' => $price));
-		$items[$product_id] = array('quantity' => $quantity, 'name' => (string)$product['name'], 'price' => $price);
+		$rows[] = array_merge($product, array('id' => $line_id, 'product_id' => $product_id, 'quantity' => $quantity, 'price' => (int)$product['price']));
 
 	}
 
@@ -222,7 +256,30 @@ function api_orders_create($params) {
 
 	}
 
-	// 3. The payment and every check of the completion.
+	// 3. The price of each line, for that customer.
+	$price_account_id = api_local_sale_price_account($customer);
+	$terms = array();
+
+	if ($price_account_id > 0) {
+
+		foreach ($ids as $product_id) {
+
+			$terms[$product_id] = erp_account_price_terms($price_account_id, $product_id);
+
+		}
+
+	}
+
+	$rows = api_local_sale_priced_rows($rows, $terms);
+	$items = array();
+
+	foreach ($rows as $row) {
+
+		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price']);
+
+	}
+
+	// 4. The payment and every check of the completion.
 	$method = isset($params['payment_method']) ? $params['payment_method'] : 'later';
 
 	if (($method === 'split') !== isset($params['payment_parts'])) {
@@ -242,11 +299,13 @@ function api_orders_create($params) {
 
 	}
 
+	// The completion prices the written lines again, for the same account.
 	$input = array(
-		'pay_method' => $method,
-		'pay_till'   => isset($params['till_id']) ? (int)$params['till_id'] : 0,
-		'received'   => isset($params['received']) ? (int)$params['received'] : 0,
-		'pay_parts'  => $parts['parts']
+		'pay_method'       => $method,
+		'pay_till'         => isset($params['till_id']) ? (int)$params['till_id'] : 0,
+		'received'         => isset($params['received']) ? (int)$params['received'] : 0,
+		'pay_parts'        => $parts['parts'],
+		'price_account_id' => $price_account_id
 	);
 
 	$lines = pg_local_order_lines($rows);
@@ -268,7 +327,7 @@ function api_orders_create($params) {
 		'invoice'  => local_sale_erp_on()
 	));
 
-	// 4. Written, then completed. A completion refused on the way (the stock
+	// 5. Written, then completed. A completion refused on the way (the stock
 	// sold by a till meanwhile) leaves no basket behind.
 	$order_id = pg_local_order_open((int)$user['id'], $items);
 

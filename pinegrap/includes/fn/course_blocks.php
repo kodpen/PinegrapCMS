@@ -83,6 +83,8 @@ function pg_course_blocks_labels()
         'Quiz'         => lang(array('string' => 'Pass the quiz with {var:1}% or more to finish this lesson.', 'vars' => '%1')),
         'Closed'       => lang('This lesson is not open yet.'),
         'Sign in'      => lang('Sign in again to mark this lesson done.'),
+        'Away'         => lang('Not available at the moment'),
+        'Gone'         => lang('This lesson is not available at the moment.'),
         'Access'       => lang('Your access to this course has ended.'),
         'Rate'         => lang('Too many tries. Please wait a moment.'),
         'Failed'       => lang('Something went wrong. Please try again.'),
@@ -196,12 +198,12 @@ function pg_course_press_answer(array $marked, array $view)
 /**
  * The member's view of a course for the blocks. A member with the folder
  * gets every lesson's state (done, open, opens on a day, locked behind the
- * lesson before), the count, the next lesson to continue with and, on a
- * lesson page, that lesson. Anyone else gets the lessons' names only, and
+ * lesson before, away while its page is a draft), the count, the next lesson
+ * to continue with and, on a lesson page, that lesson. Anyone else gets the lessons' names only, and
  * neither the count nor the lesson. Pure.
  *
  * @param array  $course        a course row with url (its classroom page's path)
- * @param array  $lessons       the course's lessons with name and url
+ * @param array  $lessons       pg_course_progress_lessons() with name and url
  * @param bool   $member        a signed-in member with the folder
  * @param array  $done_ids      the lessons the member has done
  * @param string $enrolment_day Y-m-d, '' for none yet
@@ -215,6 +217,11 @@ function pg_course_blocks_view(array $course, array $lessons, $member, array $do
     $done_ids = array_map('intval', $done_ids);
     $view = array('name' => (string) $course['name'], 'url' => (string) ($course['url'] ?? ''), 'member' => $member ? 1 : 0, 'lessons' => array());
 
+    // A draft lesson holds back no lesson after it.
+    $on_site = array_filter($lessons, function ($lesson) {
+        return empty($lesson['draft']);
+    });
+
     foreach ($lessons as $lesson) {
         $row = array('name' => (string) $lesson['name']);
 
@@ -225,8 +232,10 @@ function pg_course_blocks_view(array $course, array $lessons, $member, array $do
 
             if (in_array((int) $lesson['id'], $done_ids, true)) {
                 $row['state'] = 'done';
+            } elseif (!empty($lesson['draft'])) {
+                $row['state'] = 'away';
             } else {
-                $state = pg_course_lesson_state($lessons, (int) $lesson['id'], $done_ids, $enrolment_day, !empty($course['in_order']), $today, $can_edit);
+                $state = pg_course_lesson_state($on_site, (int) $lesson['id'], $done_ids, $enrolment_day, !empty($course['in_order']), $today, $can_edit);
 
                 if (!$state['open']) {
                     $row['state'] = ($state['reason'] === 'days') ? 'opens' : 'locked';
@@ -320,7 +329,7 @@ function pg_course_member_view(array $course, $page_id)
 {
     $lessons = array();
 
-    foreach (pg_course_member_lessons($course) as $lesson) {
+    foreach (pg_course_progress_lessons($course) as $lesson) {
         $lesson['name'] = _pg_course_lesson_name($lesson['page_id']);
         $lesson['url'] = _pg_course_page_path($lesson['page_id']);
         $lessons[] = $lesson;
@@ -374,7 +383,9 @@ function pg_course_view_owes_completion(array $view, $completed_at)
 
 /**
  * The courses whose folder the signed-in member has, each with its count,
- * for "My courses".
+ * for "My courses". A course the member completed stays listed after their
+ * access to it ended while it gives a certificate, and leads there: every
+ * other link to the certificate is on a page they can no longer open.
  *
  * @return array rows: name, url, total, done, complete
  */
@@ -389,6 +400,13 @@ function pg_course_member_courses()
 
     foreach (is_array($rows) ? $rows : array() as $course) {
         if (!pg_course_member_has_folder($course['folder_id'])) {
+            $ended = pg_course_ended_row($course, pg_course_member_progress((int) USER_ID, $course['id']), count(pg_course_progress_lessons($course)),
+                PATH . SOFTWARE_DIRECTORY . '/certificate.php?course=' . (int) $course['id']);
+
+            if ($ended !== null) {
+                $out[] = $ended;
+            }
+
             continue;
         }
 
@@ -398,6 +416,26 @@ function pg_course_member_courses()
     }
 
     return $out;
+}
+
+/**
+ * The "My courses" row of a course the member no longer has the folder of, or
+ * null: only a completed course that gives a certificate has one. Pure.
+ *
+ * @param array  $course   a course row
+ * @param array  $progress pg_course_member_progress()
+ * @param int    $total    the course's lessons
+ * @param string $url      the certificate's address
+ * @return array|null name, url, total, done, complete
+ */
+function pg_course_ended_row(array $course, array $progress, $total, $url)
+{
+    if (empty($course['certificate']) || ((int) $progress['completed_at'] <= 0)) {
+        return null;
+    }
+
+    return array('name' => (string) $course['name'], 'url' => (string) $url,
+        'total' => (int) $total, 'done' => (int) $total, 'complete' => 1);
 }
 
 /**

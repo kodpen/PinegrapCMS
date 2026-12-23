@@ -1647,9 +1647,94 @@ function ws_template_back_url($channel_id, $base)
 }
 
 /**
+ * A channel's open tasks without the sub-tasks an item of an open task's
+ * checklist follows: the template keeps the item, and the sub-task beside it
+ * would be the same work twice. One whose item was reworded, or whose parent
+ * is closed, stays as a task of its own. Pure.
+ *
+ * @param array[] $rows rows of ws_tasks
+ * @return array[]
+ */
+function ws_template_rows_without_items($rows)
+{
+    $children = array();
+
+    foreach ($rows as $row) {
+        if ((int) ($row['parent_task_id'] ?? 0) > 0) {
+            $children[(int) $row['parent_task_id']][] = $row;
+        }
+    }
+
+    $followed = array();
+
+    foreach ($rows as $row) {
+        if (isset($children[(int) $row['id']])) {
+            // Oldest first, as ws_subtask_rows() hands them to the items.
+            usort($children[(int) $row['id']], function ($a, $b) { return (int) $a['id'] - (int) $b['id']; });
+
+            foreach (ws_subtask_items((string) $row['description'], $children[(int) $row['id']]) as $child) {
+                $followed[(int) $child['id']] = true;
+            }
+        }
+    }
+
+    return array_values(array_filter($rows, function ($row) use ($followed) {
+        return !isset($followed[(int) $row['id']]);
+    }));
+}
+
+/**
+ * Tasks in an order where each comes after the ones it waits for, as a
+ * template's "After these tasks" needs (ws_template_body_clean() takes only
+ * an earlier task); otherwise the order given. Pure.
+ *
+ * @param int[] $ids        the tasks, in their order
+ * @param array $blocked_by task id => ids of the tasks it waits for
+ * @return array task id => the places of the tasks it waits for, in the new
+ *               order
+ */
+function ws_template_tasks_in_order($ids, $blocked_by)
+{
+    $left = array();
+
+    foreach ($ids as $id) {
+        $left[(int) $id] = array_intersect(array_map('intval', (array) ($blocked_by[(int) $id] ?? array())), array_map('intval', $ids));
+    }
+
+    $places = array();
+    $out = array();
+
+    while (!empty($left)) {
+        $next = key($left);
+
+        foreach ($left as $id => $waits) {
+            if (empty(array_diff($waits, array_keys($places)))) {
+                $next = $id;
+                break;
+            }
+        }
+
+        $out[$next] = array();
+
+        foreach ($left[$next] as $blocker) {
+            if (isset($places[$blocker])) {
+                $out[$next][] = $places[$blocker];
+            }
+        }
+
+        $places[$next] = count($places);
+        unset($left[$next]);
+        reset($left);
+    }
+
+    return $out;
+}
+
+/**
  * A draft template taken from a channel, for its editing screen to show
  * before anything is kept: the open tasks (their dates counted from today,
- * a date already past as 0), the notes shared in the channel, its summary
+ * a date already past as 0) with the tasks each waits for, a sub-task as the
+ * item of its parent's checklist, the notes shared in the channel, its summary
  * and its pinned message.
  *
  * @param array $viewer
@@ -1673,11 +1758,14 @@ function ws_template_from_channel($viewer, $channel)
 
     $rows = (array) db_items("SELECT * FROM ws_tasks
         WHERE channel_id = '" . (int) $channel['id'] . "' AND status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql() . "
-        ORDER BY (due_date IS NULL), due_date, id LIMIT " . WS_TEMPLATE_TASKS_MAX);
+        ORDER BY (due_date IS NULL), due_date, id LIMIT 1000");
+    $rows = array_column(array_slice(ws_template_rows_without_items($rows), 0, WS_TEMPLATE_TASKS_MAX), null, 'id');
+    $links = array_map(function ($sides) { return $sides['blocked_by']; }, ws_task_links_map(array_keys($rows)));
     $labels_ready = function_exists('ws_labels_ready') && ws_labels_ready();
     $task_labels = $labels_ready ? ws_task_labels_map(array_column($rows, 'id')) : array();
 
-    foreach ($rows as $row) {
+    foreach (ws_template_tasks_in_order(array_keys($rows), $links) as $task_id => $after) {
+        $row = $rows[$task_id];
         $split = ws_template_split_checklist($row['description']);
         $start = ws_template_days_until($today, (string) $row['start_date']);
         $due = ws_template_days_until($today, (string) $row['due_date']);
@@ -1697,7 +1785,7 @@ function ws_template_from_channel($viewer, $channel)
             'estimate_minutes' => (int) $row['estimate_minutes'],
             'assign'           => !empty($assignees) ? 'user:' . (int) $assignees[0] : (((int) $row['department_id'] > 0) ? 'department:' . (int) $row['department_id'] : 'none'),
             'checklist'        => $split['items'],
-            'depends_on'       => array(),
+            'depends_on'       => $after,
             'column'           => (($stage = ws_task_stage($row)) !== null) ? ($places[(int) $stage['id']] ?? null) : null,
             'labels'           => ws_template_task_label_names($task_labels[(int) $row['id']] ?? array()),
         );

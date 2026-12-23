@@ -247,17 +247,21 @@ if ($liveform->check_form_errors() == false) {
     // If we could not find a contact, then create one.
     if (!$contact_id) {
 
-        // description is NOT NULL with no default, so it is named.
+        // description is NOT NULL with no default, so it is named. The contact
+        // starts opted out: an answer of the e-mail box is written below, and
+        // only when the buyer lets the contact be updated.
         $query =
             "INSERT INTO contacts (
                 description,
+                opt_in,
                 user,
                 timestamp)
             VALUES (
                 '',
                 ?,
+                ?,
                 UNIX_TIMESTAMP())";
-        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
+        $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
         $contact_id = mysqli_insert_id(db::$con);
         $new_contact_id = $contact_id;
 
@@ -316,6 +320,8 @@ if ($liveform->check_form_errors() == false) {
         $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
         $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "', ") : '';
 
+        $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
         // a contact made above is traced once it is filled in, as a create
         $audit_before = empty($new_contact_id) ? pg_audit_fetch('contacts', (int) $contact_id) : array();
         $query = "UPDATE contacts " .
@@ -340,6 +346,18 @@ if ($liveform->check_form_errors() == false) {
                      "timestamp = UNIX_TIMESTAMP() " .
                  "WHERE id = '" . $contact_id . "'";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+        // An address that had unsubscribed stays so when the contact takes it
+        // and the box was not drawn; an answer given here stands. The contact's
+        // own 0 is a refusal only for a signed-in buyer: one found through the
+        // order started at 0 because nobody was asked.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+        if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
+        }
+
+        pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
         if (empty($new_contact_id)) {
             pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);

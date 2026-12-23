@@ -4421,14 +4421,44 @@ function ws_command_meeting_data($text, $now = null)
 }
 
 /**
- * The writer is on a meeting they call, with the people they tag.
+ * The writer is on a meeting they call, with the people they tag and those
+ * whose username they typed after @, read as /task reads them
+ * (ws_command_typed_assignees()). With a team given nobody outside it is on
+ * the meeting: ws_event_save() would leave them out, and the channel's line
+ * would name somebody who was not invited. Any other tag reads in the title
+ * as its words.
  *
- * @param array $viewer
- * @param array $data ws_command_meeting_data()
- * @return array
+ * @param array        $viewer
+ * @param array        $data   ws_command_meeting_data()
+ * @param array[]|null $team   ws_team_members()
+ * @return array $data; with a team typed_unknown and typed_ambiguous too
  */
-function ws_command_meeting_people($viewer, $data)
+function ws_command_meeting_people($viewer, $data, $team = null)
 {
+    if (($data['kind'] === 'meeting') && ($team !== null)) {
+        preg_match_all('/(?<=^|\s)@([\p{L}\p{N}_.\-]{1,40})[,;:!?]*(?=\s|$)/u', $data['title'], $typed);
+
+        $named = ws_command_typed_assignees(array(
+            'title'        => $data['title'],
+            'assignees'    => array_values(array_intersect($data['people'], array_map('intval', array_column($team, 'id')))),
+            'typed_people' => array_map(function ($name) {
+                return rtrim($name, '.-');
+            }, $typed[1]),
+        ), $team);
+
+        $data['people'] = $named['assignees'];
+        $data['typed_unknown'] = $named['typed_unknown'];
+        $data['typed_ambiguous'] = $named['typed_ambiguous'];
+
+        if (!empty($typed[1])) {
+            $data['title'] = $named['title'];
+        }
+
+        if (preg_match('/<[@#][a-z_]+:[0-9]+>/', $data['title'])) {
+            $data['title'] = ws_command_task_reply_title($viewer, $data['title']);
+        }
+    }
+
     if ($data['kind'] === 'meeting') {
         $data['people'] = array_values(array_unique(array_merge(array((int) $viewer['id']), $data['people'])));
     }
@@ -4472,7 +4502,7 @@ function ws_command_away($viewer, $text)
  */
 function ws_command_meeting($viewer, $channel, $text)
 {
-    $data = ws_command_meeting_people($viewer, ws_command_meeting_data($text));
+    $data = ws_command_meeting_people($viewer, ws_command_meeting_data($text), ws_team_members());
 
     if ($data['start'] === '') {
         return array('type' => 'error', 'error' => lang('Say when the meeting starts: a day and a time such as 14:00.'));
@@ -4531,7 +4561,7 @@ function ws_command_event_suggest($viewer, $data)
         return $out;
     }
 
-    $data = ws_command_meeting_people($viewer, $data);
+    $data = ws_command_meeting_people($viewer, $data, ws_team_members());
     $parts = array(ws_command_event_span($data));
 
     if ($data['title'] !== '') {
@@ -4555,6 +4585,14 @@ function ws_command_event_suggest($viewer, $data)
 
     if (($data['kind'] === 'meeting') && ($data['title'] === '')) {
         $out['warnings'][] = lang('Write what the meeting is about.');
+    }
+
+    foreach ($data['typed_unknown'] ?? array() as $name) {
+        $out['warnings'][] = lang(array('string' => 'Nobody in the team has the username {var:1}, so nobody is invited by it: pick the person from the @ list.', 'vars' => '@' . $name));
+    }
+
+    foreach ($data['typed_ambiguous'] ?? array() as $name) {
+        $out['warnings'][] = lang(array('string' => 'Several people have the username {var:1}, so nobody is invited by it: pick the person from the @ list.', 'vars' => '@' . $name));
     }
 
     $check = ws_event_save_check($viewer, $data);

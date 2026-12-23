@@ -522,6 +522,10 @@ function pg_member_consent_answers($form, array $opts, $opt_in, $contact_id)
 //   kvkk_consent      true when the visitor ticked the store's explicit KVKK
 //                     consent box (pg_legal_kvkk_consent_given()); recorded
 //                     in consent_log as a granted contract:kvkk answer.
+//   without_browser   true for a caller that is no browser (the storefront
+//                     API): the same checks and writes, but no CAPTCHA is
+//                     asked, no session is opened, no cookie written, and
+//                     the caller sends the staff notice.
 //
 // Field names are the entrance screen's: first_name, last_name, username,
 // email, email_verify, password, password_verify, password_hint, opt_in,
@@ -529,12 +533,14 @@ function pg_member_consent_answers($form, array $opts, $opt_in, $contact_id)
 // A form that never asked for a username gets one derived from the address;
 // email_verify is optional (pg_member_email_repeat_ok()).
 //
-// Returns array('ok' => bool, 'user_id' => int, 'contact_id' => int). When
-// ok is false the errors are on the form and nothing was written.
+// Returns array('ok' => bool, 'user_id' => int, 'contact_id' => int,
+// 'taken' => ''). When ok is false the errors are on the form and nothing
+// was written; taken then names the field, email or username, another
+// account already has.
 function pg_member_register($form, $opts = array())
 {
     if (!is_array($opts)) $opts = array();
-    $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
+    $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0, 'taken' => '');
 
     // Each of these fields holds one value. One posted as a list (email[]=)
     // counts as not given: the string casts below turned it into "Array",
@@ -565,6 +571,7 @@ function pg_member_register($form, $opts = array())
             "SELECT COUNT(*) FROM user
             WHERE (user_username = '" . escape($username) . "') OR (user_email = '" . escape($username) . "')") > 0) {
             $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
+            $out['taken'] = 'username';
         }
     }
 
@@ -588,6 +595,7 @@ function pg_member_register($form, $opts = array())
             WHERE (user_email = '" . escape($email) . "') OR (user_username = '" . escape($email) . "')") > 0) {
             $form->mark_error('email', lang('The email address you entered is already in use. Please enter a different email address.'));
             $form->mark_error('email_verify');
+            $out['taken'] = 'email';
         }
     }
 
@@ -621,7 +629,7 @@ function pg_member_register($form, $opts = array())
         }
     }
 
-    if (CAPTCHA == TRUE) {
+    if ((CAPTCHA == TRUE) && empty($opts['without_browser'])) {
         validate_captcha_answer($form);
     }
 
@@ -700,8 +708,11 @@ function pg_member_register($form, $opts = array())
     }
     $new_user_id = (int) create_member_user($create);
 
-    // CompleteRegistration for the ad services, only with consent.
-    pg_ad_conversion_registration($new_user_id, $email);
+    // CompleteRegistration for the ad services, only with consent, which only
+    // a visitor's browser carries.
+    if (empty($opts['without_browser'])) {
+        pg_ad_conversion_registration($new_user_id, $email);
+    }
 
     // The marketing answers, once per sign-up however many contacts share the
     // address, and only when they differ from the person's last recorded ones.
@@ -717,6 +728,13 @@ function pg_member_register($form, $opts = array())
             array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id),
             array('contract:kvkk' => true),
             'signup');
+    }
+
+    if (!empty($opts['without_browser'])) {
+        $out['ok']         = true;
+        $out['user_id']    = $new_user_id;
+        $out['contact_id'] = $contact_id;
+        return $out;
     }
 
     // Remember me: the entrance screen's field name first, the login form's
@@ -1404,7 +1422,8 @@ function pg_account_security_section()
             . $identity_html . '</div>';
     }
 
-    // Active remember-me sessions.
+    // Active remember-me sessions, and the shop applications the person is
+    // signed in to as a customer.
     $rows_html = '';
     $count = 0;
     $pin_column = pg_auth_tokens_have_pin();
@@ -1427,7 +1446,7 @@ function pg_account_security_section()
 
     $result = db_q(
         "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
-         . ($pin_column ? ", pinned" : "") . ($passkey_column ? ", passkey_id" : "") . "
+         . ($pin_column ? ", pinned" : "") . ($passkey_column ? ", passkey_id" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
          FROM auth_tokens WHERE user_id = ?
          ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC", array((string) $user_id));
     if ($result) {
@@ -1464,7 +1483,7 @@ function pg_account_security_section()
             }
 
             $rows_html .=
-                '<tr><td style="padding:.4em .6em"><span title="' . h($device_title) . '">' . h(pg_user_agent_label($r['user_agent'])) . '</span>'
+                '<tr><td style="padding:.4em .6em"><span title="' . h($device_title) . '">' . h(pg_account_session_label($r)) . '</span>'
                 . ($is_current ? ' <span class="badge bg-success fw-light">' . h(lang('This device')) . '</span>' : '')
                 . $passkey_html
                 . '</td><td style="padding:.4em .6em">' . h((string) $r['ip_address'])
@@ -1472,7 +1491,7 @@ function pg_account_security_section()
                 . '</td><td style="padding:.4em .6em;text-align:right">'
                 // A locked device shows why it has no button instead of
                 // offering one that would only refuse.
-                . (($pin_column && isset($r['pinned']) && (((int) $r['pinned']) === 1))
+                . (($pin_column && isset($r['pinned']) && (((int) $r['pinned']) === 1) && pg_auth_token_row_is_web($r))
                     ? '<span class="badge bg-secondary fw-light"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>'
                     : ('<form method="post" action="' . h($action_url) . '" style="margin:0">' . $token
                         . '<input type="hidden" name="pg_security_action" value="revoke_device"/>'
@@ -1526,11 +1545,12 @@ function pg_device_limit()
     return ($limit < 1) ? 1 : $limit;
 }
 
-// How many un-expired remember-me tokens the account currently holds.
+// How many un-expired remember-me tokens the account currently holds: its
+// devices, so website sessions only.
 function pg_auth_token_count($user_id)
 {
     return (int) db_value(
-        "SELECT COUNT(*) FROM auth_tokens WHERE user_id = '" . (int) $user_id . "' AND expires_at > '" . time() . "'");
+        "SELECT COUNT(*) FROM auth_tokens WHERE user_id = '" . (int) $user_id . "' AND expires_at > '" . time() . "'" . pg_auth_token_web_sql());
 }
 
 // Would remembering this account on one more device pass its limit? Always
@@ -1584,7 +1604,7 @@ function pg_device_limit_evictable($user_id, $keep)
     $rows = array();
     $result = db_q(
         "SELECT selector" . ($pin_column ? ", pinned" : "") . " FROM auth_tokens
-         WHERE user_id = ? AND expires_at > ?
+         WHERE user_id = ? AND expires_at > ?" . pg_auth_token_web_sql() . "
          ORDER BY GREATEST(last_used_at, created_at) DESC, created_at DESC", array((string) (int) $user_id, (string) time()));
     if ($result) {
         while ($r = mysqli_fetch_assoc($result)) {
@@ -2441,6 +2461,53 @@ function pg_auth_tokens_have_pin()
 }
 
 /**
+ * Does auth_tokens say what a row is for yet (kind, 2026.11.0, 11.0.352)?
+ *
+ * @return bool
+ */
+function pg_auth_tokens_have_kind()
+{
+    static $have = null;
+
+    if ($have === null) {
+        $have = pg_schema_has('auth_tokens', 'kind');
+    }
+
+    return $have;
+}
+
+/**
+ * The condition that keeps a query on auth_tokens to website sessions, with
+ * its leading AND. Empty before the column exists: every row is one then.
+ *
+ * For what lists, counts or keeps sessions. What ends a person's sign-ins
+ * takes every row and does not use it.
+ *
+ * @param string $prefix the table's name or alias with its dot, '' without one
+ * @return string
+ */
+function pg_auth_token_web_sql($prefix = '')
+{
+    return pg_auth_tokens_have_kind() ? " AND " . $prefix . "kind = 'web'" : '';
+}
+
+/**
+ * The condition that spares pinned sessions from a revoke, with its leading
+ * AND. Only a website session can be pinned: a row of another kind goes
+ * whatever its pinned column says.
+ *
+ * @return string
+ */
+function pg_auth_token_unpinned_sql()
+{
+    if (!pg_auth_tokens_have_pin()) {
+        return '';
+    }
+
+    return pg_auth_tokens_have_kind() ? " AND (pinned = 0 OR kind != 'web')" : " AND pinned = 0";
+}
+
+/**
  * Is this session pinned? A pinned session survives everything the member can
  * do from their own screens and everything the device limit does on its own;
  * only an operator (or a deliberate sign-out on that very device) releases it.
@@ -2451,18 +2518,18 @@ function pg_auth_token_pinned($selector)
         return false;
     }
 
-    return (((int) db_value("SELECT pinned FROM auth_tokens WHERE selector = '" . escape($selector) . "'")) === 1);
+    return (((int) db_value("SELECT pinned FROM auth_tokens WHERE selector = '" . escape($selector) . "'" . pg_auth_token_web_sql())) === 1);
 }
 
-// Revoke every token a user holds - what a password change and a "sign out
-// everywhere" both call. Its single-selector sibling lives in
+// Revoke every token a user holds, of every kind - what a password change and
+// a "sign out everywhere" both call. Its single-selector sibling lives in
 // includes/authentication.php with the rest of the token primitives.
 function pg_auth_token_revoke_user($user_id, $respect_pin = false)
 {
     $where = "user_id = '" . (int) $user_id . "'";
 
-    if ($respect_pin && pg_auth_tokens_have_pin()) {
-        $where .= " AND pinned = 0";
+    if ($respect_pin) {
+        $where .= pg_auth_token_unpinned_sql();
     }
 
     // Device notifications end with the sign-in of their browser, as they do
@@ -5049,12 +5116,13 @@ function initialize_user()
 
             if (($auth_bind_selector !== '') && preg_match('/^[a-f0-9]{24}$/', $auth_bind_selector)) {
                 $auth_bind_row = db_item(
-                    "SELECT user_id, expires_at, GREATEST(last_used_at, created_at) AS freshness
+                    "SELECT *, GREATEST(last_used_at, created_at) AS freshness
                     FROM auth_tokens
                     WHERE selector = '" . escape($auth_bind_selector) . "'");
 
                 if (is_array($auth_bind_row) && isset($auth_bind_row['expires_at'])
-                    && ($auth_bind_row['expires_at'] !== '') && ($auth_bind_row['expires_at'] !== null)) {
+                    && ($auth_bind_row['expires_at'] !== '') && ($auth_bind_row['expires_at'] !== null)
+                    && pg_auth_token_row_is_web($auth_bind_row)) {
 
                     if (pg_device_limit() > 0) {
                         // Rank this token among the account's live tokens: how
@@ -5066,7 +5134,7 @@ function initialize_user()
                             "SELECT COUNT(*)
                             FROM auth_tokens
                             WHERE user_id = '" . ((int) $auth_bind_row['user_id']) . "'
-                                AND expires_at > '" . time() . "'
+                                AND expires_at > '" . time() . "'" . pg_auth_token_web_sql() . "
                                 AND (GREATEST(last_used_at, created_at) > '" . ((int) $auth_bind_row['freshness']) . "'
                                     OR (GREATEST(last_used_at, created_at) = '" . ((int) $auth_bind_row['freshness']) . "'
                                         AND selector > '" . escape($auth_bind_selector) . "'))");
@@ -6737,18 +6805,42 @@ function pg_password_reset_guard($email = '')
         pg_password_reset_deny($limits['address_window']);
     }
 
+    $wait = pg_password_reset_target_wait($email);
+
+    if ($wait > 0) {
+        pg_password_reset_deny($wait);
+    }
+}
+
+/**
+ * Count a reset request against the mailbox it asks for, and say how long
+ * to wait: 0 while the mailbox is within its limit. Half of
+ * pg_password_reset_guard(), on its own for a caller whose address is not
+ * the visitor's and that refuses in its own shape (the storefront API); one
+ * mailbox has one allowance through both.
+ *
+ * @param  string $email Address the reset was requested for
+ * @return int           Seconds, 0 when the request may go on
+ */
+function pg_password_reset_target_wait($email)
+{
+    if (!function_exists('waf_rate_exceeded') || !isset(db::$con) || !db::$con) {
+        return 0;
+    }
+
     // Normalised and hashed: the counter needs to recognise the same mailbox
     // again, not to keep a list of who asked. Case folding stops Foo@ and foo@
     // counting as two mailboxes.
     $email = trim((string) $email);
 
-    if ($email !== '') {
-        $target = sha1(mb_strtolower($email, 'UTF-8'));
-
-        if (waf_rate_exceeded($target, 'pwreset-to', $limits['target'], $limits['target_window'])) {
-            pg_password_reset_deny($limits['target_window']);
-        }
+    if ($email === '') {
+        return 0;
     }
+
+    $limits = pg_password_reset_limits();
+    $target = sha1(mb_strtolower($email, 'UTF-8'));
+
+    return waf_rate_exceeded($target, 'pwreset-to', $limits['target'], $limits['target_window']) ? $limits['target_window'] : 0;
 }
 
 /**

@@ -93,6 +93,23 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
 }
 
 /**
+ * Whether the offer code box sent with "Complete Order" differs from the code
+ * the order holds: a new code, another one, or an emptied box.
+ * express_order.php takes a code only on an update, so such a submit is taken
+ * as one and the page comes back with the new total instead of placing the
+ * order without the code. A page without the box, or a list posted for it,
+ * changes nothing. Pure.
+ *
+ * @param mixed       $posted  $_POST['special_offer_code'], null when not sent
+ * @param string|null $stored  orders.special_offer_code
+ * @return bool
+ */
+function pg_express_order_code_changed($posted, $stored)
+{
+    return is_string($posted) && !pg_offer_codes_same(trim($posted), trim((string) $stored));
+}
+
+/**
  * What follows a quantity the express order page wrote, as on the cart pages
  * (cart_action.php, shopping_cart.php): 'drop_units' when the line went
  * down (the File Upload answers and gift card recipients of the units above

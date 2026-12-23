@@ -320,6 +320,11 @@
 - decisions-made-product-310.md: Decisions made, product part 310 (2026-12-23): a flow's box writes a post as a draft, and publishes it at once when its switch is on
 - decisions-made-product-311.md: Decisions made, product part 311 (2026-12-23): a "Packing only" user reads the buyer's notes for the parcel on the Pack screen; an e-mail field's answer and a denied file link stay out
 - decisions-made-product-312.md: Decisions made, product part 312 (2026-12-23): an incoming e-invoice whose supplier address is too long still opens the account, cut and said; Pinegrap AI changes an e-mail's state
+- decisions-made-product-313.md: Decisions made, product part 313 (2026-12-23): an assistant does the interface work that is not about security, fills an open screen without saving, writes a whole product; Claude over MCP the same
+- decisions-made-product-314.md: Decisions made, product part 314 (2026-12-23): an affiliate switched off (Approved off on Edit Contact): the offer code goes off with them, what they are owed stays shown; a fully returned order
+- decisions-made-product-315.md: Decisions made, product part 315 (2026-12-23): cancelling the first order of a running subscription asks "Also cancel the subscription", ticked; a return only says the subscription runs
+- decisions-made-product-316.md: Decisions made, product part 316 (2026-12-23): a subscription keeps a delivery address chosen from the customer's address book; a renewal's receipt goes to the account's current e-mail
+- decisions-made-product-317.md: Decisions made, product part 317 (2026-12-23), the architect's calls on three hunt findings: a cart only a pickup location holds, returned goods already sold, a foreign account at zero
 - decisions-made-product-32.md: Decisions list, product part 32 (2026-11-05 night on): a Calculate rule in the value box; a refund by lines remembers its lines; the credit refund bonus on the payment part only
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
@@ -478,6 +483,9 @@
 - decisions-made-schema-83.md: Decisions made, schema part 83 (2026-12-23): order_items.places_taken for the places a line took of an event's date, erp_waybills.ship_to_id for a delivery note an address
 - decisions-made-schema-84.md: Decisions made, schema part 84 (2026-12-23): products.created_timestamp, the day a product was added, for the designed widgets' "Date added" field
 - decisions-made-schema-85.md: Decisions made, schema part 85 (2026-12-23): auth_tokens.kind with its index, for the storefront API's customer token beside the website's session rows
+- decisions-made-schema-86.md: Decisions made, schema part 86 (2026-12-23): an index on email_campaigns.start_time, so Communication › Sends lists a delayed automatic message on the day it goes out
+- decisions-made-schema-87.md: Decisions made, schema part 87 (2026-12-23): erp_stock_moves gains the nullable column stock_changed, the units a move really changed, so a cancel or a return puts back only those
+- decisions-made-schema-88.md: Decisions made, schema part 88 (2026-12-23): subscriptions gains the nullable column address_book_id, the delivery address chosen for a subscription's renewals
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
@@ -624,6 +632,7 @@
 - memory-names-no-agent.md: Memory never names a coordinator, an agent or a session by its name, number or @handle: it says "the coordinators", "a coordinator", "the architect", "the merging session"; owner 2026-12-04 [decision: here]
 - memory-writing.md: How a memory file is written so the next task finds it: labels as on screen, one owner per value, old values searched, lines under 500 characters, decisions dated, cluster overviews, trials
 - merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's [decision: here]
+- merge-train-build-limits.md: merge_train.php --build refuses a train over the total line limit or with a second oversized PR, before the first merge; --over-limit builds it all the same
 - merge-train-forks.md: A PR from a fork never rides a merge train, never lands alone and is never merged by a session; the owner reviews it. Where tools/merge_train.php enforces it
 - merge-train-landing.md: How a green merge train lands (2026-10-25): one fast-forward push, GitHub marks the PRs merged and wakes their sessions, no push to PR branches; why not a squash per PR; a red train; the merge queue
 - merge-train-newest-run.md: The merge train judges a commit's checks by the newest run of each check name; --list ends with "Ready but left out" naming each ready PR not taken and why (#12566)

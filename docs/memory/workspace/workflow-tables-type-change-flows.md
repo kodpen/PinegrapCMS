@@ -24,6 +24,7 @@ description: A Data table column's type change carries what flows typed for it (
 - Architect (2026-12-23), a flow the person does not reach: carried, it is only counted ("Flows you cannot open: 2"; `flows_closed`, `run_values_closed` in the API); refusing, one line "A flow of <owner>" and no reason, an owner who has left said so, for a Manager to look at. The owner is not notified.
 
 ## Where is it kept?
+- Rollup conditions use the same converter (`ws_wtable_retype_condition()`).
 - One Site Log line a flow, after the commit, beside those of its publishing.
 
 ## What about the Data widget?

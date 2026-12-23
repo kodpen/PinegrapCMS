@@ -522,6 +522,87 @@ function erp_fx_difference($collected, $collected_base, $total, $total_base, $re
 }
 
 /**
+ * The exchange difference an invoice carries as it stands: its allocations
+ * against its total less its returns (erp_fx_difference()).
+ *
+ * @param int $invoice_id
+ * @return int|false  false when a figure could not be read
+ */
+function erp_fx_invoice_difference($invoice_id)
+{
+    $invoice_id = (int) $invoice_id;
+
+    $collected = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements
+        WHERE invoice_id = '" . $invoice_id . "'");
+
+    $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
+        WHERE parent_invoice_id = '" . $invoice_id . "'
+          AND doc_type = 'return'
+          AND status <> 'cancelled'");
+
+    $document = db_item("SELECT grand_total, grand_total_base, exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+
+    if (!is_array($collected) || !is_array($returned) || !is_array($document)) {
+        return false;
+    }
+
+    return erp_fx_difference((int) $collected['amount'], (int) $collected['base'], (int) $document['grand_total'],
+        (int) $document['grand_total_base'], (int) $returned['amount'], (int) $returned['base'], (float) $document['exchange_rate']);
+}
+
+/**
+ * Bring the exchange difference of an invoice that is still paid in line with
+ * the allocations it has left.
+ *
+ * An invoice partly given back can lose an allocation and stay paid. The
+ * difference its closing posted still counted the money that went, and stayed
+ * on the account for good. It is reversed and posted again when the figure
+ * changed. Without one standing, none is posted while the store keeps the
+ * differences by hand (erp_fx_auto_diff()).
+ *
+ * Runs inside the caller's transaction.
+ *
+ * @param int $invoice_id
+ * @param int $created_by
+ * @return bool  false when a read or a posting failed
+ */
+function erp_fx_refresh_difference($invoice_id, $created_by = 0)
+{
+    $invoice_id = (int) $invoice_id;
+
+    $invoice = db_item("SELECT id, account_id, direction, currency, full_number FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+
+    if (!is_array($invoice)) {
+        return false;
+    }
+
+    // Above 0 as erp_fx_difference() counts it: a debit on a sale, a credit
+    // on a purchase (erp_fx_post_difference()).
+    $above = ((string) $invoice['direction'] === 'sales') ? 'debit' : 'credit';
+
+    $standing = db_item("SELECT COUNT(*) AS movements, COALESCE(SUM(IF(d.direction = '" . $above . "', d.amount_base, -d.amount_base)), 0) AS amount
+        FROM erp_account_transactions d
+        WHERE d.kind = 'fx_diff' AND d.doc_type = 'fx_diff' AND d.doc_id = '" . $invoice_id . "'
+          AND NOT EXISTS (SELECT 1 FROM erp_account_transactions r
+              WHERE r.kind = 'fx_diff' AND r.doc_type = 'cancel' AND r.doc_id = d.id)");
+    $difference = erp_fx_invoice_difference($invoice_id);
+
+    if (!is_array($standing) || ($difference === false)) {
+        return false;
+    }
+
+    if (((int) $standing['movements'] === 0) && !erp_fx_auto_diff()) {
+        return true;
+    }
+
+    if ((int) $standing['amount'] === $difference) {
+        return true;
+    }
+
+    return erp_fx_reverse_difference($invoice_id, $created_by) && erp_fx_post_difference($invoice, $created_by);
+}
+
+/**
  * Settle the base-currency gap on a foreign invoice that has been paid off.
  *
  * The invoice put its base value on the account at the issue-date rate; each
@@ -539,8 +620,9 @@ function erp_fx_difference($collected, $collected_base, $total, $total_base, $re
  * invoice returned in full posted everything collected as a difference, and
  * the refund took it off the account a second time.
  *
- * Idempotent: one movement per invoice, keyed on doc_type/doc_id. Runs inside
- * the caller's transaction and never opens one.
+ * Idempotent: one movement per invoice, keyed on doc_type/doc_id. A gap that
+ * no closing accounts for is left to erp_fx_square_settle(). Runs inside the
+ * caller's transaction and never opens one.
  *
  * @param array $invoice     Invoice row (id, account_id, direction, currency, grand_total_base)
  * @param int   $created_by
@@ -587,22 +669,17 @@ function erp_fx_post_difference($invoice, $created_by = 0)
         return true;
     }
 
-    $collected = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements
-        WHERE invoice_id = '" . $invoice_id . "'");
-
-    $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
-        WHERE parent_invoice_id = '" . $invoice_id . "'
-          AND doc_type = 'return'
-          AND status <> 'cancelled'");
-
-    $document = db_item("SELECT grand_total, grand_total_base, exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
-
-    if (!is_array($collected) || !is_array($returned) || !is_array($document)) {
-        return false;
+    // Written already, when the account came to zero before this money was
+    // allocated to the invoice.
+    if (erp_fx_square_covers($invoice_id, $account_id)) {
+        return true;
     }
 
-    $difference = erp_fx_difference((int) $collected['amount'], (int) $collected['base'], (int) $document['grand_total'],
-        (int) $document['grand_total_base'], (int) $returned['amount'], (int) $returned['base'], (float) $document['exchange_rate']);
+    $difference = erp_fx_invoice_difference($invoice_id);
+
+    if ($difference === false) {
+        return false;
+    }
 
     if ($difference === 0) {
         return true;
@@ -656,10 +733,25 @@ function erp_fx_post_difference($invoice, $created_by = 0)
  */
 function erp_fx_reverse_difference($invoice_id, $created_by = 0)
 {
-    $invoice_id = (int) $invoice_id;
+    return erp_fx_reverse_entries('fx_diff', (int) $invoice_id, $created_by);
+}
 
+/**
+ * Turn round every difference that stands under one key: an invoice's
+ * (fx_diff, the invoice) or a square account's (fx_square, the ledger row
+ * that brought it to zero).
+ *
+ * Runs inside the caller's transaction.
+ *
+ * @param string $doc_type  fx_diff or fx_square
+ * @param int    $doc_id
+ * @param int    $created_by
+ * @return bool  false when a posting failed
+ */
+function erp_fx_reverse_entries($doc_type, $doc_id, $created_by = 0)
+{
     $differences = (array) db_items("SELECT d.* FROM erp_account_transactions d
-        WHERE d.kind = 'fx_diff' AND d.doc_type = 'fx_diff' AND d.doc_id = '" . $invoice_id . "'
+        WHERE d.kind = 'fx_diff' AND d.doc_type = '" . escape($doc_type) . "' AND d.doc_id = '" . (int) $doc_id . "'
           AND NOT EXISTS (SELECT 1 FROM erp_account_transactions r
               WHERE r.kind = 'fx_diff' AND r.doc_type = 'cancel' AND r.doc_id = d.id)");
 
@@ -689,4 +781,396 @@ function erp_fx_reverse_difference($invoice_id, $created_by = 0)
     }
 
     return true;
+}
+
+/* --------------------------------------------------------- square accounts */
+
+/**
+ * Where an account kept in a foreign currency stands on its movements in
+ * that currency: the sum in it, and their home value with the exchange
+ * differences written for them.
+ *
+ * Movements in any other currency are left out of both. A home currency
+ * invoice still open on a euro account is real money, and counting it would
+ * write a debt off as a rate difference.
+ *
+ * @param int    $account_id
+ * @param string $currency  the account's
+ * @param int[]  $without   ledger rows to leave out
+ * @return array amount, base, last_id (the last movement in the currency),
+ *               last_date (the latest date among them)
+ */
+function erp_fx_square_position($account_id, $currency, array $without = array())
+{
+    $code = escape(strtoupper(trim((string) $currency)));
+    $without = array_filter(array_map('intval', $without));
+
+    // A reversal belongs to the difference it turns round (d).
+    $row = db_item("SELECT
+            COALESCE(SUM(CASE WHEN t.currency <> '" . $code . "' THEN 0 WHEN t.direction = 'debit' THEN t.amount ELSE -t.amount END), 0) AS amount,
+            COALESCE(SUM(CASE WHEN t.direction = 'debit' THEN t.amount_base ELSE -t.amount_base END), 0) AS base,
+            COALESCE(MAX(CASE WHEN t.currency = '" . $code . "' THEN t.id END), 0) AS last_id,
+            COALESCE(MAX(CASE WHEN t.currency = '" . $code . "' THEN t.doc_date END), '') AS last_date
+        FROM erp_account_transactions t FORCE INDEX (idx_statement)
+        LEFT JOIN erp_account_transactions d ON t.kind = 'fx_diff' AND t.doc_type = 'cancel' AND d.id = t.doc_id
+        WHERE t.account_id = '" . (int) $account_id . "'
+          AND (t.currency = '" . $code . "'
+            OR (t.kind = 'fx_diff' AND (
+                COALESCE(d.doc_type, t.doc_type) = 'fx_square'
+                OR (COALESCE(d.doc_type, t.doc_type) = 'fx_diff'
+                    AND EXISTS (SELECT 1 FROM erp_invoices i WHERE i.id = COALESCE(d.doc_id, t.doc_id) AND i.currency = '" . $code . "'))
+                OR (COALESCE(d.doc_type, t.doc_type) = 'store_credit_order'
+                    AND EXISTS (SELECT 1 FROM erp_account_transactions o WHERE o.doc_type = 'store_credit_order'
+                        AND o.doc_id = COALESCE(d.doc_id, t.doc_id) AND o.account_id = t.account_id AND o.currency = '" . $code . "')))))"
+          . (empty($without) ? '' : " AND t.id NOT IN (" . implode(', ', $without) . ")"));
+
+    return array(
+        'amount' => (int) ($row['amount'] ?? 0),
+        'base' => (int) ($row['base'] ?? 0),
+        'last_id' => (int) ($row['last_id'] ?? 0),
+        'last_date' => (string) ($row['last_date'] ?? ''),
+    );
+}
+
+/**
+ * What an account that is at zero in its own foreign currency still carries
+ * in the home currency.
+ *
+ * @param array $account  id, currency, balance_fc
+ * @return array|null  erp_fx_square_position(), or null when nothing is left
+ */
+function erp_fx_square_left($account)
+{
+    $currency = strtoupper(trim((string) ($account['currency'] ?? '')));
+
+    if (($currency === '') || ($currency === erp_base_currency()) || ((int) ($account['balance_fc'] ?? 0) !== 0)) {
+        return null;
+    }
+
+    $position = erp_fx_square_position((int) ($account['id'] ?? 0), $currency);
+
+    return (($position['amount'] === 0) && ($position['base'] !== 0) && ($position['last_id'] > 0)) ? $position : null;
+}
+
+/**
+ * Write what a square account has left as an exchange difference.
+ *
+ * Keyed on the movement that brought the account to zero, so it can go when
+ * that movement does. Runs inside the caller's transaction.
+ *
+ * @param int    $account_id
+ * @param string $currency    the account's
+ * @param array  $position    erp_fx_square_position()
+ * @param string $date        Y-m-d
+ * @param int    $created_by
+ * @return bool
+ */
+function erp_fx_square_write($account_id, $currency, $position, $date, $created_by)
+{
+    $posted = erp_account_post(array(
+        'account_id' => (int) $account_id,
+        'doc_date' => $date,
+        'kind' => 'fx_diff',
+        'direction' => ($position['base'] > 0) ? 'credit' : 'debit',
+        'amount' => abs($position['base']),
+        'currency' => erp_base_currency(),
+        'exchange_rate' => 1,
+        'exchange_rate_source' => 'base',
+        'amount_base' => abs($position['base']),
+        'doc_type' => 'fx_square',
+        'doc_id' => $position['last_id'],
+        'description' => lang(array(
+            'string' => 'Exchange difference, the balance in {var:1} is zero',
+            'vars' => (string) $currency,
+        )),
+        'created_by' => (int) $created_by,
+    ));
+
+    return ($posted !== false) && erp_account_refresh_balance((int) $account_id);
+}
+
+/**
+ * Whether the gap of an invoice is part of a difference written when its
+ * account came to zero: the invoice, its returns and the money allocated to
+ * it were all on the account by then.
+ *
+ * Not any more when that sum was changed afterwards: an earlier difference
+ * of the account that still held the invoice, or the invoice's own, was
+ * reversed.
+ *
+ * @param int $invoice_id
+ * @param int $account_id
+ * @return bool
+ */
+function erp_fx_square_covers($invoice_id, $account_id)
+{
+    $invoice_id = (int) $invoice_id;
+    $account_id = (int) $account_id;
+
+    $squares = (array) db_items("SELECT s.id, COALESCE(c.id, 0) AS reversal_id, s.doc_type
+        FROM erp_account_transactions s
+        LEFT JOIN erp_account_transactions c ON c.kind = 'fx_diff' AND c.doc_type = 'cancel' AND c.doc_id = s.id
+        WHERE s.account_id = '" . $account_id . "' AND s.kind = 'fx_diff'
+          AND (s.doc_type = 'fx_square' OR (s.doc_type = 'fx_diff' AND s.doc_id = '" . $invoice_id . "'))
+        ORDER BY s.id ASC");
+
+    if (!in_array('fx_square', array_column($squares, 'doc_type'), true)) {
+        return false;
+    }
+
+    $last = max(
+        (int) db_value("SELECT MAX(id) FROM erp_account_transactions
+            WHERE doc_type = 'invoice' AND doc_id = '" . $invoice_id . "' AND account_id = '" . $account_id . "'"),
+        (int) db_value("SELECT MAX(account_txn_id) FROM erp_settlements WHERE invoice_id = '" . $invoice_id . "'"),
+        (int) db_value("SELECT MAX(t.id) FROM erp_invoices r
+            JOIN erp_account_transactions t ON t.doc_type = 'return' AND t.doc_id = r.id
+            WHERE r.parent_invoice_id = '" . $invoice_id . "' AND r.doc_type = 'return' AND r.status <> 'cancelled'")
+    );
+
+    return erp_fx_square_holds($squares, $last);
+}
+
+/**
+ * Whether a standing difference of a square account counts everything up to
+ * a ledger row. Pure.
+ *
+ * @param array $squares  the account's fx_square rows and the invoice's own
+ *                        fx_diff rows: id, reversal_id (0 while it stands), doc_type
+ * @param int   $last     the last ledger row of the invoice and its money
+ * @return bool
+ */
+function erp_fx_square_holds($squares, $last)
+{
+    if ((int) $last <= 0) {
+        return false;
+    }
+
+    foreach ($squares as $square) {
+        if (((string) $square['doc_type'] !== 'fx_square') || ((int) $square['reversal_id'] > 0) || ((int) $square['id'] <= (int) $last)) {
+            continue;
+        }
+
+        $holds = true;
+
+        foreach ($squares as $earlier) {
+            if (((int) $earlier['id'] < (int) $square['id']) && ((int) $earlier['reversal_id'] > (int) $square['id'])
+                && (((string) $earlier['doc_type'] === 'fx_diff') || ((int) $earlier['id'] > (int) $last))) {
+                $holds = false;
+            }
+        }
+
+        if ($holds) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The difference that counted a movement: the first one standing after it,
+ * unless the account was at zero in between, which the movement then belongs
+ * to. Pure.
+ *
+ * @param array $moves    the account's movements in its currency by id: id,
+ *                        amount (above 0 for a debit)
+ * @param array $squares  ledger row the difference is keyed on, ascending
+ * @param int   $row_id   the movement
+ * @return int  the key, 0 for none
+ */
+function erp_fx_square_of($moves, $squares, $row_id)
+{
+    foreach ($squares as $key) {
+        if ((int) $key < (int) $row_id) {
+            continue;
+        }
+
+        $sum = 0;
+
+        foreach ($moves as $move) {
+            $sum += (int) $move['amount'];
+
+            if (((int) $move['id'] >= (int) $row_id) && ($sum === 0)) {
+                return ((int) $move['id'] === (int) $key) ? (int) $key : 0;
+            }
+        }
+
+        return 0;
+    }
+
+    return 0;
+}
+
+/**
+ * Take back the difference of a square account that counted a movement now
+ * cancelled.
+ *
+ * A paid invoice whose gap was part of it gets its own difference: the money
+ * that closed it stands. Runs inside the caller's transaction.
+ *
+ * @param int    $account_id
+ * @param string $currency    the account's
+ * @param int    $row_id      the cancelled movement's ledger row
+ * @param int    $created_by
+ * @return bool
+ */
+function erp_fx_square_withdraw($account_id, $currency, $row_id, $created_by)
+{
+    $account_id = (int) $account_id;
+    $code = escape($currency);
+
+    $squares = array_map('intval', array_column((array) db_items("SELECT DISTINCT s.doc_id FROM erp_account_transactions s
+        WHERE s.account_id = '" . $account_id . "' AND s.kind = 'fx_diff' AND s.doc_type = 'fx_square' AND s.doc_id >= '" . (int) $row_id . "'
+          AND NOT EXISTS (SELECT 1 FROM erp_account_transactions c
+              WHERE c.kind = 'fx_diff' AND c.doc_type = 'cancel' AND c.doc_id = s.id)
+        ORDER BY s.doc_id ASC"), 'doc_id'));
+
+    if (empty($squares)) {
+        return true;
+    }
+
+    $key = erp_fx_square_of((array) db_items("SELECT id, IF(direction = 'debit', amount, -amount) AS amount FROM erp_account_transactions
+        WHERE account_id = '" . $account_id . "' AND currency = '" . $code . "' AND id <= '" . $squares[0] . "'
+        ORDER BY id ASC"), $squares, $row_id);
+
+    if ($key === 0) {
+        return true;
+    }
+
+    $invoices = array();
+
+    foreach (erp_fx_auto_diff() ? (array) db_items("SELECT i.id, i.account_id, i.direction, i.currency, i.full_number
+        FROM erp_account_transactions t
+        JOIN erp_invoices i ON i.id = t.doc_id
+        WHERE t.account_id = '" . $account_id . "' AND t.doc_type = 'invoice' AND t.currency = '" . $code . "' AND t.id <= '" . $key . "'
+          AND i.doc_type = 'invoice' AND i.status = 'paid'
+        ORDER BY t.id ASC") : array() as $invoice) {
+        if (erp_fx_square_covers((int) $invoice['id'], $account_id)) {
+            $invoices[] = $invoice;
+        }
+    }
+
+    if (!erp_fx_reverse_entries('fx_square', $key, $created_by)) {
+        return false;
+    }
+
+    foreach ($invoices as $invoice) {
+        if (!erp_fx_post_difference($invoice, $created_by)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The last step of a posting: an account kept in a foreign currency that came
+ * to zero in it carries nothing in the home currency either.
+ *
+ * A closing invoice posts its own difference (erp_fx_post_difference()). This
+ * writes what no document accounts for, such as money given back over a
+ * return at another rate, on the date of the movement that brought the
+ * account to zero, and takes it back when a movement it counted is cancelled.
+ *
+ * An account that stood at zero with a balance left before this posting, and
+ * was not moved in its currency by it, is left as it is: its own screen says
+ * so and writes it (erp_fx_square_post()).
+ *
+ * Runs inside the transaction erp_tx_commit() is about to end.
+ *
+ * @return bool  false with the reason in erp_db_error()
+ */
+function erp_fx_square_settle()
+{
+    foreach ((array) $GLOBALS['_erp_tx_moves'] as $account_id => $moves) {
+        $account = db_item("SELECT id, currency FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
+        $currency = strtoupper(trim((string) ($account['currency'] ?? '')));
+
+        if (($currency === '') || ($currency === erp_base_currency())) {
+            continue;
+        }
+
+        $created_by = (int) end($moves)['created_by'];
+        $withdrawn = (array) ($GLOBALS['_erp_tx_withdrawn'] ?? array());
+        $moved = false;
+
+        foreach ($moves as $move) {
+            $moved = $moved || ($move['currency'] === $currency);
+
+            if (($move['doc_type'] === 'cancel') && ($move['kind'] !== 'fx_diff')) {
+                $withdrawn[] = ($move['reverses'] > 0) ? $move['reverses'] : (int) db_value("SELECT MIN(id) FROM erp_account_transactions
+                    WHERE doc_type IN ('invoice', 'return') AND doc_id = '" . $move['doc_id'] . "' AND account_id = '" . (int) $account_id . "'");
+            }
+        }
+
+        foreach (array_unique(array_filter($withdrawn)) as $row_id) {
+            if (((int) db_value("SELECT account_id FROM erp_account_transactions WHERE id = '" . (int) $row_id . "' LIMIT 1") === (int) $account_id)
+                && !erp_fx_square_withdraw((int) $account_id, $currency, (int) $row_id, $created_by)) {
+                return false;
+            }
+        }
+
+        // Read under the account's lock; what follows is a plain read.
+        $account = db_item("SELECT id, currency, balance_fc FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1 FOR UPDATE");
+        $left = erp_fx_auto_diff() ? erp_fx_square_left((array) $account) : null;
+
+        if ($left === null) {
+            continue;
+        }
+
+        if (!$moved && (erp_fx_square_position((int) $account_id, $currency, array_keys($GLOBALS['_erp_tx_moves'][$account_id]))['base'] !== 0)) {
+            continue;
+        }
+
+        if (!erp_fx_square_write((int) $account_id, $currency, $left, $moved ? $left['last_date'] : date('Y-m-d'), $created_by)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Write what an account at zero in its own currency has left, on request.
+ *
+ * On the date of the movement that brought it to zero, so a locked period
+ * refuses it.
+ *
+ * @param int $account_id
+ * @param int $created_by
+ * @return array ['success' => bool, 'amount' => int (home currency), 'error' => string]
+ */
+function erp_fx_square_post($account_id, $created_by = 0)
+{
+    $fail = function ($message) {
+        return array('success' => false, 'amount' => 0, 'error' => $message);
+    };
+
+    if (!erp_tx_begin()) {
+        return $fail(erp_tx_error());
+    }
+
+    // Before the figures are read: pressed twice, the second finds nothing.
+    if (!erp_lock_rows('erp_accounts', array((int) $account_id))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    $account = db_item("SELECT id, currency, balance_fc FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
+    $left = is_array($account) ? erp_fx_square_left($account) : null;
+
+    if ($left === null) {
+        erp_tx_rollback();
+        return $fail(lang('There is no exchange difference left to write on this account.'));
+    }
+
+    if (!erp_fx_square_write((int) $account_id, strtoupper(trim((string) $account['currency'])), $left, $left['last_date'], (int) $created_by)
+        || !erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(($error !== '') ? $error : lang('The exchange difference could not be written.'));
+    }
+
+    return array('success' => true, 'amount' => abs($left['base']), 'error' => '');
 }

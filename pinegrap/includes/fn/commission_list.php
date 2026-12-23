@@ -311,9 +311,10 @@ function pg_commission_order_refund_sql($ready)
 
 /**
  * The badge of a commission whose order's money went back in full or in
- * part, '' otherwise. A refund moves no commission by itself, so whoever
- * pays it sees that the sale it was worked out on got smaller. A cancelled
- * order has its own badge. Pure.
+ * part, '' otherwise. A partial refund moves no commission, so whoever pays
+ * it sees that the sale it was worked out on got smaller; the refund that
+ * gives back the last of the money through Returns voids it
+ * (pg_order_cancel_commissions()). A cancelled order has its own badge. Pure.
  *
  * @param array $record order_status, order_total, order_refunded (minor units)
  * @return string escaped

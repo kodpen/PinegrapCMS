@@ -2499,6 +2499,7 @@ function workspace_flows_parity_table()
 			array(array('ws_event_depth in ws_event'), 3, 'depth through events: a Workspace event carries the depth of the run that caused it'),
 			array(array('ws_event_depth in ws_step_run'), 3, 'depth through step boxes: a flow\'s step says its run\'s depth while it works, so the Workspace and site events it causes carry it'),
 			array(array('ws_event_depth in ws_step_change_approved_write'), 3, 'depth through an approved change: the change a role-3 member\'s box proposed is written at its run\'s depth, as a step box writes'),
+			array(array('ws_event_depth in ws_step_post_box_write'), 3, 'depth through a written post: a post a flow\'s box writes is a new form record, sent at its run\'s depth, so a flow starting on it stops at the chain limit'),
 			array(array('ws_event_depth in ws_flow_run_keep_failed'), 3, 'depth through a failed run: the failure is kept at the failed run\'s depth, so flows starting on one another\'s failures stop at the chain limit'),
 		),
 		'starts' => array(

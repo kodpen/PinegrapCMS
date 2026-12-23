@@ -640,9 +640,38 @@ function ws_wtable_row_last($table_id)
 }
 
 /**
- * The distinct text values the rows of a table hold in one column, as
- * stored: a status column's keys, read before its choices change so a new
- * choice never takes a key a row still holds.
+ * How many rows hold each text value in one column, as stored: a status
+ * column's keys.
+ *
+ * @param int  $table_id
+ * @param int  $column_id
+ * @param bool $bin       the table's deleted rows instead of its rows
+ * @return array value => rows
+ */
+function ws_wtable_column_held_counts($table_id, $column_id, $bin = false)
+{
+    if (!ws_wtables_ready() || ((int) $table_id <= 0) || ((int) $column_id <= 0) || ($bin && !ws_wtable_bin_ready())) {
+        return array();
+    }
+
+    $held = array();
+
+    foreach ((array) db_items("SELECT cells FROM " . ($bin ? 'ws_wtable_row_bin' : 'ws_wtable_rows') . " WHERE table_id = '" . (int) $table_id . "'") as $record) {
+        $cells = ws_wtable_cells_decode($record['cells'] ?? null);
+        $value = $cells[(string) (int) $column_id] ?? null;
+
+        if (is_string($value) && ($value !== '')) {
+            $held[$value] = ($held[$value] ?? 0) + 1;
+        }
+    }
+
+    return $held;
+}
+
+/**
+ * The distinct text values the rows of a table and its deleted rows hold in
+ * one column, read before a status column's choices change so a new choice
+ * never takes a key a row still holds, or would hold again once restored.
  *
  * @param int $table_id
  * @param int $column_id
@@ -650,22 +679,49 @@ function ws_wtable_row_last($table_id)
  */
 function ws_wtable_column_held_values($table_id, $column_id)
 {
-    if (!ws_wtables_ready() || ((int) $table_id <= 0) || ((int) $column_id <= 0)) {
-        return array();
-    }
+    $held = ws_wtable_column_held_counts($table_id, $column_id) + ws_wtable_column_held_counts($table_id, $column_id, true);
 
-    $held = array();
+    return array_map('strval', array_keys($held));
+}
 
-    foreach ((array) db_items("SELECT cells FROM ws_wtable_rows WHERE table_id = '" . (int) $table_id . "'") as $record) {
-        $cells = ws_wtable_cells_decode($record['cells'] ?? null);
-        $value = $cells[(string) (int) $column_id] ?? null;
+/**
+ * The choices a status column would lose while rows hold them: their
+ * labels with how many rows do, in the column's order. Those rows would
+ * show no choice, and their next save would drop it. Pure.
+ *
+ * @param array $was  the column's choices (key, label)
+ * @param array $now  the choices it is given
+ * @param array $held key => rows (ws_wtable_column_held_counts())
+ * @return array[] label, rows
+ */
+function ws_wtable_choices_lost($was, $now, $held)
+{
+    $kept = array_map('strval', array_column((array) $now, 'key'));
+    $lost = array();
 
-        if (is_string($value) && ($value !== '')) {
-            $held[$value] = true;
+    foreach ((array) $was as $choice) {
+        $key = (string) ($choice['key'] ?? '');
+
+        if (!in_array($key, $kept, true) && !empty($held[$key])) {
+            $lost[] = array('label' => (string) ($choice['label'] ?? $key), 'rows' => (int) $held[$key]);
         }
     }
 
-    return array_map('strval', array_keys($held));
+    return $lost;
+}
+
+/**
+ * The choices of ws_wtable_choices_lost() in one line: "Finished (12),
+ * Waiting (3)". Pure.
+ *
+ * @param array[] $lost
+ * @return string
+ */
+function ws_wtable_choices_lost_text($lost)
+{
+    return implode(', ', array_map(function ($choice) {
+        return (string) $choice['label'] . ' (' . (int) $choice['rows'] . ')';
+    }, (array) $lost));
 }
 
 /**
@@ -1085,7 +1141,7 @@ function ws_wtable_row_update_cells_check($viewer, $table, $row, $input)
     }
 
     $key = ws_wtable_key_cells_refusal((int) $table['id'], $columns,
-        ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells'] ?? null), $cells['cells']), (int) $row['id']);
+        ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells'] ?? null), $cells['cells']), (int) $row['id'], ws_wtable_cells_decode($row['cells'] ?? null));
 
     if ($key === null) {
         $key = ws_wtable_link_cells_refusal($viewer, $columns, $cells['cells'], ws_wtable_cells_decode($row['cells'] ?? null));

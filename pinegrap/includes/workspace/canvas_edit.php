@@ -347,7 +347,8 @@ function ws_canvas_edit_split_mode($op)
  *              scene
  *
  * add takes type: svg (the default), text, picture, shape or icon
- * (canvas_layer_write.php), and name and lock for any of them.
+ * (canvas_layer_write.php), and name, lock, the style and the looks of its
+ * type for any single layer. A field it does not know is refused by name.
  * add and svg take layers: split for a layer per top-level element
  * (canvas_split.php), words for its texts and pictures apart from the art
  * (canvas_split_words.php), one (the default) for one imported layer.
@@ -496,7 +497,18 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail('type', $i);
             }
 
-            $layer = ($op['type'] === 'data') ? ws_canvas_data_write_layer($doc, $op, $tables) : ws_canvas_write_layer($doc, $op, $file, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+            $unknown = ws_canvas_write_add_unknown($op);
+
+            if ($unknown !== '') {
+                return $fail('field:' . $unknown, $i);
+            }
+
+            $catalog = ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts();
+            $layer = ($op['type'] === 'data') ? ws_canvas_data_write_layer($doc, $op, $tables) : ws_canvas_write_layer($doc, $op, $file, $catalog);
+
+            if (is_array($layer)) {
+                $layer = ws_canvas_write_add_look($layer, $op, $catalog);
+            }
 
             if (!is_array($layer)) {
                 return $fail($layer, $i);
@@ -519,6 +531,12 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         }
 
         if ($kind === 'add') {
+            $unknown = ws_canvas_write_add_unknown($op, $mode);
+
+            if ($unknown !== '') {
+                return $fail('field:' . $unknown, $i);
+            }
+
             $svg = $op['svg'] ?? '';
 
             if (!is_string($svg) || (strlen($svg) > ws_canvas_svg_max_bytes())) {
@@ -561,7 +579,11 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail('box', $i);
             }
 
-            $layer = ws_canvas_edit_named($layer, $doc, $op);
+            $layer = ws_canvas_write_add_look($layer, $op, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+
+            if (is_array($layer)) {
+                $layer = ws_canvas_edit_named($layer, $doc, $op);
+            }
 
             if (!is_array($layer)) {
                 return $fail($layer, $i);
@@ -839,6 +861,11 @@ function ws_canvas_edit_doc_object($edited)
  */
 function ws_canvas_edit_error_text($error)
 {
+    // The field's name is the caller's own word: a few letters of it do.
+    if (strncmp($error, 'field:', 6) === 0) {
+        return lang(array('string' => 'This add does not take the field {var:1}.', 'vars' => mb_substr(substr($error, 6), 0, 60)));
+    }
+
     switch ($error) {
         case 'operations':
             return lang('Send the changes as a list of operations.');
