@@ -696,6 +696,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
         '^^__item_remove_url^^'           => h($remove_url),
+        // The accessible name of the row's remove link (_eo_name_remove_link()).
+        '^^__item_remove_label^^'         => h(pg_sw_remove_label($title)),
         '^^__item_form_html^^'            => $extra_html,
         '^^__item_form_data_html^^'       => $form_part,
         '^^__item_gift_card_html^^'       => $gc_part,
@@ -976,6 +978,7 @@ function _eo_apply_action_bindings(&$tree)
         && isset($tree['props']['contentType']) && $tree['props']['contentType'] === 'link') {
         $tree['props']['href'] = '^^__item_remove_url^^';
     }
+    if ($action === 'remove_from_cart') _eo_name_remove_link($tree);
     if ($action !== '' && isset($tree['type']) && $tree['type'] === 'semantic') {
         // Override / inject these attrs unconditionally on action-bound nodes.
         $force_attrs = array();
@@ -1048,6 +1051,57 @@ function _eo_apply_action_bindings(&$tree)
         foreach ($tree['children'] as $i => $_child) {
             _eo_apply_action_bindings($tree['children'][$i]);
         }
+    }
+}
+
+// Names a cart row's remove link after its product and hides the icons drawn
+// in it: an icon font's glyph is text, so it was the whole name of the link,
+// before its title. A name the design gives is kept. A link with words of its
+// own keeps them in its name, so it can still be asked for by what it shows.
+function _eo_name_remove_link(&$node)
+{
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as $i => $_child) _eo_hide_icons($node['children'][$i]);
+    }
+    foreach (array('aria-label', 'aria-labelledby') as $attr) {
+        if (trim(_user_attr_value($node['props'], $attr)) !== '') return;
+    }
+    $words = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(_eo_node_words($node)), ENT_QUOTES, 'UTF-8')));
+    if (strpos($words, '^^') !== false) return;
+    $attrs = array();
+    foreach ((array)($node['props']['_attrs'] ?? array()) as $attr) {
+        if (is_array($attr) && strtolower((string)($attr['name'] ?? '')) === 'aria-label') continue;
+        $attrs[] = $attr;
+    }
+    $attrs[] = array('name' => 'aria-label', 'value' => ($words === '' || $words === lang('Remove'))
+        ? '^^__item_remove_label^^' : $words . ': ^^__item_name^^');
+    $node['props']['_attrs'] = $attrs;
+}
+
+// The words a node of the tree and its children draw.
+function _eo_node_words($node)
+{
+    if (!is_array($node)) return '';
+    $words = isset($node['props']['text']) && is_scalar($node['props']['text']) ? (string)$node['props']['text'] : '';
+    if (!empty($node['props']['_bindings']['text'])) $words .= ' ^^';
+    foreach ((array)($node['children'] ?? array()) as $child) $words .= ' ' . _eo_node_words($child);
+    return $words;
+}
+
+// Hides the icons of a node and its children from a screen reader: the
+// designer's icon and an element with a class of the icon font.
+function _eo_hide_icons(&$node)
+{
+    if (!is_array($node)) return;
+    $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+    $icon = ($node['type'] ?? '') === 'content'
+        ? ($props['contentType'] ?? '') === 'icon'
+        : preg_match('/(?:^|\s)bi(?:\s|$)/', (string)($props['cssClass'] ?? '')) && trim(_eo_node_words($node)) === '';
+    if ($icon && _user_attr_value($props, 'aria-hidden') === '') {
+        $node['props']['_attrs'][] = array('name' => 'aria-hidden', 'value' => 'true');
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as $i => $_child) _eo_hide_icons($node['children'][$i]);
     }
 }
 
@@ -2679,8 +2733,8 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
-          .     '<a href="' . h($remove_url) . '" class="text-danger" title="' . h(lang('Remove')) . '">'
-          .       '<i class="bi bi-x-lg"></i>'
+          .     '<a href="' . h($remove_url) . '" class="text-danger" title="' . h(lang('Remove')) . '" aria-label="' . h(pg_sw_remove_label($title)) . '">'
+          .       '<i class="bi bi-x-lg" aria-hidden="true"></i>'
           .     '</a>'
           .   '</td>'
           . '</tr>';
