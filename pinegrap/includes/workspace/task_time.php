@@ -870,6 +870,7 @@ function ws_task_time_channel($viewer, $user, $channel)
     $sums = db_item("SELECT COALESCE(SUM(tt.minutes), 0) AS total,
             COALESCE(SUM(IF(tt.worked_on >= '" . e(date('Y-m-01')) . "', tt.minutes, 0)), 0) AS month,
             COALESCE(SUM(IF(tt.billable = 1 AND tt.invoice_id = 0, tt.minutes, 0)), 0) AS unbilled,
+            MIN(IF(tt.billable = 1 AND tt.invoice_id = 0, tt.worked_on, NULL)) AS unbilled_from,
             COUNT(*) AS entries " . $from);
 
     $by_person = array();
@@ -926,8 +927,25 @@ function ws_task_time_channel($viewer, $user, $channel)
         'invoices'       => $invoices,
         'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
         'today'          => date('Y-m-d'),
-        'month_start'    => date('Y-m-01'),
+        // The first day the draft form opens with.
+        'from'           => ws_task_time_form_from(date('Y-m-01'), $sums['unbilled_from'] ?? null),
     );
+}
+
+/**
+ * The first day the draft form opens with: the month's first, or the day of
+ * the oldest unbilled time when that is earlier, so that time written late
+ * for a month already billed is not left behind unseen. Pure.
+ *
+ * @param string      $month_start Y-m-d
+ * @param string|null $oldest      Y-m-d, null when nothing is unbilled
+ * @return string Y-m-d
+ */
+function ws_task_time_form_from($month_start, $oldest)
+{
+    $oldest = (string) $oldest;
+
+    return (($oldest > '0000-00-00') && ($oldest < (string) $month_start)) ? $oldest : (string) $month_start;
 }
 
 /**

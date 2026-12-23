@@ -68,3 +68,14 @@ function test_hourly_consultant_undoing_a_drafts_tie_warns()
 	pg_assert_true($draft['confirm'] !== $cancelled['confirm']);
 	pg_assert_same($cancelled['confirm'], ws_task_time_invoice_state(null)['confirm']);
 }
+
+// Hours written after last month was billed, or a timer left running over
+// the turn of the month, were before the form's first day and stayed out of
+// every draft made with the days it opened with.
+function test_hourly_consultant_form_opens_at_the_oldest_unbilled_day()
+{
+	pg_assert_same('2026-11-28', ws_task_time_form_from('2026-12-01', '2026-11-28'));
+	pg_assert_same('2026-12-01', ws_task_time_form_from('2026-12-01', '2026-12-09'));
+	pg_assert_same('2026-12-01', ws_task_time_form_from('2026-12-01', null), 'nothing unbilled');
+	pg_assert_same('2026-12-01', ws_task_time_form_from('2026-12-01', '0000-00-00'));
+}
