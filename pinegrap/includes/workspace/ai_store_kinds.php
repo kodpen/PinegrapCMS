@@ -923,9 +923,30 @@ function ws_ai_store_record_label($type, $id)
 }
 
 /**
- * A record by the first of its kind's name columns that is filled, as
- * ws_change_record_name() names it (whole, a "<" in it too), else by its
- * number. Unescaped. Pure.
+ * A name of this file's kinds as it is shown: whole. Each of them is stored
+ * as plain text, never by a text editor, so "Size <b>" holds no markup and
+ * ws_change_name_text() would cut it. Only what a message reads as a mention
+ * or a record ("<@user:5>", "<#task:3>") goes, since a decision holds the
+ * name in its text; repeated, as taking one out can close another.
+ * Unescaped. Pure.
+ *
+ * @param string|null $value
+ * @return string
+ */
+function ws_ai_store_name_text($value)
+{
+    $text = (string) $value;
+
+    do {
+        $text = (string) preg_replace('/<[@#!][a-z_]+(?::[0-9]*)?>/i', '', $text, -1, $count);
+    } while ($count > 0);
+
+    return trim($text);
+}
+
+/**
+ * A record by the first of its kind's name columns that is filled, whole
+ * (ws_ai_store_name_text()), else by its number. Unescaped. Pure.
  *
  * @param array $kind one of ws_ai_store_kinds()
  * @param int   $id
@@ -935,7 +956,7 @@ function ws_ai_store_record_label($type, $id)
 function ws_ai_store_name_of($kind, $id, $row)
 {
     foreach ((array) ($kind['names'] ?? array()) as $column) {
-        $name = ws_change_name_text($row[$column] ?? '');
+        $name = ws_ai_store_name_text($row[$column] ?? '');
 
         if ($name !== '') {
             return mb_substr($name, 0, 120);
