@@ -130,3 +130,62 @@ function test_privacy_address_left_counts_a_record_once()
 	pg_privacy_address_left(null, array(), true);
 	pg_assert_same('', pg_privacy_address_left_text(0), 'nothing to say');
 }
+
+// With people to tell apart, a row found by a shared value is never taken
+// without knowing its table, and a request or a rhythm not by its contact.
+function test_privacy_erase_where_with_a_shared_address()
+{
+	$scope = array('meant' => array('contact_ids' => array(8), 'user_ids' => array(), 'names' => array(), 'address_only' => false),
+		'own' => array('emails' => array(), 'phones' => array()), 'emails' => array('home@example.com'), 'phones' => array('1'), 'contact_ids' => array(8), 'order_ids' => array(3));
+
+	pg_assert_same('', pg_privacy_erase_where(array('email' => 'emails', 'phone' => 'phones'), $scope), 'no table, nothing found');
+	pg_assert_same('(`contact_id` IN (8))', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'orders'), 'a contact finds its own');
+	pg_assert_same('', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'privacy_requests'), 'a request is tied by the address');
+	pg_assert_same('', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'customer_rhythm'), 'a rhythm is the whole address\'s');
+	pg_assert_same("(`email` IN ('home@example.com'))", pg_privacy_erase_where(array('email' => 'emails'), array('emails' => array('home@example.com'))), 'not shared: as before');
+}
+
+// Every door gives the ticks on and stops when nobody is ticked, before
+// anything is read, sent or erased.
+function test_privacy_people_are_asked_at_every_door()
+{
+	$source = function ($file) {
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+	$before = function ($text, $first, $then, $message) {
+		$a = strpos($text, $first);
+		$b = strpos($text, $then);
+		pg_assert_true(($a !== false) && ($b !== false) && ($a < $b), $message);
+	};
+
+	$build = pg_test_function_source('pg_privacy_export_build');
+	$before($build, "!empty(\$found['choose'])", 'pg_privacy_export_collect(', 'the pack');
+	$erase = pg_test_function_source('pg_privacy_erase');
+	$before($erase, "!empty(\$found['choose'])", 'pg_privacy_erase_run(', 'the erasure');
+
+	foreach (array('privacy_export.php', 'privacy_erase.php') as $file) {
+		pg_assert_contains('pg_privacy_people_input($_POST) + ', $source($file), $file . ': the ticks are read');
+		pg_assert_contains('pg_privacy_people_hidden(', $source($file), $file . ': and go on with its forms');
+	}
+
+	$requests = $source('includes/fn/privacy_requests.php');
+	pg_assert_contains('pg_privacy_link_prepare($request, $operator, $choice)', $requests, 'the pack behind the link');
+	pg_assert_contains('pg_privacy_erase($input, $operator, true, (int) $request[\'id\'])', $requests, 'Erase and send');
+	$centre = $source('includes/privacy_centre_requests.php');
+	$before($centre, '!pg_privacy_request_people_same(', 'pg_privacy_request_send($requests_request', 'other ticks than those shown are not sent');
+	pg_assert_contains('pg_privacy_link_resend($requests_request, $requests_operator, pg_privacy_people_input($_POST))', $centre, 'Send a new link');
+}
+
+function test_privacy_request_people_same()
+{
+	$kept = isset($_SESSION['pg_privacy_request_people']) ? $_SESSION['pg_privacy_request_people'] : null;
+
+	pg_assert_false(pg_privacy_request_people_keep(7, array('people' => array(), 'address_only' => false)), 'nothing ticked');
+	pg_assert_true(pg_privacy_request_people_same(7, array('people' => null, 'address_only' => false)), 'an address nobody shares sends no ticks');
+	pg_assert_true(pg_privacy_request_people_keep(7, array('people' => array('n2', 'n1'), 'address_only' => false)), 'ticked');
+	pg_assert_true(pg_privacy_request_people_same(7, array('people' => array('n1', 'n2'), 'address_only' => false)), 'the same');
+	pg_assert_false(pg_privacy_request_people_same(7, array('people' => array('n1'), 'address_only' => false)), 'one less');
+	pg_assert_false(pg_privacy_request_people_same(8, array('people' => array('n1', 'n2'), 'address_only' => false)), 'another request');
+
+	$_SESSION['pg_privacy_request_people'] = $kept;
+}

@@ -432,6 +432,29 @@ function pg_privacy_address_form_ids(array $form_ids, $meant)
 }
 
 /**
+ * Of form fields that hold an address, those in a submission or an order
+ * about the people meant; all of them when the address is not shared.
+ *
+ * @param int[]      $cell_ids  form_data ids
+ * @param array|null $meant
+ * @return int[]
+ */
+function pg_privacy_address_cell_ids(array $cell_ids, $meant)
+{
+    if (!is_array($meant) || !$cell_ids) {
+        return $cell_ids;
+    }
+
+    $cells = (array) db_items("SELECT id, form_id, order_id FROM form_data WHERE " . _pg_privacy_export_in('id', $cell_ids));
+    $forms = pg_privacy_address_form_ids(_pg_privacy_export_column($cells, 'form_id'), $meant);
+    $orders = _pg_privacy_address_ids('orders', _pg_privacy_address_rows('orders', 'id', _pg_privacy_export_column($cells, 'order_id')), $meant);
+
+    return _pg_privacy_export_column(array_filter($cells, function ($cell) use ($forms, $orders) {
+        return in_array((int) $cell['form_id'], $forms, true) || in_array((int) $cell['order_id'], $orders, true);
+    }), 'id');
+}
+
+/**
  * The names records of some addresses carry that no contact and no account
  * holds: people staff can tick though they have no contact.
  *
