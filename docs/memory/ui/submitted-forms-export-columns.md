@@ -11,3 +11,7 @@ module: submitted_form_list
 ## Which form is exported?
 - One: the Custom Form filter, or the single checked form of the advanced filters. `export_forms()` in the browser refuses [All] and more than one checked form.
 - A form name on several pages is one form: its pages' fields are matched by name (`ui/forms-list-by-name.md`); every column holds the ids of that name's fields.
+
+## What type has a cell in Export to Excel?
+- A rating's and a scale's answer is a number, a date field's a date, everything else text (`pg_submitted_form_export_types()`, by column place, as a field may be named "submitted"). A text box stays text, so a phone number keeps its first 0. "Export this view to Excel" does the same.
+- Before #19109 they were text: no average and no sort in Excel. The CSV is unchanged.
