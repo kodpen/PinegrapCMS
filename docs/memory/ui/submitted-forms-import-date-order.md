@@ -5,7 +5,7 @@ module: submitted_form_import
 ---
 
 ## What does the screen say about dates?
-- Under the file box and the form picker: "Dates are read month first: 05/04/2026 is 4 May 2026." (or day first), before Import is pressed. Before, 05.04.2026 became 4 May on a month-first site without a word.
+- Under the file box and the form picker: "Dates are read month first: 05/04/2026 is 4 May 2026." (or day first), before Import is pressed. Before, 05.04.2026 became 4 May on a month-first site without a word (PR #18636).
 - The sentence is `pg_import_cell_date_order_text()`, the one of the Data tables' import (`workspace/workflow-table-import-date-order.md`). The order stays the site's; it is no choice.
 
 ## When does it show?
