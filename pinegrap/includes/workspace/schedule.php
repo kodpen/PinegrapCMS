@@ -754,7 +754,44 @@ function ws_assignment_pool($pool, $user_ids, $team_ids, $can)
 }
 
 /**
- * What handing a piece of work to these people would do to their days.
+ * Whose days a change of a task is checked against: everybody on it when it
+ * is new, was closed, or its dates, estimate or department change; otherwise
+ * only the people the change brings on. Somebody already on it whose leave
+ * was planned later stops no change of its words, and handing part of it to
+ * a colleague is not refused for the one who stays on it. Pure.
+ *
+ * @param array|null $current the stored task, null for a new one
+ * @param int[]      $before  the people on it now
+ * @param array      $task    the task as it would be
+ * @param int[]      $after   the people on it then
+ * @return int[]
+ */
+function ws_assignment_told($current, $before, $task, $after)
+{
+    $after = array_values(array_map('intval', (array) $after));
+
+    if (!is_array($current) || !ws_task_is_open((string) $current['status'])) {
+        return $after;
+    }
+
+    foreach (array('start_date', 'due_date') as $field) {
+        if (ws_task_date_value($current[$field] ?? null) !== ws_task_date_value($task[$field] ?? null)) {
+            return $after;
+        }
+    }
+
+    foreach (array('estimate_minutes', 'department_id') as $field) {
+        if ((int) ($current[$field] ?? 0) !== (int) ($task[$field] ?? 0)) {
+            return $after;
+        }
+    }
+
+    return array_values(array_diff($after, array_map('intval', (array) $before)));
+}
+
+/**
+ * What handing a piece of work to these people would do to their days. For a
+ * task that exists, only what the change itself brings (ws_assignment_told()).
  *
  * @param array $viewer
  * @param array $task        the task as it would be: title, start_date, due_date,
@@ -773,13 +810,23 @@ function ws_assignment_check($viewer, $task, $user_ids)
         return $out;
     }
 
+    $told = $user_ids;
+
+    if ((int) ($task['id'] ?? 0) > 0) {
+        $told = ws_assignment_told(ws_task((int) $task['id']), ws_task_assignee_ids((int) $task['id']), $task, $user_ids);
+
+        if (empty($told)) {
+            return $out;
+        }
+    }
+
     $names = ws_people($user_ids);
 
     if ($department_id > 0) {
         $department = ws_department($department_id);
         $members = ws_department_member_ids($department_id);
 
-        foreach ($user_ids as $user_id) {
+        foreach ($told as $user_id) {
             if (!in_array($user_id, $members, true)) {
                 $out['items'][] = array(
                     'user_id' => $user_id,
@@ -810,7 +857,7 @@ function ws_assignment_check($viewer, $task, $user_ids)
         );
     }
 
-    foreach ($user_ids as $user_id) {
+    foreach ($told as $user_id) {
         $name = $names[$user_id]['name'] ?? '';
         $over = array();
         $leave = array();
