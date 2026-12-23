@@ -195,3 +195,13 @@ function test_api_inventory_stamp_is_assigned_first()
 	pg_assert_true(strpos($apply, 'SET " . ($moved ? "timestamp = UNIX_TIMESTAMP()" : api_inventory_stamp_sql(') !== false, 'stock per location');
 	pg_assert_true(strpos($apply, 'if (!$changed) {') < strpos($apply, "pg_announce('inventory.changed'"), 'an unchanged level is not announced');
 }
+
+// Each item of the answer names the product by the codes it was sent with:
+// sku is the product id, barcode the barcode.
+function test_api_inventory_item_codes()
+{
+	pg_assert_same(array('id' => 500, 'sku' => '500', 'barcode' => ''), api_inventory_item_codes(500, ''));
+	pg_assert_same(array('id' => 500, 'sku' => '869', 'barcode' => '869'), api_inventory_item_codes(500, '869'), 'sku keeps the barcode for clients that match on it');
+	pg_assert_same(array('id' => 0, 'sku' => '869', 'barcode' => '869'), api_inventory_item_codes(0, '869'), 'a barcode no product has');
+	pg_assert_true(array_key_exists('barcode', api_inventory_batch_schema()['items'][0]), 'the reference names it');
+}

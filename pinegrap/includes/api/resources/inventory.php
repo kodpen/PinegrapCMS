@@ -108,6 +108,20 @@ function api_inventory_item_target($item) {
 
 }
 
+// The codes an item of the answer carries: the product's id, sku (the id as
+// GET /products writes it) and the barcode sent. An item sent by its barcode
+// keeps it in sku too, where it stood alone before barcode was answered, so a
+// client that finds its row by that still does. Pure.
+function api_inventory_item_codes($id, $barcode) {
+
+	return array(
+		'id'      => (int)$id,
+		'sku'     => ($barcode !== '') ? (string)$barcode : (((int)$id > 0) ? (string)(int)$id : ''),
+		'barcode' => (string)$barcode
+	);
+
+}
+
 // The sentence for each of those errors.
 function api_inventory_item_target_message($error) {
 
@@ -253,7 +267,7 @@ function api_inventory_bulk($params) {
 
 		if ($op !== 'set' && $op !== 'adjust') {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('op must be set or adjust.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('op must be set or adjust.'));
 
 			continue;
 
@@ -263,7 +277,7 @@ function api_inventory_bulk($params) {
 
 		if ($quantity === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('quantity must be a whole number.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('quantity must be a whole number.'));
 
 			continue;
 
@@ -271,7 +285,7 @@ function api_inventory_bulk($params) {
 
 		if ($quantity === false) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang(array(
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang(array(
 				'string' => 'quantity must be between {var:1} and {var:2}.',
 				'vars'   => array(-API_INVENTORY_QUANTITY_LIMIT, API_INVENTORY_QUANTITY_LIMIT)
 			)));
@@ -284,7 +298,7 @@ function api_inventory_bulk($params) {
 
 		if ($location === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('location is not a stock location of this site.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('location is not a stock location of this site.'));
 
 			continue;
 
@@ -296,12 +310,9 @@ function api_inventory_bulk($params) {
 
 			$applied++;
 
-			$entry = array(
-				'index'     => $index,
-				'id'        => ($outcome['inventory'] === null) ? $id : $outcome['inventory']['id'],
-				'sku'       => $sku,
-				'status'    => 'ok'
-			);
+			$entry = array('index' => $index)
+				+ api_inventory_item_codes(($outcome['inventory'] === null) ? $id : $outcome['inventory']['id'], $sku)
+				+ array('status' => 'ok');
 
 			// Absent on a dry run rather than filled with the levels as they
 			// stand: a caller that read those as the outcome would be reading the
@@ -316,10 +327,7 @@ function api_inventory_bulk($params) {
 
 		} else {
 
-			$results[] = array(
-				'index'   => $index,
-				'id'      => $id,
-				'sku'     => $sku,
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array(
 				'status'  => $outcome['status'],
 				'message' => ($outcome['status'] === 'refused')
 					? lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.')
@@ -1273,6 +1281,7 @@ function api_inventory_batch_schema() {
 			'index'     => 'integer',
 			'id'        => 'integer',
 			'sku'       => 'string',
+			'barcode'   => 'string',
 			'status'    => 'string',
 			'message'   => 'string',
 			'inventory' => 'Inventory'
