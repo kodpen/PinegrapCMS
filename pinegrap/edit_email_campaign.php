@@ -140,6 +140,13 @@ if ($_POST) {
 
         $field_errors = pg_email_campaign_field_errors($checked_fields);
 
+        // A plain text body emptied by a correction is refused as on create.
+        $body_error = pg_email_campaign_body_error($format, $_POST['body']);
+
+        if ($body_error !== '') {
+            $field_errors['body'] = $body_error;
+        }
+
         if ($new_status === null) {
             $field_errors['status'] = lang('Select a status.');
         }

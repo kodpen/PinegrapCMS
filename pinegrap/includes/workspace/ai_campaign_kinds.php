@@ -128,7 +128,7 @@ function ws_ai_campaign_kinds()
 /**
  * Whether a campaign may take this change, as the campaign screen and
  * POST /campaigns/{id} allow it: never a sent one, a subject not empty, the
- * body of a plain-text one only, addresses that are addresses (empty for
+ * body of a plain-text one only and never blank, addresses that are addresses (empty for
  * none, as on the screen). A delete is refused nothing but a missing
  * campaign. Pure but for lang().
  *
@@ -153,6 +153,16 @@ function ws_ai_campaign_refusal($action, $record, $values)
 
     if (array_key_exists('body', (array) $values) && ((string) ($record['format'] ?? '') !== 'plain_text')) {
         return lang('An HTML campaign sends the page as it was when the campaign was made, so its message cannot be changed.');
+    }
+
+    if (array_key_exists('body', (array) $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
+
+        $body_error = pg_email_campaign_body_error((string) ($record['format'] ?? ''), $values['body']);
+
+        if ($body_error !== '') {
+            return $body_error;
+        }
     }
 
     foreach (array('from_email', 'reply_to') as $key) {
