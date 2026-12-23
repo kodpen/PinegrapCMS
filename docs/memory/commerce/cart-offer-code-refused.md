@@ -15,6 +15,9 @@ entered (…) could not be found" / "is not available at this time" and sets
   code still applies;
 - the affiliate check does not run for the refused code.
 
+`express_order.php` does the same for a code sent with "Complete Order"
+(`express-order-code-with-purchase.md`).
+
 An emptied box still clears the order's code; a valid code whose offer's
 requirements are not met is kept with a notice, as before.
 

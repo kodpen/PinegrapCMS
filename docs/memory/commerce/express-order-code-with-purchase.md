@@ -15,6 +15,7 @@ module: widgets_express_order
 - Classic cart (`shopping_cart.php`): the box is read on Checkout as on Update, so nothing is lost.
 - Designer cart: the box is a form of its own (`submit_special_offer_code`), so "Checkout" does not send a code that was typed and not applied. Not changed here: the form is drawn in `includes/fn/widgets_cart.php`.
 - Order preview: no offer code box.
+- The gift card box of Express Order has the same fault (a card typed and sent with the purchase button is not applied): open, #18855.
 
 Test: `tests/express_order_code_submit_test.php`.
 
