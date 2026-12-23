@@ -5,9 +5,9 @@ module: contacts
 ---
 
 ## What does My Account show a switched-off affiliate?
-- While the code has a `pending` or `payable` commission, the Affiliate part stays with its totals and list, without the link, and says "Your affiliate account is not active. The commissions you are owed are still paid." (`pg_affiliate_account_part()`, `includes/fn/contacts.php`). Without one it goes, as before.
+- While the code has a `pending` or `payable` commission, the Affiliate part stays with its totals and list, without the link, and says "Your affiliate account is not active." (`pg_affiliate_account_part()`, `includes/fn/contacts.php`). Without one it goes, as before.
 - Due recurring commissions are written first, as for an approved affiliate, so one that falls due today counts.
-- A code an approved contact also holds (old imports) shows nothing to the one who is off: the commissions are the other's.
+- A code a second contact also holds (old imports) shows nothing to the one who is off (`pg_affiliate_commissions_are_own()`): the commissions may be the other's.
 - Before, the whole part went with the switch, so what was owed could not be seen and nothing said why.
 
 ## What about a site's own layout of the My Account page?
