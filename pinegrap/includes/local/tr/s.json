@@ -3067,6 +3067,7 @@
     "Several files": "Birden çok dosya",
     "Several people are typing…": "Birkaç kişi yazıyor…",
     "Several people have the username {var:1}, so nobody is assigned by it: pick the person from the @ list.": "{var:1} kullanıcı adı birden çok kişiye ait, bu yüzden kimseye atanmıyor: kişiyi @ listesinden seçin.",
+    "Several people have the username {var:1}, so nobody is invited by it: pick the person from the @ list.": "{var:1} kullanıcı adı birden çok kişiye ait, bu yüzden kimse davet edilmiyor: kişiyi @ listesinden seçin.",
     "Several places": "Birden fazla yer",
     "Several reads at once": "Birden çok okuma tek seferde",
     "Several recipients": "Birden fazla alıcı",

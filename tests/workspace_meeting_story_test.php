@@ -172,3 +172,23 @@ console.log(JSON.stringify([
 
 	pg_assert_same(array('2026-12-21', '2027-01-04', '2027-03-30', '2026-12-29', '2026-12-31', '2026-12-30', true), json_decode(implode('', $lines), true), 'earlier, later, over a clock change, after a new last day, over an emptied field, without a last day');
 }
+
+// /meeting invites whom /task would assign: a tag, or a username typed.
+function test_workspace_meeting_command_invites_typed_names_and_the_team_only()
+{
+	$team = array(array('id' => 3, 'username' => 'zehra'), array('id' => 5, 'username' => 'ayse.yilmaz'), array('id' => 7, 'username' => 'Çağrı'));
+	$now = strtotime('2026-10-21 15:00:00');
+	$viewer = array('id' => 3);
+	$data = ws_command_meeting_people($viewer, ws_command_meeting_data('16:00 Budget @ayse.yilmaz, @cagri <@user:99>', $now), $team);
+
+	pg_assert_same(array(3, 5, 7), $data['people'], 'the writer, the typed names; nobody outside the team');
+	pg_assert_same('Budget', $data['title'], 'their names leave the title');
+
+	$data = ws_command_meeting_people($viewer, ws_command_meeting_data('16:00 Drinks @home', $now), $team);
+	pg_assert_same(array(3), $data['people'], 'a word nobody is called');
+	pg_assert_same('Drinks @home', $data['title'], 'stays in the title');
+	pg_assert_same(array('home'), $data['typed_unknown'] ?? null, 'and is told in the live line');
+
+	$away = ws_command_away_data('2026-10-22 Trip', '2026-10-21');
+	pg_assert_same($away, ws_command_meeting_people($viewer, $away, $team), 'leave is left as it is');
+}
