@@ -180,3 +180,28 @@ console.log(JSON.stringify(calls));');
 
 	pg_assert_same(array('newest', 'timer', 'newest', 'timer'), $result, 'sent in a window: the newest page, and the looks go on');
 }
+
+// A message that comes while Files, Decisions or the board is open is kept
+// for the conversation: the look marks it read and asks after it from then
+// on, so it never came again.
+function test_workspace_channel_long_message_on_another_tab_is_kept()
+{
+	$source = workspace_channel_long_test_method('sync');
+	$result = workspace_channel_long_test_node($source . '
+var settle, document = { hasFocus: function () { return true; } }, window = {}, CFG = { me: 1 }, BOOT = {};
+function api() { return new Promise(function (resolve) { settle = resolve; }); }
+function soundOn() { return false; }
+function summaryLookDue() { return false; }
+var screen = { channel: { id: 1, pin: null }, tab: "files", lastId: 50, messages: [{ id: 50 }], answersShown: [], sideKey: "",
+	typingMark: function () {}, drawTyping: function () {}, drawSide: function () {}, refreshDirectHead: function () {}, openThreadId: function () { return 0; }, afterSync: function () {},
+	findMessage: function (id) { return this.messages.filter(function (m) { return m.id === id; })[0] || null; } };
+sync.call(screen, false, true);
+settle({ messages: [{ id: 50, file_group: 50 }, { id: 51 }], now: 1, channels: [] });
+setTimeout(function () { console.log(JSON.stringify([screen.messages.map(function (m) { return m.id; }), screen.messages[0].file_group || 0, screen.lastId])); }, 5);');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(50, 51), 50, 51), $result, 'the message is in the conversation the tab goes back to');
+}

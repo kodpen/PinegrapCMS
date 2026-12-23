@@ -31364,6 +31364,20 @@
                     }
                 }
 
+                // Another tab is open: kept for the conversation, which draws
+                // them when it is opened again.
+                if ((self.tab !== 'messages') && data.messages.length) {
+                    data.messages.forEach(function (message) {
+                        var known = self.findMessage(message.id);
+
+                        if (known) {
+                            known.file_group = message.file_group;
+                        } else {
+                            self.messages.push(message);
+                        }
+                    });
+                }
+
                 if (data.messages.length) {
                     self.lastId = data.messages[data.messages.length - 1].id;
                 }
