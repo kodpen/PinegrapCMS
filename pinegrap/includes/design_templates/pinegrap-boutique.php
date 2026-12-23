@@ -356,9 +356,19 @@ $header = function () use ($el, $link, $icon, $span, $container, $row, $col, $at
 $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container, $row, $col, $categories, $category_url, $attr, $track_url) {
     $plain = 'link-body-emphasis text-decoration-none';
+    // A list link only a signed-in or only a signed-out visitor gets.
+    $signed_in = function ($l) { return array('show_if' => 'not_empty', 'link' => $l); };
+    $signed_out = function ($l) { return array('show_if' => 'empty', 'link' => $l); };
     $list = function ($title, $links) use ($el, $heading, $col) {
         $items = array();
-        foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
+        foreach ($links as $l) {
+            $items[] = isset($l['show_if'])
+                ? $el('li', 'mb-2', lang('List Item'), array($l['link']), array(
+                    '_bindings'   => array('show_if' => '__visit_signed_in'),
+                    '_bindParams' => array('show_if' => array('op' => $l['show_if'])),
+                ))
+                : $el('li', 'mb-2', lang('List Item'), array($l));
+        }
         return $col(array(
             $heading('h2', $title, 'small text-uppercase fw-normal text-body-secondary mb-3'),
             $el('ul', 'list-unstyled small mb-0', lang('Links'), $items),
@@ -404,12 +414,14 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container
                         $link('hello@example.com', 'mailto:hello@example.com', $plain . ' text-break'),
                     )),
                     $list(lang('My Account'), array(
-                        $link(lang('My Account'), '{{page:my_account}}', $plain),
+                        $signed_out($link(lang('Log In'), '{{page:login}}', $plain)),
+                        $signed_out($link(lang('Sign Up'), '{{page:register}}', $plain)),
+                        $signed_in($link(lang('My Account'), '{{page:my_account}}', $plain)),
+                        $signed_in($link(lang('My Orders'), '{{page:my_account}}', $plain)),
                         $link(lang('Inbox'), '{{page:inbox}}', $plain),
-                        $link(lang('Log In'), '{{page:login}}', $plain),
-                        $link(lang('Sign Up'), '{{page:register}}', $plain),
                         $link(lang('Shopping Cart'), '{{page:cart}}', $plain),
                         $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $signed_in($link(lang('Log out'), '{{page:logout}}', $plain)),
                     )),
                 ), '4'),
             )),

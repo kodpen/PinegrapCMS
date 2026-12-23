@@ -315,9 +315,19 @@ $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOF
 
 // The footer: about the store, the categories, help and the account.
 $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $category_url, $attr, $track_url) {
+    // A list link only a signed-in or only a signed-out visitor gets.
+    $signed_in = function ($l) { return array('show_if' => 'not_empty', 'link' => $l); };
+    $signed_out = function ($l) { return array('show_if' => 'empty', 'link' => $l); };
     $list = function ($title, $links) use ($el, $heading) {
         $items = array();
-        foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
+        foreach ($links as $l) {
+            $items[] = isset($l['show_if'])
+                ? $el('li', 'mb-2', lang('List Item'), array($l['link']), array(
+                    '_bindings'   => array('show_if' => '__visit_signed_in'),
+                    '_bindParams' => array('show_if' => array('op' => $l['show_if'])),
+                ))
+                : $el('li', 'mb-2', lang('List Item'), array($l));
+        }
         return $el('div', 'col-6 col-lg-2', $title, array(
             $heading('h2', $title, 'h6 text-uppercase small fw-bold mb-3'),
             $el('ul', 'list-unstyled small mb-0', lang('Links'), $items),
@@ -355,13 +365,15 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
                     $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                 )),
                 $list(lang('My Account'), array(
-                    $link(lang('My Account'), '{{page:my_account}}', $plain),
+                    $signed_out($link(lang('Log In'), '{{page:login}}', $plain)),
+                    $signed_out($link(lang('Sign Up'), '{{page:register}}', $plain)),
+                    $signed_in($link(lang('My Account'), '{{page:my_account}}', $plain)),
+                    $signed_in($link(lang('My Orders'), '{{page:my_account}}', $plain)),
                     $link(lang('Inbox'), '{{page:inbox}}', $plain),
-                    $link(lang('Log In'), '{{page:login}}', $plain),
-                    $link(lang('Sign Up'), '{{page:register}}', $plain),
                     $link(lang('Shopping Cart'), '{{page:cart}}', $plain),
                     $link(lang('Favourites'), '{{page:favourites}}', $plain),
                     $link(lang('Affiliate Program'), '{{page:affiliate}}', $plain),
+                    $signed_in($link(lang('Log out'), '{{page:logout}}', $plain)),
                 )),
                 $el('div', 'col-6 col-lg-3', lang('Contact Details'), array(
                     $heading('h2', lang('Get in Touch'), 'h6 text-uppercase small fw-bold mb-3'),
