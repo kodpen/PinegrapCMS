@@ -160,9 +160,21 @@ function ws_canvas_look_value($key, $value, $ground = false)
             $stops = is_array($value) ? ($value['stops'] ?? null) : null;
             $angle = (is_array($value) && array_key_exists('angle', $value)) ? ws_canvas_look_number($value['angle'], 0, 360) : 180;
 
-            if (!ws_canvas_look_object($value, array('kind', 'angle', 'stops')) || !in_array($value['kind'] ?? 'linear', array('linear', 'radial'), true) || ($angle === null)
+            $radial = is_array($value) && (($value['kind'] ?? '') === 'radial');
+            $centre = array();
+
+            // A radial gradient's centre, in parts of the box.
+            foreach (array('cx', 'cy') as $side) {
+                $centre[$side] = (is_array($value) && array_key_exists($side, $value)) ? ws_canvas_look_number($value[$side], 0, 1) : 0.5;
+
+                if (($centre[$side] === null) || (!$radial && is_array($value) && array_key_exists($side, $value))) {
+                    return $no('takes cx and cy, 0 to 1 of the width and the height, on kind radial alone: its centre, the middle without them.');
+                }
+            }
+
+            if (!ws_canvas_look_object($value, array('kind', 'angle', 'cx', 'cy', 'stops')) || !in_array($value['kind'] ?? 'linear', array('linear', 'radial'), true) || ($angle === null)
                 || !is_array($stops) || (count($stops) < 2) || (count($stops) > 5) || (array_values($stops) !== $stops)) {
-                return $no('is kind linear or radial' . ($ground ? ' (or blobs)' : '') . ', angle 0 to 359 (0 runs up, 90 to the right) and stops: 2 to 5 of {at 0 to 1, color #rrggbb}, or "none".');
+                return $no('is kind linear or radial' . ($ground ? ' (or blobs)' : '') . ', angle 0 to 359 (0 runs up, 90 to the right), cx, cy 0 to 1 (a radial one\'s centre) and stops: 2 to 5 of {at 0 to 1, color #rrggbb, alpha 0 to 1}, or "none".');
             }
 
             $clean = array();
@@ -170,19 +182,24 @@ function ws_canvas_look_value($key, $value, $ground = false)
             foreach ($stops as $stop) {
                 $at = is_array($stop) ? ws_canvas_look_number($stop['at'] ?? null, 0, 1) : null;
                 $color = is_array($stop) ? ws_canvas_look_hex($stop['color'] ?? null) : null;
+                $alpha = (is_array($stop) && array_key_exists('alpha', $stop)) ? ws_canvas_look_number($stop['alpha'], 0, 1) : 1;
 
-                if (($at === null) || ($color === null) || !ws_canvas_look_object($stop, array('at', 'color'))) {
-                    return $no('stops are {at 0 to 1, color #rrggbb}.');
+                if (($at === null) || ($color === null) || ($alpha === null) || !ws_canvas_look_object($stop, array('at', 'color', 'alpha'))) {
+                    return $no('stops are {at 0 to 1, color #rrggbb, alpha 0 to 1 (1 without it)}.');
                 }
 
-                $clean[] = array('at' => $at, 'color' => $color);
+                // An opaque stop is kept without its alpha, as the editor keeps it.
+                $clean[] = array('at' => $at, 'color' => $color) + (($alpha < 1) ? array('alpha' => $alpha) : array());
             }
 
             usort($clean, function ($a, $b) {
                 return ($a['at'] < $b['at']) ? -1 : (($a['at'] > $b['at']) ? 1 : 0);
             });
 
-            return $ok(array('kind' => $value['kind'] ?? 'linear', 'angle' => fmod($angle, 360), 'stops' => $clean));
+            // The middle is kept without a centre.
+            $centre = (($centre['cx'] != 0.5) || ($centre['cy'] != 0.5)) ? $centre : array();
+
+            return $ok(array('kind' => $value['kind'] ?? 'linear', 'angle' => fmod($angle, 360), 'stops' => $clean) + $centre);
 
         case 'glass':
             if ($none) {
@@ -528,7 +545,7 @@ function ws_canvas_look_layout_ids()
 function ws_canvas_look_text()
 {
     return 'Looks (a style field each; null or "none" takes one away): '
-        . 'gradient {kind linear or radial, angle 0-359 (0 runs up, 90 right), stops: 2-5 of {at 0-1, color}} on a text\'s letters or a closed shape\'s fill; '
+        . 'gradient {kind linear or radial, angle 0-359 (0 runs up, 90 right), cx, cy 0-1 the centre of a radial one, stops: 2-5 of {at 0-1, color, alpha 0-1 see-through}} on a text\'s letters or a closed shape\'s fill; '
         . 'glass {blur 0-40, tint {color, amount 0-60}, edge true|false} on a rectangle or ellipse; '
         . 'blend normal|multiply|screen|overlay|soft-light and texture {kind grain|paper|dots, amount 1-100, size 1-4, seed 1+} on any layer; '
         . 'shadow {color, alpha 0.05-1, blur 0-500, dx, dy in pixels} on a text, shape, picture, icon, element or frame; duotone [dark, light] on a picture or frame; '

@@ -101,6 +101,11 @@
 
             stop.setAttribute('offset', s.at);
             stop.setAttribute('stop-color', s.color);
+
+            if (s.alpha !== undefined) {
+                stop.setAttribute('stop-opacity', s.alpha);
+            }
+
             n.appendChild(stop);
         });
 
@@ -112,7 +117,7 @@
         var line = M.gradLine(l, grad);
         var paint = (line.kind === 'radial') ? g.createRadialGradient(line.cx, line.cy, 0, line.cx, line.cy, line.r) : g.createLinearGradient(line.x0, line.y0, line.x1, line.y1);
 
-        grad.stops.forEach(function (s) { paint.addColorStop(s.at, s.color); });
+        grad.stops.forEach(function (s) { paint.addColorStop(s.at, (s.alpha === undefined) ? s.color : M.hexAlpha(s.color, s.alpha)); });
 
         return paint;
     }
