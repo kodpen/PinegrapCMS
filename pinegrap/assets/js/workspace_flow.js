@@ -80,7 +80,7 @@
     var CARD_GAP = 24;
     // The label of each kind of template setting (ws_flow_template_setting_types()).
     var SETTINGS = { channel: 'fl_tpl_set_channel', person: 'fl_tpl_set_person', time: 'fl_tpl_set_time', url: 'fl_tpl_set_url', address: 'fl_tpl_set_address', table: 'fl_tpl_set_table', text: 'fl_tpl_set_text',
-        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day' };
+        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells' };
     var SAVE_DELAY = 1500;
     // Browsers refuse a keepalive request body over 64 KiB; the action and
     // the token ride on top of the draft.
@@ -1552,10 +1552,11 @@
         ui.scheduled = el('div', 'ws-pane ws-sa-view h-100 d-none');
         ui.scheduled.setAttribute('role', 'region');
         ui.scheduled.setAttribute('aria-label', t('sa_title'));
-        // The setup panel of a template just placed, over the canvas.
+        // The setup panel of a template just placed, over the canvas or, on a
+        // phone, the list a flow opens as there.
         ui.setup = el('section', 'wsf-setup d-none');
         ui.setup.setAttribute('aria-labelledby', 'wsf-setup-title');
-        ui.stage.appendChild(ui.setup);
+        ui.main.appendChild(ui.setup);
         ui.main.appendChild(ui.stage);
         ui.main.appendChild(ui.palette);
         ui.main.appendChild(ui.addPop);
@@ -3085,7 +3086,8 @@
     // The tables a template's table setting offers, of those the person
     // reaches (ws_flow_row_tables()): only those whose rows they may change
     // once one of its boxes adds or changes rows, as the server refuses any
-    // other (ws_flow_template_table_refusal()).
+    // other (ws_flow_template_table_refusal()). A template that asks which
+    // answer goes into which column needs a record link column besides.
     function setupTables(template, setting) {
         var kinds = {};
 
@@ -3093,13 +3095,108 @@
 
         var writes = setting.targets.some(function (target) { return (kinds[target[0]] === 'row_add') || (kinds[target[0]] === 'row_set'); });
 
-        return stepLists().tables.filter(function (table) { return !writes || !!table.edit; });
+        var answered = asksAnswers(template);
+
+        return stepLists().tables.filter(function (table) {
+            return (!writes || !!table.edit) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
+        });
     }
 
-    function setupControl(setting, answers, template) {
+    function asksAnswers(template) {
+        return (template.settings || []).some(function (setting) { return setting.type === 'cells'; });
+    }
+
+    // The columns of a table the setup asks an answer for
+    // (ws_flow_template_cell_types()).
+    function answerColumns(table) {
+        return ((table && table.columns) || []).filter(function (column) { return (FL.template_cell_types || []).indexOf(column.type) !== -1; });
+    }
+
+    // The answer offered for each column at first: the one named as the
+    // column is, each once. Column id => field id.
+    function answersByName(columns, outputs) {
+        var picked = {};
+        var used = {};
+
+        columns.forEach(function (column) {
+            var match = outputs.filter(function (output) { return !used[output.key] && (K.foldText(output.label) === K.foldText(column.name)); })[0];
+
+            if (match) {
+                used[match.key] = true;
+                picked[column.id] = answerField(match);
+            }
+        });
+
+        return picked;
+    }
+
+    // The field a value form_answer_<field id> gives the answer of.
+    function answerField(output) {
+        return parseInt(String(output.key).replace('form_answer_', ''), 10) || 0;
+    }
+
+    // Which answer goes into which column: a list of the form's answers for
+    // each column of the table, drawn again as another form or table is
+    // chosen, and the column that keeps the submission's link.
+    function setupCells(answers) {
+        var box = el('div', 'wsf-setup-cells');
+
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', t(SETTINGS.cells));
+        box.tabIndex = -1;
+        box.redraw = function () {
+            var form = recordForm({ record: 'form', page_id: answers.form });
+            var table = stepLists().tables.filter(function (item) { return item.id === answers.table; })[0];
+            var columns = answerColumns(table);
+
+            K.clear(box);
+            answers.cells = {};
+
+            if (!form || !table) {
+                box.appendChild(el('div', 'pg-field-help', t('fl_tpl_cells_first')));
+                return;
+            }
+
+            answers.cells = answersByName(columns, form.outputs);
+            columns.forEach(function (column) {
+                var pick = K.select([['0', t('fl_tpl_cells_none')]].concat(form.outputs.map(function (output) {
+                    return [String(answerField(output)), output.label];
+                })), String(answers.cells[column.id] || 0));
+
+                pick.addEventListener('change', function () {
+                    if (pick.value === '0') {
+                        delete answers.cells[column.id];
+                    } else {
+                        answers.cells[column.id] = parseInt(pick.value, 10);
+                    }
+                });
+                box.appendChild(field(column.name, pick));
+            });
+
+            var link = answerLinkColumn(table.columns, {});
+
+            box.appendChild(el('div', 'pg-field-help', t('fl_tpl_cells_help')));
+
+            if (link) {
+                box.appendChild(el('div', 'pg-field-help', String(formWords().link || '').replace('%s', function () { return link.name; })));
+            }
+        };
+        box.redraw();
+
+        return box;
+    }
+
+    // panel holds the drawn control of the answers' columns, which follow
+    // the form and the table.
+    function setupControl(setting, answers, template, panel) {
         var type = setting.type;
         var value = settingValue(setting);
         var control;
+        var followed = function () {
+            if (panel.cells) {
+                panel.cells.redraw();
+            }
+        };
 
         answers[type] = value;
 
@@ -3123,7 +3220,23 @@
 
             control = K.select([[0, t('fl_row_table_pick')]].concat(offered.map(function (table) { return [table.id, table.name]; })), known ? value : 0);
             answers.table = known ? value : 0;
-            control.addEventListener('change', function () { answers.table = parseInt(control.value, 10) || 0; });
+            control.addEventListener('change', function () {
+                answers.table = parseInt(control.value, 10) || 0;
+                followed();
+            });
+        } else if (type === 'form') {
+            // The forms whose submissions the person may read
+            // (ws_flow_form_answer_forms()).
+            var forms = (recordRead({ record: 'form' }) || {}).forms || [];
+
+            answers.form = forms.some(function (item) { return item.id === value; }) ? value : 0;
+            control = K.select([[0, t('fl_tpl_form_pick')]].concat(forms.map(function (item) { return [item.id, item.name]; })), answers.form);
+            control.addEventListener('change', function () {
+                answers.form = parseInt(control.value, 10) || 0;
+                followed();
+            });
+        } else if (type === 'cells') {
+            control = panel.cells = setupCells(answers);
         } else if (type === 'person') {
             control = el('div', 'wsf-people-list');
             control.setAttribute('role', 'group');
@@ -3180,7 +3293,7 @@
         control.setAttribute('data-setting', type);
 
         // A list page's help says which records a run leaves out.
-        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help' }[type];
+        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: asksAnswers(template) ? 'fl_tpl_table_link_help' : '' }[type];
 
         return field(t(SETTINGS[type] || type), control, help ? t(help) : '');
     }
@@ -3190,6 +3303,7 @@
     // checks the answers again (ws_flow_template_setup()).
     function setupPanel(template) {
         var answers = {};
+        var panel = { cells: null };
         var flow = state.flow;
         var error = el('div', 'wsf-setup-error d-none');
         var actions = el('div', 'wsf-setup-actions');
@@ -3199,6 +3313,10 @@
         var title = el('h2', 'wsf-setup-title', t('fl_tpl_setup'));
 
         closeSetup();
+        // The first box took the focus as the flow was placed, which chose
+        // it: its settings open over the canvas's right edge, where this
+        // panel stands, so it is let go.
+        select(null);
         title.id = 'wsf-setup-title';
         close.setAttribute('aria-label', t('fl_tpl_close'));
         close.addEventListener('click', closeSetup);
@@ -3206,7 +3324,18 @@
         ui.setup.appendChild(title);
         ui.setup.appendChild(el('p', 'wsf-setup-help', t('fl_tpl_setup_help', template.title)));
         template.settings.forEach(function (setting) {
-            ui.setup.appendChild(setupControl(setting, answers, template));
+            var asked = setupControl(setting, answers, template, panel);
+
+            // What was refused is no longer said once it is answered.
+            asked.addEventListener('change', function () {
+                var refused = asked.querySelector('.is-invalid');
+
+                if (refused) {
+                    refused.classList.remove('is-invalid');
+                    error.classList.add('d-none');
+                }
+            });
+            ui.setup.appendChild(asked);
         });
         error.setAttribute('role', 'alert');
         ui.setup.appendChild(error);
@@ -4392,6 +4521,12 @@
         return titleOf(node) || (titleMissing(node) ? t('fl_untitled_box') : metaOf(node));
     }
 
+    // What a box is called to a screen reader: its kind, then its title and
+    // what it does, without a sign for the one it does not have.
+    function boxLabel(kindName, title, meta) {
+        return [kindName, [title, meta].filter(Boolean).join('. ')].filter(Boolean).join(': ');
+    }
+
     function fillBox(box, node) {
         var title = titleOf(node);
         var meta = metaOf(node);
@@ -4405,7 +4540,7 @@
         // then the box's problems and warnings (markProblems()).
         box.setAttribute('data-face', [t(kindOf(node).name), titleNode.textContent, (title || missing) ? meta : ''].filter(Boolean).join('\n'));
         boxTip(box);
-        box.setAttribute('aria-label', t(kindOf(node).name) + ': ' + (title || (missing ? t('fl_untitled_box') : '')) + '. ' + meta);
+        box.setAttribute('aria-label', boxLabel(t(kindOf(node).name), title || (missing ? t('fl_untitled_box') : ''), meta));
         paintMark(box, box.querySelector('.wsf-node-head'), node);
         paintTry(box, node);
         paintRun(box, node);
@@ -12431,7 +12566,7 @@
             return linkField(node, column, value);
         }
 
-        var help = { money: t('fl_rows_money_help'), date: t(options.time ? 'fl_rows_time_help' : 'fl_rows_date_help'), person: t('fl_rows_person_help'), list: t('fl_rows_list_help'), row: t('fl_rows_row_help') }[column.type] || '';
+        var help = { money: t('fl_rows_cell_money_help'), date: t(options.time ? 'fl_rows_time_help' : 'fl_rows_date_help'), person: t('fl_rows_person_help'), list: t('fl_rows_list_help'), row: t('fl_rows_row_help') }[column.type] || '';
 
         return valueField(node, column.name, cellShown(column, value), 4000, function (text) {
             setCell(node, id, cellKept(column, text));

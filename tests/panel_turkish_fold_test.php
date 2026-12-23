@@ -76,7 +76,7 @@ function test_panel_turkish_fold_used_by_the_filters()
 {
 	$backend = panel_turkish_fold_test_source('assets/js/backend.src.js');
 
-	pg_assert_true((bool) preg_match('/function normalizeTR\(s\) \{\s*return window\.pgFoldTR\(s\);/', $backend), 'the command palette folds through pgFoldTR');
+	pg_assert_contains('window.pgFoldTR(typed)', panel_turkish_fold_test_source('assets/js/pg_panel_search.js'), 'the search box folds through pgFoldTR');
 	pg_assert_true(strpos($backend, 'var q = query.toLowerCase();') === false, 'the palette query is not lowercased before the fold');
 	pg_assert_contains("card.setAttribute('data-pgtext', window.pgFoldTR(", $backend, 'the settings cards are folded');
 	pg_assert_contains('var needle = window.pgFoldTR(field.value.trim());', $backend, 'the settings filter folds what is typed');

@@ -5,7 +5,7 @@ description: The approval box of a flow (F5c, PR #2142): asks, waits on approval
 
 ## What is it?
 - Step kind `approval` in `ws_step_kinds()` (type `approval`, `ws_scheduled_do()` asks it), with its own `outcomes`: approved, rejected, expired, withdrawn, failed (`ws_flow_kinds()` reads a step's `outcomes`, else done/failed). Outputs `approval_id`, `message_id`. Tests `tests/workspace_flow_approval_test.php`.
-- Settings `channel_id`, `title` (the box's title on the canvas), `text`, `approvers` (up to 50), `rule` (any, all), `closes_in` ('' or 1 to `WS_STEP_APPROVAL_CLOSES_MAX` = 720 hours). Publish problems: no channel (an approval needs one), no title, nobody asked; `ws_approval_input()` checks the people against the channel with the owner's rights.
+- Settings `channel_id`, `title` (the box's title on the canvas), `text`, `approvers` (up to 50), `rule` (any, all), `closes_in` ('' or 1 to `WS_STEP_APPROVAL_CLOSES_MAX` = 720 hours). Publish problems: no channel (an approval needs one), no title, nobody asked; `ws_approval_input()` checks the people against the channel with the owner's rights; one disabled later: `approval-disabled-person.md`.
 
 ## How does it run and wait?
 - `ws_step_run()` sets `closes_at` = now + hours, then `ws_scheduled_do()`, whose approval case now returns `approval_id` and passes `closes_at` (parity line `approval.closes_at`; a scheduled action sets none).

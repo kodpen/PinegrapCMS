@@ -136,6 +136,15 @@ function pg_ops_alert_codes()
             'type'  => 'warning',
             'url'   => 'view_log.php',
         ),
+        // Due renewals whose stored card this site's key does not open
+        // (pg_subscription_renewals_run()). The job runs daily: the window
+        // is a week, so it is not told at each run.
+        'renewals_waiting' => array(
+            'label'  => lang('Subscription renewals are waiting'),
+            'type'   => 'warning',
+            'url'    => 'view_subscriptions.php',
+            'window' => 604800,
+        ),
         'storage_unreachable' => array(
             'label' => lang('The object storage cannot be reached'),
             'type'  => 'error',

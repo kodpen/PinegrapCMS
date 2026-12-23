@@ -225,7 +225,7 @@ $category_url = function ($key) {
 // that ISO weekday (1 = Monday), plus $weeks weeks, so the readings fall on
 // Thursday evenings and the signing and workshop on Saturdays.
 $event_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);

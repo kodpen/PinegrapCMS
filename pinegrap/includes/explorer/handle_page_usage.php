@@ -491,11 +491,9 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         }
     }
 
-    uasort($usage_setting_rows, function ($a, $b) {
-        return strcmp((string) $a['page_name'], (string) $b['page_name']);
-    });
+    $usage_setting_rows = pg_geo_sort_by_label($usage_setting_rows, 'page_name');
 
-    $usage_add(lang('Page Settings'), pg_explorer_page_usage_take(array_values($usage_setting_rows), function ($row) {
+    $usage_add(lang('Page Settings'), pg_explorer_page_usage_take($usage_setting_rows, function ($row) {
         return true;
     }, $usage_page_item, $usage_cap));
 

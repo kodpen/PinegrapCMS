@@ -5,7 +5,7 @@ module: order_currency
 ---
 
 ## What do the two columns hold?
-- `orders.charged_currency` CHAR(3): the currency every stored amount of the order is in; `''` means the base currency. Every web order is `''` until markets charge another currency.
+- `orders.charged_currency` CHAR(3): the currency every stored amount of the order is in; `''` means the base currency; a move to another base writes the old code on such orders (`base-currency-move-orders.md`). Every web order is `''` until markets charge another currency.
 - `orders.charged_rate` DECIMAL(18,8): base units one charged unit was worth on the order's day; 0 for a base order and when no rate was known.
 - No second total is stored: `total`, `subtotal`, `tax` and the lines stay as charged. Added by `upgrade_2026_11_0_order_charged_currency()` (11.0.283), PR #12105.
 - `orders.currency_code` is still what the visitor was shown on a web order; never read it as the charged currency.
@@ -24,7 +24,7 @@ module: order_currency
 - A marketplace order (`mp_order_write()`, `includes/api/outbound/orders.php`) is written with both columns from its package currency and its order date (`mp_order_date()`, `marketplace-order-date.md`).
 
 ## How do older marketplace orders get them?
-- `pg_order_currency_fill_run()` from the general job (`job.php`, `PG_ORDER_CURRENCY_FILL_SECONDS` = 5 of a tick): orders read by id, 1,000 a query; a marketplace order with `charged_currency = ''` and a non-base `currency_code` gets the pair of its day. The place is `config_text` `order_currency_fill` (`{"after":id}`, then `{"done":1}`); delete the row to run it again, which changes nothing that is filled.
+- `pg_order_currency_fill_run()` from the general job (`job.php`, `PG_ORDER_CURRENCY_FILL_SECONDS` = 5 of a tick): orders read by id, 1,000 a query; a marketplace order with `charged_currency = ''` and a non-base `currency_code` gets the pair of its day. The place is `config_text` `order_currency_fill` (`{"after":id}`, then `{"done":1}`); delete the row to run it again, which changes nothing that is filled. It waits while a move of the base is open.
 - Until it is through, an older order still counts as base in the sums.
 
 ## How is an order's amount printed?

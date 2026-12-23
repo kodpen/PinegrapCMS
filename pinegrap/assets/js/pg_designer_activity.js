@@ -130,6 +130,18 @@
         return { code: n === 1 ? 'one' : 'many', n: n };
     }
 
+    // Two names in the order of the page's language, which is the panel's. A
+    // page without a language, or with one the browser refuses, takes the
+    // browser's own order.
+    function byName(a, b) {
+        var lang = (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.lang : '';
+        try {
+            return a.localeCompare(b, lang || undefined);
+        } catch (e) {
+            return a.localeCompare(b);
+        }
+    }
+
     // known: the people found before, kept so a name does not leave the
     // menu when a narrowed list no longer shows its rows.
     function people(events, selfId, known) {
@@ -140,7 +152,7 @@
             if (id > 0 && id !== Number(selfId) && !by[id] && e.who) by[id] = { id: id, name: String(e.who) };
         });
         return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) {
-            return a.name.localeCompare(b.name) || a.id - b.id;
+            return byName(a.name, b.name) || a.id - b.id;
         });
     }
 
@@ -163,7 +175,7 @@
         });
         out.sort(function (a, b) {
             if (a.open !== b.open) return a.open ? -1 : 1;
-            return a.name.localeCompare(b.name) || a.id - b.id;
+            return byName(a.name, b.name) || a.id - b.id;
         });
         return out;
     }

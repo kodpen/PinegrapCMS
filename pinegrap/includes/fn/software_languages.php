@@ -31,7 +31,10 @@ function pg_software_language_codes()
 
 // The shipped list: code => its own name, its writing direction and the
 // first day of its week (0 Sunday, 1 Monday). A language joins it when its
-// wording ships; English needs none, its keys are the wording. 'day_dot'
+// wording ships; English needs none, its keys are the wording. 'date_format'
+// and 'time_format' are the config values a new site in the language starts
+// with (pg_install_region_config()), from the Unicode CLDR data: the order
+// of its short date and the clock of its short time. 'day_dot'
 // marks a language that writes the day before the month as an ordinal with
 // a full stop and no comma before the year ("1. Dezember 2026",
 // pg_date_pattern()). 'date_of' is the word a language puts between the day,
@@ -42,11 +45,11 @@ function pg_software_language_codes()
 function pg_software_language_catalog()
 {
     return array(
-        'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0),
-        'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1),
-        'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'day_dot' => true),
-        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1, 'date_of' => 'de'),
-        'fr' => array('name' => 'Français', 'dir' => 'ltr', 'first_day' => 1, 'date_bare' => true),
+        'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0, 'date_format' => 'month_day', 'time_format' => 'twelve_hours'),
+        'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours'),
+        'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours', 'day_dot' => true),
+        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours', 'date_of' => 'de'),
+        'fr' => array('name' => 'Français', 'dir' => 'ltr', 'first_day' => 1, 'date_format' => 'day_month', 'time_format' => 'twenty_four_hours', 'date_bare' => true),
     );
 }
 

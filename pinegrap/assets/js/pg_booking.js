@@ -452,6 +452,24 @@
         this.pickDay(this.state.day, message);
     };
 
+    // The closing words and, under them, the link that changes the booking:
+    // only the answer that made it carries one, so nothing here keeps it.
+    Widget.prototype.close = function (answer) {
+        var done = this.part('done'), manage = answer.manage;
+        if (done) {
+            done.textContent = answer.message || '';
+        }
+        // A design may have left the closing words out.
+        var place = done || this.part('step_done') || this.part('status');
+        if (place && manage && manage.url) {
+            var link = document.createElement('a');
+            link.className = 'alert-link d-block mt-2';
+            link.href = manage.url;
+            link.textContent = manage.label;
+            place.appendChild(link);
+        }
+    };
+
     Widget.prototype.confirm = function () {
         var self = this, form = this.part('form');
         if (!form || this.sending) {
@@ -500,10 +518,6 @@
             }
             if (answer.ok) {
                 self.mark({});
-                var done = self.part('done');
-                if (done) {
-                    done.textContent = answer.message || '';
-                }
                 var summary = self.part('summary');
                 var when = self.state.held ? self.state.held.when : '';
                 form.reset();
@@ -511,6 +525,7 @@
                 self.state.held = null;
                 self.show('step_done');
                 self.say((answer.message || '') + (when ? ' ' + when : ''));
+                self.close(answer);
                 if (summary) {
                     summary.textContent = '';
                 }
@@ -609,13 +624,10 @@
                 self.show('step_details');
                 self.pay((answer.pay && answer.pay.html) || '');
             } else if (answer.state === 'done') {
-                var done = self.part('done');
-                if (done) {
-                    done.textContent = answer.message || '';
-                }
                 self.state.path = ['step_done'];
                 self.show('step_done');
                 self.say(answer.message || '');
+                self.close(answer);
             } else if (answer.state === 'expired') {
                 self.say(answer.message || self.w.taken);
             }

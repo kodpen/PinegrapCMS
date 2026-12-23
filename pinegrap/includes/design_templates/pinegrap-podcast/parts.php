@@ -205,7 +205,7 @@ $podcasts = array(
 // Each episode is a record of the Episodes form, edited or deleted like
 // any other.
 $aired_on = function ($days) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     if ($days > 0) $day->modify('-' . (int)$days . ' days');
     return $day->format('Y-m-d');
 };

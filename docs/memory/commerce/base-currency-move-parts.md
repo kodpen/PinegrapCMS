@@ -1,0 +1,22 @@
+---
+name: base-currency-move-parts
+description: How a part joins the base currency move (BC3 balances, BC4 ERP, BC5 catalogue): its name in the list, the three functions of its module, what a planned write is, batch size, the rounding rule
+module: base_move
+---
+
+## How is a part added?
+- Its name in `pg_base_move_parts()` (the order they run in) and a module `base_move_<name>.php` with three functions:
+  - `pg_base_move_<name>_start()`: the first place, read when the move is opened (an upper id, so later rows are left out). Null refuses the move.
+  - `pg_base_move_<name>_plan($move, $place, $again, $limit)`: `writes` (each `table`, `ids`, `was`, `set`; the key column is `id`), `place`, `done`, `counts`; null when a read failed. It writes nothing. `$place` is `array()` for a part that joined after the move was opened.
+  - `pg_base_move_<name>_log($move, $counts)`: its Site Log line, in `pg_log_lang()`.
+- A batch must fit 65,535 bytes of JSON: `PG_BASE_MOVE_BATCH` is 300 rows; rows with the same values share one write. A part with wide rows plans fewer.
+- An amount goes through `pg_base_move_amount($minor, $rate, $code)`: `round()`, whole units of a currency without decimals, never 0 from an amount that was not. A total is added up from its converted rows.
+
+## What must a part not do?
+- Write in its plan: a killed run would write twice. A line in a record's own history is a `set` of the same write (a notes column), not an insert.
+- Read the base from `BASE_CURRENCY_CODE`: take `$move['old']` and `$move['new']`.
+- Ask today's rate for an amount: `$move['rate']` is the one rate of the move.
+
+Tests: `tests/base_move_test.php` (`test_base_move_amount`, `test_base_move_changed_row_is_planned_again`, `test_base_move_parts_in_order`).
+
+Related: docs/memory/commerce/base-currency-move-job.md, docs/memory/commerce/base-currency-move-orders.md

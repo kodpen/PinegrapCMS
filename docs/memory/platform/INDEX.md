@@ -123,6 +123,7 @@
 - encryption-key-reseal-hunt.md: Bug hunt of Reset Encryption Key and its re-seal (2026-12-19, #16946): what was fixed, what read clean, what was left as an issue
 - encryption-key-reseal-registry.md: Reset Encryption Key re-seals what pg_reseal_registry() lists, last in the same save; the entries, kinds and JSON fields, done/skipped/failed counts, the $key parameters of the sealing helpers [decision: decisions-made-product-25.md]
 - encryption-key-reseal-wrong-key.md: Reset Encryption Key's reseal and AES-CBC without a MAC: how a value under the new key, or wrong-key garbage, is told apart and skipped (#14039, #14556)
+- end-of-month-hunt.md: Bug hunt of the 29th, 30th and 31st of a month (2026-12-23): periodic surveys, calendar rules on a month's last day, last year's window on a leap day; what read clean, what was left
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
@@ -151,12 +152,12 @@
 - file-name-unchanged-kept.md: A save that posts a file's name unchanged keeps the stored name (pg_file_save_name()); only a changed name goes through prepare_file_name(), so a legacy name is not renamed on disk (#14022)
 - file-object-storage-readers.md: How readers, in-place doors and passes get a path to a file that may be in the object store; the cached copy's last use and derivative signatures
 - file-object-storage.md: Uploaded files in the object store: storage columns (11.0.152), the switch, the move job, get_file.php redirect, replace and delete handling, how readers and in-place doors get a path
-- file-record-or-no-file.md: An upload or a File Manager paste that fails leaves no file: pg_file_copy_new() removes a cut-off copy, pg_file_record_new() removes the file when its files row cannot be written
+- file-record-or-no-file.md: An upload, a paste or an SVG conversion that fails leaves no file: pg_file_copy_new() removes a cut-off copy, pg_file_record_new() removes the file when its files row cannot be written
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
 - folder-access-readers-hunt.md: Bug hunt of folder access types in the site readers other than get_page.php (2026-12-15): classic gallery albums, search page message, if tag; what read clean
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
-- form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213)
+- form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213) [decision: decisions-made-product-294.md]
 - form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads.
 - form-upload-folder-fallback.md: Where a form files an upload or a signature when its chosen folder is in the Recycle Bin or deleted: pg_cf_upload_folder(), the folder it came from, the private "Form uploads" folder
 - front-visitor-missing-keys.md: Front-end paths a visitor reaches must not read session, property or row keys unguarded (form list feed and comment form included): the warning prints before the DOCTYPE
@@ -237,6 +238,7 @@
 - install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px [decision: decisions-made-product-151.md, decisions-made-product-35.md]
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: here]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
+- install-language-date-format.md: A new site's date order and clock follow its language: date_format and time_format in pg_software_language_catalog(), from the CLDR data, laid over the region file's config
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
 - install-new-site-hunt.md: Bug hunt of installing a new site from the baseline (2026-12-12): what was fixed, what read clean, what was left as an issue
 - install-other-states.md: The installer's other states in its frame (ND7): lock screen, existing site, upgrade with checks and roll-back, its end and stop, demo notice, reinstall question; the step machine still inline
@@ -245,7 +247,7 @@
 - install-owed-panel.md: A design template stays owed while its note waits (the state and continue_id are kept, a cut last request gets a new key); the panel sends an administrator once a session to the installer's owed run
 - install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
 - install-region-currencies.md: A new site starts with its base currency only (tr TRY, default USD, the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
-- install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md]
+- install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
@@ -273,6 +275,7 @@
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
 - language-redirect-matching.md: How the automatic language redirect reads a browser language tag: regions, Chinese script before region, aliases
+- licence-kept-without-answer.md: A licence confirmed before stays on the licence card until its last day when the licence server does not answer (pg_license_state_kept()), and is asked again after 15 minutes
 - license-check.md: The panel's licence check (license_check(), includes/fn/output.php): when it asks, the Kodpen API call (PR #4381, the only one since P9), the card, the key field
 - link-resolve-js-twin.md: The link resolver's browser twin (assets/js/pg_link_resolve.js, window.PGLinkResolve): what it mirrors, how parity is tested, what it cannot mirror
 - link-resolve-letter-case.md: The link resolver (SEO broken links, prototype viewer) matches page, file, short link, product, group and record names without letter case, as the router's database lookup does (#4976)
@@ -399,6 +402,7 @@
 - office-sheet-freeze-locked-windows.md: Freeze top row is not offered on a workbook whose windows are locked (workbookProtection lockWindows): the reader's sizes.locked and the grid's freezable() (#13339, PR #13387)
 - office-sheet-frozen-pane-shift.md: What an inserted or deleted row or column does to an .xlsx sheet's frozen pane: the frozen part grows and shrinks with a line inside it; the first scrolling cell is a scroll position [decision: here]
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
+- office-sheet-live-dates.md: Dates and times in the sheet editor's live formulas (#18165): a typed date read as its day count, a result drawn under the Date or a time format, looks' `t`, what stays not known before the save
 - office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
 - office-sheet-rows-columns-hunt.md: Bug hunt of inserting and deleting Excel rows and columns (office_shift.php, PR #16306): the four faults fixed, what read clean, what was left
 - office-sheet-rows-columns.md: Insert and delete a row or column of an .xlsx (office_shift.php): the save entry, what moves, what is refused and why, one entry of a save's list
@@ -474,6 +478,7 @@
 - restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
+- return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages [decision: here]
 - router-no-functions-php.md: What runs before functions.php is loaded (router.php, the firewall's router phase, get_file.php), why lang() is unavailable there, and the waf_text() / get_file_text() wrappers.
 - scheduled-comment-claim.md: How job.php publishes scheduled comments: a conditional claim (pg_comment_schedule_claim_sql) so overlapping job runs never send the comment e-mails twice
 - scheduled-job-light-budgets.md: Which dispatched jobs cap their own time budget by pg_cron_time_left(), and why a light job that does not can shut the whole light lane for an hour
@@ -485,6 +490,7 @@
 - secure-mode-proxy-offer.md: Turning Secure Mode on through a proxy not yet trusted: the Add this proxy to Trusted Proxies box, what the save lists and checks, the log line, what test_secure_mode.php reports. [decision: decisions-made-product-19.md]
 - secure-mode-test-hunt.md: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined headers, the header named, its language, the lockout release over plain HTTP; the loop guard page links the test page. [decision: here]
 - send-feedback.md: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, its own installation id [decision: decisions-made-product-224.md, decisions-made-product-232.md, decisions-made-product-235.md]
+- senders-wait-for-database.md: Senders that mark a row after an outside answer wait for a restarted database first (campaigns, push, webhooks, chat, İYS, accountant); which do not, how to drive it (#18184)
 - seo-meta-output-hunt.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - server-config-compression-cache.md: Web-root server rules for compression and browser caching (PR #2848): static files only, a week, IIS clientCache inside the one staticContent, nginx static location after the deny rules
 - server-config-iis-error-pages.md: IIS httpErrors rule (Custom + PassThrough): why IIS replaced the site's 404 page and API JSON errors with its own page and showed the detailed page with the folder path
@@ -551,6 +557,7 @@
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
 - spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
+- starter-focus-and-link-names.md: Starter design and the keyboard — the :focus-visible ring of its themes, the aria-label of its icon-only links and boxes; what a running site gets
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
@@ -580,6 +587,7 @@
 - update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format. [decision: decisions-made-product-119.md]
 - update-check-errors.md: How the software update check reports a failed answer (HTTP status, cURL, invalid), the checks-off state, its single Site Log line, and the one "update available" bell row.
 - update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success.
+- update-replace-resumable.md: The replace step of an update, Repair and the rollback in 20 s calls: phases, signed state, who may go on, the claim between calls, a cut call, what a given-up run leaves
 - update-replace-window.md: How an update, Repair or rollback writes its files without a cut or missing file (staged, changed files renamed in, entry points last); the old window and its fatals [decision: here]
 - update-rollback-installer.md: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631) [decision: here]
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
@@ -587,7 +595,7 @@
 - updated-while-open-hunt.md: Pages, forms and payments open while the software is updated (PR #18216): what the old page, the gap before the upgrade steps and a second updater did, what was fixed, what read clean, what is left
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
 - upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
-- upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422
+- upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422 [decision: decisions-made-product-294.md]
 - upload-limits-and-empty-post.md: Why an empty $_POST is an error (post_max_size), pg_post_body_discarded(), pg_upload_limits() three ceilings, batching uploads, checking $_FILES error codes, the import screens' refusal helpers.
 - upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
 - vendor-api-client-hunt.md: Bug hunt of the Kodpen API client on the site's side (vendor_api.php, license_check(), the release check): what was fixed, what read clean, what was left

@@ -229,7 +229,7 @@ $shows = array(
 // The date of a show or a night as Y-m-d: $days days after today (0 is
 // today), so the sample always starts on the day the template opens.
 $show_on = function ($days) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     if ((int)$days > 0) $day->modify('+' . (int)$days . ' days');
     return $day->format('Y-m-d');
 };

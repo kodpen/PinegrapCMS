@@ -133,6 +133,16 @@ function test_workspace_holiday_feed_exdate_leaves_the_year_out()
 	pg_assert_same(array('2026-06-01', '2028-06-01'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260601', 'RRULE:FREQ=YEARLY', 'EXDATE;VALUE=DATE:20270601'))), 'the year left out');
 }
 
+// A day kept on the last day of February, as Pinegrap's own calendars write it.
+function test_workspace_holiday_feed_last_day_of_february()
+{
+	$expected = array('2024-02-29', '2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29');
+
+	pg_assert_same($expected, ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20240229', 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1'))), 'the last day');
+	pg_assert_same($expected, ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20240229', 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29,-1;BYSETPOS=1'))), 'the 29th or the last day');
+	pg_assert_same(array('2026-02-28'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260228', 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1;BYSETPOS=1,2'))), 'several positions are not followed');
+}
+
 // A rule the reader does not follow gives its first day only, never a fixed date for ever.
 function test_workspace_holiday_feed_unread_rule_gives_its_first_day()
 {

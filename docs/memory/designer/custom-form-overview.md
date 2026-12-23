@@ -1,12 +1,12 @@
 ---
 name: custom-form-overview
-description: Start file for the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added
+description: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added
 ---
 
 ## What is a designed form?
-- The Custom Form system widget (`custom_form`) in the visual designer. Its controls are the form: every `input`/`select`/`textarea` inside it is a field, and the server derives the `form_fields` rows from the tree on each page save. There is no separate field list (`custom-form-model.md`, `custom-form-sync.md`).
+- The Custom Form system widget (`custom_form`) in the visual designer. Its controls are the form: every `input`/`select`/`textarea` inside it is a field, and the server derives the `form_fields` rows from the tree on each page save. No separate field list (`custom-form-model.md`, `custom-form-sync.md`).
 - Visitors post to `custom_form.php`; drawn by `_render_system_widget_custom_form()` (`includes/fn/widgets.php`) through `pg_cf_apply_field_bindings()` (`custom-form-render.md`).
-- Modules: `includes/fn/custom_form.php` (fields, rules, render), `custom_form_kind.php`, `custom_form_steps.php`, `form_payments.php`, `form_payment_step.php`, `form_mails.php`.
+- Modules: `includes/fn/custom_form.php` (fields, rules, render), `custom_form_kind.php`, `custom_form_steps.php`, `form_payments.php`, `form_payment_step.php`, `form_mails.php`, `form_sent_once.php`.
 
 ## Which decisions bind it?
 - The canvas is the record: the legacy field screens only show a designer form's fields, and they refuse to change them (`custom-form-options-and-rules.md`).

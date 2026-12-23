@@ -4004,6 +4004,49 @@ function pg_return_erp_hand_off($user, $erp_on = null)
 }
 
 /**
+ * Whether a return's refund finds the order still waiting for its payment:
+ * only the part already paid can be refunded then, as
+ * pg_order_cancel_refund_owed() counts it. An offline payment covers cash on
+ * delivery and an order written to an account. What gift cards left short
+ * (gift_card_short) is not read: the gift card part is counted from what the
+ * cards gave, and a payment that arrived stays refundable. A site without
+ * paid_at counts as paid. Pure.
+ *
+ * @param array $order orders row
+ * @return bool
+ */
+function pg_return_refund_payment_waiting(array $order)
+{
+    return ((int) $order['total'] > 0) && array_key_exists('paid_at', $order) && pg_order_payment_not_arrived($order);
+}
+
+/**
+ * The payment money an order still has to give back, in minor units: its
+ * total less what was refunded, never below 0, and nothing while the payment
+ * has not arrived. Pure.
+ *
+ * @param int  $total    orders.total
+ * @param int  $refunded orders.refunded_amount
+ * @param bool $waiting  pg_return_refund_payment_waiting()
+ * @return int
+ */
+function pg_return_refund_payment_left($total, $refunded, $waiting)
+{
+    return $waiting ? 0 : max(0, (int) $total - max(0, (int) $refunded));
+}
+
+/**
+ * The sentence for an order still waiting for its payment: on the return's
+ * refund card, and the answer to a refund above the part already paid.
+ *
+ * @return string plain text
+ */
+function pg_return_refund_waiting_text()
+{
+    return lang('The payment of this order is not recorded as received, so there is no payment to give back. If the money has arrived, press Payment Received on the order first.');
+}
+
+/**
  * What a refund of a return would be: what is left to give back on the order,
  * whether the payment's driver can give it back, and the amount the goods
  * come to. With the ERP on, the amount is the ERP's own figure for the same
@@ -4013,7 +4056,8 @@ function pg_return_erp_hand_off($user, $erp_on = null)
  * @param array $return pg_return_load()
  * @return array|null order (id, order_number, status, payment_method,
  *                    charged_currency),
- *                    refunded, remaining (payment money not refunded yet),
+ *                    refunded, remaining (payment money not refunded yet,
+ *                    0 while the payment has not arrived), payment_waiting,
  *                    gift_card_owed (what gift cards and store credit paid
  *                    that is not given back yet), credit_remaining (the two
  *                    together: what store credit or a recorded refund can
@@ -4032,7 +4076,8 @@ function pg_return_refund_plan($return)
 
     $status = (string) $order['status'];
     $refunded = max(0, (int) (isset($order['refunded_amount']) ? $order['refunded_amount'] : 0));
-    $remaining = max(0, (int) $order['total'] - $refunded);
+    $waiting = pg_return_refund_payment_waiting($order);
+    $remaining = pg_return_refund_payment_left((int) $order['total'], $refunded, $waiting);
     // orders.total has the gift card part taken off already: what the cards
     // and store credit gave, less what a return gave back of it, can still
     // come back as store credit or a recorded refund, never through the
@@ -4115,6 +4160,7 @@ function pg_return_refund_plan($return)
         ),
         'refunded'     => $refunded,
         'remaining'        => $remaining,
+        'payment_waiting'  => $waiting,
         'gift_card_owed'   => $gift_card_owed,
         'credit_remaining' => $remaining + $gift_card_owed,
         'driver'           => $driver,
@@ -4333,7 +4379,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $plan['remaining'], $plan['order'])))), 'amount_exceeds');
         }
 
-        return $fail(lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
+        return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text() : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
     $before = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "'");
@@ -4437,7 +4483,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     );
 
     if ($split['payment'] > 0) {
-        db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($split['payment']) . " WHERE id = '" . (int) $return['order_id'] . "'");
+        db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($split['payment']) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $return['order_id'] . "'");
     }
 
     foreach ($refund_rows as $refund_row) {

@@ -1556,6 +1556,7 @@ function pg_contact_list_kept_source($user, $filter)
     $duplicates = ($filter == 'all_duplicate_contacts');
     $quick_edit = pg_contact_quick_edit_columns($filter, pg_contact_quick_group_options($user));
     $scores = pg_contact_list_shows_scores($filter);
+    $list_tab = pg_list_tab_keep('view_contacts', (array) $_SESSION['software']['view_contacts']);
 
     if ($scores || ($filter == 'hot_contacts')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_score.php');
@@ -1582,10 +1583,11 @@ function pg_contact_list_kept_source($user, $filter)
         },
         'all' => $duplicates,
         'empty' => pg_contact_list_empty_text($filter, db_value("SELECT id FROM contacts LIMIT 1") !== null, (int) $user['role'] < 3),
-        'params_out' => array('filter' => $filter, 'list_tab' => pg_list_tab_keep('view_contacts', (array) $_SESSION['software']['view_contacts'])),
+        'params_out' => array('filter' => $filter, 'list_tab' => $list_tab),
         // The cells that change in place (pg_contact_quick_edit_columns()),
-        // written by the list's own screen with the contact screen's checks.
-        'edit' => array('url' => 'view_contacts.php?filter=' . rawurlencode($filter), 'columns' => $quick_edit),
+        // written by the list's own screen with the contact screen's checks. The
+        // address names the filters, for the row the answer draws again.
+        'edit' => array('url' => 'view_contacts.php?filter=' . rawurlencode($filter) . '&list_tab=' . rawurlencode($list_tab), 'columns' => $quick_edit),
     ));
 }
 

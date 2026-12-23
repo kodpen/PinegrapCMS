@@ -15,7 +15,7 @@ module: completed_order_line
 
 ## Where does the link lead?
 - To the next page of the checkout page the order names (`orders.checkout_page_id`) with `?order_id=`, as a completed checkout does. That page's own access rule decides; no page, no link.
-- `pg_order_checkout_page_row()` is not used for it: it goes by `page_type`, and a designed checkout page is `standard`. `pg_completed_order_next_page_id()` looks in `express_order_pages` and `order_preview_pages`.
+- `pg_completed_order_next_page_id()` takes the next page from the row `pg_order_checkout_page_row()` reads, for a classic and a designed checkout page alike (docs/memory/commerce/checkout-page-settings-row.md).
 
 ## What with the shop off?
 - The line is the only thing those pages draw. The classic Order Receipt opens, so it is linked; the designer's order view draws nothing while the shop is off, so a designed receipt gets the sentence without the link until #18111 is fixed (`pg_completed_order_receipt_opens()`).

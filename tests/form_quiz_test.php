@@ -318,3 +318,33 @@ function test_form_quiz_the_api_tells_a_score_of_zero()
 	$api = _test_quiz_source('includes/api/resources/forms.php');
 	pg_assert_same(2, substr_count($api, "\" . api_form_submission_quiz_sql() . \" AS quiz,"), 'both selects read it');
 }
+
+// A completed record added in the panel or imported kept the score 0.
+function test_form_quiz_a_record_added_in_the_panel_is_scored()
+{
+	$source = _test_quiz_source('includes/fn/submitted_form_writes.php');
+	$create = substr($source, (int) strpos($source, 'function pg_submitted_form_create('));
+	$create = substr($create, 0, (int) strpos($create, "\n}\n"));
+	$score = strpos($create, 'pg_cf_quiz_rescore($form_id);');
+
+	pg_assert_true($score !== false, 'the writer scores the record');
+	pg_assert_true($score > strpos($create, 'pg_signature_store_pending('), 'after every answer is stored');
+
+	$completed = substr($create, (int) strpos($create, "if (\$complete) {\n"));
+	$completed = substr($completed, 0, (int) strpos($completed, "\n    }\n"));
+	pg_assert_contains('pg_cf_quiz_rescore($form_id);', $completed, 'a completed record only, whether or not e-mails go out');
+}
+
+function test_form_quiz_an_imported_record_is_scored()
+{
+	$import = _test_quiz_source('import_submitted_forms.php');
+	$loop = strpos($import, 'while ($row = pg_submitted_form_import_row($handle, $separator)) {');
+	$score = strpos($import, "if (\$is_quiz && (\$complete === '1')) {\n                    pg_cf_quiz_rescore(\$submitted_form_id);");
+
+	pg_assert_true($score !== false, 'a row imported complete is scored, an incomplete one is not');
+	pg_assert_true($score > strpos($import, 'INSERT INTO form_data'), 'after the row\'s answers are stored');
+	pg_assert_true($score < strpos($import, '$imported_submitted_forms++;'), 'inside the row loop');
+
+	$asked = strpos($import, '$is_quiz = ');
+	pg_assert_true(($asked !== false) && ($asked < $loop), 'a form that is no quiz costs one query a file, not one a row');
+}

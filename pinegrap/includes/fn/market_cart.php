@@ -513,8 +513,7 @@ function pg_market_cart_rework($order_id)
  * prices and the offers for its contact group, or for new customers only,
  * differ from the guest's. connect_user_to_order() leaves the mark, since the
  * request that signs in still runs as the guest; the first cart or checkout
- * page after it uses it up. The order preview has no pricing of its own, so
- * without this the member paid what the guest was shown.
+ * page after it uses it up. The order preview has no pricing of its own.
  *
  * @return void
  */

@@ -584,6 +584,7 @@ function erp_account_save($data)
     $account_id = (int) mysqli_insert_id(db::$con);
 
     erp_event_account($account_id);
+    erp_account_contact_log($account_id, 0, (int) ($columns['contact_id'] ?? 0));
 
     return array('success' => true, 'id' => $account_id, 'error' => '');
 }
@@ -994,64 +995,65 @@ function erp_account_data_from_contact($contact_id)
 }
 
 /**
- * A contact as the account screen shows it: who they are, how to reach them,
- * the panel user behind them if any, how many orders they have placed, and
- * which account they are linked to. 'picture' is the whole address of their
- * picture, '' when there is none.
+ * A contact's fields for a form shown to a viewer who reads contacts by name
+ * and company only: the account's name stands, the rest is as on an empty
+ * form.
  *
- * @param int $contact_id
- * @return array|null  null when the contact does not exist
+ * @param array $data  erp_account_data_from_contact()
+ * @return array
  */
-function erp_contact_summary($contact_id)
+function erp_account_data_names_only($data)
 {
-    $contact_id = (int) $contact_id;
-
-    if ($contact_id <= 0) {
-        return null;
+    foreach (array('tax_number', 'tax_office', 'email', 'phone', 'address', 'city', 'district', 'state', 'postcode') as $field) {
+        $data[$field] = '';
     }
 
-    $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone,
-            business_city, business_state, business_country, erp_account_id, image, file_id
-        FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
+    $data['country_code'] = erp_default_country_code();
 
-    if (!is_array($contact)) {
-        return null;
+    return $data;
+}
+
+/**
+ * A new account's fields with the empty e-mail, phone and address filled from
+ * its contact.
+ *
+ * The address moves as a whole and brings its country, so it is taken only
+ * when every part was left empty, and not when it stands in another country
+ * than the one a typed tax number was checked for.
+ *
+ * @param array $data        Fields for erp_account_save()
+ * @param int   $contact_id  0 for none
+ * @return array
+ */
+function erp_account_data_filled_from_contact($data, $contact_id)
+{
+    $card = ((int) $contact_id > 0) ? erp_account_data_from_contact($contact_id) : null;
+
+    if ($card === null) {
+        return $data;
     }
 
-    $person = trim(trim((string) $contact['first_name']) . ' ' . trim((string) $contact['last_name']));
-    $company = trim((string) $contact['company']);
-    $place = erp_address_from_checkout((string) $contact['business_city'], (string) $contact['business_state'], (string) $contact['business_country']);
+    foreach (array('email', 'phone') as $field) {
+        if (trim((string) ($data[$field] ?? '')) === '') {
+            $data[$field] = trim((string) $card[$field]);
+        }
+    }
 
-    // The panel user this contact signs in as, when there is one.
-    $user = db_item("SELECT user_id, user_username, user_role FROM user WHERE user_contact = '" . $contact_id . "' LIMIT 1");
+    $address = array('address', 'district', 'city', 'state', 'postcode');
+    $text = function ($from) use ($address) {
+        return trim(implode('', array_map(function ($field) use ($from) {
+            return trim((string) ($from[$field] ?? ''));
+        }, $address)));
+    };
+    $same_country = (strtoupper(trim((string) ($data['country_code'] ?? ''))) === $card['country_code']);
 
-    // The link is read from the account side, which is the side the ledger
-    // trusts; contacts.erp_account_id is a mirror kept for the contact screen.
-    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1");
+    if (($text($data) === '') && ($text($card) !== '') && ($same_country || (trim((string) ($data['tax_number'] ?? '')) === ''))) {
+        foreach (array_merge($address, array('country_code')) as $field) {
+            $data[$field] = $card[$field];
+        }
+    }
 
-    // As Edit Contact draws it: the file first ('' when it was deleted in the
-    // File Manager), and the stored address only without a file id.
-    $picture = ((int) $contact['file_id'] > 0)
-        ? pg_contact_picture_address($contact['file_id'])
-        : pg_contact_image_address(trim((string) $contact['image']));
-
-    return array(
-        'id' => $contact_id,
-        'name' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . $contact_id)),
-        'person' => $person,
-        'company' => $company,
-        'email' => trim((string) $contact['email_address']),
-        'phone' => (trim((string) $contact['business_phone']) !== '') ? trim((string) $contact['business_phone']) : trim((string) $contact['mobile_phone']),
-        'district' => $place['district'],
-        'city' => $place['city'],
-        'state' => $place['state'],
-        'user_id' => is_array($user) ? (int) $user['user_id'] : 0,
-        'username' => is_array($user) ? (string) $user['user_username'] : '',
-        'user_role' => is_array($user) ? (int) $user['user_role'] : 3,
-        'orders' => (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'"),
-        'account_id' => $account_id,
-        'picture' => $picture,
-    );
+    return $data;
 }
 
 /**
@@ -1116,8 +1118,8 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
 }
 
 /**
- * What a viewer may search among the contacts from the ERP. Every ERP place
- * that searches or lists contacts asks this.
+ * What a viewer may read of contacts from the ERP. Every ERP place that
+ * searches, lists or reads a contact for the screen asks this.
  *
  * all    with the contacts right (validate_contacts_access()): names,
  *        companies and e-mail addresses, answered with the details
@@ -1125,10 +1127,14 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
  * none   the read-only accountant, who cannot link a contact, and anybody
  *        without the ERP right
  *
- * @param array|null $user  validate_user() row, or null for the viewer
+ * Asked about one contact, a contact linked to an account is 'all' for
+ * everybody with the ERP right: it is that account's own person.
+ *
+ * @param array|null $user        validate_user() row, or null for the viewer
+ * @param int        $contact_id  the contact to be read, 0 for the search
  * @return string  'all', 'names' or 'none'
  */
-function erp_contact_search_scope($user = null)
+function erp_contact_search_scope($user = null, $contact_id = 0)
 {
     if ($user === null) {
         $user = validate_user();
@@ -1138,11 +1144,43 @@ function erp_contact_search_scope($user = null)
         return 'all';
     }
 
-    if (empty($user['manage_erp']) || !empty($user['manage_erp_readonly'])) {
+    if (empty($user['manage_erp'])) {
+        return 'none';
+    }
+
+    if (((int) $contact_id > 0) && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' LIMIT 1") > 0)) {
+        return 'all';
+    }
+
+    if (!empty($user['manage_erp_readonly'])) {
         return 'none';
     }
 
     return validate_contacts_access($user, true) ? 'all' : 'names';
+}
+
+/**
+ * The line a changed contact link leaves on the site log and the audit
+ * trail: the numbers alone, so an erased person's name is not kept here.
+ *
+ * @param int $account_id
+ * @param int $before  the contact linked until now, 0 for none
+ * @param int $after   the contact linked from now on, 0 for none
+ * @return void
+ */
+function erp_account_contact_log($account_id, $before, $after)
+{
+    if ((int) $before === (int) $after) {
+        return;
+    }
+
+    if ((int) $before > 0) {
+        log_activity(lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
+    }
+
+    if ((int) $after > 0) {
+        log_activity(lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
+    }
 }
 
 /**
@@ -1163,7 +1201,9 @@ function erp_account_link_contact($account_id, $contact_id)
     $account_id = (int) $account_id;
     $contact_id = (int) $contact_id;
 
-    if (($account_id <= 0) || !is_array(erp_account($account_id))) {
+    $account = ($account_id > 0) ? erp_account($account_id) : null;
+
+    if (!is_array($account)) {
         return array('success' => false, 'error' => lang('The account could not be found.'));
     }
 
@@ -1190,6 +1230,8 @@ function erp_account_link_contact($account_id, $contact_id)
     if ($contact_id > 0) {
         erp_query("UPDATE contacts SET erp_account_id = '" . $account_id . "' WHERE id = '" . $contact_id . "'");
     }
+
+    erp_account_contact_log($account_id, (int) ($account['contact_id'] ?? 0), $contact_id);
 
     return array('success' => true, 'error' => '');
 }

@@ -690,6 +690,18 @@ function remove_order_item($order_item_id)
     // delete product form data for order item
     $query = "DELETE FROM form_data WHERE (order_item_id = ?) AND (order_item_id != '0')";
     $result = db_q($query, array((string) $order_item_id)) or output_error(lang('Query failed.'));
+    pg_ship_to_after_line_left($ship_to_id);
+}
+/**
+ * What a recipient needs once a line left it: with no line left it goes, with
+ * the answers of its shipping form; else a complete one has its shipping cost
+ * worked out again.
+ *
+ * @param int|string $ship_to_id 0 for the lines that are not shipped
+ * @return void
+ */
+function pg_ship_to_after_line_left($ship_to_id)
+{
     // get all order items for ship to id, so we can figure out if we may delete ship to record
     $query = "SELECT id FROM order_items WHERE ship_to_id = ?";
     $result = db_q($query, array((string) $ship_to_id)) or output_error(lang('Query failed.'));
@@ -835,9 +847,7 @@ function pg_single_recipient_ship_to_id()
     if ($order_id <= 0) {
         return 0;
     }
-    return (int) db_value("SELECT id FROM ship_tos
-
-        WHERE (order_id = '" . e($order_id) . "') AND (ship_to_name = '" . escape(lang('myself')) . "')");
+    return pg_ship_to_find_id(lang('myself'));
 }
 // The shopper took an offer's gift out of the cart; remember or forget that.
 //
@@ -1183,8 +1193,9 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
  *
  * The recipient pick lists carry "myself" as the option value while they show
  * the translated label, so a selection arrives as the English word on a
- * translated site. It means the buyer - the same recipient the cart creates by
- * itself - so it is folded into that name instead of opening a second
+ * translated site, or as another language's word from a page drawn before the
+ * language changed. It means the buyer - the same recipient the cart creates
+ * by itself - so it is folded into that name instead of opening a second
  * recipient the buyer never asked for. A gift landing in a recipient of its
  * own is what made the cart refuse the order: a free item has to travel with
  * a paid one.
@@ -1203,7 +1214,9 @@ function pg_ship_to_name_for_add($ship_to, $add_name)
         $ship_to_name = lang('myself');
     }
 
-    if (mb_strtolower($ship_to_name) == 'myself') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (pg_own_recipient_is($ship_to_name)) {
         $ship_to_name = lang('myself');
     }
 
@@ -1212,13 +1225,22 @@ function pg_ship_to_name_for_add($ship_to, $add_name)
 
 /**
  * The id of the current order's recipient with this name, or 0 when the order
- * has none; nothing is created.
+ * has none; nothing is created. The shopper's own recipient is found under
+ * the word of any language: a cart outlives a change of the language.
  *
  * @param string $ship_to_name
  * @return int
  */
 function pg_ship_to_find_id($ship_to_name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (pg_own_recipient_is($ship_to_name)) {
+        return pg_own_recipient_pick(
+            (array) db_items("SELECT id, ship_to_name FROM ship_tos WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "' ORDER BY id"),
+            $ship_to_name);
+    }
+
     $query = "SELECT id FROM ship_tos WHERE ship_to_name = ? AND order_id = ?";
     $result = db_q($query, array((string) $ship_to_name, (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
@@ -2947,6 +2969,9 @@ function update_order_item_prices()
             remove_order_item($order_items[$key]['id']);
         }
     }
+    // A product that stopped shipping after it was added needs no address and
+    // no shipping. After the prices: a rate can depend on the subtotal.
+    pg_cart_take_unshipped_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 }
 /**
  * The rate that applies to one product once the address has said tax is due.
@@ -8378,6 +8403,13 @@ function apply_offers_to_cart()
             unset($_SESSION['ecommerce']['order_discount']);
         }
     }
+    // An up-sell message has no button when its page was deleted or lies in
+    // the Recycle Bin: it would lead to the home page or an error page.
+    foreach ($upsell_offers as $key => $upsell_offer) {
+        if (pg_live_page_name($upsell_offer['upsell_action_page_id']) === '') {
+            $upsell_offers[$key]['upsell_action_page_id'] = 0;
+        }
+    }
     return array(
         'pending_offers' => $pending_offers,
         'upsell_offers' => $upsell_offers
@@ -9184,16 +9216,8 @@ function add_pending_offers($liveform, $redirect = true)
                             $liveform->assign_field_value('pending_offer_' . $offer_action['offer_id'] . '_' . $offer_action['id'] . '_add_name', lang('or add name'));
                             // else get ship to id
                         } else {
-                            if ($add_name) {
-                                $ship_to_name = $add_name;
-                            } else {
-                                $ship_to_name = $ship_to;
-                            }
-                            // get ship to id for ship to name
-                            $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (ship_to_name = ?)";
-                            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $ship_to_name)) or output_error(lang('Query failed.'));
-                            $row = mysqli_fetch_assoc($result);
-                            $ship_to_id = $row['id'];
+                            // 0 for a name the order has no recipient of yet
+                            $ship_to_id = pg_ship_to_find_id(pg_ship_to_name_for_add($ship_to, $add_name));
                         }
                     }
                     // if there are no errors so far, continue
@@ -10778,6 +10802,12 @@ function check_quantity($liveform)
     pg_cart_take_gone_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     foreach (pg_cart_gone_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $gone_notice) {
         $liveform->add_notice($gone_notice);
+    }
+    // The same for a line whose product is no longer shipped: it stays, its
+    // address and shipping go.
+    pg_cart_take_unshipped_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    foreach (pg_cart_unshipped_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $unshipped_notice) {
+        $liveform->add_notice($unshipped_notice);
     }
     // Get order items that have a minimum or maximum quantity.
     $order_items = db_items("SELECT
@@ -14931,8 +14961,8 @@ function pg_erp_overdue_day($today)
  * The live returns of every invoice, summed once per query and joined to the
  * invoice (alias i) as ret: returned and returned_base are what was returned
  * by the day, last_return the date of the newest return whatever its day.
- * parent_invoice_id has no index, so a subquery an invoice reads the whole
- * table again for each of them. Pure.
+ * One grouped read of idx_parent_invoice answers every invoice, where a
+ * subquery would run again for each of them. Pure.
  *
  * @param string $day  Y-m-d; anything else reads as today
  * @return string

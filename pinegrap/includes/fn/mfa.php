@@ -620,8 +620,7 @@ function pg_sign_in_step_state($record, $lifetime, $now)
 /**
  * Whether a waiting sign-in may no longer be finished: the account was
  * deleted or disabled, or its password was replaced after the one that opened
- * the record was accepted. Without it a password an administrator has just
- * reset still opened the account for whoever had typed it. Pure.
+ * the record was accepted. Pure.
  *
  * @param array|null $account the user row, null for a deleted account
  * @param int        $since   when the record was made

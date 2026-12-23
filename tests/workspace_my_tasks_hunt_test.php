@@ -75,7 +75,7 @@ function test_workspace_my_tasks_hunt_mark_done_keeps_the_focus_in_the_list()
 	pg_assert_contains('var focused = (document.activeElement === node);', $done, 'read before the circle is disabled');
 	pg_assert_contains('refocus = { at: rowPlace(node), until: Date.now() + 10000, list: listKind(node) }', $done);
 
-	$list = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'list(container, tasks, grouped, h, onChange, fresh)');
+	$list = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'list(container, tasks, grouped, h, onChange, fresh, counts)');
 
 	pg_assert_same(2, substr_count($list, 'restoreFocus(box, \'list\');'), 'both the grouped and the plain list give it back');
 

@@ -598,44 +598,29 @@
         return String(edit.formulas[address]);
     }
 
-    // A cell's text as a formula reads it, as the save stores it: a number
-    // (a typed one read with the panel's decimal mark `decimal`, as
-    // parseNumber() does; no leading zero, 15 digits at most), TRUE/FALSE
-    // and an error code as the file shows them, else text; null for empty.
-    function sheetValue(text, typed, decimal) {
+    // The text of a cell of the file as a formula reads it: a number,
+    // TRUE/FALSE and an error code as the file shows them, else text; null
+    // for empty.
+    function sheetValue(text) {
         text = String(text);
 
         if (text === '') {
             return null;
         }
 
-        if (!typed && (text === 'TRUE' || text === 'FALSE')) {
+        if (text === 'TRUE' || text === 'FALSE') {
             return text === 'TRUE';
         }
 
-        if (!typed && /^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!)$/.test(text)) {
+        if (/^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!)$/.test(text)) {
             return { error: text };
         }
 
-        var plain = text;
-
-        if (typed) {
-            plain = (decimal === ',')
-                ? text.trim().replace(/^([+-]?\d*),(\d+)$/, '$1.$2')
-                : text.trim().replace(/^([+-]?\d{1,3}(?:,\d{3})+)((?:\.\d+)?(?:[eE][+-]?\d+)?)$/, function (all, whole, rest) {
-                    return whole.replace(/,/g, '') + rest;
-                });
-        }
-
-        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(plain)) {
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
             return text;
         }
 
-        if (typed && (/^[+-]?0\d/.test(plain) || plain.replace(/[eE].*$/, '').replace(/\D/g, '').length > 15)) {
-            return text;
-        }
-
-        var number = parseFloat(plain);
+        var number = parseFloat(text);
 
         return isFinite(number) ? number : text;
     }
@@ -849,21 +834,73 @@
         }
 
         var seconds = (value - (date1904 ? 24107 : 25569)) * 86400;
-        var stamp = new Date((seconds < 0 ? -Math.round(-seconds) : Math.round(seconds)) * 1000);
+
+        seconds = seconds < 0 ? -Math.round(-seconds) : Math.round(seconds);
+
+        // The calendar repeats every 400 years (146097 days): the day is
+        // looked up inside one round, so that one past the years a Date
+        // holds has a text too.
+        var rounds = Math.floor(seconds / (146097 * 86400));
+        var stamp = new Date((seconds - rounds * 146097 * 86400) * 1000);
 
         function two(number) {
             return (number < 10 ? '0' : '') + number;
         }
 
-        var year = String(stamp.getUTCFullYear());
+        var number = stamp.getUTCFullYear() + rounds * 400;
+        var year = String(Math.abs(number));
 
         while (year.length < 4) {
             year = '0' + year;
         }
 
-        var text = year + '-' + two(stamp.getUTCMonth() + 1) + '-' + two(stamp.getUTCDate());
+        var text = (number < 0 ? '-' : '') + year + '-' + two(stamp.getUTCMonth() + 1) + '-' + two(stamp.getUTCDate());
 
         return (value === Math.floor(value)) ? text : text + ' ' + two(stamp.getUTCHours()) + ':' + two(stamp.getUTCMinutes());
+    }
+
+    // A day count as the preview shows it in a time format: the twin of
+    // pg_office_xlsx_time(). `kind` is the look's `t`: time, time_s, hours,
+    // hours_s, minutes or minutes_e.
+    function timeText(serial, kind) {
+        var value = parseFloat(serial) * 86400;
+        var seconds = Math.abs(value);
+        var sign = (value < 0 && kind !== 'time' && kind !== 'time_s') ? '-' : '';
+        var minutes = Math.round(seconds / 60);
+        var whole = Math.round(seconds);
+
+        function text(numbers) {
+            return sign + numbers.map(function (number) {
+                return (number < 10 ? '0' : '') + number;
+            }).join(':');
+        }
+
+        switch (kind) {
+            case 'time':
+                minutes %= 1440;
+                return text([Math.floor(minutes / 60), minutes % 60]);
+            case 'time_s':
+                whole %= 86400;
+                return text([Math.floor(whole / 3600), Math.floor(whole % 3600 / 60), whole % 60]);
+            case 'hours':
+                return text([Math.floor(minutes / 60), minutes % 60]);
+            case 'hours_s':
+                return text([Math.floor(whole / 3600), Math.floor(whole % 3600 / 60), whole % 60]);
+            case 'minutes':
+                return text([Math.floor(whole / 60) % 60, whole % 60]);
+        }
+
+        return text([Math.floor(whole / 60), whole % 60]);
+    }
+
+    // A stored number as its date or time format shows it; '' when the look
+    // has neither.
+    function momentText(serial, look, date1904) {
+        if (look && look.n === 'date') {
+            return dateText(serial, date1904);
+        }
+
+        return (look && look.t) ? timeText(serial, look.t) : '';
     }
 
     // PHP's number_format(): rounded half away from zero, the whole part
@@ -912,11 +949,16 @@
     // What a date shown by the preview (pg_office_xlsx_date()) looks like.
     var SHOWN_DATE = /^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/;
 
+    // A time as the reader shows a day count in a time format
+    // (pg_office_xlsx_time()): 12:30, 36:15:20, -00:30.
+    var SHOWN_TIME = /^-?\d{2,}:\d{2}(?::\d{2})?$/;
+
     // The kind of value a cell of the file holds, as the save reads it
     // (pg_office_xlsx_cell_kind()), from what the preview sent: its text
     // (`value`), its look in the file and whether the text is marked as
     // text that reads like a number (row.tx). A date the preview shows as
-    // a date holds its day count: {kind, number}.
+    // a date holds its day count: {kind, number}; one shown as a time is a
+    // number too, not known from what the time leaves out: {kind}.
     function fileKind(value, look, text, date1904) {
         value = String(value);
 
@@ -932,6 +974,10 @@
             var serial = parseDate(value, date1904);
 
             return serial === null ? { kind: 'string' } : { kind: 'number', number: serial };
+        }
+
+        if (look && look.t && SHOWN_TIME.test(value)) {
+            return { kind: 'number' };
         }
 
         if (value === 'TRUE' || value === 'FALSE') {
@@ -950,7 +996,8 @@
     }
 
     // The number a cell stores after the save under the look it has then
-    // (`look.n`: number, money, percent, date, text, or none for general), or
+    // (`look.n`: number, money, percent, date, text, or none for general;
+    // `look.t`: a time, which takes what a date takes), or
     // null when it stores no number. `was` is fileKind() of the file's
     // cell; `typed` says the value was typed (pg_office_xlsx_typed()),
     // else it is the file's and a format range may turn its text
@@ -958,30 +1005,31 @@
     function storedNumber(value, typed, was, look, date1904, decimal) {
         var kind = (look && look.n) || '';
         var numeric = ['number', 'money', 'percent'].indexOf(kind) !== -1;
+        var moment = kind === 'date' || !!(look && look.t);
 
         value = String(value);
 
         if (!typed) {
-            if (was.kind === 'number') {
+            if (was.kind === 'number' && was.number !== undefined) {
                 return was.number;
             }
 
-            if (was.kind !== 'string') {
+            if (was.kind !== 'string' && was.kind !== 'number') {
                 return null;
             }
 
-            return numeric ? parseNumber(value, decimal) : ((kind === 'date') ? parseDate(value, date1904) : null);
+            return numeric ? parseNumber(value, decimal) : (moment ? parseDate(value, date1904) : null);
         }
 
         if (value === '' || value.charAt(0) === '=' || kind === 'text') {
             return null;
         }
 
-        if (was.kind === 'string' && !numeric && kind !== 'date') {
+        if (was.kind === 'string' && !numeric && !moment) {
             return null;
         }
 
-        if (kind === 'date') {
+        if (moment) {
             var serial = parseDate(value, date1904);
 
             if (serial !== null || was.kind === 'string') {
@@ -1066,16 +1114,12 @@
         });
     }
 
-    // A time as the reader shows a day count in a time format
-    // (pg_office_xlsx_time()): 12:30, 36:15:20, -00:30.
-    var SHOWN_TIME = /^-?\d{2,}:\d{2}(?::\d{2})?$/;
-
     // A cell of the file as a formula worked out here reads it
     // (sheetValue()), or undefined when it is not known here: a date or a
     // time the reader shows as text while the file holds its day count,
     // which the save reads.
     function fileValue(text, look) {
-        var found = sheetValue(text, false);
+        var found = sheetValue(text);
 
         if (found === null || typeof found === 'number' || !look) {
             return found;
@@ -1086,6 +1130,73 @@
         }
 
         return found;
+    }
+
+    // What a cell holds once the changes waiting on it are saved, taken in
+    // their order as the save takes them: a value typed under one format
+    // keeps the kind it got when the format is changed after it (a date
+    // typed under Date is its day count under General too), and a number
+    // format turns only what is text when it is chosen. `value` is the
+    // file's text, `was` its fileKind(), `before` its look in the file,
+    // `sets` the cell's formats and typed values (listBook()), `fixed` a
+    // cell whose text no format turns. {kind, text}: with `number` a number
+    // known here, with `yes` a typed yes/no, `file` while it is the file's.
+    function cellHolds(value, was, before, sets, fixed, date1904, decimal) {
+        var look = before;
+        var state = { kind: was.kind, text: String(value), file: true };
+
+        if (was.number !== undefined) {
+            state.number = was.number;
+        }
+
+        function take(typed, text) {
+            var stored = storedNumber(text, typed, state, look, date1904, decimal);
+
+            if (stored !== null) {
+                state = { kind: 'number', text: text, number: stored };
+            } else if (typed) {
+                state = { kind: (text === '') ? 'empty' : 'string', text: text };
+            }
+        }
+
+        (sets || []).forEach(function (set) {
+            if (own(set, 'typed')) {
+                var text = String(set.typed);
+                var yes = (state.kind === 'bool' && !(look && look.n === 'text')) ? parseBool(text) : null;
+
+                if (yes !== null) {
+                    state = { kind: 'bool', text: text, yes: yes };
+                } else {
+                    take(true, text);
+                }
+
+                return;
+            }
+
+            look = lookWith(look, set);
+
+            if (own(set, 'number') && state.kind === 'string' && !fixed) {
+                take(false, state.text);
+            }
+        });
+
+        return state;
+    }
+
+    // What a cell holds (cellHolds()) as a formula worked out here reads
+    // it: a value still the file's is fileValue()'s under the file's own
+    // look, which says how the preview wrote it, its text always text
+    // (row.tx too).
+    function heldValue(state, before) {
+        if (state.file && state.kind !== 'string') {
+            return fileValue(state.text, before);
+        }
+
+        if (state.kind === 'empty') {
+            return null;
+        }
+
+        return (state.kind === 'bool') ? state.yes : ((state.kind === 'number') ? parseFloat(state.number) : state.text);
     }
 
     // A worked-out value as the cell shows it.
@@ -1107,16 +1218,17 @@
 
     // A worked-out value as a formula cell draws it: a number under the
     // cell's Number, Money or Percent format as that format shows it
-    // (shownNumber()), as the file shows the result after the save; a
+    // (shownNumber()), under a date or a time format as a day count
+    // (momentText()), as the file shows the result after the save; a
     // number with no such format with the panel's decimal mark; any other
     // value as resultText() writes it: a text result reading like a number
     // ("2.5") is drawn as it is, as a text cell draws it.
-    function resultDrawn(value, formula, look, separators) {
+    function resultDrawn(value, formula, look, separators, date1904) {
         if (typeof value !== 'number') {
             return resultText(value, formula);
         }
 
-        var shown = shownNumber(String(value), look, separators);
+        var shown = momentText(value, look, date1904) || shownNumber(String(value), look, separators);
 
         return (shown !== '') ? shown : decimalText(resultText(value, formula), separators.decimal);
     }
@@ -1318,7 +1430,7 @@
             // money as #,##0.00 with its symbol after (`y` from the set's
             // symbol, else the caller's).
             if (key === 'number') {
-                ['d', 'g', 'y', 'p'].forEach(function (part) {
+                ['d', 'g', 'y', 'p', 't'].forEach(function (part) {
                     delete out[part];
                 });
 
@@ -2000,6 +2112,8 @@
             if (step.cell) {
                 if (book.sheets[at]) {
                     book.values[at][step.cell] = step.value;
+                    // Its place among the cell's formats (cellHolds()).
+                    (book.sets[at][step.cell] = book.sets[at][step.cell] || []).push({ typed: step.value });
                     book.sheets[at].changed = true;
                 }
             } else if (step.range) {
@@ -2451,6 +2565,7 @@
         var formulaList = Array.isArray(strings.formula_list) ? strings.formula_list : [];
         var formulaNamed = false;
         var liveMemo = { book: null, index: -1, out: {} };
+        var rangeMemo = { sheet: null, out: {} };
 
         // The most formulas of a sheet worked out here, as the save's
         // PG_OFFICE_EDIT_MAX_FORMULAS.
@@ -2646,7 +2761,7 @@
                         return;
                     }
 
-                    var found = liveFileValue(index, row.n, column, value);
+                    var found = liveValue(index, row.n, column);
 
                     if (found === undefined) {
                         put(unknown, row.n, column, true);
@@ -2697,7 +2812,7 @@
                     formulas[address] = [row, column, tree];
                     out[address] = null;
                 } else if (value !== '') {
-                    put(values, row, column, liveTypedValue(index, row, column, value));
+                    put(values, row, column, liveValue(index, row, column));
                 }
             });
 
@@ -2749,52 +2864,9 @@
             return out;
         }
 
-        // A cell of the file as a formula worked out here reads it, as the
-        // save leaves it: text stays text (row.tx too) unless a number
-        // format waiting on the cell turns it into a number; else
-        // fileValue().
-        function liveFileValue(index, row, column, value) {
-            var look = lookAt(index, row, column);
-            var was = fileCell(index, row, column);
-
-            if (was.kind !== 'string') {
-                return fileValue(value, look);
-            }
-
-            var waiting = (workbook.sets[index][columnName(column) + row] || []).some(function (set) {
-                return own(set, 'number');
-            });
-            var stored = waiting ? storedNumber(value, false, was, look, date1904, numberSeparators.decimal) : null;
-
-            if (stored === null) {
-                return String(value);
-            }
-
-            return (look.n === 'date') ? undefined : parseFloat(stored);
-        }
-
-        // A typed value as a formula worked out here reads it, as the save
-        // stores it (pg_office_xlsx_typed()): a number in a text cell only
-        // under a number, money or percent format; a yes/no typed into a
-        // cell holding a logical value stays one. A cell formatted as a
-        // date reads as before (sheetValue()); one formatted as text holds
-        // text.
-        function liveTypedValue(index, row, column, value) {
-            var look = lookAt(index, row, column);
-            var was = fileCell(index, row, column);
-            var bool = (was.kind === 'bool' && look.n !== 'text') ? parseBool(value) : null;
-
-            if (bool !== null) {
-                return bool;
-            }
-
-            if (look.n === 'date') {
-                return sheetValue(value, true, numberSeparators.decimal);
-            }
-
-            var stored = storedNumber(value, true, was, look, date1904, numberSeparators.decimal);
-
-            return (stored === null) ? String(value) : parseFloat(stored);
+        // A cell as a formula worked out here reads it (heldValue()).
+        function liveValue(index, row, column) {
+            return heldValue(cellState(index, row, column), fileLook(index, row, column));
         }
 
         // How the grid draws an open formula cell: {title, text} with
@@ -2826,7 +2898,7 @@
                 return { title: title, text: '', num: false, calc: true };
             }
 
-            return { title: title, text: resultDrawn(value, api, lookAt(index, row, column), numberSeparators), num: typeof value === 'number', calc: false };
+            return { title: title, text: resultDrawn(value, api, lookAt(index, row, column), numberSeparators, date1904), num: typeof value === 'number', calc: false };
         }
 
         // The text a cell's editor opens with: the value typed, the file's
@@ -3193,10 +3265,16 @@
             return own(sheet.byRow, number) ? sheet.byRow[number] : null;
         }
 
+        // A cell's look in the file, or null.
+        function fileLook(index, row, column) {
+            var entry = rowOf(workbook.sheets[index], row);
+
+            return (entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null;
+        }
+
         // A cell's look as it stands: the file's, under the waiting ranges.
         function lookAt(index, row, column) {
-            var entry = rowOf(workbook.sheets[index], row);
-            var look = listLook((entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null, workbook.sets[index][columnName(column) + row]);
+            var look = listLook(fileLook(index, row, column), workbook.sets[index][columnName(column) + row]);
 
             // Money chosen here takes the site's currency, as the save.
             if (look.n === 'money' && look.y === undefined && strings.money_symbol) {
@@ -3211,9 +3289,27 @@
         function fileCell(index, row, column) {
             var entry = rowOf(workbook.sheets[index], row);
             var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
-            var look = (entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null;
 
-            return fileKind(value, look, !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904);
+            return fileKind(value, fileLook(index, row, column), !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904);
+        }
+
+        // What a cell holds with the changes waiting on it (cellHolds());
+        // text kept in step with something else (a merge, a table's
+        // header) is not turned by a format.
+        function cellState(index, row, column) {
+            var sheet = workbook.sheets[index];
+            var entry = rowOf(sheet, row);
+            var sets = workbook.sets[index][columnName(column) + row];
+            var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
+
+            // Asked for each cell of a range: a sheet's locked ranges are
+            // laid out once.
+            if (sets && rangeMemo.sheet !== sheet) {
+                rangeMemo = { sheet: sheet, out: rangeIndex(sheet) };
+            }
+
+            return cellHolds(value, fileCell(index, row, column), fileLook(index, row, column), sets,
+                !!sets && !!lockOf(sheet, row, column, rangeMemo.out), date1904, numberSeparators.decimal);
         }
 
         // How a cell is drawn while a number format waits on it or its value
@@ -3251,30 +3347,20 @@
 
             var value = typed ? String(values[address]) : ((entry && column < entry.cells.length) ? String(entry.cells[column]) : '');
             var look = lookAt(index, row, column);
-            var was = fileCell(index, row, column);
-
-            // Text the save does not turn: a cell kept in step with
-            // something else (a merge, a table's header) keeps it.
-            if (!typed && was.kind === 'string' && lockOf(sheet, row, column, rangeIndex(sheet))) {
-                return { text: value, num: false };
-            }
 
             // A Text-formatted cell draws what was typed, never a number.
             if (typed && look.n === 'text') {
                 return { text: value, num: false, kept: true };
             }
 
-            var stored = storedNumber(value, typed, was, look, date1904, numberSeparators.decimal);
+            var state = cellState(index, row, column);
+            var stored = (state.kind === 'number') ? state.number : undefined;
 
-            if (stored === null) {
+            if (stored === undefined) {
                 return typed ? null : { text: value, num: false };
             }
 
-            if (look.n === 'date') {
-                return { text: dateText(stored, date1904), num: true };
-            }
-
-            var text = shownNumber(stored, look, numberSeparators);
+            var text = momentText(stored, look, date1904) || shownNumber(stored, look, numberSeparators);
 
             return { text: (text !== '') ? text : decimalText(String(parseFloat(stored)), numberSeparators.decimal), num: true };
         }
@@ -3283,24 +3369,17 @@
         // cells whose text it does not show; '' when there are none.
         function formatTextNote(index, range, look) {
             var cells = [];
-            var values = workbook.values[index] || {};
             var sheet = workbook.sheets[index];
             var ranges = rangeIndex(sheet);
 
             rangeCells(range, function (td, row, column) {
-                var address = columnName(column) + row;
-                var entry = rowOf(sheet, row);
-                var typed = own(values, address);
-
-                if (isFormulaCell(index, address) || lockOf(sheet, row, column, ranges)) {
+                if (isFormulaCell(index, columnName(column) + row) || lockOf(sheet, row, column, ranges)) {
                     return;
                 }
 
-                cells.push({
-                    value: typed ? values[address] : ((entry && column < entry.cells.length) ? entry.cells[column] : ''),
-                    typed: typed,
-                    was: fileCell(index, row, column)
-                });
+                var state = cellState(index, row, column);
+
+                cells.push({ value: state.text, typed: false, was: state });
             });
 
             var count = formatTextCount(cells, look, date1904, numberSeparators.decimal);
@@ -3341,6 +3420,12 @@
                 shown.note = (key === 'number') ? formatTextNote(shown.index, range, lookAt(shown.index, range[0], range[1])) : '';
                 shown.formatNote = shown.note !== '';
                 repaint(range);
+
+                // A formula reading a cell of the range reads it anew.
+                if (key === 'number') {
+                    drawResults();
+                }
+
                 drawBar();
                 notify();
 
@@ -11964,7 +12049,10 @@
             parseDate: parseDate,
             dateText: dateText,
             shown: shownNumber,
+            timeText: timeText,
             result: resultDrawn,
+            holds: cellHolds,
+            held: heldValue,
             fileKind: fileKind,
             stored: storedNumber,
             parsePercent: parsePercent,

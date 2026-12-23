@@ -107,7 +107,7 @@ if (!$_POST) {
                             </h2>
                             <div class="card-body pt-0">
                                 <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, and every other line is one submitted form. A column whose heading names no field is left out. Separate cells with a comma, semicolon or tab.') . '</p>
-                                <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . '</p>
+                                <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . ' ' . lang('A quiz is scored from the answers in the file, not from its quiz_score column.') . '</p>
                             </div>
                         </div>
                     </div>
@@ -321,6 +321,8 @@ if (!$_POST) {
         // if at least one valid field was found in CSV file
         if ($fields) {
             $pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
+            // Asked once a file: scoring a row takes several queries.
+            $is_quiz = ((int) db_value("SELECT quiz FROM custom_form_pages WHERE page_id = '" . (int) $custom_form_page_id . "'") === 1);
 
             // loop through all rows of data in CSV file
             while ($row = pg_submitted_form_import_row($handle, $separator)) {
@@ -487,6 +489,12 @@ if (!$_POST) {
                 // programme once its answers are stored; import sends no e-mail.
                 if ($complete === '1') {
                     pg_application_entry_record($custom_form_page_id, $submitted_form_id);
+                }
+
+                // A quiz's completed row gets the score of its answers, once
+                // they are stored; the file's own quiz_score is not read.
+                if ($is_quiz && ($complete === '1')) {
+                    pg_cf_quiz_rescore($submitted_form_id);
                 }
                 
                 $imported_submitted_forms++;

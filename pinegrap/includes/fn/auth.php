@@ -235,9 +235,9 @@ function create_member_user($data)
     $columns[] = 'user_timestamp';
     $values[]  = 'UNIX_TIMESTAMP()';
 
-    db("INSERT INTO user (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $values) . ")");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
 
-    $new_user_id = (int) mysqli_insert_id(db::$con);
+    $new_user_id = pg_user_insert(implode(', ', $columns), implode(', ', $values));
 
     pg_user_created_stamp($new_user_id);
 
@@ -6326,7 +6326,7 @@ function pg_login_captcha_screen($identifier, $liveform, $screen, $message)
     $forgot_password_link = '';
 
     if (FORGOT_PASSWORD_LINK == true) {
-        $forgot_password_link = '<a class="text-center" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . h(urlencode($send_to)) . '">' . lang('Forgot password?') . '</a>';
+        $forgot_password_link = '<a class="text-center" href="' . h(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/forgot_password.php', $send_to)) . '">' . lang('Forgot password?') . '</a>';
     }
 
     $signin_buttons = pg_signin_buttons($send_to, false);

@@ -22,6 +22,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // Nothing of the quote is kept by a proxy, indexed, framed by another site
 // or passed on as the referrer.
@@ -102,17 +103,17 @@ if ($view['state'] === 'open') {
             . (($view['valid_until'] > 0) ? ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => date('d.m.Y H:i', $view['valid_until'])))) : '')
             . '</p></form>';
     } else {
-        $card .= '<p class="pg-cart-quote-meta">' . h(lang('None of the products of this cart quote can be ordered now.')) . '</p>';
+        $card .= '<p class="pg-cart-quote-meta">' . h(lang('None of the products of this cart quote can be ordered now.')) . '</p>' . pg_mail_link_shop_html();
     }
 } elseif ($view['state'] === 'ordered') {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote has already been ordered.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote has already been ordered.')) . '</p>' . pg_mail_link_shop_html();
 } elseif (($view['state'] === 'expired') || ($view['state'] === 'cancelled')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote can no longer be used.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(pg_cart_quote_ended_text($view, date(pg_sw_default_date_format('date'), (int) $view['valid_until']))) . '</p>' . pg_mail_link_shop_html();
 } else {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('This link is not valid.')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>' . pg_mail_link_way_on_html();
 }
 
 $title = h(lang('Cart quote') . (($site !== '') ? ' · ' . $site : ''));

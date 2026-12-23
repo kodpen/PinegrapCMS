@@ -2583,7 +2583,7 @@ $sample_story = function ($i, $blocks, $pull, $tags, $more = array())
         'tags'          => $tags,
         'rights'        => 'yes',
         'status'        => $live_value,
-        'publish_date'  => date('Y-m-d H:i', time() - (4 * $i + 1) * 86400 + 2 * 3600),
+        'publish_date'  => date('Y-m-d H:i', pg_design_template_now() - (4 * $i + 1) * 86400 + 2 * 3600),
         'placement'     => $placements[$h[1]],
         // A stored option, never '': Online only is the field's first option.
         'issue'         => $h[2] === '' ? $online_only : $issues[$h[2]],

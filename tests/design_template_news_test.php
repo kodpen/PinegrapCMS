@@ -605,7 +605,7 @@ function test_news_sample_articles()
 		$paragraphs = preg_split('/\n\s*\n/', trim($r['body']));
 		pg_assert_true(count($paragraphs) >= 3 && count($paragraphs) <= 5, 'sample ' . $i . ' has 3 to 5 paragraphs');
 		pg_assert_same(1, preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $r['publish_date']), 'sample ' . $i . ' publish_date format');
-		pg_assert_true(strtotime($r['publish_date']) <= time(), 'sample ' . $i . ' is published');
+		pg_assert_true(strtotime($r['publish_date']) <= pg_design_template_now(), 'sample ' . $i . ' is published');
 		pg_assert_same(lang('Live on the site'), $r['status'], 'sample ' . $i . ' is live');
 		pg_assert_same(lang('Sample photo'), $r['image_credit'], 'sample ' . $i . ' credit');
 		$captions += ($r['image_caption'] !== '') ? 1 : 0;

@@ -8698,7 +8698,6 @@
     "The signature could not be read. Sign again.": "Impossible de lire la signature. Signez à nouveau.",
     "The signature could not be saved.": "Impossible d’enregistrer la signature.",
     "The signature embedded in the document, for the img src": "La signature intégrée au document, pour l’attribut src de img",
-    "The signature file was replaced or removed after it was signed, so the drawing shown is not the one that was signed.": "Le fichier de la signature a été remplacé ou retiré après la signature, le dessin affiché n’est donc pas celui qui a été signé.",
     "The signature of the update could not be verified, so nothing was installed.": "La signature de la mise à jour n’a pas pu être vérifiée, rien n’a donc été installé.",
     "The signature record is intact.": "L’enregistrement de la signature est intact.",
     "The signature record or its drawing was changed after it was written.": "L’enregistrement de la signature ou son dessin a changé après son écriture.",

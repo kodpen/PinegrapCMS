@@ -2997,6 +2997,42 @@ function pg_catalog_browse_product_item($row, $full_description)
 
     return $item;
 }
+
+/**
+ * The product groups and products of a catalog page in the order the visitor
+ * sees them: by the position given to each, then by name in the order of the
+ * page's language (pg_geo_label_compare()), so "Çanta" stands after "Bardak"
+ * and not after "Zarf". Items equal in both keep their order. Pure.
+ *
+ * @param array $items each with 'name' and, where it has one, 'sort_order'
+ * @return array
+ */
+function pg_catalog_browse_sort($items)
+{
+    $items = array_values((array) $items);
+    $order = array_keys($items);
+    // Without intl the names are compared by their bytes in lower case.
+    $lower = !class_exists('Collator');
+
+    usort($order, function ($x, $y) use ($items, $lower) {
+        $by_position = (int) ($items[$x]['sort_order'] ?? 0) - (int) ($items[$y]['sort_order'] ?? 0);
+
+        if ($by_position !== 0) {
+            return $by_position;
+        }
+
+        $name_x = (string) ($items[$x]['name'] ?? '');
+        $name_y = (string) ($items[$y]['name'] ?? '');
+        $by_name = $lower ? strcmp(mb_strtolower($name_x), mb_strtolower($name_y)) : pg_geo_label_compare($name_x, $name_y);
+
+        return ($by_name !== 0) ? $by_name : ($x - $y);
+    });
+
+    return array_map(function ($at) use ($items) {
+        return $items[$at];
+    }, $order);
+}
+
 // get product groups and products that should appear in search results for the site search and for the catalog search
 // the logic below might seem more complex than necessary, which is because we are trying to minimize the number of database queries,
 // in order to get good performance for sites with many product groups and products
@@ -3352,7 +3388,12 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
         }
     }
     // sort the items by name, or by their translated rank
-    array_multisort($item_names, $items);
+    if ($rank === null) {
+        $items = pg_catalog_browse_sort($items);
+    } else {
+        array_multisort($item_names, $items);
+    }
+
     return array(
         'items' => $items,
         'added_items' => $added_items
@@ -4281,6 +4322,15 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         while ($row = mysqli_fetch_assoc($result)) {
             $custom_fields[] = $row;
         }
+        // A form's own order_number or paid field is read before the payment
+        // column of that name, whose value then stays out of the [[...]]
+        // check below as well.
+        $content_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields);
+        foreach ($standard_fields as $standard_field) {
+            if (!in_array($standard_field, $content_standard_fields, true)) {
+                unset($submitted_form[$standard_field['value']]);
+            }
+        }
         // get all conditionals
         preg_match_all('/\[\[(.*?\^\^(.*?)\^\^.*?)(\|\|(.*?))?\]\]/si', $content, $conditionals, PREG_SET_ORDER);
         // loop through all conditionals
@@ -4298,7 +4348,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             // we don't want to replace the conditional if the field name is not valid, so that a ^^name^^ conditional will be left alone if used with an e-mail campaign
             $field_name_valid = false;
             // loop through the standard fields in order to determine if the field name is a valid standard field name
-            foreach ($standard_fields as $standard_field) {
+            foreach ($content_standard_fields as $standard_field) {
                 // if this standard field value matches the field name, then the field name is valid, so remember that and break out of the loop
                 if ($standard_field['value'] == $field_name) {
                     $field_name_valid = true;
@@ -4355,7 +4405,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             $field_wysiwyg = '';
             // loop through the standard fields in order to determine
             // if the field name is valid and to get field info
-            foreach ($standard_fields as $standard_field) {
+            foreach ($content_standard_fields as $standard_field) {
                 // if this standard field value matches the field name, then the field name is valid,
                 // so remember that, store field info, and break out of the loop
                 if ($standard_field['value'] == $field_name) {

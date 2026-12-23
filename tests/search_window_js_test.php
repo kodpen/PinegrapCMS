@@ -5,9 +5,10 @@
  * The panel's search window (assets/js/pg_search_window.js): where the found
  * words are marked, whichever way their letters are written, and its keys
  * and states: the active line, Enter while an answer is on its way, a late
- * answer, the waiting sign, a failure's words, the filters. The Workspace's
- * box stands on it. Runs in Node over a small stand-in for the page; skipped
- * where Node cannot run.
+ * answer, the waiting sign, a failure's words, the filters, the line that
+ * reads more of a group. The panel's search box (tests/panel_search_box_test.php)
+ * and the Workspace's stand on it. Runs in Node over a small stand-in for the
+ * page; skipped where Node cannot run.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,48 +20,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// Runs $body (JavaScript of an async function: W = pgSearchWindow, the page
-// stand-in and its helpers from tests/js/search_window_page.js) and returns
-// what it answers; null when Node cannot run.
+require_once(__DIR__ . '/helpers/search_window_run.php');
+
+// Runs $body over the window alone (search_window_run()).
 function search_window_js_test_run($body)
 {
-	if (!function_exists('exec')) {
-		return null;
-	}
-
-	$out = array();
-	$code = 1;
-	@exec('node --version 2>&1', $out, $code);
-
-	if ($code !== 0) {
-		return null;
-	}
-
-	$backend = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	$helpers = '';
-
-	foreach (array('pgFoldTR', 'pgPanelSearchFailText') as $name) {
-		pg_assert_same(1, preg_match('/^window\.' . $name . ' = function \([^)]*\) \{.*?^\};$/ms', $backend, $m), 'backend.src.js defines ' . $name);
-		$helpers .= $m[0] . "\n";
-	}
-
-	$script = file_get_contents(__DIR__ . '/js/search_window_page.js') . "\n" . $helpers
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_search_window.js') . "\n"
-		. "var W = window.pgSearchWindow;\n"
-		. '(async function () {' . $body . '})().then(function (answer) { process.stdout.write(JSON.stringify(answer)); process.exit(0); },'
-		. ' function (error) { process.stdout.write(String(error && error.stack)); process.exit(1); });';
-
-	$base = tempnam(sys_get_temp_dir(), 'pgsearchwindow');
-	$file = $base . '.js';
-	file_put_contents($file, $script);
-	$out = array();
-	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
-	@unlink($file);
-	@unlink($base);
-
-	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $out));
-
-	return json_decode(implode("\n", $out), true);
+	return search_window_run($body);
 }
 
 // The marked pieces are cut out of the text as it is written, so a fold
@@ -260,8 +225,64 @@ function test_search_window_filters_and_the_empty_field()
 	pg_assert_same('zz', $got['query']);
 }
 
+// A group's last line reads further ones: Enter on it keeps the window open,
+// the new lines stand under the old ones with the first of them active, and
+// the line goes with the last page. A page that fails says why above it and
+// can be asked again; words typed meanwhile drop its answer.
+function test_search_window_reads_more_of_a_group()
+{
+	$got = search_window_js_test_run('
+		var pages = [];
+		var more = function () { return { label: "More", load: function () { return new Promise(function (resolve, reject) { pages.push({ resolve: resolve, reject: reject }); }); } }; };
+		var page = opened({ choose: function (item) { page.log.push(item.title); return null; } });
+		var titles = function () { return page.list.children.map(function (node) { return node.textContent; }); };
+		var out = {};
+		var first = { query: "ab", groups: [{ title: "G", count: false, items: [{ title: "one" }, { title: "two" }], more: more() }, { title: "H", count: false, items: [{ title: "last" }] }] };
+		page.type("ab");
+		await page.answer(first);
+		out.drawn = titles(); out.live = page.live();
+		page.key("ArrowDown"); page.key("ArrowDown"); out.onMore = page.active();
+		page.key("Enter"); page.key("Enter");
+		out.askedOnce = pages.length;
+		pages[0].reject({ status: "error", message: "No." }); await page.pause(0);
+		out.failed = titles(); out.failedActive = page.active(); out.role = page.all("fg-danger")[0].getAttribute("role");
+		page.key("Enter");
+		pages[1].resolve({ items: [{ title: "three" }], more: null }); await page.pause(0);
+		out.read = titles(); out.readActive = page.active(); out.readLive = page.live();
+		out.ids = page.all("pg-search-window-item").map(function (node) { return node.id; });
+		page.key("Enter");
+		page.type("abc");
+		await page.answer({ query: "abc", groups: [{ title: "G", count: false, items: [{ title: "new" }], more: more() }] });
+		page.key("ArrowDown"); page.key("Enter");
+		page.type("abcd");
+		pages[2].resolve({ items: [{ title: "late" }] }); await page.pause(0);
+		out.dropped = titles();
+		out.log = page.log; out.open = page.box.isOpen();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('G', 'one', 'two', 'More', 'H', 'last'), $got['drawn'], 'the line stands under its group');
+	pg_assert_same('count 3', $got['live'], 'and is not counted');
+	pg_assert_same('More', $got['onMore'], 'the arrows reach it');
+	pg_assert_same(1, $got['askedOnce'], 'a second Enter waits for the first');
+	pg_assert_same(array('G', 'one', 'two', 'No.', 'More', 'H', 'last'), $got['failed'], 'the reason stands above it');
+	pg_assert_same('More', $got['failedActive'], 'Enter asks again');
+	pg_assert_same('alert', $got['role']);
+	pg_assert_same(array('G', 'one', 'two', 'three', 'H', 'last'), $got['read'], 'the last page takes the line away');
+	pg_assert_same('three', $got['readActive'], 'the first new line is active');
+	pg_assert_same('count 4', $got['readLive']);
+	pg_assert_same(array('box-opt-0', 'box-opt-1', 'box-opt-2', 'box-opt-3'), $got['ids'], 'each line has an id of its own');
+	pg_assert_same(array('G', 'new', 'More'), $got['dropped'], 'a page of the words before is dropped');
+	pg_assert_same(array('three'), $got['log'], 'the line itself is no choice');
+	pg_assert_true($got['open']);
+}
+
 // The window is a panel part: no word, action or address of the Workspace
-// stands in it, and the Workspace's box is drawn with it.
+// stands in it, and both search boxes are drawn with it. It is on every panel
+// screen, the Workspace's too, so it sits in the panel's bundle alone.
 function test_search_window_knows_no_workspace()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_search_window.js');
@@ -271,6 +292,32 @@ function test_search_window_knows_no_workspace()
 	pg_assert_same(0, preg_match('/[\'"\s]ws[-_]/', $code), 'no Workspace class, id or action');
 
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_search_window.js', 'assets/js/workspace_palette.js'), $bundles['assets/js/workspace_palette.min.js'], 'the window runs before the box');
-	pg_assert_contains('window.pgSearchWindow({', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_palette.js'), 'the box is made with it');
+	pg_assert_same(array('assets/js/workspace_palette.js'), $bundles['assets/js/workspace_palette.min.js'], 'the Workspace adds its box alone');
+
+	$panel = array_flip($bundles['assets/js/backend.min.js']);
+	pg_assert_true($panel['assets/js/backend.src.js'] < $panel['assets/js/pg_search_window.js'], 'the window calls the panel script');
+	pg_assert_true($panel['assets/js/pg_search_window.js'] < $panel['assets/js/pg_panel_search.js'], 'the window runs before the box');
+
+	foreach (array('workspace_palette.js', 'pg_panel_search.js') as $box) {
+		pg_assert_contains('window.pgSearchWindow({', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $box), $box . ' is made with it');
+	}
+}
+
+// The window's colour is the Workspace's where that is set and the panel's
+// elsewhere: a rule that read --ws-accent alone drew the active line with no
+// colour on a panel screen.
+function test_search_window_accent_everywhere()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains('--pg-search-window-accent: var(--ws-accent, var(--pg-primary-ink));', $css);
+	pg_assert_contains('--pg-search-window-accent-rgb: var(--ws-accent-rgb, var(--pg-primary-ink-rgb));', $css);
+
+	preg_match_all('/^\.pg-search-window[^{]*\{[^}]*\}/m', $css, $rules);
+	pg_assert_true(count($rules[0]) > 20, 'the rules are found');
+
+	foreach ($rules[0] as $rule) {
+		$rest = preg_replace('/--pg-search-window-accent(-rgb)?: [^;]*;/', '', $rule);
+		pg_assert_false(strpos($rest, '--ws-') !== false, 'no Workspace colour read directly: ' . strtok($rule, '{'));
+	}
 }
