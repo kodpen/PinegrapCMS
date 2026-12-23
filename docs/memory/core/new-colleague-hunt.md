@@ -14,8 +14,8 @@ module: panel_entry
 - Import Users, the API and the quick edit of the users list do not warn.
 
 ## Why does a member raised to staff start with a read bell?
-- A new account is seeded with every kept notification as read; a raised member was not, and met months of old order notices as unread. Edit User and the API's user update call `pg_notification_seed_user()` when `pg_panel_entry_open()` turns from no to yes.
-- The quick role edit of the users list (`pg_user_quick_update()`) does not do it yet.
+- A new account is seeded with every kept notification as read; a raised member was not, and met months of old order notices as unread. Edit User, the quick edit of the users list and the API's user update call `pg_notification_seed_user()` when `pg_panel_entry_open()` turns from no to yes.
+- A right switched on counts as the role does: a User with no right has no panel (#18659).
 
 ## What was read and found sound?
 - Every link one level below the menu for page, form, order, calendar, contact, ERP, Workspace and visitor roles: only the SEO score of Visitors led to a refusal (`visitors/visitors-pages.md`).

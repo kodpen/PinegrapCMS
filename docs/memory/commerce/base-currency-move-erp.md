@@ -35,7 +35,7 @@ module: base_move_erp
 - 45,000 rows, InnoDB and MyISAM, rates 0.8, 41.375, 0.02417, two runs at once, killed 9 to 14 times, two requests posting receipts throughout, one begun before the change: every row once, balances equal to their rows, the trial balance equal to the sum of the rounded rows (2026-12-23, sandbox). Without kills 5 s.
 
 ## What is left open?
-- `erp_accounts.credit_limit`, `erp_account_prices`, `erp_cost_rates.fixed` and the ERP's bounds in settings are still in the old base after this part: the catalogue's and the settings' parts.
+- `erp_account_prices` are converted by the catalogue's part. `erp_accounts.credit_limit`, `erp_cost_rates.fixed` and the ERP's bounds in settings are still in the old base: the settings' part.
 
 Tests: `tests/base_move_erp_test.php`.
 

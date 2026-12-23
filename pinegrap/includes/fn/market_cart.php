@@ -475,9 +475,13 @@ function pg_market_cart_sync()
         return false;
     }
 
+    // Asked before the cart is priced: while the move has not converted the
+    // prices the cart gets no note, and is priced again at its next reading.
+    $waits = $behind && pg_base_move_part_open(pg_base_move_now(), 'catalogue');
+
     pg_market_cart_rework($order_id);
 
-    if ($behind) {
+    if ($behind && !$waits) {
         pg_base_move_cart_note($order_id, $moved_at, true);
     }
 
@@ -517,8 +521,15 @@ function pg_market_cart_point($order_id)
 
     db_q("UPDATE orders SET market_id = ?, charged_currency = ?, charged_rate = ? WHERE id = ? AND status = 'incomplete'",
         array((string) $target['market_id'], $target['currency'], $target['rate'], (string) $order_id));
+    $written = (mysqli_affected_rows(db::$con) === 1);
 
     pg_market_cart_forget($order_id);
+
+    // A cart that waited for a payment in the shop's former base currency.
+    if ($written && (pg_order_currency_code($row['charged_currency']) !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_catalogue.php');
+        pg_base_move_catalogue_cart($order_id, $row['charged_currency'], $target['currency']);
+    }
 
     return true;
 }
@@ -719,10 +730,14 @@ function pg_cart_typed_base_minor($typed_major, $rate, $current_minor = null)
 
 /**
  * A member's agreed prices (pg_erp_member_prices(), base) in the cart's
- * currency, at its rate. Pure.
+ * currency, at its rate. The list price and the terms go with the price: the
+ * cart weighs them against an offer's price, which is in the cart's currency
+ * (erp_storefront_price()). The terms become the converted price itself, so
+ * a discount is not taken and rounded a second time. Pure.
  *
  * @param array|null $state
- * @param array      $member_prices  product id => row with 'price'
+ * @param array      $member_prices  product id => row with 'price', and
+ *                                   'list' and 'terms' where they are known
  * @return array
  */
 function pg_market_cart_member_prices_for($state, $member_prices)
@@ -733,7 +748,18 @@ function pg_market_cart_member_prices_for($state, $member_prices)
 
     foreach ((array) $member_prices as $product_id => $row) {
         if (is_array($row) && isset($row['price'])) {
-            $member_prices[$product_id]['price'] = pg_market_cart_amount_for($state, $row['price']);
+            $price = pg_market_cart_amount_for($state, $row['price']);
+            $member_prices[$product_id]['price'] = $price;
+
+            if (isset($row['list'])) {
+                $member_prices[$product_id]['list'] = pg_market_cart_amount_for($state, $row['list']);
+            }
+
+            // A price of 0 in the terms means "none agreed": a product that
+            // is free to the account keeps its whole discount.
+            if (isset($row['terms'])) {
+                $member_prices[$product_id]['terms'] = array('price' => $price, 'discount_rate' => ($price > 0) ? 0 : 100);
+            }
         }
     }
 

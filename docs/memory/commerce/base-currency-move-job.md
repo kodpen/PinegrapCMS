@@ -7,7 +7,7 @@ module: base_move
 ## What is it?
 - `includes/fn/base_move.php`: the frame. It carries the amounts recorded in the old base over to the new one, part by part, from the general job (`job.php`, part `base_move`, `PG_BASE_MOVE_SECONDS` = 10 of a tick).
 - No screen, quick edit or API starts it yet: only `pg_base_move_start($old, $new, $rate)` in code. The question on the save comes when every part exists (owner, 2026-12-23), as sites are updated from `development`.
-- Parts so far, in this order: `balances` (`base-currency-move-balances.md`), `orders` (`base-currency-move-orders.md`), `erp` (`base-currency-move-erp.md`). How to add one: `base-currency-move-parts.md`.
+- Parts so far, in this order: `balances` (`base-currency-move-balances.md`), `catalogue` (`base-currency-move-catalogue-job.md`), `orders` (`base-currency-move-orders.md`), `erp` (`base-currency-move-erp.md`). How to add one: `base-currency-move-parts.md`.
 
 ## How is a move started?
 - `pg_base_move_start()` before the new base is written, then `pg_store_currency_save()` with that currency as the base. `$rate` is the new base's `currencies.exchange_rate` before the save (units of the new base for one of the old), the one the save rebases every rate by: one rate for all records.
@@ -15,7 +15,7 @@ module: base_move
 - The job waits until `currencies` says the new base. When it still says the old one after `PG_BASE_MOVE_UNWRITTEN` (600 s) and nothing was written, the move is given up with a Site Log line: a save that failed blocks nothing for good. Any other base stops the job with an error on System Status.
 
 ## What does the record hold?
-- `config_text` `base_currency_move`, JSON: `old`, `new`, `rate`, `at` (the moment), `places` (part => where it stands), `counts` of the part under way, `done` (part => its counts), `again`, `batch`, `turn`, `finished`. It stays after the end as the note of the last move; the next one replaces it.
+- `config_text` `base_currency_move`, JSON: `old`, `new`, `rate`, `at` (the moment), `places` (part => where it stands), `counts` of the part under way, `done` (part => its counts), `again`, `batch`, `turn`, `finished`. It stays after the end as the note of the last move; the next one replaces it. A part may keep a copy of amounts beside it (`base-currency-move-copy.md`).
 - Read it with `pg_base_move_read()`, not `pg_config_text()`: that one keeps the request's first reading.
 
 ## How is every row written once?

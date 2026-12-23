@@ -180,5 +180,5 @@ function test_calendar_event_changed_tells_staff_who_has_reserved()
 
 	pg_assert_same(2, substr_count($screen, 'pg_calendar_event_places_reserved('), 'Edit Event says it before Delete and after a move');
 	pg_assert_true(strpos($remove, 'pg_calendar_event_places_reserved(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove counts before the date is gone');
-	pg_assert_contains('add_warning(pg_calendar_event_reserved_text(', $remove, 'and says so');
+	pg_assert_contains('pg_calendar_event_notice_words(', $remove, 'and says so');
 }

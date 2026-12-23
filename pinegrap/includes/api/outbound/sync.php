@@ -89,6 +89,15 @@ function mp_sync_run($seconds = 25) {
 
 function mp_sync_push($deadline, &$summary) {
 
+	// While the shop moves to another base currency the queue waits: a price
+	// may still be the old base's figure. Also until the accounting records
+	// are through, as the price floor reads the product costs.
+	if (pg_base_move_waits('erp')) {
+
+		return;
+
+	}
+
 	while (microtime(true) < $deadline) {
 
 		// Which account has the most urgent work. Priority first, then age, so
@@ -2361,7 +2370,8 @@ function mp_sync_buybox_state_sql($account_id, $values, $now) {
 // The hourly buybox read of every active account whose connector has one.
 function mp_sync_buybox($deadline, &$summary) {
 
-	if (!pg_schema_has('marketplace_price_state', 'buybox_at')) {
+	// The robot would work a price out from half-converted figures.
+	if (!pg_schema_has('marketplace_price_state', 'buybox_at') || pg_base_move_waits('erp')) {
 
 		return;
 

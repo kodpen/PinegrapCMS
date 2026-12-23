@@ -918,7 +918,7 @@ function mp_pricing_history_record($account_id, $prices, $source = MP_PRICING_HI
         $newest[(int) $row['product_id']] = $row;
     }
 
-    $changes = pg_price_history_changes($prices, $newest, $currency);
+    $changes = pg_price_history_changes($prices, $newest, $currency, pg_price_history_move(true));
     $insert = pg_price_history_insert_sql($changes, $channel, $currency, pg_price_history_source($source), time());
 
     if ($insert === '') {

@@ -14,3 +14,6 @@ description: External API POST /calendars/events/{id}: what moving an event (sta
 
 ## What about rooms?
 - A one-off event that books a room is checked against the room's other bookings (409 `room_taken`); a repeating event that books a room is refused (409 `repeating_event_books_room`) and is moved on its own screen, which checks every repeat. `remaining_reservation_spots` is not touched: the API does not write the reservation fields.
+
+## Are the people who reserved told?
+- Only with `notify_reserved` true, false when not sent (#18720): `commerce/event-changed-notice.md`. A dry run mails nobody.

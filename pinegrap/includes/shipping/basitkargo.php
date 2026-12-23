@@ -473,7 +473,9 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
             )),
         ),
         'client'             => array_filter(array(
-            'name'    => $text($recipient, 'name'),
+            // The reference's limit of a customer record, which Basit Kargo
+            // makes from the client; it states none for the order itself.
+            'name'    => pg_label_recipient_name($recipient, 255),
             'phone'   => pg_label_basitkargo_phone($text($recipient, 'phone')),
             'email'   => $text($recipient, 'email'),
             'city'    => $text($recipient, 'state'),

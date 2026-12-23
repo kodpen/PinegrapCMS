@@ -443,10 +443,11 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// Unpaid bank transfer orders held back from being cancelled
+	// Unpaid bank transfer orders held back from being cancelled, and old
+	// ones cancelled although their payment is not known
 	// (includes/fn/transfer_cancel_wait.php): for whoever may manage orders,
 	// as the order lines; an application needs orders:read.
-	if ($action == 'transfer_cancel_wait') {
+	if (($action == 'transfer_cancel_wait') || ($action == 'transfer_cancel_old')) {
 		return ((ECOMMERCE === true) && $rights['manage_ecommerce'] && (!isset($rights['orders_read']) || $rights['orders_read']));
 	}
 
@@ -1439,6 +1440,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-order-badge.png';
 		$display['glyph']       = 'bi-bank';
 		$display['action']      = $action;
+
+	} elseif ($action == 'transfer_cancel_old') {
+
+		// title is the number of orders, form_id and order_total the order
+		// date of the oldest and the newest (pg_transfer_cancel_old_notice()).
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
+
+		$display['title']       = lang('Old orders cancelled automatically');
+		$display['description'] = h(pg_transfer_cancel_old_text((int) $notification['title'], (int) ($notification['form_id'] ?? 0), (int) ($notification['order_total'] ?? 0)));
+		$display['url']         = pg_transfer_cancel_old_url((int) ($notification['form_id'] ?? 0), (int) ($notification['order_total'] ?? 0));
+		$display['icon']        = 'assets/images/notification-order.png';
+		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['glyph']       = 'bi-bank';
+		$display['action']      = $action;
 	}
 
 	return $display;
@@ -1804,8 +1819,9 @@ function pg_notification_module($action)
 		return 'team';
 	}
 
-	// Unpaid bank transfer orders held back from being cancelled.
-	if ($action === 'transfer_cancel_wait') {
+	// Unpaid bank transfer orders held back from being cancelled, old ones
+	// that were.
+	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old')) {
 		return 'shop';
 	}
 

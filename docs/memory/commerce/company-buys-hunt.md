@@ -6,9 +6,9 @@ module: shipment_labels, carrier_labels, returns, vat_checkout
 
 ## How does a carrier label name a company?
 - `pg_shipment_label_shipment()` gives the recipient `name` (the person) and `company` (`ship_tos.company`). A company with nobody named is the `name`, and `company` is ''.
-- Sendcloud takes it as `company_name` (75 characters). Geliver and Kargonomi have one name field: `pg_label_recipient_name()` writes "Person - Company", the person first so that a cut keeps the person.
+- Which field of each carrier takes it, and at what length: [[carrier-label-recipient-company]].
 - Kargonomi's name check (two words, five letters) still reads the person's name only.
-- Symptom fixed: a parcel to an office carried only a person's name. Shippo, BasitKargo and Aras still do: #18675.
+- Symptom fixed: a parcel to an office carried only a person's name.
 
 ## How do the panel's returns name the customer?
 - `pg_return_customer_name()`: "Mehmet Kaya · Örnek Ofis", as View Order writes it; on Returns, Record a Return and a return's own screen. The mail to the customer still greets the person.

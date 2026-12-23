@@ -20,8 +20,8 @@ description: Awaiting-payment (bank transfer) orders: derived state, pg_order_ma
 - When its ERP invoice stops being paid, or staff take Payment Received back: `erp-order-waits-again.md` (#17597).
 
 ## How are unpaid transfer orders auto-cancelled?
-- After a job gap: `erp-transfer-cancel-after-gap.md`.
-- `job.php`, after the abandoned-order block. Active when `ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0` (`config.ecommerce_offline_payment_cancel_days`, `?? 0` in `init.php`; Settings → E-Ticaret offline payment row, 0–255, non-digits stripped and trimmed on save).
+- Never an order placed before the first recorded payment: `erp-transfer-cancel-limit.md`. After a job gap: `erp-transfer-cancel-after-gap.md`.
+- `job.php`, after the abandoned-order block. Active when `ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0` (`config.ecommerce_offline_payment_cancel_days`; Settings → Commerce, offline payment row, 0–255).
 - Selects orders with `order_date` past the threshold, `paid_at = 0`, `status = 'complete'`, `COALESCE(erp_invoice_id,0) = 0`; cancels in batches of 50 with `process_order_cancellation($id, $reason, true, 0, false)` after asking the query again for that order. What it leaves out: `commerce/offline-payment-hunt.md`.
 - An invoiced order is left to the accountant; a shipped one (a parcel with a number, or a line marked shipped without one) is left out by the query, `pg_offline_payment_cancel_sql()`, as the admin flag skips the function's own shipping gate.
 - Reason `Cancelled automatically: bank transfer not received within {var:1} days.` goes to `cancellation_reason`.

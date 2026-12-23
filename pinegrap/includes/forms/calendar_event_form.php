@@ -1265,6 +1265,20 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         </div>';
     }
 
+    // Those who reserved can be told when this save moves the event.
+    $places_reserved = $edit ? pg_calendar_event_places_reserved($calendar_event_id) : 0;
+
+    if ($places_reserved > 0) {
+        $output_locations .= '
+                                        <div class="col-12 my-3">
+                                            <div class="form-field">
+                                                <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'notify_reserved', 'name' => 'notify_reserved', 'value' => '1', 'class' => 'no-bs', 'aria-describedby' => 'notify_reserved_help')) . '</div>
+                                                <label class="" for="notify_reserved">' . lang('Notify the people who reserved') . '</label>
+                                            </div>
+                                            <div class="form-text" id="notify_reserved_help">' . h(lang(array('string' => 'Places reserved here: {var:1}. An e-mail with the old and the new time and place goes out only when one of them changes.', 'vars' => array($places_reserved)))) . '</div>
+                                        </div>';
+    }
+
     $separate_reservations_locked = false;
     $number_of_initial_spots_row_display = 'block';
     $output_number_of_remaining_spots_row = '';
