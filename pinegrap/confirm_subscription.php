@@ -32,26 +32,31 @@ if ($pg_fs_post) {
 $pg_fs_link = pg_fs_parse($pg_fs_post ? $_POST : $_GET);
 $pg_fs_state = 'invalid';
 $pg_fs_email = '';
+$pg_fs_contact_id = 0;
 
 // The link is checked against the contact's address as it is now and a group
-// that still exists; a deleted contact or group leaves nothing to confirm.
+// that still exists; a deleted contact or group leaves nothing to confirm. A
+// contact merged into another since the mail went out is the one that stayed,
+// as long as that one has the signed address.
 if (($pg_fs_link !== null) && (pg_fs_group($pg_fs_link['g']) !== null)) {
-    $pg_fs_email = pg_fs_contact_email($pg_fs_link['c']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+    $pg_fs_contact_id = pg_contact_merged_into($pg_fs_link['c']);
+    $pg_fs_email = pg_fs_contact_email($pg_fs_contact_id);
     $pg_fs_expected = pg_fs_token($pg_fs_link['c'], $pg_fs_link['g'], $pg_fs_email, $pg_fs_link['t'], pg_fs_key());
     $pg_fs_state = pg_fs_link_state(
         $pg_fs_link,
         $pg_fs_expected,
         time(),
-        ($pg_fs_expected !== '') && pg_fs_is_member($pg_fs_link['c'], $pg_fs_link['g']));
+        ($pg_fs_expected !== '') && pg_fs_is_member($pg_fs_contact_id, $pg_fs_link['g']));
 }
 
 if ($pg_fs_post && ($pg_fs_state === 'confirm')) {
-    $pg_fs_state = pg_fs_confirm($pg_fs_link['c'], $pg_fs_link['g'], $pg_fs_email) ? 'confirmed' : 'failed';
+    $pg_fs_state = pg_fs_confirm($pg_fs_contact_id, $pg_fs_link['g'], $pg_fs_email) ? 'confirmed' : 'failed';
 
     // The double opt-in's yes is the person's own act: the browser that
     // allowed marketing cookies is tied to the contact of the signed link.
     if ($pg_fs_state === 'confirmed') {
-        pg_lead_tie('newsletter', (int) $pg_fs_link['c'], (int) $pg_fs_link['g']);
+        pg_lead_tie('newsletter', (int) $pg_fs_contact_id, (int) $pg_fs_link['g']);
     }
 }
 
@@ -84,7 +89,7 @@ $pg_fs_content = '<p>' . h($pg_fs_message) . '</p>';
 
 // Confirming one group does not undo "unsubscribe from all" (pg_fs_confirm()),
 // so the address owner is told why the group's mail will not come yet.
-if ((($pg_fs_state === 'confirmed') || ($pg_fs_state === 'member')) && pg_fs_global_opt_out($pg_fs_link['c'])) {
+if ((($pg_fs_state === 'confirmed') || ($pg_fs_state === 'member')) && pg_fs_global_opt_out($pg_fs_contact_id)) {
     $pg_fs_content .= '<p>' . h(lang('All e-mails from this site are turned off for this address. Turn them back on in your e-mail preferences to receive this list.')) . '</p>';
 }
 
