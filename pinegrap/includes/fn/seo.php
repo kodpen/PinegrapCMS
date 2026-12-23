@@ -3587,6 +3587,41 @@ function pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $
 }
 
 /**
+ * What a Product offer says of its price: the one everybody gets, the end of
+ * the offer that gives it ('' for none) and the currency. For a visitor in a
+ * market all three are the market's, as on the page around the block.
+ *
+ * @param int             $product_id
+ * @param int|string      $price       products.price
+ * @param int|string|null $offer_price get_discounted_product_prices(false), null for none
+ * @param string|null     $offer_end   the end date of that offer
+ * @param string          $today       Y-m-d
+ * @return array  cents, currency, valid_until
+ */
+function pg_product_jsonld_price($product_id, $price, $offer_price, $offer_end, $today)
+{
+    $market = pg_market_visitor_price($product_id, $price, false);
+
+    if ($market === null) {
+        return array(
+            'cents' => pg_product_jsonld_price_cents($price, $offer_price),
+            'currency' => BASE_CURRENCY_CODE,
+            'valid_until' => pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $today),
+        );
+    }
+
+    $offers = pg_market_visitor_offers(false);
+    $offer = ($market['offer'] === null) ? array() : ($offers[(int) $product_id][$market['offer']] ?? array());
+    $reduced = ($market['source'] === 'offer') ? $market['price'] : null;
+
+    return array(
+        'cents' => pg_product_jsonld_price_cents($market['list'], $reduced),
+        'currency' => pg_order_currency_code(VISITOR_CURRENCY_CODE),
+        'valid_until' => pg_product_jsonld_price_valid_until($market['list'], $reduced, $offer['end_date'] ?? null, $today),
+    );
+}
+
+/**
  * Puts the parts both Product builders share into a Product block: image
  * (a string or a list, left out when ''), category (left out when '') and
  * the offer's priceValidUntil (left out when ''). Pure.
