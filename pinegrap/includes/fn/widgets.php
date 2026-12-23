@@ -10290,13 +10290,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if ($static_html === '') {
         // No loop_area — replace tokens in the single rendered template
         $rendered = pg_sw_fill_longest($loop_template, $static_values, $_ov_typed);
-        return $_ov_css . pg_sw_sweep_tokens($rendered);
+        return $_ov_css . pg_sw_order_long_words(pg_sw_sweep_tokens($rendered));
     }
 
     $static_html = pg_sw_fill_longest($static_html, $static_values, $_ov_typed);
     $static_html = pg_sw_sweep_tokens($static_html);
 
-    return $_ov_css . str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
+    return $_ov_css . pg_sw_order_long_words(str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html));
 }
 
 // Render a 'membership' system widget: the membership activation form.
