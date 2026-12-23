@@ -1132,9 +1132,8 @@ function ws_event_save_check($viewer, $data)
         $ends_at = strtotime($end_day . ' 23:59:59');
     } else {
         $start_time = preg_match('/^[0-9]{1,2}:[0-9]{2}$/', (string) ($data['start_time'] ?? '')) ? $data['start_time'] : '09:00';
-        $end_time = preg_match('/^[0-9]{1,2}:[0-9]{2}$/', (string) ($data['end_time'] ?? '')) ? $data['end_time'] : '10:00';
         $starts_at = strtotime($start_day . ' ' . $start_time . ':00');
-        $ends_at = strtotime($end_day . ' ' . $end_time . ':00');
+        $ends_at = ws_event_ends_at($start_day, $end_day, $start_time, $data['end_time'] ?? '');
     }
 
     if (($starts_at === false) || ($ends_at === false) || ($ends_at <= $starts_at)) {
@@ -1198,6 +1197,34 @@ function ws_event_save_check($viewer, $data)
         'contact_id'    => $contact_id,
         'current'       => $current,
     ));
+}
+
+/**
+ * When a timed plan item ends. Without an end time it takes an hour, so a
+ * start late in the evening ends on the next day; with a later end day named
+ * it ends on that day, at the hour after the start's. Pure.
+ *
+ * @param string $start_day  Y-m-d
+ * @param string $end_day    Y-m-d, the start day when none was named
+ * @param string $start_time HH:MM
+ * @param mixed  $end_time   HH:MM, anything else for none
+ * @return int|false false when the start or the end is no time
+ */
+function ws_event_ends_at($start_day, $end_day, $start_time, $end_time)
+{
+    if (preg_match('/^[0-9]{1,2}:[0-9]{2}$/', (string) $end_time)) {
+        return strtotime($end_day . ' ' . $end_time . ':00');
+    }
+
+    $starts_at = strtotime($start_day . ' ' . $start_time . ':00');
+
+    if ($starts_at === false) {
+        return false;
+    }
+
+    $ends_at = $starts_at + 3600;
+
+    return ($end_day === $start_day) ? $ends_at : strtotime($end_day . ' ' . date('H:i', $ends_at) . ':00');
 }
 
 /**

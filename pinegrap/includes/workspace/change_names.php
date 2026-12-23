@@ -270,11 +270,11 @@ function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id
 
 /**
  * What a field that holds a record's number points at: a channel, a file, a
- * note or a group of notes; '' for any other field. Pure.
+ * contact, a note or a group of notes; '' for any other field. Pure.
  *
  * @param string $type
  * @param string $name
- * @return string channel | file | note | note_group | ''
+ * @return string channel | file | contact | note | note_group | ''
  */
 function ws_change_points_to($type, $name)
 {
@@ -289,6 +289,7 @@ function ws_change_points_to($type, $name)
         'board_column' => array('channel_id' => 'channel'),
         'board_field'  => array('channel_id' => 'channel'),
         'board_import' => array('file_id' => 'file'),
+        'plan_item'    => array('contact_id' => 'contact'),
     );
 
     return $points[(string) $type][(string) $name] ?? '';
@@ -307,7 +308,7 @@ function ws_change_point_tag($type, $name, $value)
 {
     $point = ws_change_points_to($type, $name);
 
-    return (in_array($point, array('channel', 'file'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
+    return (in_array($point, array('channel', 'file', 'contact'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
 }
 
 /**
@@ -322,7 +323,7 @@ function ws_change_point_tag($type, $name, $value)
  */
 function ws_change_point_show($viewer, $point, $id, $refs)
 {
-    if (in_array($point, array('channel', 'file'), true)) {
+    if (in_array($point, array('channel', 'file', 'contact'), true)) {
         $ref = $refs[$point . ':' . (int) $id] ?? null;
 
         return (is_array($ref) && !empty($ref['known']))
