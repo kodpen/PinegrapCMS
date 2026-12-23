@@ -10,8 +10,9 @@ module: base_move_copy
 - Value by value, not row by row: a form posts every amount of its row back, so a saved row's date says nothing of the amounts nobody touched (a new name moves `products.timestamp` too).
 
 ## How does a part use it?
-- It gives a list, table => description (keys in the head of `includes/fn/base_move_copy.php`): `key`, `by` for a key of two columns, `fixed`, `amounts`, `text`, `digest` (a long text kept as its MD5), `read`, `from`, `where`, `touch`.
+- It gives a list, table => description (keys in the head of `includes/fn/base_move_copy.php`): `key`, `by` for a key of two columns, `fixed`, `amounts`, `text`, `digest` (a long text kept as its MD5), `keep` (a function: what the copy holds of a row, null leaves it out), `read`, `from`, `where`, `touch`.
 - `pg_base_move_copy_plan()` gives the next batch; the part's function says what a row gets (`was`, `set`, any other name => bool is counted). Past the last text (`n` above `of`) the part does its own last steps.
+- `pg_base_move_copy_count()` counts the same rows for the question before a move.
 - `offer_conditions` is found by its offer, as every save of an offer writes its rows anew: look at the writer before taking `id` as the key.
 
 ## How is it kept?

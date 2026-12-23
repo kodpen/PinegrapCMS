@@ -251,6 +251,7 @@ function test_base_move_notice()
 	$notice = pg_base_move_notice('TRY EUR', '1000', $move);
 	pg_assert_contains(h(lang('Gift cards')) . ' 2', $notice['details']);
 	pg_assert_contains(h(lang('Flows')) . ' 3', $notice['brief']);
+	pg_assert_contains(h(lang('Gift cards')) . ' 2', $notice['brief'], 'the bell shows the counts too');
 	pg_assert_same('', pg_base_move_notice('USD TRY', '500', $move)['details'], 'an earlier move');
 	pg_assert_contains('&lt;b&gt;', pg_base_move_notice('<b> EUR', '500', $move)['title']);
 }

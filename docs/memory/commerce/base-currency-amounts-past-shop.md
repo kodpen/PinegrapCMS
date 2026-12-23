@@ -24,7 +24,7 @@ Order unit = `orders.charged_currency`, `''` read as the base. Minor units unles
 | 13 | `subscription_events.amount` | the subscription's | renewal → history | stays right [R] |
 | 14 | `cart_recovery_touch.completed_total` | the order's | completion → Recovered carts | as 1 and 2 [R] |
 | 15 | `product_price_history.price` | `currency`, filled | price writes → reference price | old rows skipped, reference unknown until new rows [R]; a new row is EUR [T] |
-| 16 | `currency_rates.rate` | `base_code`, filled | rate refresh → `pg_currency_rate()` | rows stay under the old base; none for the new until a refresh [T] |
+| 16 | `currency_rates.rate` | `base_code`, filled | rate refresh → `pg_currency_rate()` | rows stay under the old base; read from there after a move |
 | 17 | `visitors.order_total` | none, base | completion → Visitor Report | relabelled [R] |
 | 18 | `visitor_stats_daily.order_total` | none, base | visitor rollup → Visitors | relabelled; old and new days added [R] |
 | 19 | `customer_rhythm` avg_order, expected_value | none, base | nightly pass → Customers Report, Rhythm | relabelled; the pass repeats it from 1 [R] |

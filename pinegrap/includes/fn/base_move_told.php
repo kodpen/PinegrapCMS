@@ -306,5 +306,8 @@ function pg_base_move_notice($codes, $at, $move)
 
     $hand = h(lang(array('string' => 'To look at by hand: {var:1}.', 'vars' => array(pg_base_move_by_hand_line($result['by_hand'])))));
 
-    return array('title' => $title, 'details' => implode('<br/>', array_merge($lines, array($hand))), 'brief' => $hand);
+    // What asks for work comes first: the bell may cut a long text.
+    $text = implode('<br/>', array_merge(array($hand), $lines));
+
+    return array('title' => $title, 'details' => $text, 'brief' => $text);
 }

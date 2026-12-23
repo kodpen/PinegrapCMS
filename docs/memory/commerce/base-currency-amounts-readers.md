@@ -28,7 +28,7 @@ All through `erp_base_currency()` (`includes/erp/fx.php`):
 
 ## Which readers are not moved by the base?
 - `subscriptions.currency`, `product_price_history.currency` (`pg_price_history_row_other_currency()` skips a row in another code), `marketplace_price_log.currency`, `ad_conversion_events.detail`.
-- `pg_currency_rate()` asks for rows of the base of today, so the history kept under the old base is not found.
+- `pg_currency_rate()` asks for rows of the base of today; after a move also for the old base's (`base-currency-move-settings-job.md`).
 
 ## Which API answers name no currency beside an amount?
 - Gift cards, customer credit, returns, commissions, products, shipping methods, `GET /reports/sales`. The one place a client reads the base is `GET` of the site's meta (`includes/api/resources/meta.php`).
