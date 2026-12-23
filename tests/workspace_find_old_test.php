@@ -126,6 +126,22 @@ echo json_encode(array_map(function ($item) { return array($item["id"], $item["t
 	pg_assert_same(array(array(5, 'north', ''), array(2, 'north 2024', 'Archived channel · The fair')), $got);
 }
 
+// A task is found by the number its card and every line about it shows, in
+// the letter of whichever language it was copied from.
+function test_workspace_find_old_task_by_number()
+{
+	foreach (array('T-41', 't-41', ' G-41 ', 'A-41') as $typed) {
+		pg_assert_same(41, ws_task_number_asked($typed), $typed);
+	}
+
+	foreach (array('41', 'T-0', 'T-', 'T-41 pallet', 'XT-41', 'teklif-41', '') as $typed) {
+		pg_assert_same(0, ws_task_number_asked($typed), json_encode($typed) . ' is no task number');
+	}
+
+	pg_assert_same(array('(' . ws_text_like_sql('t.title', 'T-41') . " OR t.id = '41')"), ws_tasks_filters_sql(array('status' => 'all', 'search' => 'T-41'))['where'], 'a title that holds it stays');
+	pg_assert_same(array(ws_text_like_sql('t.title', '41')), ws_tasks_filters_sql(array('status' => 'all', 'search' => '41'))['where']);
+}
+
 // The Tasks group reads on past the tasks the person may not see.
 function test_workspace_find_old_tasks_read_past_hidden_ones()
 {
