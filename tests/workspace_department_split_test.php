@@ -116,3 +116,37 @@ function test_workspace_department_split_days_off_name_the_archived_department()
 	pg_assert_contains('ws_holidays_list_rows($ws_departments, $ws_button)', $source, 'the days off are read with every department');
 	pg_assert_contains("ws_holidays_add_fields_html('holiday_add', \$ws_calendar_departments", $source, 'a new one is offered those in use');
 }
+
+// Channel settings and the plan item form send their department with every
+// save: the stored one is in the list, chosen, and in no other record's.
+function test_workspace_department_split_forms_keep_the_stored_department()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	$options = preg_match('/\n    function departmentOptions\([^)]*\) \{\n.*?\n    \}\n/s', $source, $match) ? $match[0] : '';
+
+	pg_assert_true($options !== '', 'departmentOptions() is in workspace.js');
+	pg_assert_contains("departmentOptions('', channel && channel.department)", $source, 'Channel settings names the channel\'s');
+	pg_assert_contains("departmentOptions('', event ? { id: event.department_id", $source, 'the plan item form names the item\'s');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgdept');
+	file_put_contents($file, 'var BOOT = { departments: [{ id: 2, name: "Sales" }] }; function t(key) { return key; }' . $options . '
+console.log(JSON.stringify([departmentOptions("", { id: "1", name: "Old" }), departmentOptions("", { id: 2, name: "Sales" }), departmentOptions(), departmentOptions("", { id: 0, name: "" })]));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+	$result = json_decode(implode('', $out), true);
+	$in_use = array(array(0, 'no_department'), array(2, 'Sales'));
+
+	pg_assert_same(array_merge($in_use, array(array(1, 'Old'))), $result[0] ?? null, 'the stored one in the archive is added');
+	pg_assert_same($in_use, $result[1] ?? null, 'one in use stands once');
+	pg_assert_same($in_use, $result[2] ?? null, 'a new record is offered those in use');
+	pg_assert_same($in_use, $result[3] ?? null, 'none stored adds none');
+}

@@ -10207,12 +10207,19 @@
         return box;
     }
 
-    function departmentOptions(emptyLabel) {
+    // The departments in use. stored, what the record edited holds ({ id,
+    // name }), is added when it is in the archive: a form that left it out
+    // would save another in its place.
+    function departmentOptions(emptyLabel, stored) {
         var options = [[0, emptyLabel || t('no_department')]];
 
         ((BOOT && BOOT.departments) || []).forEach(function (item) {
             options.push([item.id, item.name]);
         });
+
+        if (stored && +stored.id && !options.some(function (option) { return +option[0] === +stored.id; })) {
+            options.push([+stored.id, stored.name || t('department')]);
+        }
 
         return options;
     }
@@ -12386,7 +12393,7 @@
         contactBox.appendChild(el('div', 'form-text', CFG.customer ? t('cust_help') : t('customer_help')));
         general.appendChild(contactBox);
 
-        var dept = select(departmentOptions(), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
+        var dept = select(departmentOptions('', channel && channel.department), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
         dept.id = nextId('ws-ch-dept-');
         general.appendChild(formRow(t('department'), dept));
 
@@ -35914,7 +35921,8 @@
 
         // A department item needs its department: no empty choice, and a
         // lead who is no settings holder is offered the departments they lead.
-        var deptChoices = departmentOptions().slice(1).filter(function (option) {
+        // The item's own department stays in the list, archived or not.
+        var deptChoices = departmentOptions('', event ? { id: event.department_id, name: event.department ? event.department.name : '' } : null).slice(1).filter(function (option) {
             return rights.settings || rights.leads.indexOf(option[0]) !== -1
                 || (event && String(event.department_id) === String(option[0]));
         });
