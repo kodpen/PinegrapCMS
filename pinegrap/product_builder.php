@@ -1788,6 +1788,8 @@ function pg_pb_create_product($product, $relations = array())
  *     'group_id'     => int (0 in single mode),
  *     'product_ids'  => array of int,
  *     'name'         => string, the thing that was created
+ *     'parent_note'  => string, group mode only: the sentence for a set opened
+ *                       under the top because its parent is gone or binned
  *   )
  *
  * @return array
@@ -1957,6 +1959,7 @@ function pg_pb_save_new_product()
             'product_ids' => $created['product_ids'],
             'name'        => $created['name'],
             'form'        => !empty($_POST['product_form']),
+            'parent_note' => $created['parent_note'],
         );
     }
 
