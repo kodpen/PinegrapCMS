@@ -3546,7 +3546,7 @@ function _parasut_order_invoice_load()
  *
  * @param array     $order          orders row
  * @param array     $items          order_items rows joined with the product (short_description,
- *                                  product_tax_rate, product_start), saved_for_later left out
+ *                                  product_tax_rate, product_start, product_selection_type), saved_for_later left out
  * @param bool|null $charges_taxed  The charges hold VAT; null asks the store (erp_shipping_taxed())
  * @param bool|null $clearcommerce  The gateway charges recurring lines itself; null reads the store's
  * @return array ['lines' => array, 'totals' => array, 'expected' => int kurus, 'charged' => int
@@ -4834,7 +4834,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
 
     // The lines, read the way the ERP reads them for the order's invoice.
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0

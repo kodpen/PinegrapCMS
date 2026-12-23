@@ -1146,7 +1146,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         $tax_cents = 0;
         $_pg_tax_lines = db_items(
             "SELECT oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
-                    oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days"
+                    oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days, p.selection_type"
              . (pg_schema_has('products', 'tax_class') ? ", p.tax_class" : "")
              . (pg_schema_has('order_items', 'tax_rate') ? ", oi.tax_rate AS charged_rate" : "") . "
              FROM order_items oi
@@ -2435,7 +2435,7 @@ function pg_express_order_tax_pass($order_id, $ship_tos, $fields, $same_as_shipp
  * The cart lines as pg_express_order_charged_totals() reads them, from the
  * order_items rows joined to their product (price, quantity, tax_total,
  * line_tax_rate, recurring, recurring_start_date, recurring_start_days,
- * gift_card).
+ * gift_card, selection_type).
  *
  * @param array $items
  * @return array
@@ -2453,6 +2453,7 @@ function pg_express_order_total_lines($items)
             'recurring_start_date' => $it['recurring_start_date'],
             'start_days'           => $it['recurring_start_days'],
             'gift_card'            => $it['gift_card'],
+            'donation'             => (($it['selection_type'] ?? '') === 'donation'),
         );
     }
     return $lines;
@@ -2820,7 +2821,7 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
  * keeps its own tax, which the cart still shows.
  *
  * @param array       $lines           pg_cart_estimate_line_taxes()'s lines, in the order of their ids,
- *                                     plus recurring, recurring_start_date and start_days (products.start)
+ *                                     plus recurring, recurring_start_date, start_days (products.start) and selection_type
  * @param float|false $default_rate    get_default_tax_rate(): false when the default country is in no zone
  * @param int         $order_discount  the cart's order discount ($_SESSION['ecommerce']['order_discount'])
  * @param string|null $today           Y-m-d; null for today
@@ -2843,6 +2844,7 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
             'recurring'            => !empty($line['recurring']),
             'recurring_start_date' => (string) ($line['recurring_start_date'] ?? ''),
             'start_days'           => (int) ($line['start_days'] ?? 0),
+            'donation'             => (($line['selection_type'] ?? '') === 'donation'),
         );
     }
 
@@ -2855,7 +2857,8 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
  * What an order's lines come to today, as submit_order() charges them: the
  * lines charged when the order is placed (pg_order_line_charged_today(); a
  * recurring line that starts later is not), their subtotal, the order
- * discount at most that subtotal (pg_order_charged_discount()) and their tax,
+ * discount at most that subtotal without its donations
+ * (pg_order_charged_discount()) and their tax,
  * never below zero, taken again per rate on what the discount leaves of them
  * (pg_order_charged_tax()). The express order widget's totals and the cart
  * widget's tax both start here, so the two cannot come to different taxes on
@@ -2863,13 +2866,14 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
  *
  * @param array  $lines           per line, in the order of their ids: price, quantity, tax_total
  *                                (the whole line), tax_rate (the line's, null when not kept),
- *                                recurring, recurring_start_date, start_days (the product's start)
+ *                                recurring, recurring_start_date, start_days (the product's start),
+ *                                donation
  * @param int    $order_discount  the cart's order discount
  * @param string $today           Y-m-d
  * @param bool   $clearcommerce   the gateway charges recurring lines itself
  * @param int    $step            the cart currency's smallest unit in hundredths (pg_order_charged_tax())
  * @return array subtotal, discount, tax (of the lines charged today), charged (those lines as
- *               pg_order_charged_tax() reads them, each with its gift_card flag), later_tax (the
+ *               pg_order_charged_tax() reads them, each with its gift_card and donation flags), later_tax (the
  *               lines charged later, as given)
  */
 function pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step = 1)
@@ -2893,11 +2897,12 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
             'rate' => isset($line['tax_rate']) ? $line['tax_rate'] : null,
             'tax' => (int) $line['tax_total'],
             'gift_card' => !empty($line['gift_card']),
+            'donation' => !empty($line['donation']),
         );
     }
 
     $tax = max(0, $tax);
-    $discount = pg_order_charged_discount($order_discount, $subtotal);
+    $discount = pg_order_charged_discount($order_discount, min($subtotal, array_sum(pg_order_discount_amounts($charged))));
 
     if ($discount && ($subtotal > 0)) {
         $tax = pg_order_charged_tax($charged, $discount, $step);
@@ -2915,26 +2920,24 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
 /**
  * What the gift card product lines charged today come to in an order's
  * total, in minor units: their amounts, less their share of the order
- * discount (pg_tax_spread() over the amounts, the share the order's invoice
- * gives each line), plus their tax once that discount is off
+ * discount (pg_order_discount_shares(), the share the order's invoice gives
+ * each line), plus their tax once that discount is off
  * (pg_order_line_charged_taxes()). Applied store credit may pay only the
  * rest of the total (pg_gift_card_applied_discount()): a gift card product
  * is paid by another method, never by credit.
  *
  * @param array $charged   key => ['amount' => int, 'rate' => float|string|null, 'tax' => int,
- *                         'gift_card' => bool], the lines charged today in the order of their ids
+ *                         'gift_card' => bool, 'donation' => bool], the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @return int  never below zero
  */
 function pg_gift_card_lines_part($charged, $discount)
 {
     $amounts = array();
-    $subtotal = 0;
     $any = false;
 
     foreach ((array) $charged as $key => $line) {
         $amounts[$key] = (int) ($line['amount'] ?? 0);
-        $subtotal += $amounts[$key];
         if (!empty($line['gift_card'])) {
             $any = true;
         }
@@ -2944,14 +2947,13 @@ function pg_gift_card_lines_part($charged, $discount)
         return 0;
     }
 
-    $discount = min(max(0, (int) $discount), max(0, $subtotal));
-    $shares = (($discount > 0) && ($subtotal > 0)) ? pg_tax_spread($discount, $amounts) : array();
+    $shares = pg_order_discount_shares($discount, $charged);
     $taxes = pg_order_line_charged_taxes($charged, $discount);
     $part = 0;
 
     foreach ((array) $charged as $key => $line) {
         if (!empty($line['gift_card'])) {
-            $part += $amounts[$key] - (int) ($shares[$key] ?? 0) + max(0, (int) ($taxes[$key] ?? 0));
+            $part += $amounts[$key] - $shares[$key] + max(0, (int) ($taxes[$key] ?? 0));
         }
     }
 
@@ -3042,22 +3044,25 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
 
     $with_rate = pg_schema_has('order_items', 'tax_rate');
     $lines = array();
+    $order_id = 0;
 
-    foreach ((array) db_items("SELECT order_items.id, order_items.price, order_items.quantity, order_items.tax_total"
-        . ($with_rate ? ", order_items.tax_rate" : "") . ", products.gift_card
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.price, order_items.quantity, order_items.tax_total"
+        . ($with_rate ? ", order_items.tax_rate" : "") . ", products.gift_card, products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.id IN (" . implode(', ', $ids) . ")
         ORDER BY order_items.id") as $item) {
+        $order_id = (int) $item['order_id'];
         $lines[(int) $item['id']] = array(
             'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
             'rate' => $with_rate ? $item['tax_rate'] : null,
             'tax' => (int) $item['tax_total'],
             'gift_card' => !empty($item['gift_card']),
+            'donation' => ($item['selection_type'] === 'donation'),
         );
     }
 
-    return pg_gift_card_lines_part($lines, $discount);
+    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount);
 }
 
 /**
@@ -3077,7 +3082,7 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
  * @param array        $lines             per line, in the order of their ids: price, quantity, tax_total
  *                                        (the whole line), tax_rate (the line's, null when not kept),
  *                                        recurring, recurring_start_date, start_days (the product's
- *                                        start), gift_card
+ *                                        start), gift_card, donation
  * @param int          $order_discount    the cart's order discount ($_SESSION['ecommerce']['order_discount'])
  * @param int          $shipping
  * @param int|array    $gift_card_balance the applied cards' balance: ['credit' => int, 'cards' => int]

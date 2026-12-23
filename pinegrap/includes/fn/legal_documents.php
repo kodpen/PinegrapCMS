@@ -375,7 +375,7 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
  * below. The cart's order discount ($seen['order_discount']) is taken first
  * and the tax taken again per rate on what it leaves of the lines
  * (pg_order_charged_tax()), so the discount and the tax read as the
- * checkout's.
+ * checkout's; a donation takes no share of the discount.
  * Billing fields the visitor has typed or the page filled in replace the
  * row's, which a cart has only after an earlier submit. A field the page drew
  * empty says nothing and keeps the row's value; a field the checkout link
@@ -384,8 +384,8 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
  *
  * @param array $order     orders row fields
  * @param array $lines     each with line_total and tax (minor units), rate (the line's tax rate,
- *                         null when not kept) and charged (false for a line charged later; true
- *                         when missing), in the order of their ids
+ *                         null when not kept), charged (false for a line charged later; true
+ *                         when missing) and donation (bool), in the order of their ids
  * @param array $ship_tos  each with cost (minor units)
  * @param array $seen      total (minor units or null), order_discount (minor units), billing (field => value), payment_method, typed (bool),
  *                         settle_rates (bool, pg_order_charges_settle_rates())
@@ -409,6 +409,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
             'amount' => (int) round($line['line_total'] ?? 0),
             'rate' => $line['rate'] ?? null,
             'tax' => (int) round($line['tax'] ?? 0),
+            'donation' => !empty($line['donation']),
         );
     }
 
@@ -1175,6 +1176,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             order_items.tax_total,
             order_items.recurring_start_date,
             products.recurring,
+            products.selection_type,
             products.start" . (pg_schema_has('order_items', 'tax_rate') ? ",
             order_items.tax_rate" : "") . "
         FROM order_items
@@ -1191,6 +1193,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             'tax'        => (int) round((float) $item['tax_total']),
             'rate'       => $item['tax_rate'] ?? null,
             'charged'    => pg_order_line_charged_today($item['recurring'], $item['recurring_start_date'], $item['start'], $today, $clearcommerce),
+            'donation'   => ($item['selection_type'] === 'donation'),
         );
     }
 
