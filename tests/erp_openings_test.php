@@ -137,6 +137,25 @@ function test_erp_openings_add_account_names_where_the_rate_is_typed()
 	pg_assert_contains('under Accounts, Opening balances, where a rate can be typed.', $screen);
 }
 
+// An order placed on or before the day of its customer's opening balance may
+// already be in that balance.
+function test_erp_openings_order_older_than_the_opening()
+{
+	$openings = array('account' => array(5 => '2026-06-30'), 'contact' => array(12 => '2026-06-30'));
+	$may = mktime(12, 0, 0, 5, 10, 2026);
+	$july = mktime(0, 30, 0, 7, 1, 2026);
+
+	pg_assert_same('2026-06-30', erp_opening_covers_order(array('erp_account_id' => 5, 'contact_id' => 0, 'order_date' => $may), $openings));
+	pg_assert_same('2026-06-30', erp_opening_covers_order(array('erp_account_id' => 0, 'contact_id' => 12, 'order_date' => $may), $openings));
+	pg_assert_same('2026-06-30', erp_opening_covers_order(array('contact_id' => 12, 'order_date' => mktime(23, 59, 0, 6, 30, 2026)), $openings), 'the day itself');
+	pg_assert_same('', erp_opening_covers_order(array('contact_id' => 12, 'order_date' => $july), $openings));
+	pg_assert_same('', erp_opening_covers_order(array('erp_account_id' => 6, 'contact_id' => 12, 'order_date' => $may), $openings), 'the account named on the order wins');
+	pg_assert_same('', erp_opening_covers_order(array('contact_id' => 0, 'order_date' => $may), array('account' => array(), 'contact' => array())));
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_invoice.php');
+	pg_assert_same(2, substr_count($screen, 'erp_opening_covers_order('), 'marked in the picker and said on the invoice');
+}
+
 // Aging counts invoices only: an opening balance is named under the report,
 // each on its own side.
 function test_erp_openings_aging_note()

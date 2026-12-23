@@ -12033,6 +12033,7 @@
     "This order is not awaiting payment.": "Bu sipariş ödeme beklemiyor.",
     "This order is not linked to a contact, so there is no account to bill.": "Bu sipariş bir kişiye bağlı değil, dolayısıyla faturalanacak cari yok.",
     "This order is not waiting for a refund.": "Bu sipariş iade beklemiyor.",
+    "This order is older than the account's opening balance of {var:1}. If that balance already holds what was owed for it, the sale is now counted twice: cancel this invoice.": "Bu sipariş, cari hesabın {var:1} tarihli açılış bakiyesinden eski. Borcu o bakiyede zaten varsa satış şimdi iki kez sayılıyor: bu faturayı iptal edin.",
     "This order is still awaiting its bank transfer; the invoice has no payment date yet.": "Bu sipariş hâlâ havalesini bekliyor; faturanın henüz ödeme tarihi yok.",
     "This order request could not be found, or it is not yours to see.": "Bu sipariş talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This order request was not found.": "Bu sipariş talebi bulunamadı.",

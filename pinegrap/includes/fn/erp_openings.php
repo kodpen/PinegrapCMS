@@ -749,6 +749,61 @@ function erp_openings_costs_screen($user)
 }
 
 /**
+ * The day of each account's opening balance, by account and by the contact
+ * linked to it. A zero opening holds no sale and is left out.
+ *
+ * @param int $account_id  One account only, 0 for all
+ * @param int $contact_id  And the account of this contact
+ * @return array ['account' => id => Y-m-d, 'contact' => id => Y-m-d]
+ */
+function erp_openings_dates($account_id = 0, $contact_id = 0)
+{
+    $dates = array('account' => array(), 'contact' => array());
+    $one = array();
+
+    if ((int) $account_id > 0) {
+        $one[] = "a.id = '" . (int) $account_id . "'";
+    }
+
+    if ((int) $contact_id > 0) {
+        $one[] = "a.contact_id = '" . (int) $contact_id . "'";
+    }
+
+    foreach ((array) db_items("SELECT a.id, a.contact_id, MAX(t.doc_date) AS opened
+        FROM erp_accounts a
+        INNER JOIN erp_account_transactions t ON t.account_id = a.id AND t.kind = 'opening' AND t.amount <> 0
+        " . (empty($one) ? '' : 'WHERE ' . implode(' OR ', $one)) . "
+        GROUP BY a.id, a.contact_id") as $row) {
+        $dates['account'][(int) $row['id']] = (string) $row['opened'];
+
+        if ((int) $row['contact_id'] > 0) {
+            $dates['contact'][(int) $row['contact_id']] = (string) $row['opened'];
+        }
+    }
+
+    return $dates;
+}
+
+/**
+ * The day of the opening balance an order may already be part of: the order
+ * was placed on or before it. The account named on the order is the one
+ * billed, else the contact's. Pure.
+ *
+ * @param array $order     orders row: erp_account_id, contact_id, order_date
+ * @param array $openings  erp_openings_dates()
+ * @return string  Y-m-d, or '' when the order came after it or there is none
+ */
+function erp_opening_covers_order($order, array $openings)
+{
+    $account_id = (int) ($order['erp_account_id'] ?? 0);
+    $opened = (string) (($account_id > 0)
+        ? ($openings['account'][$account_id] ?? '')
+        : ($openings['contact'][(int) ($order['contact_id'] ?? 0)] ?? ''));
+
+    return (($opened !== '') && (date('Y-m-d', (int) $order['order_date']) <= $opened)) ? $opened : '';
+}
+
+/**
  * How many accounts brought in an opening balance of one side by a day, and
  * how much in the home currency.
  *
