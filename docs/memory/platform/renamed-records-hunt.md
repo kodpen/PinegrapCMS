@@ -14,7 +14,7 @@ description: Bug hunt (2026-12-23) of a page, product, category, file, form, off
 - An offer code: key codes and WhatsApp templates follow, orders keep the code they used (`ui/offer-code-key-codes.md`).
 
 ## What was left?
-- A product's or product group's changed address name: the old address answers 404 (`/<catalog>/<old>`, `/<detail page>/<old>`). Records keep theirs (`record-rename-address.md`); for the catalog no decision is made.
+- The old address of a product and a product group stays a 404 (`/<catalog>/<old>`, `/<detail page>/<old>`), the owner 2026-12-23. Edit Product and Edit Product Group say so under Catalog Name. The subject is closed: a table of old names for products and groups is not proposed again. Records keep theirs (`record-rename-address.md`).
 - Checkout looks the contact group up by the name "Orders" (`express_order.php`, `billing_information.php`, `submit_order.php`): renamed, the next order makes a new one.
 
 Related: docs/memory/platform/page-rename-redirect.md, docs/memory/ui/catalog-rename-live-row.md
