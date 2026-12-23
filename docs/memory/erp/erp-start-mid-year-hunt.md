@@ -7,7 +7,7 @@ module: erp_openings
 ## How does a firm that is already trading put its opening balances in?
 - Accounts, "Opening balances" (`erp_accounts.php?view=openings`, `includes/fn/erp_openings.php`): one date and the active accounts that have no opening entry yet, each with an amount. Accounts opened from contacts, by the CSV import or by an order's first invoice are all there. Before, only Add Account had an opening card, so a store that opened its accounts from its orders could never enter what they owed.
 - What each row does is worked out by `erp_openings_read()` before anything is written; one wrong row holds the whole form, and the rows are booked in one transaction, so half a list is never booked. The accounts are locked first (`erp_openings_book()`). An account with an opening entry is not listed. The form starts on the date of the last opening booked, moved past the period lock.
-- A foreign-currency account takes the recorded rate of the date, or the rate typed on its row. Add Account has the same rate box: it said "enter the rate" and had no box, and a store that has just switched foreign currency on has no rate for last month.
+- A foreign-currency account takes the recorded rate of the date, or the rate typed on its row. Add Account takes the recorded rate only; without one its refusal names the Opening balances screen. It said "enter the rate" and had no box, and a store that has just switched foreign currency on has no rate for last month.
 
 ## Is a cheque in hand or an open order part of an opening balance?
 - A cheque taken before the start: the opening keeps the debt it pays, then the cheque is entered on Cheques and takes it off. An opening that is already less the cheque counts it twice.

@@ -124,3 +124,15 @@ function test_erp_openings_costs_reached_from_stock()
 	pg_assert_contains('erp_stock.php?view=costs', $screen);
 	pg_assert_true(strpos($screen, 'a purchase invoice gives them one.') === false);
 }
+
+// Add Account said "enter the rate" for a day with no recorded one and has
+// no box for it; the refusal names the screen that has.
+function test_erp_openings_add_account_names_where_the_rate_is_typed()
+{
+	$recorded = array('rate' => 1.1, 'rate_date' => '2026-06-29', 'source' => 'ecb');
+	pg_assert_same('ecb', erp_openings_rate('1.1', $recorded, 'EUR', '2026-06-30')['source'], 'the recorded figure typed again');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_account.php');
+	pg_assert_true(strpos($screen, 'or enter the rate.') === false, 'no box on this screen');
+	pg_assert_contains('under Accounts, Opening balances, where a rate can be typed.', $screen);
+}
