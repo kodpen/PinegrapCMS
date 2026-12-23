@@ -130,3 +130,12 @@ function test_receipt_page_without_an_order_says_when_a_receipt_is_shown()
 	pg_assert_contains('return pg_order_receipt_none_html(', $source, 'the page prints it');
 	pg_assert_contains('set_response_code(404);', $source, 'the answer stays 404');
 }
+
+function test_order_page_names_the_recurring_totals_in_the_sites_language()
+{
+	$source = order_page_facts_test_source('get_view_order_screen_content.php');
+
+	foreach (array('Subtotal', 'Tax', 'Total') as $word) {
+		pg_assert_contains("h(lang(\$payment_period_name)) . ' ' . h(lang('$word')) . ':", $source, $word . ' as on the receipt');
+	}
+}
