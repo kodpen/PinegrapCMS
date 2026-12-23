@@ -111,3 +111,38 @@ function test_contact_group_money_is_a_text_box_with_the_shared_reader()
 	pg_assert_contains("'separators' => pg_number_separators()", $form);
 	pg_assert_true(strpos($form, 'pg_typed_amount.js') < strpos($form, 'pg_audience_editor.js?v='), 'the reader loads first');
 }
+
+// Counts of an offer: a total usage limit typed 1.500 was saved as 1.
+function test_offer_counts_read_a_grouped_figure_and_refuse_a_fraction()
+{
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js'));
+	$functions = '';
+
+	foreach (array('isWhole', 'count', 'wholeError', 'quantityError', 'conditionClientError', 'upsellQuantityError') as $name) {
+		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?(?:\}$|^    \}$)/ms', $source, $match), $name . '() is found');
+
+		if (strpos($match[0], "\n") !== false) {
+			preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match);
+		}
+
+		$functions .= $match[0] . "\n";
+	}
+
+	foreach (array('cond-quantity', 'cond-days', 'cond-total-limit', 'cond-customer-limit', 'act-quantity', 'upsell-quantity') as $box) {
+		pg_assert_same(1, preg_match("/case '" . $box . "':\s*S\.[^;]* = count\(el\.value\);/", $source), $box . ' is read by count()');
+	}
+
+	$answer = typed_number_boxes_js('var C = {money_separators: {decimal: ",", thousands: "."}}, MAX_NUMBER = 2147483647;'
+		. 'var L = {numberWhole: "whole", enterQuantity: "quantity", enterLimit: "limit", enterDays: "days", maxDays: "max"};'
+		. 'var S = {offer: {upsell: {trigger_quantity: 2.5}}}; function numberMax() { return "most"; }' . $functions
+		. 'console.log(JSON.stringify([count("1.500"), count("2,5"), count(""), count("7"),'
+		. ' quantityError(1500), quantityError(2.5), quantityError(0),'
+		. ' conditionClientError({type: "usage limit", total_limit: 1.5, customer_limit: 0}), conditionClientError({type: "usage limit", total_limit: 1500, customer_limit: 0}),'
+		. ' conditionClientError({type: "new customer", days: 1.5}), upsellQuantityError()]));');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(1500, 2.5, 0, 7, '', 'whole', 'quantity', 'whole', '', 'whole', 'whole'), $answer);
+}
