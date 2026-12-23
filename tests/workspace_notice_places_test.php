@@ -552,7 +552,8 @@ function test_workspace_notice_records_reach_my_tasks_and_the_flow_list()
 	pg_assert_true(strpos($tasks, '$board = ') > strpos($tasks, 'ws_notice_mark_rows($tasks'), 'the board is built from the marked rows');
 	pg_assert_contains("'notice'         => (int) (\$brief['notice'] ?? 0),", pg_test_function_source('ws_channel_board_task_card'));
 	pg_assert_contains("\$noticed = ws_notice_records(\$viewer)['flows'];", $flows);
-	pg_assert_contains('}, $rows), $noticed)));', $flows);
+	pg_assert_contains('$all = ws_flows_rows_merge($rows, $closed);', $flows, 'every row of the list');
+	pg_assert_contains('}, $all), $noticed)));', $flows, 'each of them marked');
 
 	// ws_tasks_list() keeps its rule of who may see a task for the ids.
 	$list = pg_test_function_source('ws_tasks_list');
