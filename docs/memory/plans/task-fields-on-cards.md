@@ -1,6 +1,6 @@
 ---
 name: task-fields-on-cards
-description: Plan (owner 2026-12-23): a channel's task fields show on every card and row of a task as badges, no limit of two, 50 fields a channel; steps TC1-TC6; details in its -steps and -look files
+description: Plan (owner 2026-12-23): a channel's task fields show on every card and row of a task as badges, no limit of two, 50 fields a channel; steps TC1-TC7; details in its -steps and -look files
 priority: 8
 ---
 
@@ -23,6 +23,7 @@ A line marked `free` may start; the others wait. Red tests first. What each step
 - TC4 (S) after TC3: what is open behind the window "Task fields" follows a change at once; the owner's path walked on both boards.
 - TC5 (M) after TC2: the Board's filters take a field.
 - TC6 (M) after TC1: a Trello import keeps custom fields.
+- TC7 (M) `free` A board column takes a new task from a line at its foot: title, Enter, the next title. It changes the column's foot only (`workspace_board_channel.js`), described in the look file.
 
 Every step opens its screens on a sandbox and fills the PR's "Screen check". Each corrects the memory file of what it changes. When the last has landed the architect deletes the plan's three files.
 
