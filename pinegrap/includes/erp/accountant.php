@@ -215,13 +215,14 @@ function erp_accountant_base($kurus, $invoice)
  *
  * @param string $from
  * @param string $to
- * @return array  erp_invoices rows with account_* snapshot, parent_number, order_number
+ * @return array  erp_invoices rows with account_* snapshot, parent_number, order_number,
+ *                and return_rest on a return that completed a foreign invoice
  */
 function erp_accountant_documents($from, $to)
 {
     // The account as the document kept it; a document without that copy
     // (a return takes the invoice's party) falls back to the live card.
-    return (array) db_items("SELECT i.*, p.full_number AS parent_number, o.order_number,
+    return erp_vat_with_return_rests((array) db_items("SELECT i.*, p.full_number AS parent_number, o.order_number,
             a.title AS live_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office, a.country_code AS live_country_code
         FROM erp_invoices i
         LEFT JOIN erp_invoices p ON p.id = i.parent_invoice_id
@@ -229,7 +230,7 @@ function erp_accountant_documents($from, $to)
         LEFT JOIN erp_accounts a ON a.id = i.account_id
         WHERE i.status <> 'draft' AND i.doc_type IN ('invoice', 'return')
           AND i.issue_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'
-        ORDER BY i.issue_date ASC, i.id ASC");
+        ORDER BY i.issue_date ASC, i.id ASC"));
 }
 
 /**
@@ -258,7 +259,8 @@ function erp_accountant_lines($documents)
         foreach ((array) db_items("SELECT invoice_id, tax_rate, line_total, discount_amount, tax_total, withholding_code, withholding_rate"
             . ($tax2 ? ", tax2_rate, tax2_amount" : ", 0 AS tax2_rate, 0 AS tax2_amount")
             . ($withholding ? ", withholding_amount" : ", 0 AS withholding_amount") . "
-            FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")") as $line) {
+            FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
+            ORDER BY id ASC") as $line) {
             $by_invoice[(int) $line['invoice_id']][] = $line;
         }
     }
@@ -298,7 +300,8 @@ function erp_accountant_words()
 
 /**
  * One document's figures: net, VAT, second tax and withholding, in its own
- * currency and in the base currency.
+ * currency and in the base currency. A return that completed a foreign
+ * invoice takes the rounding rest with it (erp_vat_return_rest()).
  *
  * @param array $document
  * @param array $lines
@@ -324,16 +327,18 @@ function erp_accountant_document_figures($document, $lines)
         $withheld = (int) $document['withholding_total'];
     }
 
+    $rest = $document['return_rest']['figures'] ?? array();
+
     return array(
         'net' => $net,
         'vat' => $vat,
         'tax2' => $tax2,
         'withholding' => $withheld,
         'total' => (int) $document['grand_total'],
-        'net_base' => erp_accountant_base($net, $document),
-        'vat_base' => erp_accountant_base($vat, $document),
-        'tax2_base' => erp_accountant_base($tax2, $document),
-        'withholding_base' => erp_accountant_base($withheld, $document),
+        'net_base' => erp_accountant_base($net, $document) + (int) ($rest['net_base'] ?? 0),
+        'vat_base' => erp_accountant_base($vat, $document) + (int) ($rest['vat_base'] ?? 0),
+        'tax2_base' => erp_accountant_base($tax2, $document) + (int) ($rest['tax2_base'] ?? 0),
+        'withholding_base' => erp_accountant_base($withheld, $document) + (int) ($rest['withholding_base'] ?? 0),
         'total_base' => ((int) ($document['grand_total_base'] ?? 0) !== 0) ? (int) $document['grand_total_base'] : erp_accountant_base((int) $document['grand_total'], $document),
     );
 }
