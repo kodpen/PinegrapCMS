@@ -893,13 +893,17 @@ function ws_bulk_sample($asker, $spec, $ids)
 }
 
 /**
- * A bulk change in words: what it does, to which records.
+ * A bulk change in words: what it does, to which records. The decision, which
+ * every member of the channel reads, says of some kinds
+ * (ws_change_bulk_values_said()) the fields, the count and the kind only.
  *
  * @param array $spec
  * @param int   $count
+ * @param bool  $values give the values and the search words of every kind:
+ *                      for the card, whose readers ws_changes_map() checks
  * @return string
  */
-function ws_bulk_summary($spec, $count)
+function ws_bulk_summary($spec, $count, $values = false)
 {
     $types = ws_change_types();
     $type = $types[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
@@ -911,6 +915,12 @@ function ws_bulk_summary($spec, $count)
     }
 
     $what = implode(', ', $labels);
+
+    if (!$values && !ws_change_bulk_values_said($spec['type'])) {
+        return ($spec['action'] === 'delete')
+            ? lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])))
+            : lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array($what, $count, $type['label'])));
+    }
 
     if (ws_ai_mk_is($spec)) {
         return ws_ai_mk_summary($spec, $count);
@@ -988,7 +998,7 @@ function ws_bulk_present($row)
     $total = (int) ($state['total'] ?? ($state['matched'] ?? 0));
 
     return array(
-        'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total)) : '',
+        'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
         'total'    => $total,
         'sample'   => (array) ($state['sample'] ?? array()),
         'progress' => isset($state['ids']) ? array(
