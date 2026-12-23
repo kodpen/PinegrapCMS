@@ -42,6 +42,25 @@ function typed_number_boxes_assert_text($file, $name, $count)
 	}
 }
 
+/**
+ * The classic sample site brings its own copies of these pages' layouts.
+ */
+function test_sample_site_donation_boxes_keep_the_comma_typed()
+{
+	$folder = 'data/backups/english_default/layouts/';
+	$found = 0;
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/' . $folder . '*.php') as $path) {
+		foreach (array('donation_<', 'donations[', 'quick_add_amount') as $name) {
+			$count = count(typed_number_boxes_tags($folder . basename($path), $name));
+			typed_number_boxes_assert_text($folder . basename($path), $name, $count);
+			$found += $count;
+		}
+	}
+
+	pg_assert_true(($found > 0), 'the sample site has donation boxes');
+}
+
 function test_donation_boxes_keep_the_comma_typed()
 {
 	typed_number_boxes_assert_text('includes/templates/order_form.php', 'donation_', 1);

@@ -20,6 +20,7 @@ module: ecommerce
 
 ## Which boxes were changed?
 - Donation amounts on the cart, order form and express order; Total spent of a contact group; the counts of an offer (`1.500` pieces was 1, a fraction is refused).
+- The classic sample site's own layouts of these pages (`data/backups/english_default/layouts/`) were changed too. A custom layout a running site already has keeps its number box until someone edits it.
 - Tax rate of a tax zone, of the product list's Modify dialog and of the Paraşüt export; a zone's rate over 100 is refused, no longer saved as 100.
 - Cost, sizes and weight of a container; Quantity of Create Key Code (`2,5` made 25 codes, a Turkish `1.500` was refused).
 - Refund Amount of View Order (`5,00` gave 500 back); an unreadable amount is refused before the payment service is asked.
