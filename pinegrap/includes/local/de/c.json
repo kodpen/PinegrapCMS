@@ -797,8 +797,6 @@
     "Card content text.": "Inhaltstext der Karte.",
     "Card covers are left out: {var:1}.": "Titelbilder der Karten werden ausgelassen: {var:1}.",
     "Card data was removed from {var:1} order(s).": "Kartendaten wurden aus {var:1} Bestellung(en) entfernt.",
-    "Card details are encrypted and never stored by us.": "Kartendaten werden verschlüsselt und nie von uns gespeichert.",
-    "Card details are encrypted by the payment provider and never stored by us.": "Kartendaten werden vom Zahlungsanbieter verschlüsselt und nie von uns gespeichert.",
     "Card ending {var:1}": "Karte endet auf {var:1}",
     "Card gallery and look": "Kartengalerie und Aussehen",
     "Card grid": "Kartenraster",

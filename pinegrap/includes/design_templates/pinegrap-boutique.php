@@ -521,7 +521,7 @@ $service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para
             $rise($el('ul', 'list-unstyled row g-4 mb-0', lang('Notes List'), array(
                 $item('bi-gift', lang('Free gift wrapping'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you like.')),
                 $item('bi-arrow-counterclockwise', lang('30-day returns'), lang('Changed your mind? Send it back unworn within 30 days for a full refund.')),
-                $item('bi-shield-lock', lang('Secure payment'), lang('Card details are encrypted by the payment provider and never stored by us.')),
+                $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
             ))),
         )),
     ));
