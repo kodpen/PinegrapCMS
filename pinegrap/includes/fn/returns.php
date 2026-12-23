@@ -2604,8 +2604,27 @@ function pg_return_status_counts()
 }
 
 /**
+ * The customer of a return as the panel names it: the billing person and the
+ * company, as the order screen writes them. Pure.
+ *
+ * @param mixed $order billing_first_name, billing_last_name, billing_company
+ * @return string '' for an order deleted since
+ */
+function pg_return_customer_name($order)
+{
+    $text = function ($name) use ($order) {
+        return (is_array($order) && isset($order[$name]) && is_scalar($order[$name])) ? trim((string) $order[$name]) : '';
+    };
+
+    return implode(' · ', array_filter(array(
+        trim($text('billing_first_name') . ' ' . $text('billing_last_name')),
+        $text('billing_company'),
+    ), 'strlen'));
+}
+
+/**
  * The returns the list shows, newest request first, each with its order's
- * number and billing name and its lines.
+ * number, its customer and its lines.
  *
  * @param string[] $statuses
  * @param int      $limit
@@ -2632,6 +2651,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
             orders.status AS order_status,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_company,
             orders.billing_email_address
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
@@ -2646,7 +2666,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
     $items = pg_return_items_of(array_map(function ($row) { return (int) $row['id']; }, $rows));
 
     foreach ($rows as $index => $row) {
-        $rows[$index]['customer'] = trim(trim((string) $row['billing_first_name']) . ' ' . trim((string) $row['billing_last_name']));
+        $rows[$index]['customer'] = pg_return_customer_name($row);
         $rows[$index]['email'] = (string) $row['billing_email_address'];
         $rows[$index]['items'] = isset($items[(int) $row['id']]) ? $items[(int) $row['id']] : array();
     }

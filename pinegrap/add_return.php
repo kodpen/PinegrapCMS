@@ -185,7 +185,7 @@ if ($order_id <= 0) {
 
     $order = db_item(
         "SELECT id, order_number, status, payment_method, order_date,
-            billing_first_name, billing_last_name, billing_email_address, billing_phone_number
+            billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number
         FROM orders
         WHERE id = '" . $order_id . "'");
 
@@ -226,7 +226,7 @@ if ($order_id <= 0) {
     $timing = $delivery['timing'];
 
     $order_number = ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) $order_id;
-    $customer = trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name']));
+    $customer = pg_return_customer_name($order);
 
     // The lines of the delivery, each with a box up to what is left on it.
     $output_lines = '';
