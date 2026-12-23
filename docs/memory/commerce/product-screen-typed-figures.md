@@ -12,7 +12,8 @@ module: ecommerce, bundles
 - Tax Rate: not a number, or outside 0 to 100. The save stored an unreadable rate as empty (the zone's rate) and 150 as 100.
 - A variant's Unit Price: a minus sign, no digit, a letter between digits (`1e5`), or more than the column holds; the sentence starts with the row's code. The number box held the sign, `pg_pb_price_to_cents()` drops it.
 - Discount on the Sum (%): not a number, or outside 0 to 100, only while the bundle is on and priced as the sum: the box is hidden otherwise and must not block a save. It was saved as 0 without a word, so the bundle sold at the full sum.
-- `pg_pb_validate_product_post()` asks before anything is written and answers with the sentence and "Go back", which keeps the typed form (`product-bundle-card-states.md`).
+- The page stops the save itself and says why under the box, so nothing typed is lost: the tax box by its pattern, the other two in the form's submit (`rowPriceProblem()`, `discountReadable()` in `product_builder.js`, twins of the server's rules; a test holds them together).
+- The server asks again before anything is written (`pg_pb_validate_product_post()`) and answers with the sentence and "Go back". That alone does not keep everything: the page is loaded again, and the rows of the variant table and every box with `autocomplete="off"` come back empty. A new check on this screen needs its half in the page.
 - `pg_bundle_discount_bp_from_input()` still answers 0 for what it cannot read; a caller that takes typed text asks `pg_pb_bundle_discount_problem()` first.
 
 ## Which quick edits of the Products list reach the marketplaces?

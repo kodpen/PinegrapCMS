@@ -675,6 +675,12 @@ function pg_pb_number_fields_problem($post, $thousands = ',', $metric = null)
         }
     }
 
+    // parse_tax_rate() stores an unreadable rate as none and 150 as 100.
+    if (array_key_exists('tax_rate', $post)
+        && (!is_scalar($post['tax_rate']) || (pg_tax_rate_problem($post['tax_rate']) !== ''))) {
+        return lang('Enter a tax rate between 0 and 100.');
+    }
+
     $signed_fields = array(
         'price'               => 'Unit Price',
         'extra_shipping_cost' => 'Extra Shipping Cost',
@@ -1382,6 +1388,41 @@ function pg_pb_variants_existing_options($variants, $attributes)
     return $variants;
 }
 
+
+/**
+ * Why a Unit Price typed in the variant table cannot be stored, '' when all
+ * can. pg_pb_price_to_cents() drops everything but digits and separators, so
+ * "-5" would be 5, "1e5" 15 and "abc" 0; a currency beside the figure is
+ * taken.
+ *
+ * @param array $rows pg_pb_decode_variants()
+ * @return string the translated sentence, starting with the row's code
+ */
+function pg_pb_variant_prices_problem($rows)
+{
+    foreach ($rows as $row) {
+        $price  = trim((string) $row['price']);
+        $string = '';
+
+        if ($price === '') {
+            continue;
+        }
+
+        if (preg_match('/^\s*-/u', $price) && preg_match('/[1-9]/', $price)) {
+            $string = '{var:1} cannot be negative.';
+        } elseif (!preg_match('/[0-9]/', $price) || preg_match('/[0-9][^0-9.,\s]+[0-9]/u', $price)) {
+            $string = '{var:1} must be a number.';
+        } elseif (pg_pb_price_above_column_top($price)) {
+            $string = '{var:1} is too large.';
+        }
+
+        if ($string !== '') {
+            return $row['name'] . ': ' . lang(array('string' => $string, 'vars' => array(lang('Unit Price'))));
+        }
+    }
+
+    return '';
+}
 
 /**
  * Decode and normalise the variant matrix the browser posted.
@@ -4771,6 +4812,32 @@ function pg_pb_bundle_items_posted()
 
 
 /**
+ * Why a typed bundle discount cannot be stored, '' when it can (empty is no
+ * discount). It reads what pg_bundle_discount_bp_from_input() reads; that
+ * one answers 0 for the rest, which would sell the bundle at the full sum.
+ *
+ * @param mixed $value
+ * @return string the translated sentence
+ */
+function pg_pb_bundle_discount_problem($value)
+{
+    $text = is_scalar($value) ? trim((string) $value) : false;
+
+    if ($text === '') {
+        return '';
+    }
+
+    $figure = ($text === false) ? '' : str_replace(',', '.', trim((string) preg_replace('/^\s*%|%\s*$/', '', $text, 1)));
+
+    if (is_numeric($figure) && ((float) $figure >= 0) && ((float) $figure <= 100)) {
+        return '';
+    }
+
+    return lang(array('string' => '{var:1} must be between {var:2} and {var:3}.', 'vars' => array(lang('Discount on the Sum (%)'), 0, 100)));
+}
+
+
+/**
  * Why the bundle card posted with this save is refused, '' when it is not
  * (or the card was not posted, or the switch is off): a product inside
  * another bundle switched on, even with no contents yet, would make a
@@ -4785,6 +4852,15 @@ function pg_pb_bundle_post_problem($product_id)
 {
     if (!pg_pb_bundle_posted($product_id) || empty($_POST['bundle'])) {
         return '';
+    }
+
+    // The discount box is on the screen only while the price is the sum.
+    if (isset($_POST['bundle_pricing']) && ($_POST['bundle_pricing'] === 'sum')) {
+        $problem = pg_pb_bundle_discount_problem(isset($_POST['bundle_discount']) ? $_POST['bundle_discount'] : '');
+
+        if ($problem !== '') {
+            return h($problem);
+        }
     }
 
     $problem = pg_bundle_switch_on_problem(
@@ -4862,7 +4938,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
 
     $pricing     = (isset($values['bundle_pricing']) && ($values['bundle_pricing'] === 'sum')) ? 'sum' : 'fixed';
     $discount_bp = isset($values['bundle_discount_bp']) ? (int) $values['bundle_discount_bp'] : 0;
-    $discount    = ($discount_bp > 0) ? rtrim(rtrim(number_format($discount_bp / 100, 2, '.', ''), '0'), '.') : '';
+    $discount    = ($discount_bp > 0) ? str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(number_format($discount_bp / 100, 2, '.', ''), '0'), '.')) : '';
 
     // The empty row the script copies for each product picked.
     $template = pg_pb_render_bundle_row(0, '', 1);
@@ -4894,6 +4970,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                     <div class="col-12 md:col-3 my-1" id="pg_pb_bundle_discount_col"' . (($pricing === 'sum') ? '' : ' hidden') . '>
                                                         <label for="bundle_discount" class="form-label">' . lang('Discount on the Sum (%)') . '</label>
                                                         <input type="text" inputmode="decimal" name="bundle_discount" id="bundle_discount" class="form-control" value="' . h($discount) . '" />
+                                                        <div class="invalid-feedback">' . h(pg_pb_bundle_discount_problem('-')) . '</div>
                                                     </div>
                                                     <div class="col-12 my-3">
                                                         ' . $refused . '
@@ -5479,18 +5556,22 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // no tax zone, in which case there is no figure to show.
     $pg_default_tax_rate = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
 
+    // The box, its placeholder and the sentence write a rate with the panel
+    // language's decimal mark; the save reads a comma or a point.
+    $tax_rate_text = function ($rate) {
+        return str_replace('.', pg_number_separators()['decimal'], format_tax_rate($rate));
+    };
+
     $output_tax_rate_placeholder = ($pg_default_tax_rate !== false)
-        ? format_tax_rate($pg_default_tax_rate)
+        ? $tax_rate_text($pg_default_tax_rate)
         : '';
 
-    $output_tax_rate_value = format_tax_rate($v('tax_rate', ''));
+    $output_tax_rate_value = $tax_rate_text($v('tax_rate', ''));
 
-    // The sentence writes the rate with the panel language's decimal mark; the
-    // number box and its placeholder keep the point an <input type="number"> reads.
     $output_tax_rate_help = ($pg_default_tax_rate !== false)
         ? lang(array(
             'string' => 'Leave empty and the tax zone of the delivery address decides, which is {var:1}% for this site.',
-            'vars'   => str_replace('.', pg_number_separators()['decimal'], $output_tax_rate_placeholder)
+            'vars'   => $output_tax_rate_placeholder
         ))
         : lang('Leave empty and the tax zone of the delivery address decides.');
 
@@ -5870,6 +5951,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'option_n'           => lang(array('string' => 'Option {var:1}', 'vars' => array('{n}'))),
         "'No Thanks' Option" => lang('\'No Thanks\' Option'),
         'required_sku'       => lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))),
+        'price_negative'     => lang(array('string' => '{var:1} cannot be negative.', 'vars' => array(lang('Unit Price')))),
+        'price_not_number'   => lang(array('string' => '{var:1} must be a number.', 'vars' => array(lang('Unit Price')))),
+        'price_too_large'    => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Unit Price')))),
         'request_failed'     => lang('Sorry, we could not accept your request.'),
         'no_images_to_apply' => lang('There are no images to apply.'),
         'images_shrunk_in_browser' => lang('{count} photo(s) were too large for this server, so they were scaled down in your browser before uploading.'),
@@ -6128,7 +6212,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'panel'   =>
                                                     '<div class="col-12 pg-field-span-3">
                                                         <label for="tax_rate" class="form-label">' . lang('Tax Rate (%)') . '</label>
-                                                        <input type="number" min="0" max="100" step="0.001" name="tax_rate" id="tax_rate" class="form-control" placeholder="' . h($output_tax_rate_placeholder) . '" value="' . h($output_tax_rate_value) . '" />
+                                                        <input ' . pg_tax_rate_box_attributes() . ' name="tax_rate" id="tax_rate" class="form-control" placeholder="' . h($output_tax_rate_placeholder) . '" value="' . h($output_tax_rate_value) . '" />
                                                         <div class="form-text">' . $output_tax_rate_help . '</div>
                                                     </div>' . $output_tax_class_field,
                                             )) .
@@ -8022,6 +8106,12 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     // The save of an existing product writes only options that still exist.
     if ($product_id) {
         $variant_rows = pg_pb_variants_existing_options($variant_rows, pg_pb_attributes());
+    }
+
+    $price_problem = pg_pb_variant_prices_problem($variant_rows);
+
+    if ($price_problem !== '') {
+        output_error(h($price_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
     if ($product_id || (pg_pb_mode($variant_rows) === 'single')) {
