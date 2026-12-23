@@ -10,7 +10,11 @@ module: widgets
 ## Which names do the controls carry?
 - Search text box: `aria-label` = the search label (its placeholder is no label). The icon buttons: `aria-label` "Search" and "Clear search", icons `aria-hidden`.
 - Sort: the label has `for` = the select's `id` (`pg-sw-sort-<n>`, a static counter so two listings on one page differ).
-- Price: `pmin` / `pmax` have `aria-label` "Minimum price" / "Maximum price"; "Price", "Min", "Max", "Apply" go through `lang()` (they were fixed Turkish text before).
+- Price: `pmin` / `pmax` have `aria-label` "Minimum price" / "Maximum price"; "Price", "Min", "Max", "Apply" go through `lang()`.
+
+## How does the price filter read an amount?
+- The boxes are text boxes (`inputmode=decimal`): a number box dropped a typed comma in an English browser and held back `12.50`. `pg_catalog_price_filter_amount()` reads `?pmin` / `?pmax` with a comma or a point, to the cent, `1e3` too; an old whole-number address reads as before. Before #18518 the cents were cut.
+- The box and the chip show `pg_catalog_price_filter_text()`: the page's decimal mark, cents only when there are any. "Price step" has no effect (#18541).
 
 ## Which query parameters do the forms carry?
 - Hidden inputs come from `_pg_sw_hidden_query_inputs($skip)` and the Clear link from `_pg_sw_query_params()`: on a pretty address the router's `page` value is dropped, so a search no longer writes `/blog?page=blog&query=…`; on `/index.php?page=…` and on the site's root (`/?page=…`, the router hands that query on as it came) it stays.
