@@ -13,8 +13,9 @@ description: How the iyzico card driver's complete() finishes the 3-D Secure ret
 - A posted `status` other than success (the bank did not verify the cardholder) ends the return: iyzico unasked, row unclaimed, state ended (PR #8517, `payment-iyzico-refusals.md`).
 - A `paymentId` must be posted, else "Session could not be verified".
 - `pg_payment_iyzico_threeds_claim()` writes the posted payment id into the row only while it is empty: a replayed return finds it used and is refused. The session state is kept on the limit, on no matching row and on a used row.
+- ThreedsPayment not answered: the payment is read back (`payment-iyzico-lost-answers.md`).
 - ThreedsPayment: error 5002, a status other than success, fraud -1 refuse; fraud 0 is logged and passes. The sentence and log line of a refusal follow iyzico's error code (`payment-iyzico-refusals.md`).
-- Amount: the order total now equals the row's base, iyzico's paid price equals base plus charge (1% either way under a protected currency, at today's rate), else the payment is cancelled (`pg_payment_iyzico_void()`, MANUAL REFUND REQUIRED when iyzico refuses).
+- Amount: the order total now equals the row's base, iyzico's paid price equals base plus charge (1% either way under a protected currency, at today's rate), else the payment is cancelled (`pg_payment_iyzico_void()`, MANUAL REFUND REQUIRED and "The store will refund it." when that fails).
 
 ## What does the order keep? (#1422)
 - The answer's amount is the row's base plus charge, so `pg_payment_checkout_totals()` gives the row's total and charge, the figures `pg_payment_threeds_state_totals()` gives: `orders.installment_charges` is what the bank took, lowered by #1269 where a rate's total would be out of reach (erp/erp-order-charges-vat.md). The instalment count is the bank's.

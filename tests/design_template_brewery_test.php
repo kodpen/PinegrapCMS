@@ -213,7 +213,7 @@ function test_brewery_strength_text()
 function test_brewery_event_days_count_from_today()
 {
 	$d = _test_bw_load();
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($d['events'] as $key => $e) {
 		$day = call_user_func($d['event_on'], $e['weekday'], $e['weeks']);
 		pg_assert_true((bool)preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $day), "event $key: a date");

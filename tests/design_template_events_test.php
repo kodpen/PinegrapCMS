@@ -259,7 +259,7 @@ function test_events_pages_and_widgets_of_the_events_part()
 function test_events_samples_are_coming_and_listed_from_today()
 {
 	$d = _test_events_load();
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	pg_assert_true(count($d['samples']) >= 4, 'sample events');
 	foreach ($d['samples'] as $e) {
 		pg_assert_true($e['event_date'] > $today, $e['title'] . ': after today');

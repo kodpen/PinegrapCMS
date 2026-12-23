@@ -5,8 +5,9 @@
  * The region of a new site in any language but Turkish: the United States
  * selected first, its states, the US dollar as base currency, the Texas
  * sales tax zone, the US and international shipping zones with their
- * methods, US Central time and month-day dates with a twelve-hour clock, as
- * every such site has started so far.
+ * methods, US Central time. Its month-day dates and twelve-hour clock are
+ * used only when the language brings no format of its own
+ * (pg_install_region_config()).
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php), which
  * writes it into a database loaded from includes/install/baseline.sql. A

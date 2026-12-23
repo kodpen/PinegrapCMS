@@ -1173,6 +1173,11 @@ function ws_mail_ingest($raw, $box, $options = array())
         ws_mail_remind_new_mail($conversation_id, $now);
     }
 
+    // Held by somebody who is gone, it goes back to nobody (gone_work.php).
+    if (!$opened) {
+        $conversation = ws_gone_mail_take_back($conversation, $box, $channel, $now);
+    }
+
     // Whoever holds an ongoing conversation hears the customer wrote again.
     if (!$opened && ((int) $conversation['assignee_id'] > 0)) {
         ws_notify((int) $conversation['assignee_id'], 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));

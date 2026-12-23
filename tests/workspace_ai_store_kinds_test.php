@@ -353,3 +353,40 @@ function test_ws_ai_store_cart_quote_keeps_a_less_than_sign()
 
 	pg_assert_same('Cable <5 m, red (#12) × 3', ws_ai_store_cart_quote_text(ws_ai_store_cart_quote_lines(array('12 x 3')), $products));
 }
+
+// A refund is proposed against what the order had refunded then: the figure is
+// kept with the amount, and the writer refuses the refund when it has moved, or
+// the customer gets the money twice.
+function test_ws_ai_store_refund_keeps_the_refunded_amount()
+{
+	$amount = array('name' => 'amount', 'from' => null, 'to' => 4000);
+	$kept = ws_change_item_kept('return', $amount, array('id' => 5, 'order_id' => 9, '__order_refunded' => 1500));
+
+	pg_assert_same($amount + array('from_refunded' => 1500), $kept);
+	pg_assert_same(0, ws_change_item_kept('return', $amount, array('__order_refunded' => 0))['from_refunded'], 'nothing refunded yet is a figure too');
+	pg_assert_same($amount, ws_change_item_kept('return', $amount, array('id' => 5)), 'an order that could not be read');
+	pg_assert_same($amount, ws_change_item_kept('gift_card', $amount, array('__order_refunded' => 1500)), 'no other kind');
+
+	$method = array('name' => 'method', 'from' => null, 'to' => 'driver');
+	pg_assert_same($method, ws_change_item_kept('return', $method, array('__order_refunded' => 1500)), 'no other field');
+
+	pg_assert_false(ws_change_item_moved('return', $kept, array('__order_refunded' => 5500)), 'refused in the words of the refund, not as out of date');
+}
+
+function test_ws_ai_store_refund_reads_the_figure_kept()
+{
+	$fields = array(array('name' => 'status', 'from' => 'received', 'to' => 'refunded'), array('name' => 'amount', 'from' => null, 'to' => 4000, 'from_refunded' => 1500));
+	$change = array('record_type' => 'return', 'record_id' => '5', 'fields' => json_encode($fields));
+
+	pg_assert_same(1500, ws_ai_store_refunded_was($change, 5));
+	pg_assert_same(null, ws_ai_store_refunded_was($change, 6), 'another return');
+	pg_assert_same(null, ws_ai_store_refunded_was(array('record_type' => 'order') + $change, 5), 'another kind');
+	pg_assert_same(null, ws_ai_store_refunded_was(array(), 5), 'no card in hand');
+	pg_assert_same(null, ws_ai_store_refunded_was(array('fields' => 'no json') + $change, 5));
+
+	unset($fields[1]['from_refunded']);
+	pg_assert_same(null, ws_ai_store_refunded_was(array('fields' => json_encode($fields)) + $change, 5), 'a card kept without the figure is not compared');
+
+	pg_assert_contains("'refunded_was' => ws_ai_store_refunded_was(ws_assist_up_in_hand(), \$id)", pg_test_function_source('ws_change_write_return'));
+	pg_assert_contains('__order_refunded', pg_test_function_source('ws_ai_store_record_of'), 'the figure is read with the record');
+}

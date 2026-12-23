@@ -435,6 +435,7 @@ $explorer_lang = array(
     'leave_during_job' => lang('A job is still running on this screen. If you leave now it stops where it is.'),
     'upload_too_large' => lang('The file is too large. The maximum allowed size is {var:1}.'),
     'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),
+    'upload_unanswered' => lang('No answer came back for {var:1}. It may have arrived all the same: look in the folder before you send it again.'),
     'upload_done' => lang('{var:1} file(s) were uploaded.'),
     'extracted_renamed' => lang('Extracted under a new name: {var:1}. A file name is its address, so a taken name gets a number and letters an address cannot carry are replaced.'),
     'uploaded_renamed' => lang('Uploaded under a new name: {var:1}. A file name is its address, so a taken name gets a number and letters an address cannot carry are replaced.'),
@@ -545,7 +546,9 @@ $explorer_lang = array(
     'undo' => lang('Undo'),
     'redo' => lang('Redo'),
     'undone' => lang('The last action was undone.'),
+    'undone_part' => lang('The last action was undone only in part.'),
     'redone' => lang('The action was redone.'),
+    'redone_part' => lang('The action was redone only in part.'),
     'nothing_to_undo' => lang('Nothing to undo.'),
     'nothing_to_redo' => lang('Nothing to redo.'),
     'optimize_all' => lang('Optimize all ({var:1})'),
@@ -2833,29 +2836,41 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (ok === false) { element.setAttribute('role', 'alert'); } else { element.removeAttribute('role'); }
     }
 
-    function api(payload, done, fail) {
-        payload = Object.assign({ action: 'file_explorer', token: software_token }, payload);
-        $.ajax({
-            url: 'api.php',
-            type: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify(payload),
-            success: function (response) {
-                // A server that refuses the request because of its size tells us what it can take,
-                // and the screen keeps that number so the next file is checked before it is sent.
-                if ((response) && (response.upload_limit_bytes)) {
-                    state.caps.upload_max_bytes = response.upload_limit_bytes;
-                    state.caps.upload_max_label = Math.round(response.upload_limit_bytes / (1024 * 1024)) + ' MB';
-                }
+    // One api.php request of this screen, through the page's token holder: a
+    // refusal for a stale form token renews the token and sends the request
+    // once more (window.pgPanelToken, backend.src.js), so a screen left open
+    // overnight goes on working. The answer is handed on as it came, an HTML
+    // error page included: load() reads that as a failed load.
+    function sendPanelRequest(body, done, fail) {
+        window.pgPanelToken.ask(function () {
+            return new Promise(function (resolve, reject) {
+                $.ajax({
+                    url: 'api.php',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(Object.assign({}, body, { token: software_token })),
+                    success: resolve,
+                    error: reject
+                });
+            });
+        }).then(done, fail);
+    }
 
-                done && done(response || {});
-            },
-            error: function (xhr) {
-                // A caller that works through a queue has to hear about this, otherwise the queue
-                // stops half way and the screen sits there with a bar that never moves again.
-                if (fail) { fail(xhr); return; }
-                toast(L.request_failed, false);
+    function api(payload, done, fail) {
+        sendPanelRequest(Object.assign({ action: 'file_explorer' }, payload), function (response) {
+            // A server that refuses the request because of its size tells us what it can take,
+            // and the screen keeps that number so the next file is checked before it is sent.
+            if ((response) && (response.upload_limit_bytes)) {
+                state.caps.upload_max_bytes = response.upload_limit_bytes;
+                state.caps.upload_max_label = Math.round(response.upload_limit_bytes / (1024 * 1024)) + ' MB';
             }
+
+            done && done(response || {});
+        }, function (xhr) {
+            // A caller that works through a queue has to hear about this, otherwise the queue
+            // stops half way and the screen sits there with a bar that never moves again.
+            if (fail) { fail(xhr); return; }
+            toast(L.request_failed, false);
         });
     }
 
@@ -3956,7 +3971,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var title = (item.kind === 'group') ? fmt(L.out_of_stock_in_group, [item.out_of_stock]) : L.out_of_stock;
 
-        return '<span class="stock-dot" title="' + esc(title) + '"></span>';
+        return '<span class="stock-dot" role="img" aria-label="' + esc(title) + '" title="' + esc(title) + '"></span>';
     }
 
     function moneyLabel(cents) {
@@ -9778,9 +9793,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         undoStack.splice(at, 1);
 
-        runOperation(entry.undo, function () {
-            if (entry.redo) { redoStack.push(entry); }
-            toast(L.undone);
+        runOperation(entry.undo, function (result) {
+            // Without an answer the step waits where it was, to be tried again.
+            if (result.lost) { undoStack.splice(at, 0, entry); }
+            else if (result.applied && entry.redo) { redoStack.push(entry); }
+
+            operationToast(result, L.undone, L.undone_part);
             reload();
         });
     }
@@ -9823,153 +9841,156 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (stayed) { refusalToast(response); }
     }
 
-    function runOperation(op, done) {
-        if (!op) { done && done(); return; }
+    // The requests an undo or a redo is made of, in the order they are sent.
+    function operationRequests(op) {
+        if (!op) { return []; }
 
-        if (op.type === 'move-groups') {
-            var groups = op.groups.slice();
+        switch (op.type) {
 
-            (function next() {
-                var group = groups.shift();
-                if (!group) { done && done(); return; }
-                api({ type: 'explorer_move', target_folder_id: group.target, items: group.items }, function () { next(); });
-            })();
-            return;
+            // The bin takes nothing from a move, only from a delete, so what
+            // was dragged out of it goes back by one.
+            case 'move-groups':
+                return op.groups.map(function (group) {
+                    return group.bin
+                        ? { type: 'explorer_recycle_delete', items: group.items }
+                        : { type: 'explorer_move', target_folder_id: group.target, items: group.items };
+                });
+
+            // The server hands back the steps that put a paste back, expressed with
+            // the endpoints that already exist, and they are replayed in order.
+            case 'catalog_steps':
+                return (op.steps || []).map(function (step) {
+                    if (step.type === 'paste') {
+                        return {
+                            type: 'explorer_catalog_paste',
+                            target_group_id: step.target_group_id,
+                            source_group_id: step.source_group_id,
+                            mode: step.mode,
+                            items: step.items
+                        };
+                    }
+
+                    if (step.type === 'recycle') { return { type: 'explorer_catalog_recycle', items: step.items }; }
+
+                    if (step.type === 'membership_remove') {
+                        return { type: 'explorer_catalog_membership_remove', product_id: step.product_id, group_id: step.group_id };
+                    }
+
+                    return null;
+                }).filter(Boolean);
+
+            // A batch rename is undone one name at a time through the same
+            // endpoint that made it, in the reverse order: two rows may have
+            // swapped names, and putting the second back first frees the name
+            // the first one is waiting for.
+            case 'rename-many':
+                return (op.items || []).map(function (step) {
+                    return { type: op.endpoint, item_kind: step.kind, item_id: step.id, name: step.name };
+                });
+
+            // Back the way they were: at most two calls, one for the rows that were
+            // published and one for the rows that were not.
+            case 'catalog_enable_restore':
+                return [true, false].map(function (enabled) {
+                    return {
+                        type: 'explorer_catalog_enable',
+                        items: op.states.filter(function (entry) { return !!entry.enabled === enabled; }).map(function (entry) { return { kind: entry.kind, id: entry.id }; }),
+                        enabled: enabled
+                    };
+                }).filter(function (request) { return request.items.length > 0; });
+
+            // The catalog has its own pair: the flag and the published state travel
+            // together, so it cannot ride on the folder bin's endpoints.
+            case 'catalog_restore': return [{ type: 'explorer_catalog_restore', items: op.items }];
+            case 'catalog_recycle': return [{ type: 'explorer_catalog_recycle', items: op.items }];
+
+            case 'catalog_rename': return [{ type: 'explorer_catalog_rename', item_kind: op.kind, item_id: op.id, name: op.name }];
+            case 'catalog_enable': return [{ type: 'explorer_catalog_enable', items: op.items, enabled: op.enabled }];
+            case 'catalog_field': return [{ type: 'explorer_catalog_quick_edit', item_id: op.id, field: op.field, value: op.value }];
+
+            case 'restore': return [{ type: 'explorer_recycle_restore', items: op.items }];
+            case 'bin': return [{ type: 'explorer_recycle_delete', items: op.items }];
+            case 'rename': return [{ type: 'explorer_rename', item_kind: op.kind, item_id: op.id, name: op.name }];
         }
 
-        // The catalog has its own pair: the flag and the published state travel
-        // together, so it cannot ride on the folder bin's endpoints.
-        // The server hands back the steps that put a paste back, expressed with
-        // the endpoints that already exist, and they are replayed in order.
-        if (op.type === 'catalog_steps') {
+        return [];
+    }
 
-            var steps = (op.steps || []).slice();
+    // Sends an operation's requests one after another and hands on what came
+    // of them: applied, when any of it was done; refused, the answers that
+    // refused all or a part; lost, when a request got no answer, after which
+    // nothing more is sent. A refused step does not stop the ones after it.
+    function runOperation(op, done) {
+        var requests = operationRequests(op);
+        var result = { applied: false, refused: [], lost: false };
 
-            (function next() {
+        (function next() {
+            var request = requests.shift();
 
-                var step = steps.shift();
+            if (!request) { done(result); return; }
 
-                if (!step) { done && done(); return; }
+            api(request, function (response) {
+                var ok = (response.status === 'success') || (response.status === 'partial');
 
-                if (step.type === 'paste') {
-                    api({
-                        type: 'explorer_catalog_paste',
-                        target_group_id: step.target_group_id,
-                        source_group_id: step.source_group_id,
-                        mode: step.mode,
-                        items: step.items
-                    }, function () { next(); });
-                    return;
-                }
-
-                if (step.type === 'recycle') {
-                    api({ type: 'explorer_catalog_recycle', items: step.items }, function () { next(); });
-                    return;
-                }
-
-                if (step.type === 'membership_remove') {
-                    api({ type: 'explorer_catalog_membership_remove', product_id: step.product_id, group_id: step.group_id }, function () { next(); });
-                    return;
-                }
+                if (ok) { result.applied = true; }
+                if ((response.status !== 'success') || (Number(response.skipped) > 0)) { result.refused.push(response); }
 
                 next();
-            })();
-
-            return;
-        }
-
-        if (op.type === 'catalog_rename') {
-            api({ type: 'explorer_catalog_rename', item_kind: op.kind, item_id: op.id, name: op.name }, function () { done && done(); });
-            return;
-        }
-
-        if (op.type === 'catalog_enable') { api({ type: 'explorer_catalog_enable', items: op.items, enabled: op.enabled }, function () { done && done(); }); return; }
-        if (op.type === 'catalog_field') { api({ type: 'explorer_catalog_quick_edit', item_id: op.id, field: op.field, value: op.value }, function () { done && done(); }); return; }
-
-        // A batch rename is undone one name at a time through the same
-        // endpoint that made it, in the reverse order: two rows may have
-        // swapped names, and putting the second back first frees the name
-        // the first one is waiting for.
-        if (op.type === 'rename-many') {
-
-            var renameSteps = (op.items || []).slice();
-
-            (function nextRename() {
-
-                var step = renameSteps.shift();
-
-                if (!step) { done && done(); return; }
-
-                api({ type: op.endpoint, item_kind: step.kind, item_id: step.id, name: step.name }, function () { nextRename(); });
-            })();
-
-            return;
-        }
-
-        // Back the way they were: at most two calls, one for the rows that were
-        // published and one for the rows that were not.
-        if (op.type === 'catalog_enable_restore') {
-
-            var wasOn = op.states.filter(function (entry) { return entry.enabled; }).map(function (entry) { return { kind: entry.kind, id: entry.id }; });
-            var wasOff = op.states.filter(function (entry) { return !entry.enabled; }).map(function (entry) { return { kind: entry.kind, id: entry.id }; });
-
-            var steps = [];
-
-            if (wasOn.length > 0) { steps.push({ items: wasOn, enabled: true }); }
-            if (wasOff.length > 0) { steps.push({ items: wasOff, enabled: false }); }
-
-            (function next() {
-
-                var step = steps.shift();
-
-                if (!step) { done && done(); return; }
-
-                api({ type: 'explorer_catalog_enable', items: step.items, enabled: step.enabled }, function () { next(); });
-            })();
-
-            return;
-        }
-
-        if (op.type === 'catalog_restore') { api({ type: 'explorer_catalog_restore', items: op.items }, function () { done && done(); }); return; }
-        if (op.type === 'catalog_recycle') { api({ type: 'explorer_catalog_recycle', items: op.items }, function () { done && done(); }); return; }
-
-        if (op.type === 'restore') { api({ type: 'explorer_recycle_restore', items: op.items }, function () { done && done(); }); return; }
-        if (op.type === 'bin') { api({ type: 'explorer_recycle_delete', items: op.items }, function () { done && done(); }); return; }
-        if (op.type === 'rename') { api({ type: 'explorer_rename', item_kind: op.kind, item_id: op.id, name: op.name }, function () { done && done(); }); return; }
-
-        done && done();
+            }, function () {
+                result.lost = true;
+                done(result);
+            });
+        })();
     }
 
-    function undoLast() {
-        var entry = undoStack.pop();
+    // What an undo or a redo came to. It is told as done only when nothing
+    // was refused; otherwise the server's reasons are shown, each once.
+    function operationToast(result, doneText, partText) {
+        if (result.lost) { toast(L.request_failed, false); return; }
+        if (result.refused.length === 0) { toast(doneText); return; }
 
-        if (!entry) { toast(L.nothing_to_undo, false); return; }
+        var reasons = [];
+        var action = null;
 
-        runOperation(entry.undo, function () {
-            if (entry.redo) { redoStack.push(entry); }
-            toast(L.undone);
-            reload();
+        result.refused.forEach(function (response) {
+            var reason = response.message || L.request_failed;
+
+            if (reasons.indexOf(reason) === -1) { reasons.push(reason); }
+            action = action || liveThemeAction(response);
         });
+
+        toast((result.applied ? [partText] : []).concat(reasons).join(' '), false, action, result.applied ? { tone: 'warning', stacked: true } : { stacked: true });
     }
+
+    function undoLast() { undoEntry(undoStack[undoStack.length - 1]); }
 
     function redoLast() {
         var entry = redoStack.pop();
 
         if (!entry) { toast(L.nothing_to_redo, false); return; }
 
-        runOperation(entry.redo, function () {
-            undoStack.push(entry);
-            toast(L.redone);
+        runOperation(entry.redo, function (result) {
+            if (result.lost) { redoStack.push(entry); }
+            else if (result.applied) { undoStack.push(entry); }
+
+            operationToast(result, L.redone, L.redone_part);
             reload();
         });
     }
 
     // Group items by the folder they were in when the operation ran, so the
-    // inverse move can put every item back where it came from.
+    // inverse move can put every item back where it came from. What came out
+    // of the Recycle Bin makes one group of its own, binned again.
     function moveUndoGroups(items) {
         var groups = {};
+        var binned = [];
 
         items.forEach(function (item) {
+            if (item.from_bin) {
+                if (['file', 'page', 'folder'].indexOf(item.kind) !== -1) { binned.push({ kind: item.kind, id: item.id }); }
+                return;
+            }
+
             var source = item.source_folder_id;
             if (!source || source <= 0) { return; }
             if (!groups[source]) { groups[source] = []; }
@@ -9978,7 +9999,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         return Object.keys(groups).map(function (key) {
             return { target: parseInt(key, 10), items: groups[key] };
-        });
+        }).concat((binned.length > 0) ? [{ bin: true, items: binned }] : []);
     }
 
     function sourceFolderOf(item) {
@@ -10004,7 +10025,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // back folder by folder rather than piling it into one.
     function transferSourceItems() {
         return selectedItems().map(function (item) {
-            return { kind: item.kind, id: item.id, name: item.name, source_folder_id: sourceFolderOf(item) };
+            return { kind: item.kind, id: item.id, name: item.name, source_folder_id: sourceFolderOf(item), from_bin: insideBin() };
         });
     }
 
@@ -10668,41 +10689,29 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             var current = BACKUP_STEPS[at];
 
-            $.ajax({
-                url: 'api.php',
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify({
-                    action: 'software_backup',
-                    token: software_token,
-                    step: current.step,
-                    backup_name: name
-                }),
-                success: function (response) {
+            sendPanelRequest({ action: 'software_backup', step: current.step, backup_name: name }, function (response) {
 
-                    response = response || {};
+                response = response || {};
 
-                    if (response.status !== 'success') {
-                        backupRunning = false;
-                        clearProgress();
-                        toast(response.message || L.request_failed, false);
-                        return;
-                    }
-
-                    // The first step is the one that decides the name; the rest
-                    // repeat it back, and every step has to be told it.
-                    name = response.backup_name || name;
-
-                    setProgress(L.backing_up, current.share, 100);
-
-                    at++;
-                    step();
-                },
-                error: function () {
+                if (response.status !== 'success') {
                     backupRunning = false;
                     clearProgress();
-                    toast(L.request_failed, false);
+                    toast(response.message || L.request_failed, false);
+                    return;
                 }
+
+                // The first step is the one that decides the name; the rest
+                // repeat it back, and every step has to be told it.
+                name = response.backup_name || name;
+
+                setProgress(L.backing_up, current.share, 100);
+
+                at++;
+                step();
+            }, function () {
+                backupRunning = false;
+                clearProgress();
+                toast(L.request_failed, false);
             });
         }
 
@@ -13080,7 +13089,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             if (items.length === 0) { dragPreviewHold = false; event.preventDefault(); return; }
 
-            dragState = items.map(function (dragItem) { return { kind: dragItem.kind, id: dragItem.id, source_folder_id: sourceFolderOf(dragItem) }; });
+            dragState = items.map(function (dragItem) { return { kind: dragItem.kind, id: dragItem.id, source_folder_id: sourceFolderOf(dragItem), from_bin: insideBin() }; });
             event.dataTransfer.effectAllowed = 'copyMove';
             // Drop whatever payload the browser put in on its own (a drag
             // started on a thumbnail carries the image URL, and dropping
@@ -13386,6 +13395,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var maxBytes = state.caps.upload_max_bytes || 0;
         var uploaded = 0;
         var failed = 0;
+        var lostNames = [];
         var queue = entries.slice();
 
         setProgress(L.uploading, 0, entries.length);
@@ -13396,6 +13406,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (!entry) {
                 clearProgress();
                 if (uploaded > 0) { toast(fmt(L.upload_done, [uploaded])); }
+                lostUploadsToast(lostNames);
                 reload();
                 return;
             }
@@ -13425,13 +13436,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     relative: entry.relative,
                     data: reader.result
                 }, function (response) {
-                    if (response.status === 'success') { uploaded++; } else { failed++; toast(response.message || L.request_failed, false); }
+                    if (response.status === 'success') { uploaded++; }
+                    else if (response.status) { failed++; toast(response.message || L.request_failed, false); }
+                    else { failed++; lostNames.push(entry.file.name); }
                     next();
-                }, function () {
+                }, function (xhr) {
                     // A request that never came back still has to move the
                     // queue on, or the bar sits at the same number for good.
                     failed++;
-                    toast(entry.file.name + ': ' + L.request_failed, false);
+                    if (uploadAnswerLost(xhr)) { lostNames.push(entry.file.name); } else { toast(entry.file.name + ': ' + L.request_failed, false); }
                     next();
                 });
             };
@@ -13449,6 +13462,28 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         uploadEntries(Array.prototype.slice.call(fileList || []).map(function (file) {
             return { relative: file.name, file: file };
         }));
+    }
+
+    // Whether an upload may have arrived although no usable answer came back:
+    // the connection broke, a gateway gave up waiting, or something other than
+    // the endpoint's JSON was answered. A 4xx was refused before the endpoint.
+    function uploadAnswerLost(xhr) {
+        var status = Number(xhr && xhr.status) || 0;
+
+        return (status < 400) || (status >= 500);
+    }
+
+    // One notice for everything a queue sent and got no answer for. It stays
+    // until it is closed: sending the same file again would make a second one.
+    function lostUploadsToast(names) {
+        if (names.length === 0) { return; }
+
+        toast(
+            fmt(L.upload_unanswered, [names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '')]),
+            false,
+            { label: L.refresh, run: function () { reload(); } },
+            { tone: 'warning', sticky: true, stacked: true }
+        );
     }
 
     // Upload a walked drop into the current folder, keeping the shape it was
@@ -13494,6 +13529,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var uploadedIds = [];
         var renamedUploads = [];
         var codecWarnings = [];
+        var lostNames = [];
         var rootFolderIds = [];
         var folderIds = { '': intoFolderId };
         var queue = entries.slice();
@@ -13515,7 +13551,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 api({ type: 'explorer_create_folder', folder_id: parentId, name: name }, function (response) {
 
                     if ((response.status !== 'success') || (!response.folder)) {
-                        toast(response.message || L.request_failed, false);
+                        if (response.status) { toast(response.message || L.request_failed, false); } else { lostNames.push(name); }
                         folderIds[path] = null;
                         done(null);
                         return;
@@ -13526,8 +13562,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     if (parentPath === '') { rootFolderIds.push(response.folder.id); }
 
                     done(response.folder.id);
-                }, function () {
-                    toast(name + ': ' + L.request_failed, false);
+                }, function (xhr) {
+                    if (uploadAnswerLost(xhr)) { lostNames.push(name); } else { toast(name + ': ' + L.request_failed, false); }
                     folderIds[path] = null;
                     done(null);
                 });
@@ -13542,8 +13578,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 clearProgress();
 
                 // A folder made for files that were then all refused is still
-                // a change: it is shown and can be taken back.
-                if ((uploaded > 0) || (rootFolderIds.length > 0)) {
+                // a change: it is shown and can be taken back. What got no
+                // answer may be there too, so the folder is read again.
+                if ((uploaded > 0) || (rootFolderIds.length > 0) || (lostNames.length > 0)) {
 
                     // Undo takes back the folders that were made and the files
                     // that landed loose beside them; a file inside a new folder
@@ -13572,6 +13609,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     } else if (uploaded > 0) {
                         toast(fmt(L.upload_done, [uploaded]));
                     }
+
+                    lostUploadsToast(lostNames);
 
                     // Uploaded somewhere other than where you are standing:
                     // the screen goes there, because a file you cannot see is
@@ -13627,16 +13666,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             if ((directory === '') && response.file && response.file.id) { uploadedIds.push(response.file.id); }
                             if (response.file && response.file.name && (response.file.name !== file.name)) { renamedUploads.push(file.name + ' → ' + response.file.name); }
                             if (response.warning) { codecWarnings.push({ name: (response.file && response.file.name) || file.name, text: String(response.warning) }); }
-                        } else {
+                        } else if (response.status) {
                             toast(response.message || L.request_failed, false);
+                        } else {
+                            lostNames.push(file.name);
                         }
 
                         next();
-                    }, function () {
+                    }, function (xhr) {
                         // A request that never came back still has to move
                         // the queue on, or the bar sits at the same number
                         // for good.
-                        toast(file.name + ': ' + L.request_failed, false);
+                        if (uploadAnswerLost(xhr)) { lostNames.push(file.name); } else { toast(file.name + ': ' + L.request_failed, false); }
                         next();
                     });
                 };
@@ -17180,12 +17221,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             try { data = canvas.toDataURL(mime, 0.92); } catch (e) { settle(); toast(L.request_failed, false); return; }
 
+            var pictureName = String(file.name).replace(/\.[^.]*$/, '') + '.' + type;
+
             // A new file beside the drawing, through the upload: its folder's
             // access rules, a free name and the row as for any upload.
             api({
                 type: 'explorer_upload',
                 target_folder_id: file.folder_id,
-                name: String(file.name).replace(/\.[^.]*$/, '') + '.' + type,
+                name: pictureName,
                 data: data
             }, function (result) {
 
@@ -17196,7 +17239,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 toast(fmt(L.saved_named, [result.file.name]), true);
                 reload();
 
-            }, function () { settle(); toast(L.request_failed, false); });
+            }, function (xhr) {
+                settle();
+
+                if (!uploadAnswerLost(xhr)) { toast(L.request_failed, false); return; }
+
+                lostUploadsToast([pictureName]);
+                reload();
+            });
         };
 
         picture.onerror = function () { settle(); toast(L.request_failed, false); };

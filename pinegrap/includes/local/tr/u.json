@@ -792,6 +792,7 @@
     "unpublish_at has passed. A new page starts as a draft, off the site, so its time to come off it has to be ahead.": "unpublish_at geçmiş. Yeni sayfa taslak olarak, sitenin dışında başlar; bu yüzden yayından kaldırılma zamanı ileride olmalı.",
     "unpublished": "yayından kaldırıldı",
     "unreadable": "okunamıyor",
+    "unreadable answer": "okunamayan yanıt",
     "unsaved": "kaydedilmemiş",
     "unsaved changes": "kaydedilmemiş değişiklik",
     "unsubscribe": "abonelikten çık",

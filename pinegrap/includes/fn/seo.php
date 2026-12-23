@@ -6929,13 +6929,31 @@ function pg_sw_item_text($html, $max = 0)
 }
 
 /**
+ * Whether a designed page answers for a record under its name
+ * (/<page>/<name>): the record's form has pretty URLs on, and no catalog
+ * widget on the page reads that part of the address. Beside one that does,
+ * the name answers 404 and the record's address is the one with its
+ * reference code.
+ *
+ * @param int $page_id      the page that shows the record
+ * @param int $form_page_id the record's form
+ * @return bool
+ */
+function pg_sw_record_named_on_page($page_id, $form_page_id)
+{
+    return pg_sw_form_pretty_urls($form_page_id) && !pg_sw_catalog_reads_segment(pg_sw_page_widgets($page_id));
+}
+
+/**
  * The item a page built in the visual editor shows through a system widget
  * when its address names one, so that the page is that item's page: a
  * product or a select-type product group on a Catalog Detail widget
  * (/<page>/<address>, or ?pid= for a product), a product group a Catalog
  * widget drills down to (/<page>/<address>, or ?cat=<address> on the home
  * page), a record on a Form Item View widget (?r=, or /<page>/<name> when
- * its form has pretty URLs on, pg_sw_route_record_address()). The item is
+ * the page answers for its name, pg_sw_record_named_on_page()). Beside a
+ * catalog widget the address is the group's or product's it names, else the
+ * record's. The item is
  * resolved the way the widgets resolve it. null when the page shows no item of its own:
  * the bare page, an address that names nothing, the widget's own root group,
  * a record the visitor may not see.
@@ -7036,31 +7054,29 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         // like the widget; under its own name it takes the segment too.
         $address = (($segment === '') && $home && isset($_GET['cat']) && is_scalar($_GET['cat'])) ? trim((string) $_GET['cat']) : $segment;
 
-        if (($address === '') || (strlen($address) > 200)) {
-            return null;
+        // Beside a record view that reads the segment it is a record's name,
+        // never a group's.
+        if (($segment !== '') && pg_sw_record_reads_segment(pg_sw_page_widgets($page_id))) {
+            $address = '';
         }
 
-        $group = db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1");
+        $group = (($address !== '') && (strlen($address) <= 200))
+            ? db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1")
+            : null;
 
         // The widget's own group is what the bare page already shows.
-        if (!is_array($group) || ((int) $group['id'] === (int) $listing['product_group_id'])) {
-            return null;
+        if (is_array($group) && ((int) $group['id'] !== (int) $listing['product_group_id'])) {
+            return $cache[$cache_key] = $home
+                ? $group_item($group, PATH, '?cat=' . rawurlencode((string) $group['address_name']))
+                : $group_item($group, $base . '/' . encode_url_path((string) $group['address_name']), '');
         }
-
-        return $cache[$cache_key] = $home
-            ? $group_item($group, PATH, '?cat=' . rawurlencode((string) $group['address_name']))
-            : $group_item($group, $base . '/' . encode_url_path((string) $group['address_name']), '');
     }
 
-    $detail = $home ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+    $detail = ($home || $listing) ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+    $by_pid = ($segment === '') && isset($_GET['pid']) && ((int) $_GET['pid'] > 0);
 
-    if ($detail) {
-        $by_pid = ($segment === '') && isset($_GET['pid']) && ((int) $_GET['pid'] > 0);
-
-        if (($segment === '') && !$by_pid) {
-            return null;
-        }
-
+    // Without a product in the address the page may still show a record.
+    if ($detail && (($segment !== '') || $by_pid)) {
         $product = _pg_catalog_item_resolve_product($detail['product_group_id']);
 
         if (!is_array($product)) {
@@ -7108,9 +7124,9 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         $context = pg_sw_record_comment_context($page_id, 0);
 
         if (is_array($context) && !empty($context['visible']) && is_array($context['form'])) {
-            // A record of a form with pretty URLs on is canonical under its
-            // name (/<page>/<name>), however it was asked for.
-            $address = (function_exists('pg_sw_form_pretty_urls') && pg_sw_form_pretty_urls($context['custom_form_page_id']))
+            // A record the page answers for under its name is canonical
+            // there (/<page>/<name>), however it was asked for.
+            $address = pg_sw_record_named_on_page($page_id, $context['custom_form_page_id'])
                 ? trim((string) $context['form']['address_name']) : '';
 
             return $cache[$cache_key] = array(
@@ -7432,14 +7448,16 @@ function pg_sitemap_canonical_elsewhere($stored, $base, $own)
  * group under the widget's own page ('listing'), a select product group or a
  * product under the page of its Catalog Detail widget ('detail'), nothing
  * ('') for an item with no address name. The home page shows a group only
- * through ?cat=, so a Catalog widget there lists no group of its own; its
- * products still open on the detail page, which is their address. Pure.
+ * through ?cat=, and beside a record view that reads the address
+ * (pg_sw_record_reads_segment()) a group's address answers 404, so a Catalog
+ * widget there lists no group of its own; its products still open on the
+ * detail page, which is their address. Pure.
  *
- * @param array $item         a get_catalog_items_for_sitemap() item
- * @param bool  $host_is_home whether the widget sits on the home page
+ * @param array $item        a get_catalog_items_for_sitemap() item
+ * @param bool  $groups_shut whether the widget's page opens no group by address
  * @return string 'listing', 'detail' or ''
  */
-function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
+function pg_sitemap_widget_catalog_item_target($item, $groups_shut)
 {
     if (!isset($item['address_name']) || ((string) $item['address_name'] === '')) {
         return '';
@@ -7449,7 +7467,7 @@ function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
         && ($item['type'] == 'product_group') && ($item['display_type'] == 'browse');
 
     if ($browse) {
-        return $host_is_home ? '' : 'listing';
+        return $groups_shut ? '' : 'listing';
     }
 
     return 'detail';

@@ -22,4 +22,4 @@ description: Workspace API scheduled messages: change one (POST …/update), sch
 - Tests: tests/workspace_api_scheduled_message_changes_test.php.
 
 ## What does a change to a message being posted get?
-- The refusal "It is being posted right now.", the same text Delete and Send now give: from the check (so the dry run and `/update` answer 422, the panel shows it), and from the save when its `UPDATE … AND running_at = 0` changes no row because the run claimed the row after the check. Before #9837 such a change was answered as saved and dropped, also for a row with a stale `running_at` (#9833).
+- The refusal "It is being posted right now.", the same text Delete and Send now give: from the check (so the dry run and `/update` answer 422, the panel shows it), and from the save when its `UPDATE … AND running_at = 0` changes no row because the run claimed the row after the check. Before #9837 such a change was answered as saved and dropped, also for a row with a stale `running_at` (#9833). A claim older than 600 s no longer refuses: `workspace/scheduled-message-cut-off.md`.

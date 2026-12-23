@@ -14931,8 +14931,8 @@ function pg_erp_overdue_day($today)
  * The live returns of every invoice, summed once per query and joined to the
  * invoice (alias i) as ret: returned and returned_base are what was returned
  * by the day, last_return the date of the newest return whatever its day.
- * parent_invoice_id has no index, so a subquery an invoice reads the whole
- * table again for each of them. Pure.
+ * One grouped read of idx_parent_invoice answers every invoice, where a
+ * subquery would run again for each of them. Pure.
  *
  * @param string $day  Y-m-d; anything else reads as today
  * @return string

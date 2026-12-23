@@ -149,7 +149,7 @@ function test_planetarium_data_hangs_together()
 	pg_assert_true(strpos($d['planetarium']['email'], '@example.com') !== false, 'planetarium: a sample address');
 	pg_assert_same(4, count($d['opening_hours']), 'four lines of hours');
 	foreach ($d['opening_hours'] as $n => $h) pg_assert_true((bool)preg_match('/^[0-9]{2}:[0-9]{2} - [0-9]{2}:[0-9]{2}$/', $h['hours']), "hours $n: from and to");
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$used = array();
 	$featured = 0;
 	foreach ($d['shows'] as $key => $s) {
