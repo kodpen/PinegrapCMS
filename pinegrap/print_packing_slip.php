@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -142,6 +142,11 @@ if ($ship_to['shipping_method_name'] != '') {
 } else {
     $output_shipping_method = h($ship_to['shipping_method_code']);
 }
+
+// What the buyer answered on the shipping form for this recipient: a gift
+// note asked there is for the person who packs the parcel.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+$output_ship_to_answers = pg_recipient_answers_html(pg_recipient_answers_rows($ship_to['id']));
 
 $number_of_columns = 3;
 
@@ -357,6 +362,24 @@ foreach ($order_items as $order_item) {
             width: 50%;
         }
 
+        /* The answers of the shipping form, a gift note among them: the label
+           keeps to its words, the answer takes the rest of the sheet. */
+        .ship_to_answers{
+            margin-bottom: 1em;
+        }
+
+        .ship_to_answers td{
+            border: #aaaaaa 1px solid;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
+        .ship_to_answers td:first-child{
+            font-weight: bold;
+            overflow-wrap: break-word;
+            width: 25%;
+        }
+
         .order_items td,
         .order_items th{
             border: #aaaaaa 1px solid;
@@ -443,6 +466,7 @@ foreach ($order_items as $order_item) {
                     </td>
                 </tr>
             </table>
+            ' . $output_ship_to_answers . '
             <table class="order_items">
                 <thead>
                 <tr>

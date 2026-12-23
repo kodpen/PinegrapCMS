@@ -1,0 +1,70 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A present bought for somebody else: the note asked on the shipping form
+ * and on the product's form reaches the packing slip and the ShipWorks feed,
+ * the feed carries the recipient's district, and MailChimp's gift mark knows
+ * the buyer's own recipient in every language.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+
+function gift_for_another_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+function gift_for_another_row($field_id, $data, $label = 'Gift note', $type = 'standard', $name = 'gift_note')
+{
+	return array('form_field_id' => $field_id, 'data' => $data, 'name' => $name, 'type' => $type, 'label' => $label);
+}
+
+// The note arrives whole: Turkish letters, its line ends, and no markup of
+// the buyer's own.
+function test_gift_for_another_note_whole_on_the_slip()
+{
+	$html = pg_recipient_answers_html(array(gift_for_another_row(7, "İyi ki doğdun Ayşe!\nÖptüm <b>Çağrı</b>")));
+
+	pg_assert_contains('Gift note', $html, 'the label');
+	pg_assert_contains("İyi ki doğdun Ayşe!<br />\nÖptüm &lt;b&gt;Çağrı&lt;/b&gt;", $html, 'the note with its line end, escaped');
+}
+
+function test_gift_for_another_answers_joined_and_empty_left_out()
+{
+	$answers = pg_recipient_answers_join(array(
+		gift_for_another_row(3, 'Ribbon', 'Wrapping'),
+		gift_for_another_row(3, 'Card', 'Wrapping'),
+		gift_for_another_row(4, '', 'Doorbell'),
+		gift_for_another_row(5, 'Blue', '', 'standard', 'colour'),
+	));
+
+	pg_assert_same(array('Wrapping', 'colour'), array_column($answers, 'label'), 'an empty answer is left out, a deleted field goes by its stored name');
+	pg_assert_same('Ribbon, Card', $answers[0]['data'], 'the values of one field in one answer');
+	pg_assert_same('', pg_recipient_answers_html(array(gift_for_another_row(4, '  '))), 'nothing answered, nothing printed');
+}
+
+function test_gift_for_another_label_of_one_piece_and_escaped()
+{
+	$html = pg_recipient_answers_html(array(gift_for_another_row(1, '0', 'Pieces <x>')));
+
+	pg_assert_contains('Pieces &lt;x&gt;', $html, 'the label is escaped');
+	pg_assert_contains('>0</td>', $html, 'a zero is an answer');
+}
+
+function test_gift_for_another_packing_slip_prints_the_shipping_form()
+{
+	$source = gift_for_another_source('print_packing_slip.php');
+
+	pg_assert_contains("pg_recipient_answers_html(pg_recipient_answers_rows(\$ship_to['id']))", $source);
+	pg_assert_contains("' . \$output_ship_to_answers . '", $source);
+}
