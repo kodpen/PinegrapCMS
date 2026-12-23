@@ -59,7 +59,7 @@ function test_performance_log_filters_keep_the_sort()
 
 	pg_assert_contains("\$filter_keep = array_keys(\$filter_defaults);", $source, 'the rest is every filter and sort');
 	pg_assert_contains("pg_log_filters_hidden(\$filters, \$filter_defaults, 'search')", $source, 'the search form carries them too');
-	pg_assert_contains('<form action="\' . h($list_url) . \'" method="post">', $source, 'the clear dialog posts to the filtered address');
+	pg_assert_contains('pg_log_clear_item($list_url, ', $source, 'Clear Log posts to the filtered address');
 
 	foreach (array('slow_sort', 'slow_dir', 'mem_sort', 'mem_dir') as $name) {
 		pg_assert_true((bool) preg_match("/^    '" . $name . "' +=> '[a-z_]+',$/m", $source), $name . ' has a default');

@@ -6,7 +6,7 @@ description: Button recipes, menu colour rule, shared toolbar CSS classes, card 
 ## What button recipe applies per intent?
 - One recipe per intent; two buttons doing the same job look the same.
 - In a toolbar the recipes are the slot recipes of `admin-screen-toolbar.md`: primary is slot 1 (`btn btn-sm btn-solid theme-primary rounded-pill px-5`), drawn first; a related screen or in-place tool is slot 2 (`btn btn-sm btn-text theme-secondary`), never drawn as primary. Irreversible work outside a menu: `btn-sm btn-outline theme-warning`.
-- A screen-wide action (Clear Log, New department) sits in the screen toolbar, never in a card header; clearing goes into the overflow menu (`view_waf_log.php`, `view_not_found_log.php`).
+- A screen-wide action (Clear Log, New department) sits in the screen toolbar, never in a card header; clearing goes into the overflow menu (`log-screens-one-clear.md`).
 - Never three weights in one list (filled + outline + `btn-lg`).
 - A button keeps its label while its request runs and is never locked for a fixed time: `button-busy-state.md`.
 
