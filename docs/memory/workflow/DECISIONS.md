@@ -558,8 +558,36 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-284.md: Which record texts join the Translations screen? (architect, 2026-12-22, #17922)
 - decisions-made-product-284.md: What does the booking widget say after a booking? (architect, 2026-12-22, #17785)
 - decisions-made-product-284.md: What does an erasure do to ERP log lines? (architect, 2026-12-22, #17734)
+- decisions-made-product-285.md: Do free photo searches go through Kodpen's API? (owner, 2026-12-22)
+- decisions-made-product-285.md: Which sources, and who chooses them? (owner, 2026-12-22)
+- decisions-made-product-285.md: What happens to an Unsplash key a site typed itself? (owner, 2026-12-22)
+- decisions-made-product-285.md: What leaves the site with a search? (architect, 2026-12-22, following the decision above)
+- decisions-made-product-286.md: Does a bulk campaign still go when its time passed long ago? (owner, 2026-12-22, agent channel poll, message 5354)
+- decisions-made-product-286.md: Do unpaid transfer orders get cancelled right after a long stop? (owner, 2026-12-22, agent channel poll, message 5355)
+- decisions-made-product-286.md: What happens to a message bound to an event that has started? (architect, 2026-12-22)
+- decisions-made-product-287.md: What does a site do when its cloud backup folder changes with its address? (#17989)
+- decisions-made-product-287.md: What does a customer see after an order when the cart is opened again? (#17982)
+- decisions-made-product-287.md: Does Import Users follow the consent rule of Import Contacts? (#17935)
+- decisions-made-product-287.md: How long may a quiz's right answer be? (#17884)
+- decisions-made-product-287.md: What is an offer whose required product was deleted? (#17969)
+- decisions-made-product-287.md: Is an erased person's address taken out of ERP log lines of another title? (follow-up of #18103)
+- decisions-made-product-288.md: How are several rows chosen on a list by touch? (designer, 2026-12-22, #18134)
+- decisions-made-product-288.md: Is the File Manager's selection circle shown on touch? (designer, 2026-12-22, #18134)
+- decisions-made-product-288.md: What does a board read do past 500 tasks? (architect, 2026-12-22, #17957)
+- decisions-made-product-289.md: Which Data table row does a deleted submission take with it? (owner, 2026-12-22, agent channel poll 363, message 5453)
+- decisions-made-product-289.md: May a visitor sign a form by typing their name? (owner, 2026-12-23, agent channel poll 364, message 5486)
+- decisions-made-product-289.md: What happens when a live site's backup is restored onto another address? (owner, 2026-12-23, agent channel poll 366, message 5532)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
+- decisions-made-product-290.md: What does a changed base currency do in a shop that has sold? (owner, 2026-12-23, agent channel poll 367, message 5551, #18273)
+- decisions-made-product-290.md: How is the move kept? (architect, 2026-12-23)
+- decisions-made-product-291.md: Is a deleted account's number ever given to a new account? (architect, 2026-12-23, #18332)
+- decisions-made-product-291.md: What do a deleted account's flows and scheduled messages do? (architect, 2026-12-23)
+- decisions-made-product-291.md: When does an e-mail address open a submitted form to a member? (architect, 2026-12-23, #18277)
+- decisions-made-product-292.md: Is a saved card the site cannot read a failed payment? (architect, 2026-12-23, #18306)
+- decisions-made-product-292.md: Does the "unavailable" page try again by itself? (architect, 2026-12-23, after #18172)
+- decisions-made-product-292.md: Where does a product group go when it is restored and its parent is in the Recycle Bin? (architect, 2026-12-23, #18203)
+- decisions-made-product-292.md: What happens when an event's last place goes while a shopper is paying? (architect, 2026-12-23, #18222)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
 - decisions-made-product-3.md: Which service is the first international label driver? (#3124)
 - decisions-made-product-3.md: May the dead top-item block of get_catalog.php go? (#3125)
@@ -989,6 +1017,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
+- decisions-made-schema-81.md: Does erp_invoices get an index on parent_invoice_id? (owner, 2026-12-22, agent channel poll, message 5343, #17942)
+- decisions-made-schema-82.md: Does a Data table row keep which flow added it? (owner, 2026-12-22, agent channel poll 363, message 5453)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1488,6 +1518,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
 - core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
+- core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor who left a mailing list and signs up again through its single opt-in form is subscribed again: the group's opt_in row 1, consent_log granted, contacts.opt_in untouched
 - core/init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag).
@@ -1535,6 +1566,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/volunteer-store.md: The five volunteer_* tables (11.0.270): JSON and DATETIME columns, NULL shift_id for outside hours, erasure, export, inventory, the left-volunteers rule
 - core/volunteer-waitlist-pass.md: When the volunteer waitlist pass runs: at Sign up before a newcomer, after a volunteer's own place is given up, and in the general job for coming shifts with a free place
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
+- data/screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost
 - designer/accessibility-view-rules.md: What binds the designer's Accessibility view (View menu switch, Tab order, Headings, Names, "See as"): why it exists, what it may never do, which file holds each part; landed in AV1 to AV4
 - designer/assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation
 - designer/bound-media-src.md: audio, video and source take src (video also poster) from a record field binding under the bound address rule; an empty value prints none (#7654, PR #8211)
@@ -1829,6 +1861,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card
 - erp/erp-till-back-dated-outflow.md: A payment, transfer or expense payment dated back is held against what the cash till held on its own date and every later day (#15948); the sentence that names the day; entry order
 - erp/erp-till-opening-lock.md: A till's Opening Balance cannot change while the period lock covers a movement of the till; the same figure saves, no correction movement is written, the field is drawn read only (#15949)
+- erp/erp-transfer-cancel-after-gap.md: After the general job stood still, cancelling of unpaid bank transfer orders waits 24 hours and the team is told: the gap, the kept state, the bell row, the System Status tile
 - erp/erp-vat-per-rate-group.md: How the ERP takes a document's VAT, withholding and second tax per rate group, as Paraşüt does (owner decision 2026-10-21), where the rule applies, and where the checkout and charge decisions are kept
 - erp/erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies.
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
@@ -1838,7 +1871,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/auto-dialog-browser-dialog.md: Auto dialogs on the site: the browser's <dialog> in place of jQuery UI, software.open_dialog() as its wrapper, the pick in the browser (cookie, sessionStorage), a page cached for all
 - platform/auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what
 - platform/backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents
+- platform/backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line
 - platform/ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record.
+- platform/campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun
 - platform/clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation
 - platform/cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles
 - platform/consent-anonymous-counts.md: The one cookie notice check of the anonymous counts (clicks and scroll depth, a pop-up's events): counted unless statistics were refused; why it is not pg_consent_allows()
@@ -1896,6 +1931,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits
 - platform/page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item
 - platform/panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913)
+- platform/photo-route.md: The server's free photo searches go through the Kodpen API (photo_route.php): what a call sends, its own installation id, what each answer does, when Openverse is asked itself
 - platform/place-coordinates.md: Coordinates of a collection's places (#10000): fields found by name, "Find from the address" on a record, "Find missing coordinates" on the record list, place_coordinates.php, always Photon
 - platform/place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept
 - platform/place-list.md: The "Map of places" block's list (#10062, #10535): places.php and its gate, the records an answer carries, the cut at 500, the designer's note, pg_map.js, the locations-map block
@@ -2242,6 +2278,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187)
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
+- workflow/access-findings-off-github.md: A fault that lets somebody reach what is not theirs is never described on GitHub: no public issue with steps, a PR body and memory that state the rule only; what the owner had deleted on 2026-12-23
 - workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off
@@ -2509,6 +2546,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step
 - workspace/personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan
 - workspace/personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean
+- workspace/pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids
 - workspace/pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked
 - workspace/pinegrap-ai-workspace-writes-more.md: Pinegrap AI proposes a table row, a flow switched or run, a plan item, a memory entry, an e-mail answer (a send always asks); permissions; Claude's routes
 - workspace/plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone
@@ -2539,6 +2577,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workflow-tables-row-links.md: Row links of workflow tables (type row, "Row link", wtable_links.php, PR #8557): a row id of another table, shown by key or first text, checked on write, cleared on delete
 - workspace/workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the views and Filter line, the grid with no frame, the narrow "#" column, the totals lines
 - workspace/workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write
+- workspace/workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock
 - workspace/workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits
 - workspace/workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends
 - workspace/workspace-api-callers.md: Which Workspace API writes the person must make themselves: ws_api_person_only() vs ws_api_own_words_only(), whose name a write carries, refusals, which are no MCP tools

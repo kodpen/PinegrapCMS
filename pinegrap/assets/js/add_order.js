@@ -114,6 +114,8 @@
 
     var state = {
         total: Number(cfg.total) || 0,
+        cartId: Number(cfg.cartId) || 0,
+        customer: cfg.customer || {},
         count: el.rows.querySelectorAll('tr[data-line]').length,
         pending: 0,
         done: false,
@@ -235,26 +237,36 @@
     function post(action, data) {
         var body = new FormData();
         body.append('action', action);
-        body.append('token', cfg.token);
+        // What the screen shows, for a session that ended meanwhile
+        // (local_sale_resume()).
+        body.append('cart_id', state.cartId);
+        body.append('cart_contact_id', state.customer.contact_id || 0);
+        body.append('cart_account_id', state.customer.account_id || 0);
         Object.keys(data || {}).forEach(function (key) {
             body.append(key, data[key]);
         });
 
-        return fetch(cfg.url, {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-        }).then(function (response) {
-            return response.text().then(function (text) {
-                try {
-                    return JSON.parse(text);
-                } catch (e) {
-                    throw { kind: 'bad' };
-                }
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(cfg.url, {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.text().then(function (text) {
+                    try {
+                        return JSON.parse(text);
+                    } catch (e) {
+                        throw { kind: 'bad' };
+                    }
+                });
+            }, function () {
+                throw { kind: 'offline' };
             });
-        }, function () {
-            throw { kind: 'offline' };
         });
     }
 
@@ -323,7 +335,7 @@
             return;
         }
 
-        if ((d.code === 'session') || (d.code === 'denied')) {
+        if ((d.code === 'session') || (d.code === 'token') || (d.code === 'denied')) {
             showSession(d.message);
             return;
         }
@@ -446,6 +458,7 @@
         restoreFocus(el.rows, focus);
         el.count.textContent = cart.count_text || '';
         el.summary.innerHTML = cart.summary;
+        state.cartId = Number(cart.id) || 0;
         state.total = Number(cart.total_cents) || 0;
         state.count = Number(cart.count) || 0;
         // An empty cart is one row across every column: its headings would
@@ -469,6 +482,7 @@
 
     function renderCustomer(customer) {
         state.customerHtml = customer.html;
+        state.customer = customer;
         if (!state.picker && (el.customer.innerHTML !== customer.html)) {
             var focus = saveFocus(el.customer);
             el.customer.innerHTML = customer.html;

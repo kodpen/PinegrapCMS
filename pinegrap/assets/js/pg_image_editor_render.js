@@ -342,7 +342,7 @@
     // the server's message, else with fail.
     Editor.prototype.fetchBase = function (png, fail) {
         var cfg = config();
-        var body = { action: 'base', file_id: this.opts.fileId, doc: Object.assign({}, this.doc, { layers: [] }), base: this.versionBase || 0, token: cfg.token || '' };
+        var body = { action: 'base', file_id: this.opts.fileId, doc: Object.assign({}, this.doc, { layers: [] }), base: this.versionBase || 0 };
 
         if (png) {
             body.png = true;
@@ -369,12 +369,7 @@
             }
         }
 
-        return fetch(cfg.api, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (res) {
+        return X.post(body).then(function (res) {
             if (!res.ok || !/^image\//.test(res.headers.get('Content-Type') || '')) {
                 return res.json().catch(function () { return null; }).then(function (r) {
                     throw new Error((r && r.message) || fail);

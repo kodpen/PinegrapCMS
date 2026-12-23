@@ -28,7 +28,8 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
-// Wednesday 2026-11-25, noon; the week ends on Sunday 2026-11-29.
+// Wednesday 2026-11-25, noon; the week ends on Sunday 2026-11-29 in Turkish,
+// on Saturday 2026-11-28 in English.
 function ws_board_figures_test_now()
 {
 	return mktime(12, 0, 0, 11, 25, 2026);
@@ -51,7 +52,12 @@ function test_workspace_channel_board_figures_card()
 
 	pg_assert_same(array('open'), ws_channel_board_card_figures(ws_board_figures_test_card('todo'), $today, $now), 'an open task without a date is only open');
 	pg_assert_same(array('open', 'week'), ws_channel_board_card_figures(ws_board_figures_test_card('doing', '2026-11-25'), $today, $now), 'due today is due this week');
-	pg_assert_same(array('open', 'week'), ws_channel_board_card_figures(ws_board_figures_test_card('waiting', '2026-11-29'), $today, $now), 'due on Sunday too');
+	pg_assert_same(array('open', 'week'), pg_tr_hold_language('tr', function () use ($today, $now) {
+		return ws_channel_board_card_figures(ws_board_figures_test_card('waiting', '2026-11-29'), $today, $now);
+	}), 'due on Sunday too');
+	pg_assert_same(array('open'), pg_tr_hold_language('en', function () use ($today, $now) {
+		return ws_channel_board_card_figures(ws_board_figures_test_card('waiting', '2026-11-29'), $today, $now);
+	}), 'in English that Sunday is the next week');
 	pg_assert_same(array('open'), ws_channel_board_card_figures(ws_board_figures_test_card('todo', '2026-11-30'), $today, $now), 'the Monday after is not');
 	pg_assert_same(array('open', 'overdue'), ws_channel_board_card_figures(ws_board_figures_test_card('todo', '2026-11-24'), $today, $now), 'a day late is overdue, not due this week');
 	pg_assert_same(array('done'), ws_channel_board_card_figures(ws_board_figures_test_card('done', '2026-11-20', $now - 86400), $today, $now), 'done yesterday, late or not, is only done');
@@ -155,7 +161,8 @@ function test_workspace_channel_board_list_read()
 
 	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('', 'open', $now), 'no figure: the status chosen, as many tasks as the board');
 	pg_assert_same(array('status' => 'all', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('nope', 'all', $now), 'an unknown figure is none');
-	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('overdue', 'closed', $now), 'an open figure reads the open tasks, past the closed chosen');
-	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('week', 'open', $now));
+	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'to' => '2026-11-24'), ws_channel_board_list_read('overdue', 'closed', $now), 'an open figure reads the open tasks of its days, past the closed chosen');
+	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'from' => '2026-11-25', 'to' => '2026-11-29'), pg_tr_hold_language('tr', function () use ($now) { return ws_channel_board_list_read('week', 'open', $now); }));
+	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('open', 'open', $now));
 	pg_assert_same(array('status' => 'done', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'updated_since' => $now - (WS_CHANNEL_BOARD_FIGURE_DONE_DAYS * 86400)), ws_channel_board_list_read('done', 'open', $now), 'done reads the tasks done and changed within the seven days');
 }

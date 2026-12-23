@@ -87,3 +87,18 @@ function test_order_view_address_lines_district()
 	$address['district'] = 'MERKEZ';
 	pg_assert_same('Merkez, İzmir 35040', pg_order_view_address_lines($address)[2], 'a district that repeats the city is left out');
 }
+
+// The fixed columns are rem and grow with the text, the list does not: at a
+// 24 px text size the name was left no width and stood one letter a line. The
+// phone's two-row layout is asked of the list's own width, in rem.
+function test_order_lines_stack_by_the_room_the_list_has()
+{
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_contains(".pg-line-list,\n.pg-shipment-fields {\n  container: pg-order-box / inline-size;", $css, 'the list and the shipment\'s fields are measured');
+	$stacked = (string) strstr($css, '@container pg-order-box (max-width: 40rem) {');
+	$stacked = substr($stacked, 0, (int) strpos($stacked, "\n}"));
+	pg_assert_contains(".pg-line-row {\n    grid-template-columns: 44px minmax(0, 1fr) auto;", $stacked, 'picture, name, total');
+	pg_assert_contains(".pg-line-head {\n    display: none;", $stacked, 'the heading row goes');
+	pg_assert_contains(".pg-shipment-fields-row {\n    grid-template-columns: 1fr 1fr;", $stacked, 'the dates, then the tracking numbers');
+}

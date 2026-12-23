@@ -18,6 +18,8 @@
 
 include('init.php');
 
+pg_shop_off_refuse();
+
 // Each of these is one value: one sent as an array counts as not given.
 pg_request_single_values(array('order_item_id', 'screen', 'send_to'));
 

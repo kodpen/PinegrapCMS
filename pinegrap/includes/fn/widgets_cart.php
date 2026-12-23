@@ -748,7 +748,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
 
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return '';
+    // The order this visitor has just placed; the only part drawn while the
+    // shop is off.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php');
+    $_pg_cart_received = pg_completed_order_line();
+
+    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return pg_completed_order_line_boxed($_pg_cart_received);
 
     // Register the cart page for legacy callers (initialize_recipients,
     // remove_item_from_cart redirects, etc.) so the back/forward navigation
@@ -890,7 +895,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 : '';
             $_pg_cart_shop_url = function_exists('pg_wishlist_widget_shop_url') ? (string)pg_wishlist_widget_shop_url(0) : '';
             return _pg_sw_render_message_only($tree_decoded, 'shopping_cart', '', 'notice',
-                pg_cart_empty_state_html($_pg_cart_empty_msg, $_pg_cart_shop_url)
+                $_pg_cart_received . pg_cart_empty_state_html($_pg_cart_empty_msg, $_pg_cart_shop_url)
                 . ($_pg_cart_qa_html !== '' ? '<div class="pg-cart-quick-add-auto mb-3">' . $_pg_cart_qa_html . '</div>' : ''));
         }
         if ($_pg_cart_form_lf && $_pg_cart_empty_msg !== '') {
@@ -925,6 +930,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     if ($_pg_cart_upsell_html !== '') {
         _pg_inject_html_after_messages($tree_decoded,
             '<div class="pg-cart-upsell-auto mb-3">' . $_pg_cart_upsell_html . '</div>');
+    }
+    // Put in last, so it stands above the upsell offers.
+    if ($_pg_cart_received !== '') {
+        _pg_inject_html_after_messages($tree_decoded, $_pg_cart_received);
     }
 
     // Cart bindings pass — converts designer-placed btn / input nodes with
@@ -3038,9 +3047,12 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
 
-    // Hard gate — the entire e-commerce subsystem must be on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php');
+
+    // Hard gate — the entire e-commerce subsystem must be on. An order placed
+    // before it was switched off is still named.
     if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-        return '<!-- pg-express-order: ECOMMERCE is disabled -->';
+        return '<!-- pg-express-order: ECOMMERCE is disabled -->' . pg_completed_order_line_boxed(pg_completed_order_line());
     }
 
     // ── 3DSecure / payment-gateway return callbacks ──────────────────────────
@@ -3064,6 +3076,9 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         require_once PG_FUNCTIONS_DIR . '/express_order.php';
         exit();
     }
+
+    // The order this visitor has just placed.
+    $_eo_received = pg_completed_order_line();
 
     // ── Resolve our page id ──────────────────────────────────────────────────
     // Used as the form's hidden `page_id` so express_order.php can look up
@@ -3406,7 +3421,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             $_eo_lf->clear_notices();
         }
         return _pg_widget_layout_css_once()
-            . '<div class="container py-4">' . pg_express_order_empty_html($_eo_empty_messages) . '</div>';
+            . '<div class="container py-4">' . $_eo_received . pg_express_order_empty_html($_eo_empty_messages) . '</div>';
     }
 
     // ── Per-recipient grouping for shipping/cart sections ────────────────────
@@ -3638,6 +3653,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
         pg_minimum_order_warn($_eo_lf);
     }
+    // A visitor who is not signed in and buys access to a private folder is
+    // told, before paying, that an account will be opened. Drawn above the
+    // form on every design, never through the form's one-shot messages.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $_eo_access_line = pg_order_access_checkout_line((int)($_SESSION['ecommerce']['order_id'] ?? 0), defined('USER_LOGGED_IN') && USER_LOGGED_IN);
     $errors_html  = $_eo_lf ? (string)$_eo_lf->output_errors()  : '';
     $warnings_html = $_eo_lf ? (string)$_eo_lf->get_warnings() : '';
     $notices_html = $_eo_lf ? (string)$_eo_lf->output_notices() : '';
@@ -4104,6 +4124,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // properly (nested-in-form modals leave a stuck black overlay).
         $form_html =
             '<div class="container py-4 pg-eo-wrap">'
+            . $_eo_received
+            . $_eo_access_line
             . $eo_auto_upsell
             . $eo_auto_applied
             . '<form id="' . h($form_id) . '" method="post" action="' . h($eo_action_url) . '" enctype="multipart/form-data" class="pg-eo-form" data-pg-eo-form="1" data-pg-eo-widget-id="' . (int)$widget_id . '">'
@@ -4133,9 +4155,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                         ? '<div class="pg-eo-applied-auto mb-3">' . $sections_html['applied_offers'] . '</div>' : '';
     $form_html =
         '<div class="container py-4 pg-eo-wrap">'
+        . $_eo_received
         . $errors_html
         . $warnings_html
         . $notices_html
+        . $_eo_access_line
         . $eo_mono_upsell
         . $eo_mono_applied
         . '<form id="' . h($form_id) . '" method="post" action="' . h($eo_action_url) . '" enctype="multipart/form-data" class="pg-eo-form" data-pg-eo-form="1" data-pg-eo-widget-id="' . (int)$widget_id . '">'

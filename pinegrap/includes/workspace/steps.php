@@ -285,9 +285,11 @@ function ws_step_outputs($kind, $config, $labels = array())
         $out[] = array('key' => 'decided_by', 'type' => 'number', 'label' => lang('Decided by'));
     }
 
-    // A box that reads a record gives the fields of its kind.
+    // A box that reads a record gives the fields of its kind, and with a
+    // form picked each of its answers (read from the store unless
+    // $config['fields'] gives them).
     if (($kind === 'record_get') && function_exists('ws_flow_record_get_outputs')) {
-        $out = array_merge($out, ws_flow_record_get_outputs((string) ($config['record'] ?? '')));
+        $out = array_merge($out, ws_flow_record_get_outputs((string) ($config['record'] ?? ''), $config['fields'] ?? ws_flow_form_answer_fields((int) ($config['page_id'] ?? 0))));
     }
 
     // A Pinegrap AI box that extracts gives the value as a number too.
@@ -422,7 +424,8 @@ function ws_step_outcomes()
  * rows_get:  ws_step_rows_get_normalize()
  * record_get: record (a kind of ws_flow_record_get_fields(), '' for
  *            another), id (the record's id, or one value such as
- *            {{trigger.record_id}})
+ *            {{trigger.record_id}}), page_id (with record form, the page of
+ *            the form whose answers it gives one by one, 0 for none)
  * contact_group: ws_step_contact_group_normalize()
  * list_records: ws_flow_records_normalize()
  *
@@ -679,6 +682,7 @@ function ws_step_config_normalize($kind, $config)
             return array(
                 'record' => isset(ws_flow_record_get_fields()[$record]) ? $record : '',
                 'id'     => ws_flow_line(is_int($id) ? (string) $id : $id, 200),
+                'page_id' => ($record === 'form') ? $number($config['page_id'] ?? 0) : 0,
             );
 
         case 'contact_group':
@@ -2258,13 +2262,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // A WhatsApp message to the person of the run's record: their mobile
     // number read now with the owner's rights, and their address for the
     // e-mail in its place. One with no number is left to the box, which
-    // sends that e-mail or ends done with nothing sent.
+    // sends that e-mail; with none to send, or for a marketplace's buyer,
+    // the box ends done with nothing sent.
     $whatsapp_person = array('email' => '');
 
     if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
         $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
 
-        if (($whatsapp_person['number'] === '') && empty($config['fallback'])) {
+        if (ws_step_whatsapp_nothing_goes($whatsapp_person, !empty($config['fallback']))) {
             ws_flow_step_settle($step, 'running', 'done', 'done', $whatsapp_person['error'], array('sent' => 0, 'emailed' => 0));
             return;
         }
@@ -2419,7 +2424,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'mcp') {
         $done = ws_step_mcp_do($owner, $action);
     } elseif (in_array($kind, ws_step_row_kinds(), true)) {
-        $done = ws_step_row_do($owner, $action);
+        $put = ws_flow_form_answers_put($action, $config, $values, $graph);
+        $action = $put['action'];
+        $done = $put['ok'] ? ws_step_row_do($owner, $action) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
     } elseif ($kind === 'row_get') {
         $done = ws_step_row_get_do($owner, $action);
     } elseif ($kind === 'rows_get') {
@@ -2657,7 +2664,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
             $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
 
-            if (($person['number'] === '') && empty($config['fallback'])) {
+            if (ws_step_whatsapp_nothing_goes($person, !empty($config['fallback']))) {
                 return array('outcome' => 'done', 'said' => $person['error'], 'idle' => true) + $answer;
             }
 
@@ -2705,6 +2712,24 @@ function ws_flow_box_try($viewer, $flow, $data)
         }
 
         $action = $tried['action'];
+
+        // A form's answers go into a row as its columns take them, as the
+        // run puts them.
+        if ($known && in_array($kind, ws_step_row_kinds(), true)) {
+            $put = ws_flow_form_answers_put($action, $config, $values, $graph);
+
+            if (!$put['ok']) {
+                return array('outcome' => 'failed', 'refusal' => $put['error'], 'empty' => $tried['empty']) + $answer;
+            }
+
+            $action = $put['action'];
+
+            foreach ($tried['texts'] as $place => $text) {
+                if ($text['key'] === 'cells') {
+                    $tried['texts'][$place]['text'] = (string) $action['cells'];
+                }
+            }
+        }
 
         // A list page's records are read as a run now would read them: its
         // window from the last run that sent to now, which nothing moves.
@@ -4286,6 +4311,13 @@ function ws_step_row_check($viewer, $kind, $config)
         return $refuse($refusal);
     }
 
+    // A new row made from a form's answers keeps the submission's link.
+    $link = ($kind === 'row_add') ? ws_flow_form_answer_link_check($columns, $cells) : array('error' => '', 'column' => '');
+
+    if ($link['error'] !== '') {
+        return $refuse($link['error']);
+    }
+
     $row = ($kind === 'row_set') ? (string) $config['row'] : '';
     $by = ($kind === 'row_set') ? (string) ($config['by'] ?? 'id') : '';
     $refusal = ($kind === 'row_set') ? ws_step_row_refusal($by, $row) : '';
@@ -4305,6 +4337,10 @@ function ws_step_row_check($viewer, $kind, $config)
 
     foreach (array_keys($cells) as $id) {
         $names[] = (string) $columns[(string) $id]['name'];
+    }
+
+    if ($link['column'] !== '') {
+        $names[] = (string) $columns[$link['column']]['name'];
     }
 
     return array('ok' => true, 'error' => '', 'paused' => false, 'action' => array(
@@ -4430,7 +4466,8 @@ function ws_step_row_wait_table($key)
  * table's gate says (ws_wtable_flow_gate(), paused): in one conditional
  * write it forgets that it began (nothing was written), waits on no event
  * and has its next look in WS_FLOW_RECHECK seconds (ws_step_row_recheck()),
- * keyed by the table. Its result says why it waits.
+ * keyed by the table. Its result says why it waits and names the next look
+ * by its date: the sentence is kept and read on later days too.
  *
  * @param array  $step     ws_flow_run_steps row, running
  * @param int    $table_id
@@ -4439,7 +4476,7 @@ function ws_step_row_wait_table($key)
 function ws_step_row_wait($step, $table_id, $text)
 {
     $next = time() + WS_FLOW_RECHECK;
-    $said = lang(array('string' => '{var:1} The box waits and looks again at {var:2}.', 'vars' => array(rtrim((string) $text), ws_scheduled_moment($next))));
+    $said = lang(array('string' => '{var:1} The box waits and looks again at {var:2}.', 'vars' => array(rtrim((string) $text), ws_flow_hours_moment($next))));
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',
             wait_key = '" . e(ws_step_row_wait_key($table_id)) . "', wake_at = '" . $next . "',

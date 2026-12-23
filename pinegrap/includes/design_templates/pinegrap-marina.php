@@ -161,6 +161,8 @@ $marina_fonts = array(
 // The fonts are declared only under the Minimal look and with no look, so
 // any other look gives its own type.
 $marina_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Josefin Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:.01em;--pg-heading-line-height:1.2}',
@@ -217,7 +219,7 @@ $marina_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marina'),
-    'version'     => '2.2.1',
+    'version'     => '2.2.2',
     // Switched on at the first Publish where they are off: the forms the
     // request, contact and staff pages are, the map of the arriving page
     // and the calendars the calendar page shows.

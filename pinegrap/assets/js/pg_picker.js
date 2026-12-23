@@ -542,6 +542,13 @@
         return parts.join(' · ');
     }
 
+    // The icon of an item without a picture: a page, a record of its kind, or
+    // a file by its type.
+    function itemIcon(item, pages) {
+        var records = { product: 'bi-box-seam', erp_account: 'bi-person-vcard' };
+        return pages ? 'bi-file-earmark-text' : (records[item.type] || fileIcon(item.type));
+    }
+
     var pure = {
         foldText: foldText, highlightParts: highlightParts, defaultDir: defaultDir, sortItems: sortItems,
         stepIndex: stepIndex, underFolder: underFolder, typeAheadIndex: typeAheadIndex, typesLabel: typesLabel,
@@ -550,7 +557,8 @@
         rangePick: rangePick, formatSize: formatSize, pickable: pickable, groupChips: groupChips, inGroup: inGroup,
         extraItems: extraItems, extraMatches: extraMatches, fieldMeta: fieldMeta, resultsKey: resultsKey,
         openingMode: openingMode, allParams: allParams, allSort: allSort, viewFor: viewFor, appendRows: appendRows,
-        nearEnd: nearEnd, uploadTargets: uploadTargets, metaLine: metaLine, allSortKeys: allSortKeys
+        nearEnd: nearEnd, uploadTargets: uploadTargets, metaLine: metaLine, allSortKeys: allSortKeys,
+        itemIcon: itemIcon
     };
 
     var doc = root.document;
@@ -2467,11 +2475,32 @@
         });
     };
 
+    // The file is sent once more when the page's form token was refused as
+    // older than the session's (pgPanelToken, pg_token_retry.js).
     Picker.prototype.sendFile = function (file, folder, row) {
+        var self = this, keeper = root.pgPanelToken;
+        function send() {
+            return self.postFile(file, folder, row);
+        }
+        return (keeper ? keeper.ask(send) : send()).then(function (body) {
+            if (body.item) {
+                return body.item;
+            }
+            self.rowRefused(row, body.error || body.message || t('The upload failed.'));
+            return null;
+        }, function () {
+            self.rowRefused(row, t('The upload failed.'));
+            return null;
+        });
+    };
+
+    // One upload request: resolves to the server's answer, {} when it was
+    // none, and rejects when the connection failed.
+    Picker.prototype.postFile = function (file, folder, row) {
         var self = this;
-        return new Promise(function (resolve) {
+        return new Promise(function (resolve, reject) {
             var xhr = new root.XMLHttpRequest(), data = new root.FormData();
-            data.append('token', conf().token || '');
+            data.append('token', root.software_token || conf().token || '');
             data.append('file', file, file.name);
             xhr.open('POST', conf().endpoint + '?' + queryString({ kind: self.kind, request: 'upload', folder: folder }));
             xhr.setRequestHeader('Accept', 'application/json');
@@ -2488,17 +2517,12 @@
                 } catch (e) {
                     body = {};
                 }
-                if (xhr.status === 200 && body.item) {
-                    resolve(body.item);
-                    return;
+                if (xhr.status !== 200) {
+                    delete body.item;
                 }
-                self.rowRefused(row, body.error || t('The upload failed.'));
-                resolve(null);
+                resolve(body);
             });
-            xhr.addEventListener('error', function () {
-                self.rowRefused(row, t('The upload failed.'));
-                resolve(null);
-            });
+            xhr.addEventListener('error', reject);
             xhr.send(data);
         });
     };
@@ -2735,7 +2759,7 @@
         if (!item) {
             return;
         }
-        var iconName = pages ? 'bi-file-earmark-text' : (item.type === 'product' ? 'bi-box-seam' : fileIcon(item.type));
+        var iconName = itemIcon(item, pages);
         if (item.thumb) {
             var img = el('img');
             img.alt = '';
@@ -3164,16 +3188,32 @@
         }
     });
 
+    function fieldAround(target) {
+        var node = (target && target.closest) ? (target.closest('[data-pg-picker-field]') || target.querySelector('[data-pg-picker-field]')) : null;
+        return node ? fieldOf(node) : null;
+    }
+
     // Empties a picker field from a screen's script (a typed address that
     // replaces a chosen page, the other of two exclusive pages): the field
     // under or around the given node, which fires change when it held a value.
     function clear(target) {
-        var node = (target && target.closest) ? (target.closest('[data-pg-picker-field]') || target.querySelector('[data-pg-picker-field]')) : null;
-        var field = node ? fieldOf(node) : null;
+        var field = fieldAround(target);
         if (field && field.value.value !== '') {
             field.set(null);
         }
     }
 
-    root.pgPicker = { open: open, clear: clear, pure: pure };
+    // Writes a pick a screen's script brings (a record just created beside
+    // the field): item is { value, text, type, detail }. True when there is
+    // a field to write to; it fires change.
+    function set(target, item) {
+        var field = fieldAround(target);
+        if (!field) {
+            return false;
+        }
+        field.set(item);
+        return true;
+    }
+
+    root.pgPicker = { open: open, clear: clear, set: set, pure: pure };
 })(typeof window !== 'undefined' ? window : this);

@@ -155,6 +155,22 @@ function test_workspace_wtable_import_values_download_round_trip()
 	unlink($path);
 }
 
+// A tick column downloaded from a panel in any offered language comes back
+// ticked and unticked as it was, whatever the panel speaks at the import.
+function test_workspace_wtable_import_values_ticks_of_every_language()
+{
+	$column = array('id' => 1, 'name' => 'Done', 'type' => 'checkbox', 'options' => array());
+
+	foreach (array_keys(pg_software_languages()) as $code) {
+		$yes = lang(array('string' => 'Yes', 'language' => $code));
+		$no = lang(array('string' => 'No', 'language' => $code));
+
+		pg_assert_same(true, ws_wtable_import_cell($column, $yes), $code . ': ' . $yes);
+		pg_assert_same(false, ws_wtable_import_cell($column, $no), $code . ': ' . $no);
+		pg_assert_same('checkbox', ws_wtable_import_guess(array($yes, $no, $yes, $no))['type'], $code . ': a new table gets a tick column');
+	}
+}
+
 // A money column downloads as "Price (EUR)": the heading finds the column
 // again, never one in another currency.
 function test_workspace_wtable_import_values_money_heading()

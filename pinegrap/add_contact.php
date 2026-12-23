@@ -21,6 +21,7 @@ $user = validate_user();
 validate_contacts_access($user);
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
 if (!$_POST) {
@@ -49,7 +50,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
                 ' . $liveform_add_contact->output_errors() . '
                 <form name="form" action="add_contact.php" method="post">
-                    ' . get_token_field() . '
+                    ' . get_token_field() . pg_form_saved_once_field() . '
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                     ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
                         pg_contact_form_name_card($values, '
@@ -79,6 +80,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_contact');
 
     $_POST['email_address'] = pg_contact_form_email($_POST['email_address'] ?? '');
 
@@ -131,6 +133,7 @@ if (!$_POST) {
     $liveform_view_contacts = new liveform('view_contacts');
     $liveform_view_contacts->add_notice(lang('The contact has been created.'));
 
+    pg_form_saved_once_remember('add_contact', pg_safe_redirect_path($_REQUEST['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_contacts.php'), 'view_contacts');
     pg_contact_form_redirect();
 }
 ?>

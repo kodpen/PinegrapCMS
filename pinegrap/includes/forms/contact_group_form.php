@@ -324,6 +324,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
             'days' => lang('days'),
             'window' => lang('within the last (days)'),
             'search' => lang('Type to search'),
+            'shop_off' => lang('shop off'),
             'counting' => lang('Counting…'),
             'count_failed' => lang('The contacts could not be counted.'),
             'refresh_failed' => lang('The group could not be refreshed.'),

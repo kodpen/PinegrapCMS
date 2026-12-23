@@ -571,7 +571,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav ms-lg-auto me-lg-3 column-gap-lg-2 py-3 py-lg-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav flex-lg-wrap ms-lg-auto me-lg-3 column-gap-lg-2 py-3 py-lg-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-lg-row align-items-lg-center gap-2 pb-2 pb-lg-0', lang('Header Actions'), array(
                         $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-ticket-perforated'),
@@ -607,7 +607,7 @@ $listen_links = function ($class = 'd-flex flex-wrap gap-3') use ($el, $icon, $a
 $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $formats, $countries, $artist, $query, $attr, $listen_links, $track_url) {
     // The shop's links are written only with the shop on.
-    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $shop_on = pg_design_template_shop_on();
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -1149,10 +1149,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

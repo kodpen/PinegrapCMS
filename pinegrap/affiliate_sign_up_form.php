@@ -88,6 +88,12 @@ if (!isset($_POST['submit'])) {
         ? db_item("SELECT next_page_id FROM affiliate_sign_up_form_pages WHERE page_id = '" . (int) $current_page_id . "'")
         : null);
 
+    // A page that was deleted or lies in the Recycle Bin is no page to go on
+    // to, and its content is not mailed.
+    if (pg_live_page_name($next_page_id) === '') {
+        $next_page_id = 0;
+    }
+
     $liveform->validate_required_field('first_name', lang('First Name is required.'));
     $liveform->validate_required_field('last_name', lang('Last Name is required.'));
     $liveform->validate_required_field('address_1', lang(array('string'=>'{var:1} is required.','vars'=>lang('Address') )) );
@@ -148,6 +154,11 @@ if (!isset($_POST['submit'])) {
             $liveform->mark_error('email_address', lang(array('string'=>'{var:1} is invalid.','vars'=>lang('Email'))) );
         }
     }
+
+    // The address also becomes the account's e-mail: one longer than its
+    // column would be cut to another address, and the member could no longer
+    // sign in with the one typed.
+    pg_member_text_lengths($liveform, array('first_name' => 'first_name', 'last_name' => 'last_name', 'email' => 'email_address'));
 
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
@@ -413,6 +424,9 @@ if (!isset($_POST['submit'])) {
             $body = get_affiliate_sign_up_confirmation_screen(true);
         }
 
+        // Queued, like the two below: the application is stored, so the
+        // applicant does not wait on the mail server, and an e-mail it
+        // refuses is tried again.
         email(array(
             'to' => $liveform->get_field_value('email_address'),
             'bcc' => AFFILIATE_EMAIL_ADDRESS,
@@ -420,7 +434,9 @@ if (!isset($_POST['submit'])) {
             'from_email_address' => EMAIL_ADDRESS,
             'subject' => lang('Affiliate Sign Up Confirmation'),
             'format' => 'html',
-            'body' => $body));
+            'body' => $body,
+            'source' => 'account',
+            'queue' => true));
 
         // A new affiliate is welcomed (automatic approval) or put to the
         // staff; an approved one who sent the form again gets neither.
@@ -437,7 +453,9 @@ if (!isset($_POST['submit'])) {
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject' => lang('Welcome to the Affiliate Program'),
                 'format' => 'html',
-                'body' => get_affiliate_welcome_screen()));
+                'body' => get_affiliate_welcome_screen(),
+                'source' => 'account',
+                'queue' => true));
             
         // else the request waits for the staff's approval
         } elseif ($second_mail === 'approval') {
@@ -481,7 +499,9 @@ if (!isset($_POST['submit'])) {
                 'from_email_address' => EMAIL_ADDRESS,
                 'reply_to' => $liveform->get_field_value('email_address'),
                 'subject' => $subject,
-                'body' => $body));
+                'body' => $body,
+                'source' => 'account',
+                'queue' => true));
 
         }
 
@@ -496,7 +516,7 @@ if (!isset($_POST['submit'])) {
 
         // if a next page was supplied, forward user to specific page that was supplied
         if ($next_page_id) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($next_page_id));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path(pg_live_page_name($next_page_id)));
             
         } elseif ($widget_cfg !== null) {
             $confirmed = new liveform('affiliate_sign_up_form');

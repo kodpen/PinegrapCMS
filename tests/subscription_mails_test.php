@@ -231,7 +231,7 @@ function test_subscription_mails_profile_form_offers_the_price_change_action()
 	pg_assert_same('subscription_price_changed', $action);
 
 	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
-	pg_assert_contains("\$action_options[lang('Subscription Price Changed')] = '" . $action . "';", $form, 'offered among the commerce actions');
+	pg_assert_contains("\$commerce_options[lang('Subscription Price Changed')] = '" . $action . "';", $form, 'offered among the commerce actions');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');

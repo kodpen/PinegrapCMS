@@ -489,6 +489,39 @@ function pg_order_base_sql($expr, $table = 'orders')
 }
 
 /**
+ * A line's amount in SQL when the line was charged with its order, else 0:
+ * pg_order_line_charged_today() on the order's own day, for a sum of sales
+ * over placed orders. A recurring line that starts later took no money with
+ * the order and stands in none of its figures.
+ *
+ * @param string    $expr          SQL over one line's amounts
+ * @param int       $from          the oldest order the query reads, 0 for all
+ * @param string    $items         the order_items table's name or alias
+ * @param string    $orders        the orders table's name or alias
+ * @param bool|null $clearcommerce the gateway charges recurring lines itself;
+ *                                 null reads the store's gateway
+ * @return string  SQL
+ */
+function pg_order_line_charged_sql($expr, $from, $items = 'order_items', $orders = 'orders', $clearcommerce = null)
+{
+    if ($clearcommerce === null) {
+        $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
+            && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
+    }
+
+    $later = $items . ".recurring_payment_period <> ''";
+
+    if (!$clearcommerce) {
+        // The order's day in the site's own time: the clock changes of the
+        // last five years are enough, an older order reads at most an hour off.
+        $day = pg_site_time_sql($orders . '.order_date', '%Y-%m-%d', max((int) $from, time() - 5 * 366 * 86400), time());
+        $later .= ' AND ' . $items . '.recurring_start_date > ' . $day;
+    }
+
+    return '(CASE WHEN ' . $later . ' THEN 0 ELSE ' . $expr . ' END)';
+}
+
+/**
  * The symbol and suffix an amount in a currency is written with: the base
  * symbol for the base currency, the currency's own symbol when the store
  * lists one, else no symbol and the code after the figure. Pure.

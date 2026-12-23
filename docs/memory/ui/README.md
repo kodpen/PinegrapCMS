@@ -38,26 +38,27 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `booking-settings-*`: 8 files; start at `booking-settings.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
 - `calendar-event-*`: 9 files.
-- `command-palette-*`: 6 files; start at `command-palette.md`.
+- `command-palette-*`: 7 files; start at `command-palette.md`.
 - `dashboard-v2-*`: 65 files; start at `dashboard-v2-overview.md`.
 - `design-file-*`: 6 files.
 - `email-campaign-*`: 11 files; start at `email-campaign-overview.md`.
 - `form-list-*`: 6 files.
 - `graph-canvas-*`: 6 files.
-- `image-editor-*`: 161 files; start at `image-editor-overview.md`.
+- `image-editor-*`: 162 files; start at `image-editor-overview.md`.
 - `launch-journey-*`: 9 files; start at `launch-journey.md`.
 - `list-table-*`: 58 files; start at `list-table-overview.md`.
 - `list-view-*`: 8 files.
 - `look-settings-*`: 7 files.
 - `main-menu-*`: 32 files; start at `main-menu-overview.md`.
 - `messages-area-*`: 12 files; start at `messages-area-overview.md`.
+- `page-form-*`: 6 files.
 - `picture-tiles-*`: 6 files.
 - `rich-text-*`: 12 files; start at `rich-text-overview.md`.
 - `settings-card-*`: 8 files.
 - `settings-ecommerce-*`: 8 files; start at `settings-ecommerce.md`.
 - `settings-maintenance-*`: 14 files; start at `settings-maintenance.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
-- `submitted-form-*`: 15 files; start at `submitted-form-overview.md`.
+- `submitted-form-*`: 16 files; start at `submitted-form-overview.md`.
 - `translations-screen-*`: 19 files; start at `translations-screen-overview.md`.
 
 ## Files

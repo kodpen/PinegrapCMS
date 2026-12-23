@@ -157,7 +157,8 @@ function test_ws_item_tags_outside_body_wired()
 
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made));", $read('actions.php'), 'a task made in the panel');
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made));", $read('commands.php'), '/task');
-	pg_assert_contains("ws_api_assistants_carry_on(ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made), ws_api_writer_app_id() > 0));", $read('api_resources.php'), 'a task made over the API');
+	pg_assert_contains("return ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made), (int) \$app_id > 0);", $tasks, 'a task made over the API');
+	pg_assert_contains("ws_api_assistants_carry_on(\$woken);", $read('api_resources.php'), 'and what it woke is carried on');
 }
 
 // A shared note or a table cell (TW4): the text around the tag, the brief's

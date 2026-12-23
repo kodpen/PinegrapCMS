@@ -50,7 +50,7 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 define('COUNT', (int) $argv[2]);
 $GLOBALS['asked'] = 0;
 
-function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function lang($text) { return is_array($text) ? ($text['string'] ?? 'en') : $text; }
 function e($text) { return addslashes((string) $text); }
 function pg_schema_has($table, $column = '') { return in_array($table, array('ws_labels', 'ws_task_labels'), true); }
 
@@ -100,6 +100,8 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $GLOBALS['asked']++; return ''; }
 function db_values($sql) { $GLOBALS['asked']++; return array(); }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/list_period.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
@@ -109,7 +111,7 @@ $out = array();
 
 foreach (json_decode($argv[3], true) as $options) {
 	$GLOBALS['asked'] = 0;
-	$tasks = ws_channel_board_list($viewer, array('id' => 4), $options);
+	$tasks = ws_channel_board_list($viewer, array('id' => 4, 'kind' => 'public'), $options)['tasks'];
 	$out[] = array(array_column($tasks, 'id'), $GLOBALS['asked']);
 }
 

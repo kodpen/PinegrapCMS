@@ -1,6 +1,6 @@
 ---
 name: workspace-calendars-rounder-look
-description: The rounder look on the Planning Board, the Work Calendar and My calendar (RL13, boards T6, T7): one bar row at 375 px, the board's "⋯", round Figures and Filter, no floating New plan
+description: The rounder look of the Planning Board and both calendars (RL13, boards T6, T7): one row of buttons at 375 px, the name under it, the board's "⋯", round Figures and Filter
 ---
 
 ## What did RL13 change?
@@ -21,8 +21,10 @@ description: The rounder look on the Planning Board, the Work Calendar and My ca
 - Under 576 px "New plan" is the round filled icon button at the bar's start (`ws-bar-new sm:d-none`, hidden like the worded one until the plan tables exist). `.ws-mycal-fab`, its rules and the footer room kept for it (`html:has(…) #footer`) are gone.
 
 ## How do the bars stay one row at 375 px?
-- `.ws-bar-frame.pg-round .ws-bar .ws-cal-title` shrinks and ends with three dots: the month's or the range's name gives way before a control does. Pinned by `tests/workspace_calendars_round_test.php`.
-- My calendar's views keep their width under 576 px (`flex: none`). Its round New plan, the steps and the views fill a 375 px phone: under a 400 px bar (`@container ws-bar`) the name leaves the row instead of showing a 4 px sliver; at 430 px it reads "Ara 2026".
+- In a wide bar `.ws-bar-frame.pg-round .ws-bar .ws-cal-title` stands in the row and ends with three dots before a control gives way.
+- In a bar of 800 px and less (`@container ws-bar`; My calendar 1000 px, `personal-plan-days-shown.md`) the name has a line of its own under the buttons, whole, with the year: beside them a German panel read "Dezemb…" and My calendar showed no name (#17915). The buttons wrap to a second row before they widen the page: My calendar at 320 px, both calendars at 600 px. Pinned by `tests/workspace_calendars_round_test.php`.
+- My calendar's views keep their width under 576 px (`flex: none`).
+- Measured on a sandbox (2026-12-22) in all five panel languages at 320, 390, 600 and 1440 px, September (Turkish: August), month, week and list: no name cut, no page wider than the screen.
 - The board's "⋯" ends the row (`margin-inline-start: auto`). Seen on a sandbox (2026-12-06) at 1440, 430 and 375 px, light and dark: no page wider than the screen.
 
 Related: docs/memory/workspace/workspace-rounder-look-rest-drawing-2.md, docs/memory/ui/look-rounder-tokens.md, docs/memory/workspace/plan-board-grid.md, docs/memory/workspace/workspace-my-calendar-phone.md

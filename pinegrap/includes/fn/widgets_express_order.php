@@ -688,6 +688,9 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         '^^__item_description^^'     => pg_defuse_php_tags($full_desc),    // RAW HTML — full_description is rich text
         '^^__item_summary^^'         => h(pg_sw_item_summary($full_desc)),   // plain one-liner for rows
         '^^__item_qty^^'                  => (string)$qty,
+        // The accessible name of the row's quantity box, or of its amount
+        // box on a donation (_eo_control_fallback_name()).
+        '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
         '^^__item_price^^'      => $fmt($price),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
@@ -1442,6 +1445,7 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
     if ($top) {
         if ($renamed) _eo_point_labels_at($tree, $renamed);
         _eo_name_unlabelled_controls($tree);
+        pg_address_lengths_tree_stamp($tree);
     }
 }
 
@@ -1474,11 +1478,13 @@ function _eo_point_labels_at(&$tree, array $renamed)
 // The name a control without a visible label is read by: the cart line's
 // quantity box and the offer code box carry only a placeholder or nothing
 // in the default tree and in trees saved from it. Keyed by the control's
-// name; '' when it has none of these.
+// name; '' when it has none of these. A cart row's box takes the row's
+// token, so it is read with its product (_eo_compute_item_tokens()).
 function _eo_control_fallback_name($name)
 {
     $name = (string)$name;
-    if (strpos($name, 'quantity[') === 0) return lang('Quantity');
+    if ($name === 'quantity[^^__item_id^^]') return '^^__item_qty_label^^';
+    if (strpos($name, 'quantity[') === 0) return pg_sw_quantity_label();
     if ($name === 'special_offer_code') return lang('Special Offer Code');
     return '';
 }
@@ -2277,7 +2283,7 @@ function _eo_default_designer_tree()
                                 $sem('div', 'row', array(
                                     $field('col-12 mb-3', lang('Card Number'), 'card_number', 'text', '•••• •••• •••• ••••', false, true),
                                     $field('col-6 mb-3',  lang('Expiry date'),  'expiration',  'text', lang('MM / YY'), false, true),
-                                    $field('col-6 mb-3',  lang('Security Code (CVC)'), 'card_verification_number', 'text', 'CVC', false, true),
+                                    $field('col-6 mb-3',  lang('Security Code (CVC)'), 'card_verification_number', 'text', lang('CVC'), false, true),
                                 )),
                                 $bind('installment', 'mt-2'),
                             ), array('attrs' => array(array('name' => 'data-pg-eo-cc-fields', 'value' => '1')))),
@@ -2626,7 +2632,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="dec"'
           .              ' aria-label="' . h(lang('Decrease')) . '" tabindex="-1">&minus;</button>'
           .       '<input type="number" min="0" step="1" class="form-control form-control-sm text-center"'
-          .             ' name="quantity[' . $iid . ']" value="' . $qty . '" form="' . h($form_id) . '" aria-label="' . h(lang('Quantity')) . '">'
+          .             ' name="quantity[' . $iid . ']" value="' . $qty . '" form="' . h($form_id) . '" aria-label="' . h(pg_sw_quantity_label($title)) . '">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="inc"'
           .              ' aria-label="' . h(lang('Increase')) . '" tabindex="-1">+</button>'
           .     '</div>'
@@ -3143,6 +3149,27 @@ function _eo_render_applied_offers()
 // lines 1732-1737 ("Bu Sepet Kaydedildi ..."). reference_code lives on
 // the orders row; we wrap it in the current page's URL with `?r=CODE`.
 // Returns empty string when no order exists yet (initial visit / no items).
+// The path of the page being drawn, in the language it is drawn in, for a
+// link that is kept outside the page: $language_path (/fr/) is the base on a
+// translated page, $path elsewhere. $page is the router's page name, without
+// either; an empty one is read from the request address $uri, which carries
+// them. Pure.
+function _eo_saved_cart_path($page, $uri, $path, $language_path = '')
+{
+    $base = ((string)$language_path !== '') ? (string)$language_path : (string)$path;
+    $page = (string)$page;
+    if ($page === '') {
+        $page = (string)preg_replace('/\?.*$/s', '', (string)$uri);
+        foreach (array($base, (string)$path) as $prefix) {
+            if ($prefix === '' || strpos($page . '/', $prefix) !== 0) continue;
+            $page = (string)substr($page, strlen($prefix));
+            break;
+        }
+        $page = ltrim($page, '/');
+    }
+    return $base . $page;
+}
+
 // The address that restores the visitor's cart (the current page with
 // `?r=<reference code>`), '' when there is no order or no code yet.
 function _eo_saved_cart_url()
@@ -3151,18 +3178,17 @@ function _eo_saved_cart_url()
     if ($order_id <= 0) return '';
     $ref = (string)db_value("SELECT reference_code FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1");
     if ($ref === '') return '';
-    // Resolve current page URL — strip any pre-existing `?r=` so we don't
-    // double up if the visitor already arrived via the saved-cart link.
+    // The page's address without its query, so a visitor who arrived by the
+    // saved-cart link does not get a second `?r=`.
     $base_path = defined('URL_SCHEME') ? URL_SCHEME : 'https://';
     $base_path .= isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
-    $base_path .= defined('PATH') ? PATH : '/';
-    $page_name = isset($_GET['page']) ? (string)$_GET['page'] : '';
-    if ($page_name === '') {
-        // Fallback for /siparis style pretty URLs — strip query string from REQUEST_URI.
-        $ru = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '';
-        $page_name = ltrim(preg_replace('/\?.*$/', '', $ru), '/');
-    }
-    return $base_path . $page_name . '?r=' . rawurlencode($ref);
+    $base_path .= _eo_saved_cart_path(
+        (isset($_GET['page']) && is_string($_GET['page'])) ? $_GET['page'] : '',
+        isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '',
+        defined('PATH') ? PATH : '/',
+        _pg_sw_page_base()
+    );
+    return $base_path . '?r=' . rawurlencode($ref);
 }
 
 // The sentence above the saved-cart link. It names no cart label: the
@@ -3748,11 +3774,11 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
           .   '</div>'
           .   '<div class="col-6 mb-3">'
           .     '<label class="form-label small fw-semibold" for="expiration">' . h(lang('Expiration')) . ' <span class="text-danger">*</span></label>'
-          .     '<input type="text" class="form-control" id="expiration" name="expiration" value="' . h($exp) . '" placeholder="AA / YY" autocomplete="cc-exp">'
+          .     '<input type="text" class="form-control" id="expiration" name="expiration" value="' . h($exp) . '" placeholder="' . h(lang('MM/YY')) . '" autocomplete="cc-exp">'
           .   '</div>'
           .   '<div class="col-6 mb-3">'
           .     '<label class="form-label small fw-semibold" for="card_verification_number">' . h(lang('Security Code')) . ' <span class="text-danger">*</span></label>'
-          .     '<input type="text" class="form-control" id="card_verification_number" name="card_verification_number" value="' . h($cvv) . '" autocomplete="cc-csc" inputmode="numeric" placeholder="CVC">'
+          .     '<input type="text" class="form-control" id="card_verification_number" name="card_verification_number" value="' . h($cvv) . '" autocomplete="cc-csc" inputmode="numeric" placeholder="' . h(lang('CVC')) . '">'
           .   '</div>'
           . '</div>';
 
@@ -4808,6 +4834,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_label_network_err  = json_encode((string)lang('Network error — please retry.'));
     $_eo_label_free         = json_encode((string)lang('Free'));
     $_eo_label_pick_date    = json_encode((string)lang('Please pick an arrival date.'));
+    $_eo_label_exp_format   = json_encode((string)lang('MM/YY'));
     $_eo_label_exp_month    = json_encode((string)lang('The expiration month must be between 01 and 12.'));
     $_eo_label_exp_past     = json_encode((string)lang('The card expiry date has already passed.'));
 
@@ -4973,7 +5000,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     if (pgExp) {
         pgExp.setAttribute('inputmode', 'numeric');
         pgExp.setAttribute('autocomplete', 'cc-exp');
-        pgExp.setAttribute('placeholder', 'AA/YY');
+        pgExp.setAttribute('placeholder', {$_eo_label_exp_format});
         pgExp.setAttribute('maxlength', '7');   // MM/YYYY
         pgApplyMask(pgExp, function (d, deleting) {
             // A leading digit above 1 can only be a single-digit month

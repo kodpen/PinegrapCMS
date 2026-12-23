@@ -157,3 +157,62 @@ function test_campaign_profiles_import_skips_blank_lines_before_headings()
 	pg_assert_true(strpos($source, '$next_line = $header_line + 1;') !== false, 'rows numbered from the heading line');
 	pg_assert_true(pg_csv_row_blank(array(null)), 'a blank line reads as blank');
 }
+
+// An exported file imported again stamped every profile and counted it as
+// updated; a row that changes nothing is counted apart and not written.
+function test_campaign_profiles_import_tells_an_unchanged_row()
+{
+	$stored = array('id' => '4', 'name' => 'Hoş geldin', 'enabled' => '1', 'body' => "Bir\r\nİki", 'schedule_time' => '17:05:00', 'schedule_length' => '2');
+
+	pg_assert_true(pg_email_campaign_profile_import_unchanged(array('name' => 'Hoş geldin', 'enabled' => '1', 'body' => "Bir\nİki", 'schedule_time' => '17:05', 'schedule_length' => '2'), $stored), 'the exported row as it was');
+	pg_assert_true(pg_email_campaign_profile_import_unchanged(array('schedule_time' => ''), array('schedule_time' => '00:00:00')), 'no time is midnight in the column');
+	pg_assert_true(pg_email_campaign_profile_import_unchanged(array('schedule_length' => ''), array('schedule_length' => '0')), 'an empty number is 0');
+	pg_assert_false(pg_email_campaign_profile_import_unchanged(array('name' => 'hoş geldin'), $stored), 'a changed letter case');
+	pg_assert_false(pg_email_campaign_profile_import_unchanged(array('schedule_length' => '3'), $stored), 'a changed number');
+	pg_assert_false(pg_email_campaign_profile_import_unchanged(array('subject' => ''), $stored), 'a column the stored row was read without');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+	$asked = strpos($source, 'pg_email_campaign_profile_import_unchanged($write, $existing_profile)');
+	$update = strpos($source, 'UPDATE email_campaign_profiles');
+	pg_assert_true(($asked !== false) && ($update !== false) && ($asked < $update), 'the import asks before it writes');
+	pg_assert_contains('action_item_id, subject, format, body, page_id,', $source, 'the stored body is read to compare');
+}
+
+// With the shop switched off every row of a profile with an order action was
+// refused, so an exported file could not bring back a changed subject. The
+// stored action stays, as on the edit screen and in the API; a new profile
+// and a row that changes to an order action are refused as before.
+function test_campaign_profiles_import_keeps_the_order_action_with_the_shop_off()
+{
+	$source = campaign_profiles_import_hunt_test_source();
+	$stored = strpos($source, "\$stored_action = \$existing_profile ? (string) \$existing_profile['action'] : '';");
+	$check = strpos($source, "\$commerce = USER_MANAGE_ECOMMERCE && !pg_shop_choice_refused(\$action, array(\$action), \$stored_action);");
+	$values = strpos($source, 'pg_email_campaign_profile_values_problem($values, $commerce)');
+
+	pg_assert_true($stored !== false, 'the stored action is read from the database row, a new profile has none');
+	pg_assert_true(($check !== false) && ($stored < $check), 'the shop\'s switch is asked with the stored action, the user\'s right as before');
+	pg_assert_true(($values !== false) && ($check < $values), 'the row is checked with the answer');
+
+	$reason = function ($action, $stored, $on) {
+		return pg_email_campaign_profile_values_problem(array(
+			'name' => 'Shipped',
+			'enabled' => '1',
+			'action' => $action,
+			'action_item_id' => '0',
+			'format' => 'plain_text',
+			'from_email_address' => 'shop@example.com',
+			'schedule_time' => '',
+			'schedule_length' => '1',
+			'schedule_unit' => 'days',
+			'schedule_period' => 'after',
+			'schedule_base' => 'action',
+			'purpose' => 'commercial',
+		), !pg_shop_choice_refused($action, array($action), $stored, $on));
+	};
+	$refused = lang('Sorry, you do not have access to that action.');
+
+	pg_assert_same('', $reason('order_shipped', 'order_shipped', false), 'the stored action is kept');
+	pg_assert_same($refused, $reason('order_shipped', '', false), 'a new profile');
+	pg_assert_same($refused, $reason('order_shipped', 'order_completed', false), 'a change to another order action');
+	pg_assert_same('', $reason('order_shipped', '', true), 'the shop is on');
+}

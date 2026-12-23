@@ -307,9 +307,12 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
             help_url = "' . escape_javascript($help_url) . '",
             translate = ' . encode_json($translate) . ';
         (function() {
-          const storedTheme = localStorage.getItem("pinegrap backend color scheme");
+          let storedTheme = null;
+          // Reading localStorage throws where the browser refuses storage;
+          // the page then follows the system.
+          try { storedTheme = localStorage.getItem("pinegrap backend color scheme"); } catch (e) {}
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          const theme = storedTheme || (prefersDark ? "dark" : "light");
+          const theme = (storedTheme && storedTheme !== "auto") ? storedTheme : (prefersDark ? "dark" : "light");
           document.documentElement.setAttribute("data-bs-theme", theme);
         })();   
     </script>
@@ -8605,7 +8608,10 @@ function pg_asset_decoded_path($path)
  * ordinary page URLs do not end in .css or .png.
  *
  * URLs that already carry a query string are left alone — an explicit ?v= is
- * someone's deliberate choice and overriding it would be rude.
+ * someone's deliberate choice and overriding it would be rude. The exception
+ * is a stamp of this function's own form (a ?v= of nine digits or more) that
+ * a saved region stored: it is written afresh, or a file replaced since
+ * would keep its old address, and its old copy in every browser and cache.
  */
 function pg_version_assets($html)
 {
@@ -8614,7 +8620,7 @@ function pg_version_assets($html)
     }
 
     $html = preg_replace_callback(
-        '#\b(src|href)(\s*=\s*)(["\'])([^"\'>]+?\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|avif|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|ogg|mp3))(\3)#i',
+        '#\b(src|href)(\s*=\s*)(["\'])([^"\'>]+?\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|avif|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|ogg|mp3)(?:\?v=\d{9,})?)(\3)#i',
         'pg_version_assets_callback',
         $html
     );
@@ -8645,9 +8651,10 @@ function pg_version_assets($html)
 
 function pg_version_assets_callback($match)
 {
-    $url = $match[4];
+    // A stored stamp is taken off and a fresh one asked for.
+    $url = preg_replace('/\?v=\d{9,}$/D', '', $match[4]);
 
-    // Already versioned, or carrying its own parameters.
+    // Carrying its own parameters.
     if (strpos($url, '?') !== false) {
         return $match[0];
     }
@@ -8686,7 +8693,8 @@ function pg_asset_version($url)
  * The value is the attribute as written in the HTML, so its ampersands are
  * &amp;: the version joins an address that has a query with &amp;v=. An
  * address already carrying v= is someone's deliberate choice and is left as
- * it is, like in pg_version_assets().
+ * it is, but one of nine digits or more at its end is a stored stamp and is
+ * written afresh, like in pg_version_assets().
  *
  * @param string   $value      the srcset attribute value
  * @param callable $version_of address (no query, decoded) => version or false
@@ -8699,7 +8707,7 @@ function pg_version_srcset($value, $version_of)
     foreach ($candidates as $i => $candidate) {
 
         $parts = preg_split('/\s+/', trim($candidate), 2);
-        $url = $parts[0];
+        $url = preg_replace('/(?:\?|&amp;|&)v=\d{9,}$/D', '', $parts[0]);
         $question = strpos($url, '?');
         $base = ($question === false) ? $url : substr($url, 0, $question);
 

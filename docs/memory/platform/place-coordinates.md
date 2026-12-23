@@ -26,4 +26,5 @@ module: place_map
 - The record screens' rule (`pg_place_map_may()`): Manager and above, or the forms right with edit access to the form's folder. Token checked; a refusal is JSON 403.
 - Always Photon (`pg_place_map_source()`): the site's Photon server while its Photon account is on, else the public instance, also while Google Places or Mapbox gives the suggestions. Nothing is asked of those two (`place-provider-terms.md`).
 - Architect (2026-11-16, message 6927, replacing 6794's hidden button): a site using Google suggestions at checkout should not have to change them to find its branches.
+- The session is let go during the lookups, here and in `places.php` (#18279).
 - Nothing is looked up when a page is viewed: only `place_coordinates.php` calls the lookup (`tests/place_map_test.php` guards it).

@@ -179,7 +179,8 @@ function test_import_contacts_says_how_many_were_kept_opted_out()
 	$source = import_contacts_hunt_source();
 	pg_assert_contains('UPDATE contacts SET opt_in = 0 WHERE (id = ?) AND (opt_in = 1)', $source, 'only a contact the file made opted in is changed');
 	pg_assert_contains('$kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));', $source, 'and counted');
-	pg_assert_contains("lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}'", $source, 'the result names the number');
+	pg_assert_contains('$opted_out_on_file, $kept_opted_out)', $source, 'the number goes to the result');
+	pg_assert_contains('7', pg_contact_import_opt_in_result(9, 1, 0, 7)['warnings'][0] ?? '', 'which names it');
 }
 
 // A heading with a line break in it (Alt+Enter in a spreadsheet) put every

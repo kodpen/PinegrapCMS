@@ -417,3 +417,19 @@ function test_import_users_keeps_the_choices_on_every_refusal()
 	pg_assert_contains('pg_user_import_choices(', $source, 'the screen draws from the kept fields');
 	pg_assert_contains("'counts' => \$choices['counts']", $source, 'the rows open on the kept rights');
 }
+
+// The folder trees leave the Recycle Bin out, so a save says nothing about
+// what is in it: writing "no rights" there gave a restored folder back
+// without the rights the user had on it.
+function test_user_form_keeps_rights_on_binned_folders()
+{
+	pg_assert_same(array(1, 2), pg_user_form_written_folders(array('1', '2', '9', '10'), array('9', 10)), 'the bin and its folders are left out');
+	pg_assert_same(array(1, 2), pg_user_form_written_folders(array(1, 2), array()), 'no bin: every folder');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+	$save = substr($source, strpos($source, 'function pg_user_form_save_access('));
+	$save = substr($save, 0, strpos($save, 'users_common_regions_xref'));
+
+	pg_assert_contains('AND aclfolder_folder NOT IN (', $save, 'the delete leaves them');
+	pg_assert_contains('pg_user_form_written_folders(', $save, 'the insert passes them');
+}

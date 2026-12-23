@@ -76,6 +76,8 @@ if (!empty($_POST['orders'])) {
             $number_of_orders = 0;
             // Cancelled orders and open carts are not sales: left out, counted.
             $parasut_skipped = 0;
+            // Marked as exported once their file is written.
+            $parasut_order_ids = array();
             foreach ($_POST['orders'] as $order_id) {
                 //$invoice_cells is the invoice sheet, $contact_cells the customers sheet.
                 //we generate 2 file to merge, parasut wants first customer information before complete E-Invoice.
@@ -106,7 +108,8 @@ if (!empty($_POST['orders'])) {
                     orders.discount,
                     orders.payment_installment,
                     orders.installment_charges,
-                    contacts.tax_number AS contact_tax_number
+                    contacts.tax_number AS contact_tax_number" . (pg_order_charged_ready() ? ",
+                    orders.charged_currency, orders.charged_rate" : "") . "
                 FROM orders
                 LEFT JOIN user ON orders.user_id = user.user_id
                 LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -182,6 +185,15 @@ if (!empty($_POST['orders'])) {
                     'K' => 'Pinegrap CMS',                                  // KATEGORİ
                 );
 
+                // A market's order is kept in the currency it was charged in.
+                $parasut_currency = pg_order_parasut_currency($row, BASE_CURRENCY_CODE);
+                if ($parasut_currency['currency'] !== '') {
+                    $invoice_cells[$i_obj_1]['D'] = $parasut_currency['currency'];  // DÖVİZ CİNSİ
+                    if ($parasut_currency['rate'] > 0) {
+                        $invoice_cells[$i_obj_1]['E'] = $parasut_currency['rate'];  // DÖVİZ KURU
+                    }
+                }
+
                 $query = "SELECT
                     order_items.product_id as product_id,
                     order_items.price as price,
@@ -232,8 +244,8 @@ if (!empty($_POST['orders'])) {
                         $invoice_cells[$i_obj_1] = (isset($invoice_cells[$i_obj_1]) ? $invoice_cells[$i_obj_1] : array()) + array(
                             'L' => (string) $product_name,      // HİZMET/ÜRÜN*
                             'O' => $quantity,                   // MİKTAR*
-                            'P' => ($price / 100),              // BİRİM FİYATI*
-                            'Q' => ($product_discount / 100),   // İNDİRİM TUTARI
+                            'P' => ($price * $parasut_currency['factor'] / 100),              // BİRİM FİYATI*
+                            'Q' => ($product_discount * $parasut_currency['factor'] / 100),   // İNDİRİM TUTARI
                             'R' => $product_tax_rate,           // KDV ORANI*
                             'S' => 0,                           // ÖİV ORANI
                         );
@@ -264,7 +276,7 @@ if (!empty($_POST['orders'])) {
                     $invoice_cells[$i_obj_1] = (isset($invoice_cells[$i_obj_1]) ? $invoice_cells[$i_obj_1] : array()) + array(
                         'L' => $fee_line[0],    // HİZMET/ÜRÜN*
                         'O' => 1,               // MİKTAR*
-                        'P' => ($fee / 100),    // BİRİM FİYATI*
+                        'P' => ($fee * $parasut_currency['factor'] / 100),    // BİRİM FİYATI*
                         'Q' => 0,               // İNDİRİM TUTARI
                         'R' => $product_tax_rate, // KDV ORANI*
                         'S' => 0,               // ÖİV ORANI
@@ -272,7 +284,7 @@ if (!empty($_POST['orders'])) {
                     $i_obj_1++;
                 }
 
-                db("UPDATE orders SET parasut_exported = 1 WHERE id = '" . escape($order_id) . "'");
+                $parasut_order_ids[] = (int) $order_id;
                 $number_of_orders++;
             }
 
@@ -294,11 +306,11 @@ if (!empty($_POST['orders'])) {
                 mkdir($temps_location . $temp_folder_name, 0777, true);
             }
 
-            // Dates as d.mm.yyyy, amounts with two decimals, the VAT rate whole.
+            // Dates as d.mm.yyyy, amounts with two decimals, the exchange rate with four, the VAT rate whole.
             $invoice_layout = pg_parasut_sheet_layout('invoices');
-            $invoice_layout['formats'] = array(2 => 'd.mm.yyyy', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00');
-            pg_xlsx_write_layout($invoice_layout, pg_parasut_sheet_rows($invoice_cells, PG_PARASUT_SHEET_FIRST_ROW), $temps_location . $temp_folder_name . '/parasut_satis_faturalari_' . $output_date . '.xlsx');
-            pg_xlsx_write_layout(pg_parasut_sheet_layout('contacts'), pg_parasut_sheet_rows($contact_cells, PG_PARASUT_SHEET_FIRST_ROW), $temps_location . $temp_folder_name . '/parasut_musteri_ve_tedarikciler_' . $output_date . '.xlsx');
+            $invoice_layout['formats'] = array(2 => 'd.mm.yyyy', 4 => '#,##0.0000', 5 => 'd.mm.yyyy', 15 => '#,##0.00', 16 => '#,##0.00', 17 => '#,##', 18 => '#,##0.00');
+            $parasut_written = pg_xlsx_write_layout($invoice_layout, pg_parasut_sheet_rows($invoice_cells, PG_PARASUT_SHEET_FIRST_ROW), $temps_location . $temp_folder_name . '/parasut_satis_faturalari_' . $output_date . '.xlsx');
+            $parasut_written = $parasut_written && pg_xlsx_write_layout(pg_parasut_sheet_layout('contacts'), pg_parasut_sheet_rows($contact_cells, PG_PARASUT_SHEET_FIRST_ROW), $temps_location . $temp_folder_name . '/parasut_musteri_ve_tedarikciler_' . $output_date . '.xlsx');
 
 			$dir = $temps_location.$temp_folder_name;
 			$zip_file = $temps_location.$temp_folder_name.'/'.$temp_folder_name.'.zip';			
@@ -307,14 +319,14 @@ if (!empty($_POST['orders'])) {
 			
 			// Initialize archive object
 			$zip = new ZipArchive();
-			$zip->open($zip_file, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+			$parasut_written = $parasut_written && ($zip->open($zip_file, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true);
 			
 			// Create recursive directory iterator
 			/** @var SplFileInfo[] $files */
-			$files = new RecursiveIteratorIterator(
+			$files = $parasut_written ? new RecursiveIteratorIterator(
 				new RecursiveDirectoryIterator($rootPath),
 				RecursiveIteratorIterator::LEAVES_ONLY
-			);
+			) : array();
 			
 			foreach ($files as $name => $file)
 			{
@@ -329,8 +341,19 @@ if (!empty($_POST['orders'])) {
 					$zip->addFile($filePath, $relativePath);
 				}
 			}
-			// Zip archive will be created only after closing object
-			$zip->close();
+			// The archive is written when it is closed: a full disk says so here.
+			$parasut_written = $parasut_written && @$zip->close() && is_file($zip_file);
+
+            // Without a whole file no order counts as exported, and what was
+            // written does not stay on the disk.
+            if (!$parasut_written) {
+                pg_backup_delete_tree($temps_location . $temp_folder_name);
+                $liveform_view_orders = new liveform('view_orders');
+                $liveform_view_orders->add_error(lang('The export file could not be written. No order was marked as exported. Free some disk space and try again.'));
+                break;
+            }
+
+            db("UPDATE orders SET parasut_exported = 1 WHERE id IN (" . implode(',', $parasut_order_ids) . ")");
 
             // if at least one order was exported, then log activity
             if ($number_of_orders > 0) {

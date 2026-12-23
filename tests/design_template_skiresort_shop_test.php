@@ -99,6 +99,40 @@ function test_skiresort_shop_gift_cards()
 	pg_assert_contains('"id":"skr-shop-gifts"', json_encode($d['pages']['buy_passes']['tree']), 'the footer\'s link has its section');
 }
 
+// Every rental item brings a picture of its own; the rental lists show the
+// product's picture in a frame that goes when the product has none, and the
+// passes and gift cards keep their group's icon.
+function test_skiresort_rental_shows_its_pictures()
+{
+	$d = _test_skshop_load();
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-skiresort';
+	$products = $d['shop']['catalog']['groups']['rental']['products'];
+	$pictures = array();
+	foreach ($products as $p) {
+		$path = $dir . '/' . ($p['image'] ?? '');
+		pg_assert_true(!empty($p['image']) && is_file($path), $p['sku'] . ': its picture is in the template\'s folder');
+		// _pg_tpl_catalog_file() takes no other name, and files it under this
+		// name for the whole site, so the template's own word stands in it.
+		pg_assert_true((bool)preg_match('/^skiresort-[a-z0-9-]+\.jpg$/', $p['image'] ?? ''), $p['sku'] . ': a name of its own on the site');
+		if (is_file($path)) $pictures[$p['sku']] = md5_file($path);
+	}
+	pg_assert_same(count($products), count(array_unique($pictures)), 'no picture on two products');
+
+	foreach (array('rental_catalog' => 1, 'rental_list' => 1, 'lift_pass_catalog' => 0, 'season_pass_catalog' => 0, 'season_benefits' => 0, 'gift_card_catalog' => 0) as $wk => $want) {
+		$nodes = array();
+		_test_sk_nodes($d['shop']['widgets'][$wk]['tree'], $nodes);
+		$frames = 0;
+		$tiles = 0;
+		foreach ($nodes as $n) {
+			if (($n['props']['tag'] ?? '') === 'i') $tiles++;
+			if (($n['props']['_bindings']['eo_visible_if'] ?? '') !== 'catalog_item_has_image') continue;
+			$frames++;
+			pg_assert_same(array('src' => '__image_url', 'alt' => '__short_description'), $n['children'][0]['props']['_bindings'], "$wk: the product's picture, named by the product");
+		}
+		pg_assert_same(array($want, 1 - $want), array($frames, $tiles), "$wk: the picture or the group's icon, never both");
+	}
+}
+
 function test_skiresort_shop_parts_need_the_shop()
 {
 	$d = _test_skshop_load();

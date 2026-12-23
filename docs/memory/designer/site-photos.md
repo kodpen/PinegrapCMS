@@ -21,9 +21,9 @@ module: site_photos
 
 ## Where do the free photos come from?
 - After a page is built and before its texts, the run (`style_designer_siterun.js`, step `photos`, line "Finding free photos for …") lists the marked bands with all their sample pictures (`photoSpots()`: images, `url()` backgrounds) and posts `designer/site_photos` (designers only). How many it asks: `site-photos-limits.md`.
-- `pg_site_photos_request()` searches Openverse (`ws_canvas_photo_search()`, CC0 and public domain only), skips ids the run used on earlier pages, and keeps each photo as a site file (`ws_canvas_photo_keep()`) in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`). At most 6 a page, shared so that every band that asked keeps one (the last bands give up theirs first); 12 requests a minute a person.
+- `pg_site_photos_request()` searches the free photos (`platform/photo-route.md`; CC0, public domain), skips ids the run used on earlier pages, and keeps each photo as a site file (`ws_canvas_photo_keep()`) in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`). At most 6 a page, shared so that every band that asked keeps one (the last bands give up theirs first); 12 requests a minute a person.
 - A photo lost on the way (download, bytes) gives its place to the next one found, `PG_SITE_PHOTOS_SPARE` (4) times a request (`pg_site_photos_gather()`); then the words are shortened. It is kept at 2,560 px at most, whatever the site's own upload limit (`pg_site_photos_fit()`).
-- `photoFill()` puts the file addresses in (in turn when a band has fewer), the alt as answered, and takes every mark away. No photo, or an error: the samples stay, the run goes on and ends with "… keeps sample pictures: no free photo was found for them."
+- `photoFill()` puts the file addresses in (in turn when a band has fewer), the alt as answered, and takes every mark away. No photo, or an error: the samples stay, the run goes on and its last line says why (`site-photos-refused.md`).
 - Stop during the photos stops as a build does; "Go on" takes the photos still on their way (`askOnce()`), fills the page and then writes its texts.
 
 ## How is it wired?

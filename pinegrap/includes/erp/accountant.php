@@ -1134,6 +1134,7 @@ function erp_accountant_write_workbook($sheets, $path)
     $head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
     $sheets = array_values($sheets);
     $parts = array();
+    $sheet_files = array();
     $overrides = '';
     $sheet_entries = '';
     $relations = '';
@@ -1152,11 +1153,32 @@ function erp_accountant_write_workbook($sheets, $path)
         }
         $cols .= '</cols>';
 
-        $data = '<row r="1">';
+        // The rows go to a file of their own and from there into the workbook:
+        // a sheet of tens of thousands of rows is never one string in memory.
+        $sheet_file = tempnam(sys_get_temp_dir(), 'pgs');
+        $handle = ($sheet_file !== false) ? fopen($sheet_file, 'wb') : false;
+
+        if ($sheet_file !== false) {
+            $sheet_files['xl/worksheets/sheet' . $number . '.xml'] = $sheet_file;
+        }
+
+        if ($handle === false) {
+            array_map('unlink', $sheet_files);
+            return false;
+        }
+
+        $data = $head .
+            '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main">' .
+            '<dimension ref="A1:' . $last_column . $last_row . '"/>' .
+            '<sheetViews><sheetView workbookViewId="0"' . (($index === 0) ? ' tabSelected="1"' : '') . '><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' .
+            $cols .
+            '<sheetData><row r="1">';
         foreach ($columns as $c => $column) {
             $data .= '<c r="' . erp_export_column_letter($c) . '1" s="1" t="inlineStr"><is><t xml:space="preserve">' . erp_export_xml((string) $column['label']) . '</t></is></c>';
         }
         $data .= '</row>';
+
+        $written = true;
 
         foreach ($rows as $r => $row) {
             $row_number = $r + 2;
@@ -1167,16 +1189,22 @@ function erp_accountant_write_workbook($sheets, $path)
             }
 
             $data .= '</row>';
+
+            if (strlen($data) > 65536) {
+                $written = $written && (fwrite($handle, $data) === strlen($data));
+                $data = '';
+            }
         }
 
-        $parts['xl/worksheets/sheet' . $number . '.xml'] = $head .
-            '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main">' .
-            '<dimension ref="A1:' . $last_column . $last_row . '"/>' .
-            '<sheetViews><sheetView workbookViewId="0"' . (($index === 0) ? ' tabSelected="1"' : '') . '><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' .
-            $cols .
-            '<sheetData>' . $data . '</sheetData>' .
+        $data .= '</sheetData>' .
             ((($sheet['filter'] ?? true) && count($rows)) ? '<autoFilter ref="A1:' . $last_column . $last_row . '"/>' : '') .
             '</worksheet>';
+        $written = $written && (fwrite($handle, $data) === strlen($data));
+
+        if (!fclose($handle) || !$written) {
+            array_map('unlink', $sheet_files);
+            return false;
+        }
 
         // Sheet names: 31 characters, none of []:*?/\ and unique.
         $title = mb_substr(trim(preg_replace('/[\[\]\*\?\/\\\\:]/', ' ', (string) $sheet['title'])), 0, 31);
@@ -1254,14 +1282,24 @@ function erp_accountant_write_workbook($sheets, $path)
     $zip = new ZipArchive();
 
     if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        array_map('unlink', $sheet_files);
         return false;
+    }
+
+    $added = true;
+    foreach ($sheet_files as $name => $sheet_file) {
+        $added = $zip->addFile($sheet_file, $name) && $added;
     }
 
     foreach ($parts as $name => $part) {
         $zip->addFromString($name, $part);
     }
 
-    return $zip->close();
+    // The files are read when the workbook is closed, not when added.
+    $closed = $zip->close();
+    array_map('unlink', $sheet_files);
+
+    return $added && $closed;
 }
 
 /* ------------------------------------------------------------------- pack */

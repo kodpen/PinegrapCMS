@@ -253,7 +253,7 @@ $zoo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Zoo and Aquarium'),
-    'version'     => '1.2.1',
+    'version'     => '1.2.2',
     'framework'   => 'bootstrap5',
     'order'       => 143,
     'icon'        => 'bi-tree',
@@ -274,7 +274,7 @@ return array(
                 'description' => lang('A quiet loop with a keeper after closing time, when the savanna cools down.')),
         ),
     ),
-    'description' => lang('A zoo with an aquarium: a home page that opens on today\'s feeding times and keeper talks, the animal spotlight, a numbered park map, the animals by habitat with a page each, tickets, memberships, adoptions and gifts to conservation sold when the shop is on with product reviews, school and group visit requests the sender follows from their account, events by date, a calendar with places to book, the zoo\'s Google reviews, conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'description' => lang('A zoo with an aquarium: a home page that opens on today\'s feeding times and keeper talks, the animal spotlight, a numbered park map, the animals by habitat with a page each, tickets, memberships, adoptions and gifts to conservation sold when the shop is on with product reviews, school and group visit requests the sender follows from their account, events by date, a calendar with a page for each event, the zoo\'s Google reviews, conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's

@@ -446,12 +446,14 @@
             $item.attr('aria-busy', 'true');
         }
 
-        $.ajax({
-            url: 'api.php',
-            type: 'POST',
-            contentType: 'application/json',
-            dataType: 'json',
-            data: JSON.stringify({ action: 'picture_file', token: cfg.token || '', 'do': action, name: stored })
+        withToken(function () {
+            return $.ajax({
+                url: 'api.php',
+                type: 'POST',
+                contentType: 'application/json',
+                dataType: 'json',
+                data: JSON.stringify({ action: 'picture_file', token: formToken(), 'do': action, name: stored })
+            });
         }).done(function (answer) {
 
             if (!$item[0].isConnected) {
@@ -1208,6 +1210,36 @@
         return batches;
     }
 
+    /* The form token in force. The page may be older than it: the sign-in is
+       renewed under a page left open, and the token with it. */
+    function formToken() {
+        return window.software_token || cfg.token || '';
+    }
+
+    /* A jQuery request that is sent once more when its form token was refused
+       (pgPanelToken, pg_token_retry.js). request() makes it, reading
+       formToken() itself. Answers as $.ajax does: a refusal of the token that
+       stands is an answer, whatever status it came with. */
+    function withToken(request) {
+        var told = $.Deferred();
+
+        window.pgPanelToken.ask(function () {
+            return new Promise(function (resolve, reject) {
+                request().then(resolve, function (xhr) {
+                    var answer = xhr && xhr.responseJSON;
+
+                    if (answer && answer.code === 'token') {
+                        resolve(answer);
+                    } else {
+                        reject(xhr);
+                    }
+                });
+            });
+        }).then(told.resolve, told.reject);
+
+        return told.promise();
+    }
+
     /* One request. Resolves with the parsed response; never rejects, because a
        batch that fails must not take the batches after it down with it. */
     function sendBatch(files, onProgress, profile) {
@@ -1223,7 +1255,6 @@
         }
 
         form.append('action', 'upload_files');
-        form.append('token', cfg.token || '');
         form.append('folder', $('#pg_pb_upload_folder').val() || '0');
         form.append('description', '');
         form.append('design', '0');
@@ -1237,34 +1268,37 @@
             form.append('image_profile', profile);
         }
 
-        return $.ajax({
-            /* The action is in the query string as well as the body. When
-               the body is over post_max_size the body is gone, and that is
-               exactly the request that most needs its own answer (the size
-               sentence) rather than a generic one. */
-            url:         'api.php?action=upload_files',
-            type:        'POST',
-            data:        form,
-            dataType:    'json',
-            /* jQuery would serialise a FormData into a query string and strip
-               the files out of it. */
-            processData: false,
-            contentType: false,
+        return withToken(function () {
+            form.set('token', formToken());
 
-            xhr: function () {
-                var xhr = $.ajaxSettings.xhr();
+            return $.ajax({
+                /* The action is in the query string as well as the body. When
+                   the body is over post_max_size the body is gone, and that is
+                   exactly the request that most needs its own answer (the size
+                   sentence) rather than a generic one. */
+                url:         'api.php?action=upload_files',
+                type:        'POST',
+                data:        form,
+                dataType:    'json',
+                /* jQuery would serialise a FormData into a query string and strip
+                   the files out of it. */
+                processData: false,
+                contentType: false,
 
-                if (xhr.upload) {
-                    xhr.upload.addEventListener('progress', function (event) {
-                        if (event.lengthComputable && onProgress) {
-                            onProgress(event.loaded, event.total);
-                        }
-                    });
+                xhr: function () {
+                    var xhr = $.ajaxSettings.xhr();
+
+                    if (xhr.upload) {
+                        xhr.upload.addEventListener('progress', function (event) {
+                            if (event.lengthComputable && onProgress) {
+                                onProgress(event.loaded, event.total);
+                            }
+                        });
+                    }
+
+                    return xhr;
                 }
-
-                return xhr;
-            }
-
+            });
         }).then(function (response) {
 
             /* A refusal answered with a 200 (an expired token) still carries
@@ -2930,7 +2964,7 @@
 
             '<td class="d-block lg:d-table-cell align-middle">' +
             '<span class="badge theme-secondary me-1">' + (index + 1) + '</span>' +
-            '<span class="fw-semibold">' + esc(comboLabel(combo)) + '</span>' +
+            '<span class="fw-semibold text-break">' + esc(comboLabel(combo)) + '</span>' +
             advancedToggle(index, combo) +
             '</td>' +
 
@@ -3029,7 +3063,7 @@
 
         for (var i = 0; i < dimensions.length; i++) {
             var name = dimensions[i][0].attr_name;
-            html += '<button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill py-0 pg-pb-token" ' +
+            html += '<button type="button" class="btn btn-sm btn-outline theme-secondary py-0 pg-pb-token" ' +
                 'data-pg-pb-token="' + esc(name) + '">{' + esc(name) + '}</button>';
         }
 
@@ -3788,10 +3822,15 @@
 
     function postAction(payload) {
 
-        payload.token = cfg.token || '';
+        return withToken(function () {
+            payload.token = formToken();
 
-        return $.post('product_attribute_action.php', payload, null, 'json')
+            return $.post('product_attribute_action.php', payload, null, 'json');
+        })
             .then(function (response) {
+                if (response && !response.error && response.code === 'session') {
+                    return $.Deferred().reject(response.message).promise();
+                }
                 if (response && response.error) {
                     return $.Deferred().reject(response.error).promise();
                 }

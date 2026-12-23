@@ -355,7 +355,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
         array('buy', lang('Homes for Sale')),
         array('rent', lang('Homes to Rent')),
         array('neighbourhoods', lang('Neighbourhoods')),
-        array('services', lang('Services')),
+        array('services', lang('Our Services')),
         array('agents', lang('Agents')),
         array('blog', lang('News')),
         array('contact', lang('Contact us')),
@@ -380,7 +380,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav pre-nav mx-xl-auto column-gap-xxl-1 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pre-nav flex-xl-wrap mx-xl-auto column-gap-xxl-1 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 gap-xl-3 pb-2 pb-xl-0', lang('Header Actions'), array(
                         $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-house-check'),
@@ -1004,10 +1004,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.jpg,.jpe
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

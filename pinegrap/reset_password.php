@@ -162,7 +162,7 @@ if (
 } elseif ($user_home) {
     $login =
         lang('Login') . ':' . "\n" .
-        URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($user_home)) . "\n";
+        URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($user_home)) . "\n";
 }
 
 // Issued after the password update, which leaves the token columns alone.

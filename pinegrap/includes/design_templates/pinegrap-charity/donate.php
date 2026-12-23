@@ -224,7 +224,7 @@ $gift_page = function ($key, $name, $title, $main) use ($page) {
 };
 
 // A gift: its page, then where the money goes.
-$donate_pages[] = array_merge($gift_page('product', lang('gift'), lang('Gift'), array(
+$donate_pages[] = array_merge($gift_page('product', lang('gift'), lang('Your gift'), array(
     $widget('product_detail'),
     $el('section', 'py-5 border-top bg-body-tertiary', lang('Promises'), array(
         $container(array(
@@ -278,7 +278,7 @@ $mail_pledge = function () use ($mail_box, $mail_line, $span, $bind, $pledge_kin
     return $mail_box(array(
         $mail_line(lang('Kind of gift'), array($span($pledge_kinds[1], '', lang('Kind of gift'), $bind('pledge_kind')))),
         $mail_line(lang('Where the gift goes'), array($span($pledge_targets[0], '', lang('Where the gift goes'), $bind('campaign')))),
-        $mail_line(lang('Amount'), array($span('5,000', '', lang('Amount'), $bind('amount')))),
+        $mail_line(lang('Amount'), array($span(lang('5,000'), '', lang('Amount'), $bind('amount')))),
     ), lang('Pledge'));
 };
 $pledge_missing = lang('This pledge could not be found, or it is not yours to see.');
@@ -491,7 +491,7 @@ $donate_widgets = array(
                         $request_record_title(lang('Pledge'), $pledge_kinds[1], 'pledge_kind'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
                             $request_detail(lang('Where the gift goes'), '', lang('Where the gift goes'), $request_bound($pledge_targets[0], 'campaign')),
-                            $request_detail(lang('Amount'), '', lang('Amount'), $request_bound('5,000', 'amount')),
+                            $request_detail(lang('Amount'), '', lang('Amount'), $request_bound(lang('5,000'), 'amount')),
                             $request_detail(lang('Donor'), '', lang('Donor'), $request_person(), true),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),

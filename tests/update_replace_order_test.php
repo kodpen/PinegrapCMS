@@ -158,7 +158,7 @@ function test_extract_archive_places_only_changed_files()
 	pg_assert_same('added', file_get_contents($base . '/root/pinegrap/includes/fn/added.php'));
 	pg_assert_same(array($base . '/root/pinegrap/includes/fn/added.php', $base . '/root/pinegrap/includes/old.php'), $result['files']);
 	pg_assert_same(0, $result['copied']);
-	pg_assert_same(array(), array_values(array_diff(scandir($base . '/stage'), array('.', '..'))), 'staging removed');
+	pg_assert_same(array(), array_values(array_diff(scandir($base . '/stage'), array('.', '..', 'update_files.lock'))), 'staging removed');
 
 	pg_test_replace_cleanup($base);
 }
@@ -296,8 +296,90 @@ function test_extract_archive_removes_what_a_killed_run_left()
 	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
 
 	pg_assert_true($result['ok'], $result['message']);
-	pg_assert_same(array('update_stage_ba9876543210', 'update_stage_notours'), array_values(array_diff(scandir($base . '/stage'), array('.', '..'))));
+	pg_assert_same(array('update_stage_ba9876543210', 'update_stage_notours'), array_values(array_diff(scandir($base . '/stage'), array('.', '..', 'update_files.lock'))));
 	pg_assert_same(array('same.php'), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))));
+
+	pg_test_replace_cleanup($base);
+}
+
+// A second run while one replaces the files (two people press Update, or one
+// presses again after a proxy cut the request) used to delete the files the
+// first had waiting next to their targets. It is refused and touches nothing.
+function test_extract_archive_refuses_while_another_run_replaces_the_files()
+{
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage', 0755, true);
+	file_put_contents($base . '/root/pinegrap/a.php', 'old');
+	file_put_contents($base . '/root/pinegrap/a.php.pg-new', 'the first run\'s');
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/a.php', 'new');
+	$zip->close();
+
+	$first = fopen($base . '/stage/update_files.lock', 'c');
+	flock($first, LOCK_EX);
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+
+	pg_assert_false($result['ok'], 'refused');
+	pg_assert_true(!empty($result['busy']), 'and says why');
+	pg_assert_same('old', file_get_contents($base . '/root/pinegrap/a.php'));
+	pg_assert_same('the first run\'s', @file_get_contents($base . '/root/pinegrap/a.php.pg-new'), 'the first run keeps its files');
+
+	fclose($first);
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/a.php'), 'goes on once the first is done');
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	pg_assert_true($result['ok'], 'a finished run leaves no lock');
+
+	pg_test_replace_cleanup($base);
+}
+
+// A run the server killed while it held the lock does not keep the next one
+// out: the lock belongs to the process and goes with it, the file it leaves
+// behind means nothing.
+function test_extract_archive_goes_on_after_a_run_killed_while_it_replaced()
+{
+	if (!class_exists('ZipArchive') || !function_exists('proc_open') || (DIRECTORY_SEPARATOR === '\\')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage', 0755, true);
+	file_put_contents($base . '/root/pinegrap/a.php', 'old');
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/a.php', 'new');
+	$zip->close();
+
+	$code = '$h = fopen(' . var_export($base . '/stage/update_files.lock', true) . ', "c"); flock($h, LOCK_EX); echo "held\n"; sleep(30);';
+	$first = proc_open('exec ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code), array(1 => array('pipe', 'w')), $pipes);
+	pg_assert_same("held\n", fgets($pipes[1]));
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	pg_assert_true(!empty($result['busy']), 'refused while the first run lives');
+
+	proc_terminate($first, 9);
+	fclose($pipes[1]);
+	proc_close($first);
+
+	pg_assert_true(is_file($base . '/stage/update_files.lock'), 'the killed run leaves the lock file');
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/a.php'));
 
 	pg_test_replace_cleanup($base);
 }
@@ -322,7 +404,7 @@ function test_extract_archive_refuses_without_disk_space()
 
 	pg_assert_false($result['ok']);
 	pg_assert_false(file_exists($base . '/root/pinegrap/a.php'));
-	pg_assert_same(array(), array_values(array_diff(scandir($base . '/stage'), array('.', '..'))));
+	pg_assert_same(array(), array_values(array_diff(scandir($base . '/stage'), array('.', '..', 'update_files.lock'))));
 
 	pg_test_replace_cleanup($base);
 }

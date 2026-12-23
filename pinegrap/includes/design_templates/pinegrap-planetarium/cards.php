@@ -91,7 +91,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav ppm-nav ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-1 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav ppm-nav flex-xl-wrap ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-1 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
                         $el('a', 'btn btn-primary d-inline-flex d-xl-none d-xxl-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-backpack'),
@@ -109,7 +109,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // the ways to plan a visit and the planetarium's pages; at the bottom the
 // year, the site's name and the dome in a line. The gifts are linked only
 // while the shop is on.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$shop_on = pg_design_template_shop_on();
 $footer = function () use ($shop_on, $el, $para, $link, $icon, $span, $heading, $planetarium, $audience_titles, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {

@@ -5,13 +5,13 @@
 
     <!-- subject -->
     <div class="form-group">
-        <label for="174"><?=$field['174']['label']?></label>
+        <label for="174"><?=h($field['174']['label'])?></label>
         <input type="text" name="174" id="174">
     </div>
     
     <!-- detail -->
     <div class="form-group">
-        <label for="176"><?=$field['176']['label']?></label>
+        <label for="176"><?=h($field['176']['label'])?></label>
         <textarea name="176" id="176"></textarea>
     </div>
     

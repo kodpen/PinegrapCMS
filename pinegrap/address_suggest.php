@@ -64,7 +64,7 @@ $session_token = (string) ($_SESSION['software']['token'] ?? '');
 $post_token = (string) ($_POST['token'] ?? '');
 
 if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-    address_suggest_answer(array('error' => 'session', 'message' => lang('Your session has expired. Reload the page and try again.')), 403);
+    address_suggest_answer(array('error' => 'session', 'message' => pg_session_refusal_message($_COOKIE)), 403);
 }
 
 $action = (string) ($_POST['action'] ?? '');
@@ -78,14 +78,20 @@ if (pg_addr_throttled()) {
     address_suggest_answer(array('error' => 'rate', 'message' => lang('Too many requests from your address. Please wait a moment and try again.')), 429);
 }
 
+// The provider may take seconds, and every other request of this visitor, the
+// checkout's Continue among them, would wait for the session until it answers.
+$held = pg_session_release();
+
 try {
     if ($action === 'suggest') {
         $result = pg_addr_suggest((string) ($_POST['q'] ?? ''), (string) ($_POST['country'] ?? ''), (string) ($_POST['lang'] ?? ''));
+        pg_addr_session_settle($held);
 
         address_suggest_answer(array('ok' => $result['ok'], 'suggestions' => $result['items']));
     }
 
     $result = pg_addr_fill((string) ($_POST['id'] ?? ''), (string) ($_POST['lang'] ?? ''));
+    pg_addr_session_settle($held);
 
     address_suggest_answer(array('ok' => $result['ok'], 'boxes' => $result['boxes']));
 } catch (Throwable $error) {

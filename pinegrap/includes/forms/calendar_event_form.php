@@ -27,151 +27,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * The start date of every instance of a repeating event.
- *
- * Instance 0 is the event itself; instances 1 to $recurrence_number follow by
- * day (only on the chosen weekdays), week, month (same day of the month, or
- * the same weekday of the same week, the fifth week read as the last) or year.
- * A day of the month the target month lacks becomes that month's last day.
- * When no weekday is chosen for a daily repeat the list stops at the first
- * instance that cannot be placed.
- *
- * @param string $start_date        'Y-m-d'
- * @param mixed  $recurrence_number The number of repeats (compared, not cast)
- * @param string $recurrence_type   'day', 'week', 'month' or 'year'
- * @param array  $days              'sun' ... 'sat' => 1 when the daily repeat runs that day
- * @param string $month_type        'day_of_the_month' or 'day_of_the_week'
- * @param string|null $until_date   'Y-m-d': the list stops before the first
- *                                  instance later than this day, so an event
- *                                  stored with a huge count is expanded only
- *                                  as far as a check needs
- * @return array  Instance number => start date
- */
-function pg_calendar_event_recurrence_dates($start_date, $recurrence_number, $recurrence_type, $days, $month_type, $until_date = null)
-{
-    $event_start_date = $start_date;
-    $dates = array();
-
-    if ($recurrence_number > 0) {
-        $event_start_date_parts = explode('-', $event_start_date);
-        $event_start_year = $event_start_date_parts[0];
-        $event_start_month = $event_start_date_parts[1];
-        $event_start_day = $event_start_date_parts[2];
-
-        // A monthly "day of the week" repeat keeps the week of the month the
-        // event is in: 1 to 4, or the last week when it falls on the fifth.
-        if (($recurrence_type == 'month') && ($month_type == 'day_of_the_week')) {
-            $day_of_the_week = date('l', strtotime($event_start_date));
-            $first_day_of_the_month_timestamp = strtotime($event_start_year . '-' . $event_start_month . '-01');
-
-            $week = '';
-
-            for ($week_index = 0; $week_index <= 3; $week_index++) {
-                if ($event_start_date == date('Y-m-d', strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp))) {
-                    $week = $week_index + 1;
-                    break;
-                }
-            }
-
-            if ($week == '') {
-                $week = 'last';
-            }
-        }
-    }
-
-    for ($i = 0; $i <= $recurrence_number; $i++) {
-        if ($i > 0) {
-            switch ($recurrence_type) {
-                case 'day':
-                    $count = 0;
-
-                    // Move on day by day to the next chosen weekday; seven
-                    // misses mean no weekday is chosen, so stop the list.
-                    while (true) {
-                        $new_time = strtotime('+1 day', strtotime($event_start_date));
-                        $event_start_date = date('Y-m-d', $new_time);
-                        $day_of_the_week = strtolower(date('D', $new_time));
-
-                        if (isset($days[$day_of_the_week]) && ($days[$day_of_the_week] == 1)) {
-                            break;
-                        }
-
-                        $count++;
-
-                        if ($count == 7) {
-                            return $dates;
-                        }
-                    }
-
-                    break;
-
-                case 'week':
-                    $new_time = mktime(0, 0, 0, $event_start_month, $event_start_day + (7 * $i), $event_start_year);
-                    $event_start_date = date('Y', $new_time) . '-' . date('m', $new_time) . '-' . date('d', $new_time);
-                    break;
-
-                case 'month':
-                    switch ($month_type) {
-                        case 'day_of_the_month':
-                            $new_time = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
-                            $new_event_start_year = date('Y', $new_time);
-                            $new_event_start_month = date('m', $new_time);
-                            $new_event_start_day = $event_start_day;
-
-                            if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                                $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                            }
-
-                            $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                            break;
-
-                        case 'day_of_the_week':
-                            $first_day_of_the_month_timestamp = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
-
-                            if ($week != 'last') {
-                                $week_index = $week - 1;
-                                $new_time = strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp);
-                            } else {
-                                $last_day_of_the_month_timestamp = strtotime(date('Y-m-t', $first_day_of_the_month_timestamp));
-
-                                if (date('l', $last_day_of_the_month_timestamp) == $day_of_the_week) {
-                                    $new_time = $last_day_of_the_month_timestamp;
-                                } else {
-                                    $new_time = strtotime('last ' . $day_of_the_week, $last_day_of_the_month_timestamp);
-                                }
-                            }
-
-                            $event_start_date = date('Y-m-d', $new_time);
-                            break;
-                    }
-
-                    break;
-
-                case 'year':
-                    $new_event_start_year = $event_start_year + $i;
-                    $new_event_start_month = $event_start_month;
-                    $new_event_start_day = $event_start_day;
-
-                    if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                        $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                    }
-
-                    $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                    break;
-            }
-        }
-
-        if (($until_date !== null) && (strcmp($event_start_date, $until_date) > 0)) {
-            break;
-        }
-
-        $dates[$i] = $event_start_date;
-    }
-
-    return $dates;
-}
-
 // The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
     define('PG_CALENDAR_EVENT_MAX_NUMBER', 999999999);
@@ -557,6 +412,64 @@ function pg_calendar_event_form_exceptions_cleared($liveform, $calendar_event_id
 }
 
 /**
+ * The product a stored event sells its reservations with.
+ *
+ * @param int|string $calendar_event_id the event being edited, 0 for a new one
+ * @return string the product's id, '' for none
+ */
+function pg_calendar_event_form_stored_product($calendar_event_id)
+{
+    if ((int) $calendar_event_id <= 0) {
+        return '';
+    }
+
+    $result = db_q("SELECT product_id FROM calendar_events WHERE id = ?", array((string) $calendar_event_id));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return ((int) ($row['product_id'] ?? 0) > 0) ? (string) $row['product_id'] : '';
+}
+
+/**
+ * The Reservation Product picker's options. Every product needs the shop:
+ * while it is switched off only the one the stored event has is left, marked.
+ *
+ * @param array     $options label => product id, '' for the empty choice
+ * @param string    $stored  the stored event's product, '' for none
+ * @param bool|null $shop_on null reads the site's switch
+ * @return array label => product id
+ */
+function pg_calendar_event_form_product_options(array $options, $stored, $shop_on = null)
+{
+    if (!pg_shop_off($shop_on)) {
+        return $options;
+    }
+
+    $options = array_map('strval', $options);
+
+    return pg_shop_choices($options, array_values(array_diff($options, array(''))), $stored, $shop_on);
+}
+
+/**
+ * Whether the save refuses a Reservation Product: the shop is switched off
+ * and the stored event does not have the product already.
+ *
+ * @param mixed     $product_id the product sent
+ * @param string    $stored     the stored event's product, '' for none
+ * @param bool|null $shop_on    null reads the site's switch
+ * @return bool
+ */
+function pg_calendar_event_form_product_refused($product_id, $stored, $shop_on = null)
+{
+    $product_id = is_scalar($product_id) ? (string) $product_id : '';
+
+    if (($product_id === '') || ($product_id === '0')) {
+        return false;
+    }
+
+    return pg_shop_choice_refused($product_id, array($product_id), $stored, $shop_on);
+}
+
+/**
  * Checks a submitted calendar event and marks every error on the form.
  *
  * @param liveform $liveform          The submitted form (fields in session)
@@ -815,6 +728,14 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         $liveform->validate_required_field('reserve_button_label', lang('Reserve Button Label is required.'));
         $liveform->validate_required_field('product_id', lang('Reservation Product is required.'));
         $liveform->validate_required_field('next_page_id', lang('Next Page is required.'));
+    }
+
+    // After the required check, which clears the error of a field that has a
+    // value, and with reservations off as well: the product is stored either way.
+    $stored_product_id = pg_calendar_event_form_stored_product($calendar_event_id);
+
+    if (pg_calendar_event_form_product_refused($liveform->get_field_value('product_id'), $stored_product_id)) {
+        $liveform->mark_error('product_id', lang('E-commerce is not enabled on this site.'));
     }
 
     return array(
@@ -1167,6 +1088,15 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         $product_id = $liveform->get_field_value('product_id');
     }
 
+    $stored_product_id = pg_calendar_event_form_stored_product($calendar_event_id);
+    $output_product_shop_off = '';
+
+    // With no product to choose the empty picker says why.
+    if (pg_shop_off() && ($stored_product_id === '')) {
+        $output_product_shop_off = '
+                                                            <div class="form-text">' . lang('E-commerce is not enabled on this site.') . '</div>';
+    }
+
     // The form column of the edit screen layout (ui/edit-screen-wide-layout.md)
     // holds the four field cards; the calendars the event is posted to and
     // whether it is published sit in a sticky status column on the right.
@@ -1417,7 +1347,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="product_id" class="form-label">' . lang('Reservation Product') . '</label>
-                                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>get_product_options(true, $product_id))) . '
+                                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored_product_id))) . $output_product_shop_off . '
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="next_page_id" class="form-label">' . lang('Next Page') . '</label>

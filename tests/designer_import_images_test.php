@@ -235,3 +235,15 @@ function test_designer_import_images_alt_decision_kept()
 	pg_assert_same('Logo', $images[2]['alt'], 'an alt text is kept');
 	pg_assert_same('/a.jpg', $images[0]['src'], 'the rest of the image is as before');
 }
+
+// Words beside an element become a text part, whose text is markup: what the
+// source wrote as entities stays text, a plain "&" is left as it is.
+function test_designer_import_text_beside_element_stays_text()
+{
+	$out = pg_designer_import_fragment('<div>Size &lt;b&gt;L&lt;/b&gt; &amp; up, &amp;copy; <i class="x">now</i></div>', array('id' => 1));
+	$texts = array();
+	foreach (_test_di_nodes($out['children']) as $n) {
+		if (isset($n['props']['contentType']) && $n['props']['contentType'] === 'span') $texts[] = $n['props']['text'];
+	}
+	pg_assert_same('Size &lt;b&gt;L&lt;/b&gt; & up, &amp;copy; ', $texts[0] ?? '');
+}

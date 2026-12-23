@@ -71,7 +71,7 @@ function test_figure_buttons_carry_their_action_name()
 		pg_assert_true(strpos($source, '<i class="bi bi-fast-forward-circle" aria-hidden="true"></i><span class="visually-hidden">\' . h(lang(\'Optimize this image\')) . \'</span>\' . $optimize_percent_html') !== false, $file . ': Optimize named');
 	}
 
-	$source = panel_link_roles_source('view_orders.php');
+	$source = panel_link_roles_source('includes/fn/order_page_list.php');
 	pg_assert_true(strpos($source, '<span class="visually-hidden">\' . h(lang(\'Shipment Tracking\')) . \'</span>') !== false, 'Shipment Tracking named');
 }
 

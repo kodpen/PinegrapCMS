@@ -11,6 +11,7 @@ module: cron
 - The rule for a new job: does it go to a customer or visitor, and does it call them to the site (503 while maintenance holds)? Then it goes on the list.
 - Why (#15174; the last four added by #17082): links in those messages led to a 503 page.
 - Architect (2026-12-20, agent channel message 4592): back-in-stock notices and volunteer shift calls wait too. What keeps running as an answer to a person's own act is a message expected then, in the same visit (password reset, order confirmation); a back-in-stock notice comes days later and only calls the person to the product page.
+- `store_credit_notice` and `stock_notify` also wait while the shop is off (`pg_cron_waits_for_shop()`, #17930).
 
 ## What keeps running?
 - Cleanup, backups, marketplace and stock syncs, order import, İYS, payment and subscription jobs, staff notices (bell, staff device push), the mail queue, the service SMS and WhatsApp rows (password reset, order confirmation: answers expected in the same visit), the volunteer waiting list and document notices.
@@ -20,6 +21,7 @@ module: cron
 ## How does a waiting job lose nothing?
 - Both dispatchers skip it before choosing (`pg_cron_dispatch_next()`, legacy too): no lock, no stamp, so its row stays due and it goes first once maintenance ends.
 - Started by crontab or by hand, the script calls `pg_cron_wait_for_maintenance('<name>')` before its lock, work and `pg_cron_ran()`: it prints "Maintenance mode is on: this job waits until maintenance ends." (not when dispatched) and exits.
+- A bulk campaign over 24 hours late when maintenance ends is held for a person (`campaign-hold-late.md`).
 - `erp_overdue_check()` refuses with reason `maintenance` unless forced, so the ERP dashboard's attempt waits too.
 - The queues, passes and listeners: `maintenance-mode-jobs-wait-parts.md`.
 - `pg_cron_inactive_jobs()` lists waiting jobs, so stopped-job alerts and health readers do not flag them during maintenance.

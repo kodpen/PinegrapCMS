@@ -1,0 +1,831 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Orders list (view_orders.php) read from the server a batch at a time:
+ * the screen's filters as SQL, the columns with what each sorts by, the
+ * search over what the cells show, the rows' cells and the orders a bulk
+ * action works on.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
+
+/**
+ * Who may read the list: the same right the screen asks for
+ * (validate_ecommerce_access()).
+ */
+function pg_order_page_list_allowed($user)
+{
+    return is_array($user) && (((int) ($user['role'] ?? 9) < 3) || !empty($user['manage_ecommerce']));
+}
+
+/**
+ * The filters a later batch, an export or a whole-range choice needs to read
+ * the same orders again: the known names alone, as text. The advanced ones
+ * only while their panel is open.
+ */
+function pg_order_page_list_state($state)
+{
+    $state = is_array($state) ? $state : array();
+    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id');
+
+    if (!empty($state['advanced_filters'])) {
+        $names = array_merge($names, array('advanced_filters', 'billing_country_code'), array_keys(pg_order_advanced_filters_empty(true, true, true)));
+    }
+
+    $kept = array();
+
+    foreach ($names as $name) {
+        if (isset($state[$name]) && is_scalar($state[$name])) {
+            $kept[$name] = (string) $state[$name];
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * Forgets the filters of an opening that never ended (memory, time limit, a
+ * failed query): they are kept in the session, so the same range would close
+ * the screen until the person signs out.
+ */
+function pg_order_page_list_drop_failed($session)
+{
+    $session = is_array($session) ? $session : array();
+
+    if (!empty($session['view_orders_opening'])) {
+        unset($session['view_orders_opening'], $session['ecommerce']['view_orders']);
+    }
+
+    return $session;
+}
+
+/** The Status filter's condition, '' for every status. */
+function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $short_known)
+{
+    switch ((string) $status) {
+        case 'any':
+            return '';
+
+        case 'incomplete':
+        case 'complete':
+        case 'exported':
+            return "AND (orders.status = '" . $status . "')";
+
+        // Both spellings, for an address kept from before the enum's
+        // 'cancelled'.
+        case 'canceled':
+        case 'cancelled':
+            return "AND (orders.status = 'cancelled')";
+
+        case 'refund_pending':
+            // Cancelled orders whose money has not gone back to the customer
+            // yet: 'pending', 'failed' and 'manual_required' all mean the
+            // customer is still owed. Not a value of orders.status, which
+            // stays 'cancelled'. Without the column, the default view.
+            if ($refund_known) {
+                return "AND (orders.refund_status IN ('manual_required', 'failed', 'pending'))";
+            }
+            break;
+
+        case 'awaiting_transfer':
+            // The order is complete, its payment is what is missing: the
+            // same condition pg_order_awaiting_payment() reads off one row.
+            // An order whose gift cards left part unpaid waits for that too.
+            if ($paid_known) {
+                return "AND ((((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')))"
+                    . ($short_known ? ' OR ' . pg_order_gift_card_short_waits_sql('orders') : '') . '))';
+            }
+            break;
+    }
+
+    return "AND ((orders.status = 'complete') OR (orders.status = 'exported'))";
+}
+
+/**
+ * The Type filter's condition, '' for every type. "Online" means the order
+ * came from outside rather than being typed in here, so a marketplace order
+ * belongs inside it.
+ */
+function pg_order_page_list_type_sql($type)
+{
+    $types = array(
+        'online' => "AND (orders.type IN ('online', 'marketplace'))",
+        'marketplace' => "AND (orders.type = 'marketplace')",
+        'local' => "AND (orders.type = 'local')",
+    );
+
+    return $types[(string) $type] ?? '';
+}
+
+/**
+ * The advanced filters: their conditions and the joins they need. The
+ * order_items and ship_tos joins repeat an order, so every reader takes the
+ * orders distinct.
+ */
+function pg_order_page_list_advanced(array $state, $order_date_type)
+{
+    $value = function ($name) use ($state) {
+        return (string) ($state[$name] ?? '');
+    };
+    $like = function ($column, $text) {
+        return '(' . $column . " LIKE '" . escape(pg_list_like_pattern($text)) . "')";
+    };
+
+    $where = '';
+    $joins = array('order_items' => '', 'ship_tos' => '', 'billing_states' => '', 'billing_countries' => '', 'shipping_states' => '', 'shipping_countries' => '');
+    $shipping = ($order_date_type === 'ship_date');
+
+    // A text box of the panel => its column.
+    $columns = array('ip_address' => 'INET_NTOA(orders.ip_address)');
+
+    foreach (array('order_number', 'transaction_id', 'authorization_code', 'special_offer_code', 'referral_source_code', 'reference_code', 'tracking_code', 'http_referer',
+        'card_type', 'cardholder', 'card_number', 'custom_field_1', 'custom_field_2', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
+        'billing_address_1', 'billing_address_2', 'billing_city', 'billing_zip_code', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'po_number') as $name) {
+        $columns[$name] = 'orders.' . $name;
+    }
+
+    if (AFFILIATE_PROGRAM == true) {
+        $columns['affiliate_code'] = 'orders.affiliate_code';
+    }
+
+    $ship_columns = array(
+        'ship_to_name' => 'ship_to_name', 'shipping_salutation' => 'salutation', 'shipping_first_name' => 'first_name', 'shipping_last_name' => 'last_name',
+        'shipping_company' => 'company', 'shipping_address_1' => 'address_1', 'shipping_address_2' => 'address_2', 'shipping_city' => 'city',
+        'shipping_zip_code' => 'zip_code', 'shipping_phone_number' => 'phone_number', 'arrival_date_code' => 'arrival_date_code', 'shipping_method_code' => 'shipping_method_code',
+    );
+
+    foreach ($columns as $name => $column) {
+        if ($value($name)) {
+            $where .= ' AND ' . $like($column, $value($name));
+        }
+    }
+
+    foreach ($ship_columns as $name => $column) {
+        if ($value($name)) {
+            $where .= ' AND ' . $like('ship_tos.' . $column, $value($name));
+            $shipping = true;
+        }
+    }
+
+    // order_items.product_name is the SKU (products.name); the name people
+    // know is products.short_description, so the filter matches either. A
+    // subquery, not a join: the order items exports read order_items
+    // directly, without the order_items join.
+    if ($value('product_name')) {
+        $where .= ' AND (' . $like('order_items.product_name', $value('product_name'))
+            . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . ')))';
+        $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
+    }
+
+    // The methods the filter offers: none, the built-in ones it has always
+    // listed and each redirect driver's (pg_payment_driver_methods()).
+    $payment_method = (string) ($state['payment_method'] ?? 'any');
+
+    if (in_array($payment_method, array_merge(array('', 'Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment'), array_keys(pg_payment_driver_methods())), true)) {
+        $where .= " AND (orders.payment_method = '" . escape($payment_method) . "')";
+    }
+
+    if ($value('billing_state')) {
+        $where .= ' AND (' . $like('orders.billing_state', $value('billing_state')) . ' OR ' . $like('billing_states.name', $value('billing_state')) . ')';
+        $joins['billing_states'] = pg_order_list_state_join('billing_states', 'orders.billing_state', 'orders.billing_country');
+    }
+
+    if ($value('billing_country_code') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+        $where .= pg_order_billing_country_exact_sql($value('billing_country_code'));
+    } elseif ($value('billing_country')) {
+        $where .= ' AND (' . $like('orders.billing_country', $value('billing_country')) . ' OR ' . $like('billing_countries.name', $value('billing_country'))
+            . pg_order_country_filter_sql('orders.billing_country', $value('billing_country')) . ')';
+    }
+
+    if ($value('billing_country')) {
+        $joins['billing_countries'] = ' LEFT JOIN countries as billing_countries ON orders.billing_country = billing_countries.code';
+    }
+
+    // The choices with two sides: a yes/no column of the order.
+    foreach (array('opt_in_status' => array('orders.opt_in', 'opt_in', 'opt_out'), 'tax_status' => array('orders.tax_exempt', 'tax_exempt', 'not_tax_exempt')) as $name => $choice) {
+        if ($value($name) === $choice[1]) {
+            $where .= ' AND (' . $choice[0] . " = '1')";
+        } elseif ($value($name) === $choice[2]) {
+            $where .= ' AND (' . $choice[0] . " = '0')";
+        }
+    }
+
+    if ($value('shipping_state')) {
+        $where .= ' AND (' . $like('ship_tos.state', $value('shipping_state')) . ' OR ' . $like('shipping_states.name', $value('shipping_state')) . ')';
+        $joins['shipping_states'] = pg_order_list_state_join('shipping_states', 'ship_tos.state', 'ship_tos.country');
+        $shipping = true;
+    }
+
+    if ($value('shipping_country')) {
+        $where .= ' AND (' . $like('ship_tos.country', $value('shipping_country')) . ' OR ' . $like('shipping_countries.name', $value('shipping_country'))
+            . pg_order_country_filter_sql('ship_tos.country', $value('shipping_country')) . ')';
+        $joins['shipping_countries'] = ' LEFT JOIN countries as shipping_countries ON ship_tos.country = shipping_countries.code';
+        $shipping = true;
+    }
+
+    $address_type = (string) ($state['address_type'] ?? 'any');
+
+    if (in_array($address_type, array('', 'residential', 'business'), true)) {
+        $where .= " AND (ship_tos.address_type = '" . $address_type . "')";
+        $shipping = true;
+    }
+
+    if (in_array($value('shipping_status'), array('shipped', 'unshipped'), true)) {
+        $where .= " AND ((SELECT COUNT(*) FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.ship_to_id != '0')"
+            . ' AND (order_items.quantity > order_items.shipped_quantity)) ' . (($value('shipping_status') === 'shipped') ? '=' : '>') . ' 0)';
+    }
+
+    if ((ECOMMERCE_MULTICURRENCY === true) && $value('currency_code')) {
+        $where .= " AND (orders.currency_code = '" . escape($value('currency_code')) . "')";
+    }
+
+    if ($shipping) {
+        $joins['ship_tos'] = ' LEFT JOIN ship_tos ON orders.id = ship_tos.order_id';
+    }
+
+    return array('where' => $where, 'joins' => $joins);
+}
+
+/**
+ * Every filter of the screen as SQL. The screen's figures and exports, a
+ * later batch and a whole-range choice all read the orders with it.
+ */
+function pg_order_page_list_filter(array $state, $user)
+{
+    // The columns that came with later upgrades, probed once.
+    $filter = array(
+        'refund_known' => pg_schema_has('orders', 'refund_status'),
+        'paid_known' => pg_schema_has('orders', 'paid_at'),
+        'today' => date('Y-m-d'),
+        'status_ready' => pg_shipment_rows_ready(),
+    );
+
+    $filter['status'] = pg_order_page_list_status_sql((string) ($state['status'] ?? ''), $filter['refund_known'], $filter['paid_known'], pg_order_gift_card_short_ready());
+
+    // The Type filter alone, taken apart by the count of what the filters hide.
+    $filter['type_only'] = pg_order_page_list_type_sql($state['type'] ?? '');
+    $filter['type'] = $filter['type_only'];
+
+    // The order's net profit (includes/erp/order_profit_view.php): the column
+    // and the "Sold at a loss" filter only with Accounting on and ERP access,
+    // as product cost is seen nowhere else. Without it neither is drawn and a
+    // filter kept in the session does nothing.
+    $filter['profit_on'] = false;
+
+    if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) ($user['role'] ?? 9) < 3) || !empty($user['manage_erp']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+        $filter['profit_on'] = erp_order_profit_shown($user);
+    }
+
+    if ($filter['profit_on']) {
+        $filter['type'] .= ' ' . erp_order_profit_filter_sql((string) ($state['profit'] ?? ''));
+    }
+
+    // The quick filters narrow every query the other filters narrow; their
+    // counts are taken over the list without them.
+    $filter['type_without_quick'] = $filter['type'];
+    $quick = pg_order_list_quick_sql(pg_order_list_quick_value($state['quick'] ?? ''), $filter['today'], $filter['paid_known'], $filter['status_ready']);
+
+    if ($quick !== '') {
+        $filter['type'] .= ' AND ' . $quick;
+    }
+
+    // The filters after Type (profit, quick filter): kept by that count.
+    $filter['type_rest'] = (string) substr($filter['type'], strlen($filter['type_only']));
+
+    $start = (int) mktime(0, 0, 0, (int) ($state['start_month'] ?? 0), (int) ($state['start_day'] ?? 0), (int) ($state['start_year'] ?? 0));
+    $stop = (int) mktime(23, 59, 59, (int) ($state['stop_month'] ?? 0), (int) ($state['stop_day'] ?? 0), (int) ($state['stop_year'] ?? 0));
+
+    // The period reads the order date, or with the advanced filters open the
+    // ship date or the delivered date the Date Type picks
+    // (pg_order_list_date_type()). The delivered date keeps the orders with a
+    // parcel delivered in the period: the dashboard's Delivered box counts the
+    // same orders (pg_order_list_delivered_sql()).
+    $advanced_on = !empty($state['advanced_filters']);
+    $filter['delivered_ready'] = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
+    $date_type = pg_order_list_date_type($state['date_type'] ?? '', $advanced_on, $filter['delivered_ready']);
+    $filter['date_type'] = $date_type;
+    $period = function ($start, $stop) use ($date_type) {
+        if ($date_type === 'ship_date') {
+            return "WHERE (ship_tos.ship_date >= '" . date('Y-m-d', $start) . "') AND (ship_tos.ship_date <= '" . date('Y-m-d', $stop) . "')";
+        }
+
+        if ($date_type === 'delivered_date') {
+            return 'WHERE ' . pg_order_list_delivered_sql($start, $stop);
+        }
+
+        return 'WHERE (orders.order_date >= ' . $start . ') AND (orders.order_date <= ' . $stop . ')';
+    };
+
+    // The same condition over the period before, of the same length: the
+    // filtered figures of the strip show their change against it.
+    list($previous_start, $previous_stop) = pg_order_list_previous_period($start, $stop);
+    $filter['where_period'] = $period($start, $stop);
+    $filter['where_previous_period'] = $period((int) $previous_start, (int) $previous_stop);
+    $filter['start'] = $start;
+    $filter['stop'] = $stop;
+
+    // One product by its id (product_id=), as Edit Product's Performance card
+    // links to it: its orders and carts only. Not an advanced filter, so it
+    // applies with the panel closed; the Product Name search stays a search.
+    $filter['product_id'] = pg_order_list_product_id($state['product_id'] ?? '');
+    $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'));
+
+    $advanced = $advanced_on
+        ? pg_order_page_list_advanced($state, $date_type)
+        : array('where' => '', 'joins' => array_fill_keys(array('order_items', 'ship_tos', 'billing_states', 'billing_countries', 'shipping_states', 'shipping_countries'), ''));
+    $filter['where'] .= $advanced['where'];
+    $filter['joins'] = $advanced['joins'];
+
+    return $filter;
+}
+
+/** The orders with their user, contact and the joins of the advanced filters. */
+function pg_order_page_list_from(array $joins)
+{
+    return 'orders LEFT JOIN user ON orders.user_id = user.user_id LEFT JOIN contacts ON orders.contact_id = contacts.id ' . implode(' ', array_filter($joins));
+}
+
+/**
+ * The columns an order sorts by, code => heading, in the order the table
+ * shows them. Affiliate Code only while the affiliate program is on.
+ */
+function pg_order_page_list_sort_columns()
+{
+    $columns = array(
+        'order_number' => lang('Order Number'),
+        'order_date' => lang('Order Date'),
+        'customer' => lang('Customer'),
+        'status' => lang('Status'),
+        'total' => lang('Total'),
+        'first_name' => lang('First Name'),
+        'last_name' => lang('Last Name'),
+        'type' => lang('Type'),
+        'user' => lang('User'),
+        'tracking_code' => lang('Tracking Code'),
+        'member_id' => MEMBER_ID_LABEL,
+    );
+
+    if (AFFILIATE_PROGRAM == true) {
+        $columns['affiliate_code'] = lang('Affiliate Code');
+    }
+
+    return $columns;
+}
+
+function pg_order_page_list_sort_default()
+{
+    return array('sort' => 'order_date', 'order' => 'desc');
+}
+
+/** The Customer cell's text as SQL (pg_order_list_customer_text()). */
+function pg_order_page_list_customer_sql()
+{
+    $name = function ($first, $last) {
+        return 'TRIM(CONCAT(TRIM(COALESCE(' . $first . ", '')), ' ', TRIM(COALESCE(" . $last . ", ''))))";
+    };
+
+    return 'COALESCE(NULLIF(' . $name('orders.billing_first_name', 'orders.billing_last_name') . ", ''), NULLIF(TRIM(orders.billing_company), ''), "
+        . $name('contacts.first_name', 'contacts.last_name') . ')';
+}
+
+/**
+ * The Total cell's amount as SQL, in minor units: an unfinished order with no
+ * total yet shows its cart (pg_order_list_amount_minor()).
+ */
+function pg_order_page_list_amount_sql()
+{
+    return "IF(orders.status = 'incomplete' AND orders.total = 0, COALESCE((SELECT SUM(cart_line.price * CAST(cart_line.quantity AS signed)) FROM order_items AS cart_line WHERE cart_line.order_id = orders.id"
+        . pg_order_item_active_sql('cart_line') . '), 0), orders.total)';
+}
+
+function pg_order_page_list_columns($profit_on, array $quick_edit)
+{
+    $columns = pg_commerce_list_specs(pg_order_list_columns(AFFILIATE_PROGRAM == true, MEMBER_ID_LABEL, $profit_on), pg_order_page_list_sort_columns(), $quick_edit);
+    $sorts = array(
+        'order_number' => 'orders.order_number',
+        'order_date' => 'orders.order_date',
+        'customer' => pg_order_page_list_customer_sql(),
+        // As text: an enum is ordered by its place in the list but compared
+        // as a word, so the next batch would not start where this one ends.
+        'status' => 'CAST(orders.status AS CHAR)',
+        'total' => pg_order_page_list_amount_sql(),
+        'first_name' => 'orders.billing_first_name',
+        'last_name' => 'orders.billing_last_name',
+        'type' => 'orders.type',
+        'user' => 'user.user_username',
+        'tracking_code' => 'orders.tracking_code',
+        'member_id' => 'contacts.member_id',
+        'affiliate_code' => 'orders.affiliate_code',
+    );
+
+    foreach ($sorts as $code => $sql) {
+        if (isset($columns[$code])) {
+            $columns[$code]['sort'] = $sql;
+        }
+    }
+
+    return $columns;
+}
+
+/**
+ * A searched word as the amount FORMAT() writes: the currency sign off, the
+ * panel's separators turned into the English ones. '' for a word that is no
+ * amount, which leaves the column out of the search.
+ */
+function pg_order_page_list_amount_term($term, array $separators, $symbol)
+{
+    $term = trim(str_replace($symbol === '' ? array() : array($symbol), '', (string) $term));
+
+    if ($separators['thousands'] !== '') {
+        $term = str_replace($separators['thousands'], "\t", $term);
+    }
+
+    $term = str_replace("\t", ',', str_replace($separators['decimal'], '.', $term));
+
+    return preg_match('/^-?[0-9][0-9.,]*$/', $term) ? $term : '';
+}
+
+/**
+ * What the Payment and Shipping cells say, as SQL: the pills of
+ * pg_order_view_states() by a word each, and the words' labels.
+ */
+function pg_order_page_list_pill_search(array $filter)
+{
+    $short_ready = pg_order_gift_card_short_ready();
+    $on_account = pg_schema_has('orders', 'erp_on_account') ? 'orders.erp_on_account' : '0';
+    $refunded = pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0';
+    $short = $short_ready ? pg_order_gift_card_short_waits_sql('orders') : '(1 = 0)';
+    $quick = function ($name) use ($filter) {
+        return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false);
+    };
+
+    $payment = 'CASE WHEN ' . $short . " THEN 'short'"
+        . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
+        . ' WHEN ' . $quick('awaiting_payment') . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
+        . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
+        . ' WHEN ' . $refunded . " >= orders.total THEN 'refunded' WHEN " . $refunded . " > 0 THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account' ELSE 'paid' END";
+
+    // An address counts as begun with a date that has come, a parcel with a
+    // number, or a counted line partly sent.
+    $due = function ($column) use ($filter) {
+        return '(ship_to.' . $column . " > '0000-00-00' AND ship_to." . $column . " <= '" . $filter['today'] . "')";
+    };
+    $lines = 'EXISTS (SELECT 1 FROM order_items AS sent LEFT JOIN ship_tos AS ship_to ON ship_to.id = sent.ship_to_id'
+        . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND TRIM(parcel.number) <> ''"
+        . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
+    $shipping = 'CASE WHEN ' . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
+        . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL OR ' . $due('ship_date') . ' OR ' . $due('delivery_date')
+        . " OR (sent.show_shipped_quantity <> 0 AND sent.shipped_quantity > 0))) THEN 'partial'"
+        . " WHEN orders.status <> 'cancelled' AND " . $lines . ") THEN 'none' ELSE '' END";
+
+    $labels = array(
+        array('expr' => $payment, 'labels' => array(
+            'short' => lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(''))),
+            'account_waits' => lang('On account'),
+            'stripe' => lang('Payment pending on Stripe'),
+            'paypal' => lang('Payment pending on PayPal'),
+            'offline' => pg_order_offline_unpaid_label(array('payment_method' => 'Offline Payment')),
+            'refunded' => lang('Refunded'),
+            'partly' => lang('Partially refunded'),
+            'account' => lang('Put on account'),
+            'paid' => lang('Paid'),
+        )),
+        array('expr' => $shipping, 'labels' => array(
+            'delivered' => lang('Delivered'),
+            'shipped' => lang('Shipped'),
+            'partial' => lang('Partially shipped'),
+            'none' => lang('Not shipped'),
+        )),
+    );
+
+    if ($filter['paid_known']) {
+        // The amber pill beside the status.
+        $labels[] = array('expr' => 'IF(' . $quick('awaiting_payment') . ' OR ' . $short . ', 1, 0)', 'labels' => array('1' => lang('Awaiting Payment')));
+    }
+
+    return $labels;
+}
+
+/** The Order Date cell's date as SQL, in the site's order ("5 Mar 2024"). */
+function pg_order_page_list_date_sql($start, $stop)
+{
+    $months = array();
+
+    foreach (pg_short_month_names() as $month) {
+        $months[] = "'" . escape($month) . "'";
+    }
+
+    $part = function ($format) use ($start, $stop) {
+        return pg_site_time_sql('orders.order_date', $format, $start, $stop);
+    };
+    $month = 'ELT(' . $part('%c') . ', ' . implode(', ', $months) . ')';
+    $tokens = array('j' => $part('%e'), 'M' => $month, 'Y' => $part('%Y'));
+    $parts = array();
+
+    foreach (str_split(pg_date_pattern('plain', DATE_FORMAT)) as $character) {
+        $parts[] = $tokens[$character] ?? "'" . escape($character) . "'";
+    }
+
+    return 'CONCAT(' . implode(', ', $parts) . ')';
+}
+
+/** What the search reads: the cells as they are shown, hidden columns too. */
+function pg_order_page_list_search(array $filter)
+{
+    $separators = pg_number_separators();
+    $symbol = defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+    $amount = 'FORMAT(' . pg_order_page_list_amount_sql() . ' / 100, 2)';
+    $columns = array(
+        'orders.order_number',
+        pg_order_page_list_customer_sql(),
+        'orders.billing_first_name',
+        'orders.billing_last_name',
+        // The product the Products cell names: the first line's.
+        "(SELECT COALESCE(NULLIF(line_product.short_description, ''), line.product_name) FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
+            . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
+        'user.user_username',
+        'orders.tracking_code',
+        'contacts.member_id',
+        pg_order_page_list_date_sql($filter['start'], $filter['stop']),
+        array(
+            'expr' => ($separators['thousands'] === '') ? 'REPLACE(' . $amount . ", ',', '')" : $amount,
+            'term' => function ($term) use ($separators, $symbol) {
+                return pg_order_page_list_amount_term($term, $separators, $symbol);
+            },
+        ),
+    );
+
+    if (AFFILIATE_PROGRAM == true) {
+        $columns[] = 'orders.affiliate_code';
+    }
+
+    $statuses = array();
+
+    foreach (array('incomplete', 'complete', 'exported', 'cancelled') as $status) {
+        $statuses[$status] = pg_order_status_pill($status)[0];
+    }
+
+    $unsure = defined('ERP_EDOC_PARASUT_UNSURE') ? ERP_EDOC_PARASUT_UNSURE : '?';
+    $labels = array_merge(array(
+        array('expr' => 'orders.status', 'labels' => $statuses),
+        array('expr' => "IF(orders.type IN ('local', 'marketplace'), orders.type, 'online')", 'labels' => array('local' => lang('Local'), 'marketplace' => lang('Marketplace'), 'online' => lang('Online'))),
+        array('expr' => "IF((orders.card_number <> '' AND LEFT(orders.card_number, 1) <> '*') OR (orders.card_verification_number <> '' AND LEFT(orders.card_verification_number, 1) <> '*'), 1, 0)", 'labels' => array('1' => lang('Yes'))),
+        // The mark of an invoice Paraşüt never answered, in hex: a ? in the
+        // SQL would be taken for a placeholder (parasut_order_invoice_unsure()).
+        array('expr' => 'IF(LEFT(TRIM(orders.parasut_invoice_id), ' . strlen($unsure) . ') = 0x' . bin2hex($unsure) . ', 1, 0)', 'labels' => array('1' => lang('Check Paraşüt'))),
+    ), pg_order_page_list_pill_search($filter));
+
+    return array('columns' => $columns, 'labels' => $labels);
+}
+
+/** How many tracking numbers each order has: one query for the rows read. */
+function pg_order_page_list_parcel_counts(array $ids)
+{
+    $ids = pg_order_list_ids($ids);
+
+    return $ids ? array_map('intval', array_column((array) db_items(
+        'SELECT order_id, COUNT(*) AS parcels FROM shipping_tracking_numbers WHERE order_id IN (' . implode(', ', $ids) . ') GROUP BY order_id'), 'parcels', 'order_id')) : array();
+}
+
+/** The rows of a batch, each query once for all of them. */
+function pg_order_page_list_rows(array $records, array $filter, array $quick_edit, $one_currency)
+{
+    $ids = array_column($records, 'id');
+    $context = array(
+        'cart_totals' => pg_order_list_cart_totals($records),
+        'states' => pg_order_list_row_states($records, $filter['paid_known'], $filter['today']),
+        'profits' => $filter['profit_on'] ? erp_order_profit_for_orders($ids) : array(),
+        'parcels' => (ECOMMERCE_SHIPPING == true) ? pg_order_page_list_parcel_counts($ids) : array(),
+        'profit_on' => $filter['profit_on'],
+        'paid_known' => $filter['paid_known'],
+        'quick_edit' => $quick_edit,
+        // Written out: a later batch's address is api.php.
+        'back' => PATH . SOFTWARE_DIRECTORY . '/view_orders.php',
+        'one_currency' => $records ? (bool) call_user_func($one_currency) : true,
+    );
+    $rows = array();
+
+    foreach ($records as $record) {
+        $rows[] = pg_order_page_list_row($record, $context);
+    }
+
+    return $rows;
+}
+
+/** One order's row. */
+function pg_order_page_list_row(array $row, array $context)
+{
+    $id = (int) $row['id'];
+    $status = (string) $row['status'];
+    $order_number = (string) $row['order_number'];
+    $url = 'view_order.php?id=' . $id . '&send_to=' . urlencode($context['back']);
+    $cart_total = $context['cart_totals'][$id] ?? null;
+    $amount = pg_order_list_amount_minor($status, $row['total'], $cart_total);
+    $state = $context['states'][$id] ?? array();
+    $quick_edit = $context['quick_edit'];
+
+    // An order that came from a marketplace is named so: the marketplace has
+    // its own dispatch clock and its own customer.
+    $types = array('local' => lang('Local'), 'marketplace' => lang('Marketplace'));
+
+    // Card data still readable: a number or a code not starred out.
+    $card_data = '';
+
+    foreach (array('card_number', 'card_verification_number') as $name) {
+        if (((string) $row[$name] !== '') && (mb_substr((string) $row[$name], 0, 1) !== '*')) {
+            $card_data = '<span class="material-icons" aria-hidden="true">task_alt</span><span class="visually-hidden">' . h(lang('Yes')) . '</span>';
+        }
+    }
+
+    $tracking = '';
+
+    if (!empty($context['parcels'][$id]) && ($status !== 'incomplete')) {
+        $tracking = '
+            <a class="pg-icon-button pg-icon-button-sm position-relative" href="' . h($url . '#trackin_number_from_view_orders') . '" title="' . h(lang('Shipment Tracking')) . '">
+                <i class="bi bi-truck" aria-hidden="true"></i>
+                <span class="visually-hidden">' . h(lang('Shipment Tracking')) . '</span>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-subtle theme-success">' . (int) $context['parcels'][$id] . '</span>
+            </a>';
+    }
+
+    // "Cancel Order" in the row's menu posts to cancel_order.php, not to the
+    // bulk actions. It MUST NOT be a <form>: the row stands inside the page's
+    // form, and the parser drops a nested form's start tag, so the button
+    // would submit the bulk form. A plain button carries the order's id and
+    // the screen's script posts one shared form outside the page's.
+    $cancel = '';
+
+    if (!in_array($status, array('cancelled', 'canceled', 'incomplete'), true)) {
+        $cancel = '<li><button type="button" class="menu-item fg-emphasis-danger pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '"><i class="bi bi-x-octagon me-3" aria-hidden="true"></i>' . h(lang('Cancel Order')) . '</button></li>';
+    }
+
+    $output_customer = pg_order_list_customer_text($row['billing_first_name'], $row['billing_last_name'], $row['billing_company'], $row['contact_first_name'], $row['contact_last_name']);
+
+    // An unfinished order has no number yet: its link is named by the
+    // customer, else by the id.
+    $output_row_name = (trim($order_number) !== '') ? $order_number : (($output_customer !== '') ? $output_customer : '#' . $id);
+
+    $cells = array(
+        'order_number' => pg_list_cell(pg_commerce_list_open_link($url, h($output_row_name))),
+        'customer' => pg_list_cell(pg_order_list_customer_html($output_customer)),
+        'payment' => pg_list_cell(pg_order_list_pill_html($state['payment'] ?? null), 'align-middle text-nowrap'),
+        'shipping' => pg_list_cell(pg_order_list_pill_html($state['shipping'] ?? null), 'align-middle text-nowrap'),
+        'items' => pg_list_cell(pg_order_list_items_html($state['items'] ?? null)),
+        'first_name' => pg_list_cell(h($row['billing_first_name'])),
+        'last_name' => pg_list_cell(h($row['billing_last_name'])),
+        // Only a complete or exported order's status changes on the list.
+        'status' => pg_list_cell(pg_order_list_status_html($row, $context['paid_known']), 'align-middle',
+            isset($quick_edit['status']['options'][$status]) ? pg_list_edit_cell_attributes($quick_edit, 'status', $id, $status) : array()),
+        'type' => pg_list_cell(h($types[(string) $row['type']] ?? lang('Online'))),
+        'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], $cart_total, $row)),
+        'user' => pg_list_cell(h($row['username'])),
+        'tracking_code' => pg_list_cell(h($row['tracking_code'])),
+        'member_id' => pg_list_cell(h($row['member_id'])),
+        'affiliate_code' => pg_list_cell(h($row['affiliate_code'])),
+        'card_data' => pg_list_cell($card_data),
+        'order_date' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => $row['order_date']))), 'datetime', (int) $row['order_date'] ?: null),
+        'actions' => pg_list_cell($tracking . ' ' . pg_list_row_ask_menu($cancel), 'align-middle text-nowrap'),
+    );
+
+    if ($context['one_currency']) {
+        $cells['total'] = pg_list_cell_export($cells['total'], 'money', $amount);
+    }
+
+    if ($context['profit_on']) {
+        // The profit is counted in the base currency whatever the order's.
+        $cells['profit'] = pg_list_cell(erp_order_profit_list_cell($context['profits'][$id] ?? null));
+
+        if (isset($context['profits'][$id])) {
+            $cells['profit'] = pg_list_cell_export($cells['profit'], 'money', (int) $context['profits'][$id]['net']);
+        }
+    }
+
+    return array('id' => $id, 'cells' => $cells, 'ref' => pg_list_table_ref('order', $id, $output_row_name, 'bi-bag-check'));
+}
+
+/** The columns the rows are drawn from. */
+function pg_order_page_list_select($paid_known)
+{
+    return 'orders.id, orders.billing_first_name, orders.billing_last_name, orders.billing_company, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,'
+        . ' orders.status, orders.payment_method, orders.transaction_id, ' . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate, ' : '')
+        . ($paid_known ? 'orders.paid_at, ' : '0 AS paid_at, ')
+        . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ', '
+        . (pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount, ' : '0 AS refunded_amount, ')
+        . (pg_schema_has('orders', 'erp_on_account') ? 'orders.erp_on_account, ' : '0 AS erp_on_account, ')
+        . 'orders.parasut_exported, orders.parasut_invoice_id, orders.order_number, user.user_username AS username, orders.tracking_code, contacts.member_id, orders.affiliate_code,'
+        . ' orders.card_number, orders.card_verification_number, orders.total, orders.order_date, orders.type';
+}
+
+/**
+ * The list's source, null for a user who may not read it. $params are the
+ * screen's filters (pg_order_page_list_state()).
+ */
+function pg_order_page_list_source($user, $params)
+{
+    if (!pg_order_page_list_allowed($user)) {
+        return null;
+    }
+
+    $state = pg_order_page_list_state($params);
+    $filter = pg_order_page_list_filter($state, $user);
+    $quick_edit = pg_order_quick_edit_columns();
+    $from = pg_order_page_list_from($filter['joins']);
+    $where = preg_replace('/^WHERE /', '', $filter['where']) . ' ' . $filter['status'] . ' ' . $filter['type'];
+
+    // The amounts are written to an Excel export as numbers only while every
+    // order of the list is in the base currency; asked once for all batches.
+    $answer = null;
+    $one_currency = function () use (&$answer, $from, $where) {
+        if ($answer === null) {
+            $base = pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+            $answer = !pg_order_charged_ready()
+                || !db_value('SELECT 1 FROM ' . $from . ' WHERE ' . $where . " AND (UPPER(TRIM(orders.charged_currency)) NOT IN ('', '" . escape($base) . "')) LIMIT 1");
+        }
+
+        return $answer;
+    };
+
+    // The filters hold the typed words as literals. A ? in one is no
+    // placeholder: the literal is closed around it and the ? bound as a word
+    // of its own, and MySQL joins literals that stand side by side.
+    $marks = substr_count($where, '?');
+
+    return pg_list_table_source(array(
+        'list' => 'view_orders',
+        'columns' => pg_order_page_list_columns($filter['profit_on'], $quick_edit),
+        'from' => $from,
+        'where' => str_replace('?', "' ? '", $where),
+        'params' => $marks ? array_fill(0, $marks, '?') : array(),
+        'id' => 'orders.id',
+        'select' => pg_order_page_list_select($filter['paid_known']),
+        // Only these two joins repeat an order.
+        'group' => ($filter['joins']['order_items'] !== '') || ($filter['joins']['ship_tos'] !== ''),
+        'search' => pg_order_page_list_search($filter),
+        'levels' => pg_list_state('view_orders', pg_order_page_list_sort_columns(), pg_order_page_list_sort_default())['sorts'],
+        'created' => 'orders.order_date',
+        'rows' => function ($records) use ($filter, $quick_edit, $one_currency) {
+            return pg_order_page_list_rows($records, $filter, $quick_edit, $one_currency);
+        },
+        'params_out' => $state,
+        'edit' => array('url' => 'view_orders.php', 'columns' => $quick_edit),
+    ));
+}
+
+/**
+ * The orders a bulk action works on, from the list's selection: the rows
+ * picked one by one, or the whole list by its condition, read again with the
+ * user's rights. null when they are more than $limit, false on a failed query.
+ */
+function pg_order_page_list_selected_ids($user, $selection, $limit = 10000)
+{
+    $selection = pg_list_table_selection_parse(is_string($selection) ? json_decode($selection, true) : null, time());
+
+    if (($selection === null) || !pg_order_page_list_allowed($user)) {
+        return array();
+    }
+
+    if ($selection['mode'] !== 'condition') {
+        return (count($selection['ids']) > $limit) ? null : array_map('intval', $selection['ids']);
+    }
+
+    $selected = pg_list_table_selected_ids(pg_order_page_list_source($user, $selection['params']), $selection, $limit);
+
+    if ($selected === false) {
+        return false;
+    }
+
+    return $selected['more'] ? null : $selected['ids'];
+}
+
+/**
+ * Whether an export of the orders carries the currency_code column: always
+ * with several currencies on, else only when an order is in another currency
+ * (a market's), as its amounts would read as base money.
+ */
+function pg_order_page_list_export_currency_on(array $orders, $base, $multicurrency)
+{
+    return $multicurrency || !pg_order_list_one_currency($orders, $base);
+}
+
+/** The currency_code cell of an export: the currency the order's amounts are in. */
+function pg_order_page_list_export_currency_cell(array $order, $base, $column_on)
+{
+    return $column_on ? '"' . pg_csv_formula_guard(pg_order_amount_currency($order, $base)) . '",' : '';
+}

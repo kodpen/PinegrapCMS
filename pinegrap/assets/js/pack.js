@@ -33,7 +33,6 @@
         texts = {};
     }
 
-    var token = root.getAttribute('data-token') || '';
     var shipTo = root.getAttribute('data-ship-to') || '0';
     var form = root.querySelector('[data-pg-pack-scan]');
     var input = document.getElementById('pack_code');
@@ -46,18 +45,23 @@
     function post(data) {
         var body = new URLSearchParams();
 
-        body.append('token', token);
         Object.keys(data).forEach(function (key) {
             body.append(key, data[key]);
         });
 
-        return fetch('pack.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: body.toString()
-        }).then(function (response) {
-            return response.json();
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch('pack.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            }).then(function (response) {
+                return response.json();
+            });
         });
     }
 

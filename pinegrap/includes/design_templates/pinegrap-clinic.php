@@ -62,7 +62,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 
 // ── Node builders ───────────────────────────────────────────────────────
 // Same shapes the editor's createNode() produces; the editor gives every
@@ -318,7 +318,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav mx-xl-auto column-gap-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav flex-xl-wrap mx-xl-auto column-gap-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 gap-xl-3 pb-2 pb-xl-0', lang('Header Actions'), array(
                         $el('a', 'd-inline-flex d-xl-none d-xxl-inline-flex align-items-center gap-2 link-body-emphasis text-decoration-none text-nowrap fw-semibold small', lang('Phone'), array(
                             $icon('bi-telephone', 'text-primary'),
@@ -648,10 +648,10 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
@@ -3224,7 +3224,7 @@ $widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            'https://placehold.co/128x128/ccfbf1/0f766e?text=Dr', lang('Photo')),
+                            'https://placehold.co/128x128/ccfbf1/0f766e?text=Dr', lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Dr. Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                             $para(lang('Family Medicine'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
@@ -3810,9 +3810,24 @@ foreach ($pages as $i => $p) {
     $pages[$i]['tree'] = $searchable_tree($p['tree'], $search_sections[$p['key']], $used);
 }
 
+// What the visits booked online cost: the figures of the price list
+// ($services), the lira's as its Turkish wording gives them.
+$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+$visit_prices = array(
+    'family'   => array('USD' => 80, 'TRY' => 2500),
+    'children' => array('USD' => 90, 'TRY' => 2800),
+    'heart'    => array('USD' => 140, 'TRY' => 4400),
+);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.2',
+    'version'     => '1.5.3',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.
@@ -3822,9 +3837,9 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('First consultation'), 'minutes' => 30, 'price' => 6000),
-            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => 4000),
-            array('name' => lang('Follow-up visit'), 'minutes' => 15, 'price' => 3000),
+            array('name' => $services['family']['title'], 'minutes' => 20, 'price' => $booking_price($visit_prices['family'])),
+            array('name' => $services['children']['title'], 'minutes' => 30, 'price' => $booking_price($visit_prices['children'])),
+            array('name' => $services['heart']['title'], 'minutes' => 40, 'price' => $booking_price($visit_prices['heart'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '12:00'), array('13:00', '17:00')),

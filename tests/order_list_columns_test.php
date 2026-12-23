@@ -63,7 +63,7 @@ function test_order_list_customer_html()
 {
 	pg_assert_same('', pg_order_list_customer_html(''), 'no customer, an empty cell');
 	pg_assert_same('<span class="pg-orders-clip" title="Ada &lt;Lovelace&gt;">Ada &lt;Lovelace&gt;</span>', pg_order_list_customer_html('Ada <Lovelace>'), 'escaped, cut with its title');
-	pg_assert_contains('pg_order_list_customer_html($output_customer)', file_get_contents(dirname(__DIR__) . '/pinegrap/view_orders.php'), 'the list draws the Customer cell with it');
+	pg_assert_contains('pg_order_list_customer_html($output_customer)', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_page_list.php'), 'the list draws the Customer cell with it');
 }
 
 function test_order_list_addresses_feed_the_pill_function()
@@ -123,4 +123,22 @@ function test_order_list_column_queries()
 
 	pg_assert_contains('status', pg_order_list_parcels_sql(array(4), true), 'the parcel status when its column exists');
 	pg_assert_contains("'' AS status", pg_order_list_parcels_sql(array(4), false), 'no status column before its step');
+}
+
+// A product's name with a "<" of its own is read whole on the order, packing
+// and stock screens: strip_tags() took it and everything after it.
+function test_product_title_text_keeps_a_less_than_sign()
+{
+	pg_assert_same('Cable <5 m, red', pg_product_title_text(' Cable <5 m, red '), 'a measure');
+	pg_assert_same('Ali\'s "Çay & Kahve" <Şişli> 100% \\ 🎁', pg_product_title_text('Ali\'s "Çay & Kahve" <Şişli> 100% \\ 🎁'), 'a word in angle brackets');
+	pg_assert_same('Size <M> & <L>', pg_product_title_text('Size <M> & <L>'), 'sizes');
+	pg_assert_same('Mocha & Chair red', pg_product_title_text('<p class="x">Mocha & <b>Chair</b><br /> red</p>'), 'the markup of a text editor goes');
+	pg_assert_same('', pg_product_title_text(null), 'nothing');
+	pg_assert_contains('>Cable &lt;5 m, red</span>', pg_order_list_items_html(array('product_name' => 'Cable <5 m, red', 'line_count' => 1)), 'the orders list');
+
+	foreach (array('order_list', 'pack', 'pick_waves', 'stock_moves') as $module) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+
+		pg_assert_same(0, preg_match('/strip_tags\(\(string\) \(?\$\w+\[\'(?:short_description|product_name|product_title)\'\]/', $source), $module . ': no product name through strip_tags()');
+	}
 }

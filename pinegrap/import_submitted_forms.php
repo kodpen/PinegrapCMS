@@ -46,6 +46,8 @@ if (!$_POST) {
     // submissions, as on Add Submitted Form, so it is not offered.
     $custom_form_options = array('-' . lang('Select') . '-' => '')
         + pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()));
+    // The empty choice is not a form.
+    $custom_form_empty = pg_form_picker_empty_reason($user['role'], count($custom_form_options) - 1);
 
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
@@ -94,7 +96,7 @@ if (!$_POST) {
                                     </div>
                                     <div class="col-12 md:col-6 my-3">
                                         <label class="form-label" for="custom_form_page_id">' . lang('Select the Custom Form') . '</label>
-                                        ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . '
+                                        ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . (($custom_form_empty !== '') ? '<div class="form-text">' . h($custom_form_empty) . '</div>' : '') . '
                                     </div>
                                 </div>
                             </div>
@@ -350,6 +352,14 @@ if (!$_POST) {
                         ?,
                         UNIX_TIMESTAMP())";
                 $complete = ($status_key !== false) ? pg_submitted_form_import_complete($row[$status_key] ?? '') : '1';
+
+                // A word that is no status is not taken for complete, which
+                // would enter the record in an application programme.
+                if ($complete === null) {
+                    $complete = '0';
+                    $file_problems[] = array($line, lang(array('string' => 'The status "{var:1}" is not Complete or Incomplete, so the record was imported as incomplete.', 'vars' => array(mb_strimwidth(trim((string) $row[$status_key]), 0, 60, '…', 'UTF-8')))));
+                }
+
                 $result = db_q($query, array((string) $custom_form_page_id, $complete, (string) $user['id'], (string) generate_form_reference_code(), (string) $user['id'])) or output_error('Query failed.');
                 
                 $submitted_form_id = mysqli_insert_id(db::$con);

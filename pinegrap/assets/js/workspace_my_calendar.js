@@ -41,6 +41,27 @@
         }
     }
 
+    // The site's calendars as a layer (includes/workspace/site_calendars.php),
+    // off until switched on; one choice per browser for My calendar and the
+    // Work Calendar. Which calendars it holds is the server's to decide.
+    var SITE_KEY = 'pg.ws.siteCalendars';
+
+    function siteLayer() {
+        try {
+            return window.localStorage.getItem(SITE_KEY) === '1';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function keepSiteLayer(on) {
+        try {
+            window.localStorage.setItem(SITE_KEY, on ? '1' : '0');
+        } catch (error) {
+            // A private window keeps no choice; the layer is off next time.
+        }
+    }
+
     // A phone: the month's chosen day listed under the grid, the week one
     // day at a time.
     var PHONE = '(max-width: 575.98px)';
@@ -56,6 +77,34 @@
         at.setUTCDate(at.getUTCDate() + count);
 
         return at.toISOString().slice(0, 10);
+    }
+
+    // How many days each time of a plan covers; 0 while it is no longer than
+    // a day (a night from 22:00 to 02:00 is not two days). Days are Y-m-d,
+    // hours H:i, whole is All day.
+    function planDays(start, end, whole, from, until) {
+        var days = Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000);
+
+        function minutes(time) {
+            var part = /^(\d{1,2}):(\d{2})/.exec(time || '');
+
+            return part ? part[1] * 60 + +part[2] : 0;
+        }
+
+        if (!(days > 0)) {
+            return 0;
+        }
+
+        if (whole) {
+            return days + 1;
+        }
+
+        if (days * 1440 + minutes(until || from) - minutes(from) < 1440) {
+            return 0;
+        }
+
+        // Until midnight: the last day itself is not reached.
+        return minutes(until || from) ? days + 1 : days;
     }
 
     function screen(root, h) {
@@ -77,7 +126,9 @@
             template: parseInt(query.get('template') || 0, 10) || 0,
             // On a phone: the month's chosen day and the week's one day.
             picked: '',
-            day: ''
+            day: '',
+            // The site's calendars on the days; never without a switch.
+            site: !!h.cfg.site_calendars && siteLayer()
         };
         var data = null;
         var plans = planKit(h, S, function () { load(); });
@@ -178,10 +229,45 @@
         bar.appendChild(el('div', 'pg-toolbar-grow'));
         frame.appendChild(bar);
 
+        // The site's calendars: a switch at the bar's end, drawn only for a
+        // reader who may open one of them. Where the window has no room left
+        // on the bar it is a line of its own under it.
+        var site = null;
+        var siteNarrow = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        if (h.cfg.site_calendars) {
+            site = h.form.switchRow(h.cfg.site_calendars.label, state.site);
+
+            site.row.title = h.cfg.site_calendars.help;
+            site.row.classList.add('ws-mycal-site');
+            site.input.addEventListener('change', function () {
+                state.site = site.input.checked;
+                keepSiteLayer(state.site);
+                load();
+            });
+        }
+
+        function placeSite() {
+            if (!site) {
+                return;
+            }
+
+            if (siteNarrow && siteNarrow.matches) {
+                root.insertBefore(site.row, card);
+            } else if (site.row.parentNode !== bar) {
+                bar.appendChild(site.row);
+            }
+        }
+
+        if (site && siteNarrow && siteNarrow.addEventListener) {
+            siteNarrow.addEventListener('change', placeSite);
+        }
+
         var card = el('div', 'ws-cal card ws-mycal');
 
         root.appendChild(frame);
         root.appendChild(card);
+        placeSite();
 
         // Turning a phone or widening the window redraws for its width.
         if (window.matchMedia) {
@@ -263,8 +349,19 @@
 
         // ── loading ──
 
+        var loadSerial = 0;
+
         function load() {
-            h.api('ws_my_calendar', { view: state.view, date: state.date }).then(function (result) {
+            var serial = ++loadSerial;
+
+            (state.site
+                ? h.api('ws_site_calendars', { calendar: 'my', view: state.view, date: state.date })
+                : h.api('ws_my_calendar', { view: state.view, date: state.date })).then(function (result) {
+                // Only the answer to the latest question is drawn.
+                if (serial !== loadSerial) {
+                    return;
+                }
+
                 // The calendar read what its cell of the Workspace list counted.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof result.cell_notices === 'number')) {
                     window.PGWsSide.notices('my_calendar', result.cell_notices, result.menu_notices);
@@ -356,6 +453,11 @@
             }
         }
 
+        // The days a plan (or this time of it) covers, '' for one day.
+        function planSpan(event) {
+            return (event.last && event.last > event.first) ? h.dmy(event.first) + ' – ' + h.dmy(event.last) : '';
+        }
+
         function eventChip(event) {
             var item = el(event.readonly && !event.url && !event.plan_id ? 'div' : 'button', 'ws-cal-event ws-kind-' + event.kind);
 
@@ -367,7 +469,9 @@
                 });
             }
 
-            if (event.readonly && !event.url) {
+            if (event.kind === 'site') {
+                item.appendChild(h.icon('bi-globe2', 'me-1'));
+            } else if (event.readonly && !event.url) {
                 item.appendChild(h.icon('bi-calendar2-heart', 'me-1'));
             }
 
@@ -383,19 +487,20 @@
             // A time of a repeating plan, marked before it is opened.
             if (event.repeat) {
                 var repeatIcon = h.icon('bi-arrow-repeat', 'me-1');
-                repeatIcon.setAttribute('aria-label', (S.repeat_options || {})[event.repeat] || '');
+                repeatIcon.setAttribute('aria-label', event.repeat_label || '');
                 repeatIcon.setAttribute('role', 'img');
                 item.appendChild(repeatIcon);
             }
 
-            item.appendChild(document.createTextNode((event.time ? event.time + ' ' : '') + event.title));
+            item.appendChild(document.createTextNode((event.time && !event.continues ? event.time + ' ' : '') + event.title));
 
             // A plan with a roadmap: how many of its steps are done.
             if (event.steps_total && window.PGWsRoadmap) {
                 item.appendChild(el('span', 'ws-roadmap-count pg-tabular', window.PGWsRoadmap.progress(event)));
             }
 
-            item.title = event.title + (event.layer ? ' · ' + event.layer : '') + (event.owner ? ' · ' + s('plan_of').replace('{1}', event.owner) : '');
+            item.title = event.title + (event.layer ? ' · ' + event.layer : '') + (event.owner ? ' · ' + s('plan_of').replace('{1}', event.owner) : '')
+                + (planSpan(event) ? '\n' + planSpan(event) : '');
 
             if (mover) {
                 mover.lift(item, { plan: event }, function () { openEvent(event); });
@@ -413,7 +518,7 @@
 
             return items.concat([
                 { icon: 'bi-check2-square', label: h.t('new_task_here'), action: function () { h.taskDrawer(0, { due_date: day.date, assignees: [h.cfg.me] }, load); } },
-                { icon: 'bi-calendar-plus', label: h.t('add_plan_item'), action: function () { h.planItem(0, { start: day.date, people: [h.cfg.me] }, load); } }
+                { icon: 'bi-calendar-plus', label: s('add_to_board'), action: function () { h.planItem(0, { start: day.date, people: [h.cfg.me] }, load); } }
             ]);
         }
 
@@ -651,8 +756,8 @@
 
             day.events.forEach(function (event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
-                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat && S.repeat_options ? ' · ' + S.repeat_options[event.repeat] : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')),
-                    event.time || h.t('all_day'),
+                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')),
+                    event.continues && event.time ? '' : (event.time || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
             });
 
@@ -672,9 +777,14 @@
             var body = el('div', 'ws-mycal-list');
 
             data.days.forEach(function (day) {
-                // A task over several days is listed once, on its first day
-                // in the range; its row names the whole span.
-                var section = daySection(day, (data.spans || []).filter(function (task) {
+                // A task or a plan over several days is listed once, on its
+                // first day in the range; its row names the whole span.
+                var listed = Object.assign({}, day, {
+                    events: day.events.filter(function (event) {
+                        return !event.continues || day.date === data.from;
+                    })
+                });
+                var section = daySection(listed, (data.spans || []).filter(function (task) {
                     return (task.span_start < data.from ? data.from : task.span_start) === day.date;
                 }));
 
@@ -695,9 +805,8 @@
             var phone = onPhone();
             var weekDay = (data.view === 'week' && phone) ? data.days[shownDay()] : null;
 
-            // On a phone the short name ("Nov 2026") in place of a cut one;
-            // the week's one day by its own name.
-            title.textContent = weekDay ? weekDay.label : ((phone && data.label_short) ? data.label_short : data.label);
+            // The week's one day on a phone by its own name.
+            title.textContent = weekDay ? weekDay.title : data.label;
             title.title = data.label;
             views.set(data.view);
 
@@ -802,6 +911,14 @@
             var last = part.input('date', plan ? plan.end : (defaults.end || defaults.start || h.cfg.today));
             body.appendChild(part.pair(part.field(s('plan_first_day'), first), part.field(s('plan_last_day'), last)));
 
+            // "Last day" is where each time ends, not where the repeat does:
+            // a repeating plan longer than a day says how long each time lasts.
+            var lasts = part.help('');
+
+            lasts.classList.add('ws-mycal-lasts');
+            lasts.setAttribute('role', 'status');
+            body.appendChild(lasts);
+
             first.addEventListener('change', function () {
                 if (!last.value || last.value < first.value) {
                     last.value = first.value;
@@ -881,7 +998,20 @@
 
             var roadmap = null;
 
+            function lastsView() {
+                var days = (mine && repeat.value) ? planDays(first.value, last.value, whole.checked, from.value, until.value) : 0;
+
+                lasts.textContent = days ? (days === 1 ? s('plan_lasts_one') : s('plan_lasts').replace('{1}', days)) : '';
+                lasts.classList.toggle('d-none', !days);
+            }
+
+            [first, last, from, until, whole].forEach(function (control) {
+                control.addEventListener('input', lastsView);
+                control.addEventListener('change', lastsView);
+            });
+
             function repeatView() {
+                lastsView();
                 repeatMore.classList.toggle('d-none', !repeat.value);
                 everyRow.classList.toggle('d-none', !repeat.value);
                 // "Never" leaves the second place of the row empty.
@@ -1222,5 +1352,5 @@
         planKit(h, strings || {}, done || function () {}).drawer(null, values || {});
     }
 
-    window.PGWsMyCalendar = { screen: screen, fromMail: fromMail, fill: fill };
+    window.PGWsMyCalendar = { screen: screen, fromMail: fromMail, fill: fill, siteLayer: siteLayer, keepSiteLayer: keepSiteLayer };
 })();

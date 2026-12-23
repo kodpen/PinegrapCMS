@@ -1295,6 +1295,13 @@
             out.appendChild(cardList(item, words, decide, decideAll));
         }
 
+        // A drafted message to Kodpen (pg_assistant_feedback.js).
+        var feedback = (item.feedback && window.pgAssistantFeedback) ? window.pgAssistantFeedback.card(item.feedback, job.post) : null;
+
+        if (feedback) {
+            out.appendChild(feedback);
+        }
+
         var next = goOn(item, words, job.goOn);
 
         if (next) {

@@ -508,10 +508,14 @@ if (!$_POST) {
 
     // if there are no order date filters, then prepare to output date changer
     if ($order_date_filter_exists == false) {
+        // One moment for the default period and every "current" link, so a
+        // page opened at midnight never mixes two days.
+        $report_now = time();
+
         // A ready report opens on its own days through today; a step of the
         // arrows (start_month in the address) then moves that range.
         if (($ready_report !== null) && !isset($_GET['start_month'])) {
-            $ready_range = pg_ready_report_range($ready_report, $ready_days);
+            $ready_range = pg_ready_report_range($ready_report, $ready_days, $report_now);
 
             if ($ready_range) {
                 $_SESSION['software']['ecommerce']['view_order_report'][$session_index] = $ready_range;
@@ -519,17 +523,12 @@ if (!$_POST) {
         }
 
         // if the date has not been set in the session yet (or an older session
-        // still holds a non-numeric value), populate start and stop days with default, which is the past week
+        // still holds a non-numeric value), populate start and stop days with the default,
+        // the past 31 days
         if ((isset($_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_month']) == false)
             || !ctype_digit((string) $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'])) {
-            $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_month'] = date('m', time() - 2678400);
-            $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_day'] = date('d', time() - 2678400);
-            $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] = date('Y', time() - 2678400);
-            
-            $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['stop_month'] = date('m');
-            $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['stop_day'] = date('d');
-            $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['stop_year'] = date('Y');
-            
+            $_SESSION['software']['ecommerce']['view_order_report'][$session_index] = pg_order_report_default_range($report_now);
+
         // else if the date has been passed in the query string, then set date in session
         } elseif (isset($_GET['start_month']) == true) {
             // The date changer links send zero-padded integers, but the query
@@ -551,45 +550,38 @@ if (!$_POST) {
             }
         }
         
-        $decrease_year['start_month'] = '01';
-        $decrease_year['start_day'] = '01';
-        $decrease_year['start_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] - 1;
-        $decrease_year['stop_month'] = '12';
-        $decrease_year['stop_day'] = '31';
-        $decrease_year['stop_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] - 1;
+        // The arrows of the year unit step from the last year on screen
+        // (pg_list_period_year_steps()).
+        $year_steps = pg_list_period_year_steps($_SESSION['software']['ecommerce']['view_order_report'][$session_index]);
+        $decrease_year = $year_steps['previous'];
 
         $current_year['start_month'] = '01';
         $current_year['start_day'] = '01';
-        $current_year['start_year'] = date('Y');
+        $current_year['start_year'] = date('Y', $report_now);
         $current_year['stop_month'] = '12';
         $current_year['stop_day'] = '31';
-        $current_year['stop_year'] = date('Y');
+        $current_year['stop_year'] = date('Y', $report_now);
 
-        $increase_year['start_month'] = '01';
-        $increase_year['start_day'] = '01';
-        $increase_year['start_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] + 1;
-        $increase_year['stop_month'] = '12';
-        $increase_year['stop_day'] = '31';
-        $increase_year['stop_year'] = $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'] + 1;
+        $increase_year = $year_steps['next'];
 
         // The arrows of the month unit step from the last month on screen
         // (pg_list_period_month_steps()).
         $month_steps = pg_list_period_month_steps($_SESSION['software']['ecommerce']['view_order_report'][$session_index]);
         $decrease_month = $month_steps['previous'];
 
-        $current_month['new_month'] = date('m');
-        $current_month['new_year'] = date('Y');
+        $current_month['new_month'] = date('m', $report_now);
+        $current_month['new_year'] = date('Y', $report_now);
         $current_month['start_month'] = $current_month['new_month'];
         $current_month['start_day'] = '01';
         $current_month['start_year'] = $current_month['new_year'];
         $current_month['stop_month'] = $current_month['new_month'];
-        $current_month['stop_day'] = date('t');
+        $current_month['stop_day'] = date('t', $report_now);
         $current_month['stop_year'] = $current_month['new_year'];
 
         $increase_month = $month_steps['next'];
 
         // The week starts on the panel language's first day (Monday in Turkish).
-        $week_steps = pg_list_period_week_steps($_SESSION['software']['ecommerce']['view_order_report'][$session_index]);
+        $week_steps = pg_list_period_week_steps($_SESSION['software']['ecommerce']['view_order_report'][$session_index], null, $report_now);
         $decrease_week = $week_steps['previous'];
         $current_week = $week_steps['current'];
         $increase_week = $week_steps['next'];
@@ -605,9 +597,9 @@ if (!$_POST) {
         $decrease_day['stop_day'] = $decrease_day['new_day'];
         $decrease_day['stop_year'] = $decrease_day['new_year'];
         
-        $current_day['new_month'] = date('m');
-        $current_day['new_day'] = date('d');
-        $current_day['new_year'] = date('Y');
+        $current_day['new_month'] = date('m', $report_now);
+        $current_day['new_day'] = date('d', $report_now);
+        $current_day['new_year'] = date('Y', $report_now);
         $current_day['start_month'] = $current_day['new_month'];
         $current_day['start_day'] = $current_day['new_day'];
         $current_day['start_year'] = $current_day['new_year'];

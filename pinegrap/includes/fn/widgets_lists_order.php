@@ -43,6 +43,10 @@
 //                    ^^__credit_id^^: the store credit section's cards;
 //   account.tickets  the member's orders that hold event tickets, the
 //                    tickets section (widgets_event_tickets.php);
+//   account.requests the member's support requests, the requests section
+//                    (widgets_support_requests.php);
+//   account.referrals the member's referrals, the referral section's rows
+//                    (widgets_referral.php);
 //   account.volunteering the member's coming volunteer shifts, the
 //                    volunteering section's next shifts (widgets_volunteering.php).
 //
@@ -352,7 +356,7 @@ function pg_sw_list_order_sources()
                 array('__credit_kind_label', lang('Source')),
                 array('__credit_reason', lang('Reason')),
                 array('__credit_state', lang('State (raw text)')),
-                array('__credit_state_label', lang('State')),
+                array('__credit_state_label', lang('Status')),
                 array('__credit_tone', lang('State colour (success, secondary or warning)')),
                 array('__credit_balance', lang('Balance')),
                 array('__credit_amount', lang('Amount')),
@@ -389,9 +393,44 @@ function pg_sw_list_order_sources()
                 array('__tickets_count', lang('Number of tickets')),
                 array('__tickets_count_label', lang('Number of tickets (words)')),
                 array('__tickets_valid', lang('Valid tickets')),
-                array('__tickets_state_label', lang('State')),
+                array('__tickets_state_label', lang('Status')),
                 array('__tickets_tone', lang('State colour (success or secondary)')),
                 array('__tickets_url', lang('Tickets page URL')),
+            ),
+        ),
+        // The member's support requests, latest first, at most 50
+        // (pg_sw_list_account_request_rows()).
+        'account.requests' => array(
+            'family'       => 'account',
+            'key'          => 'account_id',
+            'label'        => lang('Requests of the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__request_number', lang('Request number')),
+                array('__request_subject', lang('Subject')),
+                array('__request_last_answer', lang('Date of the last answer')),
+                array('__request_state', lang('State (open, waiting or closed)')),
+                array('__request_state_label', lang('Status')),
+                array('__request_tone', lang('State colour (success, warning or secondary)')),
+                array('__request_url', lang('Request page URL')),
+            ),
+        ),
+        // The member's referrals, newest first, at most 50
+        // (pg_sw_list_account_referral_rows()).
+        'account.referrals' => array(
+            'family'       => 'account',
+            'key'          => 'account_id',
+            'label'        => lang('Referrals of the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__referral_friend', lang('Friend (initials)')),
+                array('__referral_date', lang('Date')),
+                array('__referral_amount', lang('Amount')),
+                array('__referral_state', lang('State (rewarded or taken_back)')),
+                array('__referral_state_label', lang('Status')),
+                array('__referral_tone', lang('State colour (success or secondary)')),
             ),
         ),
         // The member's coming volunteer shifts in every programme
@@ -410,7 +449,7 @@ function pg_sw_list_order_sources()
                 array('__volunteering_place', lang('Place')),
                 array('__volunteering_role', lang('Role')),
                 array('__volunteering_state', lang('State (signed, offered, asked, waiting or swap)')),
-                array('__volunteering_state_label', lang('State')),
+                array('__volunteering_state_label', lang('Status')),
                 array('__volunteering_tone', lang('State colour (success, warning or info)')),
             ),
         ),
@@ -703,7 +742,11 @@ function pg_sw_list_account_order_total($o)
 }
 
 // The rows of the account list, as pg_sw_list_publish('account') files
-// them: array('account.orders' => array($account_id => rows)). $orders: the
+// them: array('account.orders' => array($account_id => rows)), and the
+// member's support requests as the widget read them, 'account.requests'
+// (pg_support_request_account_shown()), and their referrals likewise,
+// 'account.referrals' (pg_referral_account_shown()): all are filed on every
+// site, a shop or not. $orders: the
 // rows the order history reads (id, order_number, order_date as a unix
 // time, total in major units, status), newest first; $view_url: the view
 // order page ('' for none: the row links nowhere, '#'). The total is what
@@ -724,7 +767,11 @@ function pg_sw_list_account_rows($account_id, $orders, $view_url, $date_format)
             '__order_url'          => ((string)$view_url !== '') ? $view_url . '?id=' . $id : '#',
         );
     }
-    return array('account.orders' => array((int)$account_id => $rows));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_referral.php');
+    return array('account.orders' => array((int)$account_id => $rows))
+        + pg_sw_list_account_request_rows($account_id, pg_support_request_account_shown($account_id))
+        + pg_sw_list_account_referral_rows($account_id, pg_referral_account_shown($account_id));
 }
 
 // The rows of the booking lists, as pg_sw_list_publish('account') files

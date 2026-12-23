@@ -6,7 +6,7 @@ description: A channel's task cards (Board's List view or Tasks tab), Decisions 
 ## Where are the channel's task cards drawn?
 - `taskListInto()` (workspace.js) draws them into `div.ws-task-grid`: in a channel with the board, the Board tab's List view (`workspace-channel-board-tab.md`); without it, the Tasks tab, where `drawTasks()` puts a quiet toolbar (`pg-toolbar ws-pane-toolbar`) with the status select and New task above them (#8688).
 - `.ws-task-grid` flows its cards in columns (`columns: var(--ws-flow-col)`, 34rem, gap 1rem; the empty state `column-span: all`), one column on a phone (#8759). Each `.ws-list-row` is a card (border, 1rem radius, `--pg-card-bg`, `--ws-shadow-soft`, `break-inside: avoid`); a done task is at 75% opacity, its title struck.
-- The card holds `taskRows()`'s whole row: status dot, number, repeat icon, title, due line and tags, progress, notes, priority, people, Mark done. Click or Enter opens the task; hover tints the border in the accent.
+- The card holds `taskRows()`'s whole row: status dot, number, repeat icon, title, due line and tags, progress, notes, files, priority, people, Mark done; the shared parts, and the two lines of a phone: `workspace-task-row-parts.md`. Click or Enter opens the task; hover tints the border in the accent.
 
 ## Which task lists keep their rows?
 - A record's window (`openRecord()`) calls `taskRows()` into its own box: the `.ws-list-row` list with its rules. The card look is scoped to `.ws-task-grid`, not an option of `taskRows()`.

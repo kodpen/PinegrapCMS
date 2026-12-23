@@ -72,9 +72,9 @@ function api_files_dimensions_ready() {
 
 }
 
-// The folder an application's uploads are filed in. Zero means the operator has
-// not chosen one, and the shared helper falls back to the top folder - the same
-// fallback the chat and product upload settings use.
+// The folder an application's uploads are filed in. With none chosen, or one
+// that was deleted or lies in the Recycle Bin, the shared helper falls back as
+// it does for the chat and product upload settings.
 function api_files_upload_folder() {
 
 	return (int)pg_default_upload_folder('api_upload_folder_id');
@@ -450,6 +450,13 @@ function api_files_create($params) {
 
 		}
 
+		// What is filed in the Recycle Bin is deleted for good with it.
+		if (pg_folder_binned((int)$upload_field['upload_folder_id'])) {
+
+			api_fail_validation(lang('A folder in the recycle bin cannot be used here.'), 'field');
+
+		}
+
 	}
 
 	$limit = api_files_size_limit();
@@ -613,6 +620,10 @@ function api_files_create($params) {
 
 	if (($temporary === false) || (@file_put_contents($temporary, $bytes) === false)) {
 
+		if ($temporary !== false) {
+			@unlink($temporary);
+		}
+
 		api_fail_server(lang('The upload could not be written.'));
 
 	}
@@ -651,7 +662,7 @@ function api_files_create($params) {
 
 	$destination = FILE_DIRECTORY_PATH . '/' . $file_name;
 
-	if (!@copy($temporary, $destination)) {
+	if (!pg_file_copy_new($temporary, $destination)) {
 
 		@unlink($temporary);
 

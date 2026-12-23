@@ -4983,7 +4983,7 @@ function ws_flow_js_config($viewer, $mode)
 
     $subjects = array();
 
-    foreach ((function_exists('ws_scheduled_record_types') ? ws_scheduled_record_types() : array()) as $type => $info) {
+    foreach ((function_exists('ws_scheduled_record_types') ? ws_change_flow_kinds(ws_scheduled_record_types()) : array()) as $type => $info) {
         $subjects[] = array('key' => (string) $type, 'label' => (string) $info['label']);
     }
 
@@ -5016,11 +5016,11 @@ function ws_flow_js_config($viewer, $mode)
         // The kinds of record the person may change, with their actions and
         // fields, as the scheduled form offers them.
         $scheduled = function_exists('ws_scheduled_js_config') ? ws_scheduled_js_config($viewer, true) : null;
-        $steps['changes'] = (object) (is_array($scheduled) ? $scheduled['changes'] : array());
+        $steps['changes'] = (object) (is_array($scheduled) ? ws_change_flow_kinds($scheduled['changes']) : array());
 
         // What a condition box looks at: the kinds of record with their
         // fields, and how a value or a count is compared.
-        $steps['records'] = (object) (is_array($scheduled) ? $scheduled['records'] : array());
+        $steps['records'] = (object) (is_array($scheduled) ? ws_change_flow_kinds($scheduled['records']) : array());
         $steps['operators'] = (object) (is_array($scheduled) ? $scheduled['operators'] : array());
         $steps['counts'] = is_array($scheduled) ? $scheduled['counts'] : array();
 
@@ -5310,7 +5310,7 @@ function ws_flow_embed_config($viewer)
 
     $subjects = array();
 
-    foreach ((function_exists('ws_scheduled_record_types') ? ws_scheduled_record_types() : array()) as $type => $info) {
+    foreach ((function_exists('ws_scheduled_record_types') ? ws_change_flow_kinds(ws_scheduled_record_types()) : array()) as $type => $info) {
         $subjects[] = array('key' => (string) $type, 'label' => (string) $info['label']);
     }
 
@@ -5329,8 +5329,8 @@ function ws_flow_embed_config($viewer)
             'operators' => function_exists('ws_scheduled_operators') ? ws_scheduled_operators() : array(),
             'events'    => function_exists('ws_events_js_config') ? ws_events_js_config($viewer) : null,
             'tables'    => function_exists('ws_flow_row_tables') ? ws_flow_row_tables($viewer) : array(),
-            'changes'   => is_array($scheduled) ? $scheduled['changes'] : array(),
-            'records'   => is_array($scheduled) ? $scheduled['records'] : array(),
+            'changes'   => is_array($scheduled) ? ws_change_flow_kinds($scheduled['changes']) : array(),
+            'records'   => is_array($scheduled) ? ws_change_flow_kinds($scheduled['records']) : array(),
             'mcp'       => array(),
         );
 

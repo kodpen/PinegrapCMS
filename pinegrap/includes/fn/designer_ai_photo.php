@@ -355,7 +355,7 @@ function pg_design_ai_photo_find_tool()
         'description' => 'Search free photos on Openverse (CC0 and public domain). Each photo has an id, its size, author and licence. Put one in a picture element of the page with place_photo.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'q'    => array('type' => 'string', 'description' => 'One or two common words to search for, in English for the best results: a photo has to match every word.'),
-            'page' => array('type' => 'integer', 'description' => 'The page of results; twenty photos a page. Ask the next page with the q of the answer: the words that found the photos.'),
+            'page' => array('type' => 'integer', 'description' => 'The page of results. Ask the next page with the q of the answer: the words that found the photos.'),
         ), 'required' => array('q')),
     ));
 }

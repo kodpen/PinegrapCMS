@@ -16,10 +16,7 @@ module: contacts
 - Guest: no id in either direction.
 
 ## By e-mail address?
-- Newest contact: `ws_lead_contact_find()` (`workspace/customer.php`), `includes/workspace/mail.php` (only when the sender passes the mail check).
-- Oldest contact: `pg_event_contact_of_address()` (`fn/events.php`), `pg_booking_agenda_contact_id()`, `pg_booking_message_send()`, `fn/feedback_sends.php`, `ws_flow_mail_contact()`.
-- No order given: `fn/widgets_account.php`, `includes/import/write_contact.php`, `import_contacts.php`, `email_preferences.php`.
-- Why newest in some and oldest in others: not found.
+- Contact: `pg_contact_of_address()`, the oldest of several; who asks it and which queries of their own are left: [[contact-of-address]].
 - User: `user_email` is unique by check, so one hit. A guest order joins an account only when its e-mail is proven (`workflow/decisions-made-product-232.md`).
 - ERP account: erasure and export (`fn/privacy.php`, `fn/privacy_export.php`), only a person's account.
 

@@ -9,10 +9,10 @@ module: panel_screens
 
 ## What is shared, whose way wins, and how big is it?
 1. **The match (small).** `ws_ref_search()` asks its text columns through `pg_list_search_where()`, the panel's way: it already folds I/ı in every panel list. Both find a contact by the full name (the panel: `command-palette-full-name.md`). This is the fix of #17646 and needs no merge.
-2. **The fold (small).** `ws_fold()` calls `pg_list_search_fold()`, the same rule written twice. In the browser the marks fold through `pgFoldTR()` (`search-window.md`).
+2. **The fold (done).** `ws_fold()` calls `pg_list_search_fold()`. In the browser the marks fold through `pgFoldTR()` (`search-window.md`).
 3. **The window (done).** One panel script, `pg_search_window.js` (`search-window.md`); the Workspace's box stands on it.
 4. **The panel on that window (one step; two if the toolbar frame needs its own).** `#SearchBox` and its part of `backend.src.js` go. Kept: chips as the first group, Load More, the settings chip that opens after the window closed, the toolbar's `target=_parent`.
-5. **Record kinds (several).** `ws_record_kinds()` (`refs.php`) grows into the one list: columns, address, the panel's own kinds; `search.php` and `ws_ref_search()` read it; `TYPE_META` goes and the server sends the address. The strict scope of the panel wins in a search. A tag already written keeps resolving as today (`ws_refs_resolve()`). One step for each few kinds; the ten shared ones first.
+5. **Record kinds (done).** `ws_record_kinds()` (`refs.php`) is the one list of columns and addresses of the ten shared kinds, with the panel's strict scope (`workspace/workspace-record-kind-search.md`); the panel's own kinds stand beside it in `ws_panel_record_kinds()` (`command-palette-own-kinds.md`).
 - Order: 1, 2, 3, 4, then 5. Each step is of use if the next is never made.
 
 ## What stays apart, and why?
@@ -27,7 +27,6 @@ module: panel_screens
 - What stands before typing: the last search with its results (#8996), or the last five searches. Suggested: the last search kept, the five under an emptied field.
 - Whether the Workspace's box also finds screens and settings, and the panel's box the Workspace's things for a member. Suggested: the first yes, as the last group; the second only on a picked kind, since every letter would read the messages too.
 - Then on a Workspace screen, whether the top bar's field opens the Workspace's box; today it opens the panel's.
-- A manager no longer finds an administrator's account in the Workspace's search.
 
 ## What was not checked?
 - No sandbox was opened and no speed measured. Everything is read in the code; the sizes are guesses.

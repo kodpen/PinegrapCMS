@@ -37,3 +37,29 @@ function test_flv_template_buttons_fill_their_group()
 	pg_assert_true(strpos($code, 'class="form-control form-select"') !== false, 'the browse select has 5.3.8\'s arrow');
 	pg_assert_same(2, substr_count($code, 'form-group mb-3 input-group'), 'both groups keep their bottom margin on 5.3.8');
 }
+
+// The browse list had no name: a screen reader said "combo box" and its
+// value only.
+function test_flv_browse_list_has_a_name_in_every_copy()
+{
+	$root = dirname(__DIR__) . '/pinegrap/';
+	$files = array_merge(
+		array($root . 'includes/templates/form_list_view.php', $root . 'includes/templates/form_list_view_system.php'),
+		(array) glob($root . 'data/backups/english_default/layouts/*.php')
+	);
+	$seen = 0;
+
+	foreach ($files as $file) {
+		$code = (string) file_get_contents($file);
+		$copies = substr_count($code, 'id="<?=$page_id?>_browse_field_id"');
+
+		if ($copies === 0) {
+			continue;
+		}
+
+		$seen++;
+		pg_assert_same($copies, substr_count($code, 'aria-label="<?=h(lang(\'Browse\'))?>"'), basename($file));
+	}
+
+	pg_assert_true($seen >= 2, 'the templates are read');
+}

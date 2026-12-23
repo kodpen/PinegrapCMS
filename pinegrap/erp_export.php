@@ -148,6 +148,10 @@ if ($_POST) {
     $path = erp_export_temp_path($token, $profile['format']);
 
     if (($path === '') || !erp_export_write($profile, $built, $path)) {
+        if ($path !== '') {
+            @unlink($path);
+        }
+
         $liveform->mark_error('_error', lang('The file could not be written. Check that data/temp is writable.'));
         go($self_url);
     }

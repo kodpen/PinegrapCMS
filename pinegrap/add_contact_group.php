@@ -112,6 +112,13 @@ if (!$_POST) {
         (string) $user['id'],
     ))) or output_error('Query failed.');
 
+    $contact_group_id = (int) mysqli_insert_id(db::$con);
+
+    // Translate on save: a mailing list's name and description go to the
+    // engine.
+    if (function_exists('pg_tr_owner_auto_saved')) {
+        pg_tr_owner_auto_saved('contact_group', $contact_group_id, (int) $user['id']);
+    }
     
     log_activity(lang(array('string'=>'contact group (name: {var:1}) was created','vars'=>$liveform->get_field_value('name') )), $_SESSION['sessionusername']);
 

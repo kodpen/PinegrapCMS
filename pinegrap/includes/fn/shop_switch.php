@@ -34,6 +34,67 @@ function pg_shop_off($on = null)
 }
 
 /**
+ * Whether a form's choice is refused because it needs the shop: the shop is
+ * switched off and the stored record does not have the choice already. Pure
+ * with $on given.
+ *
+ * @param mixed     $value  the choice sent
+ * @param array     $shop   the choices that need the shop
+ * @param string    $stored the stored record's choice, '' for a new record
+ * @param bool|null $on     null reads the site's switch
+ * @return bool
+ */
+function pg_shop_choice_refused($value, array $shop, $stored, $on = null)
+{
+    return is_string($value) && in_array($value, $shop, true) && ($value !== (string) $stored) && pg_shop_off($on);
+}
+
+/**
+ * A form's options (label => value) without the choices that need the shop
+ * while it is switched off. The one the stored record already has stays in
+ * its place, marked, so that the record opens and saves as it is. Pure with
+ * $on given.
+ *
+ * @param array     $options label => value
+ * @param array     $shop    the choices that need the shop
+ * @param string    $stored  the stored record's choice, '' for a new record
+ * @param bool|null $on      null reads the site's switch
+ * @return array label => value
+ */
+function pg_shop_choices(array $options, array $shop, $stored, $on = null)
+{
+    if (!pg_shop_off($on)) {
+        return $options;
+    }
+
+    $left = array();
+
+    foreach ($options as $label => $value) {
+        if (pg_shop_choice_refused($value, $shop, $stored, $on)) {
+            continue;
+        }
+
+        $left[in_array($value, $shop, true) ? $label . ' (' . lang('shop off') . ')' : $label] = $value;
+    }
+
+    return $left;
+}
+
+/**
+ * Whether a classic page has no feed because the shop is switched off: the
+ * Order Form page's feed lists the products the page sells. Pure with $on
+ * given.
+ *
+ * @param string    $page_type the page's type
+ * @param bool|null $on        null reads the site's switch
+ * @return bool
+ */
+function pg_shop_off_page_feed($page_type, $on = null)
+{
+    return ((string) $page_type === 'order form') && pg_shop_off($on);
+}
+
+/**
  * Ends the request with an error screen while the shop is switched off.
  *
  * @return void

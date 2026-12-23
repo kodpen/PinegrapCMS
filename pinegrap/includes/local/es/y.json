@@ -1265,6 +1265,7 @@
     "Your order waits at the counter with your name on it on the day you chose, between 10:00 and 18:00; bring this number. The ticket of a class place, with its code, is on your order's page; we write within a day to agree the class day.": "Su pedido le espera en el mostrador con su nombre el día que eligió, entre las 10:00 y las 18:00; traiga este número. La entrada de una plaza de clase, con su código, está en la página de su pedido; le escribimos en un día para acordar la fecha de la clase.",
     "Your order waits with your name on it between 10:00 and 18:00; the receipt links the ticket of a class place.": "Su pedido le espera con su nombre entre las 10:00 y las 18:00; el recibo enlaza la entrada de una plaza de clase.",
     "Your order waits with your name on it between 10:00 and 18:00; we mail class places with the class day.": "Su pedido le espera con su nombre entre las 10:00 y las 18:00; las plazas en clases las enviamos por correo con la fecha de la clase.",
+    "Your order was received.": "Hemos recibido su pedido.",
     "Your order {var:1} has been shipped": "Se ha enviado su pedido {var:1}",
     "Your order {var:1} has been shipped.": "Se ha enviado su pedido {var:1}.",
     "Your orders": "Sus pedidos",

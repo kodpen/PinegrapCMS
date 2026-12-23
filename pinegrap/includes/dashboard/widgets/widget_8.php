@@ -48,7 +48,7 @@ function pg_dashboard_widget_8($request, $user)
                         ? '<i class="bi bi-x-circle" aria-hidden="true" title="' . lang('Canceled') . '"></i>'
                         : '<i class="bi ' . ($shipped ? 'bi-truck' : 'bi-box-seam') . '" aria-hidden="true" title="' . $ship_title . '"></i>',
                     'name'  => h($name),
-                    'aside' => prepare_amount($order['total'] / 100),
+                    'aside' => pg_order_total_html(array('total' => $order['total'] / 100) + $order),
                     // The state is written out, since the glyph's title
                     // shows on mouse hover only.
                     'meta'  => h($order['order_number'])
@@ -70,7 +70,7 @@ function pg_dashboard_widget_8($request, $user)
                 contacts.first_name,
                 contacts.last_name,
                 orders.reference_code,
-                orders.order_date as timestamp
+                orders.order_date as timestamp" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
             FROM orders
             LEFT JOIN user ON orders.user_id = user.user_id
             LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -94,7 +94,7 @@ function pg_dashboard_widget_8($request, $user)
 
                 // Cart total in minor units; an empty cart has no row.
                 $cart_total = $cart_totals[(int) $cart['id']] ?? 0;
-                $total = pg_format_money($cart_total / 100, BASE_CURRENCY_SYMBOL);
+                $total = pg_order_total_html(array('total' => $cart_total / 100) + $cart);
 
                 $output_link_url = 'view_order.php?id=' . $cart['id'];
 
@@ -202,7 +202,8 @@ function pg_dashboard_widget_8($request, $user)
  * dashboard's Orders card.
  *
  * @param int $limit
- * @return array[] id, order_number, status, total (minor units), timestamp,
+ * @return array[] id, order_number, status, total (minor units of the
+ *                 order's own currency), charged_currency, timestamp,
  *                 name, shipped
  */
 function pg_dashboard_recent_orders($limit)
@@ -217,7 +218,7 @@ function pg_dashboard_recent_orders($limit)
             contacts.last_name,
             orders.tracking_code,
             orders.total,
-            orders.order_date as timestamp
+            orders.order_date as timestamp" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
         FROM orders
         LEFT JOIN user ON orders.user_id = user.user_id
         LEFT JOIN contacts ON orders.contact_id = contacts.id

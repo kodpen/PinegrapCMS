@@ -18,9 +18,15 @@
 
 function get_order_preview($properties) {
 
-    // Nothing of the shop is drawn while it is switched off.
+    // The order this visitor has just placed, above the page's own content so
+    // that a layout saved before the line existed has it too. The designer's
+    // widget draws its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php');
+    $completed_order_line = empty($properties['layout_data_only']) ? pg_completed_order_line() : '';
+
+    // Nothing else of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
-        return '';
+        return $completed_order_line;
     }
 
     // The cart follows the visitor's market first (a country picked on this
@@ -31,7 +37,8 @@ function get_order_preview($properties) {
     $output = get_order_preview_content($properties);
     pg_order_display_end($display);
 
-    return $output;
+    // The widget is answered with an array of values, not with a page.
+    return is_array($output) ? $output : $completed_order_line . $output;
 }
 
 function get_order_preview_content($properties) {
@@ -101,6 +108,11 @@ function get_order_preview_content($properties) {
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
+
+    // A visitor who is not signed in and buys access to a private folder is
+    // told, before paying, that an account will be opened.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $access_account_line = pg_order_access_checkout_line((int) $order_id, USER_LOGGED_IN);
 
     $system = '';
 
@@ -194,7 +206,9 @@ function get_order_preview_content($properties) {
                     WHERE ship_tos.id = ?";
                 
                 $result = db_q($query, array((int) $ship_to_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
+                // The lines that are not shipped (ship_to_id 0) have no row:
+                // every value of the recipient is empty for them.
+                $row = mysqli_fetch_assoc($result) ?: array_fill_keys(array_column(mysqli_fetch_fields($result), 'name'), null);
                 $ship_to_name = $row['ship_to_name'];
                 $salutation = $row['salutation'];
                 $first_name = $row['first_name'];
@@ -210,7 +224,7 @@ function get_order_preview_content($properties) {
                 $arrival_date = $row['arrival_date'];
                 $arrival_date_id = $row['arrival_date_id'];
                 $shipping_method_id = $row['shipping_method_id'];
-                $shipping_method_name = $row['shipping_method_name'];
+                $shipping_method_name = pg_tr_data_text((string) $row['shipping_method_name']);
                 $shipping_method_description = pg_stock_pickup_describe($row['shipping_method_id'], $row['shipping_method_description'], true);
                 $shipping_cost = $row['shipping_cost'] / 100;
                 $original_shipping_cost = $row['original_shipping_cost'] / 100;
@@ -1320,7 +1334,9 @@ function get_order_preview_content($properties) {
                  FROM orders
                  WHERE id = ?";
         $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
+        // Without an order in the session (its answer was lost, or nothing is in
+        // the cart yet) there is no row: every value is empty.
+        $row = mysqli_fetch_assoc($result) ?: array_fill_keys(array_column(mysqli_fetch_fields($result), 'name'), null);
 
         // set billing information values
         $billing_salutation = $row['billing_salutation'];
@@ -1986,6 +2002,7 @@ function get_order_preview_content($properties) {
         $output =
             $form->output_errors() . '
             ' . $form->output_notices() . '
+            ' . $access_account_line . '
             <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/order_preview.php" method="post">
                 ' . get_token_field() . '
                 <input type="hidden" name="page_id" value="' . $page_id . '" />
@@ -2092,6 +2109,7 @@ function get_order_preview_content($properties) {
         // country was deleted meanwhile.
         foreach ($ship_tos as $pickup_key => $pickup_ship_to) {
             $ship_tos[$pickup_key]['shipping_method_description'] = pg_stock_pickup_describe($pickup_ship_to['shipping_method_id'], $pickup_ship_to['shipping_method_description']);
+            $ship_tos[$pickup_key]['shipping_method_name'] = pg_tr_data_text((string) $pickup_ship_to['shipping_method_name']);
             $ship_tos[$pickup_key]['country'] = pg_geo_country_label_site($pickup_ship_to['country']);
         }
 
@@ -3416,7 +3434,8 @@ function get_order_preview_content($properties) {
 
         $layout_data = array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => $form->get_messages() . $access_account_line,
+            'access_account_line' => $access_account_line,
             'form' => $form,
             'attributes' => $attributes,
             'recipients' => $recipients,

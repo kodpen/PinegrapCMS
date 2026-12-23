@@ -48,14 +48,22 @@ function ws_change_decision_open($type)
 /**
  * The fields a decision leaves out of a kind it lists: a new campaign's one
  * more address is a person's, and its contact groups are open to the people
- * who reach them, while the whole channel reads the decision. Pure.
+ * who reach them, while the whole channel reads the decision. A task note's
+ * and a time entry's words open to whoever sees their task, and a decision
+ * is never deleted. Pure.
  *
  * @param string $type
  * @return string[]
  */
 function ws_change_decision_left_out($type)
 {
-    return ((string) $type === 'campaign') ? array('contact_group_ids', 'excluded_contact_group_ids', 'email_address') : array();
+    $left_out = array(
+        'campaign'       => array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'),
+        'task_note_edit' => array('text'),
+        'task_time'      => array('note'),
+    );
+
+    return $left_out[(string) $type] ?? array();
 }
 
 /**
@@ -111,7 +119,7 @@ function ws_change_sees($viewer, $type, $right, $row)
     }
 
     if ((string) $type !== 'booking') {
-        return true;
+        return !function_exists('ws_ai_tk_sees') || ws_ai_tk_sees($viewer, (string) $type, $row);
     }
 
     if ((int) $row['record_id'] > 0) {
@@ -136,8 +144,11 @@ function ws_change_sees($viewer, $type, $right, $row)
  */
 function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
 {
-    if ((string) $kind['tag'] !== '') {
-        return '<#' . $kind['tag'] . ':' . (int) $record_id . '>';
+    // A deleted task has no tag until it is back.
+    $tag = ((string) $kind['tag'] !== '') ? (string) $kind['tag'] : (string) ($kind['done_tag'] ?? '');
+
+    if ($tag !== '') {
+        return '<#' . $tag . ':' . (int) $record_id . '>';
     }
 
     $name = (ws_change_decision_private($type) || ((string) $name === '')) ? (string) $label : (string) $name;
@@ -317,6 +328,11 @@ function ws_change_reader_name($viewer, $type, $id)
             $record = (is_array($record) && (ws_wtable_access($viewer, ws_wtable((int) $record['table_id'])) !== '')) ? $record : null;
             break;
 
+        case 'task_note_edit':
+        case 'task_time':
+        case 'task_restore':
+            return ws_ai_tk_name($viewer, (string) $type, $id);
+
         case 'plan_item':
             $record = ws_change_record($type, $id);
             $record = (is_array($record) && ws_can_edit_event($viewer, $record)) ? $record : null;
@@ -331,6 +347,11 @@ function ws_change_reader_name($viewer, $type, $id)
         case 'event_location':
         case 'glossary_term':
         case 'group_members':
+        case 'bundle_publish':
+        case 'ad':
+        case 'ad_region':
+        case 'auto_dialog':
+        case 'common_region':
             $record = ws_change_allowed($viewer, $type, $id) ? ws_change_record($type, $id) : null;
             break;
     }

@@ -93,7 +93,7 @@ $panel_dir    = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_
 $panel_url    = $panel_dir . '/welcome.php';
 $comments_url = $panel_dir . '/view_comments.php';
 $forms_url    = $panel_dir . '/view_submitted_forms.php';
-$shop         = defined('ECOMMERCE') && ECOMMERCE;
+$shop         = pg_design_template_shop_on();
 
 // ── Node builders ───────────────────────────────────────────────────────
 // Same shapes the editor's createNode() produces; the editor gives every

@@ -289,6 +289,13 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// A bulk campaign held because it was over a day late
+	// (includes/fn/campaign_hold.php): the shared line for whoever manages
+	// every campaign, manager and above; its maker's own line for them.
+	if ($action == 'campaign_held') {
+		return (($target > 0) || ($rights['role'] < 3));
+	}
+
 	// A booking's move in a staff member's own calendar that was written back
 	// (includes/fn/booking_agenda.php): always addressed to them.
 	if ($action == 'booking_refused') {
@@ -432,6 +439,13 @@ function pg_notification_visible($notification, $rights)
 	// an order's profit.
 	if ($action == 'erp_profit_loss') {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+	}
+
+	// Unpaid bank transfer orders held back from being cancelled
+	// (includes/fn/transfer_cancel_wait.php): for whoever may manage orders,
+	// as the order lines; an application needs orders:read.
+	if ($action == 'transfer_cancel_wait') {
+		return ((ECOMMERCE === true) && $rights['manage_ecommerce'] && (!isset($rights['orders_read']) || $rights['orders_read']));
 	}
 
 	// Anything else - a message written by the software itself - is for
@@ -755,6 +769,42 @@ function pg_notification_comment_texts($comment, $message)
 	return $texts;
 }
 
+/**
+ * The period a "Goal reached" line names: "This year" while the span the
+ * goal was reached in still runs, that span's own name ("2026", "Q4 2026",
+ * "Dec 2026", its first day for a day or a week) once it has ended, since
+ * the line is worded when it is read.
+ *
+ * @param string $span      a key of pg_dashboard_v2_goal_spans()
+ * @param int    $timestamp when the line was written; 0 when unknown
+ * @param int    $now       unix time
+ * @return string plain text; '' for an unknown span
+ */
+function pg_notification_goal_period($span, $timestamp, $now)
+{
+	// layout.php first: it defines the constant the others check.
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+	$labels = pg_dashboard_v2_goal_span_labels();
+
+	if (!isset($labels[$span])) {
+		return '';
+	}
+
+	$reached = pg_dashboard_v2_goal_span($span, $timestamp);
+
+	if (($timestamp <= 0) || ($now < $reached['end'])) {
+		return $labels[$span];
+	}
+
+	return pg_dashboard_v2_goal_span_name($span, $reached['start'], array(
+		'day'     => pg_date_pattern('plain', null, false),
+		'months'  => pg_short_month_names(),
+		'quarter' => lang('Q{var:1} {var:2}'),
+	));
+}
+
 // title, description and details are returned as HTML: the dropdown inserts
 // them as markup (details carries a <br/>), so every value that came from the
 // row is escaped here. The row's title is whatever the creator passed - a
@@ -967,6 +1017,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'campaign_held') {
+
+		// The row keeps the campaign's name and its numbers; the words are
+		// made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+
+		$held_words = pg_campaign_held_bell_display($notification);
+		$display['title']       = h($held_words['title']);
+		$display['description'] = h($held_words['description']);
+		$display['url']         = $held_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
 	} elseif ($action == 'booking_refused') {
 
 		// The row's title names the booking; reference_id is its id, opened on
@@ -1036,19 +1100,12 @@ function pg_notification_display($notification, $reader_role = null)
 		// title keeps the goal's name, order_total the figure reached,
 		// product_id the target and form_id the span's key
 		// (pg_dashboard_v2_goal_bell()).
-		$spans = array(
-			'day'     => lang('Today'),
-			'week'    => lang('This week'),
-			'month'   => lang('This month'),
-			'quarter' => lang('This quarter'),
-			'year'    => lang('This year'),
-		);
-		$span = (string) ($notification['form_id'] ?? '');
+		$period = pg_notification_goal_period((string) ($notification['form_id'] ?? ''), (int) ($notification['timestamp'] ?? 0), time());
 		$brief = lang(array('string' => '{var:1} of {var:2}', 'vars' => array((string) ($notification['order_total'] ?? ''), (string) ($notification['product_id'] ?? ''))));
 		$goal_name = (string) ($notification['title'] ?? '');
 		$display['title']  = h(lang(array('string' => 'You reached your goal "{var:1}".', 'vars' => array($goal_name))));
 		$display['short']  = h(lang(array('string' => 'Goal reached: {var:1}', 'vars' => array($goal_name))));
-		$display['brief']  = h($brief . (isset($spans[$span]) ? ' · ' . $spans[$span] : ''));
+		$display['brief']  = h($brief . (($period === '') ? '' : ' · ' . $period));
 		$display['url']    = 'welcome.php';
 		$display['icon']   = 'assets/images/notification-general.png';
 		$display['badge']  = 'assets/images/notification-general-badge.png';
@@ -1131,9 +1188,11 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the number of open quotes about to run out, form_id the
 		// first of them (named when it is the only one) and order_total the
-		// days the notice looked ahead (includes/erp/alerts.php).
+		// days the notice looked ahead, or 'ended' for quotes whose last day
+		// had passed when it was written (includes/erp/alerts.php).
 		$count    = (int) $notification['title'];
 		$quote_id = (int) ($notification['form_id'] ?? 0);
+		$ended    = ((string) ($notification['order_total'] ?? '') === 'ended');
 		$days     = (int) ($notification['order_total'] ?? 0);
 		$number   = '';
 
@@ -1141,11 +1200,19 @@ function pg_notification_display($notification, $reader_role = null)
 			$number = (string) db_value("SELECT full_number FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1");
 		}
 
-		$display['title']       = lang('Quotes about to expire');
-		$display['description'] = ($number !== '')
-			? lang(array('string' => 'Quote {var:1} expires within {var:2} days.', 'vars' => array(h($number), $days)))
-			: lang(array('string' => '{var:1} quote(s) expire within {var:2} days.', 'vars' => array($count, $days)));
-		$display['url']         = ($number !== '') ? 'edit_erp_quote.php?id=' . $quote_id : 'erp_quotes.php?state=open';
+		if ($ended) {
+			$display['title']       = lang('Quotes have expired');
+			$display['description'] = ($number !== '')
+				? lang(array('string' => 'Quote {var:1} has expired.', 'vars' => array(h($number))))
+				: lang(array('string' => '{var:1} quote(s) have expired.', 'vars' => array($count)));
+		} else {
+			$display['title']       = lang('Quotes about to expire');
+			$display['description'] = ($number !== '')
+				? lang(array('string' => 'Quote {var:1} expires within {var:2} days.', 'vars' => array(h($number), $days)))
+				: lang(array('string' => '{var:1} quote(s) expire within {var:2} days.', 'vars' => array($count, $days)));
+		}
+
+		$display['url']         = ($number !== '') ? 'edit_erp_quote.php?id=' . $quote_id : 'erp_quotes.php?state=' . ($ended ? 'expired' : 'open');
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
@@ -1271,7 +1338,8 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'privacy_request') {
 
-		// title holds the request's id, order_total the days left (7 or 2),
+		// title holds the request's id, order_total the days really
+		// left when it was written (0 once the time has passed),
 		// or 'marketplace' for an erasure eBay asked for when one of the
 		// shop's buyers closed their eBay account (includes/fn/ebay.php).
 		if ((string) ($notification['order_total'] ?? '') === 'marketplace') {
@@ -1279,8 +1347,20 @@ function pg_notification_display($notification, $reader_role = null)
 			$display['short']       = lang('eBay account deletion');
 			$display['description'] = h(lang('eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Data requests.'));
 		} else {
-			$display['title']       = h(lang(array('string' => 'A privacy request ends within {var:1} days', 'vars' => array((int) ($notification['order_total'] ?? 0)))));
-			$display['short']       = lang('Privacy request ending');
+			$days_left = (int) ($notification['order_total'] ?? 0);
+
+			if ($days_left <= 0) {
+				$display['title'] = h(lang('The time to answer a privacy request has passed: answer it now.'));
+			} elseif ($days_left === 1) {
+				$display['title'] = h(lang('A privacy request must be answered within a day.'));
+			} else {
+				$display['title'] = h(lang(array('string' => 'A privacy request ends within {var:1} days', 'vars' => array($days_left))));
+			}
+
+			// The drawer shows the short title and, under it, the sentence
+			// with the days; the device banner shows the sentence alone.
+			$display['short']       = ($days_left <= 0) ? lang('Privacy request overdue') : lang('Privacy request ending');
+			$display['brief']       = $display['title'];
 			$display['description'] = h(lang('Answer it from Contacts › Privacy centre › Data requests.'));
 		}
 
@@ -1313,6 +1393,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['description'] = (isset($notification['title']) && ((string) $notification['title'] !== $code)) ? h($notification['title']) : '';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'transfer_cancel_wait') {
+
+		// title is the number of orders, order_total the end of the wait and
+		// form_id the date of the oldest order (pg_transfer_cancel_notice()).
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
+
+		$display['title']       = lang('Bank transfer orders past their time');
+		$display['description'] = h(pg_transfer_cancel_wait_text((int) $notification['title'], (int) ($notification['order_total'] ?? 0)));
+		$display['url']         = pg_transfer_cancel_orders_url((int) ($notification['form_id'] ?? 0), time());
+		$display['icon']        = 'assets/images/notification-order.png';
+		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['glyph']       = 'bi-bank';
 		$display['action']      = $action;
 	}
 
@@ -1677,6 +1771,11 @@ function pg_notification_module($action)
 
 	if ($action === 'workspace') {
 		return 'team';
+	}
+
+	// Unpaid bank transfer orders held back from being cancelled.
+	if ($action === 'transfer_cancel_wait') {
+		return 'shop';
 	}
 
 	return 'system';

@@ -195,9 +195,23 @@ $dealership_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
 ));
 
+// What the workshop's visits cost; the test drive and the brake check are
+// free.
+$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+$workshop_prices = array(
+    'service' => array('USD' => 130, 'EUR' => 120, 'GBP' => 105, 'TRY' => 4500),
+    'tyres'   => array('USD' => 25, 'EUR' => 23, 'GBP' => 20, 'TRY' => 800),
+);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Car Dealership'),
-    'version'     => '2.2.3',
+    'version'     => '2.2.4',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the stock and the contact page are, and the contact page's
     // map.
@@ -209,8 +223,8 @@ return array(
     'booking'     => array(
         'services' => array(
             array('name' => lang('Test drive'), 'minutes' => 30, 'price' => 0),
-            array('name' => lang('Yearly service'), 'minutes' => 120, 'price' => 450000),
-            array('name' => lang('Tyre change'), 'minutes' => 45, 'price' => 80000),
+            array('name' => lang('Yearly service'), 'minutes' => 120, 'price' => $booking_price($workshop_prices['service'])),
+            array('name' => lang('Tyre change'), 'minutes' => 45, 'price' => $booking_price($workshop_prices['tyres'])),
             array('name' => lang('Brake check'), 'minutes' => 30, 'price' => 0),
         ),
         'staff'    => array('hours' => array(

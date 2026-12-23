@@ -106,6 +106,23 @@ function pg_products_import_row_has_text($row)
     return false;
 }
 
+// The columns of a row whose cell is only what a spreadsheet left of the
+// product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
+// comes back as 12345678905 or 1,23457E+10. $positions are the number columns
+// of the file by name, $stored the product's row.
+function pg_products_import_damaged_numbers($row, $positions, $stored)
+{
+    $damaged = array();
+
+    foreach ($positions as $column => $position) {
+        if (isset($row[$position], $stored[$column]) && pg_sheet_damaged_number($row[$position], $stored[$column])) {
+            $damaged[] = $column;
+        }
+    }
+
+    return $damaged;
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more
@@ -470,11 +487,13 @@ function pg_products_import_xlsx_column($reference)
     return ($number > 0) ? ($number - 1) : 0;
 }
 
-// A day count as the date the importer's columns are written in.
-function pg_products_import_xlsx_date($serial)
+// A .xlsx cell's day count as the date the importer's columns are written in.
+function pg_products_import_xlsx_date($serial, $date1904 = false)
 {
-    // Day 0 is 30 December 1899 -- the offset carries the 1900 leap year that
-    // the format has been wrong about since Lotus 1-2-3.
+    // Day 0 is 30 December 1899. A day of a workbook counting from 1904 is
+    // moved to that count, as are Excel's days before 1 March 1900; a time
+    // alone, under one day, stays (pg_sheet_xlsx_cell(), the sheet reader).
+    $serial = ($date1904 && ((float) $serial >= 1)) ? ((float) $serial + 1462) : pg_sheet_excel_serial($serial);
     $stamp = ((float) $serial - 25569) * 86400;
 
     return gmdate(((((float) $serial) == floor((float) $serial)) ? 'Y-m-d' : 'Y-m-d H:i:s'), (int) round($stamp));
@@ -504,6 +523,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comm
     $zero_styles = pg_sheet_xlsx_zero_styles($zip, pg_sheet_xlsx_part($zip, 'styles', 'xl/styles.xml'));
 
     $strings_part = pg_sheet_xlsx_part($zip, 'sharedstrings', 'xl/sharedStrings.xml');
+    $date1904 = pg_office_xlsx_date1904((string) pg_zip_entry_contents($zip, pg_sheet_xlsx_workbook($zip)['part'], PG_OFFICE_MAX_DOM, $unread));
 
     $zip->close();
 
@@ -617,7 +637,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comm
                     if (($value != '') && (is_numeric($value))) {
 
                         if (isset($date_styles[$style])) {
-                            $value = pg_products_import_xlsx_date($value);
+                            $value = pg_products_import_xlsx_date($value, $date1904);
                         } elseif (isset($zero_styles[$style])) {
                             // A code or barcode shown with leading zeros.
                             $padded = pg_sheet_zero_pad(array('t' => 'n', 'v' => (string) $value), $zero_styles[$style]);

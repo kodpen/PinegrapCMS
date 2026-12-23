@@ -32,6 +32,15 @@ function pg_cf_draft_key($page_id, $kind = 'form')
     return 'pg-cf-draft:' . $kind . ':' . $page_id;
 }
 
+/**
+ * Whose answers a browser draft kept on this page holds: the signed-in
+ * account's id, 0 for a guest.
+ */
+function pg_cf_draft_person()
+{
+    return (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? max(0, (int)USER_ID) : 0;
+}
+
 // Is $node a step break (the palette's "Step", bound to section form_step)?
 function pg_cf_is_step_break($node)
 {
@@ -264,7 +273,7 @@ function _pg_cf_steps_progress_html($steps, $draft_key = '')
     $total = count($steps);
     $count = lang(array('string' => 'Step {var:1} of {var:2}', 'vars' => array('%1', '%2')));
     $html  = '<nav class="pg-cf-progress mb-3" data-pg-step-progress hidden aria-label="' . h(lang('Form steps')) . '"'
-           . ($draft_key !== '' ? ' data-pg-draft="' . h($draft_key) . '"' : '') . '>'
+           . ($draft_key !== '' ? ' data-pg-draft="' . h($draft_key) . '" data-pg-draft-person="' . pg_cf_draft_person() . '"' : '') . '>'
            . '<p class="small text-body-secondary mb-1" data-pg-step-count data-pg-step-text="' . h($count) . '" aria-live="polite">'
            . h(str_replace(array('%1', '%2'), array('1', (string)$total), $count)) . '</p>'
            . '<div class="progress mb-2" role="presentation"><div class="progress-bar" data-pg-step-bar style="width: '
@@ -316,8 +325,10 @@ function _pg_cf_steps_nav_html($index, $total)
  * Never kept: file, password and hidden inputs (a signature's value, the
  * form's tokens), card fields (autocomplete cc-*), the CAPTCHA box and a
  * signature pad. A submission that goes (not prevented) and "Start over"
- * remove it. Off inside a same-site frame: the editor's canvas and its
- * prototype play.
+ * remove it. It names whose answers it holds (data-pg-draft-person): a
+ * guest's follows them through the sign-in, an account's is shown to that
+ * account only, never to who uses the browser after its sign-out. Off inside
+ * a same-site frame: the editor's canvas and its prototype play.
  */
 function pg_cf_steps_script()
 {
@@ -332,12 +343,13 @@ function pg_cf_steps_script()
          // The draft: key, store (null when sessionStorage is refused) and
          // the controls it may hold.
          . 'var key=prog?prog.getAttribute("data-pg-draft"):"",store=null,restart=prog?prog.querySelector("[data-pg-step-restart]"):null;'
+         . 'var who=prog?(prog.getAttribute("data-pg-draft-person")||"0"):"0";'
          . 'var framed=false;try{framed=!!window.frameElement;}catch(x){}'
          . 'if(key&&!framed){try{store=window.sessionStorage;store.getItem(key);}catch(x){store=null;}}'
          . 'var keep=function(c){var t=(c.type||"").toLowerCase(),ac=(c.getAttribute("autocomplete")||"").toLowerCase();'
          . 'return !!c.name&&["file","password","hidden","submit","button","reset","image"].indexOf(t)===-1'
          . '&&ac.indexOf("cc-")!==0&&!c.closest(".captcha,[data-pg-signature]");};'
-         . 'var save=function(){if(!store)return;var d={step:cur,v:{}};Array.prototype.forEach.call(form.elements,function(c){'
+         . 'var save=function(){if(!store)return;var d={step:cur,who:who,v:{}};Array.prototype.forEach.call(form.elements,function(c){'
          . 'if(!keep(c))return;var l=d.v[c.name]||(d.v[c.name]=[]);'
          . 'if(c.type==="checkbox"||c.type==="radio"){if(c.checked)l.push(c.value);}'
          . 'else if(c.tagName==="SELECT"){Array.prototype.forEach.call(c.options,function(o){if(o.selected)l.push(o.value);});}'
@@ -345,7 +357,7 @@ function pg_cf_steps_script()
          . 'try{store.setItem(key,JSON.stringify(d));}catch(x){}if(restart)restart.hidden=false;};'
          . 'var drop=function(){if(!store)return;try{store.removeItem(key);}catch(x){}if(restart)restart.hidden=true;};'
          . 'var load=function(){if(!store)return null;var d=null;try{d=JSON.parse(store.getItem(key)||"null");}catch(x){}'
-         . 'if(!d||typeof d.v!=="object")return null;var seen={};'
+         . 'if(!d||typeof d.v!=="object"||((d.who||"0")!=="0"&&d.who!==who))return null;var seen={};'
          . 'Array.prototype.forEach.call(form.elements,function(c){if(!keep(c)||!Object.prototype.hasOwnProperty.call(d.v,c.name))return;'
          . 'var l=d.v[c.name];if(!Array.isArray(l))return;'
          . 'if(c.type==="checkbox"||c.type==="radio"){c.checked=l.indexOf(c.value)!==-1;}'
@@ -403,6 +415,9 @@ function pg_cf_steps_script()
          . 'var refused=form.querySelector("[aria-invalid=true]"),draft=refused?null:load(),start=refused?index(refused):0;'
          . 'if(draft&&typeof draft.step==="number"&&draft.step>=0&&draft.step<steps.length)start=draft.step;'
          . 'show(start<0?0:start,false);'
+         // A guest's draft becomes the account's at once: it must not stay
+         // open to the next person when nothing more is typed.
+         . 'if(draft&&(draft.who||"0")!==who)save();'
          // An answer that hides or shows a step: the count and the
          // buttons follow, and a step that went away gives way.
          . 'var follow=function(){show(cur,false);};form.addEventListener("input",follow);form.addEventListener("change",follow);'

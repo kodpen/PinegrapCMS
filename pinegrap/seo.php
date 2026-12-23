@@ -2309,6 +2309,15 @@ function pg_seo_page_toolbar($page_id, $style_id = 0, $user = null, $options = a
             .pg_seo_band_danger{ color: var(--pg-sp-danger); }
             .pg_seo_band_none{ color: var(--pg-sp-muted); }
             #software_seo_panel[hidden]{ display: none; }
+            /* The editing bar, its buttons and this panel are fixed: printed,
+               they would lie over the text of every sheet. */
+            @media print{
+                #software_toolbar,
+                #software_pinegrap_button_container,
+                #software_seo_panel{
+                    display: none !important;
+                }
+            }
             .pg_seo_tb_top{
                 display: flex;
                 align-items: center;

@@ -120,7 +120,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -352,7 +352,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -599,7 +599,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -781,7 +781,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -916,7 +916,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($field['type'] == 'information'): ?>
 		<?=$field['information']?>
 		<?php else: ?>
-		<dt><?=$field['label']?></dt>
+		<dt><?=h($field['label'])?></dt>
 		<dd><?=$field['data_info']?></dd>
 		<?php endif ?>
 		<?php endforeach ?>
@@ -967,11 +967,14 @@ if (!defined('PG_INIT_LOADED')) {
 <div class="buttons">
 	<?php if ($status === 'incomplete'):?>  
 		<?php // if this incomplete order is not the active order, then prepare to output retrieve button
-			if ($order_id != ($_SESSION['ecommerce']['order_id'] ?? '')):?>  
+			// (Retrieve and Reorder fill a cart, so not while the shop is switched off)
+			if (($order_id != ($_SESSION['ecommerce']['order_id'] ?? '')) && !pg_shop_off()):?>  
            		<a href="<?=OUTPUT_PATH?><?=OUTPUT_SOFTWARE_DIRECTORY?>/order_history_retrieve_order.php?id=<?=$order_id?><?=get_token_query_string_field()?>" class="software_button_primary">Retrieve</a>&nbsp;&nbsp;&nbsp;
             <?php endif;?>
     <?php else:?>
+    	<?php if (!pg_shop_off()):?>
     	<a href="<?=OUTPUT_PATH?><?=OUTPUT_SOFTWARE_DIRECTORY?>/order_history_reorder.php?id=<?=$order_id?><?=get_token_query_string_field()?>" class="software_button_primary">Reorder</a>&nbsp;&nbsp;&nbsp;
+    	<?php endif;?>
     <?php endif;?>
     <a href="<?=h($my_account_url) ?>" class="software_button_secondary back_button"><?=lang('Back') ?></a>
     <?php if ($status === 'incomplete'):?>  

@@ -22,6 +22,9 @@ if (!defined('PG_PANEL_ACTIONS')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
+// How every record kind is searched: those shared with the Workspace's box and
+// the panel's own. Read whether the Workspace is on or not.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 
 function pg_panel_backend_search($request, $action)
 {
@@ -44,10 +47,7 @@ function pg_panel_backend_search($request, $action)
 
     // Role helpers
     $role = (int) $user['role']; // 0=admin,1=designer,2=manager,3=user
-    $can_design = ($role <= 1);
     $can_manage = ($role <= 2);
-    $can_ecommerce = ($role <= 2) || !empty($user['manage_ecommerce']);
-    $can_manage_forms = ($role <= 2) || !empty($user['manage_forms']);
     $can_contacts = ($role <= 2) || !empty($user['manage_contacts']);
 
     // Each chip is offered under the rule of the main-menu entry that opens
@@ -163,30 +163,54 @@ function pg_panel_backend_search($request, $action)
     };
 
     // Each type's query keeps to the records its edit screen would open for
-    // this viewer (pg_panel_search_scope_sql()), so a result never ends on
+    // this viewer (ws_record_search_scope()), so a result never ends on
     // "Access denied" and the per-type cap counts only those.
-    $folder_ids = ($role == 3) ? get_folders_that_user_has_access_to($user['id']) : array();
+    $reader = array(
+        'id' => (int) $user['id'],
+        'role' => $role,
+        'folder_ids' => ($role == 3) ? get_folders_that_user_has_access_to($user['id']) : array()
+    );
 
-    $add = function ($type, $id, $name, $sub, $score, $extra = array ()) use (&$results) {
+    // The query as the shared kinds match it: spaces typed twice are one, and
+    // "#1045" is the number 1045.
+    $words = ws_record_search_spaced($search);
+    $words = (ws_ref_search_number($words) !== '') ? ws_ref_search_number($words) : $words;
+
+    // The matching records of a kind of ws_record_kinds() or
+    // ws_panel_record_kinds(), best first. $columns: what the result shows;
+    // $where: a narrower condition; $tie: the order of records that match
+    // equally well.
+    $find = function ($kind, $columns, $where = '', $tie = '') use ($search, $words, $turkish, $reader, $rank, $per_limit) {
+        if (!ws_record_module_on($kind)) {
+            return array();
+        }
+
+        $entry = ws_searched_record_kind($kind)['search'];
+
+        return db_items(
+            "SELECT " . $entry['id'] . " AS id, $columns
+             FROM " . $entry['from'] . "
+             WHERE " . pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader) . $where . "
+             " . $rank($entry['title'], ($tie !== '') ? $tie : $entry['id'], isset($entry['number']) ? $words : null) . "
+             LIMIT $per_limit"
+        );
+    };
+
+    $add = function ($type, $id, $name, $sub, $score, $extra = array ()) use (&$results, $base_url) {
         $results[] = array_merge(array(
             'type' => $type,
             'id' => $id,
             'name' => $name,
             'sub' => $sub,
-            'score' => $score
+            'score' => $score,
+            'url' => pg_panel_search_address($type, $id, $base_url . '/')
         ), $extra);
     };
 
     // ── Pages (folders the viewer may edit) ──────────────────────────────
     // Pages, forms and files in the Recycle Bin are left out everywhere
     // below: they are found on the Recycle Bin screen only.
-    $rows = db_items(
-        "SELECT page_id AS id, page_name AS name, page_type AS type
-         FROM page
-         WHERE " . pg_panel_search_match_sql(array('page_name'), $search, $turkish) . pg_panel_search_scope_sql('folder', $role, 'page_folder', $folder_ids) . pg_designer_not_binned_sql('page_folder') . "
-         " . $rank('page_name', 'page_id') . "
-         LIMIT $per_limit"
-    );
+    $rows = $find('page', 'page.page_name AS name, page.page_type AS type');
     foreach ($rows as $r) {
         // The type's name as the page list shows it; the stored code goes
         // along for the result's icon (PAGE_ICONS, backend.src.js).
@@ -197,22 +221,7 @@ function pg_panel_backend_search($request, $action)
     // ── Files (folders the viewer may edit) ──────────────────────────────
     // Design files only for designers and up, and never a document the ERP
     // module keeps: the file window refuses both.
-    $file_where = pg_panel_search_scope_sql('folder', $role, 'folder', $folder_ids) . pg_designer_not_binned_sql('folder');
-    if (!$can_design) {
-        $file_where .= ' AND design = 0';
-    }
-    if (waf_table_has_column('files', 'erp_doc_type')) {
-        $file_where .= " AND erp_doc_type = ''";
-    }
-    // Nor a volunteer's document, which opens for its programme's people only.
-    $file_where .= pg_volunteer_doc_files_sql();
-    $rows = db_items(
-        "SELECT id, name, folder AS folder_id, design
-         FROM files
-         WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . $file_where . "
-         " . $rank('name', 'id') . "
-         LIMIT $per_limit"
-    );
+    $rows = $find('file', 'files.name, files.folder AS folder_id, files.design');
     foreach ($rows as $r) {
         $add(
             'file',
@@ -224,58 +233,29 @@ function pg_panel_backend_search($request, $action)
         );
     }
 
-    // ── Menus (designer+, as edit_menu.php) ──────────────────────────────
-    if ($can_design) {
-        $rows = db_items(
-            "SELECT id, name
-             FROM menus
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
+    // ── The panel's own kinds (menus, calendars, campaign profiles, styles,
+    //    regions, short links), each for the roles its screens open to ─────
+    foreach (ws_panel_record_kinds() as $kind => $entry) {
+        if ($role > $entry['role']) {
+            continue;
+        }
+
+        $by = $entry['address_by'] ?? '';
+        $detail = $entry['search']['detail'];
+        $rows = $find($kind, $entry['search']['title'] . ' AS name'
+            . (($by !== '') ? ', ' . $by . ' AS address_by' : '')
+            . (($detail !== '') ? ', ' . $detail . ' AS detail' : ''));
+
         foreach ($rows as $r) {
-            $add('menu', $r['id'], $r['name'], '', $score_fn($r['name']));
+            $add($kind, $r['id'], $r['name'], $r['detail'] ?? '', $score_fn($r['name']), array(
+                'url' => ws_record_address($kind, $r['id'], $base_url . '/', $r['address_by'] ?? '')
+            ));
         }
     }
 
-    // ── Calendars (manager+) ──────────────────────────────────────────────
-    if ($can_manage) {
-        $rows = db_items(
-            "SELECT id, name
-             FROM calendars
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('calendar', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-    }
-
-    // ── Email campaign profiles (manager+) ────────────────────────────────
-    if ($can_manage) {
-        $rows = db_items(
-            "SELECT id, name
-             FROM email_campaign_profiles
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('email_campaign', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-    }
-
-    // ── Forms (manager+ or manage_forms) ──────────────────────────────────
-    if ($can_manage_forms) {
-        $rows = db_items(
-            "SELECT page_id AS id, page_name AS name
-             FROM page
-             WHERE " . pg_form_page_sql('page') . "
-               AND " . pg_panel_search_match_sql(array('page_name'), $search, $turkish) . pg_panel_search_scope_sql('folder', $role, 'page_folder', $folder_ids) . pg_designer_not_binned_sql('page_folder') . "
-             " . $rank('page_name', 'page_id') . "
-             LIMIT $per_limit"
-        );
+    // ── Forms (manager+ or manage_forms, feature on) ──────────────────────────────────
+    if ($gate['forms']) {
+        $rows = $find('page', 'page.page_name AS name', ' AND ' . pg_form_page_sql('page'));
         foreach ($rows as $r) {
             $add('form', $r['id'], $r['name'], '', $score_fn($r['name']));
         }
@@ -283,31 +263,17 @@ function pg_panel_backend_search($request, $action)
 
     // ── Users (manager+; only accounts below the viewer's role) ──────────
     if ($can_manage) {
-        $rows = db_items(
-            "SELECT user_id AS id,
-                    user_username AS name,
-                    user_email AS sub
-             FROM user
-             WHERE " . pg_panel_search_match_sql(array('user_username', 'user_email'), $search, $turkish) . pg_panel_search_scope_sql('user_role', $role, 'user_role') . "
-             " . $rank('user_username', 'user_id') . "
-             LIMIT $per_limit"
-        );
+        $rows = $find('user_account', 'user.user_username AS name, user.user_email AS sub');
         foreach ($rows as $r) {
             $add('user', $r['id'], $r['name'], $r['sub'], $score_fn($r['name'], $r['sub']));
         }
     }
 
-    // ── E-commerce (manager+ or manage_ecommerce) ────────────────────────
-    if ($can_ecommerce) {
+    // ── E-commerce (manager+ or manage_ecommerce, feature on) ────────────────────────
+    if ($gate['ecommerce']) {
         // Products; not those in the Recycle Bin, which the catalogue lists
         // no longer show either.
-        $rows = db_items(
-            "SELECT id, name, short_description, image_name
-             FROM products
-             WHERE " . pg_panel_search_match_sql(array('name', 'short_description'), $search, $turkish) . pg_catalog_bin_live_sql('products') . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
+        $rows = $find('product', 'products.name, products.short_description, products.image_name');
         foreach ($rows as $r) {
             $add(
                 'product',
@@ -320,25 +286,13 @@ function pg_panel_backend_search($request, $action)
         }
 
         // Product groups
-        $rows = db_items(
-            "SELECT id, name
-             FROM product_groups
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . pg_catalog_bin_live_sql('product_groups') . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
+        $rows = $find('product_group', 'product_groups.name, product_groups.short_description');
         foreach ($rows as $r) {
-            $add('product_group', $r['id'], $r['name'], '', $score_fn($r['name']));
+            $add('product_group', $r['id'], $r['name'], $r['short_description'], $score_fn($r['name'], $r['short_description']));
         }
 
         // Offers
-        $rows = db_items(
-            "SELECT id, code, description
-             FROM offers
-             WHERE " . pg_panel_search_match_sql(array('code', 'description'), $search, $turkish) . "
-             " . $rank('code', 'id') . "
-             LIMIT $per_limit"
-        );
+        $rows = $find('offer', 'offers.code, offers.description');
         foreach ($rows as $r) {
             $add(
                 'offer',
@@ -349,23 +303,16 @@ function pg_panel_backend_search($request, $action)
             );
         }
 
-        // Orders — search by order_number, customer name, email
-        $order_query = ltrim(pg_panel_search_one_spaced($search), '#');
-        $s_order_num = escape(pg_list_like_pattern($order_query));
-        $s_order_exact = escape($order_query);
-        $s_order_prefix = escape(substr(pg_list_like_pattern($order_query), 1));
-        $rows = db_items(
-            "SELECT
-                orders.id,
-                orders.order_number,
-                TRIM(" . pg_panel_search_name_sql('contacts.first_name', 'contacts.last_name') . ") AS customer
-             FROM orders
-             LEFT JOIN contacts ON orders.contact_id = contacts.id
-             WHERE orders.status != 'incomplete'
-               AND (orders.order_number LIKE '$s_order_num'
-                OR " . pg_panel_search_person_sql('contacts.first_name', 'contacts.last_name', array('contacts.email_address'), $search, $turkish) . ")
-             ORDER BY CASE WHEN orders.order_number = '$s_order_exact' THEN 0 WHEN orders.order_number LIKE '$s_order_prefix' THEN 1 ELSE 2 END, orders.order_date DESC, orders.id
-             LIMIT $per_limit"
+        // Orders: the customer is the contact, else who was billed (an
+        // order placed without an account).
+        $rows = $find(
+            'order',
+            "orders.order_number,
+             COALESCE(NULLIF(TRIM(" . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . "), ''),
+                 NULLIF(TRIM(" . ws_record_name_sql('orders.billing_first_name', 'orders.billing_last_name') . "), ''),
+                 orders.billing_company) AS customer",
+            '',
+            'orders.order_date DESC, orders.id'
         );
         foreach ($rows as $r) {
             $add(
@@ -373,44 +320,20 @@ function pg_panel_backend_search($request, $action)
                 $r['id'],
                 '#' . $r['order_number'],
                 $r['customer'],
-                pg_panel_search_score($r['order_number'], $order_query, $r['customer'])
+                pg_panel_search_score($r['order_number'], $words, $r['customer'])
             );
-        }
-    }
-
-    // ── Design: styles + design files (designer+) ────────────────────────
-    if ($can_design) {
-        $rows = db_items(
-            "SELECT style_id AS id, style_name AS name, style_type AS style_type
-             FROM style
-             WHERE " . pg_panel_search_match_sql(array('style_name'), $search, $turkish) . "
-             " . $rank('style_name', 'style_id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            // The palette builds edit_<style_type>_style.php from this value,
-            // so only the two edit screens that exist pass.
-            $style_type = in_array($r['style_type'], array('system', 'custom'), true) ? $r['style_type'] : '';
-            $add('style', $r['id'], $r['name'], '', $score_fn($r['name']), array('style_type' => $style_type));
         }
     }
 
     // ── Contacts / Rehber (manager+ or manage_contacts) ──────────────────
     if ($can_contacts) {
-        $contact_group_ids = ($role == 3) ? get_items_user_can_edit('contact_groups', $user['id']) : array();
-        $contact_name = 'TRIM(' . pg_panel_search_name_sql('c.first_name', 'c.last_name') . ')';
-        $contact_query = pg_panel_search_one_spaced($search);
-        $rows = db_items(
-            "SELECT c.id,
-                    $contact_name AS name,
-                    COALESCE(NULLIF(c.email_address,''), NULLIF(c.company,'')) AS sub,
-                    f.name AS file_name,
-                    c.image
-             FROM contacts c
-             LEFT JOIN files f ON f.id = c.file_id AND c.file_id > 0
-             WHERE " . pg_panel_search_person_sql('c.first_name', 'c.last_name', array('c.email_address', 'c.company'), $search, $turkish) . pg_panel_search_scope_sql('contact_group', $role, 'c.id', $contact_group_ids) . "
-             " . $rank($contact_name, 'c.id', $contact_query) . "
-             LIMIT $per_limit"
+        // The picture's file is read apart, as the join is this box's alone.
+        $rows = $find(
+            'contact',
+            'TRIM(' . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . ") AS name,
+             COALESCE(NULLIF(contacts.email_address,''), NULLIF(contacts.company,'')) AS sub,
+             (SELECT files.name FROM files WHERE files.id = contacts.file_id AND contacts.file_id > 0) AS file_name,
+             contacts.image"
         );
         foreach ($rows as $r) {
             $name = $r['name'] ?: lang('Unknown');
@@ -419,84 +342,20 @@ function pg_panel_backend_search($request, $action)
                 $r['id'],
                 $name,
                 $r['sub'],
-                pg_panel_search_score($r['name'], $contact_query, $r['sub']),
+                pg_panel_search_score($r['name'], $words, $r['sub']),
                 array('image' => pg_panel_search_picture($r['file_name'], $r['image']))
             );
         }
     }
 
-    // ── Regions (designer+) ───────────────────────────────────────────────
-    if ($can_design) {
-        $rows = db_items(
-            "SELECT cregion_id AS id, cregion_name AS name
-             FROM cregion
-             WHERE cregion_designer_type = 'no'
-               AND " . pg_panel_search_match_sql(array('cregion_name'), $search, $turkish) . "
-             " . $rank('cregion_name', 'cregion_id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('common_region', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-
-        $rows = db_items(
-            "SELECT cregion_id AS id, cregion_name AS name
-             FROM cregion
-             WHERE cregion_designer_type = 'yes'
-               AND " . pg_panel_search_match_sql(array('cregion_name'), $search, $turkish) . "
-             " . $rank('cregion_name', 'cregion_id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('design_region', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-
-        $rows = db_items(
-            "SELECT id, name
-             FROM login_regions
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('login_region', $r['id'], $r['name'], '', $score_fn($r['name']));
-        }
-    }
-
-    // ── Short links (manager+) ────────────────────────────────────────────
-    if ($can_manage) {
-        $rows = db_items(
-            "SELECT id, name, destination_type
-             FROM short_links
-             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . " AND name <> ''
-             " . $rank('name', 'id') . "
-             LIMIT $per_limit"
-        );
-        foreach ($rows as $r) {
-            $add('short_link', $r['id'], $r['name'], $r['destination_type'], $score_fn($r['name']));
-        }
-    }
-
     // ── Bookings (the agenda's viewers: roles 0-2, a role-3 staff member
-    //    their own) by the customer's name or e-mail address ─────────────
+    //    their own) by the customer, the service or the number ───────────
     if (pg_booking_ready()) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+        $rows = $find('booking', 'bookings.name, bookings.email, bookings.start_at', '', 'bookings.start_at DESC, bookings.id');
 
-        $booking_scope = pg_booking_agenda_user_scope($user);
-
-        if ($booking_scope !== false) {
-            $rows = db_items(
-                "SELECT bookings.id, bookings.name, bookings.email, bookings.start_at
-                 FROM bookings
-                 WHERE bookings.status <> 'held'
-                   AND " . pg_panel_search_match_sql(array('bookings.name', 'bookings.email'), $search, $turkish) . pg_booking_agenda_scope_sql($booking_scope) . "
-                 " . $rank('bookings.name', 'bookings.start_at DESC, bookings.id') . "
-                 LIMIT $per_limit"
-            );
-            foreach ($rows as $r) {
-                $sub = pg_booking_agenda_time($r['start_at'], true) . (((string) $r['email'] !== '') ? ' · ' . $r['email'] : '');
-                $add('booking', $r['id'], $r['name'], $sub, $score_fn($r['name'], $r['email']));
-            }
+        foreach ($rows as $r) {
+            $sub = pg_booking_agenda_time($r['start_at'], true) . (((string) $r['email'] !== '') ? ' · ' . $r['email'] : '');
+            $add('booking', $r['id'], $r['name'], $sub, $score_fn($r['name'], $r['email']));
         }
     }
 
@@ -523,44 +382,22 @@ function pg_panel_search_match_sql($columns, $search, $turkish = null)
     }, $where['sql']);
 }
 
-// The WHERE condition of a record that holds a person's name in two columns:
-// a query of one word is asked of each column, one with a space of the two
-// joined as the result shows them ("Ada Moss"), which finds what either
-// column alone would. $others: the record's further columns.
-function pg_panel_search_person_sql($first, $last, $others, $search, $turkish = null)
+// The WHERE condition of a kind of ws_record_kinds() or
+// ws_panel_record_kinds(): its columns under the panel lists' match.
+function pg_panel_search_record_sql($kind, $search, $turkish = null)
 {
-    $query = pg_panel_search_one_spaced($search);
-
-    if (strpos($query, ' ') === false) {
-        return pg_panel_search_match_sql(array_merge(array($first, $last), $others), $search, $turkish);
-    }
-
-    $sql = pg_panel_search_match_sql(array(pg_panel_search_name_sql($first, $last)), $query, $turkish);
-
-    if ($others) {
-        $sql = '(' . $sql . ' OR ' . pg_panel_search_match_sql($others, $search, $turkish) . ')';
-    }
-
-    return $sql;
+    return ws_record_search_where($kind, $search, function ($names, $exact, $words) use ($turkish) {
+        return pg_panel_search_match_sql(array_merge($names, $exact), $words, $turkish);
+    });
 }
 
-// A first and a last name column as one SQL text. CONCAT_WS() leaves out a
-// half that is NULL, where CONCAT() would answer NULL for the whole name;
-// REPLACE() makes one space of the two a name saved with a space at its end
-// gives. Both are kept few: the expression is worked out for every row, up
-// to three times (pg_list_search_where()).
-function pg_panel_search_name_sql($first, $last)
+// The address a result of a kind opens (ws_record_address()), a form being
+// found by its page.
+function pg_panel_search_address($type, $id, $base)
 {
-    return "REPLACE(CONCAT_WS(' ', $first, $last), '  ', ' ')";
-}
+    $shared = array('form' => 'page', 'user' => 'user_account');
 
-// The query with every run of white space as one space; text that is not
-// valid UTF-8 stays as it is.
-function pg_panel_search_one_spaced($search)
-{
-    $spaced = preg_replace('/\s+/u', ' ', (string) $search);
-
-    return is_string($spaced) ? $spaced : (string) $search;
+    return ws_record_address($shared[$type] ?? $type, $id, $base);
 }
 
 // The whole address of a result's picture, or null when it has none: a file

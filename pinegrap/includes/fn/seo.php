@@ -943,6 +943,120 @@ function pg_sfv_stats_ready($recheck = false)
     return $cached;
 }
 
+/**
+ * The folder uploads chosen for a folder really go into.
+ *
+ * A folder outside the Recycle Bin is kept. None chosen, or one that was
+ * deleted: the top folder. A folder in the bin, itself or by a folder above
+ * it: the bin's purge deletes its files, so they go into the top folder, or
+ * else into the first folder outside the bin on the way it was deleted from,
+ * whichever is not more open than the folder was. Pure.
+ *
+ * @param array $rows      folder_id => folder_parent, folder_access_control_type
+ * @param int   $folder_id the chosen folder
+ * @param int   $bin_id    the Recycle Bin folder, 0 for none
+ * @param array $origins   folder in the bin => the folder it was deleted from
+ * @param int   $top_id    the top folder
+ * @return int 0 when both are more open
+ */
+function pg_upload_folder_live($rows, $folder_id, $bin_id, $origins, $top_id)
+{
+    $folder_id = (int) $folder_id;
+    $bin_id = (int) $bin_id;
+    $top_id = (int) $top_id;
+
+    if (!isset($rows[$folder_id])) {
+        return $top_id;
+    }
+
+    if (!pg_folder_in_bin_chain($rows, $folder_id, $bin_id)) {
+        return $folder_id;
+    }
+
+    // A folder in the bin keeps its own type; one without a type had that of
+    // the first typed folder above it, where it was before it was deleted.
+    $type = '';
+    $origin = $folder_id;
+    $visited = array();
+
+    while (($origin > 0) && pg_folder_in_bin_chain($rows, $origin, $bin_id)) {
+        if (($origin === $bin_id) || isset($visited[$origin])) {
+            $origin = 0;
+            break;
+        }
+
+        $visited[$origin] = true;
+
+        if ($type === '') {
+            $type = (string) $rows[$origin]['folder_access_control_type'];
+        }
+
+        $parent = (int) $rows[$origin]['folder_parent'];
+        $origin = ($parent === $bin_id) ? (int) ($origins[$origin] ?? 0) : $parent;
+    }
+
+    if (!isset($rows[$origin])) {
+        $origin = 0;
+    }
+
+    if (($type === '') && ($origin > 0)) {
+        $type = pg_folder_access_resolve($rows, $origin, $bin_id);
+    }
+
+    // A type that cannot be told counts as private.
+    $open = array('private' => 0, 'membership' => 1, 'registration' => 2, 'guest' => 3, 'public' => 4);
+    $limit = $open[$type] ?? 0;
+
+    foreach (array($top_id, $origin) as $candidate) {
+        if (isset($rows[$candidate]) && (($open[pg_folder_access_resolve($rows, $candidate, $bin_id)] ?? 4) <= $limit)) {
+            return $candidate;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The private "Private uploads" folder under the top folder, made on first
+ * use: where uploads go when every other folder would be more open than the
+ * one chosen for them.
+ *
+ * @param array $rows   folder_id => folder_parent, folder_access_control_type
+ * @param int   $bin_id the Recycle Bin folder, 0 for none
+ * @param int   $top_id the top folder
+ * @return int 0 when it could not be made
+ */
+function pg_private_uploads_folder_id($rows, $bin_id, $top_id)
+{
+    $top_id = (int) $top_id;
+
+    if ($top_id <= 0) {
+        return 0;
+    }
+
+    // The site's own language, not the visitor's, so there is one folder.
+    $name = pg_log_lang(array('string' => 'Private uploads'));
+
+    foreach ((array) db_values("SELECT folder_id FROM folder WHERE folder_parent = '" . $top_id . "' AND folder_name = '" . e($name) . "' AND folder_access_control_type = 'private' ORDER BY folder_id") as $found) {
+        if (!pg_folder_in_bin_chain($rows, (int) $found, $bin_id)) {
+            return (int) $found;
+        }
+    }
+
+    $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . $top_id . "'");
+
+    db("INSERT INTO folder (folder_name, folder_parent, folder_level, folder_order, folder_access_control_type,
+            folder_archived, folder_style, mobile_style_id, folder_timestamp, folder_user)
+        VALUES ('" . e($name) . "', '" . $top_id . "', '" . ($level + 1) . "', '9997', 'private', '0', '0', '0', UNIX_TIMESTAMP(), '" . (defined('USER_ID') ? (int) USER_ID : 0) . "')");
+    $made = (int) mysqli_insert_id(db::$con);
+
+    if ($made > 0) {
+        log_activity(pg_log_lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    return $made;
+}
+
 // Where a screen without a folder picker should file the images and documents it receives.  A file
 // row with folder zero is in no folder at all: it never shows up in the file manager or on the files
 // screen again, which is what used to happen to everything that arrived through the chat.  A site
@@ -970,15 +1084,32 @@ function pg_default_upload_folder($setting)
         $folder_id = (int) db_value("SELECT " . $setting . " FROM config");
     }
 
-    // the folder may have been deleted since somebody picked it
+    // The folder may have been deleted since somebody picked it, or lie in the
+    // Recycle Bin, whose purge deletes every file in it.
+    $top_id = 0;
+    $tree = array('rows' => array(), 'bin' => 0);
+    $origins = array();
+
     if ($folder_id > 0) {
-        if ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . e($folder_id) . "'") == 0) {
-            $folder_id = 0;
+        $tree = pg_folder_access_tree();
+    }
+
+    $binned = pg_folder_in_bin_chain($tree['rows'], $folder_id, $tree['bin']);
+
+    if ($binned) {
+        foreach ((array) db_items("SELECT item_id, original_parent_id FROM recycle_bin WHERE item_type = 'folder'") as $row) {
+            $origins[(int) $row['item_id']] = (int) $row['original_parent_id'];
         }
     }
 
-    if ($folder_id == 0) {
-        $folder_id = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+    if ($binned || !isset($tree['rows'][$folder_id])) {
+        $top_id = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+    }
+
+    $folder_id = pg_upload_folder_live($tree['rows'], $folder_id, $tree['bin'], $origins, $top_id);
+
+    if ($binned && ($folder_id <= 0)) {
+        $folder_id = pg_private_uploads_folder_id($tree['rows'], $tree['bin'], $top_id);
     }
 
     $cached[$setting] = $folder_id;
@@ -3083,13 +3214,15 @@ function pg_page_max_snippet_message($page_name)
  * ASCII after the host are percent-encoded, the form the automatic address
  * has. '' when the page names none, or when what is stored no longer passes
  * pg_page_canonical_url_check() (written outside the software): the page
- * then keeps the automatic address rather than naming a broken one.
+ * then keeps the automatic address rather than naming a broken one. On a
+ * site in a subfolder a path typed without the folder gets it in front.
  *
  * @param string|null $stored
  * @param string      $base
+ * @param string|null $folder the site's folder, PATH when not given
  * @return string unescaped; the caller escapes it for HTML
  */
-function pg_page_canonical_href($stored, $base)
+function pg_page_canonical_href($stored, $base, $folder = null)
 {
     $check = pg_page_canonical_url_check($stored);
 
@@ -3101,7 +3234,8 @@ function pg_page_canonical_href($stored, $base)
 
     if ($value[0] === '/') {
         $host_part = rtrim((string) $base, '/');
-        $rest = $value;
+        $folder = ($folder === null) ? (defined('PATH') ? PATH : '/') : $folder;
+        $rest = pg_site_path_in_folder($value, $folder);
     } else {
         // Scheme and host are left as typed: an internationalised host name
         // is not percent-encoded.

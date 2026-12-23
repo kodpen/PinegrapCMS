@@ -1,6 +1,6 @@
 ---
 name: member-account-by-session-id
-description: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, which goes stale on a rename (issue #13983)
+description: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, brought up to date once a request (issue #13983)
 module: auth, membership
 ---
 
@@ -15,8 +15,8 @@ module: auth, membership
 - A page in a membership folder (`get_page.php`) checks the loaded account's own membership: `USER_MEMBER_ID` and `USER_EXPIRATION_DATE`, each read only when `defined()`, through `pg_membership_refusal()` (`includes/fn/membership.php`), as `get_file.php` does. No member id (an account without a contact too) refuses; a blank or zero end date is a lifetime membership; the end date itself still counts.
 
 ## Why not `$_SESSION['sessionusername']`?
-- It is a copy taken at sign-in. Changing the e-mail address on E-mail Preferences renames the account (the username is the address) and updates only that browser's session. Another browser still signed in kept the old name: these screens found no account, or, once a new sign-up had taken the old address, read and wrote that account's preferences and address book.
-- `$_SESSION['sessionusername']` stays fine for an activity log line's name.
+- It is a copy. Before it followed a rename, another signed-in browser kept the old name: these screens found no account, or, once a new account had taken the old name, read and wrote that one's preferences, address book and unfinished orders.
+- `initialize_user()` brings the copy up to date on every request (`pg_session_username()`): a rename made by an administrator or in another browser reaches the session with its next request. A new screen still asks by id.
 
 ## Which screens still look the account up by the session username?
 - Not yet changed, front screens: the order history actions (`order_history_retrieve_order.php`, `order_history_reorder.php`, `order_history_delete_order.php`), `get_view_order_screen_content.php`, `get_express_order.php`, `custom_form.php`, `add_comment.php`.

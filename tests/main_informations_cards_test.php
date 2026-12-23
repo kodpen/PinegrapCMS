@@ -25,13 +25,15 @@ function main_informations_cards_source($path)
 }
 
 // Names posted by the form controls of a source: plain markup, the
-// liveform's output_field(array('name' => …)) and pg_picker_field().
+// liveform's output_field(array('name' => …)), pg_picker_field() and
+// pg_picker_product_field().
 function main_informations_cards_field_names($source)
 {
 	preg_match_all('/<(?:input|select|textarea|button)\b[^>]*\bname="([A-Za-z][\w\[\]-]*)"/', $source, $markup);
 	preg_match_all('/\'name\'\s*=>\s*\'([A-Za-z][\w\[\]-]*)\'/', $source, $liveform);
 	preg_match_all('/pg_picker_field\(\'\w+\',\s*\'([A-Za-z][\w\[\]-]*)\'/', $source, $picker);
-	$names = array_values(array_unique(array_merge($markup[1], $liveform[1], $picker[1])));
+	preg_match_all('/pg_picker_product_field\(\'([A-Za-z][\w\[\]-]*)\'/', $source, $product);
+	$names = array_values(array_unique(array_merge($markup[1], $liveform[1], $picker[1], $product[1])));
 	sort($names);
 	return $names;
 }

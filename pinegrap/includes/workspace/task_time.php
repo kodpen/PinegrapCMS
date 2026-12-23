@@ -289,7 +289,7 @@ function ws_task_time_present($viewer, $row, $people = array())
         'minutes'    => (int) $row['minutes'],
         'label'      => $running ? lang('Running') : ws_task_time_label($row['minutes']),
         'worked_on'  => (string) $row['worked_on'],
-        'day_label'  => ws_day_label((string) $row['worked_on']),
+        'day_label'  => ws_mail_invitation_day((string) $row['worked_on'], date('Y')),
         'note'       => (string) $row['note'],
         'billable'   => ((int) $row['billable'] === 1),
         'invoice_id' => (int) $row['invoice_id'],
@@ -518,17 +518,19 @@ function ws_task_time_stop($viewer, $task_id = 0)
 }
 
 /**
- * Writes time spent by hand.
+ * Whether the person may write this time by hand: the checks of
+ * ws_task_time_add(), made on their own so that a proposal meets the same
+ * refusals.
  *
  * @param array $viewer
  * @param array $task
- * @param array $data minutes (int) or text ("1s 30d"), worked_on, note, billable, user_id
- * @return array ok, error, field, id
+ * @param array $data see ws_task_time_add()
+ * @return array ok, error, field, data (user_id, minutes, worked_on, note, billable)
  */
-function ws_task_time_add($viewer, $task, $data)
+function ws_task_time_add_check($viewer, $task, $data)
 {
     $fail = function ($error, $field = '') {
-        return array('ok' => false, 'error' => $error, 'field' => $field, 'id' => 0);
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'data' => array());
     };
 
     if (!ws_task_time_ready()) {
@@ -572,16 +574,40 @@ function ws_task_time_add($viewer, $task, $data)
         return $fail(lang('Time cannot be written for a day that has not come yet.'), 'worked_on');
     }
 
-    $note = ws_task_time_note($data['note'] ?? '');
-    $billable = array_key_exists('billable', $data) ? (!empty($data['billable']) ? 1 : 0) : 1;
+    return array('ok' => true, 'error' => '', 'field' => '', 'data' => array(
+        'user_id'   => $user_id,
+        'minutes'   => $minutes,
+        'worked_on' => $day,
+        'note'      => ws_task_time_note($data['note'] ?? ''),
+        'billable'  => array_key_exists('billable', $data) ? (!empty($data['billable']) ? 1 : 0) : 1,
+    ));
+}
+
+/**
+ * Writes time spent by hand.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param array $data minutes (int) or text ("1s 30d"), worked_on, note, billable, user_id
+ * @return array ok, error, field, id
+ */
+function ws_task_time_add($viewer, $task, $data)
+{
+    $check = ws_task_time_add_check($viewer, $task, $data);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'id' => 0);
+    }
+
+    $entry = $check['data'];
 
     db("INSERT INTO ws_task_time (task_id, user_id, started_at, minutes, worked_on, note, billable, invoice_id, created_at)
-        VALUES ('" . (int) $task['id'] . "', '" . $user_id . "', 0, '" . $minutes . "', '" . e($day) . "', '" . e($note) . "', '" . $billable . "', 0, '" . time() . "')");
+        VALUES ('" . (int) $task['id'] . "', '" . (int) $entry['user_id'] . "', 0, '" . (int) $entry['minutes'] . "', '" . e($entry['worked_on']) . "', '" . e($entry['note']) . "', '" . (int) $entry['billable'] . "', 0, '" . time() . "')");
 
     $id = (int) mysqli_insert_id(db::$con);
 
     if ($id <= 0) {
-        return $fail(lang('The time could not be saved.'));
+        return array('ok' => false, 'error' => lang('The time could not be saved.'), 'field' => '', 'id' => 0);
     }
 
     ws_task_time_announce($task, ws_task_time_entry($id));
@@ -590,14 +616,14 @@ function ws_task_time_add($viewer, $task, $data)
 }
 
 /**
- * Deletes a time row: one's own, or anybody's for staff. A row on an invoice
- * stays until the tie is undone.
+ * Whether the person may delete a time row: their own, or anybody's for
+ * staff. A row on an invoice stays until the tie is undone. Pure.
  *
  * @param array $viewer
  * @param array $entry
  * @return array ok, error
  */
-function ws_task_time_delete($viewer, $entry)
+function ws_task_time_delete_check($viewer, $entry)
 {
     if (((int) $entry['user_id'] !== (int) $viewer['id']) && !ws_task_time_is_manager($viewer)) {
         return array('ok' => false, 'error' => lang('Only the one who wrote the time, or staff, can delete it.'));
@@ -605,6 +631,24 @@ function ws_task_time_delete($viewer, $entry)
 
     if ((int) $entry['invoice_id'] > 0) {
         return array('ok' => false, 'error' => lang('This time is on an invoice draft. Undo the tie on the channel\'s Summary tab first.'));
+    }
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Deletes a time row after ws_task_time_delete_check().
+ *
+ * @param array $viewer
+ * @param array $entry
+ * @return array ok, error
+ */
+function ws_task_time_delete($viewer, $entry)
+{
+    $check = ws_task_time_delete_check($viewer, $entry);
+
+    if (!$check['ok']) {
+        return $check;
     }
 
     db("DELETE FROM ws_task_time WHERE id = '" . (int) $entry['id'] . "' AND invoice_id = 0");

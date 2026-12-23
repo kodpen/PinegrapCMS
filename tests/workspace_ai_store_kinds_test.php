@@ -346,3 +346,10 @@ function test_ws_ai_store_cart_quote_names_its_products()
 	pg_assert_same('Blue shirt (#12) × 3, MUG (#14) × 1, ' . lang('Deleted product') . ' (#15) × 2', ws_ai_store_cart_quote_text($lines, $products));
 	pg_assert_contains('ws_ai_store_cart_quote_text(', pg_test_function_source('ws_ai_store_show'), 'the card and the decision show it');
 }
+
+function test_ws_ai_store_cart_quote_keeps_a_less_than_sign()
+{
+	$products = array(12 => array('id' => 12, 'name' => 'C5', 'short_description' => 'Cable <5 m, red'));
+
+	pg_assert_same('Cable <5 m, red (#12) × 3', ws_ai_store_cart_quote_text(ws_ai_store_cart_quote_lines(array('12 x 3')), $products));
+}

@@ -83,3 +83,124 @@ function test_webhook_payload_values_subscription_samples_name_the_date_the_code
 		pg_assert_same($sent['next_charge_at'], $sample['next_charge_at'], $event . ' sample');
 	}
 }
+
+// Runs a refused, a confirm-first or a paid renewal through the plan that
+// writes the row, and hands back what the event then sends.
+function _wpv_test_renewal($status, $retry_count, $outcome, $last = false)
+{
+	$now = gmmktime(8, 0, 0, 11, 17, 2026);
+	$row = array('id' => 56, 'status' => $status, 'retry_count' => $retry_count, 'next_charge_at' => $now,
+		'created_at' => gmmktime(8, 0, 0, 10, 17, 2026), 'period' => 'monthly', 'cancelled_at' => 0, 'ended_at' => 0);
+	$plan = pg_subscription_renewal_plan($row, $outcome, array(), $now, array(), $last);
+
+	pg_assert_same(($outcome === 'paid') ? 'subscription.renewed' : 'subscription.failed',
+		pg_subscription_webhook_event($plan['event'], $status, pg_subscription_renewal_status_after($row, $plan)), $outcome . ' event');
+
+	$after = array_merge($row, $plan['fields'], array('status' => pg_subscription_renewal_status_after($row, $plan)));
+
+	return pg_subscription_webhook_data($after, 884, $plan['event'], $status, 0);
+}
+
+function test_webhook_payload_values_failed_subscription_says_the_status_the_code_writes()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+
+	$first = _wpv_test_renewal('active', 0, 'failed');
+	pg_assert_same('past_due', $first['status'], 'the first refusal');
+	pg_assert_same('past_due', _wpv_test_renewal('past_due', 1, 'failed')['status'], 'a later retry');
+	pg_assert_same('past_due', _wpv_test_renewal('past_due', 2, 'failed')['status'], 'the retry before the last');
+	pg_assert_same('ended', _wpv_test_renewal('past_due', 3, 'failed')['status'], 'the last retry');
+	pg_assert_same('past_due', _wpv_test_renewal('active', 0, 'confirm')['status'], 'the customer has to confirm');
+	pg_assert_same('active', _wpv_test_renewal('past_due', 1, 'paid')['status'], 'a paid retry');
+	pg_assert_same('ended', _wpv_test_renewal('active', 0, 'paid', true)['status'], 'the last payment of a fixed number');
+
+	$payloads = api_webhook_event_payloads();
+	$sample = $payloads['subscription.failed']['sample'];
+
+	foreach (array('status', 'previous_status', 'kind', 'order_id', 'retry_count', 'next_charge_at') as $field) {
+		pg_assert_same($first[$field], $sample[$field], 'subscription.failed sample: ' . $field . ' of a first refusal');
+	}
+
+	$meaning = $payloads['subscription.failed']['fields']['status'][1];
+
+	foreach (array('active', 'past_due', 'paused', 'cancelled', 'ended') as $status) {
+		pg_assert_true(preg_match('/\b' . $status . '\b/', $meaning) === 1, 'the status field names ' . $status);
+	}
+}
+
+// Every sample's status is one the code can write for that event, and the
+// field's meaning names it.
+function test_webhook_payload_values_sample_statuses_are_ones_the_event_can_send()
+{
+	$can = array(
+		'subscription.renewed'      => array('status', array('active', 'ended')),
+		'subscription.failed'       => array('status', array('past_due', 'ended')),
+		'subscription.cancelled'    => array('status', array('cancelled')),
+		'subscription.paused'       => array('status', array('paused')),
+		'subscription.resumed'      => array('status', array('active')),
+		'order.status_changed'      => array('status', array('complete', 'exported')),
+		'order.cancelled'           => array('refund_status', array('', 'refunded', 'manual_required')),
+		'order.return.requested'    => array('status', array('requested')),
+		'order.return.approved'     => array('status', array('approved')),
+		'order.return.received'     => array('status', array('received')),
+		'order.return.refunded'     => array('status', array('refunded')),
+		'cart_quote.created'        => array('status', array('open')),
+		'cart_quote.applied'        => array('status', array('open')),
+		'cart_quote.ordered'        => array('status', array('ordered')),
+		'cart_quote.cancelled'      => array('status', array('cancelled')),
+		'booking.created'           => array('status', array('requested', 'confirmed')),
+		'booking.confirmed'         => array('status', array('confirmed')),
+		'booking.rescheduled'       => array('status', array('requested', 'confirmed')),
+		'booking.cancelled'         => array('status', array('cancelled')),
+		'booking.completed'         => array('status', array('done')),
+		'queue.joined'              => array('state', array('waiting')),
+		'queue.called'              => array('state', array('called')),
+		'queue.served'              => array('state', array('served')),
+		'queue.no_show'             => array('state', array('no_show')),
+		'commission.status_changed' => array('status', array('pending', 'payable', 'ineligible', 'paid')),
+		'product.review.created'    => array('status', array('published', 'pending', 'scheduled')),
+	);
+	$payloads = api_webhook_event_payloads();
+
+	foreach ($can as $event => $rule) {
+		list($field, $values) = $rule;
+		$value = $payloads[$event]['sample'][$field];
+
+		pg_assert_true(in_array($value, $values, true), $event . ' sample ' . $field . ': ' . $value);
+
+		foreach (array_filter($values, 'strlen') as $name) {
+			pg_assert_true(preg_match('/\b' . $name . '\b/', $payloads[$event]['fields'][$field][1]) === 1, $event . ' ' . $field . ' names ' . $name);
+		}
+	}
+
+	// Statuses no announcement carries are not promised.
+	foreach (array(
+		array('order.status_changed', 'status', 'exported or cancelled'),
+		array('order.cancelled', 'refund_status', 'pending'),
+		array('order.cancelled', 'refund_status', 'failed'),
+		array('cart_quote.created', 'status', 'expired'),
+		array('booking.created', 'status', 'no_show'),
+	) as $gone) {
+		pg_assert_true(strpos($payloads[$gone[0]]['fields'][$gone[1]][1], $gone[2]) === false, $gone[0] . ' ' . $gone[1] . ' does not name ' . $gone[2]);
+	}
+}
+
+// A number is announced as it is recorded (pg_shipment_record() writes
+// created); an arrival after its parcels are marked delivered. An applied
+// quote already holds its cart.
+function test_webhook_payload_values_parcel_and_quote_samples_fit_their_moment()
+{
+	$payloads = api_webhook_event_payloads();
+	$shipped = $payloads['order.shipped']['sample']['parcels'][0];
+	$delivered = $payloads['order.delivered']['sample']['parcels'][0];
+
+	pg_assert_same('created', $shipped['status'], 'a number just recorded');
+	pg_assert_same(null, $shipped['delivered_at'], 'has not arrived');
+	pg_assert_same('delivered', $delivered['status'], 'an arrived parcel');
+	pg_assert_same($payloads['order.delivered']['sample']['delivery_date'], substr((string) $delivered['delivered_at'], 0, 10), 'arrived on the delivery date');
+	pg_assert_true($payloads['cart_quote.applied']['sample']['order_id'] > 0, 'an applied quote names its cart');
+	pg_assert_same(0, $payloads['cart_quote.created']['sample']['order_id'], 'a new quote has none');
+	pg_assert_same('online', $payloads['shipment.problem']['sample']['order_type'], 'an order type the store stores');
+}

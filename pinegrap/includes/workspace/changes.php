@@ -3003,6 +3003,16 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'memory':
         case 'mail_reply':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
+        // The rest of a task (ai_task_kinds.php).
+        case 'task_note_edit':
+        case 'task_restore':
+        case 'task_copy':
+        case 'task_item':
+        case 'task_repeat':
+        case 'task_handover':
+        case 'task_time':
+        case 'task_timer':
+            return function_exists('ws_ai_tk_check') ? ws_ai_tk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
         // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
         case 'note_keep':
         case 'note_copy':
@@ -3029,6 +3039,16 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'translation_update':
         case 'group_members':
             return function_exists('ws_ai_cm_check') ? ws_ai_cm_check($viewer, $type, $action, $record, (array) $values) : '';
+        // An earlier version of a page, its times, a release bundle, an ad,
+        // an ad region, an auto dialog, a common region (ai_design_kinds.php).
+        case 'page_restore':
+        case 'page_times':
+        case 'bundle_publish':
+        case 'ad':
+        case 'ad_region':
+        case 'auto_dialog':
+        case 'common_region':
+            return function_exists('ws_ai_dk_check') ? ws_ai_dk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
     }
 
     return '';
@@ -3828,6 +3848,21 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return $more;
     }
 
+    // A task's repeat, hand-over, time and timer (ai_task_kinds.php).
+    $rest = function_exists('ws_ai_tk_show') ? ws_ai_tk_show($type, $name, $value) : null;
+
+    if ($rest !== null) {
+        return $rest;
+    }
+
+    // A revision, a page's time, an ad's and an auto dialog's choices
+    // (ai_design_kinds.php).
+    $design = function_exists('ws_ai_dk_show') ? ws_ai_dk_show($type, $name, $value, $record_id) : null;
+
+    if ($design !== null) {
+        return $design;
+    }
+
     switch ($field[0]) {
         case 'money':
             return ws_money_out((int) $value);
@@ -4297,6 +4332,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $items = array_merge($items, ws_ai_cn_card_rows($viewer, $row, $values));
         }
 
+        // What the press of a design change does, the pages of a bundle.
+        $design = ws_ai_dk_card($row);
+
+        if ($sees) {
+            $items = array_merge($items, $design['rows']);
+        }
+
         // For a new record that is not made yet, or a deleted one, the name
         // from the proposal stands in for the tag.
         $label = '';
@@ -4345,7 +4387,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         } elseif ($sees && ($action === 'delete')) {
             $warning = ws_change_binned($type)
                 ? lang('This moves the record to the Recycle Bin, where it can be restored.')
-                : lang('This deletes the record for good. What it held stays on this card and in the decision.');
+                : (empty(ws_change_decision_left_out($type))
+                    ? lang('This deletes the record for good. What it held stays on this card and in the decision.')
+                    : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
         $pending = ($row['status'] === 'pending');
@@ -4395,10 +4439,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'type'         => $type,
             'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : $types[$type]['label']),
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
-            'note'         => ($setting !== '') ? lang('Changes the whole site.') : '',
-            'alone'        => ($setting !== ''),
+            'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
+            'alone'        => ($setting !== '') || ws_change_person_only($type, $types),
             'action'       => $action,
-            'action_label' => $action_labels[$action] ?? '',
+            'action_label' => ($design['action'] !== '') ? $design['action'] : ($action_labels[$action] ?? ''),
             'record_html'  => $record_html,
             'record_label' => $label,
             'fields'       => $items,
@@ -4707,6 +4751,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $type = (string) $change['record_type'];
     $action = (string) ($change['action'] ?? 'update');
 
+    // Applied at once by an agent's tier, a leave or a job: never for a kind
+    // a person presses every time.
+    if (($by_kind !== '') && ws_change_person_only($type, $types)) {
+        return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
     // Taken before anything is checked, so two clicks cannot both apply it.
     // Who took it and when is written with it, as a bulk change's start
     // does: ws_change_sweep_stuck() tells a dead write by that moment.
@@ -4748,6 +4798,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     if (!$laid['ok']) {
         if ($laid['stale']) {
             $release('stale');
+        } elseif (ws_change_person_only($type, $types)) {
+            // A hold ends (the page is closed in the editor, the draft is
+            // approved): nothing was written, so the card waits on.
+            db("UPDATE ws_ai_changes SET status = 'pending', decided_by = 0, decided_at = 0 WHERE id = '" . (int) $change['id'] . "'");
         } else {
             $release('failed', $laid['error']);
         }
@@ -5106,6 +5160,12 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     if ($readonly !== '') {
         return array('ok' => false, 'error' => $readonly, 'id' => 0);
+    }
+
+    // A flow, a scheduled change and a bulk change write as a job: no person
+    // pressed for this record.
+    if ($as_job && ws_change_person_only($type)) {
+        return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 
     $id = is_array($record) ? (int) ($record['id'] ?? 0) : 0;

@@ -76,6 +76,32 @@ function test_market_prices_posted()
 	pg_assert_same(array('Europe'), $read['refused']);
 }
 
+// A price still the one the form opened with is not written, so one stored
+// meanwhile stays; a changed or an emptied one is.
+function test_market_prices_posted_unchanged_price_is_left_out()
+{
+	$markets = array(3 => array('name' => 'Europe'), 5 => array('name' => 'United States'), 8 => array('name' => 'Japan'));
+
+	$read = pg_market_prices_posted(array(
+		'market_price_drawn_3' => '1', 'market_price_3' => '9.99', 'market_price_was_3' => '9.99',
+		'market_price_drawn_5' => '1', 'market_price_5' => '', 'market_price_was_5' => '',
+		'market_price_drawn_8' => '1', 'market_price_8' => '120', 'market_price_was_8' => '100.00',
+	), $markets);
+
+	pg_assert_same(array(8 => 12000), $read['prices']);
+
+	$read = pg_market_prices_posted(array(
+		'market_price_drawn_3' => '1', 'market_price_3' => '', 'market_price_was_3' => '9.99',
+		'market_price_drawn_5' => '1', 'market_price_5' => 'ten', 'market_price_was_5' => 'ten',
+	), $markets);
+
+	pg_assert_same(array(3 => null), $read['prices'], 'an emptied price is taken off');
+	pg_assert_same(array('United States'), $read['refused'], 'a price that is not an amount is refused either way');
+
+	$html = pg_market_prices_card_html(array(3 => array('name' => 'Europe', 'currency_code' => 'EUR', 'enabled' => 1)), array(3 => 1250), array());
+	pg_assert_contains('name="market_price_was_3" value="12.50"', $html, 'the card posts the price it opened with');
+}
+
 // One price:<name> column per market, a decimal or an empty cell.
 function test_market_prices_export()
 {

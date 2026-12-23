@@ -156,6 +156,8 @@ $filmstudio_fonts = array(
 // pseudo-classes only, so they hold on the editor's canvas too. Colours are
 // tokens only, so they follow any palette in both themes.
 $filmstudio_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('lg'),
     '[data-pg-look="bold"],[data-pg-look="bold"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Oswald","Arial Narrow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:700;--pg-heading-tracking:.01em;--pg-heading-line-height:1.1}',
@@ -220,7 +222,7 @@ $filmstudio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Film Studio'),
-    'version'     => '2.1.1',
+    'version'     => '2.1.2',
     // Switched on at the first Publish where they are off: the forms the
     // projects, the requests and the contact page are, and the map on the
     // studio page.

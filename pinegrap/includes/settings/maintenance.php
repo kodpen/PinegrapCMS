@@ -186,6 +186,12 @@ if ($backup_settings_ready) {
     $backup_connect_ready = pg_connect_schema_ready() && pg_connect_can_seal();
     $backup_cloud_groups = '';
 
+    // A new Hostname started a new folder: said for the destination that is
+    // saved, the only one backups go to.
+    $backup_folder_change = pg_backup_cloud_is_type($backup_remote_type)
+        ? pg_backup_cloud_folder_change($backup_remote_cloud[$backup_remote_type], HOSTNAME_SETTING)
+        : null;
+
     foreach (pg_backup_cloud_types() as $backup_cloud_type => $backup_cloud) {
 
         $backup_cloud_provider = pg_connect_provider($backup_cloud['provider']);
@@ -233,6 +239,31 @@ if ($backup_settings_ready) {
             ));
         }
 
+        $backup_cloud_folder_warning = '';
+
+        if (($backup_folder_change !== null) && ($backup_cloud_type === $backup_remote_type)) {
+            $backup_cloud_folder_warning = '
+                            <div class="col-12" id="backup_folder_warning">
+                                <div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small">
+                                    <i class="bi bi-folder-symlink" aria-hidden="true"></i>
+                                    <div class="text-break">
+                                        <p class="mb-2">' . h(lang(array(
+                                            'string' => 'The Hostname changed, so the backups now go to the folder {var:1}. The old ones are in the folder {var:2}: they are no longer deleted automatically and stay there.',
+                                            'vars'   => array($backup_folder_change['new'], $backup_folder_change['old']),
+                                        ))) . '</p>
+                                        <p class="mb-4">' . h(lang('If this site is a copy of another site, the old folder belongs to that site: continue with the new folder.')) . '</p>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button type="button" id="backup_folder_old" data-folder="' . h($backup_folder_change['old']) . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Use the old folder')) . '</button>
+                                            <button type="submit" name="backup_folder_continue" value="' . h($backup_folder_change['new']) . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Continue with the new folder')) . '</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12" role="status">
+                                <p class="pg-text-meta fg-secondary mb-0" id="backup_folder_old_note" hidden>' . h(lang('The old folder is in the Folder box. Save the settings to use it.')) . '</p>
+                            </div>';
+        }
+
         $backup_cloud_groups .= '
                     <div class="col-12" id="backup_remote_' . $backup_cloud_type . '_fields">
                         <div class="row gy-5">' . ($backup_cloud_ready ? '' : '
@@ -250,7 +281,7 @@ if ($backup_settings_ready) {
                             <div class="pg-f-md">
                                 <label for="backup_' . $backup_cloud_type . '_folder" class="form-label">' . lang('Folder') . '</label>
                                 <input type="text" name="backup_' . $backup_cloud_type . '_folder" id="backup_' . $backup_cloud_type . '_folder" maxlength="200" class="form-control" value="' . h($backup_remote_cloud[$backup_cloud_type]['folder']) . '" placeholder="' . h(pg_backup_cloud_default_folder(HOSTNAME_SETTING)) . '" />
-                            </div>
+                            </div>' . $backup_cloud_folder_warning . '
                             <div class="col-12">
                                 <div class="form-text">' . h($backup_cloud_help) . '</div>
                             </div>
@@ -403,6 +434,42 @@ if ($backup_settings_ready) {
             sync();
         })();
     </script>';
+
+    // "Use the old folder" only fills the box; saving stays the person's act.
+    // The warning is about an empty box, so it goes while the box is filled
+    // and comes back when it is emptied.
+    if ($backup_folder_change !== null) {
+        $pg_settings_scripts[] = '
+    <script>
+        (function () {
+            var box = document.getElementById("backup_' . $backup_remote_type . '_folder");
+            var old = document.getElementById("backup_folder_old");
+            var warning = document.getElementById("backup_folder_warning");
+            var note = document.getElementById("backup_folder_old_note");
+
+            if (!box || !old || !warning || !note) {
+                return;
+            }
+
+            function sync() {
+                var typed = box.value.trim();
+
+                warning.hidden = (typed !== "");
+                note.hidden = (typed !== old.getAttribute("data-folder"));
+            }
+
+            old.addEventListener("click", function () {
+                box.value = old.getAttribute("data-folder");
+                box.focus();
+                box.dispatchEvent(new Event("input", { bubbles: true }));
+                box.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+
+            box.addEventListener("input", sync);
+            sync();
+        })();
+    </script>';
+    }
 }
 
 $maintenance_backup_newest = function_exists('pg_backup_newest') ? pg_backup_newest() : array('newest' => 0);
@@ -421,7 +488,7 @@ $maintenance_parts['backup'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_maintenance_fold_backup($backup_remote_type, $backup_remote_error, (int) $maintenance_backup_newest['newest'], $maintenance_now, pg_time_format_code(), get_date_format_code());
+    </div>') + pg_maintenance_fold_backup($backup_remote_type, $backup_remote_error, (int) $maintenance_backup_newest['newest'], $maintenance_now, pg_time_format_code(), get_date_format_code(), !empty($backup_folder_change));
 
 // ── Storage ──
 //
@@ -485,7 +552,14 @@ if (!$object_storage_ready) {
             $object_storage_status = $object_storage_mode['paused'] ? lang('Bringing files back is paused.') : lang('Files are being brought back to the disk a few at a time; new uploads stay on the disk.');
         }
 
-        $object_storage_failed = '';
+        // The store belongs to the address before: General asks about it.
+        $object_storage_owner = pg_outside_other_site();
+
+        $object_storage_failed = ($object_storage_owner === '') ? '' : '
+                        <p class="pg-field-help pg-text-meta fg-warning mb-0">' . lang(array(
+            'string' => 'The files in the storage belong to {var:1}: nothing is sent or deleted there until you answer under {var:2}.',
+            'vars'   => array(h($object_storage_owner), '<a href="#settings/general/pgset-server">' . h(lang('Site address')) . '</a>'),
+        )) . '</p>';
 
         if ($object_storage_mode['direction'] !== '') {
             $object_storage_failures = pg_os_health_move_failures(
@@ -494,7 +568,7 @@ if (!$object_storage_ready) {
             );
 
             if ($object_storage_failures['failing'] + $object_storage_failures['given_up'] > 0) {
-                $object_storage_failed = '
+                $object_storage_failed .= '
                         <p class="pg-field-help pg-text-meta fg-warning mb-0">' . h(lang(array(
                     'string' => 'Failed: {var:1} being retried, {var:2} left where they are after three attempts (named in the Site Log).',
                     'vars'   => array(pg_format_number($object_storage_failures['failing'], 0), pg_format_number($object_storage_failures['given_up'], 0)),

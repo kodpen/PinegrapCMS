@@ -550,13 +550,17 @@ function ws_scheduled_webhook_formats()
  * the workspace's own tasks and notes, which an assistant proposes, and a
  * sales quote or a variant set, which is only ever added, and the site's
  * settings and a person's own status and quiet hours, which a person applies
- * from their assistant's card.
+ * from their assistant's card, an earlier version of a page, a release
+ * bundle and a page's times, which a person presses, and the rest of a task
+ * (ai_task_kinds.php).
  *
  * @return string[]
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours');
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
+        'page_restore', 'bundle_publish', 'page_times',
+        'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
 
 /**
@@ -574,7 +578,9 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours'), true)) {
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
+            'page_restore', 'bundle_publish', 'page_times',
+            'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }
 
@@ -3858,15 +3864,130 @@ function ws_scheduled_queue_again($run, $anchor)
 function ws_scheduled_queue_stopped($row, $run)
 {
     $now = time();
-    $steps = array(array('step' => 'action', 'ok' => false, 'text' => lang('The action stopped half way and may have done its work, so it was not tried again.')));
+    $steps = ws_scheduled_stopped_steps();
 
-    db("UPDATE ws_scheduled_runs SET finished_at = '" . $now . "', status = 'failed', detail = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE)) . "'
-        WHERE id = '" . (int) $run['id'] . "'");
+    ws_scheduled_run_end($run['id'], 'failed', $steps, 0, $now);
     db("UPDATE ws_scheduled_actions SET last_run_at = '" . $now . "', run_count = run_count + 1,
             running_at = IF(running_at = '" . (int) $run['started_at'] . "', 0, running_at)
         WHERE id = '" . (int) $row['id'] . "'");
 
     ws_scheduled_report($row, 'failed', $steps, ws_scheduled_run_news($row, $run['id'], 'failed', false));
+}
+
+/**
+ * What the run of an action that stopped half way says. The same rule as a
+ * flow's box (ws_flow_stale_action()).
+ *
+ * @return array[] steps
+ */
+function ws_scheduled_stopped_steps()
+{
+    return array(array('step' => 'action', 'ok' => false, 'text' => lang('The action stopped half way and may have done its work, so it was not tried again.')));
+}
+
+/**
+ * What the run begun under a claim nobody let go of means for the row, which
+ * has no queue row to remember it when it is carried out at its own time or
+ * by hand. A run that carried out the row's time is not repeated: ended, only
+ * the row was not closed; open, it may have posted or sent already. One begun
+ * by hand before the time of a row that repeats, or of a row with no time of
+ * its own, is told as stopped and the row is carried out. Pure.
+ *
+ * @param array|null $run ws_scheduled_runs row: started_at, finished_at; null when none was begun
+ * @param array      $row the action, decoded
+ * @return string run | aside | done | stopped
+ */
+function ws_scheduled_left_behind($run, $row)
+{
+    if (!is_array($run)) {
+        return 'run';
+    }
+
+    $ended = (int) $run['finished_at'] > 0;
+    $rule = ws_scheduled_time_rule($row);
+    $due = (int) ($row['next_run_at'] ?? 0);
+
+    if (!$rule || ((($rule['repeat'] ?? 'none') !== 'none') && (($due <= 0) || ((int) $run['started_at'] < $due)))) {
+        return $ended ? 'run' : 'aside';
+    }
+
+    return $ended ? 'done' : 'stopped';
+}
+
+/**
+ * Closes what a request that died left of an action or a scheduled message,
+ * so that it is not done a second time (ws_scheduled_left_behind()). A run
+ * is begun in the second its row is claimed, so running_at names it: this
+ * is asked before a new claim writes over it. The run is closed first and
+ * the row after it, in one write that matches the old claim: of two requests
+ * one tells how it went, and one that dies in between leaves the claim to be
+ * read again.
+ *
+ * A flow's anchor is left out, its start key finds the flow run already
+ * started, and so is a run another action's chain began, which its row in
+ * the queue closes (ws_scheduled_queue_again()).
+ *
+ * @param int $id
+ * @return string|null null when the row may be carried out; ran | skipped | failed,
+ *                     how the run that was begun went; '' when another request closed it
+ */
+function ws_scheduled_settle($id)
+{
+    $row = ws_scheduled($id);
+    $claimed = (int) ($row['running_at'] ?? 0);
+    $now = time();
+
+    if (!$row || ($claimed <= 0) || ($claimed >= $now - WS_SCHEDULED_LOCK) || ((int) ($row['flow_id'] ?? 0) > 0)
+        || !in_array((string) $row['status'], array('active', 'paused', 'failed'), true)) {
+        return null;
+    }
+
+    $run = db_item("SELECT * FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' AND started_at = '" . $claimed . "'
+        ORDER BY (finished_at = 0) DESC, id DESC LIMIT 1");
+
+    if (!is_array($run) || ((int) ($run['source_action_id'] ?? 0) > 0)) {
+        return null;
+    }
+
+    $left = ws_scheduled_left_behind($run, $row);
+
+    if ($left === 'aside') {
+        ws_scheduled_queue_stopped($row, $run);
+    }
+
+    if (($left === 'aside') || ($left === 'run')) {
+        return null;
+    }
+
+    if ($left === 'stopped') {
+        $status = 'failed';
+        $steps = ws_scheduled_stopped_steps();
+        ws_scheduled_run_end($run['id'], $status, $steps, 0, $now);
+    } else {
+        $status = (string) $run['status'];
+        $steps = json_decode((string) $run['detail'], true);
+        $steps = is_array($steps) ? $steps : array();
+    }
+
+    if ((string) ($row['kind'] ?? 'action') === 'message') {
+        $closed = ($status === 'failed') ? ws_scheduled_message_failed($row, ws_scheduled_run_summary(array('detail' => json_encode($steps))))
+            : ws_scheduled_message_posted($row);
+    } else {
+        // One paused since then stays paused.
+        list($new_status, $next) = ws_scheduled_next_state($row, $status, $now, !empty($run['by_hand']) || ($row['status'] === 'paused'), false);
+        db(ws_scheduled_finish_sql($row, $new_status, $next, $now) . " AND running_at = '" . $claimed . "'");
+        $closed = mysqli_affected_rows(db::$con) === 1;
+
+        if ($closed) {
+            ws_scheduled_report($row, $status, $steps, ws_scheduled_run_news($row, $run['id'], $status, !empty($run['by_hand'])));
+        }
+    }
+
+    if (!$closed) {
+        return '';
+    }
+
+    return ($status === 'done') ? 'ran' : $status;
 }
 
 /**
@@ -3968,15 +4089,16 @@ function ws_scheduled_queue_take($item)
  * @param array  $context trigger, depth, source_action_id, source_run_id, by_hand
  * @param int    $message_id
  * @param int    $started
+ * @param bool   $open  the run only begins (ws_scheduled_run_end() ends it)
  * @return int the run's id
  */
-function ws_scheduled_record_run($row, $status, $steps, $context, $message_id, $started)
+function ws_scheduled_record_run($row, $status, $steps, $context, $message_id, $started, $open = false)
 {
     $chains = ws_scheduled_chains_ready();
 
     db("INSERT INTO ws_scheduled_runs (action_id, started_at, finished_at, status, detail, message_id, by_hand"
         . ($chains ? ', source_action_id, source_run_id, depth' : '') . ")
-        VALUES ('" . (int) $row['id'] . "', '" . (int) $started . "', '" . time() . "', '" . e($status) . "',
+        VALUES ('" . (int) $row['id'] . "', '" . (int) $started . "', '" . ($open ? 0 : time()) . "', '" . e($status) . "',
             '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE)) . "', '" . (int) $message_id . "', '" . (!empty($context['by_hand']) ? 1 : 0) . "'"
             . ($chains ? ", '" . (int) ($context['source_action_id'] ?? 0) . "', '" . (int) ($context['source_run_id'] ?? 0) . "', '" . min(255, (int) ($context['depth'] ?? 0)) . "'" : '') . ")");
 
@@ -3984,10 +4106,28 @@ function ws_scheduled_record_run($row, $status, $steps, $context, $message_id, $
 }
 
 /**
+ * Ends a run that was written open.
+ *
+ * @param int    $run_id
+ * @param string $status done | skipped | failed
+ * @param array  $steps
+ * @param int    $message_id
+ * @param int    $finished
+ */
+function ws_scheduled_run_end($run_id, $status, $steps, $message_id, $finished)
+{
+    db("UPDATE ws_scheduled_runs SET finished_at = '" . (int) $finished . "', status = '" . e($status) . "',
+            detail = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE)) . "', message_id = '" . (int) $message_id . "'
+        WHERE id = '" . (int) $run_id . "'");
+}
+
+/**
  * Runs one scheduled action now: on its time, by hand from its card, or
  * started by another one.
  *
- * Claimed first, so two requests that meet cannot both run it. The rules
+ * Claimed first, so two requests that meet cannot both run it; what a
+ * request that died left is closed before that (ws_scheduled_settle()), and
+ * a start from the queue then waits for its next turn. The rules
  * are checked with its creator's rights as they are now, then the action,
  * then each follow-up whose outcome matches how the action went. What
  * happened is kept as a run, said in the channel it was written in when it
@@ -4011,6 +4151,12 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $claim = " AND status = 'active'";
     } else {
         $claim = " AND status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'";
+    }
+
+    $left = ws_scheduled_settle($id);
+
+    if ($left !== null) {
+        return $triggered ? '' : $left;
     }
 
     db("UPDATE ws_scheduled_actions SET running_at = '" . $now . "'
@@ -4066,13 +4212,12 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     // The run is written first, so a start it hands on can name it, and its
-    // row in the queue is told. A row taken again goes on with its run.
+    // row in the queue is told. It is written open: one that reads as ended
+    // would not be carried out again (ws_scheduled_queue_again(),
+    // ws_scheduled_settle()). A row taken again goes on with its run.
     $resumed = (int) ($context['run_id'] ?? 0) > 0;
-    $run_id = $resumed ? (int) $context['run_id'] : ws_scheduled_record_run($row, 'done', array(), $context, 0, $now);
-    db("UPDATE ws_scheduled_runs SET finished_at = 0 WHERE id = '" . $run_id . "'");
+    $run_id = $resumed ? (int) $context['run_id'] : ws_scheduled_record_run($row, 'done', array(), $context, 0, $now, true);
 
-    // Only once the run reads as open: a row naming one that reads as ended
-    // would not be carried out again (ws_scheduled_queue_again()).
     if (!$resumed) {
         ws_scheduled_queue_began((int) ($context['queue_id'] ?? 0), $run_id, (int) ($row['flow_id'] ?? 0) > 0);
     }
@@ -4123,6 +4268,9 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
 
             if (!$done['ok']) {
                 $status = 'failed';
+            } elseif (ws_scheduled_flow_run_left($flow_run)) {
+                $status = 'skipped';
+                $outcome = 'skipped';
             }
         }
 
@@ -4156,33 +4304,9 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
 
     $finished = time();
 
-    db("UPDATE ws_scheduled_runs SET finished_at = '" . $finished . "', status = '" . e($status) . "',
-            detail = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE)) . "', message_id = '" . $posted . "'
-        WHERE id = '" . $run_id . "'");
+    ws_scheduled_run_end($run_id, $status, $steps, $posted, $finished);
 
-    // What comes next: the rule's next time from now for one that repeats.
-    $rule = ws_scheduled_time_rule($row);
-    $next = $rule ? ws_scheduled_next_run($rule, $finished) : 0;
-    $repeats = $rule && (($rule['repeat'] ?? 'none') !== 'none');
-
-    if ($held) {
-        list($new_status, $next) = ws_scheduled_held_finish($row);
-    } elseif ($triggered || ws_scheduled_trigger_only($row)) {
-        // A start from a chain leaves the action's own time as it was; one
-        // with no time of its own waits for the next start.
-        $new_status = ((string) $row['status'] === 'failed') ? 'active' : (string) $row['status'];
-        $next = (int) $row['next_run_at'];
-    } elseif ($repeats && $by_hand && ($row['status'] === 'paused')) {
-        // A single run is over once it ran, by hand too: running it early is
-        // running it instead. One that repeats goes on from its next time, and
-        // one paused and run by hand stays paused.
-        $new_status = 'paused';
-    } elseif ($repeats) {
-        $new_status = ($next > 0) ? 'active' : (($status === 'failed') ? 'failed' : 'done');
-    } else {
-        $new_status = ($status === 'failed') ? 'failed' : 'done';
-        $next = 0;
-    }
+    list($new_status, $next) = $held ? ws_scheduled_held_finish($row) : ws_scheduled_next_state($row, $status, $finished, $by_hand, $triggered);
 
     db(ws_scheduled_finish_sql($row, $new_status, $next, $finished));
 
@@ -4194,6 +4318,59 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     return ($status === 'done') ? 'ran' : $status;
+}
+
+/**
+ * Did the flow run an anchor just started leave its flow already? What it
+ * leaves on happened while the start waited in the queue
+ * (ws_flow_leave_before_start()): none of its boxes worked, so the action's
+ * run reads as skipped, as it does when a run leaves later
+ * (ws_flow_anchor_run_status()).
+ *
+ * @param int $flow_run ws_flow_runs id, 0 for none
+ * @return bool
+ */
+function ws_scheduled_flow_run_left($flow_run)
+{
+    return ((int) $flow_run > 0) && ((int) db_value("SELECT id FROM ws_flow_runs WHERE id = '" . (int) $flow_run . "' AND status = 'left'") > 0);
+}
+
+/**
+ * What an action waits for after a run: the rule's next time from now for
+ * one that repeats. Pure but for the rule's own reads.
+ *
+ * @param array  $row       the action as the run read it, decoded
+ * @param string $status    done | skipped | failed
+ * @param int    $finished
+ * @param bool   $by_hand
+ * @param bool   $triggered started by a row of the queue
+ * @return array array(status, next_run_at)
+ */
+function ws_scheduled_next_state($row, $status, $finished, $by_hand, $triggered)
+{
+    // A start from a chain leaves the action's own time as it was; one with
+    // no time of its own waits for the next start.
+    if ($triggered || ws_scheduled_trigger_only($row)) {
+        return array(((string) $row['status'] === 'failed') ? 'active' : (string) $row['status'], (int) $row['next_run_at']);
+    }
+
+    $rule = ws_scheduled_time_rule($row);
+
+    // A single run is over once it ran, by hand too: running it early is
+    // running it instead.
+    if (!$rule || (($rule['repeat'] ?? 'none') === 'none')) {
+        return array(($status === 'failed') ? 'failed' : 'done', 0);
+    }
+
+    // One that repeats goes on from its next time, and one paused and run by
+    // hand stays paused.
+    $next = ws_scheduled_next_run($rule, $finished);
+
+    if ($by_hand && ((string) $row['status'] === 'paused')) {
+        return array('paused', $next);
+    }
+
+    return array(($next > 0) ? 'active' : (($status === 'failed') ? 'failed' : 'done'), $next);
 }
 
 /**

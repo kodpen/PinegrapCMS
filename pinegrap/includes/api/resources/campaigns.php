@@ -624,6 +624,23 @@ function api_campaigns_update($params) {
 
 	}
 
+	// Made ready again with a start time more than a day old it goes now, as
+	// on the campaign screen: the job would hold it again.
+	if (isset($set['status']) && ((string)$row['type'] === 'manual')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+
+		$kept = isset($set['start_time']) ? (string)$set['start_time'] : (string)$row['start_time'];
+		$released = pg_email_campaign_released_start($kept, (string)$row['status'], $set['status'], time());
+
+		if ($released !== $kept) {
+
+			$set['start_time'] = $released;
+
+		}
+
+	}
+
 	if (empty($set)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
@@ -711,8 +728,8 @@ function api_sms_campaign_present($row, $groups, $outbox) {
 		'id'                => (int)$row['id'],
 		'name'              => (string)$row['name'],
 		'body'              => (string)$row['body'],
-		// draft (kept, never sent), ready (waiting for send_at), queued (handed
-		// to the SMS queue) or cancelled.
+		// draft (kept, never sent), ready (waiting for send_at), paused (too
+		// late to go by itself), queued (handed to the SMS queue) or cancelled.
 		'status'            => (string)$row['status'],
 		'send_at'           => api_time($row['start_at']),
 		'queued_at'         => api_time($row['queued_at']),

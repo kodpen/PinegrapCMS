@@ -585,22 +585,37 @@
         return state.stash ? state.stash.graph : state.graph;
     }
 
-    // A moment of a run (ISO 8601 in UTC) on the site's clock, like the
-    // other times of the Workspace; a zone the browser does not know falls
-    // back to its own.
+    // A moment of a run (ISO 8601 in UTC, or milliseconds) in the site's
+    // zone, as pg_short_time_text() writes it: "22.12.2026 12:45", or
+    // "12/22/2026 12:45 PM" on a site with the month first and the 12-hour
+    // clock. The order and the clock are those the page's date picker was
+    // given (get_date_picker_format()); the day first and 24 hours when it
+    // has none. A zone the browser does not know falls back to its own.
     function when(iso) {
         var date = iso ? new Date(iso) : null;
-        var shape = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+        var picker = ((typeof datetimepicker_options === 'object') && datetimepicker_options) || {};
+        var shape = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+        var at = {};
+        var format;
+        var hour;
 
         if (!date || isNaN(date.getTime())) {
             return '';
         }
 
         try {
-            return date.toLocaleString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
+            format = new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: CFG.timezone || undefined }, shape));
         } catch (error) {
-            return date.toLocaleString(CFG.locale || undefined, shape);
+            format = new Intl.DateTimeFormat('en-GB', shape);
         }
+
+        format.formatToParts(date).forEach(function (part) {
+            at[part.type] = part.value;
+        });
+        hour = parseInt(at.hour, 10);
+
+        return ((String(picker.dateFormat || '').charAt(0) === 'm') ? at.month + '/' + at.day + '/' : at.day + '.' + at.month + '.') + at.year + ' '
+            + ((String(picker.timeFormat || '').charAt(0) === 'h') ? ((hour % 12) || 12) + ':' + at.minute + ((hour < 12) ? ' AM' : ' PM') : at.hour + ':' + at.minute);
     }
 
     function personName(id) {
@@ -3646,6 +3661,7 @@
             window.PGWsFlowQuick.open(K, FL.quick, {
                 recipe: recipe || '',
                 operators: stepLists().operators,
+                forms: (stepLists().events || {}).forms || [],
                 home: newHome().channel_id || 0,
                 onDone: quickMade,
                 onClose: function () {
@@ -6969,6 +6985,7 @@
             var read = recordRead(node.config);
 
             (read ? read.outputs : []).forEach(function (item) { add(prefix, item); });
+            ((recordForm(node.config) || {}).outputs || []).forEach(function (item) { add(prefix, item); });
         }
 
         if (node.kind === 'report') {
@@ -8769,16 +8786,32 @@
         node.style.height = (height || item.h) + 'px';
     }
 
+    // The day a note was written (Y-m-d) as its head says it: "31 Dec", the
+    // year too when it is not this year's; '' for no day.
+    function noteDay(day) {
+        var date = day ? new Date(day + 'T12:00:00') : null;
+        var shape = { day: 'numeric', month: 'short' };
+
+        if (!date || isNaN(date)) {
+            return '';
+        }
+
+        if (date.getFullYear() !== new Date().getFullYear()) {
+            shape.year = 'numeric';
+        }
+
+        return date.toLocaleDateString(CFG.locale || undefined, shape);
+    }
+
     // A note: its writer's first name and day over the text; while the
     // draft may change, the text edited in place, its × and the corner.
     function noteEl(note) {
         var card = el('div', 'wsf-note');
         var head = el('div', 'wsf-note-head');
         var text = el('textarea', 'wsf-note-text');
-        var day = note.day ? new Date(note.day + 'T12:00:00') : null;
 
         card.setAttribute('data-note', note.id);
-        head.appendChild(el('span', 'wsf-note-by', [note.by, (day && !isNaN(day)) ? day.toLocaleDateString(CFG.locale || undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · ')));
+        head.appendChild(el('span', 'wsf-note-by', [note.by, noteDay(note.day)].filter(Boolean).join(' · ')));
         text.value = note.text;
         text.maxLength = 2000;
         text.setAttribute('aria-label', t('fl_note'));
@@ -12814,6 +12847,58 @@
         return stepLists().reads.filter(function (item) { return item.kind === config.record; })[0] || null;
     }
 
+    // The form picked on a box that reads a submitted form, whose answers it
+    // gives one by one (ws_flow_form_answer_forms()), or null.
+    function recordForm(config) {
+        var read = (config.record === 'form') ? recordRead(config) : null;
+
+        return ((read && read.forms) || []).filter(function (item) { return item.id === (parseInt(config.page_id, 10) || 0); })[0] || null;
+    }
+
+    // The words of that form's field and of the link a new row keeps
+    // (ws_flow_form_answer_words()), none for whoever reads no form.
+    function formWords() {
+        return (recordRead({ record: 'form' }) || {}).words || {};
+    }
+
+    // Do a box's cells read a form's answer (ws_flow_form_answer_boxes())?
+    function readsAnswers(cells) {
+        return /\{\{node\.[a-z][a-z0-9_]*\.form_answer_\d/.test(JSON.stringify(cells || {}));
+    }
+
+    // The column a new row made from a form's answers keeps the submission's
+    // link in, as the server picks it (ws_flow_form_answer_link_columns()):
+    // the first empty record link column taking submitted forms, one that
+    // takes nothing else before the others. Null for none.
+    function answerLinkColumn(columns, cells) {
+        var free = columns.filter(function (column) {
+            var kinds = (column.options || {}).kinds || [];
+
+            return (column.type === 'link') && (cells[column.id] === undefined) && (!kinds.length || (kinds.indexOf('form') !== -1));
+        });
+
+        return free.filter(function (column) { return ((column.options || {}).kinds || []).length === 1; })[0] || free[0] || null;
+    }
+
+    // Under an Add a row box's columns: where the row keeps the link to the
+    // submission its answers come from, or that no column can keep it
+    // (ws_flow_form_answer_link_check()). Nothing without an answer, nor
+    // when the box links a submitted form itself. Drawn again with
+    // the box as a cell is set (refreshNode()).
+    var answerNote = null;
+
+    function drawAnswerNote(note, node, columns) {
+        var cells = rowCells(node.config.cells) || {};
+        var linked = Object.keys(cells).some(function (id) { return cells[id] && (cells[id].kind === 'form'); });
+        var column = answerLinkColumn(columns, cells);
+        var shown = readsAnswers(cells) && !linked;
+
+        note.classList.toggle('d-none', !shown);
+        note.classList.toggle('fg-danger', !column);
+        note.classList.toggle('fg-secondary', !!column);
+        note.textContent = !shown ? '' : (column ? String(formWords().link || '').replace('%s', function () { return column.name; }) : (formWords().no_link || ''));
+    }
+
     // Its kind, and the record it names by its number or its value.
     function recordGetMeta(node) {
         var config = node.config;
@@ -12825,7 +12910,8 @@
             return t('fl_record_none');
         }
 
-        var name = read ? read.label : config.record;
+        var form = recordForm(config);
+        var name = form ? form.name : (read ? read.label : config.record);
 
         return id ? t('fl_record_meta', name, named ? named.label : id) : name;
     }
@@ -12846,14 +12932,44 @@
         pick.setAttribute('data-refocus', 'record-kind-' + node.id);
         pick.addEventListener('change', function () {
             config.record = pick.value;
+            config.page_id = 0;
             refreshNode(node);
             drawSettings();
         });
         box.appendChild(field(t('fl_record_kind'), pick, t('fl_record_kind_help')));
+
+        if (config.record === 'form') {
+            recordFormField(box, node);
+        }
+
         box.appendChild(valueField(node, t('fl_record_id'), config.id, 200, function (value) {
             config.id = value;
             refreshNode(node);
         }, false, t('fl_record_id_help')));
+    }
+
+    // The form whose answers the box gives one by one; none picked, it reads
+    // any form's submission and gives its answers as one text.
+    function recordFormField(box, node) {
+        var config = node.config;
+        var words = formWords();
+        var id = parseInt(config.page_id, 10) || 0;
+        var forms = (recordRead(config) || {}).forms || [];
+        var options = [['0', words.none || '']].concat(forms.map(function (item) { return [String(item.id), item.name]; }));
+
+        if (id && !recordForm(config)) {
+            options.push([String(id), '#' + id]);
+        }
+
+        var pick = K.select(options, String(id));
+
+        pick.setAttribute('data-refocus', 'record-form-' + node.id);
+        pick.addEventListener('change', function () {
+            config.page_id = parseInt(pick.value, 10) || 0;
+            refreshNode(node);
+            drawSettings();
+        });
+        box.appendChild(field(words.form || '#', pick, words.help || ''));
     }
 
     // The list pages a records box may read (ws_flow_records_pages()).
@@ -14461,6 +14577,16 @@
         columns.forEach(function (column) {
             group.appendChild(cellField(node, column, cells[column.id]));
         });
+
+        if (node.kind === 'row_add') {
+            var note = el('div', 'small mb-5 d-none');
+
+            note.setAttribute('role', 'status');
+            group.appendChild(note);
+            answerNote = { id: node.id, draw: function () { drawAnswerNote(note, node, columns); } };
+            answerNote.draw();
+        }
+
         box.appendChild(group);
     }
 
@@ -15778,6 +15904,11 @@
     function refreshNode(node) {
         var name = nameOf(node);
 
+        // Where the row of an Add a row box keeps a submission's link.
+        if (answerNote && (answerNote.id === node.id)) {
+            answerNote.draw();
+        }
+
         Array.prototype.forEach.call(ui.root.querySelectorAll('.pgc-node[data-node="' + node.id + '"]'), function (box) {
             fillBox(box, node);
         });
@@ -16075,7 +16206,7 @@
             // Every row of the one table there is, a whole box at once.
             config = { table_id: (listed.length === 1) ? listed[0].id : 0, match: 'all', where: '', sort: 0, dir: 'asc', limit: stepLists().where.limit || 50 };
         } else if (kind === 'record_get') {
-            config = { record: '', id: '' };
+            config = { record: '', id: '', page_id: 0 };
         } else if (kind === 'list_records') {
             var pages = recordsPages();
 
@@ -17850,29 +17981,50 @@
             state.runs = list = { flow: flow.id, items: [], next: null, loading: false, error: '' };
         }
 
+        loadRunList(list, Object.assign({ flow_id: flow.id }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : {}), more, function () {
+            return (state.runs === list) && (state.panel === 'runs') && !state.run && (!state.selected || state.outline);
+        });
+    }
+
+    // A page of runs read into its list, the flow's (loadRuns()) or a
+    // count's (loadCountRuns()); more: the page after those listed. shown()
+    // says whether the side panel still shows this very list: the answer of
+    // one replaced, closed or covered by a box's settings meanwhile draws nothing, says nothing and
+    // leaves the focus alone.
+    function loadRunList(list, query, more, shown) {
+        if (list.loading) {
+            return;
+        }
+
         list.loading = true;
         list.error = '';
+        list.more = !!more;
 
-        K.api('ws_flow_runs_list', Object.assign({ flow_id: flow.id, before_id: more ? (list.next || 0) : 0 }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : {})).then(function (data) {
+        K.api('ws_flow_runs_list', Object.assign({ before_id: more ? (list.next || 0) : 0 }, query)).then(function (data) {
             var runs = data.runs || [];
 
             list.items = more ? list.items.concat(runs) : runs;
             list.next = data.next || null;
+            list.read = true;
 
             // The older page's first run takes the focus from the button
             // that brought it, which may be gone.
-            if (more && runs.length) {
+            if (more && runs.length && shown()) {
                 state.refocus = 'run-' + runs[0].id;
             }
         }).catch(function (error) {
-            // Kept for the side panel, which says it in place of "has not
-            // run yet" while nothing is listed (runsSide()).
+            // Kept for the side panel, which says it with a way to load
+            // again (sideRunList()).
             list.error = (error && error.message) || t('error_generic');
-            K.fail(error);
+
+            if (shown()) {
+                state.refocus = more ? 'runs-retry' : state.refocus;
+                K.fail(error);
+            }
         }).then(function () {
             list.loading = false;
 
-            if ((state.runs === list) && (state.panel === 'runs') && !state.run) {
+            if (shown()) {
                 keepFocus(function () { drawSettings(true); });
             }
         });
@@ -17941,27 +18093,59 @@
             ui.side.appendChild(runsFilterLine(list));
         }
 
-        // A load that failed is not "has not run yet": the reason, and a
-        // way to load the list again. The redraw shows "Loading…" at once,
-        // which loadRuns() itself does not draw.
-        if (!list.items.length && list.error && !list.loading) {
-            var failed = el('p', 'small fg-danger', t('fl_runs_failed') + ' ' + list.error);
+        var more = sideRunList(list, head, {
+            none: t('fl_runs_none'),
+            more: 'pg-button pg-button-ghost pg-button-sm',
+            load: loadRuns,
+            row: function (run, item) {
+                var top = el('span', 'wsf-run-item-top');
+
+                top.appendChild(runBadge(RUN_STATES, run.status));
+                top.appendChild(el('span', 'fw-semibold', t('fl_run_name', run.id)));
+                top.appendChild(el('span', 'ms-auto small fg-secondary', t('fl_run_version', run.version)));
+                item.appendChild(top);
+                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
+                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
+                item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
+            }
+        });
+
+        if (more) {
+            ui.side.appendChild(more);
+        }
+    }
+
+    // A list of runs under its title (head) in the side panel, each opening
+    // its run. own is what the list has of its own: none, its words for no
+    // run; row(run, item), which fills a run's button; load(more), which
+    // reads a page; more, the look of its "more" button. That button is given
+    // back for the caller to place, null when there is no older page.
+    function sideRunList(list, head, own) {
+        // A load that failed is not "none": the reason, and a way to do the
+        // same load again. The redraw shows "Loading…" at once, which the
+        // load itself does not draw.
+        var failure = function () {
+            var line = el('p', 'small fg-danger', t('fl_runs_failed') + ' ' + list.error);
             var retry = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-1', t('fl_retry'), '');
 
             retry.setAttribute('data-refocus', 'runs-retry');
             retry.addEventListener('click', function () {
-                loadRuns(false);
-                state.refocus = 'runs-title';
+                own.load(list.more);
+                state.refocus = head.getAttribute('data-refocus');
                 drawSettings();
             });
-            failed.appendChild(retry);
-            ui.side.appendChild(failed);
-            return;
-        }
+            line.appendChild(retry);
+            ui.side.appendChild(line);
+        };
 
         if (!list.items.length) {
-            ui.side.appendChild(el('p', 'small fg-secondary', list.loading ? t('loading') : t('fl_runs_none')));
-            return;
+            if (list.error) {
+                failure();
+            } else {
+                ui.side.appendChild(el('p', 'small fg-secondary', (list.loading || !list.read) ? t('loading') : own.none));
+            }
+
+            return null;
         }
 
         var rows = el('ul', 'list-unstyled mb-3 wsf-run-list');
@@ -17970,18 +18154,11 @@
 
         list.items.forEach(function (run) {
             var item = el('button', 'wsf-run-item');
-            var top = el('span', 'wsf-run-item-top');
 
             item.type = 'button';
             item.disabled = !!state.opening[run.id];
             item.setAttribute('data-refocus', 'run-' + run.id);
-            top.appendChild(runBadge(RUN_STATES, run.status));
-            top.appendChild(el('span', 'fw-semibold', t('fl_run_name', run.id)));
-            top.appendChild(el('span', 'ms-auto small fg-secondary', t('fl_run_version', run.version)));
-            item.appendChild(top);
-            item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
-            item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
-            item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
+            own.row(run, item);
             item.addEventListener('click', function () {
                 openRun(run.id);
             });
@@ -17990,23 +18167,31 @@
 
         ui.side.appendChild(rows);
 
-        if (list.next) {
-            var more = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_runs_more'), 'bi-chevron-down');
-
-            more.setAttribute('data-refocus', 'runs-more');
-            more.disabled = list.loading;
-            more.addEventListener('click', function () {
-                more.disabled = true;
-                loadRuns(true);
-            });
-            ui.side.appendChild(more);
+        if (list.error) {
+            failure();
         }
+
+        // Where the older page failed, its Try again stands for the button.
+        if (!list.next || (list.error && list.more)) {
+            return null;
+        }
+
+        var more = K.lookButton(own.more, t('fl_runs_more'), 'bi-chevron-down');
+
+        more.setAttribute('data-refocus', 'runs-more');
+        more.disabled = list.loading;
+        more.addEventListener('click', function () {
+            more.disabled = true;
+            own.load(true);
+        });
+
+        return more;
     }
 
     // A run from the list, read with its boxes, then shown: only while it is
     // still the one asked for last and the list is still open. Its button
     // is disabled while the request runs, drawn so again if the list is
-    // redrawn meanwhile (runsSide()).
+    // redrawn meanwhile (sideRunList()).
     function openRun(id) {
         var seq = ++state.openSeq;
         var busy = function (on) {
@@ -19414,30 +19599,12 @@
         var chosen = counts && counts.chosen;
         var list = counts && counts.list;
 
-        if (!chosen || !list || list.loading) {
+        if (!chosen || !list) {
             return;
         }
 
-        list.loading = true;
-        list.error = '';
-
-        K.api('ws_flow_runs_list', { flow_id: counts.flow, before_id: more ? (list.next || 0) : 0, node: chosen.node, state: chosen.state, days: chosen.days }).then(function (data) {
-            var runs = data.runs || [];
-
-            list.items = more ? list.items.concat(runs) : runs;
-            list.next = data.next || null;
-
-            if (more && runs.length) {
-                state.refocus = 'run-' + runs[0].id;
-            }
-        }).catch(function (error) {
-            list.error = (error && error.message) || t('error_generic');
-        }).then(function () {
-            list.loading = false;
-
-            if ((state.counts === counts) && (counts.list === list) && (state.panel === 'counts') && !state.run) {
-                keepFocus(function () { drawSettings(true); });
-            }
+        loadRunList(list, { flow_id: counts.flow, node: chosen.node, state: chosen.state, days: chosen.days }, more, function () {
+            return (state.counts === counts) && (counts.list === list) && countShown();
         });
     }
 
@@ -19482,62 +19649,31 @@
             ui.side.appendChild(el('p', 'small fg-secondary mb-2', t('fl_counts_days_n', chosen.days)));
         }
 
-        if (!list.items.length) {
-            var line = el('p', 'small ' + (list.error ? 'fg-danger' : 'fg-secondary'), list.error || (list.loading ? t('loading') : t('fl_counts_none')));
+        var more = sideRunList(list, head, {
+            none: t('fl_counts_none'),
+            more: 'pg-button pg-button-quiet pg-button-sm',
+            load: loadCountRuns,
+            row: function (run, item) {
+                var row = el('span', 'wsf-run-item-top');
+                var said = countRunLine(run);
 
-            if (list.error && !list.loading) {
-                var retry = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-1', t('fl_retry'));
+                row.appendChild(el('span', 'fw-semibold text-truncate', run.about || t('fl_run_name', run.id)));
+                row.appendChild(K.icon('bi-chevron-right', 'ms-auto fg-secondary'));
+                item.appendChild(row);
 
-                retry.setAttribute('data-refocus', 'counts-retry');
-                retry.addEventListener('click', function () {
-                    state.refocus = 'counts-title';
-                    loadCountRuns(false);
-                    drawSettings();
-                });
-                line.appendChild(retry);
+                if (said) {
+                    item.appendChild(el('span', 'wsf-run-item-line', said));
+                }
             }
+        });
 
-            ui.side.appendChild(line);
+        if (!list.items.length) {
             return;
         }
 
-        var rows = el('ul', 'list-unstyled mb-3 wsf-run-list');
-
-        rows.setAttribute('aria-labelledby', head.id);
-        list.items.forEach(function (run) {
-            var item = el('button', 'wsf-run-item');
-            var row = el('span', 'wsf-run-item-top');
-            var said = countRunLine(run);
-
-            item.type = 'button';
-            item.disabled = !!state.opening[run.id];
-            item.setAttribute('data-refocus', 'run-' + run.id);
-            row.appendChild(el('span', 'fw-semibold text-truncate', run.about || t('fl_run_name', run.id)));
-            row.appendChild(K.icon('bi-chevron-right', 'ms-auto fg-secondary'));
-            item.appendChild(row);
-
-            if (said) {
-                item.appendChild(el('span', 'wsf-run-item-line', said));
-            }
-
-            item.addEventListener('click', function () {
-                openRun(run.id);
-            });
-            rows.appendChild(el('li')).appendChild(item);
-        });
-        ui.side.appendChild(rows);
-
         var foot = el('div', 'd-flex flex-wrap align-items-center gap-2');
 
-        if (list.next) {
-            var more = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_runs_more'), 'bi-chevron-down');
-
-            more.setAttribute('data-refocus', 'counts-more');
-            more.disabled = list.loading;
-            more.addEventListener('click', function () {
-                more.disabled = true;
-                loadCountRuns(true);
-            });
+        if (more) {
             foot.appendChild(more);
         }
 

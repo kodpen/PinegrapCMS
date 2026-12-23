@@ -7,7 +7,12 @@
  * deleted or in the Recycle Bin finds the page of the step that follows it:
  * a designed page carrying that step's widget, then the site's classic page
  * of that type. The widgets use it when they are drawn and the handlers when
- * they redirect, so no step sends the visitor to the site's home page.
+ * they redirect, so no step sends the visitor to the site's home page. The
+ * cart finds the checkout's first step the same way, and a placed order its
+ * receipt page.
+ *
+ * Also the name of any other page a stored id sends a visitor to
+ * (pg_live_page_name()): '' once it was deleted or lies in the Recycle Bin.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,18 +25,48 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The step that follows each step which posts a next page: its widget kind
- * and its classic page type. Pure.
+ * The step that follows each step of the checkout: its widget kind and its
+ * classic page type. The cart has two (one for a cart with something to ship)
+ * and 'order' is an order just placed, which goes on to its receipt. Pure.
  *
- * @return array step widget kind => array('widget' => kind, 'page_type' => type)
+ * @return array step => array('widget' => kind, 'page_type' => type)
  */
 function pg_checkout_next_step_map()
 {
     return array(
+        'shopping_cart_shipping'       => array('widget' => 'shipping_address_and_arrival', 'page_type' => 'shipping address and arrival'),
+        'shopping_cart'                => array('widget' => 'billing_information', 'page_type' => 'billing information'),
         'shipping_address_and_arrival' => array('widget' => 'shipping_method', 'page_type' => 'shipping method'),
         'shipping_method'              => array('widget' => 'billing_information', 'page_type' => 'billing information'),
         'billing_information'          => array('widget' => 'order_preview', 'page_type' => 'order preview'),
+        'order'                        => array('widget' => 'order_view', 'page_type' => 'order receipt'),
     );
+}
+
+/**
+ * The steps a missing next page is looked for in, in this order. The cart
+ * goes on to a checkout in steps or to an express order page: the kind its
+ * missing page was comes first, then the other. Pure.
+ *
+ * @param string $step        a key of pg_checkout_next_step_map()
+ * @param bool   $was_express whether the missing page was an express order page
+ * @return array list of array('widget' => kind, 'page_type' => type)
+ */
+function pg_checkout_next_step_targets($step, $was_express)
+{
+    $map = pg_checkout_next_step_map();
+
+    if (!isset($map[$step])) {
+        return array();
+    }
+
+    if (($step !== 'shopping_cart') && ($step !== 'shopping_cart_shipping')) {
+        return array($map[$step]);
+    }
+
+    $express = array('widget' => 'express_order', 'page_type' => 'express order');
+
+    return $was_express ? array($express, $map[$step]) : array($map[$step], $express);
 }
 
 /**
@@ -58,31 +93,90 @@ function pg_checkout_next_page_pick($set_id, $set_missing, $designed_id, $classi
 }
 
 /**
- * The id of the page step $step (a widget kind of pg_checkout_next_step_map())
- * on page $page_id goes on to, given the next page it has set; 0 when none
- * is set and none can be found. A designed page of the step page's own
- * design comes first.
+ * Whether a stored page id is, or was before it was deleted, an express
+ * order page: a classic one, or a designed page with the widget, which gives
+ * its page an express_order_pages row.
+ */
+function pg_checkout_page_is_express($page_id)
+{
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return false;
+    $type = db_value("SELECT page_type FROM page WHERE page_id = '" . $page_id . "'");
+    if ($type === 'express order') return true;
+    if (($type !== null) && ($type !== false) && ($type !== '') && ($type !== 'standard')) return false;
+    return (int)db_value("SELECT page_id FROM express_order_pages WHERE page_id = '" . $page_id . "' LIMIT 1") === $page_id;
+}
+
+/**
+ * The site's classic page of a type outside the Recycle Bin: the first one
+ * the visitor may open (a site keeps the page its receipt e-mail is drawn
+ * from in a private folder), else the first one; 0 for none.
+ */
+function pg_checkout_classic_page_id($page_type)
+{
+    $rows = db_items("SELECT page_id, page_folder FROM page WHERE page_type = '" . e($page_type) . "'"
+        . pg_designer_not_binned_sql_for(pg_recycle_bin_folder_ids(), 'page_folder')
+        . " ORDER BY page_id");
+    if (!is_array($rows) || !$rows) return 0;
+    foreach ($rows as $row) {
+        if (pg_preview_as_view_access($row['page_folder'])) return (int)$row['page_id'];
+    }
+    return (int)$rows[0]['page_id'];
+}
+
+/**
+ * The id of the page step $step (a key of pg_checkout_next_step_map()) on
+ * page $page_id goes on to, given the next page it has set; 0 when none is
+ * set and none can be found. A designed page of the step page's own design
+ * comes first.
  */
 function pg_checkout_next_page_id($step, $page_id, $next_page_id)
 {
-    $map = pg_checkout_next_step_map();
     $next_page_id = (int)$next_page_id;
     $exists = $next_page_id > 0
         && (int)db_value("SELECT page_id FROM page WHERE page_id = '" . $next_page_id . "'") === $next_page_id;
     $missing = pg_checkout_next_page_missing($next_page_id, $exists, $exists && pg_recycle_page_binned($next_page_id));
     if (!$missing) return $next_page_id;
-    if (!isset($map[$step])) return 0;
 
-    $designed_id = 0;
-    if (!function_exists('pg_multi_page_design_ready') || pg_multi_page_design_ready()) {
-        $style_id = ((int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
-        $name = _pg_sw_open_widget_page_name($map[$step]['widget'], $style_id);
+    $from_cart = ($step === 'shopping_cart') || ($step === 'shopping_cart_shipping');
+    $targets = pg_checkout_next_step_targets($step, $from_cart && pg_checkout_page_is_express($next_page_id));
+    if (!$targets) return 0;
+
+    $designed = !function_exists('pg_multi_page_design_ready') || pg_multi_page_design_ready();
+    $style_id = ($designed && (int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
+
+    foreach ($targets as $target) {
+        $designed_id = 0;
+        $name = $designed ? _pg_sw_open_widget_page_name($target['widget'], $style_id) : '';
         if ($name !== '') {
             $designed_id = (int)db_value("SELECT page_id FROM page WHERE page_name = '" . e($name) . "' LIMIT 1");
         }
+        $classic_id = ($designed_id > 0) ? 0 : pg_checkout_classic_page_id($target['page_type']);
+        $found = pg_checkout_next_page_pick($next_page_id, true, $designed_id, $classic_id);
+        if ($found > 0) return $found;
     }
-    $classic = ($designed_id > 0) ? null : pg_page_type_live_row($map[$step]['page_type'], 'page_id');
-    return pg_checkout_next_page_pick($next_page_id, true, $designed_id, is_array($classic) ? (int)$classic['page_id'] : 0);
+
+    return 0;
+}
+
+/**
+ * Where a shopper goes once the order is placed: the checkout page's next
+ * page or, when that is not set, deleted or in the Recycle Bin, the site's
+ * page that shows an order's receipt. The home page only on a site that has
+ * neither.
+ *
+ * @param mixed $page_id      the checkout page
+ * @param mixed $next_page_id its next page's stored id
+ * @param int   $order_id     the placed order, 0 to name none
+ * @return string an absolute address
+ */
+function pg_order_next_page_url($page_id, $next_page_id, $order_id)
+{
+    $page_id = is_scalar($page_id) ? (int) $page_id : 0;
+    $found_id = pg_checkout_next_page_id('order', $page_id, $next_page_id);
+    $url = URL_SCHEME . HOSTNAME . PATH . (($found_id > 0) ? encode_url_path((string) get_page_name($found_id)) : '');
+
+    return ((int) $order_id > 0) ? $url . '?order_id=' . (int) $order_id : $url;
 }
 
 /** What the shopper is told when the checkout's next step cannot be found. */
@@ -100,4 +194,55 @@ function pg_checkout_next_page_staff_warning($next_page_id)
     if ((int)$next_page_id > 0) return '';
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !defined('USER_ROLE') || USER_ROLE >= 3) return '';
     return lang('This checkout step has no next page, and no page for the next step was found on the site, so shoppers cannot go on from here. Choose one in the widget\'s Next page setting.');
+}
+
+/**
+ * The name of a page a visitor can be sent to: '' when none is set, when the
+ * page was deleted or when it lies in the Recycle Bin, where it keeps its row
+ * under a parked name that answers nobody but staff.
+ *
+ * @param mixed $page_id a stored page id
+ * @return string
+ */
+function pg_live_page_name($page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || pg_recycle_page_binned($page_id)) {
+        return '';
+    }
+
+    return (string) get_page_name($page_id);
+}
+
+/**
+ * Where a visitor goes once something was added to the cart: the next page
+ * the product page, order form or event sets; when that page was deleted or
+ * lies in the Recycle Bin, the site's cart, else its express order page. The
+ * home page when no next page is set or the site has neither.
+ *
+ * @param mixed $page_id the next page's stored id
+ * @return string a path on this site
+ */
+function pg_cart_next_page_path($page_id)
+{
+    if ((int) $page_id <= 0) {
+        return PATH;
+    }
+
+    $page_name = pg_live_page_name($page_id);
+
+    if ($page_name !== '') {
+        return PATH . encode_url_path($page_name);
+    }
+
+    foreach (array('shopping cart', 'express order') as $page_type) {
+        $url = (string) get_page_type_url($page_type);
+
+        if ($url !== '') {
+            return $url;
+        }
+    }
+
+    return PATH;
 }

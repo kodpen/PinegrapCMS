@@ -243,7 +243,7 @@ $sportsclub_css = implode("\n", array(
 
 return array(
     'name'        => lang('Sports Club'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     'framework'   => 'bootstrap5',
     'order'       => 113,
     'icon'        => 'bi-trophy',
@@ -255,7 +255,7 @@ return array(
         'calendar' => lang('Club Calendar'),
         'items'    => $calendar_events,
     ),
-    'description' => lang('An amateur football and multi-sport club: teams with a page each, squads and player pages, fixtures and results with match reports, the youth academy with registrations and trial requests followed from the account, trial sessions booked online, club events and a club calendar with places to book, sponsorship enquiries, kit, season tickets and memberships sold in the shop with a members\' area and product reviews, Club News, a newsletter, an inbox, a staff area and a club help that searches the whole site.'),
+    'description' => lang('An amateur football and multi-sport club: teams with a page each, squads and player pages, fixtures and results with match reports, the youth academy with registrations and trial requests followed from the account, trial sessions booked online, club events and a club calendar with a page for each event, sponsorship enquiries, kit, season tickets and memberships sold in the shop with a members\' area and product reviews, Club News, a newsletter, an inbox, a staff area and a club help that searches the whole site.'),
 
     // The trial sessions Publish makes while Bookings has no service, free
     // of charge, and the coaches' hours given to the publisher: the

@@ -197,7 +197,9 @@ function test_workspace_task_start_asks_from_every_card_menu()
 {
 	$source = workspace_my_tasks_board_first_source('workspace.js');
 
-	pg_assert_contains("blocked_by: window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(item.id) : []", workspace_my_tasks_board_first_source('workspace_board_channel.js'), 'a channel\'s Board card');
-	pg_assert_contains("files_count: item.files_count, blocked_by: item.blocked_by }, load, extra);", $source, 'a card of My Tasks\' Board');
-	pg_assert_contains("blocked_by: window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(parseInt(card.getAttribute('data-ws-task-card'), 10)) : [],", $source, 'a task card in the conversation');
+	pg_assert_contains('k.taskMenu(window.PGWsMyTasks.parts.menuTask(item), reload,', workspace_my_tasks_board_first_source('workspace_board_channel.js'), 'a channel\'s Board card');
+	pg_assert_contains('taskMenu(window.PGWsMyTasks.parts.menuTask(item, item.blocked_by), load, extra);', $source, 'a card of My Tasks\' Board');
+	pg_assert_contains("return taskMenu(window.PGWsMyTasks.parts.menuTask({\n                    id: parseInt(card.getAttribute('data-ws-task-card'), 10),", $source, 'a task card in the conversation');
+	pg_assert_contains('taskMenu(window.PGWsMyTasks.parts.menuTask({ id: task.id,', $source, 'a bar of the Planning Board');
+	pg_assert_contains('blocked_by: blockers || (window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(item.id) : [])', workspace_my_tasks_board_first_source('workspace_my_tasks.js'), 'read once a start is pressed where the menu has none');
 }

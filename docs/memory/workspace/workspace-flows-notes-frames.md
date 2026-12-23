@@ -13,7 +13,7 @@ description: Notes and frames on the Flows canvas (FE8): the graph's notes (by, 
 - `frames` is a body part of the draft writes beside `nodes`, `edges`, `notes` (`ws_api_flow_input()`): sent, it replaces the draft's frames; left out, they are kept. A template create refuses it with boxes. The `WorkspaceFlowGraph` schema names `frames` and the notes' `by` and `day`.
 
 ## How are notes drawn and changed? (workspace_flow.js, drawDecor())
-- In `.wsf-notes` over the boxes: the writer and day (`toLocaleDateString`, day and short month), the text as a textarea edited in place (typing folds into one undo step), × and the corner grip while the draft may change (`addable()`).
+- In `.wsf-notes` over the boxes: the writer and day (`noteDay()`: day and short month, the year too when it is not this year's), the text as a textarea edited in place (typing folds into one undo step), × and the corner grip while the draft may change (`addable()`).
 - The strip's Note (`fl_note_add`, `bi-sticky`, only while `addable()`): a 208 by 128 note in the middle of what the canvas shows, signed with the first word of `BOOT.me.name` and today, its text focused. Its head drags it, the grip resizes it (at least 144 by 80); each is one undo step.
 
 ## How are frames drawn and changed?

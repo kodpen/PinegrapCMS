@@ -411,7 +411,8 @@ function pg_return_carrier($value)
  * The carrier an approval names and its latest return code: the carrier as
  * stored (pg_return_carrier()) and the code of the earlier approvals for it,
  * '' for none. A carrier the site does not know is the same one in any letter
- * case. Pure.
+ * case; a code kept for the very spelling comes before one whose name only
+ * reads the same ("Öz Kargo", "Oz Kargo"). Pure.
  *
  * @param mixed $value the carrier by its key, its name or as free text
  * @param array $codes carrier => code (pg_return_approval_codes())
@@ -426,8 +427,16 @@ function pg_return_carrier_with_code($value, $codes)
         return function_exists('pg_shipping_carrier_text') ? pg_shipping_carrier_text($name) : strtolower(trim((string) $name));
     };
 
+    $codes = is_array($codes) ? $codes : array();
+
     if ($carrier !== '') {
-        foreach (is_array($codes) ? $codes : array() as $key => $code) {
+        foreach ($codes as $key => $code) {
+            if (strcasecmp((string) $key, $carrier) === 0) {
+                return array('carrier' => $carrier, 'carrier_code' => (string) $code);
+            }
+        }
+
+        foreach ($codes as $key => $code) {
             if ($read($key) === $read($carrier)) {
                 return array('carrier' => $carrier, 'carrier_code' => (string) $code);
             }
@@ -4191,7 +4200,10 @@ function pg_return_refund_split($method, $amount, $remaining, $gift_card_owed)
  * @param array $options amount (minor units), method (driver, manual or credit),
  *                       reference (of a manual refund), log_user (the name
  *                       the activity log lines carry; '' is the signed-in
- *                       person, as on the panel)
+ *                       person, as on the panel), refunded_was (the
+ *                       order's refunded amount the screen showed: the
+ *                       refund is refused when it moved; left out, nothing
+ *                       is compared)
  * @param int   $user_id
  * @return array ok, error, code (why it was refused: not_installed,
  *               not_found, busy, not_received, order_cancelled (the
@@ -4290,6 +4302,18 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         $release();
 
         return $fail(pg_credit_refund_rate_error(), 'credit_rate');
+    }
+
+    // The screen offered its amount from the refunded total it showed. An
+    // amount of 0 gives nothing back, so it only marks the return.
+    $moved_error = ($amount > 0)
+        ? pg_order_refund_moved_error($options['refunded_was'] ?? null, array('refunded_amount' => $plan['refunded']) + $plan['order'])
+        : '';
+
+    if ($moved_error !== '') {
+        $release();
+
+        return $fail($moved_error, 'changed');
     }
 
     if (($amount < 0) || (($method !== 'manual') && ($amount === 0))) {

@@ -150,6 +150,11 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                     $sent_count++;
                 }
 
+                // The mail server took its time. A database restarted
+                // meanwhile must take the mark, or the next run mails the
+                // member the same warning again.
+                pg_db_guard_wait_back(120);
+
                 $warned[$warned_key] = true;
             }
 
@@ -160,6 +165,31 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
             pg_audit_record('update', 'contacts', (int) $contact['id'], $audit_before);
         }
         
+        // A membership that ended while no run finished gets no warning: it
+        // would announce a date already past. The Site Log says how many.
+        // The job's completion marker is read, as its plain row is also
+        // stamped for a run that did not reach its end.
+        $membership_runs = pg_cron_last_runs();
+        $missed_dates = pg_membership_warning_missed_dates((int) ($membership_runs['membership_job_done'] ?? 0), time());
+
+        if ($missed_dates) {
+            $missed_count = (int) db_value(
+                "SELECT COUNT(*)
+                FROM contacts
+                WHERE
+                    (member_id != '')
+                    AND (member_id IS NOT NULL)
+                    AND (expiration_date >= '" . e($missed_dates[0]) . "')
+                    AND (expiration_date <= '" . e($missed_dates[1]) . "')
+                    AND (expiration_date != warning_expiration_date)
+                    AND (email_address != '')
+                    AND (email_address IS NOT NULL)");
+
+            if ($missed_count > 0) {
+                log_activity(lang(array('string' => '{var:1} membership(s) ended while the membership job was not running, so no expiration warning was sent to their members.', 'vars' => array($missed_count))), 'UNKNOWN');
+            }
+        }
+
         // if membership job e-mailed at least 1 member, then log action
         if ($sent_count > 0) {
             log_activity(lang(array('string' => 'membership job sent expiration warning e-mail(s) to {var:1} member(s)', 'vars' => array($sent_count))), 'UNKNOWN');

@@ -110,7 +110,7 @@ function test_orders_list_country_codes_by_label()
 	pg_assert_same(array('IT'), pg_order_country_codes_by_label('ital', $labels), 'dotted capital I folds');
 	pg_assert_same(array(), pg_order_country_codes_by_label('  ', $labels), 'empty term');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("pg_order_country_filter_sql('orders.billing_country'", $source, 'billing filter');
 	pg_assert_contains("pg_order_country_filter_sql('ship_tos.country'", $source, 'shipping filter');
 }
@@ -174,7 +174,7 @@ function test_orders_list_country_exact_match()
 
 	pg_assert_true($pairs >= 8, 'the names inside others are checked (Niger, Guinea, Dominica, Oman, Mali, Sudan, Congo)');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("pg_order_billing_country_exact_sql(", $source, 'the list uses the exact filter');
 }
 
@@ -197,4 +197,16 @@ function test_orders_list_country_exact_takes_orders_without_a_country()
 
 	pg_assert_same(" AND (orders.billing_country IN ('TR', 'Turkey'))", pg_order_billing_country_exact_where(array('TR', 'Turkey'), array()));
 	pg_assert_same(" AND ((orders.billing_country IN ('TR')) OR ((orders.billing_country = '') AND (orders.billing_state IN ('Istanbul', 'O\\'Hare'))))", pg_order_billing_country_exact_where(array('TR'), array('Istanbul', "O'Hare")));
+}
+
+// A full disk while the files are written: every order was marked as exported
+// before there was a file, and the answer was a 200 with a cut or missing zip.
+function test_orders_list_parasut_export_needs_its_file()
+{
+	$block = orders_list_bulk_case('export_orders_for_parasut', 'remove_card_data');
+	$failed = strpos($block, 'if (!$parasut_written) {');
+	pg_assert_true($failed !== false, 'the written files are checked');
+	pg_assert_true($failed > strpos($block, '@$zip->close()'), 'once the archive is closed');
+	pg_assert_true($failed < strpos($block, 'SET parasut_exported = 1'), 'and before an order is marked');
+	pg_assert_true($failed < strpos($block, "header('Content-Description"), 'and before anything is sent');
 }

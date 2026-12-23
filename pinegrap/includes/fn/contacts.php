@@ -2045,7 +2045,7 @@ function pg_contact_photo_store($user_id, $data)
 
     $path = FILE_DIRECTORY_PATH . '/' . $name;
 
-    if (file_exists($path) || (@file_put_contents($path, $binary) === false)) {
+    if (file_exists($path) || !pg_file_write_whole($path, $binary)) {
         return $fail(lang('The picture could not be saved.'));
     }
 
@@ -2204,6 +2204,26 @@ function pg_contact_heading_name($contact)
     }
 
     return '';
+}
+
+/**
+ * The contact an e-mail address belongs to. contacts.email_address is not
+ * unique: when several contacts share the address the oldest one is taken,
+ * the record the person's earlier orders, forms and mails hang on. Contacts
+ * without an address are never the answer.
+ *
+ * @param string $address
+ * @return int contact id, 0 for none
+ */
+function pg_contact_of_address($address)
+{
+    $address = trim((string) $address);
+
+    if ($address === '') {
+        return 0;
+    }
+
+    return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1");
 }
 
 /**

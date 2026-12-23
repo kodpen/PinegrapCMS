@@ -160,7 +160,9 @@ if ($state === 'open') {
         . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>';
 }
 
-$title = h(lang('Sales quote') . (($site !== '') ? ' · ' . $site : ''));
+// The browser names a saved PDF after the title: with its number, two quotes
+// do not end up under one file name.
+$title = h(lang('Sales quote') . ((($quote !== null) && ($state !== 'revoked')) ? ' ' . $quote['full_number'] : '') . (($site !== '') ? ' · ' . $site : ''));
 
 echo '<!DOCTYPE html>
 <html lang="' . h(lang(array('info' => ''))) . '">

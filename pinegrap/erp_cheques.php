@@ -86,8 +86,20 @@ $kinds = erp_cheque_kinds();
 $totals = erp_cheque_totals();
 $today = date('Y-m-d');
 
+// The list draws the first 500 of what the filters match; one more is asked
+// for to know it was cut, and only then are the others counted.
+$list_limit = 500;
+$list_filters = array('direction' => $direction, 'status' => $status, 'search' => $search);
+$cheques = erp_cheque_rows($list_filters + array('limit' => $list_limit + 1));
+$output_cut_note = '';
+
+if (count($cheques) > $list_limit) {
+    $cheques = array_slice($cheques, 0, $list_limit);
+    $output_cut_note = '<div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} of the {var:2} matching cheques and notes are shown: the open ones first, then the latest. Pick a status or search to see the others.', 'vars' => array(pg_format_number($list_limit, 0), pg_format_number(erp_cheque_count($list_filters), 0))))) . '</div>';
+}
+
 $output_rows = '';
-foreach (erp_cheque_rows(array('direction' => $direction, 'status' => $status, 'search' => $search)) as $row) {
+foreach ($cheques as $row) {
     $state = $statuses[(string) $row['status']] ?? array((string) $row['status'], 'secondary');
     $open = in_array((string) $row['status'], array('portfolio', 'deposited', 'given'), true);
     $late = $open && ((string) $row['due_date'] < $today);
@@ -117,11 +129,6 @@ $output_status_filter = pg_filter_select('status', $status_options, $status, arr
 $output_direction_filter = pg_filter_select('direction', array('' => lang('Both ways'), 'received' => lang('Received'), 'given' => lang('Given out')), $direction,
     array('label' => lang('Direction'), 'icon' => 'arrow-left-right', 'action' => 'erp_cheques.php', 'keep' => array('status', 'search')));
 
-$accounts = array(lang('Choose an account') => '');
-// Keyed by id with the title as the label, so two accounts of the same name stay two options.
-foreach (erp_accounts(array('status' => 'active')) as $account) {
-    $accounts['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
-}
 $tills = array(lang('Choose a till or bank account') => '');
 foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC") as $till) {
     $tills[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), true))] = (string) (int) $till['id'];
@@ -148,9 +155,9 @@ $output_new = (!$ready || $readonly) ? '' : '
                         ' . $liveform->output_field(array('type' => 'select', 'id' => 'kind', 'name' => 'kind', 'class' => 'form-control', 'options' => array($kinds['cheque'] => 'cheque', $kinds['note'] => 'note'))) . '
                     </div>
                     <div class="col-12 md:col-6">
-                        <label class="form-label" for="account_id">' . lang('Account') . '</label>
-                        ' . $liveform->output_field(array('type' => 'select', 'id' => 'account_id', 'name' => 'account_id', 'class' => 'form-control', 'data-pg-combobox' => '', 'required' => 'required', 'options' => $accounts)) . '
-                        ' . erp_account_quick_link('#account_id', 'auto') . '
+                        <label class="form-label" for="account_id_search">' . lang('Account') . '</label>
+                        ' . pg_picker_erp_account_field($liveform->get_field_value('account_id'), $liveform->check_field_error('account_id'), true) . '
+                        ' . erp_account_quick_link('#account_id', 'auto') . pg_picker_script() . '
                     </div>
                     <div class="col-6 md:col-3">
                         <label class="form-label" for="amount">' . lang('Amount') . '</label>
@@ -247,6 +254,7 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
+                ' . $output_cut_note . '
             </div>
             ' . $output_new . '
         </div>

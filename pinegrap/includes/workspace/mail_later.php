@@ -192,7 +192,9 @@ function ws_mail_later_run($now, $limit = 50)
         $channel = ws_mail_later_channel($item);
         $writer = ws_rights_for_id((int) $item['user_id']);
 
-        if (ws_mail_later_fate((int) $item['user_id'], ws_mail_later_may_answer($writer, $channel)) === 'hold') {
+        $disabled = (bool) ws_disabled_ids(array((int) $item['user_id']));
+
+        if (ws_mail_later_fate((int) $item['user_id'], ws_mail_later_may_answer($writer, $channel), $disabled) === 'hold') {
             ws_mail_later_hold($item, $channel);
             continue;
         }
@@ -253,15 +255,17 @@ function ws_mail_later_may_answer($rights, $channel)
 /**
  * What the job does with a mail whose time has come: it leaves only while
  * its writer may still answer where it is kept; otherwise it is held and
- * turns back into its draft. An account that is gone has no writer. Pure.
+ * turns back into its draft. An account that is gone has no writer, and a
+ * disabled one keeps its rights but writes to nobody. Pure.
  *
  * @param int  $writer_id  ws_mail_items.user_id
  * @param bool $may_answer ws_mail_later_may_answer() for the writer as now
+ * @param bool $disabled   the writer's account is disabled
  * @return string leave | hold
  */
-function ws_mail_later_fate($writer_id, $may_answer)
+function ws_mail_later_fate($writer_id, $may_answer, $disabled = false)
 {
-    return (((int) $writer_id > 0) && $may_answer) ? 'leave' : 'hold';
+    return (((int) $writer_id > 0) && $may_answer && !$disabled) ? 'leave' : 'hold';
 }
 
 /**
@@ -423,7 +427,7 @@ function ws_mail_later_cancel($viewer, $item_id)
 /**
  * A waiting mail's time as the panel writes dates: the site's date order
  * and 12/24-hour clock, in the person's zone (get_absolute_time()), as
- * plain text for a lang() var. Falls back to day.month.year where that
+ * plain text for a lang() var. Falls back to the short digits where that
  * function is not loaded.
  *
  * @param int $time
@@ -435,7 +439,7 @@ function ws_mail_later_time_text($time)
         return strip_tags((string) get_absolute_time(array('timestamp' => (int) $time, 'format' => 'plain_text')));
     }
 
-    return date('d.m.Y H:i', (int) $time);
+    return pg_short_time_text((int) $time);
 }
 
 /**

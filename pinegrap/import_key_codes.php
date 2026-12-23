@@ -150,7 +150,11 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name']);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+    if (!$handle) {
+        output_error(h(pg_csv_open_message($open_error)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
 
     // The header line says which separator the file uses; the cells are then
     // read from where it starts. pg_csv_open() has stepped over a byte order
@@ -188,6 +192,7 @@ if (!$_POST) {
     $summary = array('added' => 0, 'changed' => 0, 'unchanged' => 0);
     $problems = array();
     $offer_found = array();
+    $zero_codes = null;
     $next_line = 2;
 
     // loops through all rows of data in CSV file
@@ -231,6 +236,16 @@ if (!$_POST) {
 
         if (($problem === '') && !$existing && !isset($values['offer_code'])) {
             $problem = lang('Offer Code is required.');
+        }
+
+        // A code that is not on file may be one a spreadsheet changed when
+        // it saved the export.
+        if (($problem === '') && !$existing) {
+            if ($zero_codes === null) {
+                $zero_codes = db_values("SELECT code FROM key_codes WHERE code LIKE '0%'");
+            }
+
+            $problem = pg_key_code_import_damaged($values['code'], (array) $zero_codes);
         }
 
         if ($problem !== '') {

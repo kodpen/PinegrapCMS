@@ -353,7 +353,7 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                                     $project_detail_line(lang('Company'), '', lang('Company'), $project_bound(lang('Sample Company'), 'company')),
                                     $project_detail_line(lang('Specs or sketches'), 'text-break', lang('Documents'), array(
                                         $link('app-brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                            '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                                            '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                     ), true),
                                     $project_detail_line(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $project_bound('ABC123', 'reference_code'))
                                 )),

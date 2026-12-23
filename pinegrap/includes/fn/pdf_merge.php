@@ -31,6 +31,23 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * HTML on its way to dompdf without the characters its PDFs cannot draw.
+ * Its PDF writer knows no character above U+FFFF and draws two empty boxes
+ * for one, so an emoji in a name is left out, with the signs that style it
+ * or join it to the next. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_pdf_drawable_text($html)
+{
+    $text = preg_replace('/[\x{10000}-\x{10FFFF}](?:[\x{FE0F}\x{200D}]*[\x{10000}-\x{10FFFF}])*[\x{FE0F}\x{200D}]*/u', '', (string) $html);
+
+    // null: the text is not UTF-8.
+    return ($text === null) ? (string) $html : $text;
+}
+
+/**
  * The objects of a PDF and its catalog. Pure.
  *
  * @param string $pdf

@@ -43,7 +43,7 @@ $seller_featured_answers = array('yes' => lang('Yes'), 'no' => lang('No'));
 // under "Shops" whose key is the maker's key in $sellers): the sample of
 // the record's shop address. Without the shop there is no shop page, so
 // the address is empty and the maker page's shop button leaves.
-$seller_shop_on  = defined('ECOMMERCE') && ECOMMERCE;
+$seller_shop_on  = pg_design_template_shop_on();
 $seller_shop_url = function ($key, $shop_on) {
     return $shop_on ? '{{page:shop}}/{{product_group_path:' . $key . '}}' : '';
 };
@@ -241,7 +241,7 @@ $seller_widgets = array(
         'slug'   => 'form',
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
-            $form_step(1, lang('The shop')),
+            $form_step(1, lang('Your shop')),
             $field('mk-sel-name', lang('Shop Name'), pg_cf_with_role($input('mk-sel-name', 'text', 'shop_name', 'off'), 'title')),
             $field('mk-sel-maker', lang('Maker'), $input('mk-sel-maker', 'text', 'maker', 'off'), 'mb-3',
                 lang('The name of the person, or people, who make the work.')),
@@ -382,7 +382,7 @@ $seller_widgets = array(
             'per_page'   => 10,
         ),
         'tree'   => $comment_thread(array(
-            'title'     => lang('Reviews'),
+            'title'     => lang('Customer reviews'),
             'empty'     => lang('No reviews yet. Bought from this maker? Tell others what you think.'),
             'heading'   => lang('Review this maker'),
             'label'     => lang('Your review'),

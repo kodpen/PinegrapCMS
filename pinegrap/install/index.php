@@ -308,6 +308,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 
+// A backup restored on another address.
+require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -5342,6 +5345,10 @@ else {
 
 				$liveform->mark_error('', lang('The archive could not be extracted') . ': ' . h($message) . (($statement != '') ? ' — <code>' . h($statement) . '</code>' : '') . '<br>' . lang('The site was not changed: nothing was loaded from the archive, and what was extracted has been removed.'));
 
+			} else if ($message === pg_restore_state_error()) {
+
+				$liveform->mark_error('', h($message) . '<br>' . lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.'));
+
 			} else {
 
 				$liveform->mark_error('', lang('There was an error while the database was being initialized. Please contact the software provider and include the error that appears next. MySQL error') . ': ' . h($message) . (($statement != '') ? ' — <code>' . h($statement) . '</code>' : '') . '<br>' . lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.'));
@@ -5616,12 +5623,28 @@ else {
 			$result = db_q("UPDATE config SET software_language = ?", array((string) $liveform->get_field_value('default_software_language'))) or exit(mysqli_error(db::$con));
 		}
 
+		// The address a restored backup was taken on, read before it is replaced.
+		$install_old_address = db_q("SELECT hostname, path FROM config");
+		$install_old_address = $install_old_address ? mysqli_fetch_assoc($install_old_address) : null;
+
 		// The site's host name and path. The starter dump carries the path it was
 		// made on (/dev/); init.php corrects it on the first web request, but a job
 		// run from the command line reads PATH from this column, so an installation
 		// from the command line linked its e-mails to /dev/ until the site was opened. The
 		// baseline leaves the scheme empty, and every redirect then lost its "http://".
 		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config")), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+
+		// A backup restored on another address: its campaigns waiting to be sent hold the
+		// address they were made on in their stored links.
+		$install_address_moved = (pg_install_writes_new_site_state($install_new_site_language) == false)
+			&& is_array($install_old_address)
+			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH);
+
+		if ($install_address_moved == true) {
+
+			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
+
+		}
 
 		
 		// if a settings e-mail address was passed, then use it
@@ -6101,16 +6124,17 @@ else {
 		if (!is_dir(dirname(CONFIG_FILE_PATH))) {
 			mkdir(dirname(CONFIG_FILE_PATH), 0755, true);
 		}
-		$handle = fopen(CONFIG_FILE_PATH, 'w');
-		if ($handle === false) {
-			exit(lang('Unable to write to config file. Please check that the data/ directory exists and is writable by the web server.'));
-		}
-		fwrite($handle, $config_data);
-		fclose($handle);
 
-		// This request included the empty config.php; OPcache would serve
-		// that copy to the next request until it revalidates.
-		pg_opcache_forget(CONFIG_FILE_PATH);
+		// Over an existing site this file holds the key its records are encrypted with: the old
+		// text stays until the new one is whole (pg_write_config_file()). The tables are in place
+		// by now and the state says so, so trying again starts here.
+		if (!pg_write_config_file($config_data)) {
+
+			$liveform->mark_error('', lang('The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.'));
+
+			return_to_form();
+
+		}
 
 		add_install_step(lang('Wrote the configuration'), 'data/config.php');
 
@@ -6125,10 +6149,11 @@ else {
 		$server_config_target = pg_server_config_target();
 
 		if (!file_exists($server_config_target['file'])) {
-		    @file_put_contents(
-		        $server_config_target['file'],
-		        pg_server_config_default($server_config_target['server']));
-		    add_install_step(lang('Wrote the web server rules'), $server_config_target['name']);
+		    if (pg_file_write_in_place($server_config_target['file'], pg_server_config_default($server_config_target['server']))) {
+		        add_install_step(lang('Wrote the web server rules'), $server_config_target['name']);
+		    } else {
+		        add_install_step(lang('The web server rules could not be written. Check the permissions of the web root and that the disk is not full.'), $server_config_target['name'], 'warning');
+		    }
 		} else {
 		    // A file that is already there is the operator's. Only the blocks it
 		    // is missing are added, and nothing that is present is rewritten.
@@ -6154,18 +6179,10 @@ else {
 		if ((PATH != '/') && ($server_config_target['server'] == 'apache')) {
 
 		    $htaccess_content = @file_get_contents($server_config_target['file']);
-		    if ($htaccess_content !== false) {
-		        $handle = @fopen($server_config_target['file'], 'w');
-		        if ($handle == true) {
-		            $htaccess_content = str_replace('#RewriteBase /~example/', 'RewriteBase ' . PATH, $htaccess_content);
-		            @fwrite($handle, $htaccess_content);
-		            @fclose($handle);
-		        }
+		    if (($htaccess_content !== false) && (strpos($htaccess_content, '#RewriteBase /~example/') !== false)) {
+		        pg_file_write_in_place($server_config_target['file'], str_replace('#RewriteBase /~example/', 'RewriteBase ' . PATH, $htaccess_content));
 		    }
 		}
-
-
-
 
 		// From here on the site is in place: the versions may take more than one request
 		// (each runs inside the pass budget), and the request that continues them comes back
@@ -6514,6 +6531,15 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
+		// A backup restored on another address: what still holds the old one.
+		$install_result_moved = array();
+
+		if ($install_address_moved == true) {
+
+			$install_result_moved = array_map('h', pg_address_move_lines($install_old_address['hostname'], pg_address_move_left($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'])));
+
+		}
+
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.
 		$output_install_result = pg_install_ui_result(
@@ -6521,10 +6547,10 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_details,
 			$install_admin_message,
 			$output_install_buttons,
-			array(
+			array_merge($install_result_moved, array(
 				$install_result_email,
 				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
-			)
+			))
 		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
@@ -7834,7 +7860,18 @@ function output_install_lock_screen() {
 
 	global $software_version;
 
-	print get_header() . pg_install_ui_page($software_version, pg_install_ui_lock(array(
+	// Between an update's files and its database steps the site leads here from
+	// its account pages and sign-in as well, so a visitor who has no business
+	// with the installer is told what is going on.
+	$update_notice = '';
+
+	if (install_bridge_open() == true) {
+
+		$update_notice = '<div class="pg-install-column mb-7">' . pg_install_ui_notice('primary', 'bi-info-circle-fill', h(pg_upgrade_visitor_message()) . ' ' . h(lang('If you are a visitor, please try again in a few minutes.'))) . '</div>';
+
+	}
+
+	print get_header() . pg_install_ui_page($software_version, $update_notice . pg_install_ui_lock(array(
 		'token' => get_token_field(),
 		'error' => $error_message,
 		'wait' => ($wait_seconds > 0) ? (int) ceil($wait_seconds / 60) : 0,

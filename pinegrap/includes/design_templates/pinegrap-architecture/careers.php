@@ -261,11 +261,11 @@ $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, 
     return $mail_box($lines, lang('Job Application'));
 };
 
-// A file of the application on its page: a link to it for whoever may
-// read the record.
-$file_link = function ($sample, $field) use ($link) {
+// A file or an address of the application on its page: a link to it for
+// whoever may read the record. $words is the field its words come from.
+$file_link = function ($sample, $field, $words) use ($link) {
     return array($link($sample, '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => $field, 'text' => $field))));
+        '_bindings' => array('href' => $field, 'text' => $words))));
 };
 
 $career_widgets = array(
@@ -427,9 +427,9 @@ $career_widgets = array(
                 $detail(lang('Applicant'), '', lang('Applicant'), $client_name(), true),
                 $detail(lang('Experience'), '', lang('Experience'), $bound($experience_choices[2], 'experience')),
                 $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
-                $detail(lang('Portfolio Link'), 'text-break', lang('Portfolio Link'), $file_link($sample_portfolio, 'portfolio_link'), true),
-                $detail(lang('Portfolio'), 'text-break', lang('Portfolio'), $file_link('portfolio.pdf', 'portfolio'), true),
-                $detail(lang('CV'), 'text-break', lang('CV'), $file_link('cv.pdf', 'cv'), true),
+                $detail(lang('Portfolio Link'), 'text-break', lang('Portfolio Link'), $file_link($sample_portfolio, 'portfolio_link', 'portfolio_link'), true),
+                $detail(lang('Portfolio'), 'text-break', lang('Portfolio'), $file_link('portfolio.pdf', 'portfolio', 'portfolio__file_name'), true),
+                $detail(lang('CV'), 'text-break', lang('CV'), $file_link('cv.pdf', 'cv', 'cv__file_name'), true),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('A few words about your work'),

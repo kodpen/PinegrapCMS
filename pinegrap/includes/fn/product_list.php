@@ -892,7 +892,8 @@ function pg_product_list_row($product, $view, $context)
 {
     $id = (int) $product['id'];
     $quick_edit = $context['quick_edit'];
-    $check = '<span class="material-icons">task_alt</span>';
+    // The icon's letters are not read out: its name is.
+    $check = '<span class="material-icons" role="img" aria-label="' . h(lang('Yes')) . '">task_alt</span>';
     $barcodes = defined('BARCODE_ENABLED') && BARCODE_ENABLED && !empty($product['barcode_count']);
 
     // The cells a quick edit can change, drawn by the same function that

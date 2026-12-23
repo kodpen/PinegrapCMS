@@ -228,11 +228,16 @@ function test_api_returns_carrier_name_is_kept_as_its_key()
 	pg_assert_same('mng', $checked['options']['carrier'], 'ship reads the name too');
 
 	foreach (pg_shipping_carriers() as $key => $entry) {
-		pg_assert_same($key, api_return_carrier($entry['name']), $entry['name']);
+		foreach (array_merge(array($key, strtoupper($key), $entry['name'], mb_strtoupper($entry['name'], 'UTF-8')), $entry['aliases']) as $sent) {
+			$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'carrier' => $sent), array());
+
+			pg_assert_same($key, $checked['options']['carrier'], $sent);
+		}
 	}
 
-	pg_assert_same('Aras Ekspres', api_return_carrier('Aras Ekspres'), 'a carrier the site does not know stays as typed');
-	pg_assert_same('', api_return_carrier(''));
+	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'carrier' => 'Aras Ekspres'), array());
+
+	pg_assert_same('Aras Ekspres', $checked['options']['carrier'], 'a carrier the site does not know stays as typed');
 }
 
 // A carrier the site does not know has the code of its earlier approvals in
@@ -254,6 +259,21 @@ function test_api_returns_typed_carrier_finds_its_code_in_any_case()
 
 	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => ''), $context);
 	pg_assert_same('', $checked['options']['carrier_code'], 'no carrier, no code');
+
+	$context['codes'] = array('Oz Kargo' => 'OZ-NEW', 'Öz Kargo' => 'OZ-OWN');
+
+	foreach (array('Öz Kargo' => 'OZ-OWN', 'Öz KARGO' => 'OZ-OWN', 'OZ kargo' => 'OZ-NEW', 'ÖZ KARGO' => 'OZ-OWN', 'öz kargo' => 'OZ-NEW') as $sent => $code) {
+		$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => $sent), $context);
+
+		pg_assert_same($code, $checked['options']['carrier_code'], $sent . ': its own spelling first, then the newest that reads the same');
+	}
+}
+
+// The API reads a carrier through the functions the screens use.
+function test_api_returns_has_no_carrier_reading_of_its_own()
+{
+	pg_assert_false(function_exists('api_return_carrier'));
+	pg_assert_false(function_exists('api_return_carrier_code'));
 }
 
 function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()

@@ -1390,7 +1390,11 @@ function submit_order($type) {
     // do this here because this function does not run the update_order_item_prices() function,
     // which takes care of removing order items in other areas of the system.  In the future,
     // we might need to decide if we should just run update_order_item_prices() here also.
-    foreach ($products as $product) {
+    // Not on a payment's return: the payment may already be taken, and an order whose line went
+    // here was completed neither by the return nor by the payment service's own message, whose
+    // lines have to sum to what was paid. The order is completed as it was submitted.
+    $payment_returned = pg_payment_is_return_mode($_GET['mode'] ?? '');
+    foreach ($payment_returned ? array() : $products as $product) {
         // If the product for this order item has been deleted or is disabled
         // then remove order item and add error.
         if (
@@ -1429,7 +1433,9 @@ function submit_order($type) {
     }
 
     // Check min and max quantity requirements for products.
-    check_quantity($liveform);
+    if (!$payment_returned) {
+        check_quantity($liveform);
+    }
 
     // A gift card line over its unit limit (a cart filled before the limit)
     // would be charged for cards it never issues: the order waits until the
@@ -1447,8 +1453,14 @@ function submit_order($type) {
     // check reservations for calendar events in order to make sure they are still valid and available
     check_reservations($liveform);
     
-    // loop through all order items in order to determine if all required products are in order
-    foreach ($products as $product) {
+    // loop through all order items in order to determine if all required products are in order;
+    // a line the checks above took off requires nothing
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    $lines_in_order = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'" . pg_order_item_active_sql()));
+    foreach ($payment_returned ? array() : $products as $product) {
+        if (!in_array((int) $product['order_item_id'], $lines_in_order, true)) {
+            continue;
+        }
         // if product has a required product, then make sure required product is in cart
         if ($product['required_product']) {
             // find out if required product is in cart
@@ -1468,8 +1480,13 @@ function submit_order($type) {
                 $row = mysqli_fetch_assoc($result);
                 $required_product_name = $row['name'];
 
-                // add required product to cart
-                add_order_item($product['required_product'], 1, 0, '', '');
+                // add required product to cart; one that cannot be bought now
+                // holds the order, which was sent back for ever with the
+                // notice that it had been added
+                if (!pg_required_product_add($product['required_product'])) {
+                    $liveform->mark_error('required_product', pg_required_product_error(($product['short_description'] != '') ? $product['short_description'] : $product['product_name']));
+                    continue;
+                }
 
                 $liveform->add_notice(lang(array(
                     'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
@@ -1646,6 +1663,15 @@ function submit_order($type) {
     
     // if an error or notice exists, then send user back to previous screen
     if (($liveform->check_form_errors() == TRUE) || ($liveform->check_form_notices() == TRUE)) {
+        // The checks above may have taken a line off or changed a quantity.
+        // The order preview page does not price the cart, so without this the
+        // order discount and the gifts worked out for the old cart stayed on
+        // what was left of it.
+        if (($liveform->check_form_notices() == TRUE) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            update_order_item_prices();
+            apply_offers_to_cart();
+        }
+
         // A hold left by an earlier submit (the visitor came back from the
         // bank's page) or kept for a payment that came back refused is freed.
         pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
@@ -1675,6 +1701,8 @@ function submit_order($type) {
 
         if (!$stock_hold['placed']) {
             check_inventory($liveform);
+            update_order_item_prices();
+            apply_offers_to_cart();
 
             // The order was not placed: a right code it used stays good for
             // the submit after this one.
@@ -3492,9 +3520,11 @@ function submit_order($type) {
     // What auto-registration did, for the address book and the receipt.
     $registration = pg_order_auto_register_none();
 
-    // If auto-registration is enabled and the user is not logged in or is ghosting, then deal with
-    // auto-registration.
-    if ($auto_registration and (!USER_LOGGED_IN or $ghost)) {
+    // If auto-registration is enabled, or a line grants private access to a folder, which needs an
+    // account, and the user is not logged in or is ghosting, then deal with auto-registration.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost)) {
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
@@ -3742,9 +3772,7 @@ function submit_order($type) {
         unset($_SESSION['ecommerce']['order_id']);
         $liveform->remove_form($type_value);
 
-        $next_page_url = URL_SCHEME . HOSTNAME . PATH . get_page_name($next_page_id);
-        $next_page_url .= (strpos($next_page_url, '?') === false ? '?' : '&') . 'order_id=' . $completed_order_id;
-        header('Location: ' . $next_page_url);
+        header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $completed_order_id));
         exit();
     }
 
@@ -5073,11 +5101,7 @@ function submit_order($type) {
     // remove liveform because software does not need it anymore
     $liveform->remove_form($type_value);
 
-    // send user to next page (with ?order_id=N for the order_view widget)
-    $next_page_url = URL_SCHEME . HOSTNAME . PATH . get_page_name($next_page_id);
-    if ($completed_order_id > 0) {
-        $next_page_url .= (strpos($next_page_url, '?') === false ? '?' : '&')
-                       . 'order_id=' . $completed_order_id;
-    }
-    header('Location: ' . $next_page_url);
+    // send user to next page (with ?order_id=N for the order_view widget), or
+    // to the site's receipt page when that page is gone
+    header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $completed_order_id));
 }

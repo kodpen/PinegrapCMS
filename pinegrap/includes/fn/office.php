@@ -1102,7 +1102,8 @@ function pg_office_xlsx_column($reference)
 /**
  * A day count as a date, or a date and time when it has a fraction. Day 0
  * is 30 December 1899, or 1 January 1904 in a workbook that counts from
- * there (old Mac files).
+ * there (old Mac files). A day count of Excel's 1900 count is moved to it
+ * first (pg_sheet_excel_serial()); the sheet reader's already is.
  *
  * @param float|string $serial
  * @param bool         $date1904
@@ -1475,7 +1476,9 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
                         $kind = isset($date_styles[$style]) ? $date_styles[$style] : '';
 
                         if ($kind === 'date') {
-                            $value = pg_office_xlsx_date($value, $date1904);
+                            // Excel's days before 1 March 1900 are a day later
+                            // than the count from 30 December 1899.
+                            $value = pg_office_xlsx_date($date1904 ? $value : pg_sheet_excel_serial($value), $date1904);
                         } elseif ($kind !== '') {
                             $value = pg_office_xlsx_time($value, $kind);
                         } else {

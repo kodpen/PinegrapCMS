@@ -6481,28 +6481,17 @@ function ws_api_tasks_create($params)
         ws_task_links_set($viewer, ws_task($result['task_id']), $blocked_by);
     }
 
-    if (($labels !== null) && !empty($labels['ids'])) {
-        ws_task_labels_write(ws_task($result['task_id']), $labels['ids']);
-    }
-
-    if (($values !== null) && !empty($values['values'])) {
-        ws_task_fields_write(ws_task($result['task_id']), $values['values']);
-    }
-
     // A copy wears its source's chosen cover, or none, while its description
     // still tags that picture (ws_task_duplicate_cover()).
-    if (isset($params['copy_cover']) && ((int) $params['copy_cover'] !== 0) && ws_task_cover_ready()) {
-        db("UPDATE ws_tasks SET cover_file_id = '" . (int) $params['copy_cover'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
-    }
+    $woken = ws_task_made_write($viewer, $result['task_id'], array(
+        'labels'     => ($labels !== null) ? $labels['ids'] : array(),
+        'fields'     => ($values !== null) ? $values['values'] : array(),
+        'cover'      => (int) ($params['copy_cover'] ?? 0),
+        'channel_id' => (int) ($data['channel_id'] ?? 0),
+    ), ws_api_writer_app_id());
 
-    if (!empty($data['channel_id'])) {
-        $sent = ws_message_send($viewer, ws_channel($data['channel_id']), '', array('kind' => 'task', 'task_id' => $result['task_id'], 'app_id' => ws_api_writer_app_id()));
-
-        if ($sent['ok']) {
-            db("UPDATE ws_tasks SET source_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
-            $made = ws_task($result['task_id']);
-            ws_api_assistants_carry_on(ws_task_ask_tags($viewer, $made, '', ws_task_tag_text($made), ws_api_writer_app_id() > 0));
-        }
+    if ($woken !== null) {
+        ws_api_assistants_carry_on($woken);
     }
 
     ws_api_log(lang(array('string' => 'workspace task ({var:1}) was created', 'vars' => ws_task_number($result['task_id']))));
@@ -8162,6 +8151,12 @@ function ws_api_change_refused($result, $change = null)
  */
 function ws_api_proposal_decision_gate($change)
 {
+    // A kind a person presses every time takes no connection either,
+    // whoever proposed it.
+    if (ws_change_person_only((string) $change['record_type'])) {
+        ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
+    }
+
     if (function_exists('ws_change_proposal_agent') && (ws_change_proposal_agent($change) !== '')) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside a change an application proposed; an application key or an OAuth connection cannot, whichever application proposed it.'));
     }

@@ -49,7 +49,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
 
 // ── Node builders ───────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ $header = function () use ($el, $link, $image, $span, $icon, $attr, $avatar, $la
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav ms-auto mt-3 mt-md-0 fw-semibold', lang('Nav Menu'), array(
+                    $el('ul', 'navbar-nav flex-md-wrap ms-auto mt-3 mt-md-0 fw-semibold', lang('Nav Menu'), array(
                         $item('about', lang('About me')),
                         $item('projects', lang('Things I make')),
                         $item('blog', lang('Blog')),
@@ -408,10 +408,10 @@ $captcha = function () use ($el) {
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
@@ -2236,7 +2236,7 @@ $widgets = array(
                 $col(array(
                     $el('div', 'h-100 p-4 rounded-5 border border-3 pl-ink shadow-sm bg-body text-center', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle border border-3 pl-ink object-fit-cover', 'mx-auto mb-3',
-                            'https://picsum.photos/seed/pl-person/128/128', lang('Photo')),
+                            'https://picsum.photos/seed/pl-person/128/128', lang('Photo'), array('width' => '64', 'height' => '64')),
                         $heading('h2', lang('Jane Cooper'), 'h4 fw-bolder mb-1', $bind('full_name')),
                         $el('p', 'mb-3', lang('Stickers'), array(
                             $span(lang('Customer Support'), 'badge rounded-pill text-bg-warning border border-2 pl-ink', lang('Job Title'), $bind('job_title')),
@@ -2684,7 +2684,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.1',
+    'version'     => '1.2.2',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

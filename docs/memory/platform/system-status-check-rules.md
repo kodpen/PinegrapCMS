@@ -16,7 +16,7 @@ description: System Status rules - a check row and its button share one read, th
 - `panel/system.php` (deep table repair) still unlinks the file itself.
 
 ## What makes the cache stale by the clock?
-- `pg_system_status_cache_fresh($cached, $now)` decides whether the cache is served: shape version 6, under ten minutes old, and before its `stale_at`. `stale_at` is the maintenance end time, stored while the Maintenance Mode tile says "on" with one; 0 otherwise.
+- `pg_system_status_cache_fresh($cached, $now)` decides whether the cache is served: shape version 6, under ten minutes old, and before its `stale_at`. `stale_at` is the earlier of the maintenance end (while Maintenance Mode is "on" with one) and the end of the transfer cancel wait; 0 without either.
 - Why: the mode ends by the clock with no save to drop the cache. Before #17084 System Status and the `checks` of `GET /system/status` kept "Maintenance mode is on" up to ten minutes after the end, while visitors already saw the site. Test: `tests/system_status_cache_test.php`.
 - A new tile that changes by time alone sets `stale_at` to the earliest such moment instead of computing a second live read.
 

@@ -20,7 +20,7 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - Catalog (CB6b, #9890, [[catalog-listing-open-blocks]]): `group_tree`, `filters_offcanvas`, legacy `attribute_filters` drawn true.
 - Cart (CB6c, #9901, [[cart-open-blocks]]): `applied_offers`, `quick_add`, `pending_offers` drawn true.
 - Order preview (CB6d, #9920, #9966): offers, gift cards, recurring payments and recipients trees; installments drawn true ([[checkout-open-blocks]], [[checkout-open-recipients]]).
-- My Account (CB6e, #10002, #10163): order history, bookings, subscriptions, store credit trees ([[account-order-open-blocks]], [[account-subscription-credit-open-blocks]]). Order view: return actions are the return moves part (W16).
+- My Account (CB6e, #10002, #10163): order history, bookings, subscriptions, store credit, tickets, requests and referral trees ([[account-order-open-blocks]], [[account-subscription-credit-open-blocks]], [[account-tickets-requests-open-blocks]], [[account-referral-open-blocks]]). Order view: return actions are the return moves part (W16).
 
 ## Booking and calendar?
 - Booking (CB8, #9918, [[booking-widget-open-parts]]): the five steps and the details form are element trees; the six parts `pg_booking.js` fills drawn true.

@@ -1174,6 +1174,9 @@ function mp_order_write($account, $package, $map_id) {
 
 	$contact_id = mp_order_contact($customer, $billing);
 
+	$billing_lines = mp_order_address_lines(isset($billing['address_1']) ? $billing['address_1'] : '',
+		isset($billing['address_2']) ? $billing['address_2'] : '');
+
 	$totals = mp_order_totals(array_column($matched, 'line'),
 		isset($package['shipping_cost']) ? $package['shipping_cost'] : 0);
 
@@ -1230,8 +1233,8 @@ function mp_order_write($account, $package, $map_id) {
 		billing_email_address = '" . e(mb_substr((string)$customer['email'], 0, 100)) . "',
 		billing_company      = '" . e(mb_substr((string)$customer['company'], 0, 50)) . "',
 		billing_phone_number = '" . e(mb_substr((string)$customer['phone'], 0, 50)) . "',
-		billing_address_1    = '" . e(mb_substr((string)$billing['address_1'], 0, 50)) . "',
-		billing_address_2    = '" . e(mb_substr((string)$billing['address_2'], 0, 50)) . "',
+		billing_address_1    = '" . e($billing_lines['address_1']) . "',
+		billing_address_2    = '" . e($billing_lines['address_2']) . "',
 		billing_city         = '" . e(mb_substr((string)$billing['city'], 0, 50)) . "',
 		billing_state        = '" . e(mb_substr((string)$billing['state'], 0, 50)) . "',
 		billing_zip_code     = '" . e(mb_substr((string)$billing['zip'], 0, 50)) . "',
@@ -1564,9 +1567,8 @@ function mp_order_match_product($account, $line) {
 // The customer, found or made.
 //
 // Found by e-mail, which is the only thing a marketplace reliably gives that
-// this shop also holds. contacts.email_address is indexed but not unique, so
-// the oldest match wins - if the same person has two contact rows, the older is
-// the one their history hangs off.
+// this shop also holds; of two contacts with the address the oldest is taken
+// (pg_contact_of_address()).
 //
 // A marketplace that hides the address behind a relay - most do - means every
 // order from it lands on one contact. That is wrong, so an address that does
@@ -1582,8 +1584,7 @@ function mp_order_contact($customer, $billing) {
 
 	if (($email !== '') && mp_order_email_is_personal($email)) {
 
-		$found = db_value("SELECT id FROM contacts
-			WHERE email_address = '" . e($email) . "' ORDER BY id ASC LIMIT 1");
+		$found = pg_contact_of_address($email);
 
 		if ($found) {
 
@@ -1604,12 +1605,16 @@ function mp_order_contact($customer, $billing) {
 
 	}
 
+	$lines = mp_order_address_lines(isset($billing['address_1']) ? $billing['address_1'] : '',
+		isset($billing['address_2']) ? $billing['address_2'] : '');
+
 	db("INSERT INTO contacts SET
 		first_name       = '" . e(mb_substr($first, 0, 50)) . "',
 		last_name        = '" . e(mb_substr($last, 0, 50)) . "',
 		email_address    = '" . e(mb_substr($email, 0, 100)) . "',
 		company          = '" . e(mb_substr(isset($customer['company']) ? (string)$customer['company'] : '', 0, 50)) . "',
-		business_address_1 = '" . e(mb_substr(isset($billing['address_1']) ? (string)$billing['address_1'] : '', 0, 50)) . "',
+		business_address_1 = '" . e($lines['address_1']) . "',
+		business_address_2 = '" . e($lines['address_2']) . "',
 		business_city    = '" . e(mb_substr(isset($billing['city']) ? (string)$billing['city'] : '', 0, 50)) . "',
 		business_state   = '" . e(mb_substr(isset($billing['state']) ? (string)$billing['state'] : '', 0, 50)) . "',
 		business_zip_code = '" . e(mb_substr(isset($billing['zip']) ? (string)$billing['zip'] : '', 0, 10)) . "',
@@ -1676,6 +1681,41 @@ function mp_order_email_is_personal($email) {
 
 }
 
+// The two address lines an order, a recipient and a contact hold (50
+// characters each) of the two a marketplace sends. A first line that is too
+// long goes on in the second one, cut between two words where it can be, in
+// front of what the marketplace put there. cut says that the end of the
+// address fitted in neither. Pure.
+function mp_order_address_lines($line_1, $line_2, $width = 50) {
+
+	$line_1 = trim((string)$line_1);
+
+	$line_2 = trim((string)$line_2);
+
+	if (mb_strlen($line_1) > $width) {
+
+		$head = mb_substr($line_1, 0, $width + 1);
+
+		$space = mb_strrpos($head, ' ');
+
+		$at = (($space !== false) && ($space > 0)) ? $space : $width;
+
+		$rest = trim(mb_substr($line_1, $at));
+
+		$line_1 = rtrim(mb_substr($line_1, 0, $at));
+
+		$line_2 = ($line_2 === '') ? $rest : $rest . ', ' . $line_2;
+
+	}
+
+	return array(
+		'address_1' => $line_1,
+		'address_2' => rtrim(mb_substr($line_2, 0, $width)),
+		'cut'       => mb_strlen($line_2) > $width
+	);
+
+}
+
 // The recipient row, when there is an address worth keeping.
 function mp_order_ship_to($order_id, $package) {
 
@@ -1695,11 +1735,27 @@ function mp_order_ship_to($order_id, $package) {
 
 	}
 
+	$whole = array(isset($address['address_1']) ? (string)$address['address_1'] : '',
+		isset($address['address_2']) ? (string)$address['address_2'] : '');
+
+	$lines = mp_order_address_lines($whole[0], $whole[1]);
+
+	// The end of it is on no record here, so the whole address is kept where
+	// the person who packs the order can find it.
+	if ($lines['cut']) {
+
+		log_activity(lang(array(
+			'string' => 'The delivery address of marketplace order {var:1} is longer than the order can hold. The whole address: {var:2}',
+			'vars'   => array(isset($package['remote_order_id']) ? (string)$package['remote_order_id'] : '', trim(implode(' ', $whole)))
+		)), 'system');
+
+	}
+
 	db("INSERT INTO ship_tos SET
 		order_id        = '" . e((int)$order_id) . "',
 		ship_to_name    = '" . e(mb_substr($name, 0, 50)) . "',
-		address_1       = '" . e(mb_substr(isset($address['address_1']) ? (string)$address['address_1'] : '', 0, 50)) . "',
-		address_2       = '" . e(mb_substr(isset($address['address_2']) ? (string)$address['address_2'] : '', 0, 50)) . "',
+		address_1       = '" . e($lines['address_1']) . "',
+		address_2       = '" . e($lines['address_2']) . "',
 		city            = '" . e(mb_substr(isset($address['city']) ? (string)$address['city'] : '', 0, 50)) . "',
 		state           = '" . e(mb_substr(isset($address['state']) ? (string)$address['state'] : '', 0, 50)) . "',
 		zip_code        = '" . e(mb_substr(isset($address['zip']) ? (string)$address['zip'] : '', 0, 50)) . "',

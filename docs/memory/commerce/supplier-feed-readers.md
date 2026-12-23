@@ -15,7 +15,7 @@ module: supplier_feed
 - XML: element names from the root joined with `/` (`Root/Urunler/Urun`); the shallowest element that holds elements and occurs at least twice, in the first 20,000 elements; with no repeat, the deepest one holding elements. JSON: keys joined with `/` to the list holding the most objects (a shallower one wins a tie), `''` for a top-level list. CSV: `''`.
 
 ## What does a read return?
-- `pg_supplier_feed_read($file, $format, $record_path, $cursor, $limit)`: `records` (flat arrays of text), `cursor` (to pass back; `null` once the file ended), `error` (`''`, `open`, `parse`, `format`, `too_large`, `no_records`).
+- `pg_supplier_feed_read($file, $format, $record_path, $cursor, $limit)`: `records` (flat arrays of text), `cursor` (to pass back; `null` once the file ended), `error` (`''`, `open`, `write` (a full temporary folder), `parse`, `format`, `too_large`, `no_records`).
 - A cut or broken XML file returns `parse` with what it read: a caller treats that as a failed pull, never as the end of the list.
 
 ## How are record keys written?

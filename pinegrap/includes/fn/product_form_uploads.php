@@ -324,7 +324,8 @@ function pg_pfu_file_refusal($upload, $rule, $file_max)
  * fails.
  *
  * @param array $upload    one $_FILES entry, checked by pg_pfu_file_refusal()
- * @param int   $folder_id form_fields.upload_folder_id
+ * @param int   $folder_id form_fields.upload_folder_id; pg_cf_upload_folder()
+ *                         answers for one in the Recycle Bin or gone
  * @param int   $user_id   the signed-in shopper, 0 for a guest
  * @return array|false id, name, size
  */
@@ -349,7 +350,7 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
     $result = db_q(
         "INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp)
         VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
-        array($name, (string) (int) $folder_id, mb_substr($extension, 0, 4), (string) $size, (string) (int) $user_id));
+        array($name, (string) pg_cf_upload_folder($folder_id), mb_substr($extension, 0, 4), (string) $size, (string) (int) $user_id));
 
     if ($result === false) {
         @unlink(FILE_DIRECTORY_PATH . '/' . $name);
@@ -1358,7 +1359,7 @@ function pg_pfu_copy_file($file_id, $folder_id, $user_id = 0)
     $result = db_q(
         "INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp)
         VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
-        array($name, (string) (int) $folder_id, (string) $source['type'], (string) $size, (string) (int) $user_id));
+        array($name, (string) pg_cf_upload_folder($folder_id), (string) $source['type'], (string) $size, (string) (int) $user_id));
 
     if ($result === false) {
         @unlink($destination);

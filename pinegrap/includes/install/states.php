@@ -58,7 +58,7 @@ function pg_install_ui_lock($args)
 
     $body = $notices
         . $args['token']
-        . pg_install_ui_field(lang('Email'), '<input type="text" class="pg-input" id="install_unlock_username" name="install_unlock_username" autocomplete="username" spellcheck="false"' . $disabled . '>', 'install_unlock_username')
+        . pg_install_ui_field(lang('Email or username'), '<input type="text" class="pg-input" id="install_unlock_username" name="install_unlock_username" autocomplete="username" spellcheck="false"' . $disabled . '>', 'install_unlock_username')
         . pg_install_ui_field(lang('Password'), pg_install_ui_password('<input type="password" id="install_unlock_password" name="install_unlock_password" autocomplete="current-password"' . $disabled . '>'), 'install_unlock_password', lang('Attempts remaining') . ': ' . (int) $args['remaining'])
         . '<p class="pg-field-help"><i class="bi bi-shield-lock" aria-hidden="true"></i> <b>' . h(lang('Why this screen?')) . '</b> ' . h(lang('The install script is always public. The names of the backups on your server, the database fields and the restore button are not shown to anyone until an administrator has authenticated. The screen stays unlocked for 30 minutes.')) . ' ' . h(lang('If you can sign in to the control panel, this step is never asked, because your session is recognized automatically.')) . '</p>';
 

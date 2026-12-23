@@ -161,7 +161,7 @@ $kinds = array(
         'summary' => lang('Your own berth from spring to autumn, with the boat ready whenever you come down.'),
         'text'    => lang('A seasonal berth is yours for the whole summer: come and go as you like, and the berth waits for you. Many seasonal owners lift out with us for the winter, so the season ends with the boat already in the yard.'),
         'points'  => array(lang('The same berth all summer'), lang('Water and shore power on every berth'), lang('A parking permit for one car'), lang('A better rate for a winter lift-out'))),
-    'annual' => array('icon' => 'bi-anchor', 'title' => lang('Annual Berths'),
+    'annual' => array('icon' => 'bi-house-door', 'title' => lang('Annual Berths'),
         'size'    => lang('For boats up to 30 metres, all year round'),
         'summary' => lang('A home berth for the whole year, with a key to the pontoon gate and a locker ashore.'),
         'text'    => lang('An annual berth makes the marina your boat\'s home port. Berth holders have a key to their pontoon gate, a locker ashore, a car parking permit and a lower rate in the boatyard and at the fuel dock.'),
@@ -1265,10 +1265,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.doc,.docx,.odt,.txt,.jpg
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, array $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge($extra, array('_bindings' => array('src' => $token, 'alt' => $alt_token)))),
         )),
     ));
 };

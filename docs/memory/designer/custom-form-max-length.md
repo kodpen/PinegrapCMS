@@ -19,4 +19,6 @@ module: custom_form
 ## What is not checked here?
 - Staff in the panel (Add/Edit Submitted Form as a forms manager), the API and MCP are not held to it, as with the visitor rules (`custom-form-field-rules.md`). A visitor's edit from a form item view page is (#12708).
 
+- An answer connected to a contact field is also held to the contact's column: `custom-form-contact-width.md`.
+
 Related: docs/memory/designer/custom-form-options-and-rules.md, docs/memory/designer/custom-form-url-prefill.md

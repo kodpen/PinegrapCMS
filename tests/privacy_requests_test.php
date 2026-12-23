@@ -226,3 +226,53 @@ function test_privacy_request_bell_names_the_segment()
 	$tr = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/a.json'), true);
 	pg_assert_contains('Başvurular', (string) ($tr['Answer it from Contacts › Privacy centre › Data requests.'] ?? ''), 'its Turkish');
 }
+
+// A reminder the job reaches late says the days really left, not the stage's.
+function test_privacy_request_reminder_says_the_days_really_left()
+{
+	pg_assert_contains('within 7 days', pg_privacy_request_reminder_line(7), 'on time');
+	pg_assert_contains('within 3 days', pg_privacy_request_reminder_line(3), 'the 7-day reminder four days late');
+	pg_assert_contains('within a day', pg_privacy_request_reminder_line(1), 'the last day');
+	pg_assert_contains('has passed', pg_privacy_request_reminder_line(0), 'the moment passed today');
+	pg_assert_contains('has passed', pg_privacy_request_reminder_line(-2), 'overdue');
+	pg_assert_true(strpos(pg_privacy_request_reminder_line(-2), 'within') === false, 'an overdue request ends within no days');
+}
+
+// Two general jobs that read the same request: only the one whose write
+// changed the row tells about it.
+function test_privacy_request_reminder_is_claimed()
+{
+	$query = pg_privacy_request_remind_claim_query(12, 7, 2);
+
+	pg_assert_contains("SET reminded = '2'", $query, 'the stage sent');
+	pg_assert_contains("(id = '12')", $query, 'the request');
+	pg_assert_contains("(reminded = '7')", $query, 'only while it holds the value read');
+	pg_assert_contains("(status = 'open')", $query, 'one answered meanwhile is not reminded');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+	$claim = strpos($source, 'db(pg_privacy_request_remind_claim_query(');
+	$check = strpos($source, 'mysqli_affected_rows(db::$con) !== 1', (int) $claim);
+	$tell = strpos($source, "create_notification(array('action' => 'privacy_request'", (int) $claim);
+
+	pg_assert_true(($claim !== false) && ($check !== false) && ($tell !== false) && ($check < $tell), 'claimed before the bell line and the mail');
+}
+
+// A handler who was disabled or is no longer a manager cannot open the
+// request: they are not offered, and the reminder goes to the site's address.
+function test_privacy_request_handler_can_still_open_it()
+{
+	$where = pg_privacy_request_handler_where('u');
+
+	pg_assert_contains('u.user_role <= 2', $where, 'a manager and up');
+
+	if (pg_user_has_disabled_at()) {
+		pg_assert_contains('u.user_disabled_at = 0', $where, 'an enabled account');
+	}
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+	$remind = substr($source, strpos($source, 'function pg_privacy_requests_remind('), 1200);
+	$offer = substr($source, strpos($source, 'function pg_privacy_request_handlers('), 500);
+
+	pg_assert_contains("(u.user_id = r.assigned_user_id) AND \" . pg_privacy_request_handler_where('u')", $remind, 'the reminder asks it');
+	pg_assert_contains("pg_privacy_request_handler_where('user')", $offer, 'the choices ask it');
+}

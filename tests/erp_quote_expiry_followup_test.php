@@ -103,8 +103,8 @@ function test_erp_quote_followup_input_passes_the_followup_check()
 function test_erp_quote_expiry_followup_is_off_by_default()
 {
 	pg_assert_false(ERP_QUOTE_EXPIRY_FOLLOWUP, 'the constant is off by default');
-	pg_assert_contains('erp_quote_expiry_followup_on()', pg_test_function_source('erp_alert_quote_expiry'), 'the bell asks the switch');
-	pg_assert_contains('erp_quote_expiry_followups(', pg_test_function_source('erp_alert_quote_expiry'), 'the bell opens them');
+	pg_assert_contains('erp_quote_expiry_followup_on()', pg_test_function_source('erp_alert_quote_announce'), 'the bell asks the switch');
+	pg_assert_contains('erp_quote_expiry_followups(', pg_test_function_source('erp_alert_quote_announce'), 'the bell opens them');
 }
 
 // Either the column or the constant switches it on; both off keeps it off.

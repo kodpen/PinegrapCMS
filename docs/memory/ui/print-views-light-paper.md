@@ -4,7 +4,7 @@ description: The order print view and packing slip force the light theme, carry 
 ---
 
 ## Why did the order print view print dark?
-- `print_order.php` prints the panel head (`output_header_secure()`): its head script copies the stored panel theme onto `<html data-bs-theme>` and `backend.src.js` `setTheme()` applies it again on `DOMContentLoaded`. Nothing forces light in print: neither `backend.src.css` nor the Bootstrap 6 dist has a print rule for it, and the view's own `@layer custom` style set no body colour.
+- `print_order.php` prints the panel head (`output_header_secure()`): its head script copies the stored panel theme onto `<html data-bs-theme>` and `backend.src.js` `setTheme()` applies it again on `DOMContentLoaded`. The view's own `@layer custom` style set no body colour, and the Bootstrap 6 dist has no print rule for the theme. Any other panel screen: `panel-printed-pages.md`.
 - In the dark theme the page was the dark body with light text; with background graphics off Chromium only darkens the text to mid grey, so it printed faint, and with them on the page printed black. The `#333` rules nearly vanished.
 
 ## How is it forced light now?
@@ -27,4 +27,4 @@ description: The order print view and packing slip force the light theme, carry 
 ## How is it checked?
 - `tests/print_views_theme_test.php` pins the script, the titles, the icons and the labels (#2659). Not checked by a unit test: the printed result itself.
 
-Related: docs/memory/ui/dark-theme-fixed-fills.md, docs/memory/ui/panel-css-tokens.md
+Related: docs/memory/ui/panel-printed-pages.md, docs/memory/ui/dark-theme-fixed-fills.md, docs/memory/ui/panel-css-tokens.md

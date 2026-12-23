@@ -867,6 +867,12 @@ if ($order_submitted == false) {
     // A Turkish district is saved in its listed spelling.
     pg_place_liveform_fix($liveform, 'billing_');
 
+    // A text longer than its column would lose its end in the database. Not
+    // asked on the way back from a gateway: the payment may be taken already.
+    if (!$is_gateway_return) {
+        pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+    }
+
     // update order information
     $query =
         "UPDATE orders
@@ -1629,6 +1635,10 @@ if (ECOMMERCE_SHIPPING) {
         // A Turkish district is saved in its listed spelling.
         pg_place_liveform_fix($liveform, $prefix);
 
+        if (!$is_gateway_return) {
+            pg_address_liveform_lengths($liveform, $prefix);
+        }
+
         // Each recipient carries its own arrival date; one without a selection
         // must not inherit the previous recipient's row.
         $arrival_date = array('id' => '', 'code' => '', 'arrival_date' => '');
@@ -2099,6 +2109,10 @@ if ($order_submitted == false) {
 
 // else the order has been submitted, so perform validation and then submit order
 } else {
+    // The same checkout sent once more, after its order was placed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_sent_again.php');
+    pg_order_sent_again_receipt('express_order');
+
     require(dirname(__FILE__) . '/submit_order.php');
 
     // validate billing and payment information and submit order

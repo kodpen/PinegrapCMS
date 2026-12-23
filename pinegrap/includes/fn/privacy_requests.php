@@ -164,6 +164,44 @@ function pg_privacy_request_reminder_stage(array $row, $now)
 }
 
 /**
+ * The sentence of a reminder's e-mail, by the days really left: a reminder
+ * the job reaches late, as after days without a run, is not due in the 7 or
+ * 2 days of its stage any more. Pure.
+ *
+ * @param int $days_left pg_privacy_request_days_left()
+ * @return string
+ */
+function pg_privacy_request_reminder_line($days_left)
+{
+    $days_left = (int) $days_left;
+
+    if ($days_left <= 0) {
+        return lang('The time to answer a privacy request has passed: answer it now.');
+    }
+
+    if ($days_left === 1) {
+        return lang('A privacy request must be answered within a day.');
+    }
+
+    return lang(array('string' => 'A privacy request must be answered within {var:1} days.', 'vars' => array($days_left)));
+}
+
+/**
+ * The statement that claims a reminder before it is sent: it changes the row
+ * only while the request is open and holds the value the run read, so of two
+ * runs side by side one tells. Pure.
+ *
+ * @param int $id
+ * @param int $reminded the stage read, 0 for none
+ * @param int $stage    the stage about to be sent
+ * @return string
+ */
+function pg_privacy_request_remind_claim_query($id, $reminded, $stage)
+{
+    return "UPDATE privacy_requests SET reminded = '" . (int) $stage . "' WHERE (id = '" . (int) $id . "') AND (status = 'open') AND (reminded = '" . (int) $reminded . "')";
+}
+
+/**
  * The statement that sweeps requests never proven past their 7 days. Pure.
  *
  * @param int $now
@@ -398,7 +436,19 @@ function pg_privacy_request_history($id)
 }
 
 /**
- * The people who may handle a request: manager and up.
+ * The SQL condition of an account that may handle a request: an enabled
+ * manager and up, who can open the Privacy centre.
+ *
+ * @param string $alias the user table's name in the query
+ * @return string
+ */
+function pg_privacy_request_handler_where($alias)
+{
+    return '(' . $alias . '.user_role <= 2)' . pg_user_enabled_sql($alias);
+}
+
+/**
+ * The people who may handle a request (pg_privacy_request_handler_where()).
  *
  * @return array  user_id => user name
  */
@@ -406,7 +456,7 @@ function pg_privacy_request_handlers()
 {
     $handlers = array();
 
-    foreach (db_items("SELECT user_id, user_username FROM user WHERE user_role <= 2 ORDER BY user_username") as $row) {
+    foreach (db_items("SELECT user_id, user_username FROM user WHERE " . pg_privacy_request_handler_where('user') . " ORDER BY user_username") as $row) {
         $handlers[(int) $row['user_id']] = (string) $row['user_username'];
     }
 
@@ -1157,7 +1207,8 @@ function pg_privacy_requests_sweep($now = null)
 
 /**
  * Tell the panel at 7 and 2 days left: a bell line for managers and up, and
- * an e-mail to who handles the request or, with nobody, the site's address.
+ * an e-mail to who handles the request or, with nobody or with somebody who
+ * can no longer open it, the site's address.
  *
  * @param int|null $now
  * @return int  reminders sent
@@ -1172,7 +1223,7 @@ function pg_privacy_requests_remind($now = null)
     $limits = pg_privacy_request_limits();
     $rows = db_items("SELECT r.id, r.kind, r.status, r.received_at, r.due_at, r.reminded, u.user_email
         FROM privacy_requests r
-        LEFT JOIN user u ON (r.assigned_user_id > 0) AND (u.user_id = r.assigned_user_id)
+        LEFT JOIN user u ON (r.assigned_user_id > 0) AND (u.user_id = r.assigned_user_id) AND " . pg_privacy_request_handler_where('u') . "
         WHERE " . pg_privacy_request_remind_where($now) . "
         LIMIT 100");
     $sent = 0;
@@ -1184,14 +1235,20 @@ function pg_privacy_requests_remind($now = null)
             continue;
         }
 
-        db("UPDATE privacy_requests SET reminded = '" . $stage . "' WHERE id = '" . (int) $row['id'] . "'");
+        db(pg_privacy_request_remind_claim_query($row['id'], $row['reminded'], $stage));
 
-        create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => (string) (int) $row['id'], 'order_total' => (string) $stage, 'user' => 'system'));
+        if (mysqli_affected_rows(db::$con) !== 1) {
+            continue;
+        }
+
+        $left = pg_privacy_request_days_left($row['due_at'], $now);
+
+        create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => (string) (int) $row['id'], 'order_total' => (string) max(0, $left), 'user' => 'system'));
 
         $to = (trim((string) ($row['user_email'] ?? '')) !== '') ? (string) $row['user_email'] : (defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '');
 
         if ($to !== '') {
-            $line = lang(array('string' => 'A privacy request must be answered within {var:1} days.', 'vars' => array($stage)));
+            $line = pg_privacy_request_reminder_line($left);
 
             email(array(
                 'to'                 => $to,

@@ -148,6 +148,24 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.feedback',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/feedback',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_feedback',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeFeedback',
+            'summary'     => 'Draft feedback to Kodpen under the answer in a person\'s talk',
+            'description' => 'For a request asked in the person\'s talk with Claude, as Pinegrap AI\'s draft_feedback: a message to Kodpen, the maker of the software, stands as a card under the answer, where the person changes it, sends it or dismisses it. This call sends nothing, and never write that it was reported. Use it when the person asks to report a fault or a wish, or says yes to your offer after a call failed twice for a reason of the software. The text says what was tried, what happened, the screen and the error as the panel worded it; never a person\'s name, an e-mail, a phone number, an order, a message\'s words, a page address, a key or a password. Its first line "Claude:" is put there. 422 on text when it is empty, longer than 2,000 characters with that line, holds an e-mail address, an IP address, a host name, a path or an address with its values, or repeats a card the person dismissed since the talk\'s last New conversation (unless asked_again); 409 when the answer already carries a feedback card, the site sends no feedback, or the request is closed or not of a talk.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'required' => true, 'description' => 'The message, in the language of the request.'),
+                array('name' => 'asked_again', 'in' => 'body', 'type' => 'bool', 'description' => 'True only when the person\'s newest line itself asks to report a fault whose card they dismissed before.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.work',
             'method'      => 'POST',
             'path'        => '/workspace/claude/requests/{id}/work',
@@ -365,7 +383,7 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => array('source' => 'string', 'q' => 'string', 'page' => 'integer', 'more' => 'boolean', 'photos' => array(array('id' => 'string', 'preview' => 'string', 'width' => 'integer', 'height' => 'integer', 'author' => 'string', 'license' => 'string', 'credit' => 'string'))),
             'summary'     => 'Search free photos for a talk\'s canvas',
-            'description' => 'For a request asked in the person\'s talk with Claude: a page of twenty free photos, the list Pinegrap AI\'s find_photos reads: openverse (CC0 and public domain only, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). On openverse a photo has to match every word: a first page that finds none is searched by fewer of the words, and q of the answer is the words that found the photos, to ask the next page with. Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or not of a talk.',
+            'description' => 'For a request asked in the person\'s talk with Claude: a page of free photos, the list Pinegrap AI\'s find_photos reads: openverse (CC0 and public domain only, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). On openverse a photo has to match every word: a first page that finds none is searched by fewer of the words, and q of the answer is the words that found the photos, to ask the next page with. Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or not of a talk.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => array('openverse', 'unsplash'), 'default' => 'openverse', 'description' => 'openverse or unsplash.'),
@@ -449,6 +467,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.canvas_picture',
         'workspace.claude.requests.canvas_photos',
         'workspace.claude.requests.document',
+        'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
         'workspace.claude.change_types',
         'workspace.claude.record',

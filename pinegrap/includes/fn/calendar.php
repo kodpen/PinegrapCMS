@@ -176,6 +176,192 @@ function pg_calendar_repeat_count($recurrence_number, $recurrence_type)
 }
 
 /**
+ * The start date of every instance of a repeating event.
+ *
+ * Instance 0 is the event itself; instances 1 to $recurrence_number follow by
+ * day (only on the chosen weekdays), week, month (same day of the month, or
+ * the same weekday of the same week, the fifth week read as the last) or year.
+ * A day of the month the target month lacks becomes that month's last day.
+ * When no weekday is chosen for a daily repeat the list stops at the first
+ * instance that cannot be placed.
+ *
+ * @param string $start_date        'Y-m-d'
+ * @param mixed  $recurrence_number The number of repeats (compared, not cast)
+ * @param string $recurrence_type   'day', 'week', 'month' or 'year'
+ * @param array  $days              'sun' ... 'sat' => 1 when the daily repeat runs that day
+ * @param string $month_type        'day_of_the_month' or 'day_of_the_week'
+ * @param string|null $until_date   'Y-m-d': the list stops before the first
+ *                                  instance later than this day, so an event
+ *                                  stored with a huge count is expanded only
+ *                                  as far as a check needs
+ * @return array  Instance number => start date
+ */
+function pg_calendar_event_recurrence_dates($start_date, $recurrence_number, $recurrence_type, $days, $month_type, $until_date = null)
+{
+    $event_start_date = $start_date;
+    $dates = array();
+
+    if ($recurrence_number > 0) {
+        $event_start_date_parts = explode('-', $event_start_date);
+        $event_start_year = $event_start_date_parts[0];
+        $event_start_month = $event_start_date_parts[1];
+        $event_start_day = $event_start_date_parts[2];
+
+        // A monthly "day of the week" repeat keeps the week of the month the
+        // event is in: 1 to 4, or the last week when it falls on the fifth.
+        if (($recurrence_type == 'month') && ($month_type == 'day_of_the_week')) {
+            $day_of_the_week = date('l', strtotime($event_start_date));
+            $first_day_of_the_month_timestamp = strtotime($event_start_year . '-' . $event_start_month . '-01');
+
+            $week = '';
+
+            for ($week_index = 0; $week_index <= 3; $week_index++) {
+                if ($event_start_date == date('Y-m-d', strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp))) {
+                    $week = $week_index + 1;
+                    break;
+                }
+            }
+
+            if ($week == '') {
+                $week = 'last';
+            }
+        }
+    }
+
+    for ($i = 0; $i <= $recurrence_number; $i++) {
+        if ($i > 0) {
+            switch ($recurrence_type) {
+                case 'day':
+                    $count = 0;
+
+                    // Move on day by day to the next chosen weekday; seven
+                    // misses mean no weekday is chosen, so stop the list.
+                    while (true) {
+                        $new_time = strtotime('+1 day', strtotime($event_start_date));
+                        $event_start_date = date('Y-m-d', $new_time);
+                        $day_of_the_week = strtolower(date('D', $new_time));
+
+                        if (isset($days[$day_of_the_week]) && ($days[$day_of_the_week] == 1)) {
+                            break;
+                        }
+
+                        $count++;
+
+                        if ($count == 7) {
+                            return $dates;
+                        }
+                    }
+
+                    break;
+
+                case 'week':
+                    $new_time = mktime(0, 0, 0, $event_start_month, $event_start_day + (7 * $i), $event_start_year);
+                    $event_start_date = date('Y', $new_time) . '-' . date('m', $new_time) . '-' . date('d', $new_time);
+                    break;
+
+                case 'month':
+                    switch ($month_type) {
+                        case 'day_of_the_month':
+                            $new_time = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
+                            $new_event_start_year = date('Y', $new_time);
+                            $new_event_start_month = date('m', $new_time);
+                            $new_event_start_day = $event_start_day;
+
+                            if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
+                                $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
+                            }
+
+                            $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
+                            break;
+
+                        case 'day_of_the_week':
+                            $first_day_of_the_month_timestamp = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
+
+                            if ($week != 'last') {
+                                $week_index = $week - 1;
+                                $new_time = strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp);
+                            } else {
+                                $last_day_of_the_month_timestamp = strtotime(date('Y-m-t', $first_day_of_the_month_timestamp));
+
+                                if (date('l', $last_day_of_the_month_timestamp) == $day_of_the_week) {
+                                    $new_time = $last_day_of_the_month_timestamp;
+                                } else {
+                                    $new_time = strtotime('last ' . $day_of_the_week, $last_day_of_the_month_timestamp);
+                                }
+                            }
+
+                            $event_start_date = date('Y-m-d', $new_time);
+                            break;
+                    }
+
+                    break;
+
+                case 'year':
+                    $new_event_start_year = $event_start_year + $i;
+                    $new_event_start_month = $event_start_month;
+                    $new_event_start_day = $event_start_day;
+
+                    if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
+                        $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
+                    }
+
+                    $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
+                    break;
+            }
+        }
+
+        if (($until_date !== null) && (strcmp($event_start_date, $until_date) > 0)) {
+            break;
+        }
+
+        $dates[$i] = $event_start_date;
+    }
+
+    return $dates;
+}
+
+/**
+ * The days of the week a stored event's daily repeat runs on, as the
+ * functions that work its dates out take them.
+ *
+ * @param array $event calendar_events row: recurrence_day_sun..sat
+ * @return array 'sun' ... 'sat' => 1 or 0
+ */
+function pg_calendar_event_repeat_days(array $event)
+{
+    $days = array();
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $days[$day] = (int) ($event['recurrence_day_' . $day] ?? 0);
+    }
+
+    return $days;
+}
+
+/**
+ * The dates of a stored event from its first one up to a day, by
+ * pg_calendar_event_recurrence_dates(). The removed dates are among them: a
+ * site page leaves them out, the panel's calendar still lists them. Pure.
+ *
+ * @param array       $event      calendar_events row: recurrence_number,
+ *                                recurrence_type, recurrence_month_type,
+ *                                recurrence_day_sun..sat
+ * @param string      $start_date the event's first date, YYYY-MM-DD
+ * @param string|null $until_date the last day wanted, YYYY-MM-DD, null for all
+ * @return array occurrence number (0 for the first) => YYYY-MM-DD
+ */
+function pg_calendar_event_dates(array $event, $start_date, $until_date = null)
+{
+    return pg_calendar_event_recurrence_dates(
+        $start_date,
+        pg_calendar_repeat_count($event['recurrence_number'], $event['recurrence_type']),
+        (string) $event['recurrence_type'],
+        pg_calendar_event_repeat_days($event),
+        (string) $event['recurrence_month_type'],
+        $until_date);
+}
+
+/**
  * The query of the RSS feed of a calendar view page (get_page.php ?rss=true):
  * the published events of the page's calendars. A page with no calendar
  * chosen answers null, so the feed lists no event; without a calendar
@@ -437,9 +623,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 // If we are in softwares backend, then prepare items that only appear in the backend
                 if ($user) {
                     // One row on a phone (.pg-toolbar-head): the stepper and
-                    // the month's name; a block as before from 768 px up.
+                    // the month's name, which goes under the stepper when a
+                    // large text size leaves it no room; a block as before
+                    // from 768 px up.
                     $output_date_selection = '
-                    <div class="pg-toolbar-head">
+                    <div class="pg-toolbar-head flex-wrap">
                     <div class="btn-group md:my-3">
                         <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary previous" aria-label="' . h(lang('Previous month')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
                         <a href="?date" class="btn btn-outline theme-primary this_month">' . lang('This Month') . '</a>
@@ -494,10 +682,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 if ($user) {
                     // One row on a phone (.pg-toolbar-head): the stepper and
                     // the week as its short range ('30 Nov – 6 Dec 2026'),
-                    // which fits beside it; the long dates above the stepper
-                    // from 768 px up, as before.
+                    // beside it, or under it when a large text size leaves it
+                    // no room; the long dates above the stepper from 768 px
+                    // up, as before.
                     $output_date_selection = '
-                    <div class="pg-toolbar-head">
+                    <div class="pg-toolbar-head flex-wrap">
                     <span class="d-none md:d-block fw-bold mb-2">
                         ' . get_absolute_time(array(
                             'timestamp' => $week_start_time,
@@ -514,7 +703,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         <a href="?date" class="btn btn-outline theme-primary this_week">' . lang('This Week') . '</a>
                         <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary" aria-label="' . h(lang('Next week')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
                     </div>
-                    <span class="md:d-none small fw-bold lh-sm min-w-0">' . h(pg_list_period_heading($week, null, true)) . '</span>
+                    <span class="md:d-none small fw-bold lh-sm">' . h(pg_list_period_heading($week, null, true)) . '</span>
                     </div> ';
                 } else {
                     // else this is for a front-end view
@@ -616,19 +805,19 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             <div class="col-12 xl:col-8 text-center xl:text-start">
                                 <form id="form" method="get" class="row gx-0 md:gx-7 md:justify-content-end pg-toolbar-tools">
                                     <input type="hidden" name="date" value="' . h($date) . '">
-                                    <div class="col-auto md:col-6 lg:col-5 align-self-center">
+                                    <div class="col-auto align-self-center">
                                         ' . $output_calendar_pick_list . '
                                     </div>
-                                    <div class="col-auto md:col-2 lg:col-3 align-self-center">
+                                    <div class="col-auto align-self-center">
                                         <select name="view" class="form-control my-1" aria-label="' . h(lang('View')) . '" onchange="submit_form(\'form\')">
                                             <option value="monthly"' . $output_view_monthly_selected . '>' . lang('Monthly') . '</option>
                                             <option value="weekly"' . $output_view_weekly_selected . '>' . lang('Weekly') . '</option>
                                         </select>
                                     </div>
-                                    <div class="col-auto md:col-4 lg:col-4 align-self-center">
-                                        <div class="input-group">
+                                    <div class="col-auto align-self-center">
+                                        <div class="input-group flex-wrap">
                                             <div class="input-group-text my-1">' . lang('Status') . ':</div>
-                                            <select name="status" class="form-control my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not Published') . '</option></select>
+                                            <select name="status" class="form-control w-auto my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not Published') . '</option></select>
                                         </div>
                                     </div>
                                 </form>
@@ -814,15 +1003,6 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
             // value) shows the event once instead of on its start day again
             // and again.
             $recurrence_number = pg_calendar_repeat_count($calendar_event['recurrence_number'], $calendar_event['recurrence_type']);
-            $recurrence_type = $calendar_event['recurrence_type'];
-            $recurrence_day_sun = $calendar_event['recurrence_day_sun'];
-            $recurrence_day_mon = $calendar_event['recurrence_day_mon'];
-            $recurrence_day_tue = $calendar_event['recurrence_day_tue'];
-            $recurrence_day_wed = $calendar_event['recurrence_day_wed'];
-            $recurrence_day_thu = $calendar_event['recurrence_day_thu'];
-            $recurrence_day_fri = $calendar_event['recurrence_day_fri'];
-            $recurrence_day_sat = $calendar_event['recurrence_day_sat'];
-            $recurrence_month_type = $calendar_event['recurrence_month_type'];
             $reservations = $calendar_event['reservations'];
             // If the event id has not already been processed, process it and log that it has been processed.
             if (!in_array($id, $processed_events)) {
@@ -835,44 +1015,16 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $event_start_date = $event_start_date_and_time_parts[0];
                     $event_start_time = $event_start_date_and_time_parts[1];
                     $calendar_exceptions = array();
-                    // if recurrence number is greater than zero, then split event start date into parts, that we will use later
                     if ($recurrence_number > 0) {
-                        $event_start_date_parts = explode('-', $event_start_date);
-                        $event_start_year = $event_start_date_parts[0];
-                        $event_start_month = $event_start_date_parts[1];
-                        $event_start_day = $event_start_date_parts[2];
                         // Loop through all calendar exceptions and separate the ones we need for the event we are working with into $calendar_exceptions
                         foreach ($calendar_event_exceptions as $calendar_event_exception) {
                             if ($calendar_event_exception['calendar_event_id'] == $id) {
                                 $calendar_exceptions[] = $calendar_event_exception['recurrence_number'];
                             }
                         }
-                        // If this is a monthly event and the month type is "day of the week",
-                        // then determine which week in the month the event is on.
-                        // If the week is 1-4 then we will use that, however if the week is 5,
-                        // then we interpret that as the last week.
-                        if (($recurrence_type == 'month') && ($recurrence_month_type == 'day_of_the_week')) {
-                            $day_of_the_week = date('l', strtotime($event_start_date));
-                            $first_day_of_the_month_timestamp = strtotime($event_start_year . '-' . $event_start_month . '-01');
-                            $week = '';
-                            // Create a loop in order to determine which week event falls on.
-                            // We only loop through 4 weeks, because we are going to set "last" below for 5th week.
-                            for ($week_index = 0; $week_index <= 3; $week_index++) {
-                                // If the event is in this week, then remember the week number and break out of this loop.
-                                if ($event_start_date == date('Y-m-d', strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp))) {
-                                    $week = $week_index + 1;
-                                    break;
-                                }
-                            }
-                            // If a week was not found, then that means it falls on the 5th week,
-                            // so set it to be the last week.
-                            if ($week == '') {
-                                $week = 'last';
-                            }
-                        }
                     }
-                    // loop in order to create a new event for each recurrence
-                    for ($i = 0; $i <= $recurrence_number; $i++) {
+                    // Create a new event for each recurrence up to the last day of the view.
+                    foreach (pg_calendar_event_dates($calendar_event, $event_start_date, $stop_date_for_comparison) as $i => $event_start_date) {
                         // We will use this variable to stop the calculations if the recurrence number is hidden by an exception
                         $halt_on_exception = '0';
                         $hidden_exception = '0';
@@ -893,88 +1045,6 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 $hidden_exception = '0';
                             }
                         }
-                        // if recurrence number is greater than 0, then adjust event start date
-                        if ($i > 0) {
-                            // adjust event start date depending on recurrence type
-                            switch ($recurrence_type) {
-                                // Daily
-                                case 'day':
-                                    $count = 0;
-                                    // Loop through days in the future until we find a date that is valid
-                                    // based on the valid days of the week that were selected.
-                                    while (true) {
-                                        $new_time = strtotime('+1 day', strtotime($event_start_date));
-                                        $event_start_date = date('Y-m-d', $new_time);
-                                        $day_of_the_week = strtolower(date('D', $new_time));
-                                        // If this day of the week is valid for this calendar event,
-                                        // then we have found a valid date, so break out of the loop.
-                                        if (${'recurrence_day_' . $day_of_the_week} == 1) {
-                                            break;
-                                        }
-                                        $count++;
-                                        // If we have already looped 7 times, then something is wrong,
-                                        // so break out of this loop and the recurrence loop above.
-                                        // This should never happen but is added just in case in order to
-                                        // prevent an endless loop.
-                                        if ($count == 7) {
-                                            break 3;
-                                        }
-                                    }
-                                    break;
-                                // Weekly
-                                case 'week':
-                                    $new_time = mktime(0, 0, 0, $event_start_month, $event_start_day + (7 * $i), $event_start_year);
-                                    $event_start_date = date('Y', $new_time) . '-' . date('m', $new_time) . '-' . date('d', $new_time);
-                                    break;
-                                // Monthly
-                                case 'month':
-                                    switch ($recurrence_month_type) {
-                                        case 'day_of_the_month':
-                                            $new_time = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
-                                            $new_event_start_year = date('Y', $new_time);
-                                            $new_event_start_month = date('m', $new_time);
-                                            $new_event_start_day = $event_start_day;
-                                            // if date is not valid, then get last date for month
-                                            if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                                                $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                                            }
-                                            $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                                            break;
-                                        case 'day_of_the_week':
-                                            $first_day_of_the_month_timestamp = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
-                                            // If the week is 1-4 then find the date in a certain way.
-                                            if ($week != 'last') {
-                                                $week_index = $week - 1;
-                                                $new_time = strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp);
-                                                // Otherwise the week is last, so find the date in a different way.
-                                            } else {
-                                                $last_day_of_the_month_timestamp = strtotime(date('Y-m-t', $first_day_of_the_month_timestamp));
-                                                // If the last day of the month happens to be the right day of the week,
-                                                // then thats that day that we want.
-                                                if (date('l', $last_day_of_the_month_timestamp) == $day_of_the_week) {
-                                                    $new_time = $last_day_of_the_month_timestamp;
-                                                    // Otherwise find the day of the week that we want in the last week of the month.
-                                                } else {
-                                                    $new_time = strtotime('last ' . $day_of_the_week, $last_day_of_the_month_timestamp);
-                                                }
-                                            }
-                                            $event_start_date = date('Y-m-d', $new_time);
-                                            break;
-                                    }
-                                    break;
-                                // Yearly
-                                case 'year':
-                                    $new_event_start_year = $event_start_year + $i;
-                                    $new_event_start_month = $event_start_month;
-                                    $new_event_start_day = $event_start_day;
-                                    // if date is not valid, then get last date for month
-                                    if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                                        $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                                    }
-                                    $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                                    break;
-                            }
-                        }
                         if ($halt_on_exception == '0') {
                             // if the event start date is in the selected date range, add event to array
                             if (($start_date_for_comparison <= $event_start_date) && ($event_start_date <= $stop_date_for_comparison)) {
@@ -993,11 +1063,6 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                     'reservations' => $reservations
                                 );
                             }
-                        }
-                        // if the event start date is greater than or equal to stop date, then break out of loop,
-                        // because it is not possible for further recurrences to be in date range
-                        if ($event_start_date >= $stop_date_for_comparison) {
-                            break;
                         }
                     }
                 }
@@ -1101,7 +1166,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             // or the product is allowed to be backordered
                             // then this calendar event is available, so output available icon
                             if ((strtotime($calendar_event['end_date_and_time']) >= time()) && (($calendar_event['limit_reservations'] == 0) || ($calendar_event['number_of_remaining_spots'] > 0)) && (($calendar_event['inventory'] == 0) || ($calendar_event['inventory_quantity'] > 0) || ($calendar_event['backorder'] == 1))) {
-                                $output_availability_icon = pg_calendar_availability_icon(true, $user);
+                                $output_availability_icon = pg_calendar_availability_icon(!pg_shop_off(), $user);
                                 // else this calendar event is not available, so output unavailable icon
                             } else {
                                 $output_availability_icon = pg_calendar_availability_icon(false, $user);
@@ -1252,7 +1317,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 // or the product is allowed to be backordered
                                 // then this calendar event is available, so output available icon
                                 if ((strtotime($calendar_event['end_date_and_time']) >= time()) && (($calendar_event['limit_reservations'] == 0) || ($calendar_event['number_of_remaining_spots'] > 0)) && (($calendar_event['inventory'] == 0) || ($calendar_event['inventory_quantity'] > 0) || ($calendar_event['backorder'] == 1))) {
-                                    $output_availability_icon = pg_calendar_availability_icon(true, $user);
+                                    $output_availability_icon = pg_calendar_availability_icon(!pg_shop_off(), $user);
                                     // else this calendar event is not available, so output unavailable icon
                                 } else {
                                     $output_availability_icon = pg_calendar_availability_icon(false, $user);
@@ -1458,7 +1523,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         // or the product is allowed to be backordered
                         // then this calendar event is available, so output available icon
                         if ((strtotime($calendar_event['end_date_and_time']) >= time()) && (($calendar_event['limit_reservations'] == 0) || ($calendar_event['number_of_remaining_spots'] > 0)) && (($calendar_event['inventory'] == 0) || ($calendar_event['inventory_quantity'] > 0) || ($calendar_event['backorder'] == 1))) {
-                            $output_availability_icon = pg_calendar_availability_icon(true, $user);
+                            $output_availability_icon = pg_calendar_availability_icon(!pg_shop_off(), $user);
                             // else this calendar event is not available, so output unavailable icon
                         } else {
                             $output_availability_icon = pg_calendar_availability_icon(false, $user);
@@ -1664,17 +1729,11 @@ function pg_calendar_event_exceptions_moved(array $stored, array $posted)
  */
 function pg_calendar_event_exception_unremove_window(array $event, $recurrence_number)
 {
-    $days = array();
-
-    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
-        $days[$day] = (int) ($event['recurrence_day_' . $day] ?? 0);
-    }
-
     $date = pg_calendar_occurrence_date(
         substr((string) $event['start_time'], 0, 10),
         (string) ($event['recurrence_type'] ?? ''),
         (string) ($event['recurrence_month_type'] ?? ''),
-        $days,
+        pg_calendar_event_repeat_days($event),
         (int) $recurrence_number);
 
     $window = pg_calendar_occurrence_window($date, $event['start_time'], $event['end_time']);
@@ -1910,11 +1969,7 @@ function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
     $month_type = (string) ($event['recurrence_month_type'] ?? '');
     $total = pg_calendar_repeat_count($event['recurrence_number'] ?? 0, $type);
     $start_date = substr((string) $event['start_time'], 0, 10);
-    $days = array();
-
-    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
-        $days[$day] = (int) ($event['recurrence_day_' . $day] ?? 0);
-    }
+    $days = pg_calendar_event_repeat_days($event);
 
     $removed = array_flip(array_map('intval', $exceptions));
     $date = $start_date;
@@ -2125,58 +2180,14 @@ function check_calendar_event_location_availability($location_id, $event_start, 
             }
         } else {
             // This is a recurring event, check each day to make sure its not conflicting
-            $event_start_date_and_time = $row['normal_start_time'];
-            $event_end_date_and_time = $row['normal_end_time'];
-            $recurrence_number = in_array((string) $row['recurrence_type'], array('day', 'week', 'month', 'year'), true) ? $row['recurrence_number'] : 0;
-            $recurrence_type = $row['recurrence_type'];
-            $recurrence_day_sun = $row['recurrence_day_sun'];
-            $recurrence_day_mon = $row['recurrence_day_mon'];
-            $recurrence_day_tue = $row['recurrence_day_tue'];
-            $recurrence_day_wed = $row['recurrence_day_wed'];
-            $recurrence_day_thu = $row['recurrence_day_thu'];
-            $recurrence_day_fri = $row['recurrence_day_fri'];
-            $recurrence_day_sat = $row['recurrence_day_sat'];
-            $recurrence_month_type = $row['recurrence_month_type'];
-            // split event start date and time into parts
-            $event_start_date_and_time_parts = explode(' ', $event_start_date_and_time);
-            $event_start_date = $event_start_date_and_time_parts[0];
-            $event_start_time = $event_start_date_and_time_parts[1];
             $calendar_exceptions = array();
-            // Split event start date into parts, that we will use later.
-            $event_start_date_parts = explode('-', $event_start_date);
-            $event_start_year = $event_start_date_parts[0];
-            $event_start_month = $event_start_date_parts[1];
-            $event_start_day = $event_start_date_parts[2];
             foreach ($calendar_event_exceptions as $calendar_event_exception) {
                 if ($calendar_event_exception['calendar_event_id'] == $row['id']) {
                     $calendar_exceptions[] = $calendar_event_exception['recurrence_number'];
                 }
             }
-            // If this is a monthly event and the month type is "day of the week",
-            // then determine which week in the month the event is on.
-            // If the week is 1-4 then we will use that, however if the week is 5,
-            // then we interpret that as the last week.
-            if (($recurrence_type == 'month') && ($recurrence_month_type == 'day_of_the_week')) {
-                $day_of_the_week = date('l', strtotime($event_start_date));
-                $first_day_of_the_month_timestamp = strtotime($event_start_year . '-' . $event_start_month . '-01');
-                $week = '';
-                // Create a loop in order to determine which week event falls on.
-                // We only loop through 4 weeks, because we are going to set "last" below for 5th week.
-                for ($week_index = 0; $week_index <= 3; $week_index++) {
-                    // If the event is in this week, then remember the week number and break out of this loop.
-                    if ($event_start_date == date('Y-m-d', strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp))) {
-                        $week = $week_index + 1;
-                        break;
-                    }
-                }
-                // If a week was not found, then that means it falls on the 5th week,
-                // so set it to be the last week.
-                if ($week == '') {
-                    $week = 'last';
-                }
-            }
-            // loop in order to create a new event for each recurrence
-            for ($i = 0; $i <= $recurrence_number; $i++) {
+            // Check each recurrence up to the last day of the new booking.
+            foreach (pg_calendar_event_dates($row, substr((string) $row['normal_start_time'], 0, 10), date('Y-m-d', $event_end)) as $i => $event_start_date) {
                 // We will use this variable to stop the calculations if the recurrence number is hidden by an exception
                 $halt_on_exception = '0';
                 if (count($calendar_exceptions) > 0) {
@@ -2184,88 +2195,6 @@ function check_calendar_event_location_availability($location_id, $event_start, 
                         $halt_on_exception = '1';
                     } else {
                         $halt_on_exception = '0';
-                    }
-                }
-                // if recurrence number is greater than 0, then adjust event start date
-                if ($i > 0) {
-                    // adjust event start date depending on recurrence type
-                    switch ($recurrence_type) {
-                        // Daily
-                        case 'day':
-                            $count = 0;
-                            // Loop through days in the future until we find a date that is valid
-                            // based on the valid days of the week that were selected.
-                            while (true) {
-                                $new_time = strtotime('+1 day', strtotime($event_start_date));
-                                $event_start_date = date('Y-m-d', $new_time);
-                                $day_of_the_week = strtolower(date('D', $new_time));
-                                // If this day of the week is valid for this calendar event,
-                                // then we have found a valid date, so break out of the loop.
-                                if (${'recurrence_day_' . $day_of_the_week} == 1) {
-                                    break;
-                                }
-                                $count++;
-                                // If we have already looped 7 times, then something is wrong,
-                                // so break out of this loop and the recurrence loop above.
-                                // This should never happen but is added just in case in order to
-                                // prevent an endless loop.
-                                if ($count == 7) {
-                                    break 3;
-                                }
-                            }
-                            break;
-                        // Weekly
-                        case 'week':
-                            $new_time = mktime(0, 0, 0, $event_start_month, $event_start_day + (7 * $i), $event_start_year);
-                            $event_start_date = date('Y', $new_time) . '-' . date('m', $new_time) . '-' . date('d', $new_time);
-                            break;
-                        // Monthly
-                        case 'month':
-                            switch ($recurrence_month_type) {
-                                case 'day_of_the_month':
-                                    $new_time = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
-                                    $new_event_start_year = date('Y', $new_time);
-                                    $new_event_start_month = date('m', $new_time);
-                                    $new_event_start_day = $event_start_day;
-                                    // if date is not valid, then get last date for month
-                                    if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                                        $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                                    }
-                                    $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                                    break;
-                                case 'day_of_the_week':
-                                    $first_day_of_the_month_timestamp = mktime(0, 0, 0, $event_start_month + $i, 1, $event_start_year);
-                                    // If the week is 1-4 then find the date in a certain way.
-                                    if ($week != 'last') {
-                                        $week_index = $week - 1;
-                                        $new_time = strtotime('+' . $week_index . ' week ' . $day_of_the_week, $first_day_of_the_month_timestamp);
-                                        // Otherwise the week is last, so find the date in a different way.
-                                    } else {
-                                        $last_day_of_the_month_timestamp = strtotime(date('Y-m-t', $first_day_of_the_month_timestamp));
-                                        // If the last day of the month happens to be the right day of the week,
-                                        // then thats that day that we want.
-                                        if (date('l', $last_day_of_the_month_timestamp) == $day_of_the_week) {
-                                            $new_time = $last_day_of_the_month_timestamp;
-                                            // Otherwise find the day of the week that we want in the last week of the month.
-                                        } else {
-                                            $new_time = strtotime('last ' . $day_of_the_week, $last_day_of_the_month_timestamp);
-                                        }
-                                    }
-                                    $event_start_date = date('Y-m-d', $new_time);
-                                    break;
-                            }
-                            break;
-                        // Yearly
-                        case 'year':
-                            $new_event_start_year = $event_start_year + $i;
-                            $new_event_start_month = $event_start_month;
-                            $new_event_start_day = $event_start_day;
-                            // if date is not valid, then get last date for month
-                            if (checkdate($new_event_start_month, $new_event_start_day, $new_event_start_year) == false) {
-                                $new_event_start_day = date('t', mktime(0, 0, 0, $new_event_start_month, 1, $new_event_start_year));
-                            }
-                            $event_start_date = $new_event_start_year . '-' . $new_event_start_month . '-' . $new_event_start_day;
-                            break;
                     }
                 }
                 list($event_start_date_and_time, $event_end_date_and_time) = pg_calendar_occurrence_window($event_start_date, $row['normal_start_time'], $row['normal_end_time']);

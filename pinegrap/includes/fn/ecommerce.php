@@ -2870,6 +2870,7 @@ function pg_order_charged_discount($discount, $subtotal)
 // if product no longer exists or is disabled and also updating order item prices.
 function update_order_item_prices()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
     // The order follows the visitor's market; its lines are priced in it.
     pg_market_cart_sync();
     // get all order items for this order
@@ -2878,6 +2879,16 @@ function update_order_item_prices()
                 order_items.id as id,
 
                 order_items.offer_id,
+
+                order_items.product_name,
+
+                order_items.ship_to_id,
+
+                products.name AS current_name,
+
+                products.short_description,
+
+                products.shippable,
 
                 products.id as product_id,
 
@@ -2905,6 +2916,16 @@ function update_order_item_prices()
         // If a product was found for the order item and the product is enabled,
         // then continue to determine if price needs to be updated.
         if (($order_items[$key]['product_id']) && ($order_items[$key]['product_enabled'] == 1)) {
+            // The order names the product by the item code it has when it is
+            // placed: the packing slip, the shipping export and the ERP read it.
+            if ((string) $order_items[$key]['product_name'] !== (string) $order_items[$key]['current_name']) {
+                db_q("UPDATE order_items SET product_name = ? WHERE id = ?", array((string) $order_items[$key]['current_name'], (string) $order_items[$key]['id']));
+            }
+            // A product that started to ship after it was added needs a
+            // recipient, or the order is placed with no address and no shipping.
+            if (pg_cart_line_needs_recipient(ECOMMERCE_SHIPPING == true, $order_items[$key]['shippable'], $order_items[$key]['ship_to_id'])) {
+                pg_cart_line_give_recipient($order_items[$key]['id']);
+            }
             // if order item was not modified by a special offer and order item is not a donation, update order item price
             if (($order_items[$key]['offer_id'] == 0) && ($order_items[$key]['product_selection_type'] != 'donation')) {
                 // A member's agreed price is in base and spent at the
@@ -2922,6 +2943,7 @@ function update_order_item_prices()
             // Otherwise a product was not found for order item (an admin recently deleted product),
             // or product is now disabled, so remove order item from cart.
         } else {
+            pg_cart_gone_line_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_items[$key]);
             remove_order_item($order_items[$key]['id']);
         }
     }
@@ -7034,6 +7056,11 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
         SELECT product_id AS id FROM offer_rules_products_xref
 
         WHERE offer_rule_id = '" . e($offer_rule_id) . "'");
+    // Nobody can put a deleted product in the cart, so the offer does not
+    // apply, as with a condition whose product groups were all deleted.
+    if (pg_offer_rule_products_gone($required_quantity, $required_products)) {
+        return false;
+    }
     // If there is no required subtotal and no required products, then the offer is valid.
     if (!$required_subtotal and !$required_products) {
         return true;
@@ -8431,6 +8458,9 @@ function check_upsell($offer, $ship_to_id = 0, $subtotal = '')
         SELECT product_id AS id FROM offer_rules_products_xref
 
         WHERE offer_rule_id = '" . e($offer['offer_rule_id']) . "'");
+    if (pg_offer_rule_products_gone($offer['offer_rule_required_quantity'], $required_products)) {
+        return false;
+    }
     require_once(PG_FUNCTIONS_DIR . '/check_for_products_in_cart.php');
     // if required subtotal is valid and required product and quantity is valid with triggers taken into account,
     // then offer should be displayed as an upsell offer
@@ -8447,6 +8477,16 @@ function check_upsell($offer, $ship_to_id = 0, $subtotal = '')
     }
     return false;
 }
+
+// Whether a rule asked for a quantity of products that are all deleted since:
+// a deleted product leaves the rule's list, and an empty list otherwise reads
+// as "no product required", which gave the offer to every cart. The editor
+// writes quantity 0 for a rule without a products condition. Pure.
+function pg_offer_rule_products_gone($required_quantity, $required_products)
+{
+    return ((int) $required_quantity > 0) && !$required_products;
+}
+
 // get the best offer for offers that share the same offer code
 // we determine the best offer by finding the offer which gives the largest discount
 function get_best_offer_id($offer_code, $scope = '')
@@ -10731,6 +10771,14 @@ function pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_of
 
 function check_quantity($liveform)
 {
+    // Every cart and checkout page comes here first: the shopper reads which
+    // lines left the cart because their product can no longer be sold, now or
+    // in an earlier request that priced the cart.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    pg_cart_take_gone_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    foreach (pg_cart_gone_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $gone_notice) {
+        $liveform->add_notice($gone_notice);
+    }
     // Get order items that have a minimum or maximum quantity.
     $order_items = db_items("SELECT
 
@@ -10739,6 +10787,10 @@ function check_quantity($liveform)
             order_items.quantity,
 
             order_items.added_by_offer,
+
+            order_items.ship_to_id,
+
+            ship_tos.complete AS ship_to_complete,
 
             products.minimum_quantity,
 
@@ -10751,6 +10803,8 @@ function check_quantity($liveform)
         FROM order_items
 
         LEFT JOIN products ON order_items.product_id = products.id
+
+        LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
 
         WHERE 
 
@@ -10775,6 +10829,12 @@ function check_quantity($liveform)
         if ($limit['quantity'] < (int) $order_item['quantity']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $limit['quantity']);
+        }
+        // A recipient whose shipping is already chosen is charged for the new
+        // quantity, as after every other quantity the cart changes.
+        if ($order_item['ship_to_id'] && ($order_item['ship_to_complete'] == 1)) {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+            update_shipping_cost_for_ship_to($order_item['ship_to_id']);
         }
         $product_description = '';
         if ($order_item['name'] != '') {
@@ -14819,6 +14879,7 @@ function pg_erp_overdue_badge_count()
 function pg_erp_overdue_badge_sql($today)
 {
     return "SELECT COUNT(*) FROM erp_invoices i
+        " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
 }
 
@@ -14839,9 +14900,9 @@ function pg_erp_overdue_amount_sql($today)
 
     return "SELECT COALESCE(SUM(GREATEST(0, i.grand_total_base
             - (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
-            - (SELECT COALESCE(SUM(r.grand_total_base), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $today . "'))), 0)
+            - COALESCE(ret.returned_base, 0))), 0)
         FROM erp_invoices i
+        " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
 }
 
@@ -14858,8 +14919,32 @@ function pg_erp_overdue_day($today)
 }
 
 /**
- * The WHERE of the overdue sales invoices (alias i), shared by the menu
- * count and the overdue amount; see pg_erp_overdue_badge_sql().
+ * The live returns of every invoice, summed once per query and joined to the
+ * invoice (alias i) as ret: returned and returned_base are what was returned
+ * by the day, last_return the date of the newest return whatever its day.
+ * parent_invoice_id has no index, so a subquery an invoice reads the whole
+ * table again for each of them. Pure.
+ *
+ * @param string $day  Y-m-d; anything else reads as today
+ * @return string
+ */
+function pg_erp_returns_join_sql($day)
+{
+    $day = pg_erp_overdue_day($day);
+
+    return "LEFT JOIN (SELECT r.parent_invoice_id,
+                SUM(IF(r.issue_date <= '" . $day . "', r.grand_total, 0)) AS returned,
+                SUM(IF(r.issue_date <= '" . $day . "', r.grand_total_base, 0)) AS returned_base,
+                MAX(r.issue_date) AS last_return
+            FROM erp_invoices r
+            WHERE r.parent_invoice_id > 0 AND r.doc_type = 'return' AND r.status <> 'cancelled'
+            GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id";
+}
+
+/**
+ * The WHERE of the overdue sales invoices (alias i, with the returns of
+ * pg_erp_returns_join_sql() as ret), shared by the menu count and the
+ * overdue amount; see pg_erp_overdue_badge_sql().
  *
  * @param string $today Y-m-d
  * @return string
@@ -14870,11 +14955,10 @@ function pg_erp_overdue_where_sql($today)
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
           AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
-            OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '" . $today . "'))
+            OR ret.last_return > '" . $today . "')
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $today . "') > 0";
+          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0";
 }
 
 /**

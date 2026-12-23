@@ -5,7 +5,8 @@
  * Tests for leaving a flow (includes/workspace/flow_leave.php): the leave
  * rules as the graph keeps and checks them, the events offered, what an
  * event names (its record and that record's contact), which rule of a run
- * an event matches, what a box of a run that left says, and, read from the
+ * an event matches, what a box of a run that left says, which event that
+ * came before a queued run was written takes it out, and, read from the
  * source, that the events' run wakes the hook and a left run is its own
  * state.
  *
@@ -150,4 +151,58 @@ function test_workspace_flow_leave_ends_assistant_jobs()
 
 	pg_assert_true(strpos($source, 'ws_assist_jobs_end_with_run((int) $run[\'id\'])') !== false, 'the left run\'s jobs end with it');
 	pg_assert_true(strpos($source, 'ws_assist_jobs_end_with_run') > strpos($source, 'ws_flow_anchor_run_ended'), 'only after this request took the run');
+}
+
+// The number of the event that started a run, read from the start's mark.
+function test_workspace_flow_leave_start_event_id()
+{
+	pg_assert_same(41, ws_flow_leave_start_event_id(array('id' => 7, '_event' => '41-1764500000')));
+	pg_assert_same(0, ws_flow_leave_start_event_id(array('id' => 7)));
+	pg_assert_same(0, ws_flow_leave_start_event_id(array('_event' => 'x-1')));
+	pg_assert_same(0, ws_flow_leave_start_event_id(array('_event' => array(41))));
+}
+
+// The first event after the start that a rule names for the run's subject:
+// the same contact or the same record, by the match of an ordinary leave.
+function test_workspace_flow_leave_missed_event()
+{
+	$contact_of = function ($type, $id) {
+		return (($type === 'order') && ($id === 7)) ? 40 : 0;
+	};
+	$leave = array(array('event' => 'order.created'), array('event' => 'order.shipped'));
+	$row = function ($event, $payload) {
+		return array('event' => $event, 'payload' => json_encode($payload));
+	};
+
+	pg_assert_same('order.created', ws_flow_leave_missed_event($leave, array('contact', 40), array($row('order.created', array('id' => 7))), $contact_of), 'the contact of the order');
+	pg_assert_same('order.shipped', ws_flow_leave_missed_event($leave, array('order', 8), array($row('order.shipped', array('id' => 8))), $contact_of), 'the same record');
+	pg_assert_same('order.shipped', ws_flow_leave_missed_event($leave, array('order', 7), array($row('order.shipped', array('id' => 7))), $contact_of), 'the record, though it has a contact by now');
+	pg_assert_same('', ws_flow_leave_missed_event($leave, array('contact', 41), array($row('order.created', array('id' => 7))), $contact_of), 'another customer');
+	pg_assert_same('', ws_flow_leave_missed_event($leave, array('order', 9), array($row('order.shipped', array('id' => 8))), $contact_of), 'another record');
+	pg_assert_same('', ws_flow_leave_missed_event($leave, array('contact', 40), array($row('order.paid', array('id' => 7))), $contact_of), 'no rule names it');
+	pg_assert_same('', ws_flow_leave_missed_event($leave, array('contact', 40), array($row('order.created', array('id' => 7, '_depth' => 1))), $contact_of), 'a box caused it');
+	pg_assert_same('', ws_flow_leave_missed_event($leave, array('', 0), array($row('order.created', array('id' => 7))), $contact_of), 'a run about nothing');
+	pg_assert_same('', ws_flow_leave_missed_event($leave, array('contact', 40), array(array('event' => 'order.created', 'payload' => 'broken')), $contact_of));
+	pg_assert_same('order.shipped', ws_flow_leave_missed_event($leave, array('contact', 40), array($row('order.created', array('id' => 8)), $row('order.shipped', array('id' => 7)), $row('order.created', array('id' => 7))), $contact_of), 'the first that matches');
+}
+
+// Asked once the run is written and before any box of it can be claimed;
+// only the events after the start's own, of the kinds the rules name.
+function test_workspace_flow_leave_before_start_wired()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$start = pg_test_function_source('ws_flow_anchor_start');
+	$asked = strpos($start, 'ws_flow_leave_before_start(');
+
+	pg_assert_true($asked !== false);
+	pg_assert_true($asked > strpos($start, 'INSERT INTO ws_flow_runs'), 'the run is written, so an event taken from now on finds it');
+	pg_assert_true($asked < strpos($start, 'ws_flow_run_refresh('), 'and none of its boxes is ready');
+
+	$source = pg_test_function_source('ws_flow_leave_before_start');
+
+	pg_assert_contains('WHERE id > \'" . (int) $event_id . "\' AND event IN (', $source);
+	pg_assert_contains('LIMIT " . WS_FLOW_LEAVE_MISSED', $source);
+	pg_assert_true(strpos($source, 'return false;') < strpos($source, 'db_items('), 'a flow without rules reads nothing');
+	pg_assert_contains('ws_flow_run_leave(', $source);
 }

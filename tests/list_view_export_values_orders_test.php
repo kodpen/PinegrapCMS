@@ -35,10 +35,11 @@ function test_list_view_export_values_orders_amount_is_the_shown_figure()
 
 function test_list_view_export_values_orders_screen_gives_the_values()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 
-	pg_assert_contains("pg_order_list_one_currency(\$order_rows", $source, 'the currency rule over every order read');
-	pg_assert_contains("['cells']['order_date'], 'datetime', (int) \$row['order_date']", $source, 'the order date is the order\'s moment');
-	pg_assert_contains("['cells']['total'], 'money', pg_order_list_amount_minor(", $source, 'the total is the shown figure');
-	pg_assert_contains("['cells']['profit'], 'money', (int) \$order_profits[", $source, 'the profit, counted in the base currency');
+	pg_assert_contains("AND (UPPER(TRIM(orders.charged_currency)) NOT IN (''", $source, 'the currency rule over every order of the list, not over one batch');
+	pg_assert_contains("'datetime', (int) \$row['order_date']", $source, 'the order date is the order\'s moment');
+	pg_assert_contains("pg_list_cell_export(\$cells['total'], 'money', \$amount)", $source, 'the total is the shown figure');
+	pg_assert_contains("\$amount = pg_order_list_amount_minor(", $source);
+	pg_assert_contains("pg_list_cell_export(\$cells['profit'], 'money', (int) \$context['profits'][", $source, 'the profit, counted in the base currency');
 }

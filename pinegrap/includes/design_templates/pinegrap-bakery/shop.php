@@ -276,7 +276,6 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
 // The customer's saved products.
 $shop_pages[] = array_merge($shop_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist'), array(
     'tree' => $page(array(
-        $page_header(lang('Favourites'), lang('The bakes, cakes and classes you saved with the heart.')),
         $el('section', 'py-5', lang('Favourites'), array($container(array($widget('wishlist')))), array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800))),
     ), false),
 ));

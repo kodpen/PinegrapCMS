@@ -38,8 +38,9 @@ function test_explorer_copy_attachment_folder_copy_keeps_the_mark()
 
 function test_explorer_copy_attachment_file_paste_keeps_the_mark()
 {
-	$sql = _explorer_copy_attachment_insert('includes/explorer/handle_files.php', "case 'file':");
-	pg_assert_true($sql !== '', 'the paste inserts a file');
-	pg_assert_true(strpos($sql, 'attachment,') !== false, 'the column is written');
-	pg_assert_true(strpos($sql, "(int) \$file['attachment']") !== false, 'from the source row');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files.php');
+	$start = strpos($src, 'pg_file_record_new(', (int) strpos($src, "case 'file':"));
+	pg_assert_true($start !== false, 'the paste records a file');
+	$values = substr($src, (int) $start, (int) strpos($src, '));', (int) $start) - (int) $start);
+	pg_assert_true(preg_match("/'attachment'\s*=> \(int\) \\\$file\['attachment'\]/", $values) === 1, 'the column is written from the source row');
 }

@@ -55,5 +55,6 @@ function test_panel_search_every_type_uses_the_turkish_match()
 {
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 	pg_assert_same(0, preg_match("/LIKE '\\\$s'/", $php), 'no record query matches with the plain pattern');
-	pg_assert_true(substr_count($php, 'pg_panel_search_match_sql(array(') >= 17, 'each type reads through the Turkish match');
+	pg_assert_same(1, substr_count($php, 'pg_panel_search_record_sql($kind, $search, $turkish)'), 'one query reads every kind');
+	pg_assert_contains('pg_panel_search_match_sql(array_merge($names, $exact), $words, $turkish)', $php, 'through the Turkish match');
 }

@@ -457,7 +457,8 @@ function pg_design_ai_place_op($tree, $index, $op, $found)
 
 /**
  * A place's values of a shared component's open fields, named by their
- * label (any case) or their id; each value as the field's kind takes it.
+ * label (any case, İ, I, ı and i alike) or their id; each value as the
+ * field's kind takes it.
  *
  * @param array $component the component's tree
  * @param mixed $fields    label or id => value
@@ -479,11 +480,23 @@ function pg_design_ai_place_fields($component, $fields)
 
     foreach ($fields as $key => $value) {
         $field = null;
+        $name = trim((string) $key);
 
         foreach ($open as $one) {
-            if (($one['id'] === (string) $key) || (mb_strtolower(trim($one['label'])) === mb_strtolower(trim((string) $key)))) {
+            if (($one['id'] === (string) $key) || (trim($one['label']) === $name)) {
                 $field = $one;
                 break;
+            }
+        }
+
+        // Folded only when no label is written the same: two labels may
+        // differ in ı and i alone.
+        if (!$field) {
+            foreach ($open as $one) {
+                if (pg_list_search_fold(trim($one['label'])) === pg_list_search_fold($name)) {
+                    $field = $one;
+                    break;
+                }
             }
         }
 
@@ -635,7 +648,9 @@ function pg_design_ai_find_components($args)
 }
 
 /**
- * find_components over given catalogues (pure).
+ * find_components over given catalogues (pure). Words and names are folded
+ * as the panel's list searches fold them (pg_list_search_fold()), so
+ * "iletişim" finds "İletişim".
  *
  * @param string $words
  * @param array  $blocks     id => label
@@ -645,9 +660,9 @@ function pg_design_ai_find_components($args)
  */
 function pg_design_ai_find_components_in($words, $blocks, $components, $library)
 {
-    $terms = array_filter(preg_split('/\s+/u', mb_strtolower(trim((string) $words))));
+    $terms = array_filter(preg_split('/\s+/u', pg_list_search_fold(trim((string) $words))));
     $fits = function ($text) use ($terms) {
-        $text = mb_strtolower((string) $text);
+        $text = pg_list_search_fold($text);
 
         foreach ($terms as $term) {
             if (mb_strpos($text, $term) === false) {

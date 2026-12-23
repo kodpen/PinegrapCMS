@@ -454,6 +454,12 @@ function pg_header_callbacks_run()
             call_user_func($callback);
         }
     }
+
+    // Last, over whatever status the others left: this registration replaced
+    // the one the guard had made for itself (includes/db_guard.php).
+    if (function_exists('pg_db_guard_lost_hook')) {
+        pg_db_guard_lost_hook();
+    }
 }
 
 /**
@@ -2125,7 +2131,9 @@ function pg_page_cache_announce_dirties($event)
  * variant set, a product attribute, an offer (prices), a form record, a
  * calendar, its event or an event location, and the assistants' writes: a comment published, hidden or answered, a form's
  * page (taken back to the bin), a draft published, a page's text, a
- * translation, a menu item, a short link (a stored 404 under its name). A
+ * translation, a menu item, a short link (a stored 404 under its name), an
+ * earlier version of a page, its times, a release bundle, an ad, an auto
+ * dialog, a region. A
  * new page or record (a draft), a new product (not on sale), a folder,
  * a review date and a redirect over an address that answered 404 are on
  * no stored page. The
@@ -2146,7 +2154,8 @@ function pg_page_cache_ws_change_dirties($type, $done)
     }
 
     return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
-        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link'), true);
+        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link',
+        'page_restore', 'page_times', 'bundle_publish', 'ad', 'ad_region', 'auto_dialog', 'common_region'), true);
 }
 
 /**

@@ -367,7 +367,7 @@ const StyleDesigner = (function () {
     var _systemTabFetched = false;    // true once loadSystemTab has fetched at least once
 
     // ── Dirty tracking (for beforeunload warning + guarded navigation) ──
-    // isDirty() itself lives with the page-tabs code: it has to look at
+    // isDirty() and _pgLeaveAsks() live with the page-tabs code: they look at
     // every tab and at the shared design fields, not one tree snapshot.
     var _suppressUnloadWarn  = false; // flipped right before an intentional navigation
 
@@ -1289,6 +1289,7 @@ const StyleDesigner = (function () {
                                     _sharedSnapshots[sid] = _sdSharedTreeJSON(parsed);
                                     _sharedCache[sid].tree = st;
                                     _sharedDirty[sid] = true;
+                                    _pgLeaveOwnMark(sid);
                                     repaired.push(item.name || ('#' + sid));
                                 }
                             }
@@ -3319,7 +3320,9 @@ const StyleDesigner = (function () {
             html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
                     _cfSwitch('sd-cf-quiz', !!rec.quiz_question, _sdT('Quiz question')) +
                     (rec.quiz_question
-                        ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-answer" maxlength="255" placeholder="' + esc(_sdT('The correct answer')) + '" value="' + esc(rec.quiz_answer || '') + '">'
+                        ? '<textarea class="form-control form-control-sm mt-1 sd-cf-answer" rows="3" placeholder="' + esc(_sdT('The correct answer')) + '" aria-label="' + esc(_sdT('The correct answer')) + '">' + esc(rec.quiz_answer || '') + '</textarea>' +
+                          '<div class="fg-danger d-none sd-cf-answer-error" role="alert" style="font-size:.66rem;margin-top:3px;line-height:1.45"></div>' +
+                          _cfHint(esc(_sdT('Write one right answer per line: a question with several choices needs exactly these ticked, a ranking needs this order, any other question takes any one of them.')))
                         : '') +
                     '</div></div>';
         }
@@ -4742,8 +4745,22 @@ const StyleDesigner = (function () {
             _cfRec(lead).quiz_question = !!el.checked;
             commit(true);
         });
+        // An answer longer than its column (255) is told under the box and
+        // not written: a cut one would be another right answer.
+        var answerFits = function (el) {
+            var length = Array.from(el.value.trim()).length;
+            var note = el.parentNode.querySelector('.sd-cf-answer-error');
+            note.textContent = length > 255 ? _sdT('The right answers do not fit and are not saved: {var:1} characters, at most 255. Shorten them; a choice may be named by its value.', [length]) : '';
+            note.classList.toggle('d-none', length <= 255);
+            el.classList.toggle('is-invalid', length > 255);
+            return length <= 255;
+        };
+        var answerBox = host.querySelector('.sd-cf-answer');
+        // Not through on(): it would keep an undo step for every letter.
+        if (answerBox) answerBox.addEventListener('input', function () { answerFits(answerBox); });
         on('sd-cf-answer', 'change', function (el) {
-            _cfRec(lead).quiz_answer = el.value;
+            if (!answerFits(el)) return;
+            _cfRec(lead).quiz_answer = el.value.trim();
             commit(false);
         });
     }
@@ -6377,7 +6394,8 @@ const StyleDesigner = (function () {
     }
 
     // Pastes a fresh copy of `nodes` where _sdPasteSpot() says, as one
-    // history step, and selects the last copy.
+    // history step, and selects the last copy. False when nothing of it was
+    // taken (a shared component opened on its own refused it and said why).
     function _sdPasteNodes(nodes) {
         if (!nodes || !nodes.length) return;
         saveState();
@@ -6406,6 +6424,7 @@ const StyleDesigner = (function () {
         if (last) { selectedNode = last; expandAncestors(last, tree); }
         if (owner && owner.sid) _sharedDirty[owner.sid] = true;
         render();
+        if (_sdComponentOnly() && !copies.some(function (c) { return !!_sdAnyParent(c); })) return false;
         if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure(copies);
     }
 
@@ -6533,7 +6552,7 @@ const StyleDesigner = (function () {
                 return;
             }
             _backfillIds({ type: 'root', props: {}, children: kids });
-            _sdPasteNodes(kids);
+            if (_sdPasteNodes(kids) === false) return;
             sdToast('<strong>' + kids.length + '</strong> ' +
                     esc(_sdT('element(s) pasted.')), 'success', 4000);
             if (Array.isArray(res.warnings) && res.warnings.length) {
@@ -6854,6 +6873,9 @@ const StyleDesigner = (function () {
                 _collabOpenNote();
                 return;
             }
+
+            // ? and F1 — the Help window.
+            if (_sdHelpKey(e)) return;
 
             // Shift+G — the layout lines.
             if (_sdLinesKey(e)) { e.preventDefault(); return; }
@@ -10936,7 +10958,7 @@ const StyleDesigner = (function () {
                     if (window.history.length > 1) window.history.back();
                     else window.location.href = '/';
                 };
-                if (!isDirty()) { goBack(); return; }
+                if (!_pgLeaveAsks()) { goBack(); return; }
                 if (typeof window.pgConfirm === 'function') {
                     window.pgConfirm({
                         title: _sdT('There are unpublished changes'),
@@ -12779,7 +12801,114 @@ const StyleDesigner = (function () {
     }
     // ── end of panels on demand
 
+    // ── A shared component opened on its own ─────────────────────────────
+    // The tab's tree is root > shared_ref and Save writes only the
+    // component's tree, so nothing else may stay at the root. render() runs
+    // after every change, whichever way it was made (a palette insert, a
+    // drop, a paste, a move, a duplicate, an applied proposal): what stands
+    // before the component goes to its start, what stands after it to its
+    // end. What the component does not take is left out, with a message, and
+    // a component that was removed, wrapped or replaced is put back.
+    function _sdComponentTakeIn() {
+        if (!_sdComponentOnly() || !tree || !Array.isArray(tree.children)) return;
+        var sid = parseInt(_design.componentOnly.id, 10) || 0;
+        var root = (_sharedCache[sid] && _sharedCache[sid].tree) || null;
+        // Not loaded yet: asked again by the render after the load.
+        if (!root) return;
+        var kids = tree.children, at = -1;
+        for (var i = 0; i < kids.length && at === -1; i++) {
+            if (kids[i] && kids[i].type === 'shared_ref' && parseInt(kids[i].props && kids[i].props.sharedId, 10) === sid) at = i;
+        }
+        if (at === 0 && kids.length === 1) return;
+
+        var sorted = _sdComponentSort(kids, at, function (n) { return _sdComponentFit(n, root); });
+        tree.children = [at !== -1 ? kids[at] : { _id: gid(), type: 'shared_ref',
+            props: { sharedId: sid, sharedName: _sharedCache[sid].name || _design.componentOnly.name || '' }, children: [] }];
+        if (sorted.start.length || sorted.end.length) {
+            _sdComponentFreshIds(sorted.start.concat(sorted.end), root);
+            root.children = sorted.start.concat(root.children || [], sorted.end);
+            _sharedDirty[sid] = true;
+            // The new block can be worked on at once, also in a component
+            // whose open fields make the rest of it read-only.
+            if (selectedNode && _nodeInTree(selectedNode, root)) _sdCoEditing[sid] = true;
+            _sdEditableInvalidate();
+            _dragIndexDrop();
+        }
+        if (at !== -1 && !sorted.out.length) return;
+
+        var gone = function (n) { return !!n && n !== tree && !_nodeInTree(n, tree) && !_resolveSharedSid(n); };
+        if (gone(selectedNode)) selectedNode = null;
+        selectedNodes = selectedNodes.filter(function (n) { return !gone(n); });
+        // Nothing changed after all: no step of undo for it.
+        var last = undoStack[undoStack.length - 1];
+        if (last && last.tree === JSON.stringify(tree) && JSON.stringify(last.shared) === JSON.stringify(_snapshotShared())) {
+            undoStack.pop();
+            updateUndoRedoState();
+        }
+        var own = sorted.out.some(function (n) {
+            var ids = {};
+            collectSharedIds(n, ids);
+            return Object.keys(ids).some(function (k) { return _sdSharedReaches(parseInt(k, 10), sid); });
+        });
+        sdToast(esc(at === -1 ? _sdT('This tab is the shared component itself: it cannot be removed or replaced here.')
+            : own ? _sdT('A shared component cannot be placed inside itself.')
+            : _sdT('This block cannot go into the shared component.')), 'warning');
+    }
+
+    // Whether the component opened on its own refuses a new block of
+    // `payload` (a palette's); says so when it does.
+    function _sdComponentRefuses(payload) {
+        var c = _sdComponentOnly() ? _sharedCache[parseInt(_design.componentOnly.id, 10) || 0] : null;
+        if (!c || !c.tree || canDrop(payload, c.tree)) return false;
+        sdToast(esc(_sdT('This block cannot go into the shared component.')), 'warning');
+        return true;
+    }
+
+    // The root's children `kids` around the component at `at` (-1: it is
+    // gone, and what stands in its place is not taken): { start, end, out },
+    // each block as fit(block) hands it back, null for one that is refused.
+    function _sdComponentSort(kids, at, fit) {
+        var res = { start: [], end: [], out: [] };
+        kids.forEach(function (n, i) {
+            if (i === at) return;
+            var put = (n && at !== -1) ? fit(n) : null;
+            if (put) res[i < at ? 'start' : 'end'].push(put);
+            else res.out.push(n);
+        });
+        return res;
+    }
+
+    // Block `n` as it goes into the component's top element `root`: itself,
+    // or a column in the row (and container) it needs there; null when the
+    // drop rules refuse it. A copy's lock does not stop it (_sdPasteFits()).
+    /* @pg-site-output */
+    function _sdComponentFit(n, root) {
+        var takes = function (x) {
+            var probe = (x.props && x.props._locked) ? Object.assign({}, x, { props: Object.assign({}, x.props, { _locked: false }) }) : x;
+            return canDrop({ source: 'node', type: x.type, node: probe }, root);
+        };
+        if (takes(n)) return n;
+        if (n.type !== 'col') return null;
+        var row = createNode('row', { gutter: '', justify: '', align: '', cssClass: '' }, [n]);
+        if (takes(row)) return row;
+        var box = createNode('container', { fluid: true, cssClass: '' }, [row]);
+        return takes(box) ? box : null;
+    }
+
+    // Ids repeat between a page's tree and a component's, never inside one
+    // tree: a block that joins `root` takes a new id where its own is taken.
+    function _sdComponentFreshIds(blocks, root) {
+        var used = {};
+        (function walk(n) { used[n._id] = true; (n.children || []).forEach(walk); })(root);
+        blocks.forEach(function walk(n) {
+            if (used[n._id]) n._id = gid();
+            used[n._id] = true;
+            (n.children || []).forEach(walk);
+        });
+    }
+
     function render() {
+        _sdComponentTakeIn();
         var _own = _sdMeasureBegin();
         // The node an edit limited this render to (_sdRenderNode()), read
         // before renderCanvas() takes it.
@@ -15932,7 +16061,8 @@ const StyleDesigner = (function () {
     // system widget kinds that belong to a site feature, with that feature.
     var _SD_WIDGET_FEATURE = {
         calendar_view: 'calendars', calendar_event_view: 'calendars',
-        catalog_listing: 'ecommerce', wishlist: 'ecommerce',
+        catalog_listing: 'ecommerce', catalog_item_view: 'ecommerce',
+        wishlist: 'ecommerce',
         shopping_cart: 'ecommerce', express_order: 'ecommerce',
         cart_link: 'ecommerce', order_view: 'ecommerce',
         billing_information: 'ecommerce', order_form: 'ecommerce',
@@ -17267,6 +17397,16 @@ const StyleDesigner = (function () {
             { __tickets_order_no: '12288', __tickets_order_date: '02.10.2026', __tickets_events: _sdT('Autumn concert'),
               __tickets_count: '2', __tickets_count_label: _sdT('{var:1} tickets').replace('{var:1}', '2'), __tickets_valid: '0',
               __tickets_state_label: _sdT('None valid'), __tickets_tone: 'secondary', __tickets_url: '#' }
+        ],
+        // A request nobody answered yet, beside the preview's answered one.
+        'account.requests': [
+            { __request_number: '#T1019', __request_subject: _sdT('Change my delivery address'), __request_last_answer: '', __request_state: 'open',
+              __request_state_label: _sdT('Open'), __request_tone: 'success', __request_url: '#' }
+        ],
+        // A reward taken back, beside the preview's kept one.
+        'account.referrals': [
+            { __referral_friend: 'M. Y.', __referral_date: '02.10.2026', __referral_amount: '₺50,00', __referral_state: 'taken_back',
+              __referral_state_label: _sdT('Taken back'), __referral_tone: 'secondary' }
         ],
         // A waitlist place after the preview's signed shift.
         'account.volunteering': [
@@ -21821,6 +21961,9 @@ const StyleDesigner = (function () {
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
+            // The referral programme: a smallest order set, one reward kept.
+            __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
+            __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
             full_name: full, first_name: bill[0], last_name: bill[1],
             __user_badge: _sdT('Gold member'), member_id: 'M-1042', member: '1',
             form_item_view: 'contact-form-abc123xyz',
@@ -30498,7 +30641,10 @@ const StyleDesigner = (function () {
                 e.stopPropagation();
                 clearTimeout(_sdOptSearchT);
                 _sdOptSearchT = 0;
-                if (this.value) { this.value = ''; mark(); _sdOptSearchRun(''); } else this.blur();
+                if (this.value) { this.value = ''; mark(); _sdOptSearchRun(''); return; }
+                // To the open tab under it, never to the page's top.
+                var tab = document.querySelector('#sd-props-head .sd-otab[aria-selected="true"]');
+                if (_sdFocusSeen(tab)) tab.focus(); else this.blur();
                 return;
             }
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
@@ -32672,6 +32818,8 @@ const StyleDesigner = (function () {
                 { label: _sdT('Store credit of the member'), type: 'loop_area', icon: 'bi-wallet2', extra: { listSource: 'account.store_credit' } },
                 { label: _sdT('Orders that spent the card'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.store_credit_uses' } },
                 { label: _sdT('Tickets of the member'), type: 'loop_area', icon: 'bi-ticket-perforated', extra: { listSource: 'account.tickets' } },
+                { label: _sdT('Requests of the member'), type: 'loop_area', icon: 'bi-chat-left-text', extra: { listSource: 'account.requests' } },
+                { label: _sdT('Referrals of the member'), type: 'loop_area', icon: 'bi-people', extra: { listSource: 'account.referrals' } },
                 { label: _sdT('Volunteer shifts of the member'), type: 'loop_area', icon: 'bi-person-heart', extra: { listSource: 'account.volunteering' } },
                 { label: _sdT('Products in the cart'), type: 'loop_area', icon: 'bi-cart', extra: { listSource: 'cart.items' } },
                 { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'checkout.offers' } },
@@ -33964,7 +34112,10 @@ const StyleDesigner = (function () {
                     e.preventDefault();
                     e.stopPropagation();
                     clearTimeout(_ovSearchT);
-                    if (this.value) { this.value = ''; _sdTreeSearchSet(''); } else this.blur();
+                    if (this.value) { this.value = ''; _sdTreeSearchSet(''); return; }
+                    // To the tree under it, never to the page's top.
+                    var stop = document.querySelector('#sd-tree-list li[tabindex="0"]');
+                    if (_sdFocusSeen(stop)) stop.focus(); else this.blur();
                     return;
                 }
                 if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
@@ -38128,6 +38279,192 @@ const StyleDesigner = (function () {
         return _SD_MAIL_STYLES[kind] + (own ? ';' + own : '');
     }
 
+    // ========================= FOCUS ACROSS A REDRAW =========================
+    // The Options panel and the Overview write their markup again after a
+    // change, which takes the focused control out of the page: the next Tab
+    // would start at the page's top. What had the focus is noted before the
+    // draw and its new copy takes the focus once the running handler is
+    // done, unless something else has it by then. Only after a key: a
+    // pointer moves the focus itself.
+    var _sdFocusByKey = false;
+    var _sdFocusTab = 0;
+    var _sdFocusStops = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
+
+    function _sdFocusKeysInit() {
+        document.addEventListener('keydown', function (e) {
+            _sdFocusByKey = true;
+            _sdFocusTab = 0;
+            if (e.key !== 'Tab') return;
+            // A field's change event runs while Tab leaves it.
+            _sdFocusTab = e.shiftKey ? -1 : 1;
+            setTimeout(function () { _sdFocusTab = 0; }, 0);
+        }, true);
+        document.addEventListener('pointerdown', function () { _sdFocusByKey = false; }, true);
+    }
+
+    function _sdFocusSeen(el) { return !!el && el.getClientRects().length > 0; }
+
+    // Runs `give` after the redraw when `root` holds the focus now.
+    function _sdFocusHold(root, take, give) {
+        var at = document.activeElement;
+        if (!_sdFocusByKey || !root || !at || at === root || !root.contains(at)) return;
+        var kept = take(at);
+        var tab = _sdFocusTab;
+        Promise.resolve().then(function () {
+            var now = document.activeElement;
+            if (now && now !== document.body && now.isConnected) return;
+            var el = give(kept);
+            if (!el) return;
+            el.focus({ preventScroll: true });
+            if (tab) _sdFocusStep(el, tab);
+        });
+    }
+
+    // The control Tab was on its way to: the one after (`dir` 1) or before
+    // `el` in the page.
+    function _sdFocusStep(el, dir) {
+        var all = Array.prototype.filter.call(document.querySelectorAll(_sdFocusStops), function (n) {
+            return n.tabIndex >= 0 && _sdFocusSeen(n);
+        });
+        var next = all[all.indexOf(el) + dir];
+        if (next) next.focus();
+    }
+
+    // A window drawn over the studio without a native <dialog>: Tab and
+    // Shift+Tab stay in `win` (not with `open`, a panel beside the page),
+    // and a click on its blank part leaves the focus in it. The function
+    // returned gives the focus back to what had it before the window; it is
+    // called before the window is taken out.
+    function _sdWinKeep(win, open) {
+        var back = document.activeElement;
+        win.tabIndex = -1;
+        win.style.outline = 'none';
+        if (!open) win.addEventListener('keydown', function (e) {
+            if (e.key !== 'Tab') return;
+            var all = Array.prototype.filter.call(win.querySelectorAll(_sdFocusStops), function (n) { return n.tabIndex >= 0 && _sdFocusSeen(n); });
+            if (!all.length) { e.preventDefault(); return; }
+            var i = all.indexOf(document.activeElement);
+            if (i !== -1 && i !== (e.shiftKey ? 0 : all.length - 1)) return;
+            if (i === -1 && document.activeElement !== win) return;
+            e.preventDefault();
+            all[e.shiftKey ? all.length - 1 : 0].focus();
+        });
+        return function () {
+            var at = document.activeElement;
+            if (at && at !== document.body && !win.contains(at)) return;
+            if (back && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
+            else _sdTreeFocusSel();
+        };
+    }
+
+    // Where a control of the Options panel stands: its id, its card, its
+    // row's label (never its own name, which holds the value) and what it
+    // writes.
+    function _sdPropsFocusTake(el) {
+        // An option of a colour list closes with it: the list's button.
+        var list = el.closest('.sd-cp-menu');
+        if (list) el = list.parentNode.querySelector('.sd-cp-trigger') || el;
+        var card = el.closest('.sd-card');
+        var row = el.closest('.sd-prop-row, .sd-sp-row');
+        return {
+            head: !!el.closest('#sd-props-head'),
+            id: el.id || '',
+            card: card ? (card.getAttribute('data-sd-key') || card.getAttribute('data-sd-card') || '') : '',
+            row: row ? _sdPropsFocusLabel(row) : '',
+            sig: _sdPropsFocusSig(el),
+            tag: el.tagName,
+            cls: el.classList[0] || '',
+            at: _sdPropsFocusLike(row || card || el.closest('#sd-props-head, #sd-properties'), el.tagName).indexOf(el)
+        };
+    }
+
+    function _sdPropsFocusLabel(row) {
+        var l = row.querySelector('.sd-prop-label, .sd-sp-label');
+        return l ? l.textContent.trim() : '';
+    }
+
+    function _sdPropsFocusSig(el) {
+        return el.tagName + '.' + (el.classList[0] || '') + Array.prototype.filter.call(el.attributes, function (a) {
+            return /^data-(?!bs-|sd-len|pg-)/.test(a.name);
+        }).map(function (a) { return '|' + a.name + '=' + a.value; }).sort().join('');
+    }
+
+    function _sdPropsFocusLike(box, tag) {
+        return box ? Array.prototype.filter.call(box.querySelectorAll(tag), function (n) { return n.tabIndex >= 0 && _sdFocusSeen(n); }) : [];
+    }
+
+    // The control drawn in the place of `k` (_sdPropsFocusTake()): the same
+    // one, else its row's (a reset dot goes with the value it reset), else
+    // its card's head, else the open tab.
+    function _sdPropsFocusFind(k) {
+        var root = document.getElementById(k.head ? 'sd-props-head' : 'sd-properties');
+        var same = k.id ? document.getElementById(k.id) : null;
+        if (same && _sdFocusSeen(same)) return same;
+        var card = null, row = null;
+        if (root && k.card) {
+            card = Array.prototype.filter.call(root.querySelectorAll('.sd-card'), function (c) {
+                return (c.getAttribute('data-sd-key') || c.getAttribute('data-sd-card')) === k.card && _sdFocusSeen(c);
+            })[0] || null;
+        }
+        if (root && k.row) {
+            row = Array.prototype.filter.call((card || root).querySelectorAll('.sd-prop-row, .sd-sp-row'), function (r) {
+                return _sdPropsFocusLabel(r) === k.row && _sdFocusSeen(r);
+            })[0] || null;
+        }
+        var box = row || (k.row ? null : (card || (k.card ? null : root)));
+        var like = _sdPropsFocusLike(box, k.tag);
+        var hit = like.filter(function (n) { return _sdPropsFocusSig(n) === k.sig; });
+        if (hit.length) return hit.indexOf(like[k.at]) !== -1 ? like[k.at] : hit[0];
+        if (row) {
+            var inRow = Array.prototype.filter.call(row.querySelectorAll(_sdFocusStops), function (n) { return n.tabIndex >= 0 && _sdFocusSeen(n); });
+            hit = inRow.filter(function (n) { return k.cls && n.tagName === k.tag && n.classList.contains(k.cls); })[0] || inRow[0];
+            if (hit) return hit;
+        }
+        if (k.head && like.length) return like[Math.min(Math.max(k.at, 0), like.length - 1)];
+        hit = card ? card.querySelector('.sd-sect-hdr') : null;
+        if (_sdFocusSeen(hit)) return hit;
+        hit = document.querySelector('#sd-props-head .sd-otab[aria-selected="true"]');
+        if (_sdFocusSeen(hit)) return hit;
+        // Nothing is selected and the panel is empty: the Overview's row.
+        hit = document.querySelector('#sd-tree-list li[tabindex="0"]');
+        return _sdFocusSeen(hit) ? hit : null;
+    }
+
+    // The Overview's row with the focus, or the row of the button in it.
+    function _sdTreeFocusTake(el) {
+        var list = document.getElementById('sd-tree-list');
+        var li = el.closest('li');
+        return {
+            node: li ? li._sdNode : null,
+            body: !!li && li.classList.contains('sd-tree-body-row'),
+            sel: !!li && li.classList.contains('active'),
+            at: _sdTreeRowsSeen(list).indexOf(li)
+        };
+    }
+
+    function _sdTreeRowsSeen(list) {
+        return Array.prototype.filter.call(list.querySelectorAll('li[data-nid]'), function (r) { return r._sdNode && _sdFocusSeen(r); });
+    }
+
+    // The row in its place after the redraw: the selected element's when the
+    // focus was on the selected row (a copy or a paste selects what it
+    // made), else the same element's, else the row that came up in its place
+    // after a deletion.
+    function _sdTreeFocusFind(k) {
+        var list = document.getElementById('sd-tree-list');
+        if (!list) return null;
+        var row = null;
+        if (k.body) row = list.querySelector(':scope > .sd-tree-body-row');
+        else if (k.sel && selectedNode && selectedNode !== tree) row = _sdTreeRowOf(list, selectedNode);
+        if (!_sdFocusSeen(row)) row = k.node ? _sdTreeRowOf(list, k.node) : null;
+        if (!_sdFocusSeen(row)) {
+            var rows = _sdTreeRowsSeen(list);
+            row = rows[Math.min(Math.max(k.at, 0), rows.length - 1)] || list.querySelector(':scope > .sd-tree-body-row');
+        }
+        if (row) _sdTreeFocusStop(list, row);
+        return row;
+    }
+
     // ========================= TREE VIEW & HTML GEN =========================
     function renderTree() {
         var list = document.getElementById('sd-tree-list');
@@ -38142,6 +38479,7 @@ const StyleDesigner = (function () {
         _sdTreeNames = _sdTreeCountNames();
         _sdTreeChainShown = [];
         _sdTreeLongPark(list);
+        _sdFocusHold(list, _sdTreeFocusTake, _sdTreeFocusFind);
         list.innerHTML = '';
 
         // Refresh notes tab (count badge + list) whenever tree re-renders
@@ -38153,6 +38491,7 @@ const StyleDesigner = (function () {
         var bodyLi = document.createElement('li');
         bodyLi.className = 'sd-tree-locked-root sd-tree-body-row';
         if (selectedNode && selectedNode.type === 'root') bodyLi.classList.add('sd-tree-selected');
+        bodyLi.tabIndex = -1;
         bodyLi.style.setProperty('--depth', '0');
         bodyLi.style.cursor = 'pointer';
         bodyLi.innerHTML =
@@ -38168,6 +38507,13 @@ const StyleDesigner = (function () {
             selectedNode = tree;
             selectedNodes = [];
             renderSelectionOnly();
+        });
+        bodyLi.addEventListener('keydown', function (e) {
+            if (e.target !== bodyLi || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            e.stopPropagation();
+            _sdTreeRowGo(_sdTreeRowsSeen(list)[0]);
         });
         list.appendChild(bodyLi);
 
@@ -39467,11 +39813,15 @@ const StyleDesigner = (function () {
         var menu = document.createElement('div');
         menu.id = 'sd-tree-ctx-menu';
         menu.className = 'sd-tree-ctx-menu';
+        menu.setAttribute('role', 'menu');
         items.forEach(function(item) {
             if (item.sep) {
-                var s = document.createElement('div'); s.className = 'sd-tree-ctx-sep'; menu.appendChild(s); return;
+                var s = document.createElement('div'); s.className = 'sd-tree-ctx-sep'; s.setAttribute('role', 'separator'); menu.appendChild(s); return;
             }
             var el = document.createElement('div');
+            el.setAttribute('role', 'menuitem');
+            if (item.disabled) el.setAttribute('aria-disabled', 'true');
+            else el.tabIndex = -1;
             el.className = 'sd-tree-ctx-item' +
                 (item.danger   ? ' sd-tree-ctx-danger'   : '') +
                 (item.disabled ? ' sd-tree-ctx-disabled' : '');
@@ -39479,7 +39829,7 @@ const StyleDesigner = (function () {
                 (item.key ? '<kbd class="sd-tree-ctx-key">' + esc(item.key) + '</kbd>' : '');
             if (item.key) el.setAttribute('aria-keyshortcuts', item.key);
             if (item.title) el.title = item.title;
-            if (!item.disabled) el.addEventListener('click', function() { menu.remove(); item.handler(); });
+            if (!item.disabled) el.addEventListener('click', function() { _sdCtxMenuEnd(menu); item.handler(); });
             menu.appendChild(el);
         });
         document.body.appendChild(menu);
@@ -39490,7 +39840,43 @@ const StyleDesigner = (function () {
             if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('mousedown', onOutside); }
         }
         setTimeout(function() { document.addEventListener('mousedown', onOutside); }, 0);
+        menu.addEventListener('keydown', _sdCtxMenuKey);
+        // Opened by a key, the menu takes the focus and gives it back.
+        if (_sdFocusByKey) {
+            menu._sdBack = _sdWinKeep(menu, true);
+            var first = menu.querySelector('[role="menuitem"][tabindex]');
+            (first || menu).focus({ preventScroll: true });
+        }
         return menu;
+    }
+
+    // Closes a menu of showCtxMenu(), the focus back where it came from.
+    function _sdCtxMenuEnd(menu) {
+        menu._sdEnded = true;
+        if (menu._sdBack) menu._sdBack();
+        menu.remove();
+    }
+
+    // The arrows, Home and End walk the entries, Enter and Space press one,
+    // Escape closes. None of these keys goes on to the element behind.
+    function _sdCtxMenuKey(e) {
+        var menu = this;
+        if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        e.stopPropagation();
+        var all = Array.prototype.slice.call(menu.querySelectorAll('[role="menuitem"][tabindex]'));
+        var i = all.indexOf(document.activeElement);
+        if (e.key === 'Tab') {
+            var field = e.shiftKey ? null : menu.querySelector('input');
+            e.preventDefault();
+            if (field) field.focus(); else _sdCtxMenuEnd(menu);
+            return;
+        }
+        if (e.key === 'Escape') { e.preventDefault(); _sdCtxMenuEnd(menu); return; }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (i !== -1) all[i].click(); return; }
+        var to = { ArrowDown: (i + 1) % all.length, ArrowUp: (i <= 0 ? all.length : i) - 1, Home: 0, End: all.length - 1 }[e.key];
+        if (to === undefined || !all.length) return;
+        e.preventDefault();
+        all[to].focus();
     }
 
     // ── Overview Right-Click Context Menu ─────────────────────────────────────────
@@ -39658,16 +40044,18 @@ const StyleDesigner = (function () {
         inp.addEventListener('click', function(e) { e.stopPropagation(); });
         inp.addEventListener('keydown', function(e) {
             e.stopPropagation();
-            if (e.key === 'Enter') { node.props._label = this.value.trim() || undefined; menu.remove(); renderTree(); }
-            else if (e.key === 'Escape') { menu.remove(); }
+            if (e.key === 'Enter') { node.props._label = this.value.trim() || undefined; _sdCtxMenuEnd(menu); renderTree(); }
+            else if (e.key === 'Escape') { _sdCtxMenuEnd(menu); }
         });
         inp.addEventListener('blur', function() {
+            if (menu._sdEnded) return;
             node.props._label = this.value.trim() || undefined;
             renderTree();
             setTimeout(function() { if (document.getElementById('sd-tree-ctx-menu')) menu.remove(); }, 120);
         });
         menu.appendChild(labelWrap);
-        setTimeout(function() { inp.focus(); inp.select(); }, 30);
+        // By a key the entries come first; Tab goes to the label.
+        if (!menu._sdBack) setTimeout(function() { inp.focus(); inp.select(); }, 30);
     }
 
     // ── Scroll overview tree to reveal a node ─────────────────────────────────────
@@ -40899,12 +41287,22 @@ const StyleDesigner = (function () {
     // The selected element's row takes the keyboard focus and shows; the
     // other rows leave the tab order (one tab stop for the tree).
     function _sdTreeFocusSel() {
-        var list = document.getElementById('sd-tree-list');
-        if (!list || !selectedNode || selectedNode === tree) return;
-        var row = _sdTreeRowOf(list, selectedNode);
-        if (!row) return;
+        if (selectedNode) _sdTreeFocusNode(selectedNode);
+    }
+
+    // The tree's one tab stop.
+    function _sdTreeFocusStop(list, row) {
         list.querySelectorAll('li[tabindex="0"]').forEach(function (x) { if (x !== row) x.tabIndex = -1; });
         row.tabIndex = 0;
+    }
+
+    // The same for any element's row; the page's root has the <body> row.
+    function _sdTreeFocusNode(node) {
+        var list = document.getElementById('sd-tree-list');
+        if (!list) return;
+        var row = (node === tree) ? list.querySelector(':scope > .sd-tree-body-row') : _sdTreeRowOf(list, node);
+        if (!row) return;
+        _sdTreeFocusStop(list, row);
         try { row.focus({ preventScroll: true }); } catch (fe) { row.focus(); }
         var wrap = document.getElementById('sd-overview-tree-wrap');
         if (wrap) _sdTreeScrollRow(wrap, row);
@@ -40923,10 +41321,26 @@ const StyleDesigner = (function () {
         _sdTreeFocusSel();
     }
 
-    // A key on a focused row (_sdTreeRowKey()).
+    // The same for the <body> row, above the first element.
+    function _sdTreeBodyGo() {
+        selectedNodes = [];
+        _sdInner = null;
+        selectedNode = tree;
+        renderSelectionOnly();
+        _sdTreeFocusSel();
+    }
+
+    // A key on a focused row (_sdTreeRowKey()); Enter and Space select the
+    // element of a row that Tab, or a deletion, brought the focus to.
     function _sdTreeRowKeydown(e) {
         var li = e.target;
         if (!li || li.tagName !== 'LI' || !li._sdNode) return;
+        if ((e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && li._sdNode !== selectedNode) {
+            e.preventDefault();
+            e.stopPropagation();
+            _sdTreeRowGo(li);
+            return;
+        }
         var act = _sdTreeRowKey(e);
         if (!act || ((act === 'paste' || act === 'uncut') && !_sdTreeCut)) {
             // A copy drops a cut: Ctrl+V pastes the copy again.
@@ -40937,20 +41351,19 @@ const StyleDesigner = (function () {
         e.stopPropagation();
         var node = li._sdNode, list = li.closest('#sd-tree-list');
         if (act === 'prev' || act === 'next') {
-            var rows = Array.prototype.filter.call(list.querySelectorAll('li[data-nid]'), function (r) {
-                return r._sdNode && r.getClientRects().length;
-            });
-            _sdTreeRowGo(rows[rows.indexOf(li) + (act === 'next' ? 1 : -1)]);
+            var rows = _sdTreeRowsSeen(list), to = rows.indexOf(li) + (act === 'next' ? 1 : -1);
+            if (to < 0) _sdTreeBodyGo(); else _sdTreeRowGo(rows[to]);
         } else if (act === 'close' || act === 'open') {
             var branch = li.nextElementSibling;
             var isOpen = !!(branch && branch.tagName === 'UL');
             var hasKids = !!li.querySelector('.sd-tree-chev');
-            if (act === 'close' && isOpen) { node._expanded = false; renderTree(); _sdTreeFocusSel(); }
-            else if (act === 'open' && hasKids && !isOpen) { node._expanded = true; renderTree(); _sdTreeFocusSel(); }
+            if (act === 'close' && isOpen) { node._expanded = false; renderTree(); _sdTreeFocusNode(node); }
+            else if (act === 'open' && hasKids && !isOpen) { node._expanded = true; renderTree(); _sdTreeFocusNode(node); }
             else if (act === 'open' && isOpen) _sdTreeRowGo(branch.querySelector('li[data-nid]'));
             else if (act === 'close') {
                 var up = _sdTreeParentOf(node);
                 if (up && up !== tree) _sdTreeRowGo(_sdTreeRowOf(list, up));
+                else if (up) _sdTreeBodyGo();
             }
         } else if (act === 'cut') {
             var picked = (selectedNodes.length > 1 && selectedNodes.indexOf(node) !== -1) ? selectedNodes : [node];
@@ -42561,26 +42974,33 @@ const StyleDesigner = (function () {
                 var head = langEl.querySelector('.sd-tr-state');
                 if (head) head.outerHTML = _sdTrStateBadge(t);
                 var rv = langEl.querySelector('.sd-tr-review');
-                if (rv && !(t && t.text && t.state !== 'reviewed')) rv.parentNode.removeChild(rv);
-                saveBtn.disabled = (input.value === current());
+                if (rv && !(t && t.text && t.state !== 'reviewed')) {
+                    // The button goes with its focus: the text it was for takes it.
+                    if (document.activeElement === rv) input.focus();
+                    rv.parentNode.removeChild(rv);
+                }
+                rest();
             };
+            var same = function () { return input.value === current(); };
+            var rest = function () { _sdButtonRest(saveBtn, same); };
             var save = function () {
-                if (saveBtn.disabled) return;
-                saveBtn.disabled = true;
+                if (saveBtn.disabled || same() || _sdButtonIsBusy(saveBtn)) return;
+                _sdButtonBusy(saveBtn, true);
                 _sdTrCall({ action: 'save', language: code, string_id: seg.string_id || 0, source: seg.source, format: seg.format, text: input.value }).then(function (res) {
                     seg.string_id = res.string_id || seg.string_id;
                     if (!seg.translations || Array.isArray(seg.translations)) seg.translations = {};
                     if (res.text) seg.translations[code] = { text: res.text, state: res.state, engine: res.engine, suspicious: res.suspicious };
                     else delete seg.translations[code];
                     input.value = res.text;
+                    _sdButtonBusy(saveBtn, false);
                     redrawLang();
                     sdToast(esc(_sdT('Translation saved ({var}).', code)), 'success');
                 }).catch(function (err) {
-                    saveBtn.disabled = false;
+                    _sdButtonBusy(saveBtn, false);
                     sdToast(esc(err.message), 'error');
                 });
             };
-            input.addEventListener('input', function () { saveBtn.disabled = (input.value === current()); });
+            input.addEventListener('input', rest);
             input.addEventListener('keydown', function (e) {
                 e.stopPropagation();
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
@@ -42588,12 +43008,13 @@ const StyleDesigner = (function () {
             saveBtn.addEventListener('click', save);
             var reviewBtn = langEl.querySelector('.sd-tr-review');
             if (reviewBtn) reviewBtn.addEventListener('click', function () {
-                reviewBtn.disabled = true;
+                if (_sdButtonIsBusy(reviewBtn)) return;
+                _sdButtonBusy(reviewBtn, true);
                 _sdTrCall({ action: 'status', language: code, string_id: seg.string_id, status: 'reviewed' }).then(function () {
                     seg.translations[code].state = 'reviewed';
                     redrawLang();
                 }).catch(function (err) {
-                    reviewBtn.disabled = false;
+                    _sdButtonBusy(reviewBtn, false);
                     sdToast(esc(err.message), 'error');
                 });
             });
@@ -44335,6 +44756,8 @@ const StyleDesigner = (function () {
         _sdPaletteRefresh();
         _sdPropsA11yInit(panel);
         _sdControlsInit(panel);
+        _sdFocusHold(panel, _sdPropsFocusTake, _sdPropsFocusFind);
+        _sdFocusHold(document.getElementById('sd-props-head'), _sdPropsFocusTake, _sdPropsFocusFind);
         // Several elements: a kind of its own, so their tab is kept for
         // the same kinds selected again (_sdMcKind()).
         var _kind = selectedNodes.length > 1 ? _sdMcKind(selectedNodes.map(_sdPanelKind)) : _sdPanelKind(selectedNode);
@@ -45609,6 +46032,8 @@ const StyleDesigner = (function () {
             'account.store_credit': _sdT('One row for every store credit card of the signed-in member, newest first, at most 50.'),
             'account.store_credit_uses': _sdT('One row for every order that spent the store credit card the row stands in, newest first.'),
             'account.tickets':    _sdT('One row for every order of the signed-in member that holds event tickets, newest first, at most 50, with the link to its tickets page.'),
+            'account.requests':   _sdT('One row for every support request of the signed-in member, latest first, at most 50, with the link to its page.'),
+            'account.referrals':  _sdT('One row for every friend\'s order that earned the signed-in member a referral reward, newest first, at most 50.'),
             'account.volunteering': _sdT('One row for every coming volunteer shift the signed-in member signed up or waits for, in every programme, soonest first. Its buttons stay in the volunteering section.'),
             'cart.items':         _sdT('One row for every product in the visitor\'s cart, lines saved for later left out: a mini cart in the cart link, or a summary beside the cart\'s own rows.'),
             'cart.item_gift_cards': _sdT('One row for every gift card of the cart line the row stands in, one per unit: put the recipient controls in it; the cart gives them their names and values, and the recipient\'s e-mail comes back when it is deleted.'),
@@ -47797,6 +48222,7 @@ const StyleDesigner = (function () {
                     if (typeof saveState === 'function') saveState();
                     _sharedCache[sid].tree = _buildExpressOrderStarterTree();
                     _sharedDirty[sid] = true;
+                    _pgLeaveOwnMark(sid);
                     _eoTreeObj = _sharedCache[sid].tree;
                     // Defer render + property-panel re-paint to next tick so
                     // the current renderProperties() invocation completes
@@ -48778,6 +49204,7 @@ const StyleDesigner = (function () {
         if (forkBtn) {
             forkBtn.addEventListener('click', function () {
                 var btn = this;
+                if (_sdButtonIsBusy(btn)) return;
                 if (!selectedNode || selectedNode.type !== 'shared_ref') return;
                 if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
                 // Asked again: another tab may have dropped its placement
@@ -48806,9 +49233,9 @@ const StyleDesigner = (function () {
                 }).then(function (choice) {
                     if (choice !== 'fork' && choice !== 'keep' && choice !== 'both') return;
                     // One copy per click: the button stays off until the
-                    // panel is drawn again.
-                    btn.disabled = true;
-                    _swForkForThisPage(offer.sid, { keepOriginal: choice === 'keep' }, function () { renderProperties(); });
+                    // panel is drawn again, or the copy could not be made.
+                    _sdButtonBusy(btn, true);
+                    _swForkForThisPage(offer.sid, { keepOriginal: choice === 'keep', failed: function () { _sdButtonBusy(btn, false); } }, function () { renderProperties(); });
                 });
             });
         }
@@ -50702,6 +51129,7 @@ const StyleDesigner = (function () {
         // its page and the widget becomes "this page's form".
         var cfAdoptBtn = document.getElementById('sd-cf-adopt');
         if (cfAdoptBtn) cfAdoptBtn.addEventListener('click', function () {
+            if (_sdButtonIsBusy(cfAdoptBtn)) return;
             var sid  = parseInt(this.dataset.swId, 10);
             var p    = _pgActivePage();
             var cfg  = _cfCfgOf(sid);
@@ -50710,9 +51138,9 @@ const StyleDesigner = (function () {
                 sdToast(_sdT('Save this page first; the form is moved to a saved page.'), 'warning', 5000);
                 return;
             }
-            cfAdoptBtn.disabled = true;
+            _sdButtonBusy(cfAdoptBtn, true);
             _pgApiPost('form_adopt', { from_page_id: from, to_page_id: p.page_id }).then(function (res) {
-                cfAdoptBtn.disabled = false;
+                _sdButtonBusy(cfAdoptBtn, false);
                 if (!res || res.status !== 'success') {
                     sdToast((res && res.message) || _sdT('The form could not be moved.'), 'error');
                     return;
@@ -50732,7 +51160,7 @@ const StyleDesigner = (function () {
                         sdToast(_sdT('The form was moved to this page — you can edit it here now.'), 'success', 5000);
                     }
                 });
-            }).catch(function () { cfAdoptBtn.disabled = false; });
+            }).catch(function () { _sdButtonBusy(cfAdoptBtn, false); });
         });
 
         // ── custom_form "Create New Form" button ────────────────────────────
@@ -52357,6 +52785,10 @@ const StyleDesigner = (function () {
             ['full_name',                _sdT('Full name (first + last)')],
             ['__display_name',           _sdT('Name to greet by (full name, else the user name)')],
             ['__store_credit_balance',   _sdT('Store credit balance')],
+            ['__referral_reward',        _sdT('Referral reward in store credit')],
+            ['__referral_smallest',      _sdT('Smallest order that earns the referral reward (empty when none is set)')],
+            ['__referral_count',         _sdT('Number of referral rewards earned')],
+            ['__referral_earned',        _sdT('Store credit earned by referrals')],
             ['first_name',               _sdT('First Name')],
             ['last_name',                _sdT('Last Name')],
             ['registered_date_and_time', _sdT('Registration Date & Time'), 'date'],
@@ -52376,6 +52808,10 @@ const StyleDesigner = (function () {
             ['__logout_url',            _sdT('Log out (the logout page, or signs out at once)')],
             ['__staff_url',             _sdT('Staff page address (only for visitors the page lets in)')],
             ['__referral_url',          _sdT('Referral link (shop sites; the link drops while the member cannot refer)')],
+            ['__referral_whatsapp_url', _sdT('Share the referral link on WhatsApp (the link drops while the member cannot refer)')],
+            ['__referral_email_url',    _sdT('Share the referral link by e-mail (the link drops while the member cannot refer)')],
+            ['__referral_x_url',        _sdT('Share the referral link on X (the link drops while the member cannot refer)')],
+            ['__referral_facebook_url', _sdT('Share the referral link on Facebook (the link drops while the member cannot refer)')],
             ['__privacy_request_url',   _sdT('Request about personal data')]
         ]},
         { label: _sdT('Form Submissions (loop_area)'), tokens: [
@@ -54049,6 +54485,7 @@ const StyleDesigner = (function () {
             out.push(['volunteering',         _sdT('My volunteering (hidden when the member volunteers in no programme)')]);
             out.push(['requests',             _sdT('My requests (hidden when the member has none)')]);
             out.push(['referral',             _sdT('Refer a friend (shop sites; hidden while the referral programme is off)')]);
+            out.push(['referral_link',        _sdT('Referral link box with Copy (hidden while the member cannot refer)')]);
         } else if (type === 'change_password' || type === 'set_password') {
             out.push(['password_rules',       _sdT('Strong password rules (hidden when the site setting is off)')]);
         } else if (type === 'calendar_event_view') {
@@ -54110,7 +54547,7 @@ const StyleDesigner = (function () {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
                 '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
-                    esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each of the member\'s orders, bookings, subscriptions or store credit cards. The site prints the same until you change them.')) +
+                    esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each of the member\'s records, such as an order, a ticket or a support request. The site prints the same until you change them.')) +
                 '</div>';
         }
         if (!_sdSectionOpensAsList(kind, section)) return '';
@@ -55800,7 +56237,7 @@ const StyleDesigner = (function () {
         }
         var tones = function (cls, token, toneToken, names) {
             return names.map(function (t) {
-                return bound('span', 'badge text-bg-' + t + ' ' + cls, _sdT('Status'), token, _sdPartWhen(toneToken, 'eq', t));
+                return bound('span', ('badge text-bg-' + t + ' ' + cls).trim(), _sdT('Status'), token, _sdPartWhen(toneToken, 'eq', t));
             });
         };
         if (section === 'subscriptions') {
@@ -55870,6 +56307,92 @@ const StyleDesigner = (function () {
                 ])
             ])];
         }
+        // One link per order with tickets or per request: its name and a
+        // small line under it, the state badge at the end.
+        var row = function (name, url, title, line, badges) {
+            return _sdPartEl('a', 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2', name,
+                { href: '#', _bindings: { href: url } }, [
+                    _sdPartEl('span', '', _sdT('Heading'), {}, [
+                        title,
+                        _sdPartEl('span', 'd-block small text-body-secondary', _sdT('Details'), {}, line)
+                    ])
+                ].concat(badges));
+        };
+        // Between two parts of the small line, its own spaces in it.
+        var sep = function () { return _sdPartEl('span', '', _sdT('Separator'), { text: ' · ' }); };
+        if (section === 'tickets') {
+            return [_sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
+                list('account.tickets', [
+                    row(_sdT('Order'), '__tickets_url', bound('span', 'fw-semibold', _sdT('Events and products'), '__tickets_events'), [
+                        _sdPartSentence('span', '', _sdT('Order number'), '#{var:1}', '__tickets_order_no'),
+                        sep(),
+                        bound('span', '', _sdT('Order date'), '__tickets_order_date'),
+                        sep(),
+                        bound('span', '', _sdT('Number of tickets'), '__tickets_count_label')
+                    ], tones('', '__tickets_state_label', '__tickets_tone', ['success', 'secondary']))
+                ])
+            ])];
+        }
+        if (section === 'requests') {
+            return [_sdPartEl('div', 'list-group pg-sw-requests', _sdT('Requests of the member'), { _bindings: { eo_visible_if: 'has_requests' } }, [
+                list('account.requests', [
+                    row(_sdT('Request'), '__request_url', bound('span', 'fw-semibold', _sdT('Subject'), '__request_subject'), [
+                        bound('span', '', _sdT('Request number'), '__request_number'),
+                        sep(),
+                        _sdPartSentence('span', '', _sdT('Date of the last answer'), _sdT('Last answer {var:1}'), '__request_last_answer',
+                            _sdPartWhen('__request_last_answer', 'not_empty')),
+                        _sdPartEl('span', '', _sdT('Not answered yet'), Object.assign({ text: _sdT('Not answered yet') },
+                            _sdPartWhen('__request_last_answer', 'empty')))
+                    ], tones('', '__request_state_label', '__request_tone', ['success', 'warning', 'secondary']))
+                ])
+            ])];
+        }
+        if (section === 'referral') {
+            var when = function (flag, props) {
+                return Object.assign({}, props || {}, { _bindings: { eo_visible_if: flag } });
+            };
+            var share = function (label, token) {
+                return _sdPartEl('a', 'btn btn-sm btn-outline-secondary', label, { text: label, href: '#', _bindings: { href: token },
+                    _attrs: [{ name: 'target', value: '_blank' }, { name: 'rel', value: 'noopener nofollow' }] });
+            };
+            return [_sdPartEl('div', 'pg-sw-referral', _sdT('Refer a friend'), when('has_referral'), [
+                _sdPartEl('p', 'mb-2', _sdT('Reward'), when('can_refer'), [
+                    _sdPartSentence('span', '', _sdT('Reward'), _sdT('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.'), '__referral_reward'),
+                    // Its own space before it: the canvas draws none between two elements.
+                    _sdPartSentence('span', '', _sdT('Smallest order'), ' ' + _sdT('The order must be at least {var:1}.'), '__referral_smallest',
+                        _sdPartWhen('__referral_smallest', 'not_empty'))
+                ]),
+                // The link box is the section's own: its Copy button runs a script.
+                _sdPartEl('div', 'input-group mb-2', _sdT('Your referral link'), { _bindings: { section: 'referral_link' } }),
+                _sdPartEl('div', 'd-flex flex-wrap gap-2 mb-3', _sdT('Share links'), when('can_refer'), [
+                    share(_sdT('WhatsApp'), '__referral_whatsapp_url'),
+                    share(_sdT('E-mail'), '__referral_email_url'),
+                    share(_sdT('X'), '__referral_x_url'),
+                    share(_sdT('Facebook'), '__referral_facebook_url')
+                ]),
+                _sdPartEl('p', 'mb-3 text-body-secondary', _sdT('No completed order yet'),
+                    when('referral_no_order', { text: _sdT('You can refer friends once you have a completed order.') })),
+                _sdPartEl('p', 'mb-3 text-body-secondary', _sdT('Affiliate'),
+                    when('referral_affiliate', { text: _sdT('As an affiliate, share your affiliate link instead: it earns you commission.') })),
+                _sdPartEl('p', 'mb-2 d-flex flex-wrap column-gap-3', _sdT('Totals'), when('has_referrals'), [
+                    _sdPartSentence('span', 'text-nowrap', _sdT('Rewards earned'), _sdT('Rewards earned: {var:1}'), '__referral_count'),
+                    _sdPartSentence('span', 'text-nowrap', _sdT('Store credit earned'), _sdT('Store credit earned: {var:1}'), '__referral_earned')
+                ]),
+                _sdPartEl('div', 'list-group pg-sw-referrals', _sdT('Referrals of the member'), when('has_referrals'), [
+                    list('account.referrals', [
+                        _sdPartEl('div', 'list-group-item d-flex justify-content-between align-items-center gap-2', _sdT('Referral'), {}, [
+                            _sdPartEl('span', '', _sdT('Heading'), {}, [
+                                bound('span', 'fw-semibold', _sdT('Friend (initials)'), '__referral_friend'),
+                                bound('span', 'text-body-secondary small ms-2', _sdT('Date'), '__referral_date')
+                            ]),
+                            _sdPartEl('span', '', _sdT('Amount'), {}, [bound('span', 'me-2', _sdT('Amount'), '__referral_amount')]
+                                .concat(tones('', '__referral_state_label', '__referral_tone', ['success', 'secondary'])))
+                        ])
+                    ])
+                ]),
+                _sdPartEl('p', 'small text-body-secondary mb-0', _sdT('No referrals yet.'), when('no_referrals', { text: _sdT('No referrals yet.') }))
+            ])];
+        }
         return [];
     }
 
@@ -55918,53 +56441,16 @@ const StyleDesigner = (function () {
         }).join('') + '</div>';
     }
 
-    // pg_support_request_account_html() with two sample requests.
+    // pg_support_request_account_html(); rows in account.requests' shape.
     /* @pg-site-output */
-    function _sdAccountRequestsHtml() {
-        var rows = [
-            { subject: _sdT('The parcel came damaged'), number: '#T1024', answer: _sdT('Last answer {var:1}').replace('{var:1}', '18.11.2026'), tone: 'warning', label: _sdT('Waiting for your answer') },
-            { subject: _sdT('Change my delivery address'), number: '#T1019', answer: _sdT('Not answered yet'), tone: 'success', label: _sdT('Open') }
-        ];
-        return '<div class="list-group pg-sw-requests">' + rows.map(function (r) {
-            return '<a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
-                + '<span><span class="fw-semibold">' + esc(r.subject) + '</span>'
-                + '<span class="d-block small text-body-secondary">' + esc(r.number) + ' · ' + esc(r.answer) + '</span></span>'
-                + '<span class="badge text-bg-' + esc(r.tone) + '">' + esc(r.label) + '</span></a>';
+    function _sdAccountRequestsHtml(rows) {
+        return '<div class="list-group pg-sw-requests">' + (rows || []).map(function (r) {
+            var answer = r.__request_last_answer !== '' ? _sdT('Last answer {var:1}').replace('{var:1}', r.__request_last_answer) : _sdT('Not answered yet');
+            return '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
+                + '<span><span class="fw-semibold">' + esc(r.__request_subject) + '</span>'
+                + '<span class="d-block small text-body-secondary">' + esc(r.__request_number) + ' · ' + esc(answer) + '</span></span>'
+                + '<span class="badge text-bg-' + esc(r.__request_tone) + '">' + esc(r.__request_state_label) + '</span></a>';
         }).join('') + '</div>';
-    }
-
-    // A new list of the member's tickets, as the tickets section draws it.
-    /* @pg-site-output */
-    function _sdAccountTicketsList(bs) {
-        var sem = function (tag, cls, name, props, kids) {
-            var p = { tag: tag, cssClass: bs ? cls : '', customName: name };
-            Object.keys(props || {}).forEach(function (k) { p[k] = props[k]; });
-            return createNode('semantic', p, kids || []);
-        };
-        var text = function (tag, cls, name, sample, token) {
-            return sem(tag, cls, name, { text: sample, _bindings: { text: token } });
-        };
-        return sem('div', 'list-group', _sdT('Tickets of the member'), {}, [createNode('loop_area', { source: 'account.tickets' }, [
-            sem('a', 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2', _sdT('Order'),
-                { href: '#', _bindings: { href: '__tickets_url' } }, [
-                sem('span', '', _sdT('Order'), {}, [
-                    text('span', 'fw-semibold', _sdT('Events and products'), _sdT('Jazz night'), '__tickets_events'),
-                    sem('span', 'd-block small text-body-secondary', _sdT('Order'), {}, [
-                        sem('span', '', '#', { text: '#' }),
-                        text('span', '', _sdT('Order number'), '12340', '__tickets_order_no'),
-                        sem('span', '', '·', { text: ' · ' }),
-                        text('span', '', _sdT('Order date'), '18.11.2026', '__tickets_order_date'),
-                        sem('span', '', '·', { text: ' · ' }),
-                        text('span', '', _sdT('Number of tickets (words)'), _sdT('{var:1} tickets').replace('{var:1}', '4'), '__tickets_count_label')
-                    ])
-                ]),
-                // The badge's colour is a condition on the tone: a class takes no value.
-                sem('span', 'badge text-bg-success', _sdT('State'), _sdPartWhen('__tickets_tone', 'eq', 'success'),
-                    [text('span', '', _sdT('State'), _sdT('{var:1} valid').replace('{var:1}', '4'), '__tickets_state_label')]),
-                sem('span', 'badge text-bg-secondary', _sdT('State'), _sdPartWhen('__tickets_tone', 'eq', 'secondary'),
-                    [text('span', '', _sdT('State'), _sdT('None valid'), '__tickets_state_label')])
-            ])
-        ])]);
     }
 
     // pg_volunteer_page_html() in the site's look (pg_volunteer_page_site_classes())
@@ -56039,28 +56525,31 @@ const StyleDesigner = (function () {
         ])]);
     }
 
-    // pg_referral_account_html() for a member who can refer, with one
-    // reward kept and one taken back.
+    // pg_referral_account_link_html(), without its scripts: the canvas box is inert.
     /* @pg-site-output */
-    function _sdAccountReferralHtml() {
-        var link = 'https://example.com/?a=R15-ABCDE12345';
-        var rows = [
-            { friend: 'A. K.', date: _sdDateSample(false), amount: '₺50,00', tone: 'success', label: _sdT('Rewarded') },
-            { friend: 'M. Y.', date: _sdDateSample(false), amount: '₺50,00', tone: 'secondary', label: _sdT('Taken back') }
-        ];
+    function _sdAccountReferralLinkHtml(link) {
+        return '<input type="text" id="pg_sw_referral_link" class="form-control" value="' + esc(link) + '" readonly aria-label="' + esc(_sdT('Your referral link')) + '">'
+            + '<button type="button" class="btn btn-outline-primary" data-pg-done="' + esc(_sdT('Copied')) + '">' + esc(_sdT('Copy')) + '</button>';
+    }
+
+    // pg_referral_account_html() for a member who can refer: `d` holds link,
+    // reward, smallest, count, earned and the share links as [label, address];
+    // rows in account.referrals' shape.
+    /* @pg-site-output */
+    function _sdAccountReferralHtml(d, rows) {
         return '<div class="pg-sw-referral"><p class="mb-2">'
-            + esc(_sdT('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.').replace('{var:1}', '₺50,00'))
-            + '</p><div class="input-group mb-2"><input type="text" class="form-control" value="' + esc(link) + '" readonly>'
-            + '<button type="button" class="btn btn-outline-primary">' + esc(_sdT('Copy')) + '</button></div>'
-            + '<div class="d-flex flex-wrap gap-2 mb-3">' + [_sdT('WhatsApp'), _sdT('E-mail'), _sdT('X'), _sdT('Facebook')].map(function (l) {
-                return '<a href="#" class="btn btn-sm btn-outline-secondary">' + esc(l) + '</a>';
+            + esc(_sdT('Share your link. When a friend\'s first order is complete, you earn {var:1} in store credit.').replace('{var:1}', d.reward))
+            + (d.smallest ? ' ' + esc(_sdT('The order must be at least {var:1}.').replace('{var:1}', d.smallest)) : '')
+            + '</p><div class="input-group mb-2">' + _sdAccountReferralLinkHtml(d.link) + '</div>'
+            + '<div class="d-flex flex-wrap gap-2 mb-3">' + d.share.map(function (l) {
+                return '<a href="' + esc(l[1]) + '" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener nofollow">' + esc(l[0]) + '</a>';
             }).join('') + '</div>'
-            + '<p class="mb-2 d-flex flex-wrap column-gap-3"><span class="text-nowrap">' + esc(_sdT('Rewards earned: {var:1}').replace('{var:1}', '1')) + '</span>'
-            + '<span class="text-nowrap">' + esc(_sdT('Store credit earned: {var:1}').replace('{var:1}', '₺50,00')) + '</span></p>'
-            + '<div class="list-group pg-sw-referrals">' + rows.map(function (r) {
+            + '<p class="mb-2 d-flex flex-wrap column-gap-3"><span class="text-nowrap">' + esc(_sdT('Rewards earned: {var:1}').replace('{var:1}', d.count)) + '</span>'
+            + '<span class="text-nowrap">' + esc(_sdT('Store credit earned: {var:1}').replace('{var:1}', d.earned)) + '</span></p>'
+            + '<div class="list-group pg-sw-referrals">' + (rows || []).map(function (r) {
                 return '<div class="list-group-item d-flex justify-content-between align-items-center gap-2">'
-                    + '<span><span class="fw-semibold">' + esc(r.friend) + '</span><span class="text-body-secondary small ms-2">' + esc(r.date) + '</span></span>'
-                    + '<span><span class="me-2">' + esc(r.amount) + '</span><span class="badge text-bg-' + r.tone + '">' + esc(r.label) + '</span></span></div>';
+                    + '<span><span class="fw-semibold">' + esc(r.__referral_friend) + '</span><span class="text-body-secondary small ms-2">' + esc(r.__referral_date) + '</span></span>'
+                    + '<span><span class="me-2">' + esc(r.__referral_amount) + '</span><span class="badge text-bg-' + esc(r.__referral_tone) + '">' + esc(r.__referral_state_label) + '</span></span></div>';
             }).join('') + '</div></div>';
     }
 
@@ -56226,9 +56715,17 @@ const StyleDesigner = (function () {
         }
         if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', '₺12,00');
         if (section === 'tickets') return _sdAccountTicketsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.tickets']));
-        if (section === 'requests') return _sdAccountRequestsHtml();
+        if (section === 'requests') return _sdAccountRequestsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.requests']));
         if (section === 'volunteering') return _sdAccountVolunteeringHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.volunteering']));
-        if (section === 'referral') return _sdAccountReferralHtml();
+        if (section === 'referral') {
+            var sample = _sdAccountSample();
+            return _sdAccountReferralHtml({ link: 'https://example.com/?a=R15-ABCDE12345', reward: sample.__referral_reward, smallest: sample.__referral_smallest,
+                count: sample.__referral_count, earned: sample.__referral_earned,
+                share: [[_sdT('WhatsApp'), '#'], [_sdT('E-mail'), '#'], [_sdT('X'), '#'], [_sdT('Facebook'), '#']] },
+                [_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.referrals']));
+        }
+        // The section stands in the opened part's own input group.
+        if (section === 'referral_link') return '<div class="input-group">' + _sdAccountReferralLinkHtml('https://example.com/?a=R15-ABCDE12345') + '</div>';
         if (section === 'store_credit') {
             var use = function (u) {
                 return { order_number: u.__credit_use_order_no, view_url: u.__credit_use_order_url, date_info: u.__credit_use_date, amount_info: u.__credit_use_amount };
@@ -56258,7 +56755,8 @@ const StyleDesigner = (function () {
             store_credit: _sdT('The site shows the signed-in member\'s balance, the reward points conversion form when they have points enough, and their cards.'),
             store_credit_convert: _sdT('The site shows this form when the member has points enough to convert; it posts with the form token.'),
             tickets: _sdT('The site lists the signed-in member\'s orders that hold event tickets, each linking to its tickets page.'),
-            referral: _sdT('The site shows the member\'s referral link with Copy and share links, their referrals and the store credit earned; a member without a completed order, or an affiliate, is told why they cannot refer.')
+            referral: _sdT('The site shows the member\'s referral link with Copy and share links, their referrals and the store credit earned; a member without a completed order, or an affiliate, is told why they cannot refer.'),
+            referral_link: _sdT('The site shows the member\'s referral link here with its Copy button; nothing while they cannot refer.')
         };
         box.innerHTML = html + '<div class="small text-body-secondary fst-italic mt-1">' + esc(notes[section]) + '</div>';
         return box;
@@ -57719,7 +58217,11 @@ const StyleDesigner = (function () {
             ['has_volunteering', _sdT('The member volunteers in a programme')],
             ['has_requests', _sdT('The member has support requests')],
             ['has_referral', _sdT('The referral programme is on for the member')],
-            ['can_refer', _sdT('The member can refer friends (has a completed order, is no affiliate)')]
+            ['can_refer', _sdT('The member can refer friends (has a completed order, is no affiliate)')],
+            ['referral_no_order', _sdT('The member has no completed order yet to refer friends')],
+            ['referral_affiliate', _sdT('The member is an affiliate and shares the affiliate link instead')],
+            ['has_referrals', _sdT('The member has referrals')],
+            ['no_referrals', _sdT('The member can refer friends and has no referral yet')]
         ],
         form_list_view: [
             ['has_filter_value', _sdT('A value from the page address, compared with is equal to, finds records')],
@@ -61754,7 +62256,9 @@ const StyleDesigner = (function () {
         var map = { 'container-fluid': 'container', 'system_widget': 'shared_ref' };
         var t = payload ? (map[payload.type] || payload.type) : node.type;
         var n = node;
-        if (parent.type === 'root' && !(_sdSharedOwnerOf(parent) > 0)) {
+        // Nor is it done in a shared component opened on its own: what lands
+        // on its tab goes into the component (_sdComponentTakeIn()).
+        if (parent.type === 'root' && !_sdComponentOnly() && !(_sdSharedOwnerOf(parent) > 0)) {
             if (t === 'col') {
                 n = createNode('container', { fluid: true, cssClass: 'my-3' }, [
                     createNode('row', { gutter: '', justify: '', align: '', cssClass: '' }, [n])
@@ -61956,6 +62460,8 @@ const StyleDesigner = (function () {
     // a crumb or a related product's card would show empty there. The
     // list itself may go out whole.
     function _sdPartOffered(node) {
+        // A shared component opened on its own has no page to place it on.
+        if (_sdComponentOnly()) return 0;
         var sid = _isInsideSystemWidget(node);
         if (!sid || SD_PART_KINDS.indexOf(_sdPartKindOf(sid)) === -1) return 0;
         var cached = _sharedCache[sid];
@@ -62308,7 +62814,7 @@ const StyleDesigner = (function () {
         var sid = sel ? _isInsideSystemWidget(sel) : 0, away = false;
         if (!sid) {
             // In a shared component (a header) a part means nothing.
-            if (sel && _sdSharedOwnerOf(sel)) return null;
+            if (_sdComponentOnly() || (sel && _sdSharedOwnerOf(sel))) return null;
             sid = _sdPaletteDetailSid();
             away = true;
         }
@@ -68093,7 +68599,11 @@ const StyleDesigner = (function () {
             document.addEventListener('keydown', function(e) {
                 if (e.key !== 'Escape') return;
                 var open = document.querySelector('#sd-properties .sd-cp-menu:not([hidden])');
-                if (open) { open.hidden = true; e.stopPropagation(); }
+                if (!open) return;
+                var trig = open.contains(document.activeElement) ? open.parentNode.querySelector('.sd-cp-trigger') : null;
+                open.hidden = true;
+                if (trig) trig.focus();
+                e.stopPropagation();
             });
         }
 
@@ -71408,6 +71918,7 @@ const StyleDesigner = (function () {
         if (_sdDockForced) { tog.classList.add('bi-x-lg'); tog.title = _sdT('Close'); }
         else if (docked)   { tog.classList.add(back); tog.title = _sdT('Return to the layout'); }
         else               { tog.classList.add(edge); tog.title = _sdT('Dock to the edge'); }
+        tog.setAttribute('aria-label', tog.title);
     }
 
     function _sdDockSetDocked(side, on) {
@@ -71539,20 +72050,29 @@ const StyleDesigner = (function () {
         var sp = document.createElement('span');
         sp.className = 'sd-dock-spacer';
         hdr.appendChild(sp);
-        var tog = document.createElement('span');
+        var tog = document.createElement('button');
+        tog.type = 'button';
         tog.id = 'sd-dock-toggle-' + side;
         tog.className = 'sd-dock-toggle bi';
         tog.addEventListener('click', function (e) {
             e.stopPropagation();
             // Narrow screens cannot undock, so the same control closes the
             // drawer instead.
-            if (_sdDockForced) { _sdDockSetOpen(side, false); return; }
+            if (_sdDockForced) { _sdDockSetOpen(side, false); _sdDockRailFocus(side); return; }
             _sdDockPref[side] = !_sdDockPref[side];
             _sdDockPrefWrite(side, _sdDockPref[side]);
             _sdDockApply();
+            if (_sdDockPref[side]) _sdDockRailFocus(side);
         });
         hdr.appendChild(tog);
         _sdDockSyncToggle(side);
+    }
+
+    // Parked, a panel and the buttons in its head are hidden: the edge
+    // strip's button for the panel takes the focus.
+    function _sdDockRailFocus(side) {
+        var rail = document.querySelector('#sd-rail-' + side + ' .sd-rail-btn.active') || document.querySelector('#sd-rail-' + side + ' .sd-rail-btn');
+        if (rail) rail.focus();
     }
 
     function _sdDockOnResize() {
@@ -71946,7 +72466,8 @@ const StyleDesigner = (function () {
         pop.style.top = (r.bottom + 6) + 'px';
         pop.querySelector('[data-cc-act]').addEventListener('click', function (e) {
             var btn = e.currentTarget;
-            btn.disabled = true;
+            if (_sdButtonIsBusy(btn)) return;
+            _sdButtonBusy(btn, true);
             if (btn.getAttribute('data-cc-act') === 'withdraw') _pgContentWithdrawAsk(p, st.waiting, btn);
             else _pgContentSeen(p, st.answer.id);
         });
@@ -71957,7 +72478,7 @@ const StyleDesigner = (function () {
         var msg = _sdT('Your waiting change to "{var:1}" is withdrawn: no designer will see it, and the page goes back to what is on the site.', p.page_name || '');
         var go = function (ok) {
             if (ok) _pgContentWithdraw(p, id, btn);
-            else btn.disabled = false;
+            else _sdButtonBusy(btn, false);
         };
         if (typeof window.pgConfirm === 'function') {
             window.pgConfirm({ title: _sdT('Withdraw your waiting change?'), message: msg,
@@ -71970,7 +72491,7 @@ const StyleDesigner = (function () {
     function _pgContentWithdraw(p, id, btn) {
         _pgApiPost('content_change_withdraw', { id: id }).then(function (res) {
             if (!res || res.status !== 'success') {
-                btn.disabled = false;
+                _sdButtonBusy(btn, false);
                 sdToast(esc((res && res.message) ? res.message : _sdT('Network error.')), 'error', 6000);
                 return;
             }
@@ -71989,7 +72510,7 @@ const StyleDesigner = (function () {
             }
             _pgContentChangesLoad(false);
         }).catch(function () {
-            btn.disabled = false;
+            _sdButtonBusy(btn, false);
             sdToast(esc(_sdT('Network error.')), 'error', 5000);
         });
     }
@@ -72318,6 +72839,7 @@ const StyleDesigner = (function () {
         }
         if (!show || _sdPageType.pageId !== p.page_id) {
             _sdPageType.pageId = 0;
+            box.inert = false;
             box.innerHTML = '';
             _sdPageTypeLinks([]);
             var status = document.getElementById('sd-page-type-status');
@@ -72328,17 +72850,20 @@ const StyleDesigner = (function () {
         if (show && btn.classList.contains('active')) _sdPageTypeLoad();
     }
 
-    function _sdPageTypeLoad() {
+    // again: the fields just saved stay on screen until the fresh ones come,
+    // and the pressed button keeps the focus.
+    function _sdPageTypeLoad(again) {
         var p = _pgActivePage();
         var box = document.getElementById('sd-page-type-fields');
         var save = document.getElementById('sd-page-type-save');
         if (!box || !_sdPageTypeShown(p) || _sdPageType.pageId === p.page_id) return;
         _sdPageType.pageId = p.page_id;
         _sdPageType.pageType = '';
-        box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
-        if (save) save.disabled = true;
+        if (!again) box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
+        if (save && !again) save.disabled = true;
         var failed = function (message) {
             if (_sdPageType.pageId !== p.page_id) return;
+            box.inert = false;
             box.innerHTML = '<div class="alert theme-info py-3 px-5 small mb-0">' + esc(message || _sdT('Network error')) + '</div>';
         };
         fetch(_sdPageTypeUrl(p.page_id), { credentials: 'same-origin',
@@ -72347,6 +72872,7 @@ const StyleDesigner = (function () {
             .then(function (data) {
                 if (_sdPageType.pageId !== p.page_id) return;
                 if (!data || !data.ok) { failed(data && data.message); return; }
+                box.inert = false;
                 _sdPageType.pageType = String(data.page_type || '');
                 var name = document.getElementById('sd-page-type-name');
                 if (name) name.textContent = data.page_type_name || p.page_type;
@@ -72409,14 +72935,19 @@ const StyleDesigner = (function () {
             }
             body.append(el.name, el.value);
         });
+        // Nothing is typed into fields the save is about to draw again.
+        box.inert = true;
         _sdPageType.busy = true;
-        save.disabled = true;
+        _sdButtonBusy(save, true);
         if (status) status.textContent = '';
         var done = function (ok, message) {
             _sdPageType.busy = false;
+            _sdButtonBusy(save, false);
             save.disabled = !_collab.mayEdit;
             if (status) status.textContent = message || (ok ? _sdT('Saved.') : _sdT('Network error'));
-            if (!ok) sdToast(esc(message || _sdT('Network error')), 'danger', 5000);
+            if (ok) return;
+            box.inert = false;
+            sdToast(esc(message || _sdT('Network error')), 'danger', 5000);
         };
         fetch(_sdPageTypeUrl(p.page_id), { method: 'POST', body: body, credentials: 'same-origin',
                                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
@@ -72428,10 +72959,13 @@ const StyleDesigner = (function () {
                 if (ok && data.warnings && data.warnings.length) sdToast(esc(data.warnings.join(' ')), 'warning', 8000);
                 if (ok) _sdPageTypeLinks(data.links);
                 done(ok, data && data.message);
-                // The type changed elsewhere: draw the new type's fields.
-                if (data && data.type_changed && _sdPageType.pageId === p.page_id) {
+                // Saved: the fields carry the values they were drawn with
+                // ("_was"), so they are drawn again as stored now. The type
+                // changed elsewhere: draw the new type's fields.
+                if (data && (ok || data.type_changed) && _sdPageType.pageId === p.page_id) {
                     _sdPageType.pageId = 0;
-                    _sdPageTypeLoad();
+                    if (ok) _sdPageTypeLoad(true);
+                    else _sdPageTypeLoad();
                 }
             })
             .catch(function () { done(false, ''); });
@@ -72790,9 +73324,9 @@ const StyleDesigner = (function () {
             if (!name) { nameEl.classList.add('is-invalid'); nameEl.focus(); return; }
             busy = true;
             var label = runBtn.innerHTML;
-            runBtn.disabled = true;
+            _sdButtonBusy(runBtn, true);
             runBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' + esc(_sdT('Create template'));
-            var done = function () { busy = false; runBtn.disabled = false; runBtn.innerHTML = label; };
+            var done = function () { busy = false; _sdButtonBusy(runBtn, false); runBtn.innerHTML = label; };
             _pgApiPost('template_from_design', { style_id: styleId(), name: name, description: descEl.value.trim() })
                 .then(function (res) {
                     done();
@@ -74892,6 +75426,9 @@ const StyleDesigner = (function () {
     // `insertCtx` = sibling context or null.
     function _createSystemWidgetNode(extra, target, insertCtx) {
         extra = extra || {};
+        // Asked before the row is made: a shared component opened on its own
+        // may not take a widget (_sdComponentTakeIn()).
+        if (target === tree && _sdComponentRefuses({ source: 'palette', type: 'system_widget', extra: extra })) return;
         var type = _swIsType(extra.regionType) ? extra.regionType : '';
         var cfg  = type ? _swTypeDefaults({}, type) : { regionType: '' };
         var starterTree = type ? _buildStarterTree(type) : _swBlankTree();
@@ -75424,10 +75961,11 @@ const StyleDesigner = (function () {
     // `opts.keepOriginal`: layout edits not saved yet stay in the copy alone
     // and the original goes back to what its row holds (_sdSharedRevert());
     // without it the next save also writes them to the original.
+    // `opts.failed`: called when the copy could not be made.
     function _swForkForThisPage(sid, opts, cb) {
         opts = opts || {};
         var cached = _sharedCache[sid];
-        if (!cached) { sdToast(_sdT('The widget is not in the cache — refresh the page.'), 'error'); return; }
+        if (!cached) { sdToast(_sdT('The widget is not in the cache — refresh the page.'), 'error'); if (opts.failed) opts.failed(); return; }
         var cfg = {};
         try { cfg = JSON.parse(cached.system_region_config || '{}') || {}; } catch (e) { cfg = {}; }
         if (Array.isArray(cfg)) cfg = {};
@@ -75481,7 +76019,7 @@ const StyleDesigner = (function () {
                 : _sdT('A copy was made for {var:1}: <strong>{var:2}</strong>', [esc(p.page_name || _sdT('New Page')), esc(newName)]);
             sdToast(made + (moved > 1 ? ' ' + esc(_sdT('({var} placements)', moved)) : ''), 'success', 4500);
             if (cb) cb(newId, newName);
-        });
+        }, opts.failed);
     }
 
     // The kind a widget's name is made from, as the panel and the renderer
@@ -76496,7 +77034,7 @@ const StyleDesigner = (function () {
                 ['__credit_kind_label',  _sdT('Source')],
                 ['__credit_reason',      _sdT('Reason')],
                 ['__credit_state',       _sdT('State (raw text)')],
-                ['__credit_state_label', _sdT('State')],
+                ['__credit_state_label', _sdT('Status')],
                 ['__credit_tone',        _sdT('State colour (success, secondary or warning)')],
                 ['__credit_balance',     _sdT('Balance')],
                 ['__credit_amount',      _sdT('Amount')],
@@ -76528,9 +77066,38 @@ const StyleDesigner = (function () {
                 ['__tickets_count',       _sdT('Number of tickets')],
                 ['__tickets_count_label', _sdT('Number of tickets (words)')],
                 ['__tickets_valid',       _sdT('Valid tickets')],
-                ['__tickets_state_label', _sdT('State')],
+                ['__tickets_state_label', _sdT('Status')],
                 ['__tickets_tone',        _sdT('State colour (success or secondary)')],
                 ['__tickets_url',         _sdT('Tickets page URL')]
+            ]
+        },
+        // The member's support requests (pg_sw_list_account_request_rows()).
+        'account.requests': {
+            label: _sdT('Requests of the member'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__request_number',      _sdT('Request number')],
+                ['__request_subject',     _sdT('Subject')],
+                ['__request_last_answer', _sdT('Date of the last answer')],
+                ['__request_state',       _sdT('State (open, waiting or closed)')],
+                ['__request_state_label', _sdT('Status')],
+                ['__request_tone',        _sdT('State colour (success, warning or secondary)')],
+                ['__request_url',         _sdT('Request page URL')]
+            ]
+        },
+        // The member's referrals (pg_sw_list_account_referral_rows()).
+        'account.referrals': {
+            label: _sdT('Referrals of the member'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__referral_friend',      _sdT('Friend (initials)')],
+                ['__referral_date',        _sdT('Date')],
+                ['__referral_amount',      _sdT('Amount')],
+                ['__referral_state',       _sdT('State (rewarded or taken_back)')],
+                ['__referral_state_label', _sdT('Status')],
+                ['__referral_tone',        _sdT('State colour (success or secondary)')]
             ]
         },
         // The member's coming volunteer shifts
@@ -76547,7 +77114,7 @@ const StyleDesigner = (function () {
                 ['__volunteering_place',       _sdT('Place')],
                 ['__volunteering_role',        _sdT('Role')],
                 ['__volunteering_state',       _sdT('State (signed, offered, asked, waiting or swap)')],
-                ['__volunteering_state_label', _sdT('State')],
+                ['__volunteering_state_label', _sdT('Status')],
                 ['__volunteering_tone',        _sdT('State colour (success, warning or info)')]
             ]
         },
@@ -76985,6 +77552,19 @@ const StyleDesigner = (function () {
         __tickets_state_label:  _sdT('{var:1} valid').replace('{var:1}', '4'),
         __tickets_tone:         'success',
         __tickets_url:          '#',
+        __request_number:      '#T1024',
+        __request_subject:     _sdT('The parcel came damaged'),
+        __request_last_answer: '18.11.2026',
+        __request_state:       'waiting',
+        __request_state_label: _sdT('Waiting for your answer'),
+        __request_tone:        'warning',
+        __request_url:         '#',
+        __referral_friend:      'A. K.',
+        __referral_date:        '18.11.2026',
+        __referral_amount:      '₺50,00',
+        __referral_state:       'rewarded',
+        __referral_state_label: _sdT('Rewarded'),
+        __referral_tone:        'success',
         __volunteering_programme:   _sdT('Food bank'),
         __volunteering_when:        '05.12.2026 09:00–13:00 · ' + _sdT('Warehouse'),
         __volunteering_date:        '05.12.2026',
@@ -77201,7 +77781,11 @@ const StyleDesigner = (function () {
         // The subscriptions and the store credit cards likewise.
         if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[0];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
-        if (source === 'account.tickets') return _sdAccountTicketsList(bs);
+        // The tickets and the support requests too.
+        if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
+        if (source === 'account.requests') return _sdAccountPart('requests')[0];
+        // The referrals as the referral part draws its rows.
+        if (source === 'account.referrals') return _sdAccountPart('referral')[0].children[6];
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
@@ -86563,6 +87147,7 @@ const StyleDesigner = (function () {
     }
 
     function _sdThemeAction(act, btn) {
+        if (_sdButtonIsBusy(btn)) return;
         var th = _sdThemes();
         if (act === 'drawer') {
             _sdThemeDrawerFromSettings();
@@ -86585,9 +87170,9 @@ const StyleDesigner = (function () {
                 if (n) n.focus();
                 return;
             }
-            btn.disabled = true;
+            _sdButtonBusy(btn, true);
             _pgApiPost('theme_look_save', { base: st.base, controls: st.controls, name: st.name.trim() }).then(function (res) {
-                btn.disabled = false;
+                _sdButtonBusy(btn, false);
                 if (!res || res.status !== 'success') {
                     sdToast((res && res.message) ? res.message : _sdT('The look could not be saved.'), 'error', 6000);
                     return;
@@ -86598,7 +87183,7 @@ const StyleDesigner = (function () {
                 _sdThemeChoose('look', res.key);
                 _sdThemeBuilderRender();
                 sdToast('<strong>' + esc(res.name) + '</strong> ' + esc(_sdT('was saved to the file manager and chosen for this design. Publish to show it on the site.')), 'success', 7000);
-            }).catch(function () { btn.disabled = false; sdToast(_sdT('Network error.'), 'error'); });
+            }).catch(function () { _sdButtonBusy(btn, false); sdToast(_sdT('Network error.'), 'error'); });
         } else if (act === 'pal-new') {
             var c = _sdThemeColors();
             _sdThemeBuilderClose();
@@ -86613,9 +87198,9 @@ const StyleDesigner = (function () {
                 if (pn) pn.focus();
                 return;
             }
-            btn.disabled = true;
+            _sdButtonBusy(btn, true);
             _pgApiPost('theme_palette_save', { primary: ps.primary, secondary: ps.secondary, name: ps.name.trim() }).then(function (res) {
-                btn.disabled = false;
+                _sdButtonBusy(btn, false);
                 if (!res || res.status !== 'success') {
                     sdToast((res && res.message) ? res.message : _sdT('The palette could not be saved.'), 'error', 6000);
                     return;
@@ -86626,7 +87211,7 @@ const StyleDesigner = (function () {
                 _sdThemeChoose('palette', res.key);
                 _sdThemeBuilderRender();
                 sdToast('<strong>' + esc(res.name) + '</strong> ' + esc(_sdT('was saved to the file manager and chosen for this design. Publish to show it on the site.')), 'success', 7000);
-            }).catch(function () { btn.disabled = false; sdToast(_sdT('Network error.'), 'error'); });
+            }).catch(function () { _sdButtonBusy(btn, false); sdToast(_sdT('Network error.'), 'error'); });
         }
     }
 
@@ -86671,17 +87256,22 @@ const StyleDesigner = (function () {
 
         // Compute absolute site base URL. OUTPUT_PATH is Pinegrap's URL path prefix
         // ("/" or "/subfolder/") — prepend scheme+host for a blob:-safe absolute base.
-        var _siteUrl = (location.protocol + '//' + location.host) +
-                       (window.OUTPUT_PATH || '/');
-        if (_siteUrl.charAt(_siteUrl.length - 1) !== '/') _siteUrl += '/';
+        var _siteHost = location.protocol + '//' + location.host;
+        var _siteDir = window.OUTPUT_PATH || '/';
+        if (_siteDir.charAt(_siteDir.length - 1) !== '/') _siteDir += '/';
+        var _siteUrl = _siteHost + _siteDir;
 
         // Rewrite root-relative URLs to absolute — <base href> alone is unreliable in
         // blob: documents across browsers. Handles src="/...", href="/..." attributes
         // and inline CSS url('/...'). Skips protocol-relative ("//...") and already-
         // absolute ("http[s]://...") URLs via the (?!\/) negative lookahead.
-        html = html.replace(/(\ssrc=["'])\/(?!\/)/g,  '$1' + _siteUrl);
-        html = html.replace(/(\shref=["'])\/(?!\/)/g, '$1' + _siteUrl);
-        html = html.replace(/(url\(["']?)\/(?!\/)/g,  '$1' + _siteUrl);
+        // The markup holds both forms of an address: one that names the site's
+        // folder already ("/shop/about", or "/shop" alone) gets the host only,
+        // any other ("/about", "/shop-a") the folder as well.
+        html = html.replace(/(\ssrc=["']|\shref=["']|url\(["']?)(\/(?!\/)[^"'()<>\s]*)/g, function (m, lead, addr) {
+            var inDir = (addr.replace(/[?#].*$/, '') + '/').indexOf(_siteDir) === 0;
+            return lead + (inDir ? _siteHost + addr : _siteUrl + addr.slice(1));
+        });
 
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
@@ -89613,6 +90203,12 @@ const StyleDesigner = (function () {
     function _sdSketchNewDrop() {
         if (!_sdSketchNewTok || (_design && _design.styleId)) return;
         try { window.localStorage.removeItem(SD_SKETCH_NEW.prefix + _sdSketchNewTok); } catch (e) {}
+    }
+
+    // Whether this unsaved design has a sketch: leaving drops it.
+    function _sdSketchNewHeld() {
+        if (!_sdSketchNewTok || (_design && _design.styleId)) return false;
+        try { return window.localStorage.getItem(SD_SKETCH_NEW.prefix + _sdSketchNewTok) !== null; } catch (e) { return false; }
     }
 
     // A new design's first save gives it an id: its sketch (drawn before
@@ -95366,7 +95962,7 @@ const StyleDesigner = (function () {
 
         var typeLabel = (node.type || '').replace(/_/g, ' ');
         overlay.innerHTML =
-            '<div class="sd-note-modal" role="dialog" aria-modal="true">' +
+            '<div class="sd-note-modal" role="dialog" aria-modal="true" aria-label="' + esc(_sdT('Note')) + '">' +
                 '<div class="sd-note-header">' +
                     '<span class="bi bi-chat-left-text me-3"></span>' +
                     '<span class="sd-note-title">' + esc(_sdT('Note')) + ' — <em>' + typeLabel + '</em></span>' +
@@ -95392,6 +95988,7 @@ const StyleDesigner = (function () {
                 '</div>' +
             '</div>';
 
+        var giveBack = _sdWinKeep(overlay);
         document.body.appendChild(overlay);
 
         var ta = overlay.querySelector('#sd-note-textarea');
@@ -95399,7 +95996,7 @@ const StyleDesigner = (function () {
         var delBtn = overlay.querySelector('#sd-note-delete');
         if (!existing) delBtn.style.display = 'none';
 
-        function close() { overlay.remove(); }
+        function close() { giveBack(); overlay.remove(); }
 
         overlay.querySelector('#sd-note-close').addEventListener('click', close);
         overlay.querySelector('#sd-note-cancel').addEventListener('click', close);
@@ -95457,10 +96054,9 @@ const StyleDesigner = (function () {
             if (_refreshNotesPanel) _refreshNotesPanel();
         });
 
-        setTimeout(function () {
-            ta.focus();
-            ta.setSelectionRange(ta.value.length, ta.value.length);
-        }, 30);
+        // At once: a key pressed right after N would still act on the element.
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
     }
 
     // ========================= HISTORY =========================
@@ -95525,7 +96121,9 @@ const StyleDesigner = (function () {
         // The Activity list is asked for each time its tab is shown; the
         // choosers and the counts are kept while History stays open.
         var actFresh = true;
+        var giveBack = _sdWinKeep(panel, true);
         function closePanel() {
+            giveBack();
             panel.remove();
             _sdHistoryOpen = null;
             document.removeEventListener('mousedown', onOutside);
@@ -95546,6 +96144,14 @@ const StyleDesigner = (function () {
             }
         }
         _sdHistoryOpen = { show: showTab, close: closePanel };
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', _sdT('History'));
+        panel.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            closePanel();
+        });
         panel.querySelectorAll('.sd-hist-tab').forEach(function (t) {
             t.addEventListener('click', function () { showTab(t.dataset.tab); });
             // The two tabs are one stop: the arrow keys go between them.
@@ -95778,6 +96384,7 @@ const StyleDesigner = (function () {
         _sdTipAsk('history', _sdT('Every save is kept here. Open one to look at it, or bring it back.'), panel.querySelector('.sd-snap-hdr'), panel);
         // History opens on "This page" every time.
         showTab(tab === 'activity' ? 'activity' : 'page');
+        panel.querySelector('.sd-hist-tab.is-active').focus({ preventScroll: true });
         if (btn) {
             var r = btn.getBoundingClientRect();
             panel.style.right = Math.max(0, window.innerWidth - r.right) + 'px';
@@ -96152,6 +96759,44 @@ const StyleDesigner = (function () {
     // The flush the last prepareFormData() started; the AJAX save awaits it.
     var _sharedFlushPromise = null;
 
+    // A button while the request it started runs. `disabled` would drop the
+    // keyboard focus to the top of the page, so the button only looks and
+    // reads as off; its handler turns a second press down with
+    // _sdButtonIsBusy().
+    function _sdButtonBusy(btn, on) {
+        if (!btn) return;
+        btn.classList.toggle('disabled', on);
+        if (on) {
+            btn.setAttribute('aria-disabled', 'true');
+            btn.setAttribute('aria-busy', 'true');
+        } else {
+            btn.removeAttribute('aria-disabled');
+            btn.removeAttribute('aria-busy');
+        }
+    }
+
+    function _sdButtonIsBusy(btn) {
+        return !!btn && btn.getAttribute('aria-busy') === 'true';
+    }
+
+    // A button that has nothing to do after its request is off for good, but
+    // for as long as it holds the focus it only reads as off. `off()` answers
+    // whether it still is, asked again when the focus leaves.
+    function _sdButtonRest(btn, off) {
+        var on = !!off();
+        if (!on || document.activeElement !== btn) {
+            btn.disabled = on;
+            if (!_sdButtonIsBusy(btn)) {
+                btn.classList.remove('disabled');
+                btn.removeAttribute('aria-disabled');
+            }
+            return;
+        }
+        btn.classList.add('disabled');
+        btn.setAttribute('aria-disabled', 'true');
+        btn.addEventListener('blur', function () { setTimeout(function () { _sdButtonRest(btn, off); }, 0); }, { once: true });
+    }
+
     // A shared component opened on its own (edit_system_style.php
     // ?component=): its one tab is never a page of the design.
     function _sdComponentOnly() {
@@ -96179,6 +96824,34 @@ const StyleDesigner = (function () {
         });
     }
 
+    // A save button while its save runs. `disabled` would drop the keyboard
+    // focus to the top of the page, so the button only looks and reads as
+    // off, and _sdSaveRunning() turns a second press down.
+    function _sdSaveButtonBusy(btn, on) {
+        if (!btn) return;
+        btn.classList.toggle('sd-saving', on);
+        btn.classList.toggle('disabled', on);
+        if (on) {
+            btn.setAttribute('aria-disabled', 'true');
+            btn.setAttribute('aria-busy', 'true');
+        } else {
+            btn.removeAttribute('aria-disabled');
+            btn.removeAttribute('aria-busy');
+            delete btn._sdBusyTold;
+        }
+    }
+
+    // True while the save this button started runs. It is said once a save,
+    // so a held Enter or Ctrl+S does not pile up messages.
+    function _sdSaveRunning(btn) {
+        if (!btn || !btn.classList.contains('sd-saving')) return false;
+        if (!btn._sdBusyTold) {
+            btn._sdBusyTold = true;
+            sdToast(_sdT('The design is still being saved — wait a second.'), 'info', 2400);
+        }
+        return true;
+    }
+
     // AJAX save: serialise + POST the style_designer_form via fetch, surface
     // a Bootstrap toast (success/error), and keep the user on the page.
     // Replaces the legacy "Save → form submit → redirect to view_styles.php" flow.
@@ -96188,6 +96861,10 @@ const StyleDesigner = (function () {
     // instead of a Location header.
     function saveAjax(opts) {
         opts = opts || {};
+        if (_sdSaveRunning(opts.button)) {
+            if (typeof opts.onError === 'function') opts.onError();
+            return;
+        }
         // A change typed in the code view in the last moments is applied
         // before the tree is read, else the save is one edit behind.
         _sdCodeFlush();
@@ -96218,7 +96895,11 @@ const StyleDesigner = (function () {
             _pages.forEach(function (p) { var t = _pgTreeOf(p); if (t) collectSharedIds(t, _allSids); });
             var _missing = Object.keys(_allSids).map(Number).filter(function (id) { return id > 0 && !_sharedCache[id]; });
             if (_missing.length) {
+                // The load disables the save buttons (_updateSaveButtonState()),
+                // which drops the focus of the one pressed: it is given back.
+                var _hadFocus = !!opts.button && document.activeElement === opts.button;
                 prefetchShared(_missing, function () {
+                    if (_hadFocus && (!document.activeElement || document.activeElement === document.body)) opts.button.focus();
                     var again = {};
                     for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) again[k] = opts[k];
                     again._sharedChecked = true;
@@ -96352,13 +97033,10 @@ const StyleDesigner = (function () {
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         if (prepareFormData() === false) { _abandon(); return; }
 
-        // Disable the button for the duration of the request to prevent
+        // The button is off for the duration of the request to prevent
         // double-submits on slow connections. Restore on completion.
         var btn = opts.button || document.getElementById('sd-ajax-save');
-        if (btn) {
-            btn.disabled = true;
-            btn.classList.add('sd-saving');
-        }
+        _sdSaveButtonBusy(btn, true);
 
         var fd = new FormData(form);
         // submit_save isn't auto-included for type="button" buttons — replay
@@ -96385,7 +97063,7 @@ const StyleDesigner = (function () {
             });
         })
         .then(function (res) {
-            if (btn) { btn.disabled = false; btn.classList.remove('sd-saving'); }
+            _sdSaveButtonBusy(btn, false);
             if (res.data && res.data.status === 'success') {
                 var _asStore = _sdAutosaveStore();
                 if (_asStore) _sdAutosaveForget(_asStore, _asSid, _asPageKeys, _asSaveStart);
@@ -96461,7 +97139,7 @@ const StyleDesigner = (function () {
             _abandon();
         })
         .catch(function () {
-            if (btn) { btn.disabled = false; btn.classList.remove('sd-saving'); }
+            _sdSaveButtonBusy(btn, false);
             sdToast(_asDraft ? _sdT('Network error — the changes could not be saved.') : _sdT('Network error — the changes could not be published.'), 'error', 5000);
             _abandon();
         });
@@ -96633,6 +97311,94 @@ const StyleDesigner = (function () {
         for (var i = 0; i < _pages.length; i++) if (_pgPageDirty(_pages[i])) return true;
         return false;
     }
+
+    // ── Leaving: what is there to lose
+    // What the editor itself opened with and nobody has saved: the blank
+    // page of a new design, the tabs, name and widgets a template fills in.
+    // isDirty() counts all of it, because a save has to write it; leaving
+    // loses nothing while it is as it was opened (_pgLeaveAsks()). Null once
+    // a save has written the design.
+    var _pgLeaveStart = null;
+
+    // Layouts the editor gave shared components by itself, by id: the row's
+    // tree it stood in for and the layout. A template's widgets have them,
+    // and a stored widget without a layout gets one when it is loaded. Kept
+    // with the row's tree, so a save, which changes that, ends it.
+    var _pgLeaveOwn = {};
+
+    function _pgLeaveOwnKey(sid) {
+        var c = _sharedCache[sid];
+        return JSON.stringify([_sharedSnapshots[sid] || '', _sdSharedTreeJSON(c && c.tree)]);
+    }
+    function _pgLeaveOwnMark(sid) { _pgLeaveOwn[sid] = _pgLeaveOwnKey(sid); }
+
+    // Whether a shared component holds an edit a person made.
+    function _pgLeaveSharedEdited() {
+        _sdSharedCatchEdits();
+        return Object.keys(_sharedDirty).some(function (k) {
+            return !!_sharedDirty[k] && _pgLeaveOwn[k] !== _pgLeaveOwnKey(k);
+        });
+    }
+
+    // The parts of a design never saved that no page and no design field
+    // holds, and that the first save writes: the tabs with their order and
+    // groups, the Prototype view's settings and flows.
+    function _pgLeaveLayout() {
+        return JSON.stringify([
+            _pages.map(function (p) { return [p.key, p.tabGroup || '']; }),
+            _pgTabGroups, _pgTabProto, _pgTabFlows
+        ]);
+    }
+
+    // A cached shared component besides its tree: its name and settings.
+    function _pgLeaveSharedMeta(c) {
+        return JSON.stringify([c.name || '', c.system_region_config || null]);
+    }
+
+    function _pgLeaveStartTake() {
+        var start = { pages: {}, style: _pgStyleJSON(), layout: _pgLeaveLayout(), meta: {} };
+        _pgReadFieldsIntoPage(_pgActivePage());
+        _pages.forEach(function (p) { if (p.page_id === 0) start.pages[p.key] = _pgBaselineOf(p); });
+        Object.keys(_sharedCache).forEach(function (k) {
+            var c = _sharedCache[k];
+            if (!c) return;
+            start.meta[k] = _pgLeaveSharedMeta(c);
+            if (_sharedDirty[k]) _pgLeaveOwnMark(k);
+        });
+        _pgLeaveStart = start;
+    }
+
+    // A step of the editor's own start that comes after it opened (a
+    // template's pages, the folder a link names). Work done before the step
+    // stays work: the start is taken again only when there was none.
+    function _pgLeaveFill(fn) {
+        var untouched = !_pgLeaveAsks();
+        fn();
+        if (untouched) _pgLeaveStartTake();
+    }
+
+    // Whether leaving the editor now would lose something a person did.
+    function _pgLeaveAsks() {
+        if (_sdComponentOnly()) return _pgLeaveSharedEdited();
+        // Typed in the code view and not in the tree yet.
+        _sdCodeFlush();
+        // _pgPageDirty() answers for a page never saved without reading them.
+        _pgReadFieldsIntoPage(_pgActivePage());
+        var start = _pgLeaveStart;
+        var style = _pgStyleJSON();
+        if (_styleBaseline !== null && style !== _styleBaseline && !(start && start.style === style)) return true;
+        if (Object.keys(_swFormColl).length) return true;
+        if (_pages.some(function (p) {
+            return _pgPageDirty(p) && !(start && p.page_id === 0 && start.pages[p.key] === _pgBaselineOf(p));
+        })) return true;
+        if (_pgLeaveSharedEdited()) return true;
+        if (!start || (_design && _design.styleId)) return false;
+        return start.layout !== _pgLeaveLayout() || _sdSketchNewHeld() ||
+            Object.keys(start.meta).some(function (k) {
+                return !!_sharedCache[k] && start.meta[k] !== _pgLeaveSharedMeta(_sharedCache[k]);
+            });
+    }
+    // ── end of leaving
 
     // ── Per-page settings ⇄ form fields ───────────────────────────────────
     // Inputs carrying `.sd-page-field[data-page-key]` (toolbar name, the
@@ -98086,14 +98852,16 @@ const StyleDesigner = (function () {
             // A new design: its first, still blank page goes to the folder.
             var first = _pgActivePage();
             if (first && first.page_id === 0 && folder > 0) {
-                first.page_folder = folder;
-                _pgLoadPageIntoFields(first);
+                _pgLeaveFill(function () {
+                    first.page_folder = folder;
+                    _pgLoadPageIntoFields(first);
+                });
             }
             if (first && first.page_id === 0 && act.place === 'form') _pgStartPlaceForm();
             return;
         }
         if (act.kind === 'new_page') {
-            _pgTabsAddNew({ folder: folder });
+            _pgLeaveFill(function () { _pgTabsAddNew({ folder: folder }); });
             if (act.place === 'form') _pgStartPlaceForm();
             return;
         }
@@ -100268,7 +101036,7 @@ const StyleDesigner = (function () {
                     curtain.step(2);
                     whenCanvas(function () {
                         try {
-                            _pgTemplateApply(res);
+                            _pgLeaveFill(function () { _pgTemplateApply(res); });
                         } catch (e) {
                             console.error('[pg-template]', e);
                             curtain.fail('');
@@ -100949,6 +101717,7 @@ const StyleDesigner = (function () {
             delete p.page_name_redirect;
         });
         _styleBaseline = _pgStyleJSON();
+        _pgLeaveStart = null;
         _pgTabsRender();
         _pgTabsSyncUrl();
         // The tabs that got ids keep their places. Sent at once, since a new
@@ -101286,6 +102055,17 @@ const StyleDesigner = (function () {
                 render(res.links || []);
             }).catch(function () { listEl.innerHTML = '<div class="fg-danger py-3">' + esc(_sdT('Network error.')) + '</div>'; });
         };
+        // The list drawn again after a change: the focus that went with the
+        // pressed button is put on `next` when given, else on the link's
+        // row, else on the first one, else on the form.
+        var reload = function (id, next) {
+            load().then(function () {
+                var now = document.activeElement;
+                if (now && now !== document.body && now !== el && now.getClientRects().length) return;
+                var to = next || listEl.querySelector('[data-ps-id="' + id + '"] button') || listEl.querySelector('[data-ps-id] button') || (createBtn.offsetParent ? createBtn : newBtn);
+                to.focus();
+            });
+        };
         // The address is asked for again on each use, never kept here.
         var fetchAddress = function (id) {
             return _pgApiPost('prototype_link_address', { link_id: id }).then(function (res) {
@@ -101345,15 +102125,15 @@ const StyleDesigner = (function () {
                 return;
             }
             var btn = e.target.closest('[data-ps-copy],[data-ps-show],[data-ps-revoke],[data-ps-comments-delete]');
-            if (!item || !btn || btn.disabled) return;
+            if (!item || !btn || btn.disabled || _sdButtonIsBusy(btn)) return;
             var id = parseInt(item.getAttribute('data-ps-id'), 10);
             // Every comment of the link, open and resolved, with their
             // answers; asked first.
             if (btn.hasAttribute('data-ps-comments-delete')) {
                 var drop = function () {
-                    btn.disabled = true;
+                    _sdButtonBusy(btn, true);
                     _pgApiPost('proto_comment_delete', { style_id: styleId, link_id: id }).then(function (res) {
-                        btn.disabled = false;
+                        _sdButtonBusy(btn, false);
                         if (!res || res.status !== 'success') {
                             sdToast(esc((res && res.message) || _sdT('Sorry, we could not accept your request.')), 'error');
                             return;
@@ -101362,8 +102142,8 @@ const StyleDesigner = (function () {
                         // The editor's Comments list, once loaded, drops them
                         // too: a deletion need not move the heartbeat's stamp.
                         if (_sdPartLoaded('comments')) _sdPartCall('comments', 'reload', []).catch(function () { /* read again on the next change */ });
-                        load();
-                    }).catch(function () { btn.disabled = false; sdToast(esc(_sdT('Network error.')), 'error'); });
+                        reload(id);
+                    }).catch(function () { _sdButtonBusy(btn, false); sdToast(esc(_sdT('Network error.')), 'error'); });
                 };
                 var ask = _sdT('Delete the {var} comments and answers of this link? They cannot be brought back.', item.getAttribute('data-ps-count') || '0');
                 if (typeof window.pgConfirm === 'function') {
@@ -101376,9 +102156,9 @@ const StyleDesigner = (function () {
             }
             if (btn.hasAttribute('data-ps-revoke')) {
                 var revoke = function () {
-                    btn.disabled = true;
+                    _sdButtonBusy(btn, true);
                     _pgApiPost('prototype_link_revoke', { link_id: id }).then(function (res) {
-                        btn.disabled = false;
+                        _sdButtonBusy(btn, false);
                         if (!res || res.status !== 'success') {
                             sdToast(esc((res && res.message) || _sdT('Sorry, we could not accept your request.')), 'error');
                             return;
@@ -101392,8 +102172,8 @@ const StyleDesigner = (function () {
                             madeEl.removeAttribute('data-ps-made-id');
                             madeUrl = '';
                         }
-                        load();
-                    }).catch(function () { btn.disabled = false; sdToast(esc(_sdT('Network error.')), 'error'); });
+                        reload(id);
+                    }).catch(function () { _sdButtonBusy(btn, false); sdToast(esc(_sdT('Network error.')), 'error'); });
                 };
                 var msg = _sdT('Revoke this link? Whoever has it can no longer open the prototype, and it cannot be turned back on.');
                 if (typeof window.pgConfirm === 'function') {
@@ -101404,7 +102184,7 @@ const StyleDesigner = (function () {
                 }
                 return;
             }
-            btn.disabled = true;
+            _sdButtonBusy(btn, true);
             var slot = item.querySelector('[data-ps-address]');
             var pending = fetchAddress(id);
             var write = null;
@@ -101421,30 +102201,30 @@ const StyleDesigner = (function () {
             }
             if (write) {
                 write.then(function () {
-                    btn.disabled = false;
+                    _sdButtonBusy(btn, false);
                     copied();
                 }, function () {
                     pending.then(function (url) {
-                        btn.disabled = false;
+                        _sdButtonBusy(btn, false);
                         if (url) copyFailed(url, slot);
-                    }, function () { btn.disabled = false; sdToast(esc(_sdT('Network error.')), 'error'); });
+                    }, function () { _sdButtonBusy(btn, false); sdToast(esc(_sdT('Network error.')), 'error'); });
                 });
                 return;
             }
             pending.then(function (url) {
-                btn.disabled = false;
+                _sdButtonBusy(btn, false);
                 if (!url) return;
                 if (btn.hasAttribute('data-ps-copy')) { copy(url, slot); return; }
                 slot.innerHTML = addressBox(url);
-            }).catch(function () { btn.disabled = false; sdToast(esc(_sdT('Network error.')), 'error'); });
+            }).catch(function () { _sdButtonBusy(btn, false); sdToast(esc(_sdT('Network error.')), 'error'); });
         });
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            if (createBtn.disabled) return;
+            if (createBtn.disabled || _sdButtonIsBusy(createBtn)) return;
             errorEl.classList.add('d-none');
             var passwordEl = el.querySelector('[data-ps-password]');
             var asks = state.approval && approvalEl.checked;
-            createBtn.disabled = true;
+            _sdButtonBusy(createBtn, true);
             _pgApiPost('prototype_link_create', {
                 style_id: styleId,
                 audience: audience(),
@@ -101458,7 +102238,7 @@ const StyleDesigner = (function () {
                 answer_by: asks ? answerByEl.value : '',
                 publish_rule: (asks && el.querySelector('[data-ps-publish-rule]').checked) ? 1 : 0
             }).then(function (res) {
-                createBtn.disabled = false;
+                _sdButtonBusy(createBtn, false);
                 if (!res || res.status !== 'success') {
                     errorEl.textContent = (res && res.message) || _sdT('Sorry, we could not accept your request.');
                     errorEl.classList.remove('d-none');
@@ -101475,9 +102255,9 @@ const StyleDesigner = (function () {
                 madeEl.innerHTML = '<div class="fw-semibold">' + esc(_sdT('The link is ready. Copy it now and send it on.')) + '</div>' + addressBox(withFlow(res.url));
                 madeEl.setAttribute('data-ps-made-id', String(res.link && res.link.id ? res.link.id : ''));
                 madeEl.classList.remove('d-none');
-                load();
+                reload(0, madeEl.querySelector('[data-ps-copy-url]'));
             }).catch(function () {
-                createBtn.disabled = false;
+                _sdButtonBusy(createBtn, false);
                 errorEl.textContent = _sdT('Network error.');
                 errorEl.classList.remove('d-none');
             });
@@ -102294,6 +103074,60 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The controls of the Publish sheet by what they are, for finding one
+    // again after the sheet rebuilt its rows: the page's row it is in and a
+    // selector inside that row (or inside the sheet).
+    function _pgPublishFocusMark(n) {
+        var row = n.closest('[data-key]');
+        var sel = '';
+        ['data-sdp-act', 'data-sdp-fold', 'data-sdp-reason', 'data-sdp-result-key'].some(function (a) {
+            if (!n.hasAttribute(a)) return false;
+            sel = '[' + a + '="' + CSS.escape(n.getAttribute(a)) + '"]';
+            return true;
+        });
+        if (!sel && n.id) sel = '#' + CSS.escape(n.id);
+        if (!sel) sel = n.tagName.toLowerCase() + (n.classList.length ? '.' + CSS.escape(n.classList[0]) : '');
+        return { el: n, key: row ? row.getAttribute('data-key') : null, sel: sel };
+    }
+
+    // The control to focus for a mark: itself, the one drawn in its place,
+    // else another of its row, else the sheet's first row or its Close.
+    function _pgPublishFocusFind(sheet, mark) {
+        var can = function (n) { return !!n && n.isConnected && !n.disabled && n.getClientRects().length > 0; };
+        var first = function (root, sel) { return root ? Array.prototype.filter.call(root.querySelectorAll(sel), can)[0] : null; };
+        var any = 'button, input, select, textarea, a[href]';
+        if (can(mark.el)) return mark.el;
+        var row = mark.key !== null ? sheet.querySelector('[data-key="' + CSS.escape(mark.key) + '"]') : null;
+        return first(mark.key !== null ? row : sheet, mark.sel) || first(row, any)
+            || first(sheet.querySelector('[data-sdp-list]'), any) || first(sheet, '[data-bs-dismiss]');
+    }
+
+    // The sheet empties and rebuilds its rows whenever a page's check
+    // answers or a row is ticked, and the focused control goes with them.
+    // The focus is given back once the redraw is over, and only when the
+    // sheet did not place it itself.
+    function _pgPublishFocusKeep(sheet) {
+        sheet._sdFocusMark = null;
+        if (sheet._sdFocusKept) return;
+        sheet._sdFocusKept = true;
+        sheet.addEventListener('focusin', function (e) {
+            if (e.target !== sheet) sheet._sdFocusMark = _pgPublishFocusMark(e.target);
+        });
+        new MutationObserver(function () {
+            var now = document.activeElement;
+            if (!sheet.open || !sheet._sdFocusMark || (now && now !== document.body && now !== sheet && !now.disabled)) return;
+            var old = sheet._sdFocusMark.el;
+            // The sheet's own Publish button while its save runs, or gone for
+            // the result: it comes back, or the result takes the focus.
+            if (old.getAttribute('data-sdp-act') === 'publish' && (old.getAttribute('aria-busy') === 'true' || !old.getClientRects().length)) return;
+            var to = _pgPublishFocusFind(sheet, sheet._sdFocusMark);
+            if (!to) return;
+            to.focus();
+            // The caret of a reason being typed stays where it was.
+            if (to !== old && to.type === 'text' && old.type === 'text') to.setSelectionRange(old.selectionStart, old.selectionEnd);
+        }).observe(sheet, { childList: true, subtree: true });
+    }
+
     // Publish: the sheet where the design can have drafts; a plain save
     // where it cannot (a shared component, a site without drafts, a user
     // who cannot change states, or the sheet's script missing).
@@ -102306,6 +103140,7 @@ const StyleDesigner = (function () {
             return;
         }
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdSaveRunning(opts.button)) return;
         // The Publish check's card over the canvas goes when the sheet opens.
         if (_sdPartLoaded('publishcheck') && _sdPartApis.publishcheck && typeof _sdPartApis.publishcheck.away === 'function') {
             _sdPartApis.publishcheck.away();
@@ -102387,6 +103222,7 @@ const StyleDesigner = (function () {
                 return (api && typeof api.findings === 'function') ? api.findings(key, retry, opts) : null;
             };
         }
+        _pgPublishFocusKeep(sheet);
         window.PgDesignerPublish.open(bridge);
     }
 
@@ -102474,7 +103310,7 @@ const StyleDesigner = (function () {
         var target = url || (_design && _design.exitUrl) ||
                      ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/view_system_styles.php');
         var go = function () { _suppressUnloadWarn = true; _sdSketchNewDrop(); window.location.href = target; };
-        if (!isDirty()) { go(); return; }
+        if (!_pgLeaveAsks()) { go(); return; }
         if (typeof window.pgConfirm === 'function') {
             window.pgConfirm({
                 title: _sdT('There are unpublished changes'),
@@ -102614,7 +103450,7 @@ const StyleDesigner = (function () {
             window._pgUnloadBound = true;
             window.addEventListener('beforeunload', function (e) {
                 if (_suppressUnloadWarn) return;
-                if (!isDirty()) return;
+                if (!_pgLeaveAsks()) return;
                 e.preventDefault();
                 e.returnValue = '';
                 return '';
@@ -102766,36 +103602,25 @@ const StyleDesigner = (function () {
         }, true);
         // Also block Enter on plain text-like inputs inside the right panel —
         // some browsers (Safari) fire submit even with our handler unless we
-        // also kill the keystroke. Textareas keep Enter (newline). Buttons
-        // keep Enter (button click). Submit-typed inputs keep Enter (rare but
-        // valid).
+        // also kill the keystroke. Nothing else submits a form, so a select
+        // and a section's head (role=button) keep their Enter; a field with
+        // an Enter of its own (add an attribute, open a search result) has
+        // answered it by the time the key bubbles up here.
         var rightPanel = document.getElementById('sd-panel-right');
-        if (rightPanel) {
-            rightPanel.addEventListener('keydown', function (e) {
-                if (e.key !== 'Enter') return;
-                var t = e.target;
-                if (!t || !t.tagName) return;
-                var tn = t.tagName.toUpperCase();
-                if (tn === 'TEXTAREA') return;
-                if (tn === 'BUTTON') return;
-                if (tn === 'A') return;
-                // The options search handles its own Enter (open the result)
-                // after this capture-phase guard; stopping it here left the
-                // box with no result opened and no focus.
-                if (t.id === 'sd-props-search') return;
-                if (tn === 'INPUT') {
-                    var ty = (t.type || '').toLowerCase();
-                    if (ty === 'submit' || ty === 'button' || ty === 'reset' || ty === 'file' || ty === 'checkbox' || ty === 'radio') return;
-                }
-                // Suppress the native form submission. The input's change event
-                // (already wired by the per-prop handlers) commits the value
-                // when the input loses focus, so we also nudge a blur so the
-                // value becomes effective immediately.
-                e.preventDefault();
-                e.stopPropagation();
-                try { t.blur(); } catch (_eBlur2) {}
-            }, true);
-        }
+        if (rightPanel) rightPanel.addEventListener('keydown', _sdEnterCommits);
+    }
+
+    // Enter in a one-line field of the right panel writes its value: the
+    // change event fires when the field is left, and the focus comes back to
+    // it, or to its new copy when the panel was drawn again (_sdFocusHold()).
+    function _sdEnterCommits(e) {
+        var t = e.target;
+        if (e.key !== 'Enter' || e.defaultPrevented || !t || t.tagName !== 'INPUT') return;
+        if (/^(submit|button|reset|file|checkbox|radio|color|range)$/.test((t.type || '').toLowerCase())) return;
+        e.preventDefault();
+        e.stopPropagation();
+        t.blur();
+        if (t.isConnected && document.activeElement === document.body) t.focus({ preventScroll: true });
     }
 
     /**
@@ -103623,6 +104448,8 @@ const StyleDesigner = (function () {
         return nodes;
     }
 
+    var _cmdPaletteBack = null;
+
     function openCommandPalette() {
         if (_cmdPaletteEl) { closeCommandPalette(); return; }
         var overlay = document.createElement('div');
@@ -103631,15 +104458,16 @@ const StyleDesigner = (function () {
         _cmdPaletteEl = overlay;
 
         overlay.innerHTML =
-            '<div class="sd-cp-modal">' +
+            '<div class="sd-cp-modal" role="dialog" aria-modal="true" aria-label="' + esc(_sdT('Command palette')) + '">' +
             '<div class="sd-cp-search-row">' +
             '<span class="bi bi-search sd-cp-search-icon"></span>' +
-            '<input type="text" class="sd-cp-input" id="sd-cp-input" placeholder="' + esc(_sdT('Search or type a command...')) + '" autocomplete="off" spellcheck="false">' +
+            '<input type="text" class="sd-cp-input" id="sd-cp-input" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="sd-cp-results" aria-label="' + esc(_sdT('Search or type a command...')) + '" placeholder="' + esc(_sdT('Search or type a command...')) + '" autocomplete="off" spellcheck="false">' +
             '<kbd class="sd-cp-esc-hint">Esc</kbd>' +
             '</div>' +
-            '<div class="sd-cp-results" id="sd-cp-results"></div>' +
+            '<div class="sd-cp-results" id="sd-cp-results" role="listbox" tabindex="-1" aria-label="' + esc(_sdT('Command palette')) + '"></div>' +
             '</div>';
 
+        _cmdPaletteBack = _sdWinKeep(overlay);
         document.body.appendChild(overlay);
 
         var input = overlay.querySelector('#sd-cp-input');
@@ -103658,9 +104486,9 @@ const StyleDesigner = (function () {
                 if (maxShow) filtered = filtered.slice(0, maxShow);
                 var startIdx = _flatItems.length;
                 _flatItems = _flatItems.concat(filtered);
-                var sec = '<div class="sd-cp-section"><div class="sd-cp-section-title">' + title + '</div>';
+                var sec = '<div class="sd-cp-section" role="group" aria-label="' + title + '"><div class="sd-cp-section-title" aria-hidden="true">' + title + '</div>';
                 filtered.forEach(function(it, i) {
-                    sec += '<div class="sd-cp-item" data-flat-idx="' + (startIdx + i) + '">' +
+                    sec += '<div class="sd-cp-item" role="option" id="sd-cp-item-' + (startIdx + i) + '" data-flat-idx="' + (startIdx + i) + '">' +
                         '<span class="bi ' + (it.icon || 'bi-dot') + ' sd-cp-item-icon"></span>' +
                         '<span class="sd-cp-item-label">' + esc(it.label) + '</span>' +
                         (it.meta ? '<span class="sd-cp-item-meta">' + esc(it.meta) + '</span>' : '') +
@@ -103698,14 +104526,19 @@ const StyleDesigner = (function () {
                 });
             });
 
-            if (_flatItems.length) { _activeIdx = 0; highlightActive(); }
+            if (_flatItems.length) _activeIdx = 0;
+            highlightActive();
         }
 
         function highlightActive() {
             results.querySelectorAll('.sd-cp-item').forEach(function(el) {
-                el.classList.toggle('active', parseInt(el.dataset.flatIdx, 10) === _activeIdx);
+                var on = parseInt(el.dataset.flatIdx, 10) === _activeIdx;
+                el.classList.toggle('active', on);
+                el.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             var activeEl = results.querySelector('.sd-cp-item.active');
+            if (activeEl) input.setAttribute('aria-activedescendant', activeEl.id);
+            else input.removeAttribute('aria-activedescendant');
             if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
         }
 
@@ -103713,13 +104546,17 @@ const StyleDesigner = (function () {
             var item = _flatItems[idx];
             if (!item || !item.action) return;
             _trackRecentCmd(item.id, item.label, item.icon || 'bi-dot');
-            item.action();
+            // Closed first: a window the command opens gives the focus back
+            // to where the palette was opened from.
             closeCommandPalette();
+            item.action();
         }
 
         input.addEventListener('input', function() { renderResults(this.value.trim()); });
+        overlay.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCommandPalette(); }
+        });
         input.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') { e.preventDefault(); closeCommandPalette(); return; }
             if (e.key === 'ArrowDown') { e.preventDefault(); _activeIdx = Math.min(_activeIdx + 1, _flatItems.length - 1); highlightActive(); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); _activeIdx = Math.max(_activeIdx - 1, 0); highlightActive(); }
             else if (e.key === 'Enter') { e.preventDefault(); executeItem(_activeIdx); }
@@ -103727,11 +104564,15 @@ const StyleDesigner = (function () {
         overlay.addEventListener('click', function(e) { if (e.target === overlay) closeCommandPalette(); });
 
         renderResults('');
-        setTimeout(function() { input.focus(); }, 10);
+        input.focus();
     }
 
     function closeCommandPalette() {
-        if (_cmdPaletteEl) { _cmdPaletteEl.remove(); _cmdPaletteEl = null; }
+        if (!_cmdPaletteEl) return;
+        if (_cmdPaletteBack) _cmdPaletteBack();
+        _cmdPaletteBack = null;
+        _cmdPaletteEl.remove();
+        _cmdPaletteEl = null;
     }
 
     // ========================= RECENTLY USED COMPS =========================
@@ -104997,6 +105838,10 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each order that spent the store credit card.') },
             'l:account.tickets': { v: 'l-account-orders', k: 'member event tickets qr orders account list repeat loop',
                                     d: _sdT('Repeats its row for each order of the signed-in member that holds event tickets.') },
+            'l:account.requests': { v: 'l-account-orders', k: 'member support requests help desk questions answers account list repeat loop',
+                                    d: _sdT('Repeats its row for each support request of the signed-in member.') },
+            'l:account.referrals': { v: 'l-account-orders', k: 'member referral refer a friend rewards store credit account list repeat loop',
+                                    d: _sdT('Repeats its row for each referral of the signed-in member.') },
             'l:account.volunteering': { v: 'l-account-orders', k: 'member volunteer volunteering shifts programme account list repeat loop',
                                     d: _sdT('Repeats its row for each coming volunteer shift of the signed-in member.') },
             'l:cart.items': { v: 'l-cart-items', k: 'cart items products basket list repeat loop',
@@ -108663,12 +109508,20 @@ const StyleDesigner = (function () {
             }
             // Preview (Ctrl+Alt+P)
             if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPreview(); }
-            // Shortcuts overlay (? or F1)
-            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '?' || e.key === 'F1')) {
-                if (e.key === 'F1') e.preventDefault();
-                openShortcutsModal();
-            }
         });
+        document.addEventListener('keydown', _sdHelpKey, true);
+    }
+
+    // The Help window (? or F1). Taken on the way down, before the panel's
+    // own "?" (backend.src.js) opens its list of shortcuts under it.
+    function _sdHelpKey(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== '?' && e.key !== 'F1')) return false;
+        var t = e.target;
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) return false;
+        if (t.closest && t.closest('#sd-proto, .sd-bp-bar.sd-bp-proto, .cm-editor')) return false;
+        e.preventDefault();
+        openShortcutsModal();
+        return true;
     }
 
     // ========================= ZOOM BLOCK =========================
@@ -109753,6 +110606,7 @@ const StyleDesigner = (function () {
             _sdUndoBeforeFirstInput: _sdUndoBeforeFirstInput,
             _sdUserAttrValue: _sdUserAttrValue,
             _sdUsesBootstrap: _sdUsesBootstrap,
+            _sdWinKeep: _sdWinKeep,
             _sdWirePaletteItems: _sdWirePaletteItems,
             _serializeInlineDecls: _serializeInlineDecls,
             _sharedCache: _sharedCache,
@@ -110707,10 +111561,14 @@ const StyleDesigner = (function () {
             initAssetsPanel();
             initBottomPanel();
             initKeyboard();
+            _sdFocusKeysInit();
             initZoomBlock();
             initPanelResizes();
             initPanelDocking();
             initSettingsMenu();
+            // Only now: initAssetsPanel() writes the framework rows a design
+            // lacks (all of them on a new one) into its asset fields.
+            _pgLeaveStartTake();
             // Prefetch shared components referenced by the loaded tree so the
             // canvas shows them correctly on first render (not "Not found").
             var _initSharedIds = {};

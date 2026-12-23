@@ -149,7 +149,7 @@ function test_appstudio_support_pages_and_widgets()
 		$type = $w['config']['regionType'];
 		if ($type === 'form_list_view' || $type === 'form_item_view') {
 			pg_assert_same('{{tab:support}}', $w['config']['custom_form_page_id'], "$key: reads the support form");
-			foreach (_test_mas_bound_fields($w['tree']) as $b) pg_assert_true(in_array($b, $fields, true), "$key: reads a field of the form: $b");
+			foreach (_test_mas_bound_fields($w['tree']) as $b) pg_assert_true(in_array(preg_replace('/__file_name$/', '', $b), $fields, true), "$key: reads a field of the form: $b");
 		}
 		if ($type === 'form_list_view') {
 			pg_assert_same('{{tab:support_view}}', $w['config']['detail_page_id'], "$key: opens the request's page");

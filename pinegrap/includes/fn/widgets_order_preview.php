@@ -892,7 +892,11 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     if (!is_array($cfg)) $cfg = array();
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return '';
+    // The order this visitor has just placed; the only part drawn while the
+    // shop is off.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php');
+    $received = ($mode === 'background') ? '' : pg_completed_order_line();
+    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return pg_completed_order_line_boxed($received);
     // The visitor's own order; a background render, the SEO score's render
     // and the search index's have none to show (the operator who saves the
     // page is not its visitor).
@@ -962,6 +966,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     ));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'order_preview');
+    if ($received !== '') _pg_inject_html_after_messages($tree, $received);
 
     // The Messages node uses the form up as it prints it; the values the
     // classic computation set on it (the totals posted back, a single
@@ -1031,7 +1036,9 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     // scripts ($d['system']) come only with an order to place.
     if ($op_flags['has_items']) {
         $script = function_exists('pg_cf_validation_script') ? pg_cf_validation_script() : '';
-        $rendered = '<form id="pg-op-form-w' . $widget_id . '" action="' . h(_pg_acct_software_path() . '/order_preview.php')
+        // Before the form: a visitor who buys access to a private folder is
+        // told that an account will be opened.
+        $rendered = (string)$d['access_account_line'] . '<form id="pg-op-form-w' . $widget_id . '" action="' . h(_pg_acct_software_path() . '/order_preview.php')
             . '" method="post" novalidate class="needs-validation pg-cf-form pg-order-preview-form">'
             . $rendered . (string)$d['system'] . $script . '</form>';
         // Values, options and required marks the classic computation set on

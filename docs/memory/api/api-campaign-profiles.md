@@ -15,7 +15,7 @@ module: email_campaign_profiles
 - A stored profile a flow was made of (`pg_profile_flow_converted()`, includes/fn/campaign_profile_switch.php) is never written over or deleted: 409 `campaign_profile_became_flow`, "This profile became a flow; change the flow instead." (`api_campaign_profile_converted_problem()`, pure), as the screens send it to its flow. Before (#13569), `enabled=true` on a converted head mailed every order twice, by the profile and its flow.
 - A "campaign sent" trigger goes through the form's `pg_email_campaign_profile_follow_problem()`: a followed profile a flow was made of ("…became a flow; add the e-mail to the flow instead.") or a ring is 422. Before, a profile following a converted one joined its chain, left My Campaign Profiles and was never sent.
 - A name another profile has: 409 `campaign_profile_name_taken`.
-- Commerce actions need `ECOMMERCE` and an owner of role < 3 or with the e-commerce right; booking actions need `pg_booking_ready()`, else 503 `service_unavailable`.
+- Commerce actions need `ECOMMERCE` (a profile that already has the action keeps it while the shop is off, `shop-off-form-choices.md`) and an owner of role < 3 or with the e-commerce right; booking actions need `pg_booking_ready()`, else 503 `service_unavailable`.
 
 ## How does an update read?
 - `api_campaign_profile_values()` lays the sent fields over the stored row; the action then settles `action_item_id`, `schedule_period`, `schedule_base` as the form does (`pg_email_campaign_profile_action_values()`): every action but `calendar_event_reserved` sends after the action.

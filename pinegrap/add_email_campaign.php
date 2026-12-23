@@ -23,6 +23,7 @@ require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $user = validate_user();
 validate_email_access($user);
 
@@ -40,6 +41,7 @@ $start_time = array('value' => '', 'error' => '');
 
 if ($_POST) {
     validate_token_field();
+    pg_form_saved_once_open('add_email_campaign');
 
     // The format and purpose are ones the form offers, and the subject and
     // addresses are checked before anything is stored: a campaign without
@@ -207,6 +209,8 @@ if ($_POST) {
         $edit_liveform = new liveform('edit_email_campaign');
         $edit_liveform->add_notice(lang('The campaign was created and nothing has been sent yet. It goes out once Status is set to Ready to Send and saved.'));
 
+        pg_form_saved_once_remember('add_email_campaign', PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $email_campaign_id, 'edit_email_campaign');
+
         // open the new campaign on Edit Campaign
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $email_campaign_id);
         exit;
@@ -369,7 +373,7 @@ pg_page_shell(
 <main id="content" class="container-fluid">
             ' . pg_email_campaign_refusals_alert($errors) . '
             <form name="form" action="add_email_campaign.php" method="post" >
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 ' . pg_email_campaign_layout(
                     pg_campaign_content_card(array(
                         'mode'         => 'add',

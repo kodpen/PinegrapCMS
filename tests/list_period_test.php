@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the list screens' period helpers in includes/fn/list_period.php
- * (the month and the week the period navigator's arrows move to, the week's
+ * (the month, the week and the year the period navigator's arrows move to, the week's
  * first day, the range heading in the site's date order) and the clock format helpers in includes/fn/core.php
  * (pg_time_format_code(), pg_picker_time_format() and the picker scripts
  * that carry them).
@@ -66,6 +66,34 @@ function test_list_period_month_steps_cross_the_year_and_know_february()
 	pg_assert_same(list_period_test_range('2024-02-01', '2024-02-29'), $steps['next'], 'a leap February');
 	pg_assert_same('29', $steps['next']['stop_day'], 'days are zero-padded strings, as the screens keep them');
 	pg_assert_same('02', $steps['next']['start_month'], 'months are zero-padded strings');
+}
+
+function test_list_period_year_steps_move_from_the_last_shown_year()
+{
+	// The order report's default range in January: Previous is the year that
+	// just ended, not the one before it.
+	$steps = pg_list_period_year_steps(list_period_test_range('2026-12-04', '2027-01-02'));
+
+	pg_assert_same(list_period_test_range('2026-01-01', '2026-12-31'), $steps['previous'], 'the year before the last shown year');
+	pg_assert_same(list_period_test_range('2028-01-01', '2028-12-31'), $steps['next'], 'the year after the last shown year');
+
+	$steps = pg_list_period_year_steps(list_period_test_range('2026-01-01', '2026-12-31'));
+
+	pg_assert_same(list_period_test_range('2025-01-01', '2025-12-31'), $steps['previous'], 'a whole year back');
+	pg_assert_same(list_period_test_range('2027-01-01', '2027-12-31'), $steps['next'], 'a whole year forward');
+
+	$year = (int) date('Y');
+	$steps = pg_list_period_year_steps(array());
+
+	pg_assert_same(array((string) ($year - 1), (string) ($year + 1)), array($steps['previous']['start_year'], $steps['next']['stop_year']), 'without a range, around this year');
+}
+
+function test_list_period_order_report_reads_the_year_steps()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order_report.php');
+
+	pg_assert_contains('pg_list_period_year_steps(', $source, 'the year arrows');
+	pg_assert_false(strpos($source, "\$decrease_year['start_year']") !== false, 'no year arithmetic of its own');
 }
 
 function test_list_period_month_steps_without_a_range_step_around_this_month()
@@ -301,7 +329,7 @@ function test_list_period_state_moves_a_stored_default_to_today()
 	$stored = list_period_test_range('2026-09-30', '2026-10-31');
 	$state = pg_list_period_state($stored + array('status' => 'complete'), array(), strtotime('2026-11-01 03:28:00'));
 
-	$expected = list_period_test_range(date('Y-m-d', strtotime('2026-11-01 03:28:00') - 2678400), '2026-11-01');
+	$expected = list_period_test_range('2026-10-01', '2026-11-01');
 	foreach ($expected as $key => $value) {
 		pg_assert_same($value, $state[$key], 'the default range ends today: ' . $key);
 	}
@@ -362,9 +390,48 @@ function test_list_period_state_puts_the_range_the_right_way_round()
 	pg_assert_same('20', $state['stop_day'], 'start and stop swapped');
 }
 
+// The default ranges of the days these tests run on, written out.
 function list_period_test_default_range($now)
 {
-	return list_period_test_range(date('Y-m-d', $now - 2678400), date('Y-m-d', $now));
+	$starts = array('2026-10-31' => '2026-09-30', '2026-11-01' => '2026-10-01');
+	$today = date('Y-m-d', $now);
+
+	return list_period_test_range($starts[$today], $today);
+}
+
+// The default starts 31 calendar days back at any hour, in the month after
+// either clock change too, where 31 * 86400 seconds back is an hour off.
+function test_list_period_default_across_a_clock_change()
+{
+	$before = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	try {
+		$cases = array(
+			array('2026-04-10 00:30:00', '2026-03-10', 'forward (29 March), just after midnight'),
+			array('2026-04-10 12:00:00', '2026-03-10', 'forward, at noon'),
+			array('2026-04-29 00:30:00', '2026-03-29', 'back to the day the clock went forward'),
+			array('2026-11-10 23:30:00', '2026-10-10', 'back (25 October), just before midnight'),
+			array('2026-11-10 12:00:00', '2026-10-10', 'back, at noon'),
+			array('2026-07-15 00:30:00', '2026-06-14', 'no change in between'),
+		);
+
+		foreach ($cases as $case) {
+			$now = strtotime($case[0]);
+			$expected = list_period_test_range($case[1], substr($case[0], 0, 10));
+
+			pg_assert_same($expected, pg_list_period_default($now), $case[2]);
+			pg_assert_same($case[1], date('Y-m-d', pg_contact_list_year_start(null, $now)), 'the contacts\' year picker, ' . $case[2]);
+		}
+
+		// The menu entries that open a list compare with the same first day.
+		$now = strtotime('2026-04-10 00:30:00');
+		$oldest = strtotime('2026-03-09 12:00:00');
+		pg_assert_contains('&start_month=03&start_day=09&start_year=2026', pg_order_to_ship_menu_url($oldest, $now), 'To ship: an order a day before the default range opens it');
+		pg_assert_contains('&start_month=03&start_day=10&start_year=2026', pg_form_unread_menu_url(0, $now), 'Unread: the default range');
+	} finally {
+		date_default_timezone_set($before);
+	}
 }
 
 function test_list_period_state_a_default_range_from_the_request_is_not_picked()

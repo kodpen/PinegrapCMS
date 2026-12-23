@@ -30,6 +30,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles W
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The second press of a double click opens the copy already made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+pg_duplicate_open_repeat('email_campaign_profile', $id);
+
 // A profile a flow was made of is the flow's now: its address leads there.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 pg_profile_flow_screen_go($id);
@@ -132,4 +136,7 @@ include_once('liveform.class.php');
 $liveform = new liveform('edit_email_campaign_profile');
 $liveform->add_notice(lang('The campaign profile has been duplicated, and you are now editing the duplicate.') . ' ' . lang('The copy is disabled and sends nothing until you enable it.'));
 
-go(PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign_profile.php?id=' . $new_id);
+$copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign_profile.php?id=' . $new_id;
+pg_duplicate_remember('email_campaign_profile', $id, $new_id, $copy_url, $liveform);
+
+go($copy_url);

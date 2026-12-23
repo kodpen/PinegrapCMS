@@ -382,7 +382,7 @@ $money = function (array $prices) use ($base_currency) {
 };
 // Whether the shop is on: the footer and the ordering page link its pages
 // only then.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$shop_on = pg_design_template_shop_on();
 
 // The query string of a link that opens a list with a filter set
 // (?level=) or a form with a choice made (?cake=, ?occasion=, ?class=, ?range=):
@@ -562,7 +562,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav pbk-nav ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pbk-nav flex-xl-wrap ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
                         $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-pencil-square'),

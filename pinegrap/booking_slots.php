@@ -10,14 +10,20 @@
  *        -> {"ok": true, "days": ["YYYY-MM-DD", …]}
  *   {"action": "day", "service": id, "staff": id|0, "day": "YYYY-MM-DD"}
  *        -> {"ok": true, "times": [{"start": unix, "staff": id, "label": "09:00"}, …]}
- *   {"action": "hold", "service": id, "staff": id, "start": unix}
+ *   {"action": "hold", "service": id, "staff": id, "start": unix,
+ *    "cookies"?: false when the script could not keep one}
  *        -> {"ok": true, "hold": {"until": unix, "label": "…"}}
  *        or {"ok": false, "error": "taken", "message": …}
+ *        or {"ok": false, "error": "cookies", "message": …}, no time held
  *        with "visitor": {name, email, phone} of a signed-in account
- *   {"action": "confirm", "name", "email", "phone", "notes", "consent"?}
+ *   {"action": "confirm", "name", "email", "phone", "notes", "consent"?,
+ *    "service": id, "staff": id, "start": unix} (the time the form shows)
  *        -> {"ok": true, "status": "confirmed"|"requested", "message": …}
+ *        (the same again when it is sent twice for one time)
  *        or {"ok": false, "error": "invalid", "fields": {field: sentence}}
- *        or {"ok": false, "error": "expired"|"taken", "message": …}
+ *        or {"ok": false, "error": "expired"|"taken"|"cookies", "message": …}
+ *        or {"ok": false, "error": "other_window", "message": …} when the
+ *        session holds another time now, picked in another tab
  *        or {"ok": true, "status": "pay", "pay": {"html": …}} for a service
  *        with a deposit (includes/fn/booking_deposit_pay.php)
  *   {"action": "payment"}
@@ -110,6 +116,12 @@ if ($throttled) {
 
 try {
     $now = time();
+
+    $refusal = pg_booking_cookies_refusal($action, $request, $_COOKIE);
+
+    if ($refusal !== null) {
+        booking_slots_answer($refusal);
+    }
 
     if ($action === 'release') {
         pg_booking_release_session_hold($now);

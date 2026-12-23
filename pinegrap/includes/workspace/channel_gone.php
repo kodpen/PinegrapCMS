@@ -224,7 +224,8 @@ function ws_channel_gone_person_name($user_id)
  * folder and what its inbox said about it; the line naming it in words; a
  * channel it owned passes on with the line of today's leaving, or is
  * archived when nobody is left; a discussion nobody is left in is concluded.
- * Called by pg_user_delete() while the account can still be read.
+ * Its access on channel groups goes with it. Called by pg_user_delete()
+ * while the account can still be read.
  *
  * @param int         $user_id
  * @param int         $actor_id who deletes it; 0 for none
@@ -240,6 +241,11 @@ function ws_channels_user_deleted($user_id, $actor_id = 0, $name = null)
     $channels = (array) db_items("SELECT c.* FROM ws_channels c
             JOIN ws_channel_members m ON c.id = m.channel_id
         WHERE m.user_id = '" . $user_id . "' ORDER BY c.id");
+
+    // Access left behind would reach a later account given the same id.
+    if (pg_schema_has('ws_channel_group_access')) {
+        db("DELETE FROM ws_channel_group_access WHERE user_id = '" . $user_id . "'");
+    }
 
     foreach ($channels as $channel) {
         $id = (int) $channel['id'];
@@ -284,7 +290,15 @@ function ws_channels_user_deleted($user_id, $actor_id = 0, $name = null)
         if ($thread && !$concluded && ws_thread_left_concludes($thread['closed_at'], $left)) {
             ws_thread_conclude($channel, $thread, 0, 'ws_channel_gone_conclude_line');
         }
+
+        // The bar under the discussed message counts its people again.
+        if ($thread) {
+            ws_message_touch((int) $thread['message_id']);
+        }
     }
+
+    ws_gone_mail_release($user_id, true);
+    ws_gone_approvals_tell($user_id, $name);
 
     return count($channels);
 }
@@ -328,16 +342,19 @@ function ws_channels_user_left_team($user_id, $actor_id = 0, $quiet = false)
         $passed++;
     }
 
+    ws_gone_mail_release($user_id, false);
+    ws_gone_approvals_tell($user_id, $name, $quiet);
+
     return $passed;
 }
 
 /**
  * The upgrade pass, once for what happened before the lines were written:
- * memberships of accounts deleted before it are taken away without a line,
- * and every channel whose owner is gone (deleted, disabled or out of the
- * team) passes to the member of the team in it longest, with the line. A
- * rerun finds only the channels nobody of the team could take over, and
- * changes nothing in them.
+ * memberships of accounts deleted before it, and their access on channel
+ * groups, are taken away without a line, and every channel whose owner is
+ * gone (deleted, disabled or out of the team) passes to the member of the
+ * team in it longest, with the line. A rerun finds only the channels nobody
+ * of the team could take over, and changes nothing in them.
  *
  * @return int channels passed on
  */
@@ -345,6 +362,10 @@ function ws_channels_owner_gone_pass()
 {
     db("DELETE m FROM ws_channel_members m LEFT JOIN user u ON u.user_id = m.user_id WHERE u.user_id IS NULL");
     ws_channel_membership_forget();
+
+    if (pg_schema_has('ws_channel_group_access')) {
+        db("DELETE a FROM ws_channel_group_access a LEFT JOIN user u ON u.user_id = a.user_id WHERE u.user_id IS NULL");
+    }
 
     $passed = 0;
     $owners = (array) db_values("SELECT DISTINCT c.owner_user_id FROM ws_channels c

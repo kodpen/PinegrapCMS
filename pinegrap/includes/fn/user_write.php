@@ -428,7 +428,7 @@ function pg_user_new_account_mail($user_id, $fields)
     } elseif (!empty($fields['home_page'])) {
         $login =
             lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($fields['home_page'])) . "\n";
+            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($fields['home_page'])) . "\n";
     }
 
     // The link works for whoever reads it, so the e-mail is 'secret': a
@@ -628,9 +628,32 @@ function pg_user_ws_load()
 }
 
 /**
+ * The writes that close a deleted account's doors which open without a
+ * sign-in and name it by its id: its application keys (left without an
+ * owner, as "Owner unavailable" already shows them), its calendar address
+ * and its browsers' notifications. MySQL 5.7 hands the highest id out again
+ * after a restart, and a key or address kept outside the site would then
+ * open the new account. Keyed by the table each needs. Pure.
+ *
+ * @param int $user_id
+ * @return array table => query
+ */
+function pg_user_doors_close_queries($user_id)
+{
+    $id = (int) $user_id;
+
+    return array(
+        'api_apps' => "UPDATE api_apps SET owner_user_id = 0 WHERE owner_user_id = '" . $id . "'",
+        'ws_calendar_feeds' => "DELETE FROM ws_calendar_feeds WHERE user_id = '" . $id . "'",
+        'push_subscriptions' => "DELETE FROM push_subscriptions WHERE user_id = '" . $id . "'",
+        'push_queue' => "DELETE FROM push_queue WHERE user_id = '" . $id . "'",
+    );
+}
+
+/**
  * Deletes an account and everything that is only its own: sign-in tokens,
- * second factor and passkeys, linked identities, connected accounts,
- * favourites, back-in-stock requests, access records, address book, messages
+ * second factor and passkeys, linked identities, connected accounts, the
+ * doors of pg_user_doors_close_queries(), favourites, back-in-stock requests, access records, address book, messages
  * and saved replies; open store credit is voided. The audit line keeps the row as it was. The caller has checked that the editor
  * reaches the account and that it is not the last administrator. It leaves
  * its Workspace channels as by leaving (ws_channels_user_deleted()).
@@ -658,6 +681,13 @@ function pg_user_delete($user_id, $editor_id = 0)
 
     // The Microsoft and Apple identities go with the account.
     pg_signin_identities_forget($user_id);
+
+    // Its application keys, calendar address and browsers.
+    foreach (pg_user_doors_close_queries($user_id) as $table => $query) {
+        if (pg_schema_has($table)) {
+            db($query);
+        }
+    }
 
     // Its own connected accounts (file picker, calendar, notes, MCP) are
     // ended and revoked: a later account given the same id must not use them.

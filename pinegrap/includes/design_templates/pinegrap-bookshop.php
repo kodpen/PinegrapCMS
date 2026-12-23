@@ -773,10 +773,10 @@ $file = function ($id, $name, $folder, $accept = 'image/*') use ($el, $attr) {
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
@@ -2910,7 +2910,7 @@ $widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            'https://picsum.photos/seed/pinegrap-bookshop-person/128/128', lang('Photo')),
+                            'https://picsum.photos/seed/pinegrap-bookshop-person/128/128', lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                             $para(lang('Customer Support'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
@@ -3643,6 +3643,8 @@ foreach ($pages as $i => $p) {
 // ── The template's own rules ────────────────────────────────────────────
 // In User Styles, so they hold under any look and palette.
 $bookshop_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('lg'),
     // Grey sections (the account bar, page headers, grey bands) and cards
     // tinted with the primary (the account card): the palette's primary and
     // second colours are made readable on the page background only, and
@@ -3666,7 +3668,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.6.0',
+    'version'     => '1.6.1',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

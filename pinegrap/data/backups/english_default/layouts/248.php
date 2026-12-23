@@ -569,7 +569,7 @@
                                                     
                                                                             <?php if ($field['label']): ?>
                                                                                 <label for="<?=$name?>">
-                                                                                    <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+                                                                                    <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
                                                                                 </label>
                                                                             <?php endif ?>
                                                     
@@ -618,7 +618,7 @@
                                                                            <div class="form-group">
 
                                                                                <label>
-                                                                                   <?=$field['titles'][$quantity_number]['title_label']?>
+                                                                                   <?=h($field['titles'][$quantity_number]['title_label'])?>
                                                                                </label>
 
                                                                                <p class="form-control-static">
@@ -637,7 +637,7 @@
                                                     
                                                                             <?php if ($field['label']): ?>
                                                                                 <label for="<?=$name?>">
-                                                                                    <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+                                                                                    <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
                                                                                 </label>
                                                                             <?php endif ?>
                                                     
@@ -675,7 +675,7 @@
                                                     
                                                                             <?php if ($field['label']): ?>
                                                                                 <label for="<?=$name?>">
-                                                                                    <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+                                                                                    <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
                                                                                 </label>
                                                                             <?php endif ?>
                                                     
@@ -711,7 +711,7 @@
                                                                     <?php case 'radio button': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=$field['label']?></label>
+                                                                            <label><?=h($field['label'])?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
@@ -747,7 +747,7 @@
                                                                     <?php case 'check box': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=$field['label']?></label>
+                                                                            <label><?=h($field['label'])?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
@@ -1333,7 +1333,7 @@
                                                     
                                                                             <?php if ($field['label']): ?>
                                                                                 <label for="<?=$name?>">
-                                                                                    <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+                                                                                    <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
                                                                                 </label>
                                                                             <?php endif ?>
                                                     
@@ -1382,7 +1382,7 @@
                                                                            <div class="form-group">
 
                                                                                <label>
-                                                                                   <?=$field['title_label']?>
+                                                                                   <?=h($field['title_label'])?>
                                                                                </label>
 
                                                                                <p class="form-control-static">
@@ -1401,7 +1401,7 @@
                                                     
                                                                             <?php if ($field['label']): ?>
                                                                                 <label for="<?=$name?>">
-                                                                                    <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+                                                                                    <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
                                                                                 </label>
                                                                             <?php endif ?>
                                                     
@@ -1439,7 +1439,7 @@
                                                     
                                                                             <?php if ($field['label']): ?>
                                                                                 <label for="<?=$name?>">
-                                                                                    <?=$field['label']?><?php if ($field['required']): ?>*<?php endif ?>
+                                                                                    <?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
                                                                                 </label>
                                                                             <?php endif ?>
                                                     
@@ -1473,7 +1473,7 @@
                                                                     <?php case 'radio button': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=$field['label']?></label>
+                                                                            <label><?=h($field['label'])?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
@@ -1509,7 +1509,7 @@
                                                                     <?php case 'check box': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=$field['label']?></label>
+                                                                            <label><?=h($field['label'])?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>

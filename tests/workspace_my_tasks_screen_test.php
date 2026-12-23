@@ -80,7 +80,7 @@ function test_workspace_my_tasks_screen_hands_the_count_to_the_side_list()
 
 function test_workspace_my_tasks_screen_row_title_is_readable_whole()
 {
-	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'row(task, h, parts, onChange)');
+	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'row(task, h, onChange)');
 
 	pg_assert_true($body !== '', 'row() is found');
 	pg_assert_contains('name.title = task.title;', $body, 'the title cut by the ellipsis shows whole on hover');
@@ -90,11 +90,11 @@ function test_workspace_my_tasks_screen_row_title_is_readable_whole()
 // when it holds a task, folded as the date groups are and open at first.
 function test_workspace_my_tasks_screen_noticed_group_only_with_a_task()
 {
-	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'noticed(pane, tasks, h, parts, onChange)');
+	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'noticed(pane, tasks, h, onChange)');
 
 	pg_assert_true($body !== '', 'noticed() is found');
 	pg_assert_contains('pane.hidden = !(tasks && tasks.length);', $body, 'no heading and no text when empty');
-	pg_assert_contains("group('noticed', h.t('mt_noticed'), tasks, h, parts, onChange, !!readFolded().noticed)", $body, 'unfolded until the reader folds it');
+	pg_assert_contains("group('noticed', h.t('mt_noticed'), tasks, h, onChange, !!readFolded().noticed)", $body, 'unfolded until the reader folds it');
 
 	$start = workspace_my_tasks_screen_test_function('workspace.js', 'startTasks(root)');
 
@@ -116,7 +116,7 @@ function test_workspace_my_tasks_screen_read_after_the_answer()
 
 function test_workspace_my_tasks_screen_row_carries_the_unread_dot()
 {
-	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'row(task, h, parts, onChange)');
+	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'row(task, h, onChange)');
 
 	pg_assert_contains("(notice ? ' is-noticed' : '')", $body, 'a heavier title');
 	pg_assert_contains("head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));", $body, 'after the title, named with its lines');

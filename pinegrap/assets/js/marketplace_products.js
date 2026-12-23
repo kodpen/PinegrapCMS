@@ -55,7 +55,6 @@
 
         body.append('mp_action', action);
         body.append('account', config.account);
-        body.append('token', config.token);
 
         Object.keys(data || {}).forEach(function (key) {
             var value = data[key];
@@ -67,18 +66,24 @@
             }
         });
 
-        return fetch(config.url, { method: 'POST', body: body, credentials: 'same-origin' })
-            .then(function (response) {
-                return response.text().then(function (text) {
-                    try {
-                        return JSON.parse(text);
-                    } catch (e) {
-                        return { ok: false, error: label('session') };
-                    }
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(config.url, { method: 'POST', body: body, credentials: 'same-origin' })
+                .then(function (response) {
+                    return response.text().then(function (text) {
+                        try {
+                            return JSON.parse(text);
+                        } catch (e) {
+                            return { ok: false, error: label('session') };
+                        }
+                    });
+                }, function () {
+                    return { ok: false, error: label('failed') };
                 });
-            }, function () {
-                return { ok: false, error: label('failed') };
-            });
+        });
     }
 
     function flash(message, kind) {

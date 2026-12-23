@@ -192,7 +192,7 @@ if (!defined('PG_INIT_LOADED')) {
                                 <?=lang('Opening')?>
                             </h2>
                             <div class="card-body pt-0">
-                                <?php $open_fields = pg_auto_dialog_form_open_fields(); ?>
+                                <?php $open_fields = pg_auto_dialog_form_offered_fields(pg_auto_dialog_form_open_fields(), ($screen == 'edit') ? (string) ($auto_dialog['audience'] ?? '') : ''); ?>
                                 <div class="row">
                                     <?php foreach ($open_fields as $open_field => $open_rule): ?>
                                         <?php // A select takes 6 columns, the scroll share a count's 3 beside Opens. ?>
@@ -284,7 +284,7 @@ if (!defined('PG_INIT_LOADED')) {
                                             </div>
                                         <?php endforeach ?>
                                         <?php // When, to whom and where it opens: the chosen option of each select. ?>
-                                        <?php foreach (pg_auto_dialog_form_open_fields() as $open_field => $open_rule): ?>
+                                        <?php foreach ($open_fields as $open_field => $open_rule): ?>
                                             <?php if ($open_rule[1] === null) { continue; } ?>
                                             <?php $open_chosen = array_search(pg_auto_dialog_open_settings(array($open_field => $liveform->get_field_value($open_field)))[$open_field], $open_rule[1], true); ?>
                                             <div class="d-flex justify-content-between gap-3 py-2<?php if (($open_field !== 'place') || ($screen == 'edit')): ?> border-bottom<?php endif ?>">

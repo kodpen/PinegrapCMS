@@ -57,7 +57,7 @@ function test_workspace_task_add_line_saves_through_the_new_task_action()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
 
-	pg_assert_contains('window.PGWsMyTasks = { list: list, noticed: noticed, read: read, addLine: addLine };', $source);
+	pg_assert_contains("        read: read,\n        addLine: addLine,\n        parts: {", $source);
 }
 
 function test_workspace_task_add_line_keys()

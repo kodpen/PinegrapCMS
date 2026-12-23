@@ -102,6 +102,7 @@ function pg_sms_campaign_statuses()
         'draft'     => lang('Draft'),
         'ready'     => lang('Scheduled'),
         'queued'    => lang('Queued for sending'),
+        'paused'    => lang('Paused'),
         'cancelled' => lang('Cancelled'),
     );
 }
@@ -411,6 +412,10 @@ function pg_sms_campaigns_run_due($now = null)
 
     $now = ($now === null) ? time() : (int) $now;
 
+    // After a standstill: one more than a day late waits for a person.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+    pg_sms_campaigns_hold_late($now, 'UNKNOWN');
+
     $result = db_q(
         "SELECT id, body, status, start_at FROM sms_campaigns WHERE status = 'ready' AND start_at <= ? ORDER BY start_at, id LIMIT 5",
         array((string) $now));
@@ -515,7 +520,7 @@ function pg_sms_campaign_groups($user)
 
 /**
  * Whether an UPDATE of an existing campaign really saved the edit; no
- * database. The UPDATE only touches a draft or a scheduled campaign, so no
+ * database. The UPDATE only touches a draft, scheduled or held campaign, so no
  * changed row means either the same values saved again within the same
  * second (still editable) or a campaign the job claimed, someone cancelled
  * or deleted after the screen read it.
@@ -531,7 +536,7 @@ function pg_sms_campaign_update_landed($affected, $status_now)
         return true;
     }
 
-    return ((int) $affected === 0) && in_array($status_now, array('draft', 'ready'), true);
+    return ((int) $affected === 0) && in_array($status_now, array('draft', 'ready', 'paused'), true);
 }
 
 /**
@@ -542,7 +547,7 @@ function pg_sms_campaign_update_landed($affected, $status_now)
  * @param int   $user_id
  * @return int the campaign's id, 0 when it or its groups could not be
  *             written (a scheduled one is then kept as a draft), -1 when the
- *             campaign is no longer a draft or scheduled (queued, cancelled
+ *             campaign is no longer a draft, scheduled or held (queued, cancelled
  *             or deleted since the screen read it): nothing was written
  */
 function pg_sms_campaign_save($id, $values, $user_id)
@@ -553,7 +558,7 @@ function pg_sms_campaign_save($id, $values, $user_id)
     if ($id) {
         $result = db_q(
             "UPDATE sms_campaigns SET name = ?, body = ?, status = ?, start_at = ?, updated_at = ?, updated_by = ?
-            WHERE id = ? AND status IN ('draft', 'ready')",
+            WHERE id = ? AND status IN ('draft', 'ready', 'paused')",
             array($values['name'], $values['body'], $values['status'], (string) $values['start_at'], $now, $user_id, (string) (int) $id));
 
         // The groups of a campaign the job has queued are its record of who
@@ -581,6 +586,10 @@ function pg_sms_campaign_save($id, $values, $user_id)
     if (($result === false) || !$id) {
         return 0;
     }
+
+    // A held campaign was answered by this save.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+    pg_campaign_held_bell_clear('sms', (int) $id);
 
     $written = (db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) (int) $id)) !== false);
 
@@ -636,6 +645,8 @@ function pg_sms_campaigns_delete(array $ids, array $user)
         // campaign is counted as deleted.
         db_q("DELETE FROM sms_campaigns WHERE id = ?", array((string) $id)) or output_error('Query failed.');
         db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) $id)) or output_error('Query failed.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+        pg_campaign_held_bell_clear('sms', $id);
         $deleted++;
     }
 

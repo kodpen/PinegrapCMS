@@ -106,7 +106,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav pzo-nav ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-1 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pzo-nav flex-xl-wrap ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-1 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
                         $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-backpack'),
@@ -126,7 +126,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // only while the shop is on when the template opens, so a site without the
 // shop has no dead link.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $zoo, $habitat_titles, $query, $attr) {
-    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    $shop_on = pg_design_template_shop_on();
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();

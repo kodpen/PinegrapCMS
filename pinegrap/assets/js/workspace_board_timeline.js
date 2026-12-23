@@ -82,9 +82,12 @@
         return SCALES[scaleOf(scale)];
     }
 
-    // The Monday on or before a day (day 0 was a Thursday).
-    function weekStart(day) {
-        return day - ((((day + 3) % 7) + 7) % 7);
+    // The first day of a day's week (day 0 was a Thursday); firstDay is the
+    // day a week starts on, 0 (Sunday) to 6, Monday when not given.
+    function weekStart(day, firstDay) {
+        var first = (typeof firstDay === 'number') ? firstDay : 1;
+
+        return day - ((((day + 4 - first) % 7) + 7) % 7);
     }
 
     // Monday 0 … Sunday 6.
@@ -177,15 +180,17 @@
 
     // The rows of the phone list by week: the week of the due date (the
     // start without one); a late open task stands in the current week.
-    // Weeks in time order, each with kind last, this, next or ''.
-    function weeks(entries, today) {
-        var current = weekStart(today);
+    // Weeks in time order, each with kind last, this, next or ''. firstDay
+    // is the board's first_day, so "This week" ends where the figure "Due
+    // this week" does.
+    function weeks(entries, today, firstDay) {
+        var current = weekStart(today, firstDay);
         var byWeek = {};
         var out = [];
 
         (entries || []).forEach(function (entry) {
             var late = entry.item.open && (dayNumber(entry.item.due_date) !== null) && (dayNumber(entry.item.due_date) < today);
-            var week = late ? current : weekStart(entry.span.end);
+            var week = late ? current : weekStart(entry.span.end, firstDay);
 
             if (!byWeek[week]) {
                 byWeek[week] = { start: week, kind: { '-7': 'last', '0': 'this', '7': 'next' }[String(week - current)] || '', rows: [] };
@@ -1140,7 +1145,7 @@
             group.rows.forEach(function (row) { entries.push(row); });
         });
 
-        weeks(entries, ctx.today).forEach(function (week) {
+        weeks(entries, ctx.today, ctx.data.first_day).forEach(function (week) {
             var head = k.el('div', 'ws-btl-week-head');
             var dates = ctx.fmt.short.format(dateOf(week.start)) + ' – ' + ctx.fmt.short.format(dateOf(week.start + 6));
 

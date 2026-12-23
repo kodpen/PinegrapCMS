@@ -1883,6 +1883,11 @@ function get_file_text($string)
 
 function output_error($error_message, $response_code = 0) {
 
+    // Lost half way: the site is busy, and the message below would be wrong.
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
+    }
+
     // If there is a response code, then output header for that.
     if ($response_code) {
 
@@ -2124,8 +2129,9 @@ function get_file_own_record($file_id)
 }
 
 /**
- * Send a visitor who is not signed in to a sign-in screen, and back to this
- * file once they are.
+ * Send a visitor who is not signed in to the site's sign-in page (the designed
+ * one, else the classic screen: pg_file_sign_in_url()), and back to this file
+ * once they are.
  *
  * Only for a request that draws a page. A page's sub-resource fetch - an
  * <img>, a style sheet, a font - cannot show a sign-in form in its place: the
@@ -2137,7 +2143,7 @@ function get_file_own_record($file_id)
  * nowhere. router.php loads waf.php, which judges the request's kind, before
  * it dispatches this file.
  *
- * @param string $screen the screen's file name, with a query of its own when
+ * @param string $screen the classic screen's file name, with a query of its own when
  *                       it has one (registration_entrance.php?allow_guest=true)
  */
 function get_file_sign_in_redirect($screen)
@@ -2157,8 +2163,16 @@ function get_file_sign_in_redirect($screen)
 
     initialize_url_constants();
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . $screen
-        . ((strpos($screen, '?') === false) ? '?' : '&') . 'send_to=' . urlencode(get_request_uri()));
+    $url = PATH . SOFTWARE_DIRECTORY . '/' . $screen
+        . ((strpos($screen, '?') === false) ? '?' : '&') . 'send_to=' . urlencode(get_request_uri());
+
+    // The site's designed sign-in page when it has one. Loaded only here, for
+    // a request that is redirected.
+    require_once(PG_FUNCTIONS_DIR . '/includes/file_sign_in.php');
+
+    $url = pg_file_sign_in_url($screen, get_request_uri(), $url, $GLOBALS['router_config_row'] ?? null);
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . $url);
     exit();
 }
 

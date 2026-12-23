@@ -145,7 +145,7 @@ $event_pages[] = array(
     'title'            => lang('Tastings and Events Calendar'),
     'meta_description' => lang('The month in the taproom at a glance: tastings, live music, quiz nights and beer releases by day.'),
     'tree'             => $page(array(
-        $page_header(lang('Tastings and Events Calendar'), lang('The month in the taproom at a glance. Choose a day\'s event to see when it starts and what it costs to come in.')),
+        $page_header(lang('Tastings and Events Calendar'), lang('The month in the taproom at a glance. Choose a day\'s event to see when it starts and what to expect.')),
         $el('section', 'py-5', lang('Calendar'), array(
             $container(array(
                 $fx($el('div', '', lang('Month'), array($widget('calendar'))), $fade_in),

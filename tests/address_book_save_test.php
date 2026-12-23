@@ -76,3 +76,13 @@ function test_address_book_save_is_guarded_on_both_steps()
 	$express = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
 	pg_assert_contains("if (USER_LOGGED_IN and !\$ghost and pg_address_book_writable(", $express, 'express order');
 }
+
+function test_address_book_writable_refuses_a_text_its_column_would_cut()
+{
+	$values = _address_book_save_test_values();
+	$values['address_1'] = str_repeat('Ş', 50);
+	pg_assert_true(pg_address_book_writable($values, false, false), '50 letters fit');
+
+	$values['address_1'] .= 'Ş';
+	pg_assert_false(pg_address_book_writable($values, false, false), '51 do not');
+}

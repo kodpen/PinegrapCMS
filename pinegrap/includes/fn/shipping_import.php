@@ -170,12 +170,13 @@ function pg_shipping_import_number_key($number)
  *
  * @param  string $path  the uploaded file
  * @param  int    $limit the most rows read
+ * @param  string $error set to why there is no answer (pg_csv_open())
  * @return array|null as pg_shipping_import_read(); null when the file cannot
- *                    be opened
+ *                    be opened, or its copy does not fit the temporary folder
  */
-function pg_shipping_import_read_file($path, $limit)
+function pg_shipping_import_read_file($path, $limit, &$error = '')
 {
-    $handle = pg_csv_open($path);
+    $handle = pg_csv_open($path, $error);
 
     if (!$handle) {
         return null;
@@ -488,10 +489,10 @@ function pg_shipping_import_orders($rows)
  */
 function pg_shipping_import_run($path, $notify, $max_rows)
 {
-    $read = pg_shipping_import_read_file($path, $max_rows);
+    $read = pg_shipping_import_read_file($path, $max_rows, $open_error);
 
     if ($read === null) {
-        return '<div class="alert theme-danger">' . h(lang('The file could not be read.')) . '</div>';
+        return '<div class="alert theme-danger">' . h(pg_csv_open_message($open_error)) . '</div>';
     }
 
     // line => array(class, message); rows are listed in the file's order.

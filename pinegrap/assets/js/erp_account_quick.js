@@ -5,8 +5,8 @@
  *
  * A link carrying data-erp-account-quick opens the dialog that
  * erp_account_quick_modal() prints; the account is opened by
- * erp_account_quick.php and lands, picked, in the select the link names in
- * data-target. data-kind says whether a customer or a supplier is opened;
+ * erp_account_quick.php and lands, picked, in the select or the picker field
+ * (its posted hidden input) the link names in data-target. data-kind says whether a customer or a supplier is opened;
  * "auto" reads the screen's #direction (a purchase, or a cheque given, opens
  * a supplier). The link keeps its href, so a middle or modified click still
  * opens the full account form.
@@ -32,6 +32,24 @@
     var formError = form.querySelector('[data-erp-quick-error="_form"]');
     var target = null;
     var busy = false;
+
+    // One request of the window, to its JSON answer. The token is read as it
+    // leaves: the page's keeper (pg_token_retry.js) renews one that ran out
+    // while the screen was left open and sends again.
+    function post(url, body) {
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(url, {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.json();
+            });
+        });
+    }
 
     function kindFor(trigger) {
         var kind = trigger.getAttribute('data-kind') || 'auto';
@@ -87,22 +105,13 @@
             var number = digits();
             asked = number;
             var body = new FormData();
-            body.append('token', modal.getAttribute('data-token') || '');
             body.append('tax_number', form.elements.tax_number.value || '');
             body.append('account_id', '0');
             lookup.disabled = true;
             clearAnswer();
             answerLine.textContent = modal.getAttribute('data-text-busy') + '…';
 
-            fetch(modal.getAttribute('data-lookup-url'), {
-                method: 'POST',
-                body: body,
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-            })
-                .then(function (response) {
-                    return response.json();
-                })
+            post(modal.getAttribute('data-lookup-url'), body)
                 .catch(function () {
                     return null;
                 })
@@ -156,10 +165,14 @@
         formError.classList.remove('d-none');
     }
 
+    function isPicker(node) {
+        return !!(node.closest('[data-pg-picker-field]') && window.pgPicker && window.pgPicker.set);
+    }
+
     function open(trigger) {
         var selector = trigger.getAttribute('data-target') || '';
         var select = selector ? document.querySelector(selector) : null;
-        if (!select || select.tagName !== 'SELECT' || !window.pgUI || !window.fetch || !window.FormData) {
+        if (!select || (select.tagName !== 'SELECT' && !isPicker(select)) || !window.pgUI || !window.fetch || !window.FormData) {
             return false;
         }
         target = select;
@@ -193,6 +206,10 @@
 
     function pick(answer) {
         var id = String(parseInt(answer.id, 10));
+        if (isPicker(target)) {
+            window.pgPicker.set(target, { value: id, text: String(answer.title || ''), type: 'erp_account', detail: '#' + id });
+            return;
+        }
         var option = null;
         for (var i = 0; i < target.options.length; i++) {
             if (target.options[i].value === id) {
@@ -224,26 +241,10 @@
         clearErrors();
 
         var body = new FormData(form);
-        body.append('token', modal.getAttribute('data-token') || '');
         busy = true;
         go.disabled = true;
 
-        fetch(modal.getAttribute('data-url'), {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-        })
-            .then(function (response) {
-                return response.text();
-            })
-            .then(function (text) {
-                try {
-                    return JSON.parse(text);
-                } catch (error) {
-                    return null;
-                }
-            })
+        post(modal.getAttribute('data-url'), body)
             .catch(function () {
                 return null;
             })

@@ -22,7 +22,7 @@ description: A channel's customer summary (GET /workspace/channels/{id}/customer
 - No `contact_id` index on orders or forms: the order reads scan orders, carts too; forms stop early only for recent ones. An index is a schema step: ask first.
 
 ## How is money written?
-- Integer minor units throughout (`ws_customer_minor()` rounds, never cuts). Text by `ws_customer_money_text()`: the site's currency as the order screens write it (`prepare_amount()`, no visitor conversion), a sales quote's own currency by `erp_money_out_currency()`.
+- Integer minor units throughout (`ws_customer_minor()` rounds, never cuts). Text by `ws_customer_money_text()`: the site's currency by `prepare_amount()` (no visitor conversion); a sales quote, and an order by `charged_currency`, in its own currency.
 
 ## Where are cart quotes?
 - Their own section under the ecommerce right, never among sales quotes: `ws_customer_cart_quote_rows()` (commerce/cart-quotes.md): open, unexpired, count plus latest 5 (id, state, lines, valid_until, created_at), no amount.

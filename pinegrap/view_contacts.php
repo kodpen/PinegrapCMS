@@ -60,12 +60,21 @@ if (($user['role'] == 3) && (($_GET['filter'] ?? '') == 'all_duplicate_contacts'
     output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
+// The filters the page was drawn with (includes/fn/list_tab.php): its links,
+// forms and actions go on from them, whatever another tab picked since.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+$list_tab_state = pg_list_tab_state('view_contacts', $_REQUEST['list_tab'] ?? '');
+
+if ($list_tab_state !== null) {
+    $_SESSION['software']['view_contacts'] = $list_tab_state;
+}
+
 // store all values collected in request to session; the six date range
 // parts are left to pg_contact_list_prepare(), which tells a picked range
 // from the default one the forms send back, and the advanced filters'
 // toggle to pg_contact_list_advanced_toggle(), which needs the value before
 foreach ($_REQUEST as $key => $value) {
-    if (in_array($key, array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'advanced_filters'), true)) {
+    if (in_array($key, array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'advanced_filters', 'list_tab'), true)) {
         continue;
     }
 
@@ -256,6 +265,7 @@ $_SESSION['software']['view_contacts'] = pg_contact_list_advanced_toggle(
 // (includes/fn/contact_list.php).
 $contact_groups = pg_contact_list_groups($user);
 pg_contact_list_prepare($user, $contact_groups, $_REQUEST);
+$list_tab = pg_list_tab_keep('view_contacts', (array) $_SESSION['software']['view_contacts']);
 $list_filter = pg_contact_list_filter($user, $filter, $contact_groups);
 $heading = $list_filter['heading'];
 
@@ -478,6 +488,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // Mass deletion is triggered by a GET form, so require the token to block forged links.
     validate_token_field();
 
+    // Only the contacts the page showed, never the ones of a filter picked
+    // elsewhere.
+    if ($list_tab_state === null) {
+        $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . urlencode($filter));
+        exit;
+    }
+
     // get all contacts that need to be deleted
     $query =
         "SELECT contacts.id
@@ -565,6 +583,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     if (!pg_contact_list_may_merge($user)) {
         log_activity(lang('access denied to merge contacts'), $_SESSION['sessionusername']);
         output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    // Only the contacts the page showed, never the ones of a filter picked
+    // elsewhere.
+    if ($list_tab_state === null) {
+        $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . urlencode($filter));
+        exit;
     }
 
     $contacts_to_merge = array();
@@ -679,6 +705,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // so it is printed whole (pg_contact_list_source()).
     $list_source = pg_contact_list_source($user, array('filter' => $filter));
 
+    if ($list_source !== null) {
+        $list_source['params_out']['list_tab'] = $list_tab;
+    }
+
     if ($list_source === null) {
         output_error(lang('Access denied'));
     }
@@ -698,7 +728,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
         $output_contact_group_selection = '
         <div class="input-group input-group-sm w-auto'. $show_hide_contact_group_select .'">
-            <label class="input-group-text material-icons" title="' . lang('Group') . '" for="contact_group">groups</label>
+            <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Group') . '" for="contact_group">groups</label>
             <select id="contact_group" aria-label="' . h(lang('Group')) . '" name="contact_group" class="form-control" title="' . lang('Group') . '" onchange="submit_form(\'search_form\')">' . $output_contact_group_options . '</select>
         </div>';
         $output_advanced_filters_value = 'true';
@@ -847,8 +877,9 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
         $output_advanced_filters =
             '<div class="advanced_filters advanced-filter-bar" id="advanced_filters">
-                ' . pg_advanced_filters_head('view_contacts.php?advanced_filters=' . $output_advanced_filters_value . '&filter=' . urlencode($filter), $output_advanced_filters_label, 0) . '
+                ' . pg_advanced_filters_head('view_contacts.php?advanced_filters=' . $output_advanced_filters_value . '&filter=' . urlencode($filter) . '&list_tab=' . urlencode($list_tab), $output_advanced_filters_label, 0) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_contacts.php" method="get">
+                    ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="filter" value="' . h($filter) . '">
                     <input type="hidden" name="contact_groups_sent" value="1">
                     <div class="advanced-filter-scroll"><div class="row">
@@ -1058,7 +1089,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     if ($filter != 'all_duplicate_contacts') {
         $groups_shown = (($_SESSION['software']['view_contacts']['show_contact_groups'] ?? '') == true);
         $groups_label = $groups_shown ? lang('Hide Contact Groups') : lang('Show Contact Groups');
-        $output_contact_groups_toggle = '<a class="pg-icon-button' . ($groups_shown ? ' active' : '') . '" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . h(urlencode($filter)) . '&amp;show_contact_groups=' . ($groups_shown ? 'false' : 'true') . '" title="' . h($groups_label) . '" aria-label="' . h($groups_label) . '"><i class="bi bi-collection" aria-hidden="true"></i></a>';
+        $output_contact_groups_toggle = '<a class="pg-icon-button' . ($groups_shown ? ' active' : '') . '" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . h(urlencode($filter)) . '&amp;show_contact_groups=' . ($groups_shown ? 'false' : 'true') . '&amp;list_tab=' . h(urlencode($list_tab)) . '" title="' . h($groups_label) . '" aria-label="' . h($groups_label) . '"><i class="bi bi-collection" aria-hidden="true"></i></a>';
     }
 
     // The duplicates view merges; the others opt in and out. These sit in
@@ -1116,7 +1147,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 ' . pg_screen_toolbar(array(
                     'primary'   => '<a class="pg-button pg-button-fill" href="add_contact.php?send_to=' . h(urlencode(REQUEST_URL)) . '"><span class="bi bi-plus-circle" aria-hidden="true"></span>' . lang(array('string'=>'Create') ) . '</a>',
                     'secondary' => '<form id="export_form" class="disable_shortcut d-inline-block" method="get">
-                            ' . get_token_field() . '
+                            ' . get_token_field() . pg_list_tab_field($list_tab) . '
                             <input type="hidden" name="filter" value="' . h($filter) . '">
                             <div class="btn-group btn-group-sm">
                                 <a class="pg-button pg-button-ghost" href="import_contacts.php?send_to=' . h(urlencode(REQUEST_URL)) . '"><span class="bi bi-box-arrow-in-right" aria-hidden="true"></span>' . lang(array('string'=>'Import') ) . '</a>
@@ -1131,22 +1162,23 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                             <input type="search" class="form-ghost" data-pg-list-search="view_contacts" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
                         </label>',
                         $output_contact_groups_toggle,
-                        ((($filter != 'all_duplicate_contacts') && ($filter != 'hot_contacts')) ? pg_list_sort_menu('view_contacts.php', $sort_columns, $sort_levels, $sort_default, array('filter' => $filter)) : ''),
+                        ((($filter != 'all_duplicate_contacts') && ($filter != 'hot_contacts')) ? pg_list_sort_menu('view_contacts.php', $sort_columns, $sort_levels, $sort_default, array('filter' => $filter, 'list_tab' => $list_tab)) : ''),
                         '<form id="search_form" action="view_contacts.php" method="get" class="search_form disable_shortcut">
+                            ' . pg_list_tab_field($list_tab) . '
                             <div class="input-group input-group-sm w-auto">
-                                <label class="input-group-text material-icons" title="' . lang('Content that viewed') . '" for="filter">visibility</label>
+                                <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Content that viewed') . '" for="filter">visibility</label>
                                 <select id="filter" name="filter" aria-label="' . h(lang('Content that viewed')) . '" class="form-control" title="' . lang('Content that viewed') . '" onchange="submit_form(\'search_form\')">' . get_filter_options($filters_in_array, $filter) . '</select>
                             </div>
                             ' . $output_contact_group_selection . '
                         </form>',
-                        '<a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_contacts.php?advanced_filters=' . $output_advanced_filters_value . '&amp;filter=' . h(urlencode($filter)) . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>',
+                        '<a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_contacts.php?advanced_filters=' . $output_advanced_filters_value . '&amp;filter=' . h(urlencode($filter)) . '&amp;list_tab=' . h(urlencode($list_tab)) . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>',
                     ),
                     'view'      => (($show_hide_date_range === '') ? pg_period_nav('view_contacts.php', ($_SESSION['software']['view_contacts'] ?? array()), array(
                         'day'   => array($decrease_day, $current_day, $increase_day),
                         'week'  => array($decrease_week, $current_week, $increase_week),
                         'month' => array($decrease_month, $current_month, $increase_month),
                         'year'  => array($decrease_year, $current_year, $increase_year),
-                    ), $output_date_range_time, '', array('filter' => $filter)) : ''),
+                    ), $output_date_range_time, '', array('filter' => $filter, 'list_tab' => $list_tab)) : ''),
                 ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
                 <form name="form" action="edit_contacts.php" method="post" class="view_orders">
@@ -1155,7 +1187,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                     <input type="hidden" name="add_to_contact_groups" />
                     <input type="hidden" name="remove_from_contact_groups" />
                     <input type="hidden" name="selection" />
-                    <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => $filter))) . '" />
+                    <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => $filter, 'list_tab' => $list_tab))) . '" />
                     <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '" />
                     ' . pg_list_table_html($list_source, $list_page, lang($heading), $output_bulk_buttons) . '
                 </form>

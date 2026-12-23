@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_list_edit.php');
 
-$quick_edit = pg_short_link_quick_edit_columns(pg_short_link_quick_choices(), pg_short_link_redirects_ready(), pg_short_link_name_max(), pg_short_link_url_max());
+$quick_edit = pg_short_link_quick_edit_columns(pg_short_link_quick_choices(), pg_short_link_redirects_ready(), pg_short_link_name_max(), pg_short_link_url_max(), !pg_shop_off());
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php), answered in JSON before the screen is drawn.

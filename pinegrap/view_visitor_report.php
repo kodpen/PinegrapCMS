@@ -1273,7 +1273,7 @@ if (!$_POST) {
             'head' => '<link rel="stylesheet" href="' . h(pg_dashboard_v2_style_url()) . '">',
             'cancel'=>array('enable'=>'true','url'=>'view_visitor_reports.php')
         ,
-            'breadcrumb' => array(array('label' => lang('Overview'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php'), array('label' => lang('Saved visitor reports'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_visitor_reports.php'), array('label' => h($output_visitor_report_name))),
+            'breadcrumb' => array(array('label' => lang('Overview'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php'), array('label' => lang('Saved visitor reports'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_visitor_reports.php'), array('label' => $output_visitor_report_name)),
         )
     ) . '
 <main id="content" class="container-fluid">

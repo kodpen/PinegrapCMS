@@ -214,7 +214,7 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $pending, 'suffix' => $plural($pending)));
 
             if ((int) ($values['until'] ?? 0) > 0) {
-                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => date('d.m H:i', (int) $values['until'])));
+                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], 'day_and_time')));
             }
 
             return array('text' => lang('Waiting for a decision'), 'detail' => $detail);
@@ -482,7 +482,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $sees)
         $tile = ws_assist_record_tile($kind, (array) ($line['values'] ?? array()));
 
         $rows[] = array(
-            'time'   => date('H:i:s', (int) ($line['t'] ?? 0)),
+            'time'   => date((pg_time_format_code() === 'H:i') ? 'H:i:s' : 'g:i:s A', (int) ($line['t'] ?? 0)),
             't'      => (int) ($line['t'] ?? 0),
             'kind'   => isset($line['values']['folded']) ? 'folded' : $kind,
             'icon'   => $tile['icon'],

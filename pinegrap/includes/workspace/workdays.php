@@ -1496,7 +1496,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
                 return;
             }
 
-            $when = date('d.m.Y', (int) $event['starts_at']) . ' ' . $event['title'];
+            $when = pg_short_time_text((int) $event['starts_at'], 'date') . ' ' . $event['title'];
 
             if ($skip) {
                 log_activity(lang(array('string' => 'workspace holiday ({var:1}) is no longer counted', 'vars' => $when)), $username);

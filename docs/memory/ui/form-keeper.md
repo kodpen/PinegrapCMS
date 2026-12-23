@@ -1,0 +1,29 @@
+---
+name: form-keeper
+description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted panel forms: the leave question, Save asking session_state.php first, one send per save, guarded drawers, how a screen joins
+---
+
+## What does it do on every panel screen?
+- Leaving (menu link, search, Back, reload, closing the tab) asks with the browser's own question while a posted form differs from what it was before the person's first key or press. Values scripts filled in by then, search boxes, unnamed fields, the form token and a password nobody typed do not count.
+- After a refused save the form counts as unsaved, on the same screen with its error or on the way back from the error page; after a save nothing asks.
+- Save of a changed form asks `session_state.php` first. Signed in: the form is posted. The same person signed in again: the form token is renewed (`pgPanelToken.renew()`) and the form is posted. Signed out, somebody else signed in, no connection, or a 503 (database away): nothing is sent, every field stays, and "Not saved yet" says why ("Sign in in a new tab" / "Try again" / "Back to the form"). No answer within 6 s: the form is posted.
+- A second Save of the same form is held for 30 s, not only the 3 s of `button-busy-state.md`: on a slow server a second press made a second record.
+
+## Which forms take part?
+- `method="post"` with a submit button, visible, outside `#pg_settings_modal` (it tracks its own panes; `pgSettingsModal.unsaved()` joins the same leave question).
+- A form a screen's own script takes over (submit prevented) counts as saved unless a field is marked `is-invalid` / `aria-invalid`; typing makes it unsaved again.
+
+## How does a screen with its own save join?
+- `pgFormKeeper.saved(form)` once stored; `pgFormKeeper.maySend(retry)` before its request (true: send), with `know()` when the person comes to it, as Site Settings does.
+- A drawer or dialog whose button saves it: `pgFormKeeper.guardWindow(node, { ui, ask, when })`; before the screen closes it itself, `windowDone(node)`. It counts text boxes the person typed in that are still in the window.
+- The Workspace: `offcanvas()` in `workspace.js` guards the ids in `OFFCANVAS_FORMS`, `hideOffcanvas()` calls `windowDone()`. A new form drawer goes into that list.
+
+## Why does the form not go through requestSubmit() again?
+- The screen's submit handlers have run once; a second event would run them (and their questions) again. The form is posted with `form.submit()` and the pressed button's name, value and address. The guards of single screens (product, code field) saw the first event prevented, so the keeper stops their `beforeunload` for that send.
+
+## Why are the sentences in session_state.php?
+- They are read when the page opens, so they are there when the connection is not.
+
+Tests: `tests/form_keeper_test.php`.
+
+Related: docs/memory/ui/unsaved-changes-guard.md, docs/memory/ui/panel-unsaved-work-hunt.md, docs/memory/ui/panel-bfcache.md

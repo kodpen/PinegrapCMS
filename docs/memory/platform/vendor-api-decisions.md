@@ -10,7 +10,7 @@ description: The Kodpen vendor API client's lasting decisions (licence binding, 
 
 ## What is decided?
 - v1 only, no api2 fallback; `download_assistant.php` stays the manual rescue path with its api2 call and key (decision 2, #3205). ECDSA P-256 signed packages; no `openssl_verify()`, no update (7). 2026.11.0 ships only once the API is live and monitored (13).
-- Licences bind to the name in `X-Pinegrap-Site`, finite site rights (15, 21); types demo, premium, enterprise (22); a closed account answers `suspended` (27). Only the basic inventory goes out (16).
+- Licences bind to the name in `X-Pinegrap-Site`, finite site rights (15, 21); types demo, premium, enterprise (22); a closed account answers `suspended` (27). Only the basic inventory goes out (16); a free photo search also sends its words to the photos route, without the site's name (`workflow/decisions-made-product-285.md`).
 - Beta only from pre-releases the owner opens on `development`, tag `v<open version>-beta.<YYYYMMDDHHMM>` (18).
 - Key field: 16 of 0-9 and A-Z without I, L, O, U, any case, dashes optional; 16-digit keys work; a warning for local and private names; a test URL never changes the keys (27).
 - Where section 9 and the vendor's bridge matrix differ (which 401 is `no_match`; "newer" or "other" build), the matrix and its vectors win.

@@ -63,6 +63,34 @@ function erp_invoice_returned_total($invoice_id)
 }
 
 /**
+ * The sales invoices money can still come in for, every account's, oldest
+ * first, each with what is left of it (open_amount). An invoice its returns
+ * cover is not among them.
+ *
+ * The returns are summed once for the whole query rather than with
+ * erp_invoice_returned_total() for each invoice: parent_invoice_id has no
+ * index of its own.
+ *
+ * @return string
+ */
+function erp_receipt_open_invoices_sql()
+{
+    return "SELECT i.id, i.account_id, i.full_number, i.issue_date, i.currency,
+            (i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) AS open_amount
+        FROM erp_invoices i
+        LEFT JOIN (SELECT r.parent_invoice_id, SUM(r.grand_total) AS returned
+            FROM erp_invoices r
+            WHERE r.parent_invoice_id > 0 AND r.doc_type = 'return' AND r.status <> 'cancelled'
+            GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id
+        WHERE i.direction = 'sales'
+          AND i.doc_type = 'invoice'
+          AND i.status IN ('issued', 'partially_paid')
+          AND i.grand_total > i.paid_total
+        HAVING open_amount > 0
+        ORDER BY i.account_id ASC, i.issue_date ASC, i.id ASC";
+}
+
+/**
  * The parent's lines with what is still returnable on each.
  *
  * Besides the quantity, each line carries the amount, discount and taxes

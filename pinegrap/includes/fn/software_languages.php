@@ -50,6 +50,22 @@ function pg_software_language_catalog()
     );
 }
 
+// Yes and no as each language of the shipped list writes them, in lower case,
+// => true or false: a file downloaded from a panel holds them in the language
+// that panel spoke, so an importer reads them all. Written out, as reading
+// every language's wording for two words takes some 80 MB. 'hayir' is what
+// mb_strtolower() makes of HAYIR, 'si' a Sí typed without its accent.
+function pg_yes_no_words()
+{
+    return array(
+        'yes' => true, 'no' => false,
+        'evet' => true, 'hayır' => false, 'hayir' => false,
+        'ja' => true, 'nein' => false,
+        'sí' => true, 'si' => true,
+        'oui' => true, 'non' => false,
+    );
+}
+
 // Whether $local (a includes/local folder) holds wording for $code: a
 // folder of *.json shards, or a single <code>.json, as pg_lang_source()
 // reads it. English always has its wording.

@@ -94,6 +94,56 @@ function test_wtable_export_sheet_heads_and_orders_the_rows()
 	), ws_wtable_export_sheet($columns, $rows));
 }
 
+// A lookup of a checkbox says Yes or No of the linked row; a row that links
+// to none, or to one that is gone, has nothing to say.
+function test_wtable_export_lookup_checkbox_without_a_linked_row_is_empty()
+{
+	$columns = array(
+		'1' => array('id' => 1, 'name' => 'Customer', 'type' => 'row', 'options' => array('table' => 9)),
+		'2' => array('id' => 2, 'name' => 'VIP', 'type' => 'lookup', 'options' => array('link' => 1, 'column' => 5)),
+		'3' => array('id' => 3, 'name' => 'Paid', 'type' => 'checkbox', 'options' => array()),
+	);
+	$people = ws_wtable_people_with_lookups(
+		ws_wtable_people_with_links(array(), array(40 => 'Ada', 41 => '')),
+		array('2' => array('id' => 5, 'name' => 'VIP', 'type' => 'checkbox', 'options' => array()))
+	);
+	$sheet = ws_wtable_export_sheet($columns, array(
+		array('cells' => array('1' => 40, '2' => true)),
+		array('cells' => array('1' => 41)),
+		array('cells' => array()),
+		array('cells' => array('1' => 42)),
+	), $people);
+
+	pg_assert_same(array(lang('Yes'), lang('No'), '', ''), array_column($sheet['rows'], 1), 'ticked, unticked, no link, the linked row gone');
+	pg_assert_same(array(lang('No'), lang('No'), lang('No'), lang('No')), array_column($sheet['rows'], 2), 'a box of the table itself is always yes or no');
+}
+
+// Money shown from another table is a bare figure in its cell as well, so
+// its heading names the currency too, unless another column is called that.
+function test_wtable_export_joined_money_names_its_currency()
+{
+	$columns = array(
+		'1' => array('id' => 1, 'name' => 'Customer', 'type' => 'row', 'options' => array('table' => 9)),
+		'2' => array('id' => 2, 'name' => 'Credit', 'type' => 'lookup', 'options' => array('link' => 1, 'column' => 5)),
+		'3' => array('id' => 3, 'name' => 'Orders', 'type' => 'rollup', 'options' => array('op' => 'count')),
+		'4' => array('id' => 4, 'name' => 'Unread', 'type' => 'lookup', 'options' => array('link' => 1, 'column' => 6)),
+		'5' => array('id' => 5, 'name' => 'Spent', 'type' => 'rollup', 'options' => array('op' => 'sum')),
+		'6' => array('id' => 6, 'name' => 'Limit', 'type' => 'lookup', 'options' => array('link' => 1, 'column' => 7)),
+		'7' => array('id' => 7, 'name' => 'limit (eur)', 'type' => 'text', 'options' => array()),
+	);
+	$euro = array('type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'EUR'));
+	$people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(array(), array(40 => 'Ada')), array(
+		'2' => $euro,
+		'3' => array('type' => 'number', 'options' => array()),
+		'5' => array('type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'USD')),
+		'6' => $euro,
+	));
+	$sheet = ws_wtable_export_sheet($columns, array(array('cells' => array('1' => 40, '2' => 1250, '3' => 2, '5' => 300))), $people);
+
+	pg_assert_same(array('Customer', 'Credit (EUR)', 'Orders', 'Unread', 'Spent (USD)', 'Limit', 'limit (eur)'), $sheet['headings']);
+	pg_assert_same(array('Ada', 12.5, 2, '', 3.0, '', ''), $sheet['rows'][0]);
+}
+
 function test_wtable_export_file_name_is_ascii()
 {
 	pg_assert_same('Musteri_listesi_2026.xlsx', ws_wtable_export_file_name('Müşteri listesi / 2026', 4));

@@ -50,8 +50,9 @@ function test_calendar_panel_view_markup()
 	pg_assert_contains('<section class="card pg-cal-day mb-3">', $source);
 	pg_assert_contains('<fieldset style="margin-bottom: 15px"', $source);
 
-	// The calendar select had a quarter of half the row and cut every name.
-	pg_assert_contains('<div class="col-auto md:col-6 lg:col-5 align-self-center">', $source);
+	// Each select is as wide as its values: a share of the row cut them
+	// ("Monthl", "-Al") at a large browser text size.
+	pg_assert_same(3, substr_count($source, '<div class="col-auto align-self-center">'));
 	pg_assert_contains('<span class="bi bi-chevron-left" aria-hidden="true"></span>', $source);
 }
 
@@ -64,10 +65,12 @@ function test_calendar_panel_head_is_two_phone_rows()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
-	pg_assert_same(2, substr_count($source, '<div class="pg-toolbar-head">'));
+	// The month's name and the week go under the stepper when a large text
+	// size leaves them no room, as the Status value goes under its label.
+	pg_assert_same(2, substr_count($source, '<div class="pg-toolbar-head flex-wrap">'));
+	pg_assert_contains('<div class="input-group flex-wrap">', $source);
+	pg_assert_contains('<select name="status" class="form-control w-auto my-1"', $source);
 	pg_assert_contains('<form id="form" method="get" class="row gx-0 md:gx-7 md:justify-content-end pg-toolbar-tools">', $source);
-	pg_assert_contains('<div class="col-auto md:col-2 lg:col-3 align-self-center">', $source);
-	pg_assert_contains('<div class="col-auto md:col-4 lg:col-4 align-self-center">', $source);
 	pg_assert_false(strpos($source, 'sm:col-5') !== false);
 	// The week beside the stepper is its short range; the long dates stay
 	// above the stepper from 768 px up.

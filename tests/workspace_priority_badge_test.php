@@ -29,7 +29,9 @@ function test_workspace_priority_badge_shared_in_js()
 {
 	$js = workspace_priority_badge_source('assets/js/workspace.js');
 	pg_assert_same(0, preg_match("/'badge theme-danger', BOOT\.priorities\[/", $js), 'taskRows() no longer draws high and urgent as the same danger badge');
-	pg_assert_same(2, preg_match_all("/'pg-pill ws-priority ' \+ \(task\.priority === 'urgent' \? 'pg-tone-rose' : 'pg-tone-amber'\)/", $js), 'taskRows() and homeDue() draw the same priority badge');
+	pg_assert_contains("var priority = parts.priority(task, helpers);", $js, 'the Today card draws it too');
+	pg_assert_contains("put(row, parts.priority(task, helpers), 'ws-priority');", $js, 'taskRows() draws the badge My Tasks draws');
+	pg_assert_contains("'pg-pill ' + ((task.priority === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber')", workspace_priority_badge_source('assets/js/workspace_my_tasks.js'), 'the same tones');
 	pg_assert_same(0, preg_match('/ws-home-priority/', $js), 'the Today-only badge class is gone');
 }
 

@@ -8,7 +8,7 @@ module: submitted_form_list
 - The export (`view_submitted_forms.php`) writes the record's own columns first, `pg_submitted_form_export_columns()` (form_name, reference_code, status, … form_editor, then quiz_score for a quiz), then one column per field by `form_fields.name`.
 - Many template forms have a field named `status`, so an exported file had two `status` headings and the import put both into the field: 'Incomplete' next to the real value (#5590).
 - `pg_submitted_form_import_fixed_columns($columns)` counts the leading headings when the file starts with all fixed columns in the export's order (case aside); those columns fill no field. A hand-made file without them maps every heading as before.
-- The fixed status cell sets `forms.complete`: `pg_submitted_form_import_complete()` is '0' for "Incomplete" in English or the panel language, else '1'. Before, every imported record was complete.
+- The fixed status cell sets `forms.complete`: `pg_submitted_form_import_complete()` reads the status words of every panel language (`submitted-form-import-status-words.md`). Before, every imported record was complete.
 - One column fills a field: a later heading of an already mapped field is left out and named in a warning ("These columns name a field an earlier column already fills…").
 
 ## How are date, date and time, and time cells stored?

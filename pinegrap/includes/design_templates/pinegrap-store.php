@@ -655,10 +655,10 @@ $file = function ($id, $name, $folder, $accept = 'image/*', $required = false) u
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };
@@ -2430,7 +2430,7 @@ $widgets = array(
                     $el('div', 'card h-100 border-0 shadow-sm rounded-4', lang('Person Card'), array(
                         $el('div', 'card-body d-flex align-items-start gap-3', lang('Card Body'), array(
                             $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                                'https://picsum.photos/seed/pinegrap-person/128/128', lang('Photo')),
+                                'https://picsum.photos/seed/pinegrap-person/128/128', lang('Photo'), array('width' => '64', 'height' => '64')),
                             $el('div', 'min-w-0', lang('Details'), array(
                                 $heading('h2', lang('Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                                 $para(lang('Customer Support'), 'small text-body-secondary mb-2', $bind('job_title')),
@@ -3197,6 +3197,8 @@ foreach ($pages as $i => $p) {
 // draw everything else. They keep a palette's primary and second coloured
 // text readable where the page's own colours do not reach it.
 $store_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('lg'),
     // The numbered steps of the affiliate page: a round badge of one size.
     '.ps-step-number{width:2rem;height:2rem}',
     // Light theme, grey sections: Coral's primary is made readable on the
@@ -3244,7 +3246,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.1',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

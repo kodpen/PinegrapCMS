@@ -164,7 +164,7 @@ function pg_import_precheck_contact($item)
         return lang('The row names nobody.');
     }
 
-    if (($values['email_address'] !== '') && ((int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($values['email_address']) . "' LIMIT 1") > 0)) {
+    if (pg_contact_of_address($values['email_address']) > 0) {
         return lang('A contact with this e-mail address exists already.');
     }
 

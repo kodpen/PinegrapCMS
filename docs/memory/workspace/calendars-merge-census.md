@@ -6,7 +6,7 @@ description: MC4 census (2026-12-22), part 1: what the site's Calendars and even
 ## Which decisions already keep them apart?
 - Owner (2026-11-14): the calendar stays the Workspace's and My calendar is a screen of its own (`workflow/decisions-made-workspace-27.md`). A plan is never a `ws_events` row; one store, drawer or engine for plan items and plans waits for his yes (`workspace-plan-drawers-look.md`).
 - Bookings bring no new calendar engine, leave the site's calendars alone and have no `ws_events` row (`commerce/bookings-decisions.md`, `workspace-bookings.md`).
-- No decision was found on showing the site's events in the Workspace. Today neither side shows the other's.
+- The Workspace shows the site's events as a read-only layer (`workspace-site-calendars-layer.md`); the site's side shows none of the Workspace's.
 
 ## What can the site's side do?
 - Way in: Calendars in the main menu, then a calendar (`calendars.php`); on the site a page or widget.

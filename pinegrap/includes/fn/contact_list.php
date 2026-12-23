@@ -561,7 +561,7 @@ function pg_contact_list_year_start($oldest, $now)
 {
     $start = pg_contact_list_range_start($oldest);
 
-    return ($start === null) ? (int) $now - 2678400 : $start;
+    return ($start === null) ? pg_calendar_days_later(-31, $now) : $start;
 }
 
 /**
@@ -1495,12 +1495,14 @@ function pg_contact_list_shows_groups($filter)
  * The contacts list as the list table driver's source
  * (includes/fn/list_table.php), for the screen, the rows action and the
  * selected-row actions (edit_contacts.php) alike. It is the screen's gate
- * too (validate_contacts_access()). The filters are the ones the screen
- * kept in the session; the duplicates view is small and ordered in PHP, so
- * it is printed whole and sorted in the browser.
+ * too (validate_contacts_access()). The filters are the ones the page was
+ * drawn with, named by 'list_tab' (includes/fn/list_tab.php), else the ones
+ * the screen kept in the session; the duplicates view is small and ordered
+ * in PHP, so it is printed whole and sorted in the browser.
  *
  * @param array $user   the signed-in user
- * @param array $params the list's parameters: 'filter' (the view)
+ * @param array $params the list's parameters: 'filter' (the view),
+ *                      'list_tab' (the key of the page's filters)
  * @return array|null pg_list_table_source(), or null when the user may not
  *                    open the list or this view
  */
@@ -1510,13 +1512,42 @@ function pg_contact_list_source($user, $params)
         return null;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
-
     $filter = pg_contact_list_filter_name((is_array($params) && isset($params['filter']) && is_string($params['filter'])) ? $params['filter'] : '');
 
     if (!pg_contact_list_view_allowed($user, $filter)) {
         return null;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+
+    $tab = pg_list_tab_state('view_contacts', $params['list_tab'] ?? '');
+
+    if ($tab === null) {
+        return pg_contact_list_kept_source($user, $filter);
+    }
+
+    // The filters picked last, maybe in another tab, stay the kept ones.
+    $kept = $_SESSION['software']['view_contacts'] ?? array();
+    $_SESSION['software']['view_contacts'] = $tab;
+
+    try {
+        return pg_contact_list_kept_source($user, $filter);
+    } finally {
+        $_SESSION['software']['view_contacts'] = $kept;
+    }
+}
+
+/**
+ * The list's source by the filters in the session, for a user who may open
+ * the view (pg_contact_list_source()).
+ *
+ * @param array  $user   the signed-in user
+ * @param string $filter pg_contact_list_filter_name()'s answer
+ * @return array pg_list_table_source()
+ */
+function pg_contact_list_kept_source($user, $filter)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
     $groups = pg_contact_list_groups($user);
     pg_contact_list_prepare($user, $groups);
@@ -1551,7 +1582,7 @@ function pg_contact_list_source($user, $params)
         },
         'all' => $duplicates,
         'empty' => pg_contact_list_empty_text($filter, db_value("SELECT id FROM contacts LIMIT 1") !== null, (int) $user['role'] < 3),
-        'params_out' => array('filter' => $filter),
+        'params_out' => array('filter' => $filter, 'list_tab' => pg_list_tab_keep('view_contacts', (array) $_SESSION['software']['view_contacts'])),
         // The cells that change in place (pg_contact_quick_edit_columns()),
         // written by the list's own screen with the contact screen's checks.
         'edit' => array('url' => 'view_contacts.php?filter=' . rawurlencode($filter), 'columns' => $quick_edit),

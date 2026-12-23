@@ -62,9 +62,9 @@ if (!$_POST) {
         
         $output_contact_groups .= '
         <div class="col-12 md:col-4 my-3">
-            <div class="form-field">
-                <div class="switch"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class=""/></div>
-                <label class="" for="contact_group_' . $contact_group['id'] . '"> ' . h($contact_group['name']) . '</label>
+            <div class="d-flex align-items-center gap-3">
+                <input type="checkbox" class="pg-switch" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1">
+                <label class="pg-text-2 text-break" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label>
             </div>
         </div>';
        
@@ -124,6 +124,7 @@ if (!$_POST) {
                                         <label for="only_import_unique_contacts">' . lang('Only import contacts with unique email addresses') . '</label>
                                     </div>
                                 </div>
+                                ' . pg_contact_import_opt_in_switch() . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -211,12 +212,18 @@ if (!$_POST) {
                     });
                 })();
             </script>
+            ' . pg_contact_import_opt_in_script('import_contacts.php') . '
         </div>
     </div>
 </main>' .
     output_footer();
 
 } else {
+    // The form asks about the chosen file before the import, in JSON.
+    if (isset($_POST['read_headings'])) {
+        pg_contact_import_answer_headings('convert_column_name');
+    }
+
     validate_token_field();
 
     // A workbook comes in as the CSV file of its chosen sheet.
@@ -283,6 +290,10 @@ if (!$_POST) {
         }
     }
 
+    // The file's Opt In column, false for none: the screen's switch counts then.
+    $opt_in_key = array_search('opt_in', $column_names, true);
+    $opt_in_agreed = $_POST['opt_in_agreed'] ?? '';
+
     // The text columns' lengths, so a longer value is cut with a word in the
     // result instead of silently by the non-strict session.
     $column_lengths = pg_import_column_lengths(db_items("SHOW COLUMNS FROM contacts"));
@@ -291,7 +302,7 @@ if (!$_POST) {
     $problems = array();
 
     // The insert's values for one row, its problems added to $problems.
-    $contact_values = function ($row, $line) use ($column_names, $columns, $column_lengths, &$problems) {
+    $contact_values = function ($row, $line) use ($column_names, $columns, $column_lengths, $opt_in_key, $opt_in_agreed, &$problems) {
         $data_list = '';
 
         foreach ($column_names as $key => $column) {
@@ -313,6 +324,10 @@ if (!$_POST) {
             $data_list .= "'" . escape($read['value']) . "', ";
         }
 
+        if ($opt_in_key === false) {
+            $data_list .= "'" . pg_contact_import_opt_in(false, '', $opt_in_agreed)['value'] . "', ";
+        }
+
         return $data_list;
     };
 
@@ -325,6 +340,9 @@ if (!$_POST) {
     $column_list = '';
     foreach ($column_names as $key => $value) {
         $column_list .= "$value, ";
+    }
+    if ($opt_in_key === false) {
+        $column_list .= 'opt_in, ';
     }
     $column_list .= 'user, timestamp';
     
@@ -353,6 +371,12 @@ if (!$_POST) {
 
     // Contacts the file makes opted in whose address opted out earlier.
     $kept_opted_out = 0;
+
+    // The contacts this import added opted in, by id, and how many contacts
+    // that were on file before it a no in the file opted out.
+    $added_opted_in = array();
+    $opted_out_on_file = 0;
+    $added_ids = array();
 
     // Contacts created and not yet in the audit trail: written in batches, so
     // a large file neither reads every new row at once nor one at a time.
@@ -388,6 +412,8 @@ if (!$_POST) {
         if ($line_has_value == true) {
             $rows_with_values++;
             $contact_id = 0;
+            $row_opt_in = pg_contact_import_opt_in($opt_in_key !== false, ($opt_in_key !== false) ? ($row[$opt_in_key] ?? '') : '', $opt_in_agreed);
+            $kept_before = $kept_opted_out;
 
             // The address as it is stored, for the insert and for every
             // comparison below.
@@ -487,6 +513,31 @@ if (!$_POST) {
                     break;
             }
             
+            if ($contact_id) {
+                $added_ids[$contact_id] = true;
+
+                // Opted in, unless the address opted out earlier.
+                if (($row_opt_in['value'] === '1') && ($kept_opted_out === $kept_before)) {
+                    $added_opted_in[$contact_id] = true;
+
+                    if ($opt_in_key === false) {
+                        pg_contact_import_consent(isset($email_address_key) ? $row[$email_address_key] : '', $contact_id);
+                    }
+                }
+            }
+
+            // A no in the file counts for the address, also when the row
+            // itself is left out because a contact with it exists.
+            if ($row_opt_in['refused'] && isset($email_address_key)) {
+                foreach (pg_contact_import_refuse_address($row[$email_address_key], $contact_id, $audit_created) as $refused_id) {
+                    if (isset($added_ids[$refused_id])) {
+                        unset($added_opted_in[$refused_id]);
+                    } else {
+                        $opted_out_on_file++;
+                    }
+                }
+            }
+
             // if contact was created, assign contact to contact groups
             if ($contact_id) {
                 // loop through all checked contact groups
@@ -544,6 +595,12 @@ if (!$_POST) {
     $liveform_view_contacts = new liveform('view_contacts');
     $liveform_view_contacts->add_notice( lang(array('string'=>'{var:1} contacts were imported','vars'=>pg_format_number($imported_contacts, 0))) );
 
+    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out);
+
+    foreach ($opt_in_result['notices'] as $notice) {
+        $liveform_view_contacts->add_notice(h($notice));
+    }
+
     if (pg_csv_headings_text($unknown_headings) !== '') {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
     }
@@ -552,8 +609,8 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
     }
 
-    if ($kept_opted_out > 0) {
-        $liveform_view_contacts->add_warning(h(lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept_opted_out, 0))))));
+    foreach ($opt_in_result['warnings'] as $warning) {
+        $liveform_view_contacts->add_warning(h($warning));
     }
 
     // The first rows changed or skipped, each with its line and reason. A

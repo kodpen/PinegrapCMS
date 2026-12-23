@@ -189,7 +189,7 @@ function test_walk_in_queue_places_only_a_closed_desk_is_removed()
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_places.php');
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
 	pg_assert_contains("AND place_id = ? AND state = 'closed'", $module, 'the delete keeps the desk unless closed');
-	pg_assert_contains("pg_waiting_desk_removable(\$desk['state'])", $screen, 'Remove is offered only on a closed desk');
+	pg_assert_contains("pg_waiting_desk_removable(\$desk['state']) || \$desk['left']", $screen, 'Remove is offered only on a closed desk');
 }
 
 function test_walk_in_queue_places_a_removed_key_is_never_given_again()
@@ -225,4 +225,23 @@ function test_walk_in_queue_places_a_removed_key_is_never_given_again()
 
 	pg_assert_same(array('s1', 's2', 's5'), array_column($again['place']['services'], 'key'), 's4, removed in an earlier save, is not given again');
 	pg_assert_same(array('p1', 'p2', 'p5'), array_column($again['place']['settings']['priority'], 'key'), 'p4, removed in an earlier save, is not given again');
+}
+
+// A desk whose person was deleted or disabled with it open can be closed by
+// nobody: the next staff member opens it, and it can be removed.
+function test_waiting_desk_left_by_a_person_who_is_gone()
+{
+	pg_assert_true(pg_waiting_desk_left('open', null, 0), 'the account was deleted');
+	pg_assert_true(pg_waiting_desk_left('paused', 'ada', 1700000000), 'the account is disabled');
+	pg_assert_false(pg_waiting_desk_left('open', 'ada', 0), 'somebody works at it');
+	pg_assert_false(pg_waiting_desk_left('closed', null, 0), 'closed as it should be');
+
+	pg_assert_true(pg_waiting_desk_free(array('state' => 'open', 'left' => true)));
+	pg_assert_true(pg_waiting_desk_free(array('state' => 'closed', 'left' => false)));
+	pg_assert_false(pg_waiting_desk_free(array('state' => 'paused', 'left' => false)));
+
+	$open = pg_test_function_source('pg_waiting_desk_open');
+	pg_assert_true(strpos($open, 'pg_waiting_desk_release_left(') !== false && strpos($open, 'pg_waiting_desk_release_left(') < strpos($open, 'UPDATE waiting_desks'), 'freed before it is opened');
+	pg_assert_contains('pg_waiting_desk_release_left(', pg_test_function_source('pg_waiting_desk_remove'));
+	pg_assert_contains('pg_waiting_desk_free($desk)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue_desk.php'), 'the screen offers it');
 }

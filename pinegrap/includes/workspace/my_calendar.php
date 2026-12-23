@@ -154,11 +154,13 @@ function ws_my_calendar_task_item($row, $people, $today)
  * @param array  $viewer ws_viewer()
  * @param string $view   month | week | list
  * @param string $anchor Y-m-d, a day of the range ('' for today)
+ * @param bool   $site_calendars the site's calendars the reader may open are
+ *                       laid on the days too (site_calendars.php)
  * @return array view, label, from, to, prev, next, today, days (in order,
  *               each date, day, label, today, weekend, in_range, tasks,
  *               events), spans (tasks over several days), weekdays, layers
  */
-function ws_my_calendar($viewer, $view, $anchor = '')
+function ws_my_calendar($viewer, $view, $anchor = '', $site_calendars = false)
 {
     $me = (int) $viewer['id'];
     $today = date('Y-m-d');
@@ -306,12 +308,20 @@ function ws_my_calendar($viewer, $view, $anchor = '')
         $days = ws_personal_plans_place($days, $plans, $me, $names);
     }
 
+    // ── The site's calendars, read-only ──
+
+    if ($site_calendars) {
+        $days = ws_site_calendar_days($days, $viewer);
+    }
+
     foreach ($days as $date => $day) {
         $days[$date]['events'] = ws_my_calendar_sort_events($day['events']);
 
-        // The week's hour grid: where each item with a time stands.
+        // The week's hour grid: where each item with a time stands; on a
+        // phone the week is one day, named in the bar.
         if ($range['view'] === 'week') {
             $days[$date]['hours'] = ws_my_calendar_day_hours($days[$date]);
+            $days[$date]['title'] = ws_my_calendar_day_title($date);
         }
     }
 
@@ -323,8 +333,6 @@ function ws_my_calendar($viewer, $view, $anchor = '')
     return array(
         'view'     => $range['view'],
         'label'    => ws_my_calendar_label($range),
-        // The same range in short words, for the bar on a phone.
-        'label_short' => ws_my_calendar_label_short($range),
         'anchor'   => $range['anchor'],
         'from'     => $from,
         'to'       => $to,
@@ -497,12 +505,14 @@ function ws_my_calendar_sort_events($events)
 
 /**
  * The range's title: "November 2026" for a month, "9 – 15 November 2026"
- * for a week or a list.
+ * for a week or a list, the days written as the language does ("9. – 15.
+ * November 2026" in German, "9 – 15 de noviembre de 2026" in Spanish).
  *
- * @param array $range ws_my_calendar_range()
+ * @param array       $range    ws_my_calendar_range()
+ * @param string|null $language the active one when null
  * @return string
  */
-function ws_my_calendar_label($range)
+function ws_my_calendar_label($range, $language = null)
 {
     if ($range['view'] === 'month') {
         return ws_calendar_month_label($range['month']);
@@ -510,48 +520,30 @@ function ws_my_calendar_label($range)
 
     $from = strtotime($range['from'] . ' 12:00:00');
     $to = strtotime($range['to'] . ' 12:00:00');
-    $to_label = date('j', $to) . ' ' . ws_calendar_month_label(date('Y-m', $to));
+    $to_label = pg_date_day_month($to, true, $language);
 
     if (date('Y-m', $from) === date('Y-m', $to)) {
-        return date('j', $from) . ' – ' . $to_label;
+        return date('j', $from) . (pg_date_day_dot($language, 'day_month') ? '.' : '') . ' – ' . $to_label;
     }
 
-    return date('j', $from) . ' ' . ws_calendar_month_label(date('Y-m', $from)) . ' – ' . $to_label;
+    return pg_date_day_month($from, true, $language) . ' – ' . $to_label;
 }
 
 /**
- * The range's title short enough for a phone's bar: "Nov 2026" for a month,
- * "9 – 15 Nov" or "30 Nov – 6 Dec" for a week (no year), "14 Nov" for the
- * list, the day it runs on from. Pure.
+ * One day as the bar of a phone names it in the week view: the short
+ * weekday, the day, the whole month and the year ("Mo., 21. Dezember 2026"
+ * in German).
  *
- * @param array $range ws_my_calendar_range()
+ * @param string      $date     Y-m-d
+ * @param string|null $language the active one when null
  * @return string
  */
-function ws_my_calendar_label_short($range)
+function ws_my_calendar_day_title($date, $language = null)
 {
-    $names = array_combine(range(1, 12), array_values(pg_short_month_names()));
+    $time = strtotime($date . ' 12:00:00');
+    $weekdays = ws_weekday_short_names();
 
-    if ($range['view'] === 'month') {
-        $time = strtotime($range['month'] . '-01 12:00:00');
-
-        return $names[(int) date('n', $time)] . ' ' . date('Y', $time);
-    }
-
-    $from = strtotime($range['from'] . ' 12:00:00');
-
-    // The list runs on from its day: that day alone names it.
-    if ($range['view'] === 'list') {
-        return date('j', $from) . ' ' . $names[(int) date('n', $from)];
-    }
-
-    $to = strtotime($range['to'] . ' 12:00:00');
-    $to_label = date('j', $to) . ' ' . $names[(int) date('n', $to)];
-
-    if (date('Y-m', $from) === date('Y-m', $to)) {
-        return date('j', $from) . ' – ' . $to_label;
-    }
-
-    return date('j', $from) . ' ' . $names[(int) date('n', $from)] . ' – ' . $to_label;
+    return $weekdays[(int) date('N', $time)] . (pg_date_day_dot($language, 'day_month') ? '., ' : ' ') . pg_date_day_month($time, true, $language);
 }
 
 /**
@@ -573,6 +565,8 @@ function ws_my_calendar_js_strings()
         'nothing'       => lang('Nothing on your calendar in these days.'),
         'nothing_day'   => lang('Nothing on your calendar this day.'),
         'own_calendar'  => lang('Your own calendar'),
+        // The day menu's row beside New plan names where the item goes.
+        'add_to_board'  => lang('Add to the Planning Board'),
         // A plan or task moved by a drag or "Move to…" (workspace_my_calendar_move.js).
         'open'          => lang('Open it'),
         'move_to'       => lang('Move to...'),

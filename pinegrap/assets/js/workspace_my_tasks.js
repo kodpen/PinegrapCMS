@@ -2,24 +2,37 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the list of My Tasks: the open tasks gathered by date under
- * labels that fold, a task one line.
+ * labels that fold, a task one line; and the parts every task row draws.
  *
  * assets/js/workspace.js asks this file for the list and lends it its own
- * helpers (api, t, el, icon, button, ...) and the parts of a task row it
- * keeps (the row's menu, the progress bar):
- *   PGWsMyTasks.list(container, tasks, grouped, helpers, parts, onChange, fresh)
+ * helpers (rowHelpers(): api, t, el, icon, button, progressBar, taskMenu, ...):
+ *   PGWsMyTasks.list(container, tasks, grouped, helpers, onChange, fresh)
  * and for the line that adds a task above the groups of the Mine view:
  *   PGWsMyTasks.addLine(helpers, { onAdded(taskId), openDrawer(title, onSaved) })
  *     -> { node, shown(on) }
  * A fresh task id opens the group that holds it for that drawing, without
  * keeping it open.
  *
+ * The parts of a task's row are built here once, and row() below, taskRows()
+ * in workspace.js and a Board card (taskCard(), workspace_board_channel.js)
+ * only place them. Each gives a node, or null for a task that has none:
+ *   PGWsMyTasks.parts.stage | priority | progress | madeBy | agentChannel
+ *       (task, helpers)
+ *   PGWsMyTasks.parts.files | notes (task, helpers, className)
+ *   PGWsMyTasks.parts.done(task, helpers, onChange, tick)
+ *   PGWsMyTasks.parts.menu(node, task, helpers, onChange)
+ *   PGWsMyTasks.parts.menuTask(item, blockers) -> what taskMenu() reads
+ *   PGWsMyTasks.parts.mark(task, helpers, onChange) -> done, or the state of
+ *     a task the reader may not change
+ *   PGWsMyTasks.parts.refocus(container, kind) after rows were drawn again;
+ *     kind 'today' for Today's card, else the rows of taskRows()
+ *
  * The server sends each task's group (due_group: overdue, today, week,
  * later, none) worked out on the reader's day (ws_task_due_group(),
  * includes/workspace/tasks.php); the list keeps the server's order inside
  * a group. The groups folded stay folded in this browser (localStorage
- * 'ws-tasks-folded'). A channel's Tasks tab and a record's window keep the
- * rows of taskRows() in workspace.js.
+ * 'ws-tasks-folded'). A channel's List, its Tasks tab and a record's window
+ * keep the rows of taskRows() in workspace.js.
  *
  * Served minified inside assets/js/workspace.min.js (pg_js_bundles(),
  * includes/fn/output.php); after editing run `php tools/build_js.php`.
@@ -69,56 +82,210 @@
         }
     }
 
-    // The Mark done circle at the start of a row. A task the reader may not
-    // change, or a closed one, shows its state in its place instead.
-    function doneMark(task, h, onChange) {
-        if (task.can_edit && task.open) {
-            var node = h.button('pg-icon-button pg-icon-button-sm ws-mt-done', '', 'bi-circle', h.t('mark_done'));
+    // ── The parts of a task's row ──────────────────────────────────────
 
-            node.appendChild(h.icon('bi-check-circle', 'ws-mt-done-tick'));
-            node.addEventListener('click', function (event) {
-                var focused = (document.activeElement === node);
+    function put(box, node) {
+        if (node) {
+            box.appendChild(node);
+        }
+    }
 
-                event.stopPropagation();
-                node.disabled = true;
-
-                function again() {
-                    if (focused) {
-                        refocus = { at: rowPlace(node), until: Date.now() + 10000, noticed: !!node.closest('.ws-mt-noticed') };
-                    }
-
-                    onChange();
-                }
-
-                h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
-                    h.toast(h.t('task_saved'), 'success');
-                    again();
-                }).catch(function (error) {
-                    node.disabled = false;
-                    h.fail(error);
-
-                    // The server's refusal (its errors carry a field): the
-                    // task is not what the row says any more.
-                    if (error && ('field' in error)) {
-                        again();
-                    }
-                });
-            });
-
-            return node;
+    // The channel's own column, named apart from its status, as a quiet chip
+    // (channel_stages.php).
+    function stageChip(task, h) {
+        if (!task.stage_chip) {
+            return null;
         }
 
-        var mark = h.el('span', 'ws-mt-done is-still');
+        var chip = h.el('span', 'ws-stage-chip');
 
-        mark.appendChild(h.icon(task.open ? 'bi-circle' : ((task.status === 'done') ? 'bi-check-circle-fill' : 'bi-dash-circle')));
-        mark.title = task.status_label || '';
+        chip.appendChild(h.el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
+        chip.appendChild(h.el('span', 'ws-stage-chip-name', task.stage_chip));
+        chip.title = task.stage_chip;
+
+        return chip;
+    }
+
+    // High (amber) and Urgent (rose) alone, as a pill with the word.
+    function priorityPill(task, h) {
+        if ((task.priority !== 'urgent') && (task.priority !== 'high')) {
+            return null;
+        }
+
+        return h.el('span', 'pg-pill ' + ((task.priority === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber'), (h.boot().priorities || {})[task.priority] || task.priority);
+    }
+
+    // An icon and a number, the words on hover; className is the place's own.
+    function countMark(count, iconName, label, h, className) {
+        if (!count) {
+            return null;
+        }
+
+        var mark = h.el('span', 'ws-mt-count ' + className);
+
+        mark.appendChild(h.icon(iconName));
+        mark.appendChild(document.createTextNode(String(count)));
+        mark.title = h.t(label, count);
 
         return mark;
     }
 
+    // The files the task tags: a paper clip and the count, no picture.
+    function filesMark(task, h, className) {
+        return countMark(task.files_count, 'bi-paperclip', 'files_count', h, className);
+    }
+
+    function notesMark(task, h, className) {
+        return countMark(task.notes_count, 'bi-chat-left-text', 'notes_count', h, className);
+    }
+
+    // The checklist's progress: the bar and the percent.
+    function progressMark(task, h) {
+        if (!task.progress) {
+            return null;
+        }
+
+        var share = h.el('span', 'ws-row-progress');
+
+        share.appendChild(h.progressBar(task.progress, true));
+        share.appendChild(h.el('span', '', h.t('percent', task.progress.percent)));
+        share.title = h.t('progress_text', task.progress.done, task.progress.total, task.progress.percent);
+
+        return share;
+    }
+
+    function robotMark(text, h) {
+        if (!text) {
+            return null;
+        }
+
+        var mark = h.el('span', 'ws-mt-sub-part');
+
+        mark.appendChild(h.icon('bi-robot'));
+        mark.appendChild(document.createTextNode(text));
+
+        return mark;
+    }
+
+    // A task an application created says so.
+    function madeBy(task, h) {
+        return robotMark(task.made_by_label, h);
+    }
+
+    // A task of an agent channel names its channel, so one assigned to the
+    // reader is told apart.
+    function agentChannel(task, h) {
+        return robotMark(task.agent_channel_name ? '#' + task.agent_channel_name : '', h);
+    }
+
+    // The Mark done button: the circle a My Tasks row starts with, or, with
+    // tick, the ticked circle a taskRows() row ends with. None for a task the
+    // reader may not change or a closed one.
+    function doneButton(task, h, onChange, tick) {
+        if (!task.can_edit || !task.open) {
+            return null;
+        }
+
+        var node = h.button('pg-icon-button pg-icon-button-sm' + (tick ? '' : ' ws-mt-done'), '', tick ? 'bi-check2-circle' : 'bi-circle', h.t('mark_done'));
+
+        if (!tick) {
+            node.appendChild(h.icon('bi-check-circle', 'ws-mt-done-tick'));
+        }
+
+        node.setAttribute('aria-label', h.t('mark_done') + ': ' + task.title);
+
+        node.addEventListener('click', function (event) {
+            var focused = (document.activeElement === node);
+
+            event.stopPropagation();
+            node.disabled = true;
+
+            function again() {
+                if (focused) {
+                    refocus = { at: rowPlace(node), until: Date.now() + 10000, list: listKind(node) };
+                }
+
+                onChange();
+            }
+
+            h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
+                h.toast(h.t('task_saved'), 'success');
+                again();
+            }).catch(function (error) {
+                var active = document.activeElement;
+
+                node.disabled = false;
+                h.fail(error);
+
+                // The server's refusal (its errors carry a field): the
+                // task is not what the row says any more.
+                if (error && ('field' in error)) {
+                    again();
+                } else if (focused && (!active || (active === document.body))) {
+                    // A disabled button loses the focus: it takes it back.
+                    node.focus();
+                }
+            });
+        });
+
+        return node;
+    }
+
+    // Up to three of the task's people, to write to.
+    function peopleItems(task, h) {
+        var people = task.assignees || [];
+
+        return people.map(function (person) {
+            return { icon: 'bi-chat-dots', label: h.t('direct_message_to', person.name), action: function () { h.directMessage(person.id); } };
+        }).filter(function (item, index) {
+            return (index < 3) && (people[index].id !== h.boot().me.id);
+        });
+    }
+
+    // The row's tag, dragged into a writing box, and its menu: the task's
+    // own with its people.
+    function rowMenu(node, task, h, onChange) {
+        h.refMark(node, 'task', task.id, task.title, 'bi-check2-square');
+        h.onContext(node, function () {
+            var people = peopleItems(task, h);
+
+            return h.taskMenu(task, onChange, people.length ? ['-'].concat(people) : []);
+        });
+    }
+
+    // What taskMenu() reads of a task drawn as a card or a bar. blockers are
+    // the open tasks it waits for where the place has them; else they are
+    // read once "Start work" is pressed. A Board card's own blocked_by is
+    // bare ids, done tasks too, so it is never taken for them.
+    function menuTask(item, blockers) {
+        return {
+            id: item.id,
+            number: item.number,
+            title: item.title,
+            status: item.status,
+            open: item.open,
+            due_date: item.due_date || '',
+            can_edit: item.can_edit,
+            can_delete: item.can_delete,
+            cover: item.cover || '',
+            files_count: item.files_count,
+            blocked_by: blockers || (window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(item.id) : [])
+        };
+    }
+
+    // ── The focus after a Mark done ────────────────────────────────────
+
+    // Which list a row stands in: "With a notification", My Tasks' own,
+    // Today's card, or the rows of taskRows().
+    function listKind(node) {
+        return node.closest('.ws-mt-noticed') ? 'noticed' : (node.closest('.ws-mt-list') ? 'list' : (node.closest('.ws-today-task') ? 'today' : 'rows'));
+    }
+
+    var ROWS = '.ws-mt-row, .ws-list-row, .ws-today-task';
+
     // The rows a keyboard reaches: those of an open group.
     function shownRows(box) {
-        return Array.prototype.filter.call(box.querySelectorAll('.ws-mt-row'), function (item) {
+        return Array.prototype.filter.call(box.querySelectorAll(ROWS), function (item) {
             var rows = item.closest('.ws-mt-rows');
 
             return !rows || !rows.hidden;
@@ -126,20 +293,21 @@
     }
 
     function rowPlace(node) {
-        var box = node.closest('.ws-mt-list');
+        var item = node.closest(ROWS);
+        var box = item && (item.closest('.ws-mt-list') || item.parentNode);
 
-        return box ? shownRows(box).indexOf(node.closest('.ws-mt-row')) : -1;
+        return box ? shownRows(box).indexOf(item) : -1;
     }
 
     // After a Mark done: the focus, lost with the old rows, goes to the row
     // that took the done one's place (the last one when it was the last).
-    // Only while nothing else has taken the focus meanwhile. inNoticed says
-    // the rows are those of "With a notification", which keep their own.
-    function restoreFocus(box, inNoticed) {
+    // Only while nothing else has taken the focus meanwhile. kind is
+    // listKind() of the rows just drawn: each list keeps its own focus.
+    function restoreFocus(box, kind) {
         var wanted = refocus;
         var active = document.activeElement;
 
-        if (!wanted || (wanted.noticed !== inNoticed)) {
+        if (!wanted || (wanted.list !== kind)) {
             return;
         }
 
@@ -152,15 +320,37 @@
         var rows = shownRows(box);
 
         if (rows.length) {
-            rows[Math.min(wanted.at, rows.length - 1)].focus();
+            var next = rows[Math.min(wanted.at, rows.length - 1)];
+
+            // Today's row is no button itself: the one that opens the task is.
+            (next.querySelector('.ws-today-task-open') || next).focus();
         }
+    }
+
+    // ── The list ───────────────────────────────────────────────────────
+
+    // The start of a row: the Mark done circle. A task the reader may not
+    // change, or a closed one, shows its state in its place instead.
+    function doneMark(task, h, onChange) {
+        var node = doneButton(task, h, onChange);
+
+        if (node) {
+            return node;
+        }
+
+        var mark = h.el('span', 'ws-mt-done is-still');
+
+        mark.appendChild(h.icon(task.open ? 'bi-circle' : ((task.status === 'done') ? 'bi-check-circle-fill' : 'bi-dash-circle')));
+        mark.title = task.status_label || '';
+
+        return mark;
     }
 
     // One task: the circle, the number, the title, when it is due, the
     // priority (High and Urgent alone) and the people's initials; under it
     // only what the line cannot say, the agent channel, the application
     // that made it and the checklist's progress.
-    function row(task, h, parts, onChange) {
+    function row(task, h, onChange) {
         // The task's unread notification lines (ws_notice_records()).
         var notice = parseInt(task.notice, 10) || 0;
         var node = h.el('div', 'pg-list-row ws-mt-row' + (task.open ? '' : ' is-read') + (notice ? ' is-noticed' : ''));
@@ -195,34 +385,14 @@
             head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));
         }
 
-        // The channel's own column, named apart from its status, as a quiet
-        // chip (channel_stages.php).
-        if (task.stage_chip) {
-            var stage = h.el('span', 'ws-stage-chip');
-
-            stage.appendChild(h.el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
-            stage.appendChild(h.el('span', 'ws-stage-chip-name', task.stage_chip));
-            stage.title = task.stage_chip;
-            meta.appendChild(stage);
-        }
+        put(meta, stageChip(task, h));
 
         if (task.due_date) {
             meta.appendChild(h.el('span', 'ws-mt-due' + (late ? ' is-late' : ''), task.due_label));
         }
 
-        // The files it tags: a paper clip and the count, no picture.
-        if (task.files_count) {
-            var clip = h.el('span', 'ws-mt-files');
-
-            clip.appendChild(h.icon('bi-paperclip'));
-            clip.appendChild(document.createTextNode(String(task.files_count)));
-            clip.title = h.t('files_count', task.files_count);
-            meta.appendChild(clip);
-        }
-
-        if ((task.priority === 'urgent') || (task.priority === 'high')) {
-            meta.appendChild(h.el('span', 'pg-pill ' + ((task.priority === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber'), (h.boot().priorities || {})[task.priority] || task.priority));
-        }
+        put(meta, filesMark(task, h, 'ws-mt-files'));
+        put(meta, priorityPill(task, h));
 
         // Letters only: a photo is not drawn on this line.
         if ((task.assignees || []).length) {
@@ -236,33 +406,19 @@
 
         var sub = h.el('div', 'ws-mt-sub');
 
-        if (task.agent_channel_name) {
-            var channel = h.el('span', 'ws-mt-sub-part');
-
-            channel.appendChild(h.icon('bi-robot'));
-            channel.appendChild(document.createTextNode('#' + task.agent_channel_name));
-            sub.appendChild(channel);
-        }
+        put(sub, agentChannel(task, h));
 
         // A sub-task: the parent's number (subtasks.php).
         if (task.parent) {
             sub.appendChild(h.el('span', 'ws-mt-sub-part', h.t('tr_part_of', task.parent.number)));
         }
 
-        if (task.made_by_label) {
-            var madeBy = h.el('span', 'ws-mt-sub-part');
+        put(sub, madeBy(task, h));
 
-            madeBy.appendChild(h.icon('bi-robot'));
-            madeBy.appendChild(document.createTextNode(task.made_by_label));
-            sub.appendChild(madeBy);
-        }
+        var share = progressMark(task, h);
 
-        if (task.progress) {
-            var share = h.el('span', 'ws-mt-sub-part ws-row-progress');
-
-            share.appendChild(parts.progressBar(task.progress, true));
-            share.appendChild(h.el('span', '', h.t('percent', task.progress.percent)));
-            share.title = h.t('progress_text', task.progress.done, task.progress.total, task.progress.percent);
+        if (share) {
+            share.classList.add('ws-mt-sub-part');
             sub.appendChild(share);
         }
 
@@ -279,7 +435,7 @@
 
         node.addEventListener('click', openTask);
         h.pressKeys(node, openTask);
-        parts.menu(node, task, onChange);
+        rowMenu(node, task, h, onChange);
 
         return node;
     }
@@ -341,7 +497,7 @@
 
     // A group: its label, a button that folds the rows under it, with the
     // count; the rows.
-    function group(key, label, tasks, h, parts, onChange, shut) {
+    function group(key, label, tasks, h, onChange, shut) {
         var box = h.el('section', 'ws-mt-group');
         var heading = h.el('h2', 'ws-mt-group-head');
         var toggle = h.el('button', 'pg-group-label ws-mt-group-toggle');
@@ -374,7 +530,7 @@
         set(shut);
 
         tasks.forEach(function (task) {
-            rows.appendChild(row(task, h, parts, onChange));
+            rows.appendChild(row(task, h, onChange));
         });
 
         heading.appendChild(toggle);
@@ -387,7 +543,7 @@
     // The list: grouped by date (the open tasks without a search), else
     // one list in the server's order. fresh is the id of a task just made
     // or saved: its group is drawn open even when it was left folded.
-    function list(container, tasks, grouped, h, parts, onChange, fresh) {
+    function list(container, tasks, grouped, h, onChange, fresh) {
         var box = h.el('div', 'ws-mt-list');
         var freshId = parseInt(fresh, 10) || 0;
 
@@ -395,10 +551,10 @@
 
         if (!grouped) {
             tasks.forEach(function (task) {
-                box.appendChild(row(task, h, parts, onChange));
+                box.appendChild(row(task, h, onChange));
             });
             container.appendChild(box);
-            restoreFocus(box, false);
+            restoreFocus(box, 'list');
 
             return;
         }
@@ -422,19 +578,19 @@
             });
 
             if (inGroup.length) {
-                box.appendChild(group(item[0], h.t(item[1]), inGroup, h, parts, onChange, !!folded[item[0]] && !holdsFresh));
+                box.appendChild(group(item[0], h.t(item[1]), inGroup, h, onChange, !!folded[item[0]] && !holdsFresh));
             }
         });
 
         container.appendChild(box);
-        restoreFocus(box, false);
+        restoreFocus(box, 'list');
     }
 
     // The group "With a notification" over the list, in List and in Board:
     // every task the My Tasks cell counts (ws_tasks' noticed), whatever its
     // state, the view or the filters; it folds as the date groups do and
     // opens at first. With none, the pane is hidden: no heading, no text.
-    function noticed(pane, tasks, h, parts, onChange) {
+    function noticed(pane, tasks, h, onChange) {
         h.clear(pane);
         // The round look of the list's card, with its touch sizes on a phone.
         pane.classList.add('pg-round');
@@ -446,9 +602,9 @@
 
         var box = h.el('div', 'ws-mt-list');
 
-        box.appendChild(group('noticed', h.t('mt_noticed'), tasks, h, parts, onChange, !!readFolded().noticed));
+        box.appendChild(group('noticed', h.t('mt_noticed'), tasks, h, onChange, !!readFolded().noticed));
         pane.appendChild(box);
-        restoreFocus(box, true);
+        restoreFocus(box, 'noticed');
     }
 
     // A row of the group is about to go while it holds the focus: the next
@@ -634,5 +790,24 @@
         };
     }
 
-    window.PGWsMyTasks = { list: list, noticed: noticed, read: read, addLine: addLine };
+    window.PGWsMyTasks = {
+        list: list,
+        noticed: noticed,
+        read: read,
+        addLine: addLine,
+        parts: {
+            stage: stageChip,
+            priority: priorityPill,
+            files: filesMark,
+            notes: notesMark,
+            progress: progressMark,
+            madeBy: madeBy,
+            agentChannel: agentChannel,
+            done: doneButton,
+            mark: doneMark,
+            menu: rowMenu,
+            menuTask: menuTask,
+            refocus: function (container, kind) { restoreFocus(container, kind || 'rows'); }
+        }
+    };
 })();

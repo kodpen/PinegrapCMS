@@ -737,7 +737,6 @@
 
     function post(row, state, value) {
         var body = new FormData();
-        body.append('token', config.token);
         body.append('wt_action', 'row_cell');
         body.append('wt_table', config.table);
         body.append('wt_column', state.cell.dataset.wsWtCol);
@@ -753,9 +752,22 @@
             }).join(','));
         }
 
-        return fetch(config.url, { method: 'POST', body: body, credentials: 'same-origin' })
-            .then(function (response) { return response.json(); })
-            .catch(function () { return { ok: false, error: '', message: texts.error || '' }; });
+        // The server refuses a form token before it writes anything, with an
+        // error page where every other answer is JSON: the token is then
+        // renewed and the cell sent once more.
+        function send() {
+            body.set('token', window.software_token || config.token);
+
+            return fetch(config.url, { method: 'POST', body: body, credentials: 'same-origin' });
+        }
+
+        return send().then(function (response) {
+            return response.json().catch(function () {
+                return window.pgPanelToken.renew().then(send).then(function (again) { return again.json(); });
+            });
+        }).catch(function (error) {
+            return { ok: false, error: '', message: (error && error.answer && error.answer.message) || texts.error || '' };
+        });
     }
 
     // Saves the field's cell when its value changed; direction 1 or -1
@@ -1004,5 +1016,18 @@
         }
 
         openRow(row);
+    });
+})();
+
+// The page's drawers (a row, New row, the columns) are posted by their own
+// button: their cross, Escape or a press beside them asks before it drops a
+// typed text.
+(function () {
+    if (!window.pgFormKeeper || !window.pgUI) {
+        return;
+    }
+
+    document.querySelectorAll('dialog.ws-wt-drawer').forEach(function (node) {
+        window.pgFormKeeper.guardWindow(node, { ui: window.pgUI.drawer });
     });
 })();

@@ -1,0 +1,73 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * ERP - the head an account's statement or a till's cash book carries on
+ * paper. Edit Account and Edit Till print their movements alone (Ctrl+P):
+ * the form, the menus and the buttons stay on the screen, so the sheet says
+ * here whose movements they are. The print rules are the "An ERP statement
+ * on paper" block of backend.src.css.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_ERP_ENTRY')) {
+    exit;
+}
+
+/**
+ * How many movements the table lists and the days they lie between, or ''
+ * for a table with none.
+ *
+ * @param array $rows  Rows with a doc_date (Y-m-d), oldest first
+ * @return string
+ */
+function erp_statement_print_period($rows)
+{
+    if (empty($rows)) {
+        return '';
+    }
+
+    $first = reset($rows);
+    $last = end($rows);
+
+    return lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array(
+        count($rows),
+        prepare_form_data_for_output((string) $first['doc_date'], 'date', false),
+        prepare_form_data_for_output((string) $last['doc_date'], 'date', false),
+    )));
+}
+
+/**
+ * The printed head: hidden on the screen, drawn above the table on paper.
+ *
+ * @param string $document  What the sheet is ("Statement", "Cash Book")
+ * @param string $title     Whose movements they are
+ * @param array  $facts     Label => plain text; an empty one is left out
+ * @param string $printed   When the page was made, as text
+ * @return string  HTML
+ */
+function erp_statement_print_head($document, $title, $facts, $printed)
+{
+    $issuer = defined('ORGANIZATION_NAME') ? trim((string) constant('ORGANIZATION_NAME')) : '';
+    $output_facts = '';
+
+    foreach ($facts as $label => $value) {
+        if (trim((string) $value) === '') {
+            continue;
+        }
+
+        $output_facts .= '<div><dt>' . h($label) . '</dt><dd>' . h($value) . '</dd></div>';
+    }
+
+    return '
+        <div class="erp-paper-head d-none">
+            <div class="erp-paper-line"><span>' . h($issuer) . '</span><span>' . h(lang('Generated at')) . ': ' . h($printed) . '</span></div>
+            <div class="erp-paper-document">' . h($document) . '</div>
+            <div class="erp-paper-title">' . h($title) . '</div>
+            <dl class="erp-paper-facts">' . $output_facts . '</dl>
+        </div>';
+}

@@ -2139,7 +2139,7 @@ function ws_mail_box_check_line($box)
         return h(lang('Not checked yet'));
     }
 
-    $when = date('d.m.Y H:i', (int) $box['checked_at']);
+    $when = pg_short_time_text((int) $box['checked_at']);
 
     if ((string) $box['last_error'] === '') {
         return '<i class="bi bi-check-circle fg-success me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Checked {var:1}', 'vars' => $when)));
@@ -2256,7 +2256,7 @@ function ws_mail_settings_card($self_url, $viewer, $form = null)
                     <div class="fw-semibold">' . h((string) $box['name']) . ' <span class="small fg-secondary">' . h((string) $box['address']) . '</span></div>
                     <div class="small fg-secondary">'
                         . $place
-                        . ' · ' . h(((int) $box['last_mail_at'] > 0) ? lang(array('string' => 'Last e-mail {var:1}', 'vars' => date('d.m.Y H:i', (int) $box['last_mail_at']))) : lang('No e-mail yet')) . '
+                        . ' · ' . h(((int) $box['last_mail_at'] > 0) ? lang(array('string' => 'Last e-mail {var:1}', 'vars' => pg_short_time_text((int) $box['last_mail_at']))) : lang('No e-mail yet')) . '
                     </div>
                     <div class="small fg-secondary">' . ws_mail_box_check_line($box) . '</div>
                 </div>';
@@ -2383,7 +2383,7 @@ function ws_mail_box_row_line($box, $place, $state)
     } elseif ((int) ($box['checked_at'] ?? 0) === 0) {
         $check = h(lang('Not checked yet'));
     } else {
-        $check = h(lang(array('string' => 'Checked {var:1}', 'vars' => date('d.m.Y H:i', (int) $box['checked_at']))))
+        $check = h(lang(array('string' => 'Checked {var:1}', 'vars' => pg_short_time_text((int) $box['checked_at']))))
             . (($state['error'] !== '') ? ': ' . h($state['error']) : '');
     }
 

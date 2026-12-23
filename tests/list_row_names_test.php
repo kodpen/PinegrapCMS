@@ -102,10 +102,10 @@ function test_list_row_names_submitted_form_row()
 
 function test_list_row_names_order_row()
 {
-	$source = list_row_names_source('view_orders.php');
-	pg_assert_contains("urlencode(PATH . SOFTWARE_DIRECTORY . '/view_orders.php'), h(\$output_row_name))", $source, 'the row is named by its link');
-	pg_assert_contains("\$output_row_name = (trim((string) \$order_number) !== '') ? \$order_number : \$output_customer;", $source, 'a cart is named by its customer (billing name, company, else contact)');
-	pg_assert_contains("\$output_row_name = '#' . \$id;", $source);
+	$source = list_row_names_source('includes/fn/order_page_list.php');
+	pg_assert_contains("'back' => PATH . SOFTWARE_DIRECTORY . '/view_orders.php',", $source, 'the way back is the list');
+	pg_assert_contains("pg_commerce_list_open_link(\$url, h(\$output_row_name))", $source, 'the row is named by its link');
+	pg_assert_contains("\$output_row_name = (trim(\$order_number) !== '') ? \$order_number : ((\$output_customer !== '') ? \$output_customer : '#' . \$id);", $source, 'a cart is named by its customer (billing name, company, else contact), else by its id');
 }
 
 function test_list_row_names_page_seo_links()

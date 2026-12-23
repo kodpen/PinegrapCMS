@@ -246,7 +246,7 @@ function pg_privacy_inventory()
         // Accounting.
         'erp_accounts' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Customer accounts of the accounting', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('id', 'int')),
-        'erp_audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
+        'erp_audit_log' => array('categories' => array('identity', 'contact', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
             'purpose' => 'The audit trail of the accounting', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'erp_invoices' => array('categories' => array('identity', 'contact', 'address', 'order_payment'), 'subjects' => array('customer'),
             'purpose' => 'Invoices', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
@@ -585,6 +585,11 @@ function pg_privacy_transfers_live($site_country)
     if (pg_vendor_feedback_shown(defined('PRIVATE_LABEL') && PRIVATE_LABEL, pg_demo())) {
         $transfers['vendor_feedback'] = pg_vendor_feedback_transfer($site_country);
     }
+
+    // The free photo searches of the assistants and of "Describe it".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
+
+    $transfers['photo_route'] = pg_photo_route_transfer();
 
     return $transfers;
 }

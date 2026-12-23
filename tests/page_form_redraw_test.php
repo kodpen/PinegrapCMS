@@ -143,6 +143,33 @@ function test_page_form_redraw_type_properties()
 	pg_assert_same(array(), pg_page_form_redraw_type_properties(array(), 'standard', array('name' => 'x')), 'a type without properties');
 }
 
+function test_page_form_redraw_boxes()
+{
+	pg_assert_same(true, pg_page_form_redraw_box(array(), 'a', 1), 'nothing refused: as stored');
+	pg_assert_same(false, pg_page_form_redraw_box(array('type' => 'custom form'), 'a', 1), 'unticked and refused');
+	pg_assert_same(true, pg_page_form_redraw_box(array('type' => 'custom form', 'a' => '1'), 'a', 0), 'ticked and refused');
+	pg_assert_same(true, pg_page_form_redraw_box(array('type' => 'custom form'), 'a', 1, 'a_shown'), 'a box the form did not draw');
+	pg_assert_same(false, pg_page_form_redraw_box(array('name_redirect' => '0'), 'name_redirect', true, 'name_redirect'), 'the old address box switched off');
+
+	$stored = array(4 => array('form_list_view_page_id' => 4, 'form_list_view_name' => 'Old', 'subject_form_field_id' => 9));
+	$offered = array(array('page_id' => 4), array('page_id' => 5));
+	pg_assert_same($stored, pg_page_form_redraw_directory_links($stored, $offered, array()));
+	$links = pg_page_form_redraw_directory_links($stored, $offered, array('type' => 'form view directory', 'form_view_directory_form_list_view_5' => '1', 'form_view_directory_form_list_view_5_name' => 'New'));
+	pg_assert_same(array(5), array_keys($links));
+	pg_assert_same('New', $links[5]['form_list_view_name']);
+
+	pg_page_form_redraw_type_properties(array(), 'standard', array('type' => 'standard'));
+	pg_assert_same(array('type' => 'standard'), pg_page_form_redraw_post(), 'kept for the boxes of other tables');
+	pg_page_form_redraw_type_properties(array(), 'standard', array());
+	pg_assert_same(array(), pg_page_form_redraw_post());
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+
+	foreach (array("? \$page_id : 0, \$posted)", 'pg_page_form_redraw_directory_links($selected_form_list_views,', "pg_page_form_redraw_box(\$posted, 'calendar_view_calendar_'", "pg_page_form_redraw_box(\$posted, 'calendar_event_view_calendar_'") as $use) {
+		pg_assert_contains($use, $source, 'drawn from the refused save: ' . $use);
+	}
+}
+
 function test_page_form_refusals_store_the_post()
 {
 	$add = file_get_contents(PG_FUNCTIONS_DIR . '/add_page.php');

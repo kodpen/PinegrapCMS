@@ -379,5 +379,5 @@ function test_designer_widget_fork_wiring()
 	pg_assert_contains('sdChoose({', $wire, 'the operator confirms first');
 	pg_assert_contains("{ value: 'keep', label: _sdT('Make a copy, keep the others as saved')", $wire, 'unsaved edits can stay in the copy alone');
 	pg_assert_contains("{ value: 'both', label: _sdT('Make a copy, change the others too')", $wire, 'or reach the original too');
-	pg_assert_contains("_swForkForThisPage(offer.sid, { keepOriginal: choice === 'keep' }, function () { renderProperties(); });", $wire, 'the copy keeps the kind');
+	pg_assert_contains("_swForkForThisPage(offer.sid, { keepOriginal: choice === 'keep', failed: function () { _sdButtonBusy(btn, false); } }, function () { renderProperties(); });", $wire, 'the copy keeps the kind');
 }

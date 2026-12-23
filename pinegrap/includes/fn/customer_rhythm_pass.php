@@ -167,7 +167,7 @@ function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items)
             $state['l'][$key] = '';
         }
 
-        $state['c'][$key] .= pack('VVVVC', $time, min(4294967295, pg_customer_value_order_amount($order)), (int) $order['id'], max(0, (int) $order['contact_id']), $market);
+        $state['c'][$key] .= pack('VVVVC', $time, min(4294967295, pg_customer_value_order_base($order)), (int) $order['id'], max(0, (int) $order['contact_id']), $market);
 
         if (isset($items[(int) $order['id']])) {
             foreach ($items[(int) $order['id']] as $item) {
@@ -883,7 +883,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
     if ($state['phase'] === 'walk') {
         $present = array();
 
-        foreach (array('refunded_amount', 'type', 'cancelled_at') as $column) {
+        foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
             if (pg_schema_has('orders', $column)) {
                 $present[] = $column;
             }

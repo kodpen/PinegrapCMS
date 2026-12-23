@@ -6,8 +6,10 @@
  * sources the Artifact Canvas's Import offers: Free photos (Openverse,
  * keyless, CC0 and public domain only) and From Unsplash (where the site's
  * Unsplash access key is set up on Connections, pg_unsplash_key()). The
- * panel asks both from the browser; here the server asks them, only on
- * their fixed hosts and with a timeout. The Unsplash key travels in the
+ * panel asks both from the browser. Here the server searches the free photos
+ * through the Kodpen API (photo_route.php), and Openverse itself only while
+ * that address is away; Unsplash is asked itself. The sources are asked only
+ * on their fixed hosts and with a timeout. The Unsplash key travels in the
  * Authorization header, never in an address, an answer or a log line.
  *
  * The records are read as the editor's model reads them (M.openverseRecord(),
@@ -112,8 +114,9 @@ function ws_canvas_photo_openverse_search_url($q, $page)
  * The searches a phrase may take on Openverse, in order. Openverse finds
  * only the photos that match every word, so a phrase that finds too few is
  * searched again by its last two words (what an English phrase names:
- * "control room" of "scada control room"), its first two, and its last word;
- * joining words are left out of these. Two words or more before a word like
+ * "control room" of "scada control room"), its first two, and the first of
+ * the last two, which mostly names the subject ("bakery" of "bakery
+ * interior"); joining words are left out of these. Two words or more before a word like
  * "at" or "with" stand for the whole phrase in them, since what follows is
  * only the setting ("olive grove" of "olive grove at sunset", not "grove
  * sunset"). A phrase with search signs (quotes, a
@@ -161,7 +164,7 @@ function ws_canvas_photo_queries($q)
         $q,
         implode(' ', array_slice($words, -2)),
         implode(' ', array_slice($words, 0, 2)),
-        $words[count($words) - 1],
+        $words[max(0, count($words) - 2)],
     )));
 }
 
@@ -216,6 +219,23 @@ function ws_canvas_photo_openverse_record($r)
         'width'      => (int) ($r['width'] ?? 0),
         'height'     => (int) ($r['height'] ?? 0),
     );
+}
+
+/**
+ * A photo of the Kodpen API as the Openverse record it stands for; null for
+ * a photo of another source, and for one the site may not keep a copy of or
+ * must credit on the page. Pure.
+ *
+ * @param mixed $p decoded as arrays
+ * @return array|null ws_canvas_photo_openverse_record()'s
+ */
+function ws_canvas_photo_api_record($p)
+{
+    if (!is_array($p) || (($p['source'] ?? '') !== 'openverse') || (($p['keep'] ?? '') !== 'copy') || !empty($p['credit_required'])) {
+        return null;
+    }
+
+    return ws_canvas_photo_openverse_record(array('foreign_landing_url' => $p['page'] ?? null) + $p);
 }
 
 /**
@@ -531,6 +551,50 @@ function ws_canvas_photo_search_read($source, $got, $page)
 }
 
 /**
+ * The refusal of the Kodpen API's answer in ws_canvas_stock_refusal()'s
+ * words, '' when it is usable. Pure.
+ *
+ * @param array $asked pg_photo_route_answer()'s
+ * @return string
+ */
+function ws_canvas_photo_api_refusal($asked)
+{
+    return ($asked['result'] === 'ok') ? '' : (in_array($asked['result'], array('busy', 'missing'), true) ? $asked['result'] : 'down');
+}
+
+/**
+ * A page of the free photos: from the Kodpen API, and from Openverse itself
+ * while that address is away. An answer without photos has no next page: it
+ * is searched by fewer words instead (ws_canvas_photo_queries()).
+ *
+ * @param string        $q
+ * @param int           $page
+ * @param callable|null $ask pg_photo_route_search() in a test
+ * @param callable|null $get ws_canvas_photo_get() in a test
+ * @return array error, photos, more
+ */
+function ws_canvas_photo_openverse_search($q, $page, $ask = null, $get = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
+
+    if (((int) $page > PG_PHOTO_ROUTE_PAGES) || (trim((string) $q) === '')) {
+        return array('error' => '', 'photos' => array(), 'more' => false);
+    }
+
+    $asked = call_user_func($ask ?? 'pg_photo_route_search', trim((string) $q), (int) $page);
+
+    if ($asked['result'] === 'away') {
+        return ws_canvas_photo_search_read('openverse', call_user_func($get ?? 'ws_canvas_photo_get', ws_canvas_photo_openverse_search_url($q, $page)), $page);
+    }
+
+    $error = ws_canvas_photo_api_refusal($asked);
+    $list = (($error === '') && is_array($asked['body']['photos'] ?? null)) ? $asked['body']['photos'] : array();
+    $photos = array_values(array_filter(array_map('ws_canvas_photo_api_record', $list)));
+
+    return array('error' => $error, 'photos' => $photos, 'more' => $photos && !empty($asked['body']['more']) && ((int) $page < PG_PHOTO_ROUTE_PAGES));
+}
+
+/**
  * A page of a source's search.
  *
  * @param string $source
@@ -541,10 +605,44 @@ function ws_canvas_photo_search_read($source, $got, $page)
  */
 function ws_canvas_photo_search($source, $q, $page, $key)
 {
-    $unsplash = ($source === 'unsplash');
-    $got = ws_canvas_photo_get($unsplash ? ws_canvas_photo_unsplash_search_url($q, $page) : ws_canvas_photo_openverse_search_url($q, $page), $unsplash ? $key : '');
+    if ($source !== 'unsplash') {
+        return ws_canvas_photo_openverse_search($q, $page);
+    }
 
-    return ws_canvas_photo_search_read($source, $got, $page);
+    return ws_canvas_photo_search_read($source, ws_canvas_photo_get(ws_canvas_photo_unsplash_search_url($q, $page), $key), $page);
+}
+
+/**
+ * One free photo by its id: from the Kodpen API, and from Openverse itself
+ * while that address is away or does not know the photo, which may have been
+ * found while it was.
+ *
+ * @param string        $id  ws_canvas_photo_openverse_id()'s
+ * @param callable|null $ask pg_photo_route_use() in a test
+ * @param callable|null $get ws_canvas_photo_get() in a test
+ * @return array error, record
+ */
+function ws_canvas_photo_openverse_find($id, $ask = null, $get = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
+
+    $asked = call_user_func($ask ?? 'pg_photo_route_use', 'openverse', $id);
+
+    if (($asked['result'] === 'away') || ($asked['result'] === 'missing')) {
+        $got = call_user_func($get ?? 'ws_canvas_photo_get', ws_canvas_photo_openverse_api() . $id . '/');
+        $error = ws_canvas_stock_refusal($got);
+        $record = ($error === '') ? ws_canvas_photo_openverse_record(json_decode($got['body'], true)) : null;
+    } else {
+        $error = ws_canvas_photo_api_refusal($asked);
+        $record = ($error === '') ? ws_canvas_photo_api_record($asked['body']['photo'] ?? null) : null;
+    }
+
+    if ($error !== '') {
+        return array('error' => $error, 'record' => null);
+    }
+
+    // An Openverse photo under another licence is none the canvas takes.
+    return ($record && ($record['id'] === $id)) ? array('error' => '', 'record' => $record) : array('error' => 'missing', 'record' => null);
 }
 
 /**
@@ -565,17 +663,19 @@ function ws_canvas_photo_find($source, $id, $key)
         return array('error' => 'missing', 'record' => null);
     }
 
-    $got = ws_canvas_photo_get($unsplash ? ws_canvas_photo_unsplash_api() . '/photos/' . $id : ws_canvas_photo_openverse_api() . $id . '/', $unsplash ? $key : '');
+    if (!$unsplash) {
+        return ws_canvas_photo_openverse_find($id);
+    }
+
+    $got = ws_canvas_photo_get(ws_canvas_photo_unsplash_api() . '/photos/' . $id, $key);
     $error = ws_canvas_stock_refusal($got);
 
     if ($error !== '') {
         return array('error' => $error, 'record' => null);
     }
 
-    $body = json_decode($got['body'], true);
-    $record = $unsplash ? ws_canvas_photo_unsplash_record($body) : ws_canvas_photo_openverse_record($body);
+    $record = ws_canvas_photo_unsplash_record(json_decode($got['body'], true));
 
-    // An Openverse photo under another licence is none the canvas takes.
     return ($record && ($record['id'] === $id)) ? array('error' => '', 'record' => $record) : array('error' => 'missing', 'record' => null);
 }
 

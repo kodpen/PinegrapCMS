@@ -17,7 +17,7 @@ module: custom_form
 - A date or time Correct Answer is read as the site reads a typed one, so the designer's box takes the site's format.
 - "Other": the text typed, the option's label or both ("Other: Paris").
 - A choice: its value or its text ("CA" or "California"); a Correct Answer that is some choice's value is never read as a text.
-- Several choices: one right one among them is enough.
+- Several lines in Correct Answer, several choices and a Ranking: `custom-form-quiz-several-answers.md`.
 
 ## When is the score written?
 - When the form is sent (`custom_form.php`), and by `pg_cf_quiz_rescore()` from the stored answers when a record is completed elsewhere: at the start of `pg_send_custom_form_notifications()` (Edit Submitted Form, its item page and the list's Status, all through `pg_submitted_form_completed_actions()`), before the e-mails; and when the Site API makes or completes one.

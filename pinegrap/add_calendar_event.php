@@ -22,6 +22,7 @@ $user = validate_user();
 validate_calendars_access($user);
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_calendar_event');
 
 // if the form was not just submitted
@@ -84,7 +85,7 @@ if (!$_POST) {
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
     <form name="form" action="add_calendar_event.php" method="post">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         <div class="row">
             ' . pg_calendar_event_form_cards($liveform, $user, $choices['calendars'], $choices['calendar_event_locations'], 0, ($_GET['date'] ?? null)) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
@@ -106,6 +107,7 @@ if (!$_POST) {
 // else the form has been submitted
 } else {
     validate_token_field();
+    pg_form_saved_once_open('add_calendar_event');
     
     $liveform->add_fields_to_session();
     
@@ -300,6 +302,7 @@ if (!$_POST) {
     $liveform_calendars = new liveform('calendars');
     $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was created successfully','vars'=>lang('Calendar Event') )));
     
+    pg_form_saved_once_remember('add_calendar_event', PATH . SOFTWARE_DIRECTORY . '/calendars.php', 'calendars');
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
     
     

@@ -636,11 +636,11 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
             break;
     }
 
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($add_button_next_page_id));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . pg_cart_next_page_path($add_button_next_page_id));
     
 // else the skip button was clicked, so forward user to next page
 } else {
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($skip_button_next_page_id));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path(pg_live_page_name($skip_button_next_page_id)));
 }
 
 $liveform->remove_form('order_form');

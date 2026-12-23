@@ -272,7 +272,8 @@ function pg_waiting_desk_of_user($desks, $user_id)
 }
 
 /**
- * A closed desk opened by a user, who then has it for their shift.
+ * A closed desk opened by a user, who then has it for their shift. One left
+ * open by somebody who is gone counts as closed.
  *
  * @param int $desk_id
  * @param int $place_id
@@ -282,6 +283,7 @@ function pg_waiting_desk_of_user($desks, $user_id)
 function pg_waiting_desk_open($desk_id, $place_id, $user_id)
 {
     $now = time();
+    pg_waiting_desk_release_left($desk_id);
 
     if (db_q("UPDATE waiting_desks SET state = 'open', user_id = ?, opened_at = ?, updated_at = ? WHERE id = ? AND state = 'closed' AND place_id = ?",
         array((int) $user_id, $now, $now, (int) $desk_id, (int) $place_id)) === false) {

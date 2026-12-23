@@ -75,10 +75,10 @@ function _file_copy_gate_source($file, $from, $to)
 
 function test_file_copy_gate_doors_ask_before_copying()
 {
-	$paste = _file_copy_gate_source('includes/explorer/handle_files.php', "case 'file':", '@copy(');
+	$paste = _file_copy_gate_source('includes/explorer/handle_files.php', "case 'file':", 'pg_file_copy_new(');
 	pg_assert_true(strpos($paste, 'pg_chat_attachment_refused(') !== false, 'the paste asks before copy()');
 
-	$folder = _file_copy_gate_source('view_folder_and_files_f.php', '// Files.', '@copy(');
+	$folder = _file_copy_gate_source('view_folder_and_files_f.php', '// Files.', 'pg_file_copy_new(');
 	pg_assert_true(strpos($folder, 'pg_chat_attachment_refused_ids(') !== false, 'the folder copy asks before copy()');
 
 	$zip = _file_copy_gate_source('includes/explorer/handle_zip.php', 'function pg_explorer_handle_zip_create(', '->addFile(');
@@ -139,7 +139,7 @@ function test_file_copy_gate_xls_copy_keeps_the_attachment_mark()
 // through its cached copy, as the paste and the selection zip do.
 function test_file_copy_gate_folder_doors_read_stored_files()
 {
-	$folder = _file_copy_gate_source('view_folder_and_files_f.php', '// Files.', '@copy(');
+	$folder = _file_copy_gate_source('view_folder_and_files_f.php', '// Files.', 'pg_file_copy_new(');
 	pg_assert_true(strpos($folder, 'pg_file_reader_path(') !== false, 'the folder copy');
 
 	$zip_folder = _file_copy_gate_source('includes/explorer/archives.php', 'function pg_explorer_zip_add_folder(', '->addFile(');

@@ -394,6 +394,11 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         $audit_before = pg_audit_fetch('user', $user_id);
 
+        // A role without the Workspace takes the account out of its team, as
+        // the user screen's save does (pg_user_update()): the channels it
+        // owns pass on after the write.
+        $was_in_team = ($field === 'role') && pg_user_ws_in_team($user_id);
+
         // The column comes from pg_user_quick_change(), never from the request.
         // A new address ends a pending reset link that went to the old one.
         $updated = db_q(
@@ -403,6 +408,10 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         if ($updated === false) {
             return $refuse(lang('The change could not be saved.'), 'failed');
+        }
+
+        if ($was_in_team && !pg_user_ws_in_team($user_id)) {
+            ws_channels_user_left_team($user_id, (int) $user['id']);
         }
 
         $after = pg_user_quick_stored($user_id) ?: $stored;

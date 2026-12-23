@@ -49,5 +49,5 @@ function test_report_filter_values_escaping_quiz_answer_escaped_once()
 {
 	$source = report_filter_values_escaping_test_source('includes/forms/field_form.php');
 
-	pg_assert_contains("h(prepare_form_data_for_output(\$field['quiz_answer'], \$field['type'], false))", $source);
+	pg_assert_contains("h(pg_cf_quiz_answer_for_output(\$field['quiz_answer'], \$field['type']))", $source);
 }
