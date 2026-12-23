@@ -53,6 +53,18 @@ function test_donation_amount_refusal_too_large()
 	pg_assert_same($large, pg_donation_amount_refusal('99999999999999999999', 0), 'a figure the integer cannot hold');
 }
 
+function test_recurring_schedule_differs()
+{
+	$today = '2026-12-23';
+	$monthly = array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => '0', 'recurring_start_date' => '2026-12-23');
+
+	pg_assert_false(pg_recurring_schedule_differs($monthly, array('recurring_number_of_payments' => 0) + $monthly, $today), 'the same');
+	pg_assert_false(pg_recurring_schedule_differs(array('recurring_start_date' => '2026-12-22') + $monthly, $monthly, $today), 'a cart left overnight');
+	pg_assert_true(pg_recurring_schedule_differs($monthly, array('recurring_payment_period' => 'Yearly') + $monthly, $today), 'another frequency');
+	pg_assert_true(pg_recurring_schedule_differs($monthly, array('recurring_number_of_payments' => 5) + $monthly, $today), 'another number of payments');
+	pg_assert_true(pg_recurring_schedule_differs($monthly, array('recurring_start_date' => '2027-02-01') + $monthly, $today), 'another first day');
+}
+
 // Every amount box refuses what it cannot take, before a line is written.
 function test_donation_amount_boxes_refuse()
 {
@@ -61,6 +73,7 @@ function test_donation_amount_boxes_refuse()
 	$express = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
 
 	pg_assert_contains("pg_donation_amount_refusal(\$typed_donation, \$donation_amount, pg_donation_amount_in_cart(\$product['id']))", $form, 'order form');
+	pg_assert_contains("pg_recurring_schedule_clashes(\$product['id']", $form, 'the schedule in the cart');
 	pg_assert_contains('pg_donation_amount_refusal($qa_typed, $qa_cents', $cart, 'quick add of the cart');
 	pg_assert_contains('pg_donation_amount_unreadable($raw)', $cart, 'a row of the cart');
 	pg_assert_contains('pg_donation_amount_refusal($typed_donation, $donation_amount', $express, 'quick add of express order');

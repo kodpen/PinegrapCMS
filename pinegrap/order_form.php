@@ -408,6 +408,23 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                                 }
                             }
                         }
+
+                        // A second add joins the line the cart already holds, which has
+                        // one schedule: another frequency would rewrite the first one's.
+                        if (
+                            !$liveform->check_field_error('recurring_payment_period_' . $product['id'])
+                            && !$liveform->check_field_error('recurring_number_of_payments_' . $product['id'])
+                            && !$liveform->check_field_error('recurring_start_date_' . $product['id'])
+                            && pg_recurring_schedule_clashes($product['id'], array(
+                                'recurring_payment_period'     => (string) $liveform->get_field_value('recurring_payment_period_' . $product['id']),
+                                'recurring_number_of_payments' => $payments_check[0],
+                                'recurring_start_date'         => ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce'))
+                                    ? prepare_form_data_for_input($liveform->get_field_value('recurring_start_date_' . $product['id']), 'date')
+                                    : date('Y-m-d'),
+                            ))
+                        ) {
+                            $liveform->mark_error('recurring_payment_period_' . $product['id'], lang('Your cart already holds this with another payment schedule. Change it in your cart, or place a separate order for this one.'));
+                        }
                     }
 
                     // If multi-recipient shipping is enabled and this product is shippable,
