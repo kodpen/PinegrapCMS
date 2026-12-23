@@ -1297,6 +1297,25 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail($error);
     }
 
+    // A return refunded as store credit before the invoice was written: the
+    // gift card part it gave back is no credit of the customer's any more.
+    $given_back = (pg_schema_has('order_refunds', 'notes') && pg_schema_has('order_returns', 'refund_method')) ? (int) db_value("SELECT COALESCE(SUM(f.amount_cents), 0)
+        FROM order_returns r
+        INNER JOIN order_refunds f ON f.order_id = r.order_id AND f.notes = CONCAT('Return request #', r.id)
+        WHERE r.order_id = '" . $order_id . "' AND r.refund_method = 'credit' AND f.refund_type = 'return_gift_card'") : 0;
+
+    if ((($given_back > 0) && !erp_store_credit_given(array(
+            'invoice_id' => $invoice_id,
+            'gift_card' => $given_back,
+            'payment' => 0,
+            'created_by' => (int) ($options['created_by'] ?? 0),
+        )))
+        || !erp_store_credit_catch_up($order_id, $invoice_id, (int) ($options['created_by'] ?? 0))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
     if (!erp_account_refresh_balance($account_id)) {
         $error = erp_db_error();
         erp_tx_rollback();
