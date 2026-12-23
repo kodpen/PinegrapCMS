@@ -76,3 +76,23 @@ function test_older_page_gone_product_offers_no_review_form()
 	pg_assert_contains("!= 0) && (\$comments_item_state === '')) {", $block, 'the watcher area');
 	pg_assert_contains("if (\$comments_item_state === 'missing') {\n                    \$_comments_html = '';", $block, 'no thread at all without an item');
 }
+
+// A screen reader said "edit" only on the message box and the name field.
+function test_older_page_comment_form_fields_have_names()
+{
+	$form = older_page_regions_part("'<form' . \$enctype . ' action=\"' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php\" method=\"post\" onsubmit=\"this.querySelector(\\'.add_comment_button\\').disabled = true; return true\" class=\"add_comment_form\">", '</form>');
+
+	pg_assert_true((bool) preg_match('/<label for="comment_message" style="[^"]+">\' \. \$add_comment_heading \. \'<\/label>/', $form), 'the message box');
+	pg_assert_contains("'name'=>'message', 'id'=>'comment_message',", $form, 'the label finds the box');
+	pg_assert_contains('$output_comment_name_label . \': \' . $output_comment_name_field', $form, 'the name field');
+
+	$fields = older_page_regions_part('$output_comment_name_label = ', "\$output_rating_field = '';");
+	pg_assert_contains('<label for="comment_name"', $fields, 'the name label');
+	pg_assert_contains("strpos(\$output_comment_name_field, '<strong>') !== 0", $fields, 'a name that is only shown is no field');
+
+	$rest = older_page_regions_part('// if file attachments are allowed for comments', "// If comment watching is enabled and the visitor is logged in,");
+	pg_assert_contains('<label class="file_upload_label" for="comment_file"', $rest, 'the file field');
+	// A theme may hide this label beside a file button of its own.
+	pg_assert_false(strpos($rest, '<label class="file_upload_label" for="comment_file" style="display') !== false, 'the theme decides whether it shows');
+	pg_assert_contains('<label for="publish"', $rest, 'the publish list');
+}

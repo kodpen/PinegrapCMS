@@ -4868,6 +4868,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         
                         $output_comment_name_field = '';
                         $output_name_optional_label = '';
+
+                        // A label in the running text of the older markup looks
+                        // like that text, whatever the theme gives its labels.
+                        $comment_label_style = 'margin: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit';
                         
                         // if the user is not logged in,
                         // or if the user is greater than a user role
@@ -4929,7 +4933,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             $file_label = $review_photo_thread ? lang('Add a Photo') : lang('Attach a File');
                             $output_file_attachment_field = $cm_bs
                                 ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file)) . '</div>'
-                                : '<div style="margin-bottom: 1em"><span class="file_upload_label">' . $file_label . ': </span>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'class'=>'software_input_file')) . '</div>';
+                                : '<div style="margin-bottom: 1em"><label class="file_upload_label" for="comment_file" style="' . $comment_label_style . '">' . $file_label . ': </label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>'software_input_file')) . '</div>';
 						}
                         
                         $output_publish = '';
@@ -4968,7 +4972,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
                             $publish_label = '';
 							$publish_cancel_label ='';
-                            $publish_label = lang('Publish') . ': ';
+                            $publish_label = '<label for="publish" style="display: inline; ' . $comment_label_style . '">' . lang('Publish') . ': </label>';
                             $publish_cancel_label = lang(array('string'=>'Cancel if a new {var:1} is added first.','vars'=>$output_comment_label_lowercase));
 
                             $output_publish =
@@ -5114,6 +5118,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         $added_form_by_label =lang('Your Name');
                         $comment_add_button_value = lang(array('string'=>'Add {var:1}','vars'=>$output_comment_label));
 
+                        // The words beside the name field are its label; a name
+                        // that is only shown has no field to label.
+                        $output_comment_name_label = $added_form_by_label . $output_name_optional_label;
+                        if (strpos($output_comment_name_field, '<strong>') !== 0) {
+                            $output_comment_name_label = '<label for="comment_name" style="display: inline; ' . $comment_label_style . '">' . $output_comment_name_label . '</label>';
+                        }
+
                         $output_rating_field = '';
                        
                         if($comments_rating != false){
@@ -5173,8 +5184,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'item_type', 'value'=>$item_type)) . '
 
                                     
-                                    <div style="margin-bottom: 1em">' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'cols'=>'46', 'rows'=>'8', 'class'=>'software_textarea')) . '</div>
-                                    <div style="margin-bottom: 1em">'. $added_form_by_label . $output_name_optional_label . ': ' . $output_comment_name_field . '</div>
+                                    <div style="margin-bottom: 1em"><label for="comment_message" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap">' . $add_comment_heading . '</label>' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'id'=>'comment_message', 'cols'=>'46', 'rows'=>'8', 'class'=>'software_textarea')) . '</div>
+                                    <div style="margin-bottom: 1em">' . $output_comment_name_label . ': ' . $output_comment_name_field . '</div>
                                     ' . $output_rating_field . '
 
                                     ' . $output_file_attachment_field . '
