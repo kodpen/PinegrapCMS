@@ -1664,6 +1664,17 @@ function pg_chat_delete($conversation_id)
     db("DELETE FROM chat_messages WHERE conversation_id = '" . e((int) $conversation['id']) . "'");
     db("DELETE FROM chat_conversations WHERE id = '" . e((int) $conversation['id']) . "'");
 
+    // Its "New site chat message" bell line quotes the visitor's words: it
+    // goes with the chat.
+    $bell_ids = ($conversation['channel'] == 'site')
+        ? db_values("SELECT id FROM notifications WHERE (action = 'custom') AND (send_to = '" . e(pg_chat_bell_mark($conversation['id'])) . "')")
+        : array();
+
+    if ($bell_ids) {
+        require_once(dirname(__FILE__) . '/includes/notifications.php');
+        pg_notification_delete($bell_ids);
+    }
+
     log_activity(lang('chat conversation deleted') . ' (#' . (int) $conversation['id'] . ')', $_SESSION['sessionusername']);
 
     return array('status' => 'success', 'data' => array('deleted' => true));
@@ -2642,6 +2653,13 @@ function pg_chat_site_new_throttled()
     return true;
 }
 
+// What the bell line of a site chat carries in notifications.send_to, so the
+// chat's delete finds the line (pg_chat_delete()).
+function pg_chat_bell_mark($conversation_id)
+{
+    return 'conversations.php?chat=' . (int) $conversation_id;
+}
+
 // Visitor sent a message. The conversation row is created on the FIRST
 // message (same empty-conversation rule as the backend). When the operator
 // is offline, ONCE PER CONVERSATION only: system message + bell
@@ -2786,6 +2804,7 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
                 'action' => 'custom',
                 // Stored raw; pg_notification_display() escapes it for the panel.
                 'title' => pg_log_lang(array('string' => 'New site chat message')) . ': ' . $preview,
+                'send_to' => pg_chat_bell_mark($conversation['id']),
                 'user' => $operator['username']
             ));
         }
