@@ -2520,7 +2520,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $form_list_view_custom_form_page_id_row_style . '" id="form_list_view_custom_form_page_id_row">
                 <label class="form-label" for="form_list_view_custom_form_page_id">' . lang('Custom Form') . '</label>
-                <select class="form-control" id="form_list_view_custom_form_page_id" name="form_list_view_custom_form_page_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Custom Form')) )) . '-</option>' . select_custom_form(($form_list_view_properties['custom_form_page_id'] ?? ''), $user) . '</select>
+                ' . pg_page_form_custom_form_field('form_list_view_custom_form_page_id', ($form_list_view_properties['custom_form_page_id'] ?? ''), $user) . '
             </div>
             <div class="col-12 lg:col-6 my-3' . $form_list_view_form_item_view_page_id_row_style . '" id="form_list_view_form_item_view_page_id_row">
                 <label class="form-label" for="form_list_view_form_item_view_page_id">' . lang('Form Item View') . '</label>
@@ -2560,7 +2560,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $form_item_view_custom_form_page_id_row_style . '" id="form_item_view_custom_form_page_id_row">
                 <label class="form-label" for="form_item_view_custom_form_page_id">' . lang('Custom Form') . '</label>
-                <select class="form-control" id="form_item_view_custom_form_page_id" name="form_item_view_custom_form_page_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Custom Form')) )) . '-</option>' . select_custom_form(($form_item_view_properties['custom_form_page_id'] ?? ''), $user) . '</select>
+                ' . pg_page_form_custom_form_field('form_item_view_custom_form_page_id', ($form_item_view_properties['custom_form_page_id'] ?? ''), $user) . '
             </div>
             <div class="col-12 my-5' . $form_item_view_submitter_security_row_style . '" id="form_item_view_submitter_security_row">
                 <div class="form-field">
@@ -2960,6 +2960,30 @@ function pg_page_form_page_field($name, $value, $types = '', $label = '')
     }
 
     return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"><option value="">-' . $label . '-</option>' . select_page($value, $types) . '</select>';
+}
+
+/**
+ * One Custom Form setting of the page form, by its posted name: a picker
+ * field on the pages that hold a form, as pg_page_form_page_field() draws the
+ * other page settings. A stored form in a folder the user may not edit keeps
+ * the select, which names it; the picker field would only show a lock.
+ *
+ * @param string $name  The posted name, also the field's id
+ * @param mixed  $value The stored page id
+ * @param array  $user  The signed-in user (validate_user())
+ * @return string
+ */
+function pg_page_form_custom_form_field($name, $value, $user)
+{
+    if (pg_page_form_picker_fields()) {
+        $stored = pg_picker_resolve_answer(array('kind' => 'page_form', 'values' => pg_picker_values(array($value), 'id')), $user);
+
+        if (($stored['items'][0]['state'] ?? '') !== 'hidden') {
+            return pg_picker_field('page_form', $name, $value);
+        }
+    }
+
+    return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Custom Form')) )) . '-</option>' . select_custom_form($value, $user) . '</select>';
 }
 
 /**
