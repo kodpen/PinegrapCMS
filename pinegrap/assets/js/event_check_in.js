@@ -30,7 +30,6 @@
         texts = {};
     }
 
-    var token = root.getAttribute('data-token') || '';
     var work = document.getElementById('check_in_work');
     var counts = document.getElementById('check_in_counts');
     var video = document.getElementById('check_in_video');
@@ -64,21 +63,26 @@
         var body = new URLSearchParams();
 
         body.append('request', request);
-        body.append('token', token);
         body.append('pick', pick.value);
 
         Object.keys(values || {}).forEach(function (name) {
             body.append(name, values[name]);
         });
 
-        return fetch(window.location.pathname, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: body
-        }).then(function (response) {
-            return response.json().catch(function () {
-                return { ok: false, message: texts.failed };
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(window.location.pathname, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: body
+            }).then(function (response) {
+                return response.json().catch(function () {
+                    return { ok: false, message: texts.failed };
+                });
             });
         });
     }

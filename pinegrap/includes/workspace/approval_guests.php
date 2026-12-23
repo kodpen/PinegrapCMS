@@ -810,7 +810,9 @@ function ws_approval_task_note($approval, $body)
     $task = ws_task((int) $approval['record_id']);
     $asker = ws_viewer((array) pg_load_user_row((int) $approval['created_by']));
 
-    if (!$task || empty($asker['member']) || !ws_can_see_task($asker, $task)) {
+    // Nothing is written in the name of a disabled account, which keeps its
+    // role and rights and so is still a member here.
+    if (!$task || empty($asker['member']) || pg_user_id_is_disabled((int) $approval['created_by']) || !ws_can_see_task($asker, $task)) {
         return;
     }
 

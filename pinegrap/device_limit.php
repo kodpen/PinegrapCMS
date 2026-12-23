@@ -54,6 +54,18 @@ if (empty($pending['mfa_passed']) && pg_mfa_has_factor((int) $pending['user_id']
     exit();
 }
 
+// The account was disabled or deleted, or its password replaced, while the
+// question waited: no session is opened and no device is signed out for it.
+if (pg_sign_in_step_account_refused($pending)) {
+    unset($_SESSION['software']['device_limit_pending']);
+
+    $refused_liveform = new liveform('login');
+    $refused_liveform->mark_error('', pg_login_refused_message());
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php');
+    exit();
+}
+
 // Locked devices: the confirmation this screen exists for is not on offer.
 // Reachable only if the switch was turned on between the gate and here, or if
 // someone kept the URL; either way the answer is the same as the gate's.

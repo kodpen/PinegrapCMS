@@ -220,3 +220,26 @@ function test_workspace_mail_drafts_screen_last_mail_skips_send_later()
 	pg_assert_same("i.send_state <> 'draft' AND i.send_state <> 'later'", ws_mail_settings_last_mail_where(ws_mail_drafts_excluded_sql('i', true)), 'neither a draft nor a mail waiting to be sent later');
 	pg_assert_contains('ws_mail_settings_last_mail_where($drafts_out)', workspace_mail_drafts_screen_test_source('includes/workspace/mail_settings.php'), 'the mailbox card reads it');
 }
+
+// The last draft of the Drafts view, deleted or sent, leaves the list with
+// the words the server writes over an empty one (ws_mail_drafts_view_html()).
+function test_workspace_mail_drafts_screen_last_row_gone()
+{
+	$script = str_replace("\r\n", "\n", workspace_mail_drafts_screen_test_source('assets/js/workspace_mail.js'));
+	$action = (string) strstr((string) strstr($script, '        function draftAction(button) {'), "\n        }\n", true);
+	$gone = (string) strstr((string) strstr($action, '            function gone() {'), "\n            }\n", true);
+	$words = ws_mail_screen_js_strings();
+
+	pg_assert_contains("!list.querySelector('[data-ws-mail-draft-row]')", $gone, 'only once no draft is left');
+	pg_assert_contains("w(searching() ? 'search_none' : 'draft_none')", $gone, 'a search says that nothing matched');
+	pg_assert_same(2, substr_count($action, "gone(); open(") + substr_count($action, "gone();\n                        open("), 'a sent draft leaves the same way');
+
+	foreach (array(false, true) as $searched) {
+		$text = $words[$searched ? 'search_none' : 'draft_none'] ?? '';
+
+		pg_assert_true($text !== '', 'the script has the words');
+		pg_assert_contains('<p class="fg-secondary my-5 px-3">' . h($text) . '</p>', ws_mail_drafts_view_html(array(), $searched), 'the words of the server\'s empty list');
+	}
+
+	pg_assert_contains("h.el('p', 'fg-secondary my-5 px-3', ", $gone, 'drawn as the server draws them');
+}

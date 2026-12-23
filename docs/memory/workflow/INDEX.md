@@ -594,7 +594,7 @@
 - merge-train-forks.md: A PR from a fork never rides a merge train, never lands alone and is never merged by a session; the owner reviews it. Where tools/merge_train.php enforces it
 - merge-train-landing.md: How a green merge train lands (2026-10-25): one fast-forward push, GitHub marks the PRs merged and wakes their sessions, no push to PR branches; why not a squash per PR; a red train; the merge queue
 - merge-train-newest-run.md: The merge train judges a commit's checks by the newest run of each check name; --list ends with "Ready but left out" naming each ready PR not taken and why (#12566)
-- merge-train-order.md: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 5,000 lines in all while a backlog lasts
+- merge-train-order.md: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 3,000 lines in all
 - merge-train-tool.md: tools/merge_train.php (#2002): --start (the lock), --list (train order), --build (merge, settle, changelog, push), --land (fast-forward), --wait; what it leaves to the merging session
 - merge-train-wait.md: tools/merge_train.php --wait (#11186), the merging session's waiter: what it reads, when it exits, the --since key, its interval and timeout, failed gh calls, its GitHub calls
 - merge-train.md: Working rule (2026-10-25) for the merging session: one merger, one train at a time, 30-minute windows, rules-only PRs alone, the ready label, one merge commit per PR, one CI run
@@ -635,6 +635,7 @@
 - session-checks.md: Working rule (2026-10-25): what a session checks before its PR: its area's tests and what the change touches, its own analysis cache, a sandbox with a reason (always a screen step), no review chains
 - session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft [decision: here]
 - share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data [decision: here]
+- showcase-seed-runner.md: How tools/showcase/seed.php starts itself again after the settings section (absolute paths, any starting folder) and what a failed section does: message on stderr, non-zero exit code, no later section
 - showcase-seed.md: tools/showcase/seed.php fills a development site with English sample data for README and promotion pictures: sections, the state file, what it changes in settings, the traps met while writing it
 - static-analysis-kept-apis.md: Removed PHP APIs kept on purpose (mcrypt, pfpro): phpcs:ignore marker or baseline entry; libxml_disable_entity_loader gone; the brace-less foreach false positive [decision: decisions-made-product-3.md]
 - static-analysis-tools.md: Where tools/static_analysis.sh gets PHPStan, PHP_CodeSniffer and PHPCompatibility, what a version change takes, and which PHPCompatibility sniff tools/phpcs.xml leaves out

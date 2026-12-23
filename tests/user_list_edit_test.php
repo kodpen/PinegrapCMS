@@ -135,3 +135,18 @@ function test_user_quick_rights_take_their_grants_as_the_screen_does()
 	pg_assert_same('', pg_user_quick_dropped_grants('manage_calendars', array('manage_calendars' => 'yes'), true), 'switched on, nothing goes');
 	pg_assert_same('', pg_user_quick_dropped_grants('view_visitors', array(), true), 'a right without a list');
 }
+
+// A role given in the list can take the account out of the Workspace's team;
+// the channels it owns pass on then, as when the user screen saves it.
+function test_user_quick_role_passes_channels_on()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_list_edit.php');
+	$body = substr($source, strpos($source, 'function pg_user_quick_update('));
+	$was = strpos($body, "\$was_in_team = (\$field === 'role') && pg_user_ws_in_team(\$user_id);");
+	$write = strpos($body, '"UPDATE user SET "');
+	$left = strpos($body, 'if ($was_in_team && !pg_user_ws_in_team($user_id))');
+
+	pg_assert_true(($was !== false) && ($was < $write), 'asked before the role is written');
+	pg_assert_true(($left !== false) && ($left > $write), 'and again after it');
+	pg_assert_true(strpos($body, 'ws_channels_user_left_team($user_id, (int) $user[\'id\'])') > $write, 'the channels pass on');
+}

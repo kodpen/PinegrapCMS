@@ -436,7 +436,19 @@ function pg_privacy_request_history($id)
 }
 
 /**
- * The people who may handle a request: manager and up.
+ * The SQL condition of an account that may handle a request: an enabled
+ * manager and up, who can open the Privacy centre.
+ *
+ * @param string $alias the user table's name in the query
+ * @return string
+ */
+function pg_privacy_request_handler_where($alias)
+{
+    return '(' . $alias . '.user_role <= 2)' . pg_user_enabled_sql($alias);
+}
+
+/**
+ * The people who may handle a request (pg_privacy_request_handler_where()).
  *
  * @return array  user_id => user name
  */
@@ -444,7 +456,7 @@ function pg_privacy_request_handlers()
 {
     $handlers = array();
 
-    foreach (db_items("SELECT user_id, user_username FROM user WHERE user_role <= 2 ORDER BY user_username") as $row) {
+    foreach (db_items("SELECT user_id, user_username FROM user WHERE " . pg_privacy_request_handler_where('user') . " ORDER BY user_username") as $row) {
         $handlers[(int) $row['user_id']] = (string) $row['user_username'];
     }
 
@@ -1195,7 +1207,8 @@ function pg_privacy_requests_sweep($now = null)
 
 /**
  * Tell the panel at 7 and 2 days left: a bell line for managers and up, and
- * an e-mail to who handles the request or, with nobody, the site's address.
+ * an e-mail to who handles the request or, with nobody or with somebody who
+ * can no longer open it, the site's address.
  *
  * @param int|null $now
  * @return int  reminders sent
@@ -1210,7 +1223,7 @@ function pg_privacy_requests_remind($now = null)
     $limits = pg_privacy_request_limits();
     $rows = db_items("SELECT r.id, r.kind, r.status, r.received_at, r.due_at, r.reminded, u.user_email
         FROM privacy_requests r
-        LEFT JOIN user u ON (r.assigned_user_id > 0) AND (u.user_id = r.assigned_user_id)
+        LEFT JOIN user u ON (r.assigned_user_id > 0) AND (u.user_id = r.assigned_user_id) AND " . pg_privacy_request_handler_where('u') . "
         WHERE " . pg_privacy_request_remind_where($now) . "
         LIMIT 100");
     $sent = 0;

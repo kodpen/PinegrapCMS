@@ -2116,9 +2116,19 @@
             var id = parseInt(button.getAttribute(opens ? 'data-ws-mail-draft-open' : 'data-ws-mail-draft-remove'), 10);
             var row = button.closest('[data-ws-mail-draft-row]');
 
+            // The last draft leaves the list the words the server draws over
+            // an empty one (ws_mail_drafts_view_html()).
             function gone() {
-                if (row && row.parentNode) {
-                    row.parentNode.removeChild(row);
+                var list = row && row.parentNode;
+
+                if (!list) {
+                    return;
+                }
+
+                list.removeChild(row);
+
+                if (list.parentNode && !list.querySelector('[data-ws-mail-draft-row]')) {
+                    list.parentNode.replaceChild(h.el('p', 'fg-secondary my-5 px-3', w(searching() ? 'search_none' : 'draft_none')), list);
                 }
             }
 

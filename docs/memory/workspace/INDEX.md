@@ -138,6 +138,7 @@
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
+- assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
@@ -192,6 +193,7 @@
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
+- assistant-task-rest-writes.md: Pinegrap AI proposes the rest of a task (PP5f): note changed or deleted, task restored or copied, checklist item made a task, repeat, hand-over, time and timer; who presses, late cards
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
@@ -286,6 +288,7 @@
 - channel-item-tags.md: A tag in a channel item asks the tagged assistant or wakes the tagged agent; outside a message body (polls, tasks, shared notes, table cells) only in agent channels, by managers [decision: decisions-made-workspace-23.md]
 - channel-join-leave-lines.md: The system lines a Workspace channel writes when people join, leave or are removed, the owner passes on or nobody is left, a department's people brought in; the removed and owner notifications [decision: here]
 - channel-list-hunt.md: Bug hunt of the Workspace list (2026-12-18, #16275): Chats, discussion branches, Site visitors, the empty group, Channels "+", pinning, search, All / Unread; what was fixed, read clean, left
+- channel-list-week-end.md: A channel's Board tab as My Tasks (#18236): "Due this week", date columns and drops end the week by the language; an empty filtered List offers "Clear"; one list of status icons
 - channel-make-owner.md: Handing a Workspace channel over: "Make the owner" in Channel settings' People, its confirm, POST /workspace/channels/{id}/owner, who may and who may be made [decision: here]
 - channel-mark-unread.md: "Mark as unread" on a Workspace message: the person's read mark moved back to the message before, the open channel holding it, POST /workspace/channels/{id}/unread, where it is offered and refused
 - channel-members-agents.md: A channel's agents and guests among its members (#8936, GV2, #11617): agent faces in the head; People, the agents block, Guests in Channel info; last seen for a manager [decision: decisions-made-workspace-19.md, decisions-made-workspace-24.md]
@@ -424,6 +427,7 @@
 - mail-domain-warning.md: The warning before a Workspace e-mail goes to a domain that does not exist: Send anyway, Change the address, "Did you mean …?", the API's 409 unknown_domain [decision: decisions-made-workspace-23.md]
 - mail-draft-send-claim.md: Workspace e-mail draft Send claims the draft first (conditional UPDATE on sent_at, 300 s stale), so two Sends at once never mail the customer twice; release on failure and at shutdown
 - mail-drafts-app-pill.md: The Drafts view names the application an e-mail draft was kept through (MT5b): the violet pill, where its name is read, "an assistant" for a deleted application
+- mail-drafts-last-row.md: Incoming e-mail, Drafts view: what the list says once its last draft was deleted or sent, where the words come from, and how the screen's other lists become empty
 - mail-drafts-remind-hunt.md: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-12-19): the draft sent twice, "Last e-mail" moved by a draft, the Drafts view's buttons and removed mailbox; what read clean
 - mail-drafts.md: E-mail drafts kept on the server (MT3a #9516, MT3b): the ws_mail_items row, who reads and changes one, the routes and tools, the readers that leave drafts out, the E-mails screen's Drafts view
 - mail-email-fields.md: What email() gained for Workspace mail (G3a #2846, #8646): cc and bcc, the threading headers it lets through, a box's own SMTP server, and the site's mark every mail carries for the loop gate
@@ -513,10 +517,12 @@
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): Try error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers and their data terms, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md]
 - my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
+- my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
+- note-share-refused.md: Sharing a locked note on My Notes: the share rows shut with the reason, a refusal told in the open share window (ask() with run), a locked note put into a shared group
 - note-word-file-hunt.md: The bug hunt of a note written as a Word file (note_docx.php, its download and a channel's Send as Word): what was fixed, what read clean, what was left
 - notes-census-hunt.md: Bug hunt of My Notes and of the personal plans the calendar census shaped (2026-12-17): a racing note save, Close during a save, own plans lost to a row cap; what read clean
 - notes-import-hunt.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
@@ -542,6 +548,7 @@
 - personal-calendar-census-readers.md: PC1 census (2026-11-14): every reader of the Work Calendar's rows (ws_events) and of Today, which one asks whose row it is, and what each must do with a person's private plan
 - personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step [decision: here]
 - personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan [decision: here]
+- personal-plan-days-shown.md: My calendar's days in words: a plan of several days (length line, no time on later days, one list row), the rule's step, the range's title per language, the bar's title line
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: Bug hunts of a personal plan's roadmap steps, customer and team templates (2026-12-08; 2026-12-22, #17578): steps lost on an early Save, in two tabs or with a repeat; what read clean
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
@@ -550,7 +557,7 @@
 - pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids [decision: here]
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
-- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
+- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5f); the test; commands as plumbing
 - pinegrap-ai-store-writes-more.md: Change kinds commission (status) and cart_quote (made, cancelled) of ai_store_kinds.php, and the store kinds search_records reads (gift_card, commission, cart_quote): scopes, rights, always asked
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
 - pinegrap-ai-translation-writes.md: PP4f writes: change kinds glossary_term, translation_update and group_members (ai_content_more_kinds.php); rights, ids, what is always asked, the functions shared with the Site API
@@ -581,6 +588,7 @@
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - reply-quote-of-forward.md: What a reply quotes of a message forwarded without words: the first card that says something, one text written by the server (quote on a forward's card, forward.php) and read by quoteText()
+- result-disabled-asker.md: A poll's or an approval's result when the asker's account is disabled: a system line in place of a decision in their name, and no note on the approval's task
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
 - scheduled-disabled-creator.md: A disabled creator's own scheduled action or message: left out of the timed run and event watcher, skipped on other starts, row kept for re-enabling
@@ -896,6 +904,7 @@
 - workspace-daily-digest-writer.md: The daily digest's writer where nobody chose one: Pinegrap AI when ready, else Claude when ready, else Pinegrap AI (ws_digest_writer); a row that is on, or saved by an administrator, keeps its writer [decision: decisions-made-product-270.md]
 - workspace-data-grid-hunt.md: Bug hunt of a Data table's grid (2026-11-29): workspace_wtables.php, the store wtables.php, the grid and bar screens, workspace_wtable_grid.js; what it fixed, the issues it opened, what read clean
 - workspace-date-fields.md: Workspace date and time fields on the one control: pgDateField(), the watcher that draws them, script-written values, the control in the lazy record loader (#2867), the Flows editor's (#4398)
+- workspace-dates-in-scripts.md: PGWsDates.text() (workspace_dates.js) writes a moment in the site's date order, clock and zone in the Workspace's scripts, the browser twin of pg_short_time_text(); who uses it
 - workspace-dates-site-format.md: Workspace dates a person reads follow the site's date order and clock; which d.m patterns stay (model prompts, export, note versions, calendar cells) and the test that stops a new one
 - workspace-density.md: The Workspace comfortable / compact switch: ws-density key per browser, .ws-compact on <html>, which tokens it narrows, where the switch sits, which screens follow (PR #3733) [decision: decisions-made-product-9.md]
 - workspace-discussion-follow-screen.md: Stop / Follow again for the assistant a discussion follows (PR #2997, answer 4a of #2419): header line, channel line, system line, API follow fields and endpoint
@@ -1249,7 +1258,7 @@
 - workspace-notes-import.md: Notes brought in from other apps (workspace_notes_import.php, notes_import.php): Markdown/text or a zip staged, previewed, written in batches; how an export of ours updates its own note
 - workspace-notes-list-layout.md: My Notes list: a card beside the note card (widths, sticky, own scroll), its head, each note a .pg-list-row with a hairline, the open row's chosen look, bands that fold, the order [decision: decisions-made-workspace-53.md]
 - workspace-notes-revision.md: A note's revision (ws_notes.revision, schema 11.0.84, PR #1663): which writes move it, the API's revision field and 409, the panel's revision, why code checks for the column, base kept
-- workspace-notes-slash-inserts.md: "/" in a note's writing box lists the box's own inserts (lists, quote, checklist, table, calculation, code block, highlight); where it opens, keys, undo, what it never does
+- workspace-notes-slash-inserts.md: "/" in a note's writing box lists the box's own inserts (lists, quote, checklist, table, calculation, link, code block, highlight); where it opens, keys, undo, what it never does
 - workspace-notes-sources.md: Where an imported note came from (ws_note_sources, schema 11.0.86, PR #1812): the id per provider, how the import plan turns a known file into "same" or "update", when rows are written and dropped [decision: here]
 - workspace-notes-sync-decisions.md: How note apps sync with Workspace notes (OAuth 2.1, REST notes routes, 30-day deletions, export vault), no secret-address feed (#3880), import routes, headings and lists (#2420) [decision: decisions-made-product-10.md, decisions-made-product-13.md, decisions-made-product-5.md]
 - workspace-notes-voice.md: A recording made in a Workspace note (V6): the note toolbar's microphone, kept as a note file through ws_note_file and linked at the caret, players under the text, no transcript

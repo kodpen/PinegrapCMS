@@ -23,7 +23,7 @@ module: widgets_comments
 ## Who manages watchers, and what do they see?
 - `can_manage_watchers`: staff, or on a record thread its form editor, or its submitter when `comments_watchers_managed_by_submitter` is on: the handler's rule, checked again there.
 - `pg_comments_watchers_html()`: fixed entries (form editor, record submitter), each watcher with a remove form (management, id), an add box (`username_or_email_address`, a refused add's text kept). Addresses (`pg_comments_watcher_label()`) only for role < 3 or their owner; others see `j***@example.com`.
-- `__watcher_count_text` (`pg_comments_watcher_count_text()`): the classic rule, watchers plus the form editor (shown to staff or the editor) and the mailed submitter; one person only when it is not the visitor, in the singular.
+- `__watcher_count_text` (`pg_comments_watcher_count_text()`; classic block too): watchers plus the form editor (shown to staff or the editor) and the mailed submitter; one person only when it is not the visitor, in the singular.
 
 ## What does the canvas fade for where a control sits?
 - `_sdCommentsBindingOff()` asks `_sdCommentsPlace()` (ancestors in the widget tree): reply/share outside the loop_area; cancel, watch, unwatch, close, reopen, the small forms, `comment_watchers`, `comment_pagination` inside it; a small form's button outside that form; what `pg_comments_drop_nested_forms()` drops (`inForm`).

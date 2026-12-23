@@ -145,6 +145,46 @@
 
                     throw error;
                 });
+            },
+            // For a request that resolves to fetch()'s Response, where an
+            // answer may be a picture or a file: resolves to the Response,
+            // after the renewal when it was a token refusal in JSON. When the
+            // sign-in itself ended, the Response carries that refusal.
+            fetch: function (request) {
+                return send(function () {
+                    return request().then(function (response) {
+                        if (response.ok || !/json/i.test(response.headers.get('Content-Type') || '')) {
+                            return response;
+                        }
+
+                        return response.clone().json().catch(function () {
+                            return null;
+                        }).then(function (answer) {
+                            if (!stale(answer)) {
+                                return response;
+                            }
+
+                            var error = refusal(answer);
+
+                            error.response = response;
+
+                            throw error;
+                        });
+                    });
+                }, renew).catch(function (error) {
+                    if (error && error.response) {
+                        return error.response;
+                    }
+
+                    if (error && error.answer) {
+                        return new Response(JSON.stringify(error.answer), {
+                            status: 401,
+                            headers: { 'Content-Type': 'application/json' }
+                        });
+                    }
+
+                    throw error;
+                });
             }
         };
     }

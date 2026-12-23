@@ -84,17 +84,12 @@ function convert_html_to_text($html)
         return "\t\t" . $text_case($matches[1], 'upper') . "\n";
     }, $content);
     $content = preg_replace('/&nbsp;/i', ' ', $content);
-    $content = preg_replace('/&quot;/i', '"', $content);
-    $content = preg_replace('/&gt;/i', '>', $content);
-    $content = preg_replace('/&lt;/i', '<', $content);
-    $content = preg_replace('/&amp;/i', '&', $content);
     $content = preg_replace('/&copy;/i', '(c)', $content);
     $content = preg_replace('/&trade;/i', '(tm)', $content);
     $content = preg_replace('/&#8220;/', '"', $content);
     $content = preg_replace('/&#8221;/', '"', $content);
     $content = preg_replace('/&#8211;/', '-', $content);
     $content = preg_replace('/&#8217;/', "'", $content);
-    $content = preg_replace('/&#38;/', '&', $content);
     $content = preg_replace('/&#169;/', '(c)', $content);
     $content = preg_replace('/&#8482;/', '(tm)', $content);
     $content = preg_replace('/&#151;/', '--', $content);
@@ -105,10 +100,15 @@ function convert_html_to_text($html)
     $content = preg_replace('/&bull;/i', '*', $content);
     // remove any remaining tags
     $content = strip_tags($content);
-    // Every other entity is decoded to its character after the tags are gone,
-    // so an escaped tag stays as text; one PHP does not know is dropped.
-    $content = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $content = preg_replace('/&[a-z0-9#]+;/i', '', $content);
+    // Every other entity, &lt; and &amp; among them, is decoded to its
+    // character after the tags are gone and in one pass, so what somebody
+    // typed ("<Şişli>", "&copy;") stays as text; one PHP does not know is
+    // dropped.
+    $content = preg_replace_callback('/&[a-z0-9#]+;/i', function ($matches) {
+        $character = html_entity_decode($matches[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return ($character === $matches[0]) ? '' : $character;
+    }, $content);
     // do not allow more than 2 empty lines in a row
     $content = preg_replace("/\n\s+\n/", "\n", $content);
     $content = preg_replace("/[\n]{3,}/", "\n\n", $content);
@@ -1037,19 +1037,23 @@ function pg_auto_campaign_group_opted_out($email_subscription, $opt_in)
 }
 
 /**
- * An HTML mail page with a base tag and absolute addresses, as campaigns send
- * a page: links, images and background images that are relative become
- * addresses on $site. A page that has a base tag of its own is left as it
- * is, and so is an address that is whole already: one naming its scheme
- * (tel:, data:, cid: and the rest), a protocol-relative //host, or a
- * mail-merge field (href="^^review_url^^"), which holds a whole address.
- * Pure.
+ * An HTML mail page with a base tag and absolute addresses, the one rule of
+ * every mail made from a page: relative links, images and background images
+ * become addresses of the site. As in a browser, a name ("shop", "./shop")
+ * is below the site's folder, and a path from the root ("/shop/x", as the
+ * software writes them, folder included) and "../x" are below the host. A
+ * page that has a base tag of its own is left as it is, and so is an address
+ * that is whole already: one naming its scheme (tel:, data:, cid: and the
+ * rest), a protocol-relative //host, an #anchor, or a mail-merge field
+ * (href="^^review_url^^"), which holds a whole address.
+ * Pure but for PATH, read when no $base is given.
  *
- * @param string $body the page's HTML
- * @param string $site scheme and host, no trailing slash (https://example.com)
+ * @param string      $body the page's HTML
+ * @param string      $site scheme and host, no trailing slash (https://example.com)
+ * @param string|null $base the site's base path, "/" at the root; null for PATH
  * @return string
  */
-function pg_mail_page_absolute_links($body, $site)
+function pg_mail_page_absolute_links($body, $site, $base = null)
 {
     $body = (string) $body;
 
@@ -1057,25 +1061,41 @@ function pg_mail_page_absolute_links($body, $site)
         return $body;
     }
 
-    // An address that is whole already: one naming its scheme (https:,
-    // mailto:, tel:, sms:, data:, cid: ...), a protocol-relative //host, or a
-    // mail-merge field.
-    $whole = '[a-z][a-z0-9+.\-]*:|\/\/|\^\^';
+    if ($base === null) {
+        $base = defined('PATH') ? PATH : '/';
+    }
+
+    $folder = trim((string) $base, '/');
+    $root = $site . '/';
+    $home = ($folder === '') ? $root : $root . h($folder) . '/';
+
     // The quote and the spaces before an address are taken possessively, so
     // a refused lookahead cannot backtrack to read the quote or a space as
     // the start of a relative address (url('//cdn...') became
     // url(https://site/'//cdn...')).
     $lead = '\s*+';
+    // Not an address that is whole already, then the start that names where
+    // a relative one begins.
+    $relative = '(?![a-z][a-z0-9+.\-]*:|\/\/|\^\^|#)(\/|\.\.\/|\.\/|)';
 
-    $body = preg_replace('/<head>/i', '<head>' . "\n" . '<base href="' . $site . '/" />', $body);
-    // Links.
-    $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\']' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
-    // Images.
-    $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\']' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
-    // CSS background images, the quote optional.
-    $body = preg_replace('/(background-image\s*:\s*url\s*\(' . $lead . '["\']?+' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?\))/is', "$1" . $site . "/$2", $body);
-    // HTML background images.
-    return (string) preg_replace('/(background\s*=\s*["\']' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . $site . "/$2", $body);
+    $patterns = array(
+        // Links.
+        '/(<\s*a\s+[^>]*href\s*=\s*["\']' . $lead . ')' . $relative . '(.*?["\'].*?>)/is',
+        // Images.
+        '/(<\s*img\s+[^>]*src\s*=\s*["\']' . $lead . ')' . $relative . '(.*?["\'].*?>)/is',
+        // CSS background images, the quote optional.
+        '/(background-image\s*:\s*url\s*\(' . $lead . '["\']?+' . $lead . ')' . $relative . '(.*?\))/is',
+        // HTML background images.
+        '/(background\s*=\s*["\']' . $lead . ')' . $relative . '(.*?["\'])/is',
+    );
+
+    $body = preg_replace_callback('/<head>/i', function () use ($home) {
+        return '<head>' . "\n" . '<base href="' . $home . '" />';
+    }, $body);
+
+    return (string) preg_replace_callback($patterns, function ($match) use ($root, $home) {
+        return $match[1] . ((($match[2] === '/') || ($match[2] === '../')) ? $root : $home) . $match[3];
+    }, $body);
 }
 
 /**
@@ -1111,9 +1131,10 @@ function pg_mail_query_has_tracking_code($query)
 /**
  * An HTML mail with ?t=<code> on every link to this site that has none yet,
  * so a visit from the mail is counted as the campaign's. A link to another
- * site, a mailto: link and one whose address is a mail-merge field (its
- * address is known only once the field is filled, and a code added now
- * would land behind its #fragment) are left as they are. Pure.
+ * site, a mailto: link, the mail's own #anchor and one whose address is a
+ * mail-merge field (its address is known only once the field is filled, and
+ * a code added now would land behind its #fragment) are left as they are.
+ * Pure.
  *
  * @param string $body
  * @param string $code     pg_mail_page_tracking_code()
@@ -1130,7 +1151,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
     foreach ($links[0] as $key => $link) {
         $url = str_replace(array("\r\n", "\n"), '', $links[2][$key]);
 
-        if (mb_substr($url, 0, 2) == '^^') {
+        if (mb_substr($url, 0, 2) == '^^' || mb_substr($url, 0, 1) == '#') {
             continue;
         }
 
@@ -1145,7 +1166,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
             continue;
         }
 
-        $new_url = (!empty($parts['scheme']) ? $parts['scheme'] . '://' : '')
+        $new_url = (!empty($parts['scheme']) ? $parts['scheme'] . '://' : (!empty($parts['host']) ? '//' : ''))
             . (!empty($parts['host']) ? $parts['host'] : '')
             . (!empty($parts['path']) ? $parts['path'] : '')
             . '?' . (!empty($parts['query']) ? $parts['query'] . '&amp;' : '')

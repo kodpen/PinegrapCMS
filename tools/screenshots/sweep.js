@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
+const { signIn } = require('./sign_in.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ARGS = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const OPTION = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : null; };
@@ -80,10 +81,7 @@ const UNDRAWN = v5 => {
     await context.addInitScript(`try{localStorage.setItem('pinegrap backend color scheme', ${JSON.stringify(THEME)});}catch(e){}
         (()=>{let e;Object.defineProperty(window,'PgTour',{configurable:true,get(){return e},set(v){if(v&&typeof v==='object'){v.autoStart=function(){}}e=v}})})();`);
     const login = await context.newPage();
-    await login.goto(BASE + '/pinegrap/', { waitUntil: 'domcontentloaded' });
-    await login.fill('input[name="email"]', 'admin');
-    await login.fill('input[name="password"]', 'sandbox-admin');
-    await Promise.all([login.waitForNavigation({ waitUntil: 'domcontentloaded' }), login.click('input[type="submit"]')]);
+    await signIn(login, BASE);
     await login.close();
     const results = [];
 

@@ -646,6 +646,25 @@ function pg_subscription_renewal_line_rate($item, $figures)
 }
 
 /**
+ * The currency a renewal order is kept in: the first order's own (a
+ * market's), else the one the subscription is charged in. A first order
+ * without a currency was in the base of its day; once the store's base
+ * currency is another one, only the subscription still names what its card
+ * is charged. The base code stands for no currency of its own
+ * (pg_order_charged_for()). Pure.
+ *
+ * @param array $row   the subscriptions row (currency)
+ * @param array $order the first order (charged_currency when read)
+ * @return string
+ */
+function pg_subscription_renewal_charged_code($row, $order)
+{
+    $code = pg_order_currency_code($order['charged_currency'] ?? '');
+
+    return ($code !== '') ? $code : pg_order_currency_code($row['currency'] ?? '');
+}
+
+/**
  * The currency columns a renewal order is written with: the first order's
  * market and charged currency, and the rate of the renewal's own day as a
  * checkout seals one. The renewal is charged the subscription's amount,
@@ -657,8 +676,9 @@ function pg_subscription_renewal_line_rate($item, $figures)
  * read with is left out. Pure.
  *
  * @param array      $order   the first order (pg_subscription_renewal_first_order())
- * @param array|null $charged pg_order_charged_for() of the first order's
- *                            charged currency on the renewal's date
+ * @param array|null $charged pg_order_charged_for() of the renewal's
+ *                            currency (pg_subscription_renewal_charged_code())
+ *                            on the renewal's date
  * @return array column => value
  */
 function pg_subscription_renewal_currency_columns($order, $charged)
@@ -673,7 +693,7 @@ function pg_subscription_renewal_currency_columns($order, $charged)
         if ($column === 'market_id') {
             $columns[$column] = (int) $order[$column];
         } elseif ($column === 'charged_currency') {
-            $columns[$column] = (string) $order[$column];
+            $columns[$column] = ((string) $order[$column] !== '') ? (string) $order[$column] : (string) ($charged['currency'] ?? '');
         } elseif (is_array($charged) && isset($charged['rate'])) {
             $columns[$column] = (string) $charged['rate'];
         }
@@ -711,7 +731,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'user_id'        => (int) $order['user_id'],
         'contact_id'     => (int) $order['contact_id'],
         'currency_code'  => (string) $order['currency_code'],
-    ) + pg_subscription_renewal_currency_columns($order, pg_order_charged_for((string) ($order['charged_currency'] ?? ''), $now));
+    ) + pg_subscription_renewal_currency_columns($order, pg_order_charged_for(pg_subscription_renewal_charged_code($row, $order), $now));
 
     foreach (array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
         'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state',
@@ -1617,6 +1637,30 @@ function pg_subscription_price_notice_days()
 }
 
 /**
+ * Whether a subscription's price can be held against products.price, which
+ * is in the store's base currency: only while the subscription is kept in
+ * that currency. One of a market's order, or one made before the store's
+ * base currency was changed, keeps the amount it was made with: its figure
+ * next to the product's is two currencies read as one. Pure but for the
+ * default base.
+ *
+ * @param array       $row  the subscriptions row (currency)
+ * @param string|null $base BASE_CURRENCY_CODE when omitted
+ * @return bool true also when either currency is not known
+ */
+function pg_subscription_price_comparable($row, $base = null)
+{
+    if ($base === null) {
+        $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+    }
+
+    $base = pg_order_currency_code($base);
+    $currency = pg_order_currency_code($row['currency'] ?? '');
+
+    return ($base === '') || ($currency === '') || ($currency === $base);
+}
+
+/**
  * What a subscription line costs at the product's price now: the unit price
  * times the line's quantity, plus the line's tax at the rate it was charged
  * at. Pure.
@@ -1674,7 +1718,9 @@ function pg_subscription_price_effective_at($row, $item, $now)
  * The price notice a running subscription needs now: the product's price
  * makes an amount other than the one last told (the latest notice, else the
  * amount charged). An increase and a decrease alike, so the mail always says
- * what will be charged; the same new amount is never told twice. Pure.
+ * what will be charged; the same new amount is never told twice. None for a
+ * subscription in another currency (pg_subscription_price_comparable()).
+ * Pure but for the default base.
  *
  * @param array           $row           the subscriptions row
  * @param array           $item          the first order's line
@@ -1682,10 +1728,15 @@ function pg_subscription_price_effective_at($row, $item, $now)
  * @param int|string|null $notice_amount the latest price_notice's amount,
  *                                       null when there is none
  * @param int             $now
+ * @param string|null     $base          BASE_CURRENCY_CODE when omitted
  * @return array|null amount, detail (the date it takes effect, Y-m-d)
  */
-function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_amount, $now)
+function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_amount, $now, $base = null)
 {
+    if (!pg_subscription_price_comparable($row, $base)) {
+        return null;
+    }
+
     if (!in_array((string) ($row['status'] ?? ''), array('active', 'past_due'), true)
         || ((int) ($row['next_charge_at'] ?? 0) <= 0)) {
         return null;
@@ -1709,16 +1760,19 @@ function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_
 
 /**
  * The amount a renewal charges after a price notice: the notice's amount
- * once its date has come and while the row charges another. Pure.
+ * once its date has come and while the row charges another. A notice of a
+ * subscription in another currency than the base is not charged: its amount
+ * may be the product's base figure. Pure but for the default base.
  *
- * @param array      $row    the subscriptions row
- * @param array|null $notice the latest price_notice (amount, detail)
- * @param int        $now
+ * @param array       $row    the subscriptions row
+ * @param array|null  $notice the latest price_notice (amount, detail)
+ * @param int         $now
+ * @param string|null $base   BASE_CURRENCY_CODE when omitted
  * @return int the new amount, 0 when the row's amount stays
  */
-function pg_subscription_price_due($row, $notice, $now)
+function pg_subscription_price_due($row, $notice, $now, $base = null)
 {
-    if (!is_array($notice)) {
+    if (!is_array($notice) || !pg_subscription_price_comparable($row, $base)) {
         return 0;
     }
 
@@ -1738,11 +1792,15 @@ function pg_subscription_price_due($row, $notice, $now)
  * amount is not the row's. For the lists of My Account and the operator
  * screen.
  *
- * @param array $row the subscriptions row (id, amount)
+ * @param array $row the subscriptions row (id, amount, currency)
  * @return array|null amount, date (Y-m-d)
  */
 function pg_subscription_price_pending($row)
 {
+    if (!pg_subscription_price_comparable($row)) {
+        return null;
+    }
+
     $notice = pg_subscription_price_notice_latest((int) ($row['id'] ?? 0));
 
     if (!is_array($notice) || ((int) $notice['amount'] <= 0) || ((int) $notice['amount'] === (int) ($row['amount'] ?? 0))) {

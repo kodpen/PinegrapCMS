@@ -728,7 +728,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
         $output_contact_group_selection = '
         <div class="input-group input-group-sm w-auto'. $show_hide_contact_group_select .'">
-            <label class="input-group-text material-icons" title="' . lang('Group') . '" for="contact_group">groups</label>
+            <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Group') . '" for="contact_group">groups</label>
             <select id="contact_group" aria-label="' . h(lang('Group')) . '" name="contact_group" class="form-control" title="' . lang('Group') . '" onchange="submit_form(\'search_form\')">' . $output_contact_group_options . '</select>
         </div>';
         $output_advanced_filters_value = 'true';
@@ -1166,7 +1166,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                         '<form id="search_form" action="view_contacts.php" method="get" class="search_form disable_shortcut">
                             ' . pg_list_tab_field($list_tab) . '
                             <div class="input-group input-group-sm w-auto">
-                                <label class="input-group-text material-icons" title="' . lang('Content that viewed') . '" for="filter">visibility</label>
+                                <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Content that viewed') . '" for="filter">visibility</label>
                                 <select id="filter" name="filter" aria-label="' . h(lang('Content that viewed')) . '" class="form-control" title="' . lang('Content that viewed') . '" onchange="submit_form(\'search_form\')">' . get_filter_options($filters_in_array, $filter) . '</select>
                             </div>
                             ' . $output_contact_group_selection . '

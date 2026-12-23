@@ -3561,13 +3561,44 @@
         return text || String(url).replace(/^mailto:/, '');
     }
 
+    // Where the selection or the caret is drawn. A caret on an empty line
+    // has no box of its own: the letter or the node beside it gives the
+    // place, and the first line of an empty box its top.
+    function caretRect(surface, range) {
+        var rect = range ? range.getBoundingClientRect() : null;
+
+        if (rect && rect.height) {
+            return rect;
+        }
+
+        var at = range ? range.startContainer : null;
+        var length = at ? ((at.nodeType === 3) ? at.nodeValue.length : at.childNodes.length) : 0;
+
+        if (at && length && surface.contains(at)) {
+            var beside = document.createRange();
+            var from = Math.min(range.startOffset, length - 1);
+
+            beside.setStart(at, from);
+            beside.setEnd(at, from + 1);
+            rect = beside.getBoundingClientRect();
+
+            if (rect.height) {
+                return rect;
+            }
+        }
+
+        var box = surface.getBoundingClientRect();
+
+        return { left: box.left, width: box.width, top: box.top, bottom: Math.min(box.bottom, box.top + 28) };
+    }
+
     // The link tip: for a new link over the selection, or for the link that
     // was double-clicked. Its Text field holds the words the link shows.
     function openLink(surface, anchor) {
         var range = selectionRange();
         var saved = range ? range.cloneRange() : null;
         var backward = selectionBackward();
-        var rect = anchor ? anchor.getBoundingClientRect() : (range ? range.getBoundingClientRect() : surface.getBoundingClientRect());
+        var rect = anchor ? anchor.getBoundingClientRect() : caretRect(surface, range);
         var shown = anchor ? anchor.textContent : ((saved && surface.contains(saved.commonAncestorContainer)) ? saved.toString() : '');
 
         hideBar();
@@ -3690,6 +3721,12 @@
                 event.stopPropagation();
                 hideTip();
                 surface.focus();
+
+                // Back where it was: the fields took the selection, and the
+                // focus alone puts the caret at the start of the text.
+                if (saved && surface.contains(saved.startContainer) && surface.contains(saved.endContainer)) {
+                    select(saved.startContainer, saved.startOffset, saved.endContainer, saved.endOffset, backward);
+                }
             }
         });
 
@@ -6481,7 +6518,8 @@
         // The chosen insert: the "/word" typed goes, then the tool acts as
         // its button does. A list or quote is one step of the box's undo
         // with the word's removal, so one Ctrl+Z brings the "/word" back;
-        // the highlight waits for the next letters; a card's window opens
+        // the highlight waits for the next letters; the link opens its tip,
+        // which asks for the words and the address; a card's window opens
         // and puts the card in where the word was.
         slashPick: function () {
             var self = this;
@@ -6518,6 +6556,9 @@
                     toggleList(self.node, spec.list);
                     return true;
                 });
+            } else if (spec.mark === 'link') {
+                self.change(remove);
+                self.format('link');
             } else if (spec.mark) {
                 self.change(remove);
                 applyMark(self.node, spec.mark);
@@ -6623,7 +6664,7 @@
     // What "/" offers in a note's box (options.slashInserts), in order: the
     // box's own tools, which do the insert. Headings and the rule have their
     // own buttons on the note's row and keys typed at a line's start.
-    var SLASH = ['bullets', 'numbers', 'quote', 'checklist', 'table', 'calc', 'codeblock', 'highlight'];
+    var SLASH = ['bullets', 'numbers', 'quote', 'checklist', 'table', 'calc', 'link', 'codeblock', 'highlight'];
 
     // A word in plain and in Turkish lower case: "İşaretle" and "işa" meet
     // only in Turkish, "Italic" and "ita" only in plain.

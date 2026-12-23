@@ -9,7 +9,7 @@ description: Lead step and box (CRM seams 6, PR #2092): a submitted form's custo
 - Canvas form `leadFields()` in workspace_flow.js; no field in the scheduled-actions form of workspace.js.
 
 ## How is the customer found?
-- `ws_lead_submission_of()` reads the event payload (`id` = the `forms` row, `contact_id`). `ws_lead_contact_find()`: the form's contact when it exists, else the newest contact whose `email_address` is the submission's address (`ws_lead_email_pick()`: the field tied to the contact's address first, else the first `email address` field with a valid address). None found fails the step.
+- `ws_lead_submission_of()` reads the event payload (`id` = the `forms` row, `contact_id`). `ws_lead_contact_find()`: the form's contact when it exists, else the oldest contact whose `email_address` is the submission's address (`ws_lead_email_pick()`: the field tied to the contact's address first, else the first `email address` field with a valid address). None found fails the step.
 - Two contacts of one person are not merged here: the contacts screen's duplicates and `merge_contacts()` settle them (slice 7 asks the owner first).
 
 ## Which channel?

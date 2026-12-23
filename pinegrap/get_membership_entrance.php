@@ -181,12 +181,12 @@ function get_membership_entrance($properties = array()) {
                         <input type="hidden" name="require_cookies" value="true" />
                         <table style="margin-bottom: 1em">
                             <tr>
-                                <td>' . lang('Email') . ':</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'u', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td><label for="login_email_address">' . lang('Email or username') . ':</label></td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'u', 'id'=>'login_email_address', 'class'=>'software_input_text', 'required' => 'true', 'autocomplete'=>'username', 'spellcheck'=>'false')) . '</td>
                             </tr>
                             <tr>
-                                <td>' . lang('Password') . ':</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'p', 'class'=>'software_input_password', 'required' => 'true')) . '</td>
+                                <td><label for="login_password">' . lang('Password') . ':</label></td>
+                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'p', 'id'=>'login_password', 'autocomplete'=>'current-password', 'class'=>'software_input_password', 'required' => 'true')) . '</td>
                             </tr>
                             ' . $output_login_remember_me_checkbox . '
                         </table>
@@ -270,12 +270,12 @@ function get_membership_entrance($properties = array()) {
                             <input type="hidden" name="require_cookies" value="true" />
                             <table style="margin-bottom: 1em">
                                 <tr>
-                                    <td>' . lang('Email') . ':</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'u', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td><label for="login_email_address">' . lang('Email or username') . ':</label></td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'u', 'id'=>'login_email_address', 'class'=>'software_input_text', 'required' => 'true', 'autocomplete'=>'username', 'spellcheck'=>'false')) . '</td>
                                 </tr>
                                 <tr>
-                                    <td>' . lang('Password') . ':</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'p', 'class'=>'software_input_password', 'required' => 'true')) . '</td>
+                                    <td><label for="login_password">' . lang('Password') . ':</label></td>
+                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'p', 'id'=>'login_password', 'autocomplete'=>'current-password', 'class'=>'software_input_password', 'required' => 'true')) . '</td>
                                 </tr>
                                 ' . $output_login_remember_me_checkbox . '
                             </table>

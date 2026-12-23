@@ -1164,6 +1164,7 @@ function pg_supplier_feed_error_text($error)
 {
     $texts = array(
         'open'       => lang('The downloaded feed could not be opened.'),
+        'write'      => lang('The server could not write a temporary file.'),
         'parse'      => lang('The feed is cut short or broken and could not be read to its end.'),
         'format'     => lang('The feed is not XML, CSV or JSON.'),
         'too_large'  => lang('The feed is too large to read.'),

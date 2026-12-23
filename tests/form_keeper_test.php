@@ -59,6 +59,27 @@ function test_form_keeper_decides_what_a_save_does()
 	pg_assert_same(array('send', 'ended', 'renew', 'other', 'other', 'offline', 'send'), $got, 'signed in, signed out, signed in again, somebody else, unknown person, no connection, a page without a view key');
 }
 
+// The 503 of a site whose database is away (db_guard.php) says nothing about
+// the sign-in: the save waits and the dialog names the site, not the sign-in.
+function test_form_keeper_reads_a_503_as_a_site_that_cannot_be_reached()
+{
+	$got = form_keeper_node('
+		var page = { view: "a", user: 7 };
+		Promise.all([
+			K.heard({ status: 503, json: function () { return Promise.resolve({ status: "error" }); } }),
+			K.heard({ status: 503, json: function () { return Promise.reject(new SyntaxError("html")); } }),
+			K.heard({ status: 200, json: function () { return Promise.resolve({ signed_in: true, view: "a", user: 7 }); } })
+		]).then(function (all) {
+			console.log(JSON.stringify(all.map(function (answer) { return K.decide(answer, page); })));
+		});');
+
+	if (trim((string) @shell_exec('command -v node 2>/dev/null')) === '') {
+		return;
+	}
+
+	pg_assert_same(array('offline', 'offline', 'send'), $got);
+}
+
 function test_form_keeper_snapshot_reads_only_the_persons_work()
 {
 	$got = form_keeper_node('

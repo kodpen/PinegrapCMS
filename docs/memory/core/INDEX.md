@@ -8,6 +8,7 @@
 - account-profile-default-screen.md: The default My Account Profile screen (no page of that type): page id read with a default, labels through lang(), countries named and ordered in the site language (PR #4832)
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
+- affiliate-provider-text-lengths.md: An e-mail address or name longer than its column on the affiliate sign-up form and on a sign-up through Google, Microsoft or Apple: what is refused, what is shortened and why
 - ai-prompt-data-blocks.md: Untrusted text set apart in AI prompts, tool answers and the designer's page brief (pg_ai_data_block(), PR #1854, #1953): the marks, forged marks, what is framed
 - ai-prompt-rules.md: The rules block every language-model prompt ends with (pg_ai_prompt_rules(), PR #1124) writer and assistant profiles, the builders, the test that fails for a prompt without it
 - ai-prompt-version.md: pg_ai_prompt_version() (r + 8 hex of the rules' SHA-1), ws_ai_requests.prompt_version (11.0.112, #2829), the insert helper and its scan test, where the version is shown
@@ -101,6 +102,7 @@
 - contact-lead-source.md: contacts.lead_source picked from referral_sources on the add/edit contact screens (#3427, decided #3416 3(a)); old free text kept; the same check on the external API (#4043); writers left as they were [decision: decisions-made-product-11.md, decisions-made-workspace-4.md]
 - contact-merge-columns.md: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
+- contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
 - content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6) [decision: decisions-made-product-204.md]
 - content-translation-google-lasting-error.md: A Google Cloud Translation error that trying again cannot mend (bad key, refused pair, 400/401/403 but no rate or quota limit) ends the update at once and hands it to the fallback engine (#14818) [decision: decisions-made-product-204.md]
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
@@ -108,6 +110,7 @@
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
 - content-translation-owner-save-jobs.md: Translate on save for one record (product, product group, offer, form, bookable service, shipping method, mailing list): its scope <type>:<id>, one item read again, which saves open a job
+- content-translation-passing-error.md: A time-out or rate limit midway in an update (Google, Pinegrap AI): the texts not reached stay waiting; the scheduled Translations job skips only the failed engine's updates
 - content-translation-product-answers.md: How a product's texts reach a page drawn in another language after it is drawn: variant data in the page, get_product refreshes with pg_lang, pg_tr_product_fields()
 - content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked [decision: decisions-made-product-284.md, decisions-made-product-38.md]
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
@@ -120,6 +123,7 @@
 - csv-formula-guard-products.md: The products and campaign profiles CSV exports guard their text cells against formulas; Import Products and Import Campaign Profiles take the guard off
 - csv-formula-guard.md: pg_csv_formula_guard() puts an apostrophe before a leading = + - @ tab or CR in exported text cells (orders, gift cards, visitor report); pg_csv_formula_unguard() undoes it on import
 - csv-import-feedback.md: Contacts, Users, Products, Submitted Forms and Campaign Profiles CSV import: separator from the header line, unknown headings and unused rows named 'Line n: reason'
+- csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are Windows-1254, a CR-only file gets LF lines (PRs #1757, #17037)
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
@@ -215,12 +219,14 @@
 - mail-campaign-way.md: How campaign e-mail leaves: the layers email() reads, the campaigns' ways sheet and its stored way (config_text campaign_mail_way), why a site that never chose keeps today's order [decision: here]
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
 - mail-merge-values-once.md: replace_variables() fills every ^^field^^ in one pass; a filled-in value is never read again as a field.
+- mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
 - mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more [decision: here]
 - mail-queue-outcome.md: The mail queue's outcome hook (PR #8607): a queued row names a handler (on_outcome) and a reference (outcome_ref); after sent, given up or blocked the queue calls it; where it does not
 - mail-queue-permanent-errors.md: Mail queue gives a message up on its first attempt when the failure is permanent (no recipient, empty body, refused address), and tells the panel bell once per given-up message (action mail_failed)
 - mail-queue-sending-hunt.md: Bug hunt of e-mail sending settings and the mail queue (2026-12-15): a connected account's size refusal given up at once, Retry's sentence while the queue is inactive; what read clean
 - mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
+- mail-single-server-down-hunt.md: Bug hunt of single e-mails while the site's mail server refuses or does not answer (2026-12-22, #18230): what waits, what is lost, what the screens say; what read clean, the open issues
 - mail-transport-failure.md: PHP mail() failing with no SMTP server set is permanent, stores the product sentence, sends no sender notice, and the mail queue screen warns with a link to E-mail sending
 - mail-transport-send-hunt.md: Bug hunt of the sending side of the API mail transports (2026-12-10, #14816): the drivers' requests and answers, SES signing, the hand-off in email(); five faults fixed, what read clean, what was left
 - mail-transport-webhook-mapping.md: How each mail transport's webhook reader (Postmark, Mailgun, Brevo, Resend, SES) maps a provider event to hard, soft, complaint, delivered or nothing, and which reports place no bounce
@@ -228,7 +234,7 @@
 - mail-transport-webhooks.md: mail_webhook.php — bounce, complaint and delivery reports of the API mail transports into the bounce record; URL key, Mailgun/Resend signatures, replays, SES subscription
 - mail-transports.md: API mail transports beside SMTP (Postmark, Mailgun, Brevo, Resend, Amazon SES): the driver contract, where the account is kept, when email() uses one, its fields in E-mail sending
 - mailchimp-key-kept.md: The Mailchimp API key: never printed on Mailchimp's page of Connections (empty box keeps it), data center checked as a host label, masked in the error log line and mail
-- member-account-by-session-id.md: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, which goes stale on a rename (issue #13983)
+- member-account-by-session-id.md: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, brought up to date once a request (issue #13983)
 - member-registration-hunt.md: Bug hunt of the public sign-up (registration entrance, registration confirmation, confirm_email_address.php), 2026-12-15: the confirmation screens fixed, what read clean, what was left
 - membership-day-in-get-file.md: Which calendar day ends a membership or private access in get_file.php (site zone set before USER_MEMBER) and in the recurring job (the calendar day before)
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
@@ -306,6 +312,7 @@
 - picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do [decision: decisions-made-schema-25.md]
 - picture-translation-hunt.md: Bug hunt of picture texts in translation (2026-12-17): a removed language's pictures, the Workspace assistant's emptied text, the draw's re-check; what read clean, what is left
 - preg-replace-replacement-escaping.md: Text put into a page through preg_replace() goes through pg_regex_replacement(): $NN and \N in it are back references, "$400'dan" printed as "0'dan"; where it applies and the guard test
+- pressed-twice-hunt.md: Bug hunt of an action done a second time (2026-12-22): pressed twice, sent again after Back, the answer reloaded, two requests at once; what was fixed, what read clean, what was left
 - privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules [decision: decisions-made-schema-36.md]
 - privacy-centre-hunt.md: Bug hunt of Contacts › Privacy centre (2026-12-11, #14994): six faults fixed in the request drawer, the request list and the Retention rules card; what read clean, what was left
 - privacy-centre-screen.md: Contacts › Privacy centre (privacy_centre.php, KV2): three views (Data inventory, Retention rules, Data requests); the inventory and transfers, the Excel and the PDF with the destruction records
@@ -330,6 +337,7 @@
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
 - qr-codes-hunt.md: Bug hunt of the QR codes (includes/fn/qr.php and its callers): the three faults fixed, what read clean, what was left
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
+- records-restored-from-bin-hunt.md: Bug hunt (2026-12-22, #18188) of what a record gets back from a Recycle Bin: rights on a folder, a design restored twice, a drag out, a file's own name; what read clean, what was left
 - recycle-bin-offline.md: Everything inside the Recycle Bin folder is offline for visitors, whatever the access type a binned folder carries itself
 - recycle-bin-purge-rights.md: The daily recycle bin purge deletes as the software (administrator role), whoever's explorer visit claims it; a hidden short link is refused, never its record dropped
 - recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way: Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
@@ -342,6 +350,7 @@
 - request-lists-screen-parameters.md: One-value GET and POST parameters sent as a list (x[]=1) are dropped or read only as text on the screens a sandbox probe found; the tests that list them
 - request-parameter-arrays.md: How screens must treat a request parameter that arrives as an array (?id[]=x), missing records, and null passed to escaping helpers
 - reset-link-revoked-on-change.md: A pending password reset or set password link (user.token) is cleared when the password or the e-mail address changes, on the site, Edit User, the users list or the Workspace.
+- rights-changed-while-signed-in-hunt.md: Bug hunt of a person whose rights, role or account change while signed in (2026-12-22): Login as User, waiting sign-ins, renames, deleted accounts' keys; what read clean
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
@@ -353,6 +362,7 @@
 - security-helpers-and-secret-storage.md: CSRF helpers; secret config fields (one encrypted blob, never a constant, never shown back, the written exception); session cookie flags and sign-in renewal; the install unlock throttle. [decision: decisions-made-access.md]
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
 - session-token-binding.md: How a signed-in session is bound to its auth_tokens row (selector kept in the session), what ends a session server-side, and the rules every sign-in and minting path must follow.
+- sign-in-account-field.md: The account box of the sign-in forms: a text field labelled "Email or username", its attributes, a page's own layout file, Forgot password, the scripts' shared sign_in.js
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
 - sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
 - sign-in-sessions-hunt.md: Bug hunt of sign-in sessions (2026-12-17): token binding, device limit, remembered sign-in, log in as, guest flag, social sign-in; what was fixed, what read clean, what is left

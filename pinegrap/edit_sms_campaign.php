@@ -16,6 +16,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 
 $user = validate_user();
@@ -57,14 +58,14 @@ if ($id) {
     }
 }
 
-$readonly = !in_array($campaign['status'], array('draft', 'ready'), true);
+$readonly = !in_array($campaign['status'], array('draft', 'ready', 'paused'), true);
 
 // The room the text has: the SMS layer appends the sender identity and the
 // type label before it applies its length limit.
 $body_limit = pg_sms_campaign_body_limit(pg_sms_marketing_settings());
 $groups = pg_sms_campaign_groups($user);
 $errors = array();
-$send = ($campaign['status'] === 'ready') ? 'at' : 'draft';
+$send = in_array($campaign['status'], array('ready', 'paused'), true) ? 'at' : 'draft';
 $start_text = ((int) $campaign['start_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $campaign['start_at']), 'date and time') : '';
 
 if ($_POST && !$readonly) {
@@ -87,6 +88,26 @@ if ($_POST && !$readonly) {
             $liveform->add_notice(lang('The SMS campaign was cancelled.'));
         } else {
             $liveform->add_error(lang('The SMS campaign was not cancelled: it was queued, cancelled or deleted before.'));
+        }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_email_campaigns.php?channel=sms');
+        exit;
+    }
+
+    // The two answers to a held campaign (pg_campaign_held_card()); the form
+    // below is not posted.
+    if (isset($_POST['held_answer'])) {
+        $held_answer = is_string($_POST['held_answer']) ? $_POST['held_answer'] : '';
+        $liveform = new liveform('view_email_campaigns');
+
+        if (!pg_sms_campaign_held_answer($id, $held_answer, $user['id'], time())) {
+            $liveform->add_error(lang('Nothing was changed: the campaign is no longer paused.'));
+        } elseif ($held_answer === 'send') {
+            log_activity(lang(array('string' => 'SMS campaign released to be sent now: {var:1}', 'vars' => array($campaign['name']))), $_SESSION['sessionusername']);
+            $liveform->add_notice(lang('The campaign goes out with the next run of the scheduled task.'));
+        } else {
+            log_activity(lang(array('string' => 'SMS campaign cancelled: {var:1}', 'vars' => array($campaign['name']))), $_SESSION['sessionusername']);
+            $liveform->add_notice(lang('The SMS campaign was cancelled.'));
         }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_email_campaigns.php?channel=sms');
@@ -315,6 +336,10 @@ if ($errors) {
     $output_errors = '<div class="alert theme-danger" role="alert"><p class="mb-0">' . implode('<br>', array_map('h', $errors)) . '</p></div>';
 }
 
+// A campaign held for being more than a day late asks what to do with it.
+$held = pg_sms_campaign_held($campaign, time());
+$output_held = ($held === null) ? '' : pg_campaign_held_card('edit_sms_campaign.php', $id, $held);
+
 $output_buttons = '';
 
 if (!$readonly) {
@@ -344,7 +369,7 @@ pg_page_shell(
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
-            ' . $output_errors . '
+            ' . $output_held . $output_errors . '
             ' . ($readonly ? '' : '<form name="form" action="edit_sms_campaign.php' . ($id ? '?id=' . $id : '') . '" method="post">' . get_token_field()) . '
                 ' . pg_email_campaign_layout(
                     pg_email_campaign_card(lang('SMS Message'), $output_message)

@@ -57,6 +57,36 @@ if (!defined('PG_PANEL_ACTIONS')) {
     exit;
 }
 
+/**
+ * What get_installment_options answers the installment boxes of a
+ * custom checkout layout: for 2, 3, 6, 9 and 12 installments the monthly and
+ * total amount, whether the card has that count, and what it adds to the
+ * price. Every value is '0' for a count past $limit or without both amounts
+ * in iyzico's reply.
+ *
+ * @param array|null       $detail pg_payment_iyzico_installment_detail()
+ * @param string|int|float $price  the total to pay, numeric
+ * @param int|string       $limit  the most installments the store allows
+ * @param string           $symbol put before each amount
+ * @return array monthly<word>, total<word>, <word>_supported, <word>_inst_increase
+ */
+function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
+{
+    $options = array();
+
+    foreach (array(2 => 'two', 3 => 'three', 6 => 'six', 9 => 'nine', 12 => 'twelve') as $number => $word) {
+        $amounts = $detail['prices'][$number] ?? array(null, null);
+        $supported = ($number <= (int) $limit) && is_numeric($amounts[0]) && is_numeric($amounts[1]) && ($amounts[0] > 0);
+
+        $options['monthly' . $word] = $supported ? $symbol . $amounts[0] : '0';
+        $options['total' . $word] = $supported ? $symbol . $amounts[1] : '0';
+        $options[$word . '_supported'] = $supported ? '1' : '0';
+        $options[$word . '_inst_increase'] = $supported ? $symbol . ($amounts[1] - $price) : '0';
+    }
+
+    return $options;
+}
+
 function pg_panel_get_installment_options($request, $action)
 {
     //This options for only for Credit/debit Cart and to get installment table,
@@ -76,160 +106,16 @@ function pg_panel_get_installment_options($request, $action)
 
             //if installment option not activated from site settings than pass to installment check.
             if (ECOMMERCE_IYZIPAY_INSTALLMENT >= 2) {
-                // if test or live mode for iyzipay gateway.
-                if (ECOMMERCE_PAYMENT_GATEWAY_MODE == 'test') {
-                    $payment_gateway_host = 'https://sandbox-api.iyzipay.com';
-                } else {
-                    $payment_gateway_host = 'https://api.iyzipay.com';
-                }
-                require_once('includes/iyzipay-php/IyzipayBootstrap.php');
-                IyzipayBootstrap::init();
-                $card_binNumber = substr($card_number_without_spaces, 0, 6);
-                // Conversation ID Digits amount
-                $digits = 9;
-                // Random Conversation ID
-                $conversationid = rand(pow(10, $digits - 1), pow(10, $digits) - 1);
-                //config
-                $options = new \Iyzipay\Options();
-                $options->setApiKey(ECOMMERCE_IYZIPAY_API_KEY);
-                $options->setSecretKey(ECOMMERCE_IYZIPAY_SECRET_KEY);
-                $options->setBaseUrl($payment_gateway_host);
-                $request = new \Iyzipay\Request\RetrieveInstallmentInfoRequest();
-                $request->setLocale(strtoupper(lang(array('info' => ''))));//get location from sofware language, where set from software settings
-                $request->setConversationId($conversationid);
-                $request->setBinNumber($card_binNumber);
-                $request->setPrice($price);
-                $installmentInfo = \Iyzipay\Model\InstallmentInfo::retrieve($request, $options);
-                $result = $installmentInfo->getRawResult();
-                $oneinstallment_price = json_decode($result)->installmentDetails[0]->installmentPrices[0]->installmentPrice;
-                $oneinstallment_totalprice = json_decode($result)->installmentDetails[0]->installmentPrices[0]->totalPrice;
-                $twoinstallment_price = json_decode($result)->installmentDetails[0]->installmentPrices[1]->installmentPrice;
-                $twoinstallment_totalprice = json_decode($result)->installmentDetails[0]->installmentPrices[1]->totalPrice;
-                $threeinstallment_price = json_decode($result)->installmentDetails[0]->installmentPrices[2]->installmentPrice;
-                $threeinstallment_totalprice = json_decode($result)->installmentDetails[0]->installmentPrices[2]->totalPrice;
-                $sixinstallment_price = json_decode($result)->installmentDetails[0]->installmentPrices[3]->installmentPrice;
-                $sixinstallment_totalprice = json_decode($result)->installmentDetails[0]->installmentPrices[3]->totalPrice;
-                $nineinstallment_price = json_decode($result)->installmentDetails[0]->installmentPrices[4]->installmentPrice;
-                $nineinstallment_totalprice = json_decode($result)->installmentDetails[0]->installmentPrices[4]->totalPrice;
-                $twelveinstallment_price = json_decode($result)->installmentDetails[0]->installmentPrices[5]->installmentPrice;
-                $twelveinstallment_totalprice = json_decode($result)->installmentDetails[0]->installmentPrices[5]->totalPrice;
-
-                //create array for response. We will update values with array_replace later. if ajax return 0 value it mean there is no
-                $response = array(
-                    "monthlytwo" => "0",
-                    "totaltwo" => "0",
-                    "two_supported" => "0",
-                    "two_inst_increase" => "0",
-                    "monthlythree" => "0",
-                    "totalthree" => "0",
-                    "three_supported" => "0",
-                    "three_inst_increase" => "0",
-                    "monthlysix" => "0",
-                    "totalsix" => "0",
-                    "six_supported" => "0",
-                    "six_inst_increase" => "0",
-                    "monthlynine" => "0",
-                    "totalnine" => "0",
-                    "nine_supported" => "0",
-                    "nine_inst_increase" => "0",
-                    "monthlytwelve" => "0",
-                    "totaltwelve" => "0",
-                    "twelve_supported" => "0",
-                    "twelve_inst_increase" => "0",
-                );
-
-
-                //if there is result from iyzipay installment check than update array with them.
-                if ($result) {
-
-                    if (($twoinstallment_price) && (ECOMMERCE_IYZIPAY_INSTALLMENT >= 2)) {
-                        $two_installment_monthly_price = BASE_CURRENCY_SYMBOL . $twoinstallment_price;
-                        $two_installment_total_price = BASE_CURRENCY_SYMBOL . $twoinstallment_totalprice;
-                        $twoinstallment_increase_price = BASE_CURRENCY_SYMBOL . ($twoinstallment_totalprice - $price);
-
-                        $array_replace = ['monthlytwo' => $two_installment_monthly_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['totaltwo' => $two_installment_total_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['two_supported' => '1'];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['two_inst_increase' => $twoinstallment_increase_price];
-                        $response = array_replace($response, $array_replace);
-                    }
-                    if (($threeinstallment_price) && (ECOMMERCE_IYZIPAY_INSTALLMENT >= 3)) {
-                        $three_installment_monthly_price = BASE_CURRENCY_SYMBOL . $threeinstallment_price;
-                        $three_installment_total_price = BASE_CURRENCY_SYMBOL . $threeinstallment_totalprice;
-                        $threeinstallment_increase_price = BASE_CURRENCY_SYMBOL . ($threeinstallment_totalprice - $price);
-
-                        $array_replace = ['monthlythree' => $three_installment_monthly_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['totalthree' => $three_installment_total_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['three_supported' => '1'];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['three_inst_increase' => $threeinstallment_increase_price];
-                        $response = array_replace($response, $array_replace);
-                    }
-                    if (($sixinstallment_price) && (ECOMMERCE_IYZIPAY_INSTALLMENT >= 6)) {
-                        $six_installment_monthly_price = BASE_CURRENCY_SYMBOL . $sixinstallment_price;
-                        $six_installment_total_price = BASE_CURRENCY_SYMBOL . $sixinstallment_totalprice;
-                        $sixinstallment_increase_price = BASE_CURRENCY_SYMBOL . ($sixinstallment_totalprice - $price);
-
-                        $array_replace = ['monthlysix' => $six_installment_monthly_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['totalsix' => $six_installment_total_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['six_supported' => '1'];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['six_inst_increase' => $sixinstallment_increase_price];
-                        $response = array_replace($response, $array_replace);
-                    }
-                    if (($nineinstallment_price) && (ECOMMERCE_IYZIPAY_INSTALLMENT >= 9)) {
-                        $nine_installment_monthly_price = BASE_CURRENCY_SYMBOL . $nineinstallment_price;
-                        $nine_installment_total_price = BASE_CURRENCY_SYMBOL . $nineinstallment_totalprice;
-                        $nineinstallment_increase_price = BASE_CURRENCY_SYMBOL . ($nineinstallment_totalprice - $price);
-
-                        $array_replace = ['monthlynine' => $nine_installment_monthly_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['totalnine' => $nine_installment_total_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['nine_supported' => '1'];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['nine_inst_increase' => $nineinstallment_increase_price];
-                        $response = array_replace($response, $array_replace);
-                    }
-                    if (($twelveinstallment_price) && (ECOMMERCE_IYZIPAY_INSTALLMENT >= 12)) {
-                        $twelve_installment_monthly_price = BASE_CURRENCY_SYMBOL . $twelveinstallment_price;
-                        $twelve_installment_total_price = BASE_CURRENCY_SYMBOL . $twelveinstallment_totalprice;
-                        $twelveinstallment_increase_price = BASE_CURRENCY_SYMBOL . ($twelveinstallment_totalprice - $price);
-
-                        $array_replace = ['monthlytwelve' => $twelve_installment_monthly_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['totaltwelve' => $twelve_installment_total_price];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['twelve_supported' => '1'];
-                        $response = array_replace($response, $array_replace);
-
-                        $array_replace = ['twelve_inst_increase' => $twelveinstallment_increase_price];
-                        $response = array_replace($response, $array_replace);
-                    }
-
-
-                }
+                require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
+                $settings = pg_payment_iyzico_settings();
+                $options = pg_payment_iyzico_options($settings);
+                $info_request = new \Iyzipay\Request\RetrieveInstallmentInfoRequest();
+                $info_request->setLocale($settings['locale']);
+                $info_request->setConversationId(pg_payment_iyzico_conversation_id());
+                $info_request->setBinNumber(substr($card_number_without_spaces, 0, 6));
+                $info_request->setPrice($price);
+                $detail = pg_payment_iyzico_installment_detail(\Iyzipay\Model\InstallmentInfo::retrieve($info_request, $options)->getRawResult());
+                $response = pg_panel_installment_options_answer($detail, $price, ECOMMERCE_IYZIPAY_INSTALLMENT, BASE_CURRENCY_SYMBOL);
                 //return json output
                 echo encode_json($response);
 

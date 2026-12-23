@@ -254,3 +254,139 @@ function test_db_guard_hard_failure_is_logged_not_shown()
 	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$connect_errno", $core);
 	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$router_connect_errno", $router);
 }
+
+// A connection that dies while a request is being answered: every answer but
+// a redirect becomes a 503, so neither a search engine nor a payment service
+// takes the half-made answer for a finished one.
+function test_db_guard_lost_status()
+{
+	foreach (array(2006, 2013, 1053, 1927, 4031) as $errno) {
+		pg_assert_same(503, pg_db_guard_lost_status($errno, 200), 'a 200 after error ' . $errno);
+	}
+
+	pg_assert_same(503, pg_db_guard_lost_status(2006, 401), 'a key that could not be read is not a refusal');
+	pg_assert_same(503, pg_db_guard_lost_status(2006, 404), 'a record that could not be read is not missing');
+	pg_assert_same(503, pg_db_guard_lost_status(2006, 500));
+	pg_assert_same(0, pg_db_guard_lost_status(2006, 302), 'a redirect keeps its status');
+	pg_assert_same(0, pg_db_guard_lost_status(2006, 304));
+	pg_assert_same(0, pg_db_guard_lost_status(0, 200), 'a healthy connection changes nothing');
+	pg_assert_same(0, pg_db_guard_lost_status(1064, 200), 'a wrong statement is not an outage');
+	pg_assert_same(0, pg_db_guard_lost_status(1213, 500), 'a deadlock is not an outage');
+}
+
+// PHP keeps one header callback, so the shared list has to run the guard's
+// as well, and after the others: they may still set cookies or a status.
+function test_db_guard_lost_hook_is_registered()
+{
+	$guard = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+	$cache = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+
+	pg_assert_true(strpos($guard, "header_register_callback('pg_db_guard_lost_hook')") !== false, 'the guard registers its hook');
+
+	$run = substr($cache, strpos($cache, 'function pg_header_callbacks_run()'), 700);
+	pg_assert_true(strpos($run, 'pg_db_guard_lost_hook') > strpos($run, 'foreach'), 'the shared list ends with the guard\'s hook');
+}
+
+// After a payment the connection may be gone: the wait answers whether it is
+// back, and asks nothing more of a connection that is alive.
+function test_db_guard_wait_back()
+{
+	$run = function ($alive, $fails, $seconds) {
+		$log = array('connects' => 0, 'slept' => 0);
+		$back = pg_db_guard_wait_back($seconds, array(
+			'alive' => function () use ($alive) {
+				return $alive;
+			},
+			'connect' => function () use (&$log, $fails) {
+				return (++$log['connects'] > $fails);
+			},
+			'sleep' => function ($pause) use (&$log) {
+				$log['slept'] += $pause;
+			},
+		));
+
+		return array($back, $log['connects'], $log['slept']);
+	};
+
+	pg_assert_same(array(true, 0, 0), $run(true, 0, 20), 'a living connection is left alone');
+	pg_assert_same(array(true, 1, 0), $run(false, 0, 20), 'back at once: no pause');
+
+	list($back, $connects, $slept) = $run(false, 4, 20);
+	pg_assert_true($back, 'back after four refusals');
+	pg_assert_same(5, $connects);
+	pg_assert_true($slept <= 20);
+
+	list($back, $connects, $slept) = $run(false, 1000, 20);
+	pg_assert_false($back, 'a server that stays away');
+	pg_assert_true(($slept >= 18) && ($slept <= 20), 'the whole wait is used and no more');
+	pg_assert_true($connects <= 15, 'a server that is down is not hammered');
+}
+
+// Nothing to wait for where no connection was ever opened (this test run).
+function test_db_guard_wait_back_without_a_connection()
+{
+	pg_assert_true(pg_db_guard_wait_back(5));
+}
+
+// A cron run that lost the database half way ends with a failure code, as a
+// run that could not connect does; every shutdown function still runs.
+function test_db_guard_cron_run_that_lost_the_database_fails()
+{
+	$script = sys_get_temp_dir() . '/pg_db_guard_cli_' . getmypid() . '.php';
+	$run = function ($errno) use ($script) {
+		file_put_contents($script, '<?php require ' . var_export(PG_FUNCTIONS_DIR . '/includes/db_guard.php', true) . ';'
+			. 'function errno() { return ' . (int) $errno . '; }'
+			. 'pg_db_guard_cli_watch("errno");'
+			. 'register_shutdown_function(function () { echo "released"; });');
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script), $output, $code);
+
+		return array(implode('', $output), $code);
+	};
+
+	$lost = $run(2006);
+	$fine = $run(0);
+	@unlink($script);
+
+	pg_assert_same(array('released', 1), $lost);
+	pg_assert_same(array('released', 0), $fine);
+}
+
+// The one sentence of a JSON answer is shown in a toast as it is; the page
+// carries both languages, a toast has room for the reader's.
+function test_db_guard_json_sentence_is_in_the_readers_language()
+{
+	$body = function ($accept) {
+		$answer = json_decode(pg_db_guard_unavailable_body('json', 'AB12', 30, '', $accept), true);
+
+		return $answer['message'];
+	};
+	$english = 'The server is busy. Please try again in a few seconds.';
+	$turkish = "Sunucu \u{15F}u anda yo\u{11F}un. L\u{FC}tfen birka\u{E7} saniye sonra tekrar deneyin.";
+
+	pg_assert_same($turkish, $body('tr-TR,tr;q=0.9,en;q=0.8'));
+	pg_assert_same($turkish, $body('TR'));
+	pg_assert_same($english, $body('en-US,tr;q=0.5'));
+	pg_assert_same($english, $body('trv'));
+	pg_assert_same($english, $body(''));
+	pg_assert_contains('Sunucu', pg_db_guard_unavailable_body('html', 'AB12', 30), 'the page keeps both');
+}
+
+// A connection lost while the site starts is a busy site, not one that is
+// not installed or has a broken query: the error pages of the front door ask
+// the guard first.
+function test_db_guard_error_pages_ask_whether_the_connection_was_lost()
+{
+	$source = function ($file, $from, $to) {
+		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$start = (int) strpos($text, $from);
+
+		return substr($text, $start, (int) strpos($text, $to, $start) - $start);
+	};
+
+	pg_assert_contains('pg_db_guard_stop_if_lost();', $source('router.php', 'function router_output_error(', 'http_response_code(500)'));
+	pg_assert_contains('pg_db_guard_stop_if_lost();', $source('get_file.php', 'function output_error(', 'http_response_code('));
+	pg_assert_contains('pg_db_guard_stop_if_lost();', $source('init.php', '$query = "SELECT * FROM config";', '$config_error = lang('));
+
+	// Without a lost connection it returns.
+	pg_db_guard_stop_if_lost();
+}

@@ -27,16 +27,14 @@
 (function () {
     'use strict';
 
-    // A day as the date field takes it (YYYY-MM-DD), in the reader's time.
+    // A day as the date field takes it (YYYY-MM-DD), in the site's time zone:
+    // the server reads the field in that zone.
     function day(unix) {
-        var date = new Date(unix * 1000);
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-
-        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+        return window.PGWsDates.text(unix, 'iso', window.PGWsKit.cfg.timezone);
     }
 
     function dayShown(unix) {
-        return new Date(unix * 1000).toLocaleDateString();
+        return window.PGWsDates.text(unix, 'date', window.PGWsKit.cfg.timezone);
     }
 
     /**

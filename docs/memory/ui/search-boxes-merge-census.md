@@ -39,8 +39,7 @@ module: panel_screens
 
 ## What is the same and built twice?
 - The window, delay, dropping of late answers, empty and failed states, row (picture, title, detail): `backend.src.js`, `pg_search_window.js`.
-- The I/ı fold: `pg_list_search_fold()` and `ws_fold()`.
-- No longer: the ten shared kinds' columns, addresses and scope (`workspace/workspace-record-kind-search.md`).
+- No longer: the I/ı fold (`ws_fold()` calls `pg_list_search_fold()`), the ten shared kinds' columns, addresses and scope (`workspace/workspace-record-kind-search.md`).
 
 ## What differs for a reason?
 - The Workspace takes Ctrl+K on its screens: it searches channels and records (comment in `screen.php`). No decision for two boxes was found.

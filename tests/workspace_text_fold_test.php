@@ -128,4 +128,7 @@ function test_workspace_text_fold_is_the_panel_lists_fold()
 	foreach ($words as $word) {
 		pg_assert_same(pg_list_search_fold($word), ws_fold($word), json_encode($word));
 	}
+
+	pg_assert_contains('return pg_list_search_fold($text);', pg_test_function_source('ws_fold'), 'written once');
+	pg_assert_contains("/includes/fn/list_paging.php'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'), 'and loaded with every request');
 }

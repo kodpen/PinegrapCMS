@@ -58,7 +58,7 @@ function test_panel_session_refusal_api_gate()
 	// Only the credential branch keeps "Invalid login.", and translated.
 	pg_assert_same(1, substr_count($source, "lang('Invalid login.')"), 'api.php: one credential refusal');
 	pg_assert_contains("defined('API_USERNAME')", $source, 'api.php: credential branch');
-	pg_assert_contains("lang('Your session has expired. Reload the page and sign in again.')", $source, 'api.php');
+	pg_assert_contains("lang('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.')", $source, 'api.php');
 	pg_assert_contains("'code' => 'session'", $source, 'api.php');
 	pg_assert_contains("lang('The User must have a Designer or Administrator role.')", $source, 'api.php: role gate');
 	pg_assert_contains("lang('Your session expired. Reload the page and try again.')", $source, 'api.php: token refusal');

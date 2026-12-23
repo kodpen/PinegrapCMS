@@ -196,3 +196,19 @@ function test_explorer_items_rename_and_create_guards()
 	$create = substr($handler, strpos($handler, 'function pg_explorer_handle_create_file('), 2500);
 	pg_assert_contains('@unlink($file_path);', $create, 'a failed row removes the written file');
 }
+
+// A page or folder dragged out of the Recycle Bin is restored as Restore does
+// it: a page built on a design that is in the bin came out without it and
+// was drawn by nothing, and a former home page lost its mark with no word.
+function test_explorer_move_out_of_bin_brings_design_and_home_note()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$move = substr($source, strpos($source, 'function pg_explorer_handle_move('));
+
+	pg_assert_same(3, substr_count($move, '$from_bin = pg_recycle_is_inside('), 'asked for a file, a page and a folder before the move');
+	pg_assert_contains('pg_recycle_bring_styles($item_kind, $item_id, $user)', $move, 'the design comes too');
+	pg_assert_true(strpos($move, 'pg_recycle_home_marks(') < strpos($move, 'DELETE FROM recycle_bin'), 'the home mark is read before the record goes');
+	pg_assert_contains('pg_explorer_restore_home_note($home_offer)', $move, 'the home page is named');
+
+	pg_assert_same(array(), pg_recycle_styles_needed('file', 5), 'a file has no design');
+}

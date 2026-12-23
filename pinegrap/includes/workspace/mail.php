@@ -1075,7 +1075,7 @@ function ws_mail_ingest($raw, $box, $options = array())
             $contact_id = max(0, (int) ($options['tie']['contact_id'] ?? 0));
             $user_id = max(0, (int) ($options['tie']['user_id'] ?? 0));
         } else {
-            $contact_id = ($auth === 'pass') ? (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($from_email) . "' ORDER BY id DESC LIMIT 1") : 0;
+            $contact_id = ($auth === 'pass') ? pg_contact_of_address($from_email) : 0;
             $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($from_email) . "' ORDER BY user_id LIMIT 1") : 0;
         }
 

@@ -611,16 +611,20 @@ function ws_mail_frame($viewer, $item_id)
 }
 
 /**
- * How a WhatsApp or SMS conversation is answered from the pane, by the same
- * rules as its card in a channel (ws_message_present()).
+ * How a WhatsApp or SMS conversation is answered from the pane: by the
+ * transport it came through and with its time limit, as on its card in a
+ * channel (ws_message_present()). The Workspace's switch changes nothing:
+ * both answers are among ws_mail_actions_without_workspace(), which the
+ * SMS branch asks.
  *
  * @param array|null $box          ws_mail_boxes row
  * @param array      $conversation ws_mail_conversations row
  * @param int        $now
- * @return array phone ('' for an e-mail | whatsapp | sms | none: an SMS
- *               that cannot be answered, since the provider takes no answers
- *               or the Workspace is off and the action waits for it), window
- *               (seconds left to answer in, 0 once they passed)
+ * @return array phone ('' for an e-mail or a removed box | whatsapp | sms |
+ *               none: an SMS that cannot be answered, since SMS is not set up
+ *               with a provider that receives customers' messages), window
+ *               (seconds left to answer in, 0 once they passed and for '' and
+ *               none)
  */
 function ws_mail_pane_phone_reply($box, $conversation, $now)
 {
@@ -717,6 +721,9 @@ function ws_mail_screen_js_strings()
         'loading'    => lang('Loading…'),
         'read_all'   => lang('All e-mails are marked as read.'),
         'draft_deleted' => lang('The draft was deleted.'),
+        // The Drafts view once its last row went, as ws_mail_drafts_view_html() says it.
+        'draft_none'    => lang('No draft.'),
+        'search_none'   => lang('Nothing matched your search. Try fewer or different words.'),
         'draft_saved'   => lang('The draft was saved.'),
         'draft_save'    => lang('Save draft'),
         'draft_delete'  => lang('Delete this draft? It is not sent and cannot be brought back.'),

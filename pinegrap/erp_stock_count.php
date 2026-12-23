@@ -178,7 +178,7 @@ $created_at = prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['cre
 $applied_at = ((int) $count['applied_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['applied_at']), 'date and time') : '';
 
 $form_action = function ($action, $label, $class, $icon, $confirm) use ($count_id) {
-    return '<form method="post" action="erp_stock_count.php" class="d-inline">' . get_token_field()
+    return '<form method="post" action="erp_stock_count.php" class="d-inline disable_shortcut">' . get_token_field()
         . '<input type="hidden" name="id" value="' . $count_id . '" /><input type="hidden" name="erp_action" value="' . $action . '" />'
         . '<button type="submit" class="btn btn-sm ' . $class . '" data-confirm-content="' . h($confirm) . '"><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . $label . '</button></form>';
 };
@@ -211,7 +211,7 @@ pg_page_shell([
     ' . $liveform->output_notices() . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . ($open ? '<form method="post" action="erp_stock_count.php" class="card mb-7" autocomplete="off">
+            ' . ($open ? '<form method="post" action="erp_stock_count.php" class="card mb-7 disable_shortcut" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $count_id . '" />
                 <input type="hidden" name="erp_action" value="scan" />
@@ -299,7 +299,7 @@ pg_page_shell([
             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                 <div class="container">
                     <div class="btn-group flex-wrap justify-content-center">
-                        <button type="submit" form="erp_stock_count_lines" name="erp_action" value="save" class="btn my-1 btn-outline theme-secondary"' . (empty($items) ? ' disabled' : '') . '><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save the counts') . '</span></button>
+                        <button type="submit" form="erp_stock_count_lines" name="erp_action" value="save" data-pg-save-shortcut class="btn my-1 btn-outline theme-secondary"' . (empty($items) ? ' disabled' : '') . '><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save the counts') . '</span></button>
                         <button type="submit" form="erp_stock_count_lines" name="erp_action" value="apply" class="btn my-1 btn-solid theme-success"' . (empty($items) ? ' disabled' : '') . ' data-confirm-content="' . h(lang('Set the stock of every product on the count to what was counted, keeping what was sold or received after each product was counted? What it had before is kept on the count.')
                             . (($unkept > 0) ? ' ' . lang(array('string' => '{var:1} line(s) were counted before the stock at the scan was kept: they are set to the counted figure.', 'vars' => $unkept)) : '')) . '"><i class="bi bi-check2-all me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Apply the count') . '</span></button>
                     </div>

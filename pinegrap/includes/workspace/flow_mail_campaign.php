@@ -191,7 +191,7 @@ function ws_flow_mail_record($owner, $run)
 
 /**
  * The contact a mail fills ^^name^^ and the rest from: the person's own,
- * else the first holding the address.
+ * else the oldest holding the address (pg_contact_of_address()).
  *
  * @param int    $contact_id
  * @param string $email
@@ -209,11 +209,13 @@ function ws_flow_mail_contact($contact_id, $email)
         }
     }
 
-    if ((string) $email === '') {
+    $contact_id = pg_contact_of_address($email);
+
+    if ($contact_id === 0) {
         return null;
     }
 
-    $row = db_item("SELECT " . $columns . " FROM contacts WHERE email_address = '" . e((string) $email) . "' ORDER BY id LIMIT 1");
+    $row = db_item("SELECT " . $columns . " FROM contacts WHERE id = '" . $contact_id . "'");
 
     return is_array($row) ? $row : null;
 }

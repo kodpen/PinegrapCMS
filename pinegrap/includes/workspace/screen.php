@@ -1265,6 +1265,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // The site's own clock, which the time labels are written in.
         'timezone'     => date_default_timezone_get(),
         'today'        => date('Y-m-d'),
+        // The page counts the day on from here (siteDay() in workspace.js).
+        'now'          => time(),
         'board_from'   => ws_screen_board_from(),
         'event_kinds'  => ws_event_kinds(),
         'meetings'     => ws_meetings_ready(),

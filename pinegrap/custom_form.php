@@ -470,9 +470,24 @@ foreach ($fields as $field_key => $field) {
         // The field's maximum length and pattern, which the browser holds the
         // visitor to with maxlength and pattern: courtesies to somebody using
         // the form as intended, not controls, as anything can POST to this
-        // script (pg_cf_max_length_error(), pg_cf_pattern_error()).
+        // script (pg_cf_answer_length_error(), pg_cf_pattern_error()). An answer
+        // written to the contact also has to fit the contact's column, except
+        // in a control the visitor does not see and could not shorten.
         if ($liveform->check_field_error($field['id']) == false) {
-            $value_error = pg_cf_max_length_error(pg_cf_account_email_field($field, $auto_registration), $liveform->get_field_value($field['id']));
+            $contact_width = ($connect_to_contact != 'false') ? pg_cf_contact_width($field) : 0;
+
+            if (
+                ($contact_width > 0)
+                && (pg_cf_answer_length_error($field, $liveform->get_field_value($field['id']), $contact_width) !== null)
+                && (
+                    (isset($send_to_query['show_' . $field['id']]) && ($send_to_query['show_' . $field['id']] === 'false'))
+                    || pg_cf_field_drawn_hidden((int) $_POST['page_id'], $field)
+                )
+            ) {
+                $contact_width = 0;
+            }
+
+            $value_error = pg_cf_answer_length_error(pg_cf_account_email_field($field, $auto_registration), $liveform->get_field_value($field['id']), $contact_width);
 
             if ($value_error === null) {
                 $value_error = pg_cf_pattern_error($field, $liveform->get_field_value($field['id']));
@@ -687,7 +702,7 @@ if ($liveform->check_form_errors() == false) {
                  VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())";
         db_q($query, array(
             (string) $file_name,
-            (string) $field['upload_folder_id'],
+            (string) pg_cf_upload_folder($field['upload_folder_id']),
             (string) $file_extension,
             (string) $_FILES[$field['id']]['size'],
             (int) $user_id)) or output_error('Query failed.');
@@ -971,7 +986,7 @@ if ($liveform->check_form_errors() == false) {
             // If an upload folder was found for the option that was selected,
             // then store upload folder.
             if ($test_upload_folder_id != '') {
-                $upload_folder_id = $test_upload_folder_id;
+                $upload_folder_id = pg_cf_upload_folder($test_upload_folder_id);
             }
         }
         
@@ -1279,8 +1294,9 @@ if ($liveform->check_form_errors() == false) {
     
     // If the custom form grants membership access, and if connect to contact is on, then update the contact's member id (i.e. reference code) and expiration date and set user's start page if necessary
     if (($membership == 1) && ($membership_days > 0) && ($connect_to_contact != 'false')) {
-        // Create expiration date based on membership_days value
-        $expiration_date = date('Y-m-d', time() + ($membership_days * 86400));
+        // Create expiration date based on membership_days value, in calendar
+        // days: a clock change is no part of the count.
+        $expiration_date = date('Y-m-d', pg_calendar_days_later($membership_days));
         
         // Add member_id and expiration_date to query.
         $sql_update_contact .= 

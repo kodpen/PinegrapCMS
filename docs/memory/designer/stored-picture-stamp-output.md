@@ -1,0 +1,21 @@
+---
+name: stored-picture-stamp-output
+description: A ?v= stamp stored in a region is written afresh at output by pg_version_assets(), so a picture changed by any door (Rotate, Optimize, delete and upload again, FTP) shows at once
+module: output
+---
+
+## What happens to a `?v=…` stored in a page's content?
+- `pg_version_assets()` (`includes/fn/output.php`) takes a stamp of its own form off a local file's address and writes the file's change time now: `?v=` and nine digits or more as the whole query of a `src` or `href`, or `v=` with nine digits or more at the end of a `srcset` address. The stored content is not changed.
+- Left as written: `?v=2`, an address with other parameters after `v=`, `?w=300&v=…` in a `src`, another host, an address that names no file here.
+
+## What was wrong before?
+- An address with any query was left alone. A region saved inline before the editor cut the stamp kept it, so a picture changed later kept its old address, and visitors saw the old picture for up to a week.
+
+## Why at output and not in each door?
+- The doors that change a file's bytes under its name are many: Rotate, Optimize and Resize in the File Manager and the picture menu, the file window's Save of an SVG, a file deleted and uploaded again, FTP. A hook in each is forgotten in the next one; `pg_img_fit_tags()` works at output for the same reason (`responsive-images-replaced-file.md`).
+- The Artifact Canvas also takes the stamp out of the stored regions (`ui/replaced-picture-stored-version.md`); the two do not disturb each other.
+
+## Can an upload replace a picture under its name?
+- No: `get_unique_name()` gives a taken name a `[1]`. The Edit File screen is retired. The name comes back only when the old file was deleted first.
+
+Tests: `tests/stored_picture_stamp_test.php`. Related: docs/memory/ui/inline-editor-picture-address.md

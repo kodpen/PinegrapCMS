@@ -2539,7 +2539,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_allowance_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names());
 }
 
 /**
@@ -4332,6 +4332,8 @@ function ws_ai_system_prompt($row, $asker, $readable)
         '- ' . ws_message_ref_agent_rule() . ' A message\'s id is the first number of its line in the context.',
         '- When the answer holds figures that follow from other figures (totals, sums, differences, shares, percentages), do not work them out yourself: the site does. In a Markdown table a cell that starts with = is a formula: columns are letters, rows are numbers, the header is row 1 (=B2*C2, =SUM(D2:D5)). Or use a ```hesap block: one value a line, "Name = expression"; a later line may use an earlier name (Total = Rent + Dues). Both know + - * / ^, brackets, percentages (18%), SUM, AVERAGE, MIN, MAX, COUNT, ROUND(x; places) and ABS; arguments are separated by ;. Write the figures you were given as they are.',
     ));
+    // Reporting a fault to Kodpen (ai_feedback.php).
+    $lines = array_merge($lines, ws_ai_feedback_rules(ws_ai_feedback_shown()));
 
     if ($note) {
         $lines[] = '- Answer with text only. Your answer is written into the note under the line that asked, so write it as part of the note, without addressing anybody.';
@@ -5266,6 +5268,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_own_plans_tools($tool, $row, $asker));
     // What is left of the day's AI tokens (ai_allowance.php).
     $tools = array_merge($tools, ws_ai_allowance_tools($tool, $row, $asker));
+    // A message to Kodpen drafted for the person to send, in their own talk (ai_feedback.php).
+    $tools = array_merge($tools, ws_ai_feedback_tools($tool, $row));
 
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
@@ -5781,6 +5785,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'read_ai_allowance') {
         return ws_ai_allowance_tool_run($row, $asker);
+    }
+
+    if ($name === 'draft_feedback') {
+        return ws_ai_feedback_tool_run($row, (array) $args);
     }
 
     // What a plan says is not carried into a channel (ai_own_plans.php).
@@ -7184,3 +7192,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 
 // What is left of the day's AI tokens (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+
+// A message to Kodpen drafted in the asker's own talk (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');

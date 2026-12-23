@@ -22,10 +22,10 @@ if (!defined('PG_INIT_LOADED')) {
 	<table style="margin-bottom: 1em">
 		<tr>
 			<td>
-				<label for="email_address">Email*:</label>
+				<label for="email_address"><?=h(lang('Email or username'))?>*:</label>
 			</td>
 			<td>
-				<input type="email" name="email_address" id="email_address" autocomplete="off" class="software_input_text">
+				<input type="text" inputmode="email" autocapitalize="none" spellcheck="false" name="email_address" id="email_address" autocomplete="username" class="software_input_text">
 			</td>
 		</tr>
 		<?php if (!empty($password_not_set)): ?> 
@@ -35,7 +35,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php else: ?> 
 		<tr>
 			<td>
-				<label for="current_password">Current Password*:</label>
+				<label for="current_password"><?=h(lang('Current Password'))?>*:</label>
 			</td>
 			<td>
 				<input type="password" name="current_password" id="current_password" class="software_input_password">
@@ -49,7 +49,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php endif ?> 
 		<tr>
 			<td>
-				<label for="new_password">New Password*:</label>
+				<label for="new_password"><?=h(lang('New Password'))?>*:</label>
 			</td>
 			<td>
 				<input type="password" name="new_password" id="new_password" class="software_input_password">
@@ -57,7 +57,7 @@ if (!defined('PG_INIT_LOADED')) {
 		</tr>
 		<tr>
 			<td>
-				<label for="new_password_verify">Confirm New Password*:</label>
+				<label for="new_password_verify"><?=h(lang('Confirm New Password'))?>*:</label>
 			</td>
 			<td>
 				<input type="password" name="new_password_verify" id="new_password_verify" class="software_input_password">
@@ -66,7 +66,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if (PASSWORD_HINT): ?> 
 		<tr>
 			<td>
-				<label for="password_hint">Password Hint:</label>
+				<label for="password_hint"><?=h(lang('Password Hint'))?>:</label>
 			</td>
 			<td>
 				<input type="text" name="password_hint" id="password_hint" class="software_input_text">
@@ -75,8 +75,8 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php endif ?>
 	</table>
 	<div>
-		<input type="submit" name="submit" value="Change Password" class="software_input_submit_primary submit_button"> <?php if ($my_account_url): ?> &nbsp; <a href="
-			<?=h($my_account_url)?>" class="software_button_secondary cancel_button">Cancel </a> <?php endif ?>
+		<input type="submit" name="submit" value="<?=h(lang('Change Password'))?>" class="software_input_submit_primary submit_button"> <?php if ($my_account_url): ?> &nbsp; <a href="
+			<?=h($my_account_url)?>" class="software_button_secondary cancel_button"><?=h(lang('Cancel'))?></a> <?php endif ?>
 	</div>
 	<!-- Required hidden fields (do not remove) --> <?=$system?>
 </form>

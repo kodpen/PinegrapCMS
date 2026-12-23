@@ -17,6 +17,7 @@ module: sheet_import
 - Key codes: 00123 saved as 123, and a long code saved as 1,23457E+15, were added as new working codes beside the original. They are listed as "Line n: …" now.
 - ERP accounts: `erp-account-csv-reimport.md`.
 - Campaign profiles: a row that changes nothing was written, stamped and counted as updated (`pg_email_campaign_profile_import_unchanged()`).
+- Products: `commerce/product-import-saved-numbers.md`.
 - Short links: an emptied row was reported as "Name is required".
 
 ## Which pairs read clean?
@@ -26,7 +27,7 @@ module: sheet_import
 - Export only: gift cards, orders, users' lists and the reports. Import only: Import Users, bank statements, supplier feeds. The import of a system theme's CSV file cannot be reached: Create Theme refuses the System type.
 
 ## What was left?
-- Open issues: a data table's ticks from a German, Spanish or French panel (#17997), contacts' shortened phone numbers (#17998), the incomplete status in another panel language (#17999), the first zeros of a product's GTIN, MPN and code (#18001).
+- Open issues: a data table's ticks from a German, Spanish or French panel (#17997), contacts' shortened phone numbers (#17998) and the incomplete status in another panel language (#17999).
 - A key code that is the word TRUE comes back as DOĞRU and is added as a new code.
 
 Related: docs/memory/erp/erp-account-csv-reimport.md, docs/memory/platform/sheet-reader-leading-zeros.md

@@ -10,7 +10,7 @@ description: Order view (My Account) and receipt page/e-mail show a placed order
 ## Where do the discount, tax and total come from?
 - `pg_order_page_figures($order, $_SESSION['ecommerce'])` (includes/fn/ecommerce.php, pure, `tests/order_page_figures_test.php`). A placed order (any status but `incomplete`) gives `orders.discount`, `orders.tax` and `orders.total`, the figures `submit_order()` charged and wrote.
 - The pages still list the lines, the subtotal, the shipping of each recipient, the gift cards, the surcharge and the installment charge from their own rows; only the discount, the tax and the total line are the order's.
-- The tax row shows when tax is on or the order was charged tax, so a store that switched tax off later still shows what the total holds.
+- The tax row shows when tax is on or the order was charged tax, so a store that switched tax off later still shows what the total holds. The order view's Recurring Charges follow the same rule for each payment period (`pg_order_view_period_tax_shown()`); the receipt page and e-mail still drop that row with Tax off.
 
 ## What does an order that is not placed show?
 - The visitor's cart (the session's `order_id`) shows the session's `order_discount`, which `apply_offers_to_cart()` worked out for it, and its tax and total are worked out from the lines (`pg_order_items_charged_tax()`) as before.

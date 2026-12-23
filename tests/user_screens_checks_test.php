@@ -94,7 +94,7 @@ function test_new_user_notice_follows_the_send()
 	$plain = pg_new_user_notice(true, true, '');
 
 	pg_assert_contains('could not be sent', $failed);
-	pg_assert_contains('Forgot password', $failed);
+	pg_assert_contains('Pass this link on to set a password', $failed);
 	pg_assert_contains('A link to set a password has been emailed', $linked);
 	pg_assert_contains('Forgot password', $plain);
 	pg_assert_false(strpos($failed . $linked . $plain, 'k=abc') !== false, 'no link in the notice');

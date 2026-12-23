@@ -481,21 +481,58 @@ function pg_market_cart_sync()
 
     pg_market_cart_forget($order_id);
 
-    // Every amount of the cart was worked out in the old currency: the
-    // lines, the recipients' shipping, then the offers on both.
+    pg_market_cart_rework($order_id);
+
+    return true;
+}
+
+/**
+ * Works every amount of a cart out again: the lines, the recipients'
+ * shipping, then the offers on both.
+ *
+ * @param int $order_id the session's incomplete order
+ * @return void
+ */
+function pg_market_cart_rework($order_id)
+{
     update_order_item_prices();
 
     if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) {
         require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
-        foreach ((array) db_values("SELECT id FROM ship_tos WHERE order_id = '" . $order_id . "' AND complete = '1'") as $ship_to_id) {
+        foreach ((array) db_values("SELECT id FROM ship_tos WHERE order_id = '" . (int) $order_id . "' AND complete = '1'") as $ship_to_id) {
             update_shipping_cost_for_ship_to($ship_to_id);
         }
     }
 
     apply_offers_to_cart();
+}
 
-    return true;
+/**
+ * Works the cart out for the account that has just signed in: its agreed
+ * prices and the offers for its contact group, or for new customers only,
+ * differ from the guest's. connect_user_to_order() leaves the mark, since the
+ * request that signs in still runs as the guest; the first cart or checkout
+ * page after it uses it up. The order preview has no pricing of its own, so
+ * without this the member paid what the guest was shown.
+ *
+ * @return void
+ */
+function pg_cart_follow_sign_in()
+{
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    $signed_in = (int) ($_SESSION['ecommerce']['signed_in_order_id'] ?? 0);
+    unset($_SESSION['ecommerce']['signed_in_order_id']);
+
+    if (($order_id < 1) || ($signed_in !== $order_id)) {
+        return;
+    }
+
+    $row = db_item("SELECT status" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $order_id . "'");
+
+    if (pg_market_cart_follows($row)) {
+        pg_market_cart_rework($order_id);
+    }
 }
 
 /**
@@ -659,15 +696,16 @@ function pg_market_cart_seal($order_id)
 
 /**
  * Starts drawing the session's cart: the order follows the visitor's
- * market first, then (pg_order_display_begin()) the site's money functions
- * print its amounts as they are, in its own currency, while it is in a
- * market. A cart in no market prints as before.
+ * market and a sign-in first, then (pg_order_display_begin()) the site's
+ * money functions print its amounts as they are, in its own currency, while
+ * it is in a market. A cart in no market prints as before.
  *
  * @return array|null  the display before, for pg_order_display_end()
  */
 function pg_market_cart_display_begin()
 {
     pg_market_cart_sync();
+    pg_cart_follow_sign_in();
 
     return pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 }

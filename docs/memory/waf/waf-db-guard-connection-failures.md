@@ -25,6 +25,6 @@ description: includes/db_guard.php rules: no fatal on DB connect error, only tra
 - `integration.php`, `mcp.php`, `mcp_compact.php` and the site-root `/mcp.php` (via `router.php`; the address's last part decides): the API envelope `{"error":{"code":"database_unavailable",…,"request_id"}}` and `X-Request-Id`, whatever the Accept header.
 - That is what `api_fail_database_unavailable()` answers after the bootstrap; MCP answers its gate failures in it too. No CORS headers (origins are in the database).
 - `api.php`, an XHR or `Accept: application/json` caller: flat `{status, error, message, retry_after, reference}`. Else the HTML page.
-- Before PR #16699 (issue #16686) the Site API got HTML for `*/*` and the flat shape for JSON.
+- Lost after connecting: `platform/database-briefly-unreachable-hunt.md`.
 
 Related: docs/memory/waf/waf-connection-held-work-and-silent-rejection.md

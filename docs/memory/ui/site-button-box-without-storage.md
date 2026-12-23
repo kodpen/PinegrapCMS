@@ -10,7 +10,7 @@ description: The page editing box over a site page (get_page.php) where the brow
 - The script sits in a single-quoted PHP string: an apostrophe in one of its comments ends the string, and every site page fails with a parse error.
 
 ## Where else was storage unguarded?
-- Search of 2026-12-22 over `pinegrap/`, inline scripts in PHP included: besides this box only the panel's colour scheme (`output.php`, `backend.src.js`; #18059) and the instalment choice in `frontend.src.js` (#18039). Every other use has its `try`; in some it opens ten lines or more above the use, so a grep of the line alone names them wrongly.
+- Search of 2026-12-22 over `pinegrap/`, inline scripts in PHP included: besides this box only the panel's colour scheme (`output.php`, `backend.src.js`; #18059) and the instalment choice in `frontend.src.js` (#18039, `commerce/installment-boxes-custom-layout.md`), both guarded since. Every other use has its `try`; in some it opens ten lines or more above the use, so a grep of the line alone names them wrongly.
 
 ## How is it tried?
 - `tests/site_button_box_storage_test.php` runs the script under Node with storage blocked, full and working.

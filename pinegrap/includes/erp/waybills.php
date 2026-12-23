@@ -615,6 +615,37 @@ function erp_waybills_for_order($order_id)
  */
 function erp_waybill_create($data)
 {
+    // The looks for an earlier note and the insert are separate statements:
+    // two requests for one order at the same moment (two people, a sender
+    // that tries again) each saw none and each wrote one. One at a time.
+    $order_id = (int) ($data['order_id'] ?? 0);
+    $invoice_id = (int) ($data['invoice_id'] ?? 0);
+    $kind = ($order_id > 0) ? 'waybill_order' : 'waybill_invoice';
+    $lock_id = ($order_id > 0) ? $order_id : $invoice_id;
+
+    if ($lock_id <= 0) {
+        return erp_waybill_create_locked($data);
+    }
+
+    if (!erp_start_lock($kind, $lock_id)) {
+        return array('success' => false, 'waybill_id' => 0, 'full_number' => '', 'error' => lang('Another request is writing this delivery note. Try again in a moment.'), 'field' => '_error', 'written_back' => array());
+    }
+
+    try {
+        return erp_waybill_create_locked($data);
+    } finally {
+        erp_start_unlock($kind, $lock_id);
+    }
+}
+
+/**
+ * erp_waybill_create() under the lock of its order or invoice.
+ *
+ * @param array $data
+ * @return array
+ */
+function erp_waybill_create_locked($data)
+{
     $fail = function ($message, $field = '_error') {
         return array('success' => false, 'waybill_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field, 'written_back' => array());
     };
@@ -1277,6 +1308,28 @@ function erp_waybill_ship_to_fill($data, $account, $default_country = '')
  * @return array ['success' => bool, 'invoice_id' => int, 'draft' => bool, 'error' => string]
  */
 function erp_waybill_invoice($waybill_id, $created_by = 0)
+{
+    // One at a time for a note, so the second request finds the invoice the
+    // first one made instead of making another.
+    if (!erp_start_lock('waybill_billing', (int) $waybill_id)) {
+        return array('success' => false, 'invoice_id' => 0, 'draft' => false, 'error' => lang('Another request is invoicing this delivery note. Try again in a moment.'));
+    }
+
+    try {
+        return erp_waybill_invoice_locked($waybill_id, $created_by);
+    } finally {
+        erp_start_unlock('waybill_billing', (int) $waybill_id);
+    }
+}
+
+/**
+ * erp_waybill_invoice() under the note's lock.
+ *
+ * @param int $waybill_id
+ * @param int $created_by
+ * @return array
+ */
+function erp_waybill_invoice_locked($waybill_id, $created_by)
 {
     $fail = function ($message) {
         return array('success' => false, 'invoice_id' => 0, 'draft' => false, 'error' => $message);

@@ -303,6 +303,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // With Tax or Allow tax-exempt off, the carts that are open lose what the
+    // switch gave them, so the checkout charges what it shows.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/open_cart_tax.php');
+    pg_open_cart_tax_clear((post_value('ecommerce_tax') == 1), (post_value('ecommerce_tax_exempt') == 1));
+
     // The carriers' environments; their client IDs and secrets are typed on
     // their pages of Connections (includes/fn/carrier_api.php).
     pg_carrier_api_settings_save($_POST, USER_ID, $liveform);

@@ -15,6 +15,7 @@ description: The table window on the block frame (BW3): head with title and size
 
 ## How does a cell take text?
 - A click or the arrows choose a cell (`office-selected`, the only one with tabindex 0). A key typed starts its new text; a double click or F2 writes in its text (`office-editing`, the surface gets `office-editor` and becomes contenteditable).
+- One click only chooses. The frame's rule must outrank `body.workspace *:focus:not(:focus-visible)`: a cell clicked with the mouse was chosen but had no frame (#18112).
 - Writing: Enter keeps and goes down, Tab keeps and goes on, Escape puts the old text back and keeps the window open, a click elsewhere keeps. Delete or Backspace on a chosen cell empties it.
 - Enter and Tab past the last row add a row, as before. The formula line writes into the chosen cell as before.
 
@@ -27,6 +28,5 @@ description: The table window on the block frame (BW3): head with title and size
 
 ## What did the step fix beside it?
 - At 390 px the grid ran past the window's edge and the bar showed two dividers side by side (PR #16192's finds); the title field's placeholder was cut. The pane now scrolls inside the window, the bar has no dividers, the field is gone.
-- The old table window's rules (`.ws-table-edit`, `.ws-table-sheet`, `.ws-sheet-num`, `.ws-cell-computed`) were deleted with it.
 
 Related: docs/memory/workspace/block-windows-frame.md, docs/memory/workspace/block-windows-calc.md, docs/memory/workspace/workspace-block-windows.md

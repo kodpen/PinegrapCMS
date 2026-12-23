@@ -483,19 +483,10 @@
         return entry;
     }
 
-    // In the panel's language and the site's time zone, as the rest of the
-    // Workspace writes times; a zone the browser does not know falls back
-    // to its own.
+    // In the site's date order, clock and time zone, as the rest of the
+    // Workspace writes times.
     function formatTime(seconds, h) {
-        var date = new Date((parseInt(seconds, 10) || 0) * 1000);
-        var cfg = (h && h.cfg) || {};
-        var shape = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
-
-        try {
-            return date.toLocaleString(cfg.locale || undefined, Object.assign({ timeZone: cfg.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleString(cfg.locale || undefined, shape);
-        }
+        return window.PGWsDates.text(seconds, 'date_and_time', ((h && h.cfg) || {}).timezone);
     }
 
     // Copies the source: the clipboard API needs a secure page, so on a

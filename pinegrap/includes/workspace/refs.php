@@ -76,7 +76,8 @@ function ws_record_type_keys()
  *   search finds it while that is off (ws_record_module_on());
  * - address and search: only on the kinds the panel's search box
  *   (includes/panel/search.php) and the Workspace's (ws_ref_search()) both
- *   find. address is the kind's screen under the software directory, %d the
+ *   find; the kinds the panel's alone finds are in ws_panel_record_kinds().
+ *   address is the kind's screen under the software directory, %d the
  *   record (ws_record_address()); a tag of a page or a file opens the page or
  *   the file itself instead (ws_refs_resolve()).
  *
@@ -408,17 +409,182 @@ function ws_record_kinds()
 }
 
 /**
+ * The record kinds only the panel's search box (includes/panel/search.php)
+ * finds, in the shape of ws_record_kinds() and beside it: the Workspace has
+ * no tag, no right and no change for them, so none of the lists built from
+ * that function (ws_record_type_keys(), ws_ref_types(), the pickers, the
+ * API) offers them. A kind stands in one of the two only.
+ *
+ * Per kind:
+ * - role: the last role its screens open to (1: administrators and
+ *   designers, 2: managers too), asked by the caller as a right is;
+ * - module: as in ws_record_kinds();
+ * - address: as in ws_record_kinds(), or one for each value of the column
+ *   address_by, '' standing for any other value;
+ * - search: from, id, title, names, exact and people as in
+ *   ws_record_kinds(). There is no number: what is typed is matched as it
+ *   stands, "#2024" being part of a name here. There is no sort: the panel
+ *   orders by relevance. detail is the column shown under the name, '' for
+ *   none.
+ * Which rows are found is up to ws_record_search_scope(). Pure.
+ *
+ * @return array kind => role, module, address, search, and address_by where the address depends on a column
+ */
+function ws_panel_record_kinds()
+{
+    return array(
+        'menu' => array(
+            'role'    => 1,
+            'module'  => '',
+            'address' => 'edit_menu.php?id=%d',
+            'search'  => array(
+                'from'   => 'menus',
+                'id'     => 'menus.id',
+                'title'  => 'menus.name',
+                'names'  => array('menus.name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        // The calendar itself; its events are the kind calendar_event.
+        'calendar' => array(
+            'role'    => 2,
+            'module'  => 'CALENDARS',
+            'address' => 'edit_calendar.php?id=%d',
+            'search'  => array(
+                'from'   => 'calendars',
+                'id'     => 'calendars.id',
+                'title'  => 'calendars.name',
+                'names'  => array('calendars.name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        // A campaign profile.
+        'email_campaign' => array(
+            'role'    => 2,
+            'module'  => '',
+            'address' => 'edit_email_campaign_profile.php?id=%d',
+            'search'  => array(
+                'from'   => 'email_campaign_profiles',
+                'id'     => 'email_campaign_profiles.id',
+                'title'  => 'email_campaign_profiles.name',
+                'names'  => array('email_campaign_profiles.name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        'style' => array(
+            'role'    => 1,
+            'module'  => '',
+            'address' => array(
+                'custom' => 'edit_custom_style.php?id=%d',
+                'system' => 'edit_system_style.php?id=%d',
+                ''       => 'view_styles.php',
+            ),
+            'address_by' => 'style.style_type',
+            'search'  => array(
+                'from'   => 'style',
+                'id'     => 'style.style_id',
+                'title'  => 'style.style_name',
+                'names'  => array('style.style_name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        // Common and designer regions share a table (cregion_designer_type).
+        'common_region' => array(
+            'role'    => 1,
+            'module'  => '',
+            'address' => 'edit_common_region.php?id=%d',
+            'search'  => array(
+                'from'   => 'cregion',
+                'id'     => 'cregion.cregion_id',
+                'title'  => 'cregion.cregion_name',
+                'names'  => array('cregion.cregion_name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        'design_region' => array(
+            'role'    => 1,
+            'module'  => '',
+            'address' => 'edit_designer_region.php?id=%d',
+            'search'  => array(
+                'from'   => 'cregion',
+                'id'     => 'cregion.cregion_id',
+                'title'  => 'cregion.cregion_name',
+                'names'  => array('cregion.cregion_name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        'login_region' => array(
+            'role'    => 1,
+            'module'  => '',
+            'address' => 'edit_login_region.php?id=%d',
+            'search'  => array(
+                'from'   => 'login_regions',
+                'id'     => 'login_regions.id',
+                'title'  => 'login_regions.name',
+                'names'  => array('login_regions.name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => '',
+            ),
+        ),
+        'short_link' => array(
+            'role'    => 2,
+            'module'  => '',
+            'address' => 'edit_short_link.php?id=%d',
+            'search'  => array(
+                'from'   => 'short_links',
+                'id'     => 'short_links.id',
+                'title'  => 'short_links.name',
+                'names'  => array('short_links.name'),
+                'exact'  => array(),
+                'people' => array(),
+                'detail' => 'short_links.destination_type',
+            ),
+        ),
+    );
+}
+
+/**
+ * A kind's entry in ws_record_kinds() or, for a kind the panel's search box
+ * alone finds, in ws_panel_record_kinds(). Pure.
+ *
+ * @param string $kind
+ * @return array empty for a kind in neither
+ */
+function ws_searched_record_kind($kind)
+{
+    return ws_record_kinds()[$kind] ?? ws_panel_record_kinds()[$kind] ?? array();
+}
+
+/**
  * The address of a record's own screen, '' for a kind with none in
- * ws_record_kinds(). Pure.
+ * ws_record_kinds() or ws_panel_record_kinds(). Pure.
  *
  * @param string $kind
  * @param int    $id
  * @param string $base the software directory's address, with its last slash
+ * @param string $by   the record's value of the kind's address_by column
  * @return string
  */
-function ws_record_address($kind, $id, $base)
+function ws_record_address($kind, $id, $base, $by = '')
 {
-    $address = ws_record_kinds()[$kind]['address'] ?? '';
+    $address = ws_searched_record_kind($kind)['address'] ?? '';
+
+    if (is_array($address)) {
+        $address = $address[(string) $by] ?? $address[''];
+    }
 
     return ($address === '') ? '' : $base . sprintf($address, (int) $id);
 }
@@ -434,7 +600,7 @@ function ws_record_address($kind, $id, $base)
  */
 function ws_record_module_on($kind)
 {
-    $module = ws_record_kinds()[$kind]['module'] ?? '';
+    $module = ws_searched_record_kind($kind)['module'] ?? '';
 
     return ($module === '') || (defined($module) && (constant($module) == true));
 }
@@ -471,12 +637,13 @@ function ws_record_search_spaced($query)
 
 /**
  * The WHERE condition that finds a kind's records by what is typed, over the
- * columns ws_record_kinds() gives it: the one the panel's search box and the
- * Workspace's both ask. Nothing typed matches every record. Pure when $match
+ * columns ws_record_kinds() or ws_panel_record_kinds() gives it: the one the
+ * panel's search box and the Workspace's both ask. Nothing typed matches every record. Pure when $match
  * is.
  *
  * @param string   $kind  a kind with a search part
- * @param string   $query as typed; "#1045" is the number 1045
+ * @param string   $query as typed; "#1045" is the number 1045 for a kind of
+ *                        ws_record_kinds()
  * @param callable $match (string[] names, string[] exact, string query): the
  *                        caller's condition, one of its columns holding the
  *                        query; the two boxes fold the Turkish letters under
@@ -485,14 +652,14 @@ function ws_record_search_spaced($query)
  */
 function ws_record_search_where($kind, $query, $match)
 {
-    $search = ws_record_kinds()[$kind]['search'];
+    $search = ws_searched_record_kind($kind)['search'];
     $query = trim((string) $query);
 
     if ($query === '') {
         return '(1 = 1)';
     }
 
-    $number = ws_ref_search_number($query);
+    $number = isset($search['number']) ? ws_ref_search_number($query) : '';
     $query = ($number !== '') ? $number : $query;
     $spaced = ws_record_search_spaced($query);
     $names = $search['names'];
@@ -513,7 +680,7 @@ function ws_record_search_where($kind, $query, $match)
         $parts[] = call_user_func($match, $joined, array(), $spaced);
     }
 
-    if ($search['number'] && ($number !== '')) {
+    if ($number !== '' && $search['number']) {
         $parts[] = $search['id'] . " = '" . (int) $number . "'";
     }
 
@@ -524,7 +691,7 @@ function ws_record_search_where($kind, $query, $match)
  * Which of a kind's records a search may find for this reader, for both
  * search boxes: those whose screen would open for them, none in the Recycle
  * Bin, no unfinished order and no held booking. The right to the kind itself
- * is the caller's to ask.
+ * (a panel kind's role) is the caller's to ask.
  *
  * @param string $kind   a kind with a search part
  * @param array  $reader id and role; folder_ids, the folders they may edit,
@@ -584,6 +751,35 @@ function ws_record_search_scope($kind, $reader)
             $scope = pg_booking_agenda_user_scope(array('id' => (int) $reader['id'], 'role' => $role));
 
             return ($scope === false) ? ' AND (0 = 1)' : " AND bookings.status <> 'held'" . pg_booking_agenda_scope_sql($scope);
+
+        case 'menu':
+        case 'calendar':
+        case 'style':
+        case 'login_region':
+            return '';
+
+        case 'email_campaign':
+            // A profile a flow was made of opens that flow, which an account
+            // taken out of the Workspace's team may not read; the profile
+            // list no longer shows it either.
+            if (!pg_flows_enabled() || ws_rights(array('id' => (int) $reader['id'], 'role' => $role))['member']) {
+                return '';
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+            return pg_profile_flow_left_sql(pg_profile_flow_converted());
+
+        case 'common_region':
+            return " AND cregion.cregion_designer_type = 'no'";
+
+        case 'design_region':
+            return " AND cregion.cregion_designer_type = 'yes'";
+
+        case 'short_link':
+            // A link with a token for its address has no name to edit, and
+            // one in the Recycle Bin is refused by its screen.
+            return " AND short_links.name <> ''" . (pg_schema_has('short_links', 'recycled') ? " AND short_links.recycled = '0'" : '');
     }
 
     return ' AND (0 = 1)';

@@ -145,21 +145,31 @@ function test_xlsx_early_1900_dates_as_excel_shows_them()
 }
 
 // A workbook counting from 1904 has no day that never was, so none of its
-// days is moved. The product import does not add the 1,462 days between the
-// two counts, so its dates are four years early; they are not a day off too.
-function test_xlsx_early_1900_dates_leave_a_1904_workbook()
+// days is moved by one: each is 1,462 days before the same date's count from
+// 1900. A time alone, under one day, stays as it is.
+function test_xlsx_early_1900_dates_of_a_1904_workbook()
 {
 	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
 		return;
 	}
 
-	$path = xlsx_early_1900_dates_test_book(array('1', '59', '60', '44916'), array('0.4375'), true);
+	$path = xlsx_early_1900_dates_test_book(array('1', '59', '60', '44916', '44916.25', '46378'), array('0.4375'), true);
 	$import = xlsx_early_1900_dates_test_import($path, 'dates.xlsx');
 	$shown = xlsx_early_1900_dates_test_shown(pg_office_xlsx_read($path));
+	$reader = array();
+	$error = '';
+
+	foreach (pg_sheet_rows($path, 'xlsx', $error) as $row) {
+		$reader = array_map('pg_sheet_cell_text', $row);
+	}
+
 	unlink($path);
 
-	pg_assert_same(array('1904-01-02', '1904-02-29', '1904-03-01', '2026-12-22', '10:30'), $shown, 'the preview');
-	pg_assert_same(array('1899-12-31', '1900-02-27', '1900-02-28'), array_slice((array) $import, 0, 3), 'the product import moves none of its days');
+	$want = array('1904-01-02', '1904-02-29', '1904-03-01', '2026-12-22', '2026-12-22 06:00:00', '2030-12-23', '1899-12-30 10:30:00');
+
+	pg_assert_same($want, $import, 'the product import');
+	pg_assert_same($want, $reader, 'as the sheet reader');
+	pg_assert_same(array('1904-01-02', '1904-02-29', '1904-03-01', '2026-12-22', '2026-12-22 06:00', '2030-12-23', '10:30'), $shown, 'the preview');
 }
 
 // An .ods writes its dates as dates, and the sheet reader hands them on as

@@ -171,7 +171,7 @@ function pg_order_checkout_type_value($page_type)
 /**
  * The receipt settings and auto-registration switch a completion from a
  * payment service's message uses: the checkout page's own, read with
- * pg_order_checkout_page_sql(); for no page (0, deleted, another type) a
+ * pg_order_checkout_page_sql(); for no page (0, deleted, no settings) a
  * plain-text receipt with a fixed subject and the order number, no header
  * or footer, always sent, and no account. Pure.
  *
@@ -208,8 +208,32 @@ function pg_order_payment_page_settings($page_row)
 }
 
 /**
- * The checkout page settings row of the page an order names, null for none:
- * 0, a page that is gone or a page of another type.
+ * Which settings table answers for a checkout page. The page's own type
+ * names it on a classic page. A designed page has another type and a row in
+ * the table of its checkout widget; the row of a widget it no longer carries
+ * stays, so with two rows the widget it carries now decides. Pure.
+ *
+ * @param string   $page_type page.page_type
+ * @param string[] $held      the tables that have a row of the page
+ *                            (express_order, order_preview)
+ * @param string[] $widgets   the kinds of the page's widgets, in page order
+ * @return string order_preview, express_order or '' when no table has a row
+ */
+function pg_order_checkout_type_pick($page_type, array $held, array $widgets)
+{
+    foreach (array_merge(array(pg_order_checkout_type_value($page_type)), $widgets) as $type_value) {
+        if (in_array($type_value, $held, true)) {
+            return $type_value;
+        }
+    }
+
+    return $held ? (string) reset($held) : '';
+}
+
+/**
+ * The checkout page settings row of the page an order names, a classic page
+ * or a designed one with the Express Order or Order Preview widget. Null for
+ * none: 0, a page that is gone or a page without checkout settings.
  *
  * @param int $page_id orders.checkout_page_id
  * @return array|null
@@ -222,9 +246,34 @@ function pg_order_checkout_page_row($page_id)
         return null;
     }
 
-    $result = db_q("SELECT page_type FROM page WHERE page_id = ?", array((string) $page_id)) or output_error('Query failed.');
+    $result = db_q(
+        "SELECT
+            page.page_type,
+            express_order_pages.page_id AS express_order,
+            order_preview_pages.page_id AS order_preview
+        FROM page
+        LEFT JOIN express_order_pages ON express_order_pages.page_id = page.page_id
+        LEFT JOIN order_preview_pages ON order_preview_pages.page_id = page.page_id
+        WHERE page.page_id = ?", array((string) $page_id)) or output_error('Query failed.');
     $page = mysqli_fetch_assoc($result);
-    $sql = pg_order_checkout_page_sql(pg_order_checkout_type_value(is_array($page) ? $page['page_type'] : ''));
+
+    if (!is_array($page)) {
+        return null;
+    }
+
+    $held = array_values(array_filter(array('express_order', 'order_preview'), function ($type_value) use ($page) {
+        return $page[$type_value] !== null;
+    }));
+    $widgets = array();
+
+    // The page's layout is read only when the rows leave a choice.
+    if (count($held) > 1) {
+        foreach (pg_sw_page_widgets($page_id) as $widget) {
+            $widgets[] = (string) ($widget['cfg']['regionType'] ?? '');
+        }
+    }
+
+    $sql = pg_order_checkout_page_sql(pg_order_checkout_type_pick($page['page_type'], $held, $widgets));
 
     if ($sql === null) {
         return null;
@@ -3105,27 +3154,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             // Get html for page.
             $body = get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
             
-            // Find if there is a base tag in the HTML.
-            $base_in_html = preg_match('/<\s*base\s+[^>]*href\s*=\s*["\'](?:http:\/\/|https:\/\/|ftp:\/\/).*?["\']/is', $body);
+            // A base tag and whole addresses for links and pictures.
+            $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
 
-            // If there is not a base tag in the HTML, add base tag and convert relative links to absolute links.
-            if (!$base_in_html) {
-                $base = '<head>' . "\n" . '<base href="' . URL_SCHEME . HOSTNAME_SETTING . '/" />';
-                $body = preg_replace('/<head>/i', $base, $body);
-
-                // Change relative URLs to absolute URLs for links.
-                $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!ftp:\/\/|https:\/\/|mailto:|http:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-                // Change relative URLs to absolute URLs for images.
-                $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-                // Change relative URLs to absolute URLs for CSS background images.
-                $body = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-
-                // Change relative URLs to absolute URLs for HTML background images.
-                $body = preg_replace('/(background\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . URL_SCHEME . HOSTNAME_SETTING . "/$2", $body);
-            }
-            
             // get URL for page
             $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
             

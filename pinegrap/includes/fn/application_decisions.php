@@ -468,35 +468,73 @@ function pg_application_mail_render(array $program, $key, $form_id)
 }
 
 /**
+ * Sends the rows given, one e-mail each. A row is claimed first; one whose
+ * e-mail went is recorded, one whose e-mail did not is released and waits
+ * for the next press. A failure another try may mend (the mail server does
+ * not answer) ends the run, so a press does not wait on that server once
+ * per row; a row's own fault, such as an address the mailer refuses, does
+ * not. Pure but for the callbacks, each given the row.
+ *
+ * @param array    $rows
+ * @param callable $claim   bool: this press sends the row
+ * @param callable $mail    array('sent', 'error', 'permanent')
+ * @param callable $release
+ * @param callable $record
+ * @return array array('sent', 'failed', 'error') the counts and the first failure's reason
+ */
+function pg_application_mail_send_rows(array $rows, callable $claim, callable $mail, callable $release, callable $record)
+{
+    $outcome = array('sent' => 0, 'failed' => 0, 'error' => '');
+
+    foreach ($rows as $row) {
+        if (!$claim($row)) {
+            continue;
+        }
+
+        $result = $mail($row);
+
+        if ($result['sent']) {
+            $record($row);
+            $outcome['sent']++;
+
+            continue;
+        }
+
+        $release($row);
+        $outcome['failed']++;
+        $outcome['error'] = ($outcome['error'] === '') ? (string) $result['error'] : $outcome['error'];
+
+        if (!$result['permanent']) {
+            break;
+        }
+    }
+
+    return $outcome;
+}
+
+/**
  * Sends the waiting decision e-mails of the decisions whose text is written,
  * each claimed by a conditional UPDATE of mailed_at first, so two presses
  * never send one twice. Each mail is an audit_log line on the entry.
  *
  * @param array $program decoded
- * @return int e-mails sent
+ * @return array pg_application_mail_send_rows()
  */
 function pg_application_mail_send(array $program)
 {
     $queue = pg_application_mail_queue($program);
     $counts = pg_application_mail_counts($queue, $program['texts']);
-    $sent = 0;
 
-    foreach ($queue as $row) {
-        $key = pg_application_decision_key($row['decision']);
+    $rows = array_filter($queue, function ($row) use ($counts) {
+        return ($row['email'] !== '') && $counts[pg_application_decision_key($row['decision'])]['written'];
+    });
 
-        if (($row['email'] === '') || !$counts[$key]['written']) {
-            continue;
-        }
-
-        $claim = db_q("UPDATE application_entries SET mailed_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = ? AND mailed_at = 0", array((int) $row['id'], (int) $row['decision']));
-
-        if (!$claim || (mysqli_affected_rows(db::$con) < 1)) {
-            continue;
-        }
-
-        $mail = pg_application_mail_render($program, $key, (int) $row['form_id']);
-
-        email(array(
+    return pg_application_mail_send_rows($rows, function ($row) {
+        return db_q("UPDATE application_entries SET mailed_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = ? AND mailed_at = 0", array((int) $row['id'], (int) $row['decision']))
+            && (mysqli_affected_rows(db::$con) > 0);
+    }, function ($row) use ($program) {
+        $mail = pg_application_mail_render($program, pg_application_decision_key($row['decision']), (int) $row['form_id']);
+        $sent = (bool) email(array(
             'to'                 => $row['email'],
             'from_name'          => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
@@ -505,11 +543,14 @@ function pg_application_mail_send(array $program)
             'body'               => $mail['body'],
             'queue'              => true,
         ));
-        pg_audit('mail', 'application_entry', (int) $row['id'], array(), array('decision' => (int) $row['decision']));
-        $sent++;
-    }
 
-    return $sent;
+        return array('sent' => $sent, 'error' => $sent ? '' : pg_mail_last_error(), 'permanent' => !$sent && pg_mail_last_error_permanent());
+    }, function ($row) {
+        // Only while the decision mailed is still the entry's.
+        db_q("UPDATE application_entries SET mailed_at = 0 WHERE id = ? AND decision = ?", array((int) $row['id'], (int) $row['decision']));
+    }, function ($row) {
+        pg_audit('mail', 'application_entry', (int) $row['id'], array(), array('decision' => (int) $row['decision']));
+    });
 }
 
 /**

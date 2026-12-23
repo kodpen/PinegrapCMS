@@ -440,13 +440,16 @@ function pg_migration_export_designs()
  * Write the managed files a carried design brings that this site does not
  * have: the file on disk and its files row (a design file in the top
  * folder), as designer_file/create writes them. A name this site already
- * uses (a file, a page, a folder) keeps what this site has.
+ * uses (a file, a page, a folder) keeps what this site has. A file that
+ * could not be written (a full disk, a folder without write permission)
+ * leaves neither a file nor a row, so its name stays free for a later run.
  *
- * Returns array('written' => names, 'kept' => names).
+ * Returns array('written' => names, 'kept' => names taken on this site,
+ * 'unwritten' => names the write failed for).
  */
 function pg_migration_write_design_files($files, $user_id)
 {
-    $out = array('written' => array(), 'kept' => array());
+    $out = array('written' => array(), 'kept' => array(), 'unwritten' => array());
     if (!defined('FILE_DIRECTORY_PATH')) return $out;
     $root = 0;
     foreach ((array)$files as $f) {
@@ -463,7 +466,7 @@ function pg_migration_write_design_files($files, $user_id)
         }
         if ($root <= 0) $root = pg_migration_design_files_folder();
         if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $f['content'])) {
-            $out['kept'][] = $name;
+            $out['unwritten'][] = $name;
             continue;
         }
         $ext = strtolower((string)pathinfo($name, PATHINFO_EXTENSION));
@@ -739,7 +742,8 @@ function _pg_migration_map_config($cfg, $maps, &$drop, $parent_key = '', $depth 
 
 /**
  * The Migration screen's notice line for one installed design: its name,
- * the pages written, the files kept and each count of dropped source numbers
+ * the pages written, the files whose name is taken, the files that could not
+ * be written and each count of dropped source numbers
  * (pg_migration_design_source_ids()), one in the singular, more in the
  * plural; a count of 0 adds no sentence. $result is a successful
  * pg_migration_import_design() answer. Returns plain text.
@@ -756,6 +760,9 @@ function pg_migration_design_notice($name, $result)
     $line = lang(array('string' => 'The design "{var:1}" was migrated as "{var:2}" with {var:3} page{suffix:1}.', 'vars' => array((string)$name, (string)$result['style_name'], number_format($pages)), 'suffix' => $s($pages)));
     if (!empty($result['files']['kept'])) {
         $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
+    }
+    if (!empty($result['files']['unwritten'])) {
+        $line .= ' ' . lang(array('string' => 'These design files could not be written: {var:1}. Free some disk space or check the permissions of the files folder, then copy them again.', 'vars' => implode(', ', $result['files']['unwritten'])));
     }
     $places = function ($what) use ($result) {
         return pg_migration_design_places_text(isset($result['places'][$what]) ? $result['places'][$what] : array());

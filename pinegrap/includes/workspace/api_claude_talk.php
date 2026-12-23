@@ -11,9 +11,11 @@
  * - POST /workspace/claude/requests/{id}/work: the rows of the work list
  *   under the answer (what was read, searched, proposed); a report read
  *   gives the answer its link button to the report's screen, as
- *   read_report does for Pinegrap AI.
+ *   read_report does for Pinegrap AI;
+ * - POST /workspace/claude/requests/{id}/feedback: a message to Kodpen, as
+ *   draft_feedback drafts it (ai_feedback.php); the person sends it.
  *
- * Both write only the request's work file; ws_talk_extras() draws the
+ * They write only the request's work file; ws_talk_extras() draws the
  * cards, the work list and the link buttons from it with the same code for
  * either assistant.
  *
@@ -142,7 +144,8 @@ function ws_claude_talk_tools_told($request_id)
     $base = 'POST /workspace/claude/requests/' . (int) $request_id;
 
     return 'A document the person asks for (a report, a letter, a list, a plan) goes under your answer as its own card with ' . $base . '/document (title, text in Markdown): say in one short sentence what you wrote and do not repeat its text. '
-        . 'The steps you took for the answer go in its work list with ' . $base . '/work (steps of kind read, search, report or proposal); a report step with its key (and page_id, from and to for the page report) gives the answer a button that opens that report\'s screen. A screen you link and a record you tag get their buttons without a step.';
+        . 'The steps you took for the answer go in its work list with ' . $base . '/work (steps of kind read, search, report or proposal); a report step with its key (and page_id, from and to for the page report) gives the answer a button that opens that report\'s screen. A screen you link and a record you tag get their buttons without a step.'
+        . ws_claude_feedback_told($request_id, ws_ai_feedback_shown());
 }
 
 /**
@@ -245,4 +248,57 @@ function ws_api_claude_work($params)
 function ws_api_claude_work_schema()
 {
     return array('request_id' => 'integer', 'kept' => 'integer', 'report_buttons' => 'integer');
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/feedback: draft_feedback for Claude
+ * in the person's talk (ai_feedback.php).
+ */
+function ws_api_claude_feedback($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.feedback');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Feedback is drafted this way only for a request of a talk with an assistant.'));
+    $row = $talk['row'];
+
+    if (!ws_ai_feedback_shown()) {
+        api_fail(409, 'not_offered', lang('This site sends no feedback to Kodpen.'));
+    }
+
+    $text = ws_ai_feedback_text($params['text'] ?? '', 'claude');
+    $refused = ws_ai_feedback_refused($text, ws_ai_feedback_leaks($text), ws_ai_feedback_dismissed(ws_ai_feedback_talk_files((int) $row['channel_id'])), !empty($params['asked_again']));
+
+    if ($refused !== '') {
+        api_fail_validation($refused, 'text');
+    }
+
+    if (!empty(ws_talk_work_file((int) $row['id'])['feedback'])) {
+        api_fail(409, 'exists', lang('This answer already carries a feedback card.'));
+    }
+
+    api_dry_run_stop('drafted', 'workspace_claude_request', array('id' => (int) $row['id']));
+
+    $kept = ws_ai_feedback_keep((int) $row['id'], $text, 'claude');
+
+    if (isset($kept['error'])) {
+        if (!empty($kept['second'])) {
+            api_fail(409, 'exists', lang('This answer already carries a feedback card.'));
+        }
+
+        api_fail(500, 'server_error', lang('The draft could not be kept.'));
+    }
+
+    ws_talk_work_tool($row, 'draft_feedback', array(), $kept);
+    ws_api_log(lang('Claude drafted feedback'));
+
+    api_ok(array('request_id' => (int) $row['id'], 'length' => pg_vendor_feedback_length($text)));
+}
+
+/**
+ * What POST /workspace/claude/requests/{id}/feedback returns.
+ *
+ * @return array
+ */
+function ws_api_claude_feedback_schema()
+{
+    return array('request_id' => 'integer', 'length' => 'integer');
 }

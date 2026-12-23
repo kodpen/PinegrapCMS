@@ -58,5 +58,5 @@ function test_search_applies_each_screen_rule()
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 	pg_assert_contains('ws_record_search_scope($kind, $reader)', $php, 'every shared kind asks its screen\'s rule');
 	pg_assert_false(strpos($php, "if (\$r['design'] && !\$can_design)") !== false, 'no filter after the query');
-	pg_assert_true((bool) preg_match('/if \(\$can_design\) \{\s*\$rows = db_items\(\s*"SELECT id, name\s*FROM menus/', $php), 'menus for designers');
+	pg_assert_contains("if (\$role > \$entry['role']) {", $php, 'the panel\'s own kinds for the roles of their screens (tests/panel_own_record_kinds_test.php)');
 }
