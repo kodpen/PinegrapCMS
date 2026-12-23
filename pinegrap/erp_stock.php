@@ -151,7 +151,7 @@ if (!empty($low_products)) {
             <div class="card pg-card erp-list-card my-7 border-subtle-danger">
                 <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <h2 class="pg-title-section fg-danger mb-0"><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i>' . h(lang(array('string' => 'Low stock: {var:1} product(s)', 'vars' => $low_count))) . '</h2>
-                    <a class="btn btn-sm btn-outline theme-danger m-1" href="erp_stock_minimums.php?show=low">' . lang('All of them') . '</a>
+                    <a class="pg-button pg-button-quiet m-1" href="erp_stock_minimums.php?show=low">' . lang('All of them') . '</a>
                 </div>
                 <div class="card-body p-0 table-responsive">
                     <table class="table erp-list-table align-middle mb-0">
@@ -192,10 +192,10 @@ pg_page_shell(array(
             ' . $liveform->output_notices() . '
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
-                ' . (!$readonly ? '<a class="btn btn-sm btn-outline theme-secondary" href="add_erp_manual_invoice.php?direction=purchase"><i class="bi bi-bag-plus me-1"></i>' . lang('New purchase invoice') . '</a>' : '') . '
-                ' . ((!$readonly && erp_stock_ready()) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_stock.php?view=costs"><i class="bi bi-tag me-1" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
-                ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_stock_minimums.php"><i class="bi bi-sliders me-1"></i>' . lang('Minimum stock') . '</a>' : '') . '
-                ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_stock_counts.php"><i class="bi bi-upc-scan me-1"></i>' . lang('Stock counts') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="add_erp_manual_invoice.php?direction=purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i>' . lang('New purchase invoice') . '</a>' : '') . '
+                ' . ((!$readonly && erp_stock_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock.php?view=costs"><i class="bi bi-tag" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
+                ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_minimums.php"><i class="bi bi-sliders" aria-hidden="true"></i>' . lang('Minimum stock') . '</a>' : '') . '
+                ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_counts.php"><i class="bi bi-upc-scan" aria-hidden="true"></i>' . lang('Stock counts') . '</a>' : '') . '
                 <div class="pg-toolbar-grow pg-text-meta text-truncate">
                     ' . h(lang(array('string' => '{var:1} product(s) with a cost; stock on hand worth {var:2}', 'vars' => array(count($products), erp_money_out($total_value))))) . '
                 </div>

@@ -139,13 +139,13 @@ pg_page_shell([
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 ' . (!$readonly ? '<a class="pg-button pg-button-fill" href="add_erp_account.php"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . lang(array('string' => 'Create')) . '</a>' : '') . '
-                ' . (!$readonly ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_accounts_import.php"><i class="bi bi-upload me-1"></i>' . lang('Import CSV') . '</a>' : '') . '
-                ' . (!$readonly ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_accounts.php?view=openings"><i class="bi bi-journal-plus me-1" aria-hidden="true"></i>' . lang('Opening balances') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="erp_accounts_import.php"><i class="bi bi-upload" aria-hidden="true"></i>' . lang('Import CSV') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings"><i class="bi bi-journal-plus" aria-hidden="true"></i>' . lang('Opening balances') . '</a>' : '') . '
                 ' . ((!$readonly && ($unlinked_contacts > 0)) ? '
                 <form method="post" action="erp_accounts.php" class="d-inline">
                     ' . get_token_field() . '
                     <input type="hidden" name="erp_action" value="sync_contacts" />
-                    <button type="submit" class="btn btn-sm btn-outline theme-secondary" data-confirm-content="' . h(lang(array('string' => '{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?', 'vars' => $unlinked_contacts))) . '"><i class="bi bi-person-plus me-1"></i>' . h(lang(array('string' => 'Open accounts for {var:1} contact(s) with orders', 'vars' => $unlinked_contacts))) . '</button>
+                    <button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang(array('string' => '{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?', 'vars' => $unlinked_contacts))) . '"><i class="bi bi-person-plus" aria-hidden="true"></i>' . h(lang(array('string' => 'Open accounts for {var:1} contact(s) with orders', 'vars' => $unlinked_contacts))) . '</button>
                 </form>' : '') . '
                 <div class="pg-toolbar-grow"></div>
                 ' . pg_list_table_search_box('erp_accounts') . '
