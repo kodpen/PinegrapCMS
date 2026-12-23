@@ -732,7 +732,7 @@ description: Generated from the module field of the memory files: each includes/
 - `supplier_feed_sync`: [[supplier-feed-sync]], [[supplier-feed-sync-matching]]
 - `support_forms`: [[support-form-request]], [[support-forms-hunt]]
 - `support_requests`: [[support-request-page]], [[support-requests-hunt]]
-- `svg_sanitize`: [[image-editor-svg-sanitize]], [[svg-sanitizer-drawings-kept]], [[svg-sanitizer-hunt]]
+- `svg_sanitize`: [[image-editor-svg-rule-ranks]], [[image-editor-svg-sanitize]], [[svg-sanitizer-drawings-kept]], [[svg-sanitizer-hunt]]
 - `system_info`: [[system-info-page]]
 - `system_status`: [[dashboard-v2-status-later]], [[integrity-beta-build-update]], [[refused-form-reason]], [[system-status-hunt]], [[system-status-webhooks-tile]]
 - `tax_eu_rates`: [[product-tax-class]], [[tax-eu-standard-rate]], [[tax-line-rate-renewal-import]]
