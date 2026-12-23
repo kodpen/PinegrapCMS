@@ -903,8 +903,8 @@ function get_form_list_view($properties) {
                             $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                         }
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                         $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -2223,8 +2223,8 @@ function get_form_list_view($properties) {
                         $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                     }
 
-                // else if this custom field is a file upload field, then prepare operand so it contains file name
-                } else if ($field_type == 'file upload') {
+                // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                     $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                 // Otherwise if there is a date format for this filter, then use MySQL to format operand 1.
@@ -2332,8 +2332,8 @@ function get_form_list_view($properties) {
                 ) {
                     $field = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "'))";
 
-                // else if this custom field is a file upload field, then select file name
-                } else if ($custom_field['type'] == 'file upload') {
+                // else if this custom field is a file upload or a signature field, then select file name
+                } else if (in_array($custom_field['type'], array('file upload', 'signature'), true)) {
                     $field = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "') LIMIT 1)";
 
                 // else this custom field has any other type, so select field in the default way
@@ -2438,8 +2438,8 @@ function get_form_list_view($properties) {
 
                         // Otherwise only one value was submitted, so prepare filter differently.
                         } else {
-                            // if this custom field is a file upload field, then prepare operand so it contains file name.
-                            if ($field['type'] == 'file upload') {
+                            // if this custom field is a file upload or a signature field, then prepare operand so it contains file name.
+                            if (in_array($field['type'], array('file upload', 'signature'), true)) {
                                 $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $field['id'] . "') LIMIT 1)";
 
                             // else this custom field has any other type, so prepare operand in the default way
@@ -2564,8 +2564,8 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_order_by .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_1_form_field_id . "')) " . $sql_order_by_type;
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($order_by_1_field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($order_by_1_field_type, array('file upload', 'signature'), true)) {
                         $sql_order_by .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_1_form_field_id . "') LIMIT 1) " . $sql_order_by_type;
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -2666,8 +2666,8 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_order_by .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_2_form_field_id . "')) " . $sql_order_by_type;
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($order_by_2_field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($order_by_2_field_type, array('file upload', 'signature'), true)) {
                         $sql_order_by .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_2_form_field_id . "') LIMIT 1) " . $sql_order_by_type;
 
                     // else this custom field has any other type, so prepare operand in the default way
@@ -2761,8 +2761,8 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_order_by .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_3_form_field_id . "')) " . $sql_order_by_type;
 
-                    // else if this custom field is a file upload field, then prepare operand so it contains file name
-                    } else if ($order_by_3_field_type == 'file upload') {
+                    // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                    } else if (in_array($order_by_3_field_type, array('file upload', 'signature'), true)) {
                         $sql_order_by .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $order_by_3_form_field_id . "') LIMIT 1) " . $sql_order_by_type;
 
                     // else this custom field has any other type, so prepare operand in the default way
