@@ -55,3 +55,26 @@ function test_erp_overdue_mails_go_through_the_queue()
 	pg_assert_contains("'queue'", pg_test_function_source('erp_overdue_send'), 'the digest');
 	pg_assert_contains("'queue'", pg_test_function_source('erp_overdue_notify_customers'), 'the customer\'s reminder');
 }
+
+// Six columns in a row were 550 to 620 px wide, so a phone showed no open
+// amount: two columns on every width, without a media query.
+function test_erp_overdue_mail_table_fits_a_phone()
+{
+	if (!defined('DATE_FORMAT')) {
+		define('DATE_FORMAT', 'day_month');
+	}
+
+	$row = array('id' => 7, 'title' => 'A & B', 'full_number' => 'INV-1', 'issue_date' => '2026-01-02', 'effective_due' => '2026-02-03', 'days' => 41, 'open' => 123456, 'currency' => '');
+
+	// Without the link and a currency: both are read from the site.
+	foreach (array(true, false) as $with_account) {
+		$html = erp_overdue_notify_table_html(array($row), $with_account, false);
+
+		pg_assert_same(2, substr_count($html, '<th '), 'two headings');
+		pg_assert_same(2, substr_count($html, '<td '), 'two cells for a document');
+		pg_assert_same($with_account, strpos($html, 'A &amp; B') !== false, 'the account');
+		pg_assert_contains('INV-1', $html);
+		pg_assert_contains(': 41', $html, 'the days');
+		pg_assert_same(false, strpos($html, '@media'), 'no media query');
+	}
+}

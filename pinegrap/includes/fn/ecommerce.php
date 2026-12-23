@@ -15077,7 +15077,7 @@ function pg_order_cancellation_mails_customer($order)
 }
 
 /**
- * Send a Turkish-localised cancellation email to the order's billing address.
+ * Hand a cancellation email to the mail queue for the order's billing address.
  * Skips silently when the order has no billing email or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured.
  */
@@ -15165,6 +15165,9 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         'format'             => 'html',
         'body'               => $body,
         'type'               => 'system',
+        // A bulk cancel would wait on the mail server once per order.
+        'source'             => 'order:' . $order_id,
+        'queue'              => true,
     ));
 }
 

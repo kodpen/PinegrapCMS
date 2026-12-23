@@ -3732,6 +3732,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
     $custom_form_page = db_item(
         "SELECT
             page.page_id AS id,
+            custom_form_pages.form_name,
             custom_form_pages.submitter_email,
             custom_form_pages.submitter_email_from_email_address,
             custom_form_pages.submitter_email_subject,
@@ -3879,7 +3880,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
                 'to' => $to_email_address,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => $from_email_address,
-                'subject' => $subject,
+                'subject' => pg_cf_form_mail_subject($subject, pg_tr_text((string) $custom_form_page['form_name'])),
                 'format' => $submitter_email_format,
                 'body' => $body,
                 // A signed link stays out of the failure log and the delivery-failed notice.
@@ -3930,7 +3931,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
             'reply_to' => $billing_email_address,
-            'subject' => $subject,
+            'subject' => pg_cf_form_mail_subject($subject, $custom_form_page['form_name']),
             'format' => $administrator_email_format,
             'body' => $body,
             'source' => 'order:' . (int) $order['id'],
@@ -4264,7 +4265,7 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     $subject = db_value("SELECT page_title FROM page WHERE page_id = '$page_id'");
 
     if ($subject == '') {
-        $subject = 'Product Information';
+        $subject = lang('Product Information');
     } else {
         $subject = pg_order_line_fill($subject, $variable_fields, $first_product_form);
 
@@ -5159,7 +5160,10 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
             "\n" .
             pg_log_lang(array('string' => 'View the order: {var:1}', 'vars' => array(
                 URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order_id
-            ))) . "\n"));
+            ))) . "\n",
+        // The shopper waits at checkout; the store is told once the server answers.
+        'source' => 'order:' . (int) $order_id,
+        'queue' => true));
 
     return $short;
 }
