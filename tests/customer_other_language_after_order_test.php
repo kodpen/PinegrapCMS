@@ -162,3 +162,14 @@ function test_customer_other_language_subscription_ended()
 	pg_assert_contains("'subject' => \$subject,", $rest);
 	pg_assert_contains('SELECT legal_acceptance FROM orders WHERE id = ', $source, 'read from the order');
 }
+
+// "Password Reset" sent from Site Users: a customer reads the site's
+// language, an account that reaches the panel the panel's.
+function test_customer_other_language_password_reset()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reset_password.php');
+
+	pg_assert_contains('list($subject, $body) = $panel ? pg_staff_lang($build) : pg_site_lang($build);', $source);
+	pg_assert_same(1, substr_count($source, "lang('Password Reset')"));
+	pg_assert_true(strpos($source, "lang('Password Reset')") < strpos($source, '? pg_staff_lang($build)'), 'worded inside the builder');
+}
