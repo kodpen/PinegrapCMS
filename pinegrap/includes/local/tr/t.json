@@ -12091,6 +12091,7 @@
     "This quote has been accepted. Thank you.": "Bu teklif kabul edildi. Teşekkür ederiz.",
     "This quote request could not be found, or it is not yours to see.": "Bu teklif talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This quote request was not found.": "Bu teklif talebi bulunamadı.",
+    "This quote was valid until {var:1}. Please ask us for a new one.": "Bu teklif {var:1} tarihine kadar geçerliydi. Lütfen bizden yenisini isteyin.",
     "This range holds more than {var:1} messages. Choose a shorter range.": "Bu aralıkta {var:1} mesajdan fazlası var. Daha kısa bir aralık seçin.",
     "This range is already over.": "Bu tarih aralığı zaten geçti.",
     "This reaches {var:1} records; one bulk change takes at most {var:2}. Narrow it (a group, a word of the name, only the empty ones) or propose it in parts.": "Bu değişiklik {var:1} kayda ulaşıyor; bir toplu değişiklik en fazla {var:2} kayda ulaşır. Kapsamı daraltın (bir grup, adında geçen bir kelime, yalnızca boş olanlar) ya da parçalar halinde önerin.",

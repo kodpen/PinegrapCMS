@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/quote_links.php');
 
 function mail_link_landing_test_source($file)
 {
@@ -37,7 +39,7 @@ function test_mail_link_way_on_leads_to_the_site()
 
 function test_mail_link_pages_end_with_a_way_on()
 {
-	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php') as $file) {
+	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php', 'erp_quote.php') as $file) {
 		pg_assert_contains('pg_mail_link_', mail_link_landing_test_source($file), $file);
 	}
 }
@@ -62,4 +64,11 @@ function test_mail_link_invoice_refusal_is_a_page_and_one_answer()
 	pg_assert_false(strpos($page, "echo 'Not found'") !== false, 'no bare English words');
 	pg_assert_contains('pg_secure_card(', $page, 'a card in the page\'s language');
 	pg_assert_same(1, substr_count($page, 'http_response_code(404)'), 'the same answer whatever the reason');
+}
+
+function test_mail_link_expired_quote_names_its_last_day()
+{
+	pg_assert_contains('5/1/2026', erp_quote_link_expired_text('5/1/2026'), 'the date');
+	pg_assert_same(lang('This quote can no longer be accepted through this link.'), erp_quote_link_expired_text(''), 'no date to name');
+	pg_assert_contains('erp_quote_link_expired_text(', mail_link_landing_test_source('erp_quote.php'), 'on the page');
 }
