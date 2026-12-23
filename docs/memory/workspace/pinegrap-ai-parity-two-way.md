@@ -12,6 +12,7 @@ description: The parity register both ways: each Pinegrap AI tool, change kind, 
 ## What may a row say?
 - A route or a tool; `owed:<what a person would miss>` where the side has nothing; `left_out:<file under docs/memory>` where it is kept out on purpose. In the MCP list the reason's file stands alone.
 - A row says what is true in the code. It never says how to reach something.
+- The owed rows together: `grep -n "'owed:" pinegrap/includes/workspace/ai_parity_*.php`.
 - An owed row is work for the architect to plan or to leave out with a reason; a row covered in part (a channel's topic alone) is owed and says which part is there.
 
 ## What does a new route, tool or kind need?
