@@ -618,8 +618,8 @@ function get_registration_entrance($properties = array()) {
         $output = render_layout(array(
             'page_id' => $page_id,
             'messages' =>
-                $login_form->get_messages() .
-                $register_form->get_messages(),
+                pg_form_errors_named($login_form, $login_form->get_messages(), 'login-error') .
+                pg_form_errors_named($register_form, $register_form->get_messages(), 'register-error'),
             'login_form' => $login_form,
             'register_form' => $register_form,
             'login_attributes' => $login_attributes,

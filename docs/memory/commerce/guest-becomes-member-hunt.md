@@ -16,7 +16,7 @@ module: email_preference_lists
 
 ## What did it fix?
 - Saving Email Preferences unchanged took the address off the lists joined as a guest (#18653): the page read the account's own contact, the save wrote every contact of the address.
-- Now `pg_email_lists_shown()` (`includes/fn/email_preference_lists.php`) reads the boxes for the page, the designed widget and the save: over every contact of the address when the account's address is proven, else over the own contact only.
+- Now `pg_email_lists_shown()` (`includes/fn/email_preference_lists.php`) reads the boxes for the page, the designed widget and the save: over every contact of the address when the account's address is proven, else over the own contact only. A signed e-mail link that opens the page counts as proof.
 - Another contact of the address takes only an answer that was changed (`pg_email_list_answer_for()`); the own contact keeps its refusal as before.
 
 ## What read clean?

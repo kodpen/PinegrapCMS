@@ -417,7 +417,10 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new, $kept = null)
 
         $kind = pg_coll_field_kind(isset($field['collection_kind']) ? $field['collection_kind'] : '', $type);
         if ($kind === 'number') {
-            $number = pg_coll_number_value($value);
+            // Typed into a text box, so its marks are read by the site's
+            // language, as an imported cell's are.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+            $number = pg_submitted_form_import_number($value);
             if ($number === null) {
                 $errors[$id] = lang(array('string' => 'Please enter a number for {var:1}', 'vars' => $label));
                 continue;

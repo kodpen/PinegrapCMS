@@ -22,4 +22,8 @@ module: widgets
 - `pg_sw_record_named_on_page($page_id, $form_page_id)`: `/<page>/<name>` when the page answers for the name, `/<page>?r=<code>` beside a catalog widget that reads the segment. The sitemap (`get_sitemap_info.php`) asks it too, and lists no product group under a page whose record view reads the segment: those addresses answer 404.
 - Symptom fixed: beside a product list every record named the bare page as canonical, and a name no record has took the title of a product group of that address on its 404.
 
-Tests: `tests/widgets_record_address_dates_test.php`, `tests/seo_record_beside_list_test.php`. Related: docs/memory/designer/system-widget-form-records.md, docs/memory/designer/unread-segment-404.md
+## Which writers of record links ask it?
+- All of them (#18394), with the record page's id: the record lists, recent comments, the record tree, My Account's submissions, the feeds, the panel's "View on the page", site search, the API's record address and the ActivityPub object. `pg_sw_form_pretty_urls()` alone says only what the form allows; a link built on it answered 404 beside such a widget.
+- A name under a list page's own address is sent on by the same rule.
+
+Tests: `tests/record_link_beside_catalog_test.php`, `tests/widgets_record_address_dates_test.php`, `tests/seo_record_beside_list_test.php`. Related: docs/memory/designer/system-widget-form-records.md, docs/memory/designer/unread-segment-404.md

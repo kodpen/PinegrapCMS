@@ -51,9 +51,9 @@ function test_waf_log_screen_unread_notice_follows_the_reads()
 	$notice = strpos($source, '$unread_notice = ');
 
 	pg_assert_true($notice !== false, 'the notice exists');
-	pg_assert_contains("(\$summary === null || !\$suspects_read || !\$bans_read)", $source, 'each read counts');
+	pg_assert_contains("(\$summary === null || !\$suspects_read || !\$bans_read || \$list_unread)", $source, 'each read counts');
 
-	foreach (array('$summary = $summary_result', '$flag_result = db_q(', '$order_result = ', '$ban_result = db_q(') as $read) {
+	foreach (array('$summary = $summary_result', '$flag_result = db_q(', '$order_result = ', '$ban_result = db_q(', '$list_page = ') as $read) {
 		$at = strpos($source, $read);
 		pg_assert_true($at !== false && $at < $notice, $read . ' comes before the notice');
 	}

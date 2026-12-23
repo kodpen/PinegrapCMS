@@ -18,10 +18,10 @@ In `includes/fn/order_currency.php`; most readers go through them [R]:
 
 ## Which ERP readers compare a document's code with the base?
 All through `erp_base_currency()` (`includes/erp/fx.php`):
-- `erp_accountant_base()`: a line as it is in the base's code, else times the document's rate (1 on an old base document). Profit, VAT report, Accountant package.
+- `erp_accountant_base()`: a line as it is on a document in the base's code at rate 1 (`erp_document_in_base()`), else times the document's rate. Profit, VAT report, Accountant package.
 - `erp_till_in_base()`: whether a till is added into totals (Cash and Bank, Cash Flow, Aging).
-- `erp_fx_post_difference()`: an exchange difference only for a document not in the base.
-- `erp_stock_post_invoice()`, a purchase's cost: `erp_to_base()` for a document not in the base.
+- `erp_fx_post_difference()`: an exchange difference only for a document not in the base, or in its code at a rate that is not 1.
+- `erp_stock_post_invoice()`, a purchase's cost: `erp_to_base()` by the same question.
 - `erp_order_invoice_currency()`: an order without a code is invoiced in the base of today. Xero and QuickBooks sync ask it too.
 - `erp_credit_draft_adding()`, `erp_edoc_invoice_redate_allowed()`, the account's second balance (`edit_erp_account.php`, reconciliation letter), "Total in …" on an invoice and its PDF (`includes/erp/document.php`).
 - `erp_currency_marks()`: the base's symbol for the base's code, `currencies.symbol` for another, the bare code when the currency was deleted.

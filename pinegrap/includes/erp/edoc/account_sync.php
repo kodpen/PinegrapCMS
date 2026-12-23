@@ -1500,7 +1500,7 @@ function erp_edoc_account_import($id, $user_id = 0)
     $label = erp_edoc_info((string) $row['provider'])['label'];
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $locked = db_item("SELECT status FROM erp_edoc_accounts WHERE id = '" . (int) $row['id'] . "' LIMIT 1 FOR UPDATE");
@@ -1835,7 +1835,7 @@ function erp_edoc_account_align($id, $choices, $user_id = 0)
 
     if (!empty($to_erp)) {
         if (!erp_tx_begin()) {
-            return $fail(lang('Could not start a database transaction.'));
+            return $fail(erp_tx_error());
         }
 
         $saved = erp_account_save(erp_edoc_account_save_data($account, $to_erp));

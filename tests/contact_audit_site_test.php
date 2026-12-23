@@ -94,9 +94,17 @@ function test_contact_audit_jobs_record_their_contacts_as_a_job()
 		$source = contact_audit_site_test_source($file);
 
 		pg_assert_true(strpos($source, 'pg_audit_as_job(true);') !== false, $file . ' writes as a job, also when opened from the panel');
-		pg_assert_same(1, substr_count($source, "pg_audit_fetch('contacts'"), $file . ' reads its contact before the save');
-		pg_assert_same(1, substr_count($source, "pg_audit_record('update', 'contacts'"), $file . ' writes its contact line');
 	}
+
+	$source = contact_audit_site_test_source('membership_job.php');
+	pg_assert_same(1, substr_count($source, "pg_audit_fetch('contacts'"), 'the membership job reads its contact before the save');
+	pg_assert_same(1, substr_count($source, "pg_audit_record('update', 'contacts'"), 'and writes its contact line');
+
+	// The payment job's contacts are written by the function a cancelled
+	// order goes through, a line for each of them.
+	$source = contact_audit_site_test_source('includes/fn/order_membership_back.php');
+	pg_assert_same(1, substr_count($source, "pg_audit_fetch_by('contacts', 'member_id'"), 'the shared function reads the contacts before the save');
+	pg_assert_same(1, substr_count($source, "pg_audit_record_many('update', 'contacts'"), 'and writes their lines');
 }
 
 function test_contact_audit_checkout_tax_fill_records_once()

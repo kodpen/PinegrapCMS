@@ -379,27 +379,46 @@ function pg_eap_change_made($old, $new, $issued_at)
         return pg_eap_contact_count($new) > 0;
     }
 
+    return pg_eap_moved_contact($old, $new, $issued_at) > 0;
+}
+
+/**
+ * The contact a confirmation link moved: one that holds the new address now
+ * and got it from the old one since the link was made, the oldest of several.
+ *
+ * @param string $old
+ * @param string $new
+ * @param int    $issued_at
+ * @return int  0 for none, and without the audit table
+ */
+function pg_eap_moved_contact($old, $new, $issued_at)
+{
+    if (!function_exists('pg_audit_ready') || !pg_audit_ready()) {
+        return 0;
+    }
+
     // Five minutes back for the clock skew the link is allowed. A failed
     // read finds no line: the page then says nothing was changed.
     $result = db_q(
-        "SELECT audit_log.before_json, audit_log.after_json
+        "SELECT audit_log.entity_id, audit_log.before_json, audit_log.after_json
         FROM audit_log
         WHERE
             audit_log.entity_type = 'contact'
             AND audit_log.action = 'update'
             AND audit_log.created_at >= ?
-            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE contacts.email_address = ?)",
+            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE contacts.email_address = ?)
+        ORDER BY audit_log.entity_id",
         array(max(0, (int) $issued_at - 300), (string) $new));
-
-    $rows = array();
 
     if ($result instanceof mysqli_result) {
         while ($row = mysqli_fetch_assoc($result)) {
-            $rows[] = $row;
+            if (pg_eap_change_made_in(array($row), $old, $new)) {
+                return (int) $row['entity_id'];
+            }
         }
     }
 
-    return pg_eap_change_made_in($rows, $old, $new);
+    return 0;
 }
 
 /**

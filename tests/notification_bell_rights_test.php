@@ -83,7 +83,8 @@ function test_notification_bell_marketplace_out_of_stock_once()
 	$before = substr($source, max(0, (int) $at - 700), 700);
 
 	pg_assert_contains("AND (out_of_stock != '1')", $before, 'the flag is guarded');
-	pg_assert_contains("if ((mysqli_affected_rows(db::\$con) > 0) && function_exists('create_notification')) {", $before, 'the warning follows the flag');
+	$turned = strpos($before, 'if (mysqli_affected_rows(db::$con) > 0) {');
+	pg_assert_true(($turned !== false) && (strpos($before, "if (function_exists('create_notification')) {", $turned) !== false), 'the warning follows the flag');
 }
 
 // 23:30 UTC on the 23rd, seen at 01:00 UTC on the 24th: yesterday in UTC,

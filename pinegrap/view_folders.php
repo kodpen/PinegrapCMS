@@ -9856,6 +9856,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (stayed) { refusalToast(response); }
     }
 
+    // What a delete put in the bin, for its undo: an item that was in the bin
+    // already was put there by somebody else and is not taken back.
+    function binnedItems(response, items) {
+        return Array.isArray(response.binned_items) ? response.binned_items : items;
+    }
+
     // The requests an undo or a redo is made of, in the order they are sent.
     function operationRequests(op) {
         if (!op) { return []; }
@@ -12588,10 +12594,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                         done();
 
-                        if (response.status === 'error') { refusalToast(response); return; }
+                        if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
+
+                        var moved = binnedItems(response, items);
 
                         binToast(response, items.length,
-                            pushUndo({ undo: { type: 'restore', items: items }, redo: { type: 'bin', items: items } }));
+                            pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
 
                         reload();
                     });
@@ -12602,10 +12610,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             api({ type: 'explorer_recycle_delete', items: payload }, function (response) {
 
-                if (response.status === 'error') { refusalToast(response); return; }
+                if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
+
+                var moved = binnedItems(response, payload);
 
                 binToast(response, payload.length,
-                    pushUndo({ undo: { type: 'restore', items: payload }, redo: { type: 'bin', items: payload } }));
+                    pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
 
                 reload();
             });

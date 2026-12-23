@@ -745,6 +745,24 @@ function ws_store_upload($viewer, $channel, $original_name, $data)
 }
 
 /**
+ * Why the bytes of a file with a picture's name are refused, '' when they are
+ * a picture: a phone's HEIC photo named .jpg is told what it is and what to
+ * do. HEIC is asked first, as newer PHP versions read its size too.
+ *
+ * @param string $original_name
+ * @param string $binary
+ * @return string plain text
+ */
+function ws_upload_picture_refusal($original_name, $binary)
+{
+    if (pg_image_bytes_heic(substr((string) $binary, 0, 64))) {
+        return pg_image_heic_refusal($original_name);
+    }
+
+    return (@getimagesizefromstring((string) $binary) === false) ? lang('This file type is not allowed.') : '';
+}
+
+/**
  * What a channel says of a file from its name and its bytes alone, before
  * anything is kept: its name, size and type, and that a picture is a picture
  * and nothing that reads as a page or a program is taken whatever it was
@@ -773,8 +791,10 @@ function ws_upload_inspect($original_name, $binary)
         return array('ok' => false, 'error' => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(ws_upload_max_bytes() / 1048576))));
     }
 
-    if ((ws_file_kind($original_name) === 'image') && (@getimagesizefromstring($binary) === false)) {
-        return array('ok' => false, 'error' => $refused);
+    $unread = (ws_file_kind($original_name) === 'image') ? ws_upload_picture_refusal($original_name, $binary) : '';
+
+    if ($unread !== '') {
+        return array('ok' => false, 'error' => $unread);
     }
 
     if (function_exists('finfo_open')) {

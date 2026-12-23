@@ -8,6 +8,8 @@ module: store_currencies
 - It writes the base's code out (`USD`), with `exchange_rate` 1, and a second figure `*_base`. After a move the document keeps its code and prints its own amount right; every `*_base` figure is in the old base and is printed and added as the new one.
 - An invoice in a third currency has a rate and a `*_base` to the old base, like `orders.charged_rate`.
 
+- The move's job converts these rows (`base-currency-move-erp.md`); "After a move" below is a base changed without it.
+
 ## Which ERP records hold an amount?
 All minor units, `BIGINT`. Marks: `base-currency-amounts.md`.
 

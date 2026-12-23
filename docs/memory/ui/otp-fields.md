@@ -10,7 +10,7 @@ description: Code and PIN fields on the Bootstrap 6 OTP component (B9d, #2210): 
 ## How is a field written?
 - `<div class="otp" data-bs-otp="">` around one `<input class="otp-input" name=… maxlength=N>`: the data API starts it on DOMContentLoaded (the bridge module runs before), the one real input is what is posted, slot count is `maxlength`.
 - App code: `otp-lg`, `data-bs-groups="[3,3]"`. Recovery code: `data-bs-type="alphanumeric"`, `data-bs-groups="[4,4]"`, `data-bs-separator="-"`, `text-uppercase` on the container; the dash is drawn, not posted, and `pg_mfa_recovery_normalize()` ignores case anyway. PIN: `otp-connected`, `data-bs-mask="true"` (stays a text input).
-- `.pg-otp-fluid` (min-width 0 on slots) lets the slots shrink in a phone-width card; the rule sits in a `@layer custom` style block of each screen.
+- `.pg-otp-fluid` (min-width 0 on slots) lets the slots shrink in a phone-width card; the rule sits in a `@layer custom` style block of each screen. The block also sets `--bs-otp-size`: `backend.src.css` puts Bootstrap's `--bs-btn-input-lg-min-height` at 0, and without it every slot was 2px wide (PR #18596).
 
 ## How do the MFA modes work?
 - Both fields are in the form; the one not shown is `hidden` and `disabled`, so one `code` is posted and only the shown one is `required`. "Use a recovery code" / "Use a code from the app" swap them.

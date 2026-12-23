@@ -699,7 +699,7 @@ pg_page_shell([
             line editor needs about 1,060px, so an open quote splits only
             from 2xl; below that its cards follow the editor.
         -->
-        <div class="col-12 ' . ($editable ? '' : 'lg:col-8 ') . '2xl:col-9 order-1">
+        <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1">
             ' . $output_invoice . '
             ' . ((!$editable && ((string) $quote['status'] !== 'open') && !$readonly)
                 ? '<div class="form-text mb-3">' . (($state === 'invoiced')
@@ -708,7 +708,7 @@ pg_page_shell([
                 : '') . '
             ' . $output_body . '
         </div>
-        <div class="col-12 ' . ($editable ? '' : 'lg:col-4 ') . '2xl:col-3 order-2">
+        <div class="col-12 ' . ($editable ? '' : 'xl:col-4 ') . '2xl:col-3 order-2">
             <div class="position-sticky">
             ' . $output_signature . '
             ' . $output_guest_link . '

@@ -526,7 +526,7 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
             $dot = mb_strrpos($file_name, '.');
             $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', array(
                 'folder'     => $upload_folder,
-                'size'       => (int) ($files[$id]['size'] ?? 0),
+                'size'       => (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
                 'user'       => 0,
                 'design'     => '0',
                 'attachment' => '1'));

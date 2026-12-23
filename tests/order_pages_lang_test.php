@@ -63,3 +63,19 @@ function test_order_pages_lang_no_english_literals()
 		}
 	}
 }
+
+// View Order read English where the receipt of the same order is translated.
+function test_order_pages_view_order_texts_translated()
+{
+	$root = dirname(__DIR__) . '/pinegrap/';
+	$template = (string) file_get_contents($root . 'includes/templates/view_order.php');
+	$text = preg_replace(array('~<\?.*?\?>~s', '~<\?php.*$~s', '~<!--.*?-->~s', '~<[^>]*>~s', '~&nbsp;~'), ' ', $template);
+
+	pg_assert_same(0, preg_match_all('~[A-Za-z]{2,}~', (string) $text, $left), 'no bare text in the template: ' . implode(' ', $left[0]));
+
+	$screen = (string) file_get_contents($root . 'get_view_order_screen_content.php');
+
+	foreach (array("'Tax-Exempt<br />'", '(Remaining Balance: ', '">Ship to') as $bare) {
+		pg_assert_same(false, strpos($screen, $bare), $bare);
+	}
+}

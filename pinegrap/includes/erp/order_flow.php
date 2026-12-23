@@ -800,8 +800,12 @@ function erp_order_flow_money($order, $invoice)
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
     // until a refund has been recorded from here. An invoice of 0.00 took
-    // no money, so a credit on the account belongs to other sales.
-    if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)) {
+    // no money, so a credit on the account belongs to other sales. A
+    // cancelled order given back as store credit owes nothing more: paying
+    // the account's credit out as well would refund it twice.
+    if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)
+        && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
+            WHERE order_id = '" . $order_id . "' AND refund_type = 'credit'") > 0))) {
         $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
             FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
         $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit);

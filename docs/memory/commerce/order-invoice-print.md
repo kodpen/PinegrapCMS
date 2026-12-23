@@ -11,7 +11,8 @@ module: order_view
 - Lines: `pg_order_print_lines()` (pure) splits them with `pg_order_line_charged_today()` on the order date. The table above the totals holds the charged lines, whose totals make up `orders.subtotal`; recurring lines starting later go under Recurring Payments with their start date (#11434: they were in the one table and the lines came to more than the subtotal).
 - Addresses: the city line is `pg_legal_document_city_line()`, so a province equal to the city prints once and the recipient's district stands before the city (#11434).
 - Several recipients: `pg_order_print_addresses()` (`includes/fn/shipping.php`, pure) prints every complete one as "Shipping Address N" with its own tracking numbers, and each line names its address. With one, the heading has no number and the parcels stand below the totals. Before, only the first address was printed and all the numbers stood together (#18493).
-- Under 600 px the sheet's margins shrink and the item column keeps 7.5rem; it was three letters wide.
+- It opens in the visitor's language (`pg_tr_visitor_scripts()`) and names a product by its translation.
+- Under 600 px the sheet's margins shrink, the item column keeps 6rem and the Product ID 3.5rem, breaking inside a long code: the item was three letters wide, and longer headings (German) pushed the Total column off the card (#18483).
 - No dependency: HTML print-CSS is a deliberate choice for this endpoint and the signature receipt; the customer prints from the browser. `order_invoice_print.php` and the signature receipt do NOT use dompdf.
 - The ERP invoice is the exception (2026-09-17): it needs server-side PDF (attached to email, archived, base for e-archive rendering) with an admin-editable template, so `includes/dompdf/` is embedded (docs/memory/erp/erp-invoice-document-pdf.md).
 

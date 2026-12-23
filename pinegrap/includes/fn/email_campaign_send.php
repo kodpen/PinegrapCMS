@@ -339,7 +339,7 @@ function pg_email_campaign_create_follow_ups($campaign_id, $profile_id)
  *
  * @param array  $campaign  from_name, from_email_address, reply_email_address,
  *                          bcc_email_address, format, purpose and, for one
- *                          recipient, reference_code
+ *                          recipient, reference_code and contact_id
  * @param string $to        the recipient's address
  * @param string $to_name   the name used for the recipient
  * @param string $subject   the merged subject
@@ -367,6 +367,11 @@ function pg_email_campaign_mail_properties($campaign, $to, $to_name, $subject, $
     // (pg_mail_campaign_bcc_split()).
     if ((string) ($campaign['reference_code'] ?? '') !== '') {
         $properties['reference_code'] = (string) $campaign['reference_code'];
+    }
+
+    // The recipient's contact, for whom the List-Unsubscribe address is signed.
+    if ((int) ($campaign['contact_id'] ?? 0) > 0) {
+        $properties['contact_id'] = (int) $campaign['contact_id'];
     }
 
     // The return path's reference (includes/fn/mail_bounces.php): a bounce

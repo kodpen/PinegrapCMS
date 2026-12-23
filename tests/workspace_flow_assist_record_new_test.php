@@ -298,4 +298,10 @@ function test_workspace_flow_assist_record_new_product_drawer_pictures()
 
 	pg_assert_contains('mug.jpg, mug-2.jpg', $html['body']);
 	pg_assert_contains('title="MUG-1"', $html['head'], 'a list is no title');
+
+	// A name that looks like markup is shown whole, escaped.
+	$change['fields'] = json_encode(array(array('name' => 'name', 'from' => null, 'to' => 'Size <b> <M>')));
+	$html = ws_assist_rn_diff_html($data, $change, array('name' => 'Name'), '');
+	pg_assert_contains('title="Size &lt;b&gt; &lt;M&gt;"', $html['head'], 'the title');
+	pg_assert_contains('<td>Size &lt;b&gt; &lt;M&gt;</td>', $html['body'], 'and its row');
 }

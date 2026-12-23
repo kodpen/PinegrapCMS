@@ -452,7 +452,8 @@ function pg_user_new_account_mail($user_id, $fields)
  * of a module that is off, and the password hint while hints are off, are
  * left as stored. The "Account enabled" switch is written only when
  * account_enabled_drawn is set and pg_user_form_may_disable() allows it;
- * an account switched off loses its remembered devices. The access records
+ * an account switched off loses its remembered devices. A new e-mail address
+ * goes to the account's coming bookings as well. The access records
  * are replaced unless $save_access is false (the API, whose fields carry no
  * folder or item boxes). The caller has checked that the editor reaches the account,
  * the role (pg_user_role_writable()) and the username and e-mail address
@@ -468,8 +469,9 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 {
     $user_id = (int) $user_id;
 
-    $result = db_q("SELECT user_role FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $role = (mysqli_fetch_assoc($result) ?: array('user_role' => null))['user_role'];
+    $result = db_q("SELECT user_role, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
+    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_email' => '');
+    $role = $stored['user_role'];
 
     // The last administrator keeps the role. The screen's role cards are
     // disabled then and post nothing; an empty role must not reach the
@@ -578,6 +580,10 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     mysqli_query(db::$con, $query) or output_error('Query failed.');
 
     pg_audit_record('update', 'user', $user_id, $audit_before);
+
+    // The account's coming bookings are mailed at its new address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+    pg_email_move_bookings($user_id, $stored['user_email'], $fields['email'] ?? '');
 
     if ($was_in_team && !pg_user_ws_in_team($user_id)) {
         ws_channels_user_left_team($user_id, (int) $editor['id']);

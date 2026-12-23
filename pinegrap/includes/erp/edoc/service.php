@@ -482,7 +482,7 @@ function erp_edoc_invoice_redate($invoice_id, $user_id = 0)
     $restart = erp_overdue_restart_sql(erp_overdue_notify_schema_ready(), erp_overdue_notify_followups_ready());
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'message' => '', 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'message' => '', 'error' => erp_tx_error());
     }
 
     $ok = erp_query("UPDATE erp_invoices SET issue_date = '" . $today . "', due_date = '" . $new_due . "',
@@ -760,7 +760,7 @@ function erp_edoc_invoice_party_fix($invoice_id, $values, $user_id = 0)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'message' => '', 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'message' => '', 'error' => erp_tx_error());
     }
 
     $ok = true;

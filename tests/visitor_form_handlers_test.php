@@ -105,7 +105,7 @@ function test_custom_form_guest_rows_bind_numbers()
 
 	pg_assert_contains("(string) \$complete,\n        (int) \$user_id,", $source, 'submission user');
 	pg_assert_contains("(string) pg_auth_request_address(),\n        (int) \$user_id))", $source, 'submission last modified by');
-	pg_assert_contains("(string) \$_FILES[\$field['id']]['size'],\n            (int) \$user_id))", $source, 'uploaded file owner');
+	pg_assert_contains("(string) (int) @filesize(FILE_DIRECTORY_PATH . '/' . \$file_name),\n            (int) \$user_id))", $source, 'uploaded file owner');
 	pg_assert_contains("(int) \$file_id,", $source, 'field row file id');
 	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $source, 'contact update');
 	pg_assert_contains("VALUES ('', ?, UNIX_TIMESTAMP())\";\n            \$result = db_q(\$query, array((int) \$user_id))", $source, 'new contact');

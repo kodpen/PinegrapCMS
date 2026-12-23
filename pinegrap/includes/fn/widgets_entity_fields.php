@@ -359,15 +359,15 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
 }
 
 // Whether $row (an order, or an order line pg_sw_entity_order_line_event()
-// gave its order's charged_currency) is kept in another currency than the
-// base: its amounts are then that currency's minor units, printed as they
-// are (pg_order_money()). An order in base, and any catalog row, keeps the
-// visitor's currency. Pure.
+// gave its order's charged_currency) prints its amounts as they are kept
+// (pg_order_money()): in another currency than the base, or read by a visitor
+// in a market. Any other order in base, and any catalog row, keeps the
+// visitor's currency.
 function pg_sw_entity_money_in_order($row)
 {
     if (!is_array($row) || !isset($row['charged_currency']) || !function_exists('pg_order_display_for')) return false;
 
-    return pg_order_display_for($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', array()) !== null;
+    return pg_order_prints_as_kept($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', pg_market_pricing());
 }
 
 // Every allow-listed value of an entity's $row: token => plain text, not

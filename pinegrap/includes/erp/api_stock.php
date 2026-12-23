@@ -604,7 +604,7 @@ function erp_api_stock_counts_items($params)
     // All the items or none of them: a request replayed after a failure
     // must not count a piece twice.
     if (!erp_tx_begin()) {
-        api_fail_server(lang('Could not start a database transaction.'));
+        api_fail_server(erp_tx_error());
     }
 
     foreach ($steps as $step) {

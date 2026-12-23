@@ -1767,7 +1767,9 @@ function pg_tr_group_stats_sql($language, $group_wheres)
 /**
  * The pages, files and short links whose name is one of the given names:
  * each would be shadowed by a language directory of that name, so a language
- * is not added while any exist.
+ * is not added while any exist. A short link an earlier save wrote for an old
+ * language address (pg_short_link_language_own()) is no obstacle: the save
+ * that serves the name deletes it.
  *
  * @param array $names codes and prefixes
  * @return array of array(kind, name) - kind is page | file | short_link
@@ -1783,11 +1785,24 @@ function pg_tr_name_conflicts($names)
 
     $list = "'" . implode("','", array_map('e', $names)) . "'";
 
+    $own = array();
+    $served = array_keys(pg_short_link_language_prefixes());
+
+    foreach (pg_short_link_language_rows($names) as $link) {
+        if (pg_short_link_language_own($link, $served, defined('PATH') ? PATH : '/') !== null) {
+            $own[] = (string) $link['name'];
+        }
+    }
+
     foreach (array('page' => array('page', 'page_name'), 'file' => array('files', 'name'), 'short_link' => array('short_links', 'name')) as $kind => $spec) {
         $rows = db_items("SELECT " . $spec[1] . " AS name FROM " . $spec[0] . " WHERE " . $spec[1] . " IN ($list)");
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
+                if (($kind === 'short_link') && in_array((string) $row['name'], $own, true)) {
+                    continue;
+                }
+
                 $conflicts[] = array($kind, (string) $row['name']);
             }
         }

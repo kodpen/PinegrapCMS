@@ -433,3 +433,24 @@ function test_cart_quote_contact_scope_keeps_a_user_role_to_their_contact_groups
 	pg_assert_same(' AND (' . pg_contact_owner_sql(7, 'c.id') . ')', $scope, 'the user role only their contact groups');
 	pg_assert_true(strpos($scope, "user_id = '7'") !== false, 'the groups given to that person');
 }
+
+// The link pressed again in a cart it filled: only the products with no line
+// there are added, so one that was sold out the first time comes in and the
+// rest are not doubled.
+function test_cart_quote_pressed_again_adds_only_what_the_cart_lacks()
+{
+	$add = array(array('product_id' => 70, 'quantity' => 2), array('product_id' => 71, 'quantity' => 1));
+
+	pg_assert_same($add, pg_cart_quote_plan_missing($add, array()), 'an empty cart takes all');
+	pg_assert_same(array($add[0]), pg_cart_quote_plan_missing($add, array('71', '12')), 'the product back in stock');
+	pg_assert_same(array(), pg_cart_quote_plan_missing($add, array(71, 70)), 'nothing twice');
+	pg_assert_same(array(), pg_cart_quote_plan_missing(array(), array(71)), 'nothing to order');
+
+	foreach (array('cart_quotes.php' => 'pg_cart_quote_apply', 'customer_rhythm_link.php' => 'pg_customer_rhythm_link_apply') as $file => $function) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		$start = strpos($source, 'function ' . $function . '(');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+		pg_assert_true(strpos($body, 'pg_cart_quote_plan_missing(') !== false, $function . ' asks what the cart lacks');
+	}
+}

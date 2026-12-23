@@ -1467,6 +1467,10 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'transfer'     the order was paid by bank transfer (Offline Payment)
  *   'driver_label' the payment service a void goes through
  *   'refunded_text', 'remaining_text' those two amounts of the plan, printed
+ *   'card_lines'   what is said of the gift card and store credit part
+ *                  (pg_order_cancel_parts_lines()), lang() arguments
+ *   'credit_offer' what the cancelled order still owes, printed, when its
+ *                  refund dialog can give it as store credit; '' otherwise
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
@@ -1509,6 +1513,15 @@ function pg_order_cancel_effects(array $facts)
         } elseif (($remaining <= 0) && ($refunded > 0)) {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'The payment was already refunded in full. Cancelling the order does not touch it.'));
         }
+    }
+
+    foreach ((array) ($facts['card_lines'] ?? array()) as $card_line) {
+        $add('card_part', 'warning', 'bi-wallet2', $card_line);
+    }
+
+    $credit_offer = (string) ($facts['credit_offer'] ?? '');
+    if ($credit_offer !== '') {
+        $add('credit_offer', 'info', 'bi-person-check', array('string' => 'Afterwards "Mark refund as processed" can give everything the order still owes, {var:1}, as store credit instead.', 'vars' => array($credit_offer)));
     }
 
     $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));

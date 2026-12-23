@@ -589,6 +589,8 @@ function ws_talk_change_card($change, $icon)
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
+        // A product that goes on sale without a picture: text, url, link.
+        'picture'     => is_array($change['picture'] ?? null) ? $change['picture'] : null,
         // A quiet line under the rows (a settings change: "Changes the whole
         // site."), and a card that is applied by itself, never with others.
         'note'        => $note,

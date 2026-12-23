@@ -39,6 +39,18 @@ function pg_order_membership_back_days(array $lines)
 }
 
 /**
+ * The end a membership closed today gets: the calendar day before, as 24
+ * hours back is still today late on the 25-hour day of a clock change. Pure.
+ *
+ * @param string $today Y-m-d
+ * @return string Y-m-d
+ */
+function pg_order_membership_closed_end($today)
+{
+    return date('Y-m-d', strtotime('-1 day', strtotime($today)));
+}
+
+/**
  * What taking days back does to a membership. The days come off its end in
  * calendar days, never below what the member's other orders give. An end in
  * the past closes it as an expiry does: it ended yesterday, the member id
@@ -77,7 +89,7 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
         $today);
 
     if ($plan['action'] === 'delete') {
-        return array('action' => 'close', 'expiration_date' => date('Y-m-d', strtotime('-1 day', strtotime($today))));
+        return array('action' => 'close', 'expiration_date' => pg_order_membership_closed_end($today));
     }
 
     return ($plan['action'] === 'update') ? $plan : $none;
@@ -241,11 +253,94 @@ function pg_order_membership_back($order_id, $quantities = null)
 }
 
 /**
+ * Writes a new end to these contacts of a member id. A membership that
+ * closes leaves the membership contact group at once, as membership_job.php
+ * takes an expired one out.
+ *
+ * @param int[]  $contact_ids
+ * @param string $member_id   the member id they share
+ * @param string $end         the new end, Y-m-d
+ * @param bool   $closes      the membership closes with it
+ * @return void
+ */
+function pg_order_membership_write_end(array $contact_ids, $member_id, $end, $closes)
+{
+    $ids = implode(', ', array_filter(array_map('intval', $contact_ids)));
+
+    if ($ids === '') {
+        return;
+    }
+
+    $audit_before = pg_audit_fetch_by('contacts', 'member_id', $member_id);
+
+    db("UPDATE contacts SET expiration_date = '" . e($end) . "' WHERE id IN ($ids)");
+    pg_audit_record_many('update', 'contacts', $audit_before);
+
+    if ($closes && ((int) MEMBERSHIP_CONTACT_GROUP_ID > 0)) {
+        // A group filled by rules is changed by its rules alone.
+        db("DELETE FROM contacts_contact_groups_xref
+            WHERE
+                (contact_id IN ($ids))
+                AND (contact_group_id = '" . (int) MEMBERSHIP_CONTACT_GROUP_ID . "')"
+                . (pg_audience_ready() ? " AND (source <> 'rule')" : ''));
+    }
+}
+
+/**
+ * Whose membership closes when the recurring payment of a member ended: every
+ * contact on the member id whose end is today or later, and the buyer's own
+ * also with no end. Another contact with no end, and one that has already
+ * ended, are left alone. Pure.
+ *
+ * @param int    $buyer_id the contact of the account that bought
+ * @param array  $contacts id and expiration_date of the contacts on the member id
+ * @param string $today    Y-m-d
+ * @return int[]
+ */
+function pg_order_membership_payment_ended_contacts($buyer_id, array $contacts, $today)
+{
+    $closing = array();
+
+    foreach ($contacts as $contact) {
+        $end = trim((string) $contact['expiration_date']);
+        $endless = ($end === '') || ($end === '0000-00-00');
+
+        if ($endless ? ((int) $contact['id'] === (int) $buyer_id) : ($end >= (string) $today)) {
+            $closing[] = (int) $contact['id'];
+        }
+    }
+
+    return $closing;
+}
+
+/**
+ * Closes the membership of a member whose recurring payment ended
+ * (pg_order_membership_payment_ended_contacts() names the contacts).
+ *
+ * @param int|string $buyer_id  the contact of the account that bought, 0 or '' for none
+ * @param mixed      $member_id its member id, '' for no member
+ * @return int the contacts closed
+ */
+function pg_order_membership_payment_ended($buyer_id, $member_id)
+{
+    if (((int) $buyer_id <= 0) || (trim((string) $member_id) === '')) {
+        return 0;
+    }
+
+    $today = date('Y-m-d');
+    $contacts = db_items("SELECT id, expiration_date FROM contacts WHERE member_id = '" . e($member_id) . "'");
+    $contact_ids = pg_order_membership_payment_ended_contacts($buyer_id, is_array($contacts) ? $contacts : array(), $today);
+
+    pg_order_membership_write_end($contact_ids, $member_id, pg_order_membership_closed_end($today), true);
+
+    return count($contact_ids);
+}
+
+/**
  * Takes back the membership days an order sold: all its lines still hold
  * when it is cancelled, or the units of a refunded return. The contacts of
  * the same member id that share the end moved with it when it was renewed,
- * so they move back with it. A membership that closes leaves the membership
- * contact group at once, as membership_job.php takes an expired one out.
+ * so they move back with it (pg_order_membership_write_end()).
  *
  * @param int        $order_id
  * @param array|null $quantities pg_order_membership_back()
@@ -259,21 +354,9 @@ function pg_order_membership_take_back($order_id, $quantities = null)
         return $plan['action'];
     }
 
-    $where = "(member_id = '" . e($plan['member_id']) . "') AND (expiration_date = '" . e($plan['end']) . "')";
-    $contact_ids = array_map('intval', db_values("SELECT id FROM contacts WHERE $where"));
-    $audit_before = pg_audit_fetch_by('contacts', 'member_id', $plan['member_id']);
+    $contact_ids = db_values("SELECT id FROM contacts WHERE (member_id = '" . e($plan['member_id']) . "') AND (expiration_date = '" . e($plan['end']) . "')");
 
-    db("UPDATE contacts SET expiration_date = '" . e($plan['expiration_date']) . "' WHERE $where");
-    pg_audit_record_many('update', 'contacts', $audit_before);
-
-    if (($plan['action'] === 'close') && $contact_ids && ((int) MEMBERSHIP_CONTACT_GROUP_ID > 0)) {
-        // A group filled by rules is changed by its rules alone.
-        db("DELETE FROM contacts_contact_groups_xref
-            WHERE
-                (contact_id IN (" . implode(', ', $contact_ids) . "))
-                AND (contact_group_id = '" . (int) MEMBERSHIP_CONTACT_GROUP_ID . "')"
-                . (pg_audience_ready() ? " AND (source <> 'rule')" : ''));
-    }
+    pg_order_membership_write_end($contact_ids, $plan['member_id'], $plan['expiration_date'], $plan['action'] === 'close');
 
     log_activity(pg_log_lang(($plan['action'] === 'close')
         ? array(

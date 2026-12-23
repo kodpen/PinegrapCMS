@@ -62,6 +62,30 @@ function test_product_store_name_classic_pages()
 	pg_assert_contains("trim((string) \$product['name'])", pg_test_function_source('pg_sw_page_item'), 'the page title');
 }
 
+// The classic product page: the heading, the picture's alternative text and
+// each product of the order form. The script that follows the options picked
+// gets the products' own names, so one without a name keeps the group's.
+function test_product_store_name_classic_product_page()
+{
+	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
+	pg_assert_contains('$item[\'short_description\'] = pg_product_store_name($row[\'short_description\'], $row[\'name\']);', $page, 'the heading and the picture');
+	pg_assert_same(2, preg_match_all('/"SELECT\s+(?:id,\s+)?(?:parent_id,\s+)?name,\s+image_name,\s+short_description,/', $page), 'the group and the product are read with their name');
+	pg_assert_same(3, substr_count($page, 'h(pg_product_store_name($product[\'short_description\'], $product[\'name\'])) . \' (\''), 'the lists of both layouts');
+	pg_assert_false(strpos($page, 'h($product[\'short_description\'])') !== false, 'no list prints the bare field');
+	pg_assert_same(2, substr_count($page, '$product_for_js[\'short_description\'] = $product[\'short_description\'];'));
+}
+
+// The site search names its products and groups once, before either layout
+// draws them.
+function test_product_store_name_site_search()
+{
+	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php');
+	$found = strpos($page, '$catalog_items = get_catalog_search_results(');
+	$named = strpos($page, '$catalog_items[$key][\'short_description\'] = pg_product_store_name($item[\'short_description\'], $item[\'name\']);');
+	pg_assert_true($found !== false && $named !== false, 'the results are named');
+	pg_assert_true($found < $named && $named < strpos($page, 'if ($layout_type == \'system\')'), 'before the layouts');
+}
+
 // The checkout's refusal and the panel's pickers name a product by both its
 // boxes; a missing one leaves no dash or empty brackets behind.
 function test_product_pair_name()

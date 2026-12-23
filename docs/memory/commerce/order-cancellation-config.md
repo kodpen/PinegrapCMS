@@ -19,7 +19,7 @@ description: Order cancel config defines, cancel_order.php endpoint, order_view 
 - 2026.1.27 `orders` (defensive `SHOW COLUMNS` probe `_orders_has_refund_columns()`): `refund_status ENUM('', 'pending', 'refunded', 'failed', 'manual_required')`, `refunded_at INT(10) UNSIGNED NULL`, `refund_reference VARCHAR(255)` (gateway transaction ID).
 
 ## When is the customer e-mailed? (inside `process_order_cancellation`, defensive try/catch)
-- Gated by `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION`. HTML mail to the customer's `billing_email_address` via the `email()` helper (Turkish text: `Order Cancelled`, `Cancellation reason`, refund note).
+- Gated by `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION`. HTML mail to the customer's `billing_email_address` via the `email()` helper (Turkish text: `Order Cancelled`, `Cancellation reason`, refund note, card parts: `order-cancel-card-parts.md`).
 - Silently skipped when `EMAIL_ADDRESS` is missing or `billing_email_address` is empty.
 - Never for a marketplace order (`orders.type` `marketplace`, `pg_order_cancellation_mails_customer()`), whichever path cancels it (panel, bulk, API, Workspace, marketplace sync): the marketplace tells its own buyer and the address is its relay (PR #1459, `marketplace-order-status-sync.md`).
 

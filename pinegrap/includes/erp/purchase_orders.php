@@ -319,7 +319,7 @@ function erp_purchase_order_save($data, $order_id, $user_id)
             updated_at = UNIX_TIMESTAMP()";
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     if ((int) $order_id > 0) {
@@ -1359,7 +1359,7 @@ function erp_purchase_order_to_invoice($order_id, $user_id)
     // finds the goods on the first one's draft, rather than drafting them
     // again and receiving them twice once both are issued.
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $refuse = function ($message) use ($fail) {

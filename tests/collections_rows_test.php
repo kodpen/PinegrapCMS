@@ -161,6 +161,14 @@ function test_collections_rows_check_row()
 	pg_assert_same('1.5', $check['values'][72], 'a number as its field stores it');
 	pg_assert_same(' Mix ', $check['values'][71], 'text as typed');
 
+	// The page's language decides a lone comma; both marks together are clear.
+	$thousand = (pg_number_separators()['decimal'] === ',') ? '1.500' : '1500';
+	foreach (array('1,500' => $thousand, '1.500' => '1.500', '1,234.56' => '1234.56', '1.234,56' => '1234.56', '-2,5' => '-2.5') as $typed => $stored) {
+		$check = pg_coll_rows_check_row($spec['fields'], array(71 => 'Mix', 72 => (string) $typed), true, true);
+		pg_assert_same(array(), $check['errors'], $typed);
+		pg_assert_same($stored, $check['values'][72], $typed);
+	}
+
 	$check = pg_coll_rows_check_row($spec['fields'], array(71 => '', 72 => 'many', 75 => 'medium'), true, true);
 	pg_assert_same(array(71, 72, 75), array_keys($check['errors']), 'required, number and choice refused');
 

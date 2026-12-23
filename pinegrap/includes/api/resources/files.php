@@ -887,7 +887,7 @@ function api_files_delete($params) {
 
 	$id = (int)$params['id'];
 
-	$file = api_row("SELECT id, name, folder, design FROM files WHERE id = '" . $id . "' LIMIT 1");
+	$file = api_row("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $id . "' LIMIT 1");
 
 	if ($file === null) {
 
@@ -940,6 +940,16 @@ function api_files_delete($params) {
 	if (pg_recycle_is_inside($file['folder'])) {
 
 		api_fail(409, 'already_recycled', lang('This file is already in the recycle bin.'));
+
+	}
+
+	// The theme the site is drawn with: parked in the bin under another name it
+	// would leave every page without its stylesheet.
+	$live_theme_refusal = pg_recycle_live_theme_refusal($file);
+
+	if ($live_theme_refusal !== '') {
+
+		api_fail(409, 'live_theme', $live_theme_refusal);
 
 	}
 

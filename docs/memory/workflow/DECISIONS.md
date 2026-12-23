@@ -627,6 +627,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-30.md: Do the date words work in a derived value box or in table cells? (#6847)
 - decisions-made-product-30.md: The image editor's eraser takes shapes too (owner, 2026-11-05)
 - decisions-made-product-30.md: A corner keeps the proportions on a touch screen (owner, 2026-11-05)
+- decisions-made-product-300.md: What does the receipt tell the buyer while access the order sold still waits? (architect, 2026-12-23)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)

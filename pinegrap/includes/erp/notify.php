@@ -728,6 +728,12 @@ function erp_overdue_notify_customers($rows, $now)
             'keep_refused'       => 'handed',
         ));
 
+        // A database restarted while the mail server answered would leave the
+        // documents unstamped, and the next run would mail the customer again.
+        if (function_exists('pg_db_guard_wait_back')) {
+            pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        }
+
         if ($sent) {
             db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', $ids) . ")");
             $result['sent']++;
@@ -1377,6 +1383,12 @@ function erp_overdue_send($result, $now)
                 // was all that would have told of them.
                 'keep_refused'       => !erp_overdue_digest_undelivered((bool) ERP_OVERDUE_NOTIFY_PANEL, (bool) ERP_OVERDUE_NOTIFY_PUSH, false, $recipients),
             ));
+
+            // As for the customers' mails: the stamps below have to find a
+            // database, or the next run sends the digest again.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
         } else {
             $result['email'] = false;
         }

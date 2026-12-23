@@ -839,7 +839,7 @@ function erp_bank_statement_delete($statement_id)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     // The statement first: a build running now holds it until its lines
@@ -927,7 +927,7 @@ function erp_bank_statement_build($statement_id, $mapping)
     $mapping['separator'] = erp_bank_csv_separator_key($mapping['separator'] ?? 'auto');
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Claimed under the statement's row lock: two builds at once (two tabs)
@@ -1415,7 +1415,7 @@ function erp_bank_line_record($line_id, $what, $user_id)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     // The till and the invoice first (erp_lock_rows()): a statement being

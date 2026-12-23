@@ -1932,7 +1932,7 @@ function ws_handle_action($action, $request)
                 return $locked;
             }
 
-            foreach (array('title', 'body', 'pinned', 'base', 'revision') as $field) {
+            foreach (array('title', 'body', 'pinned', 'base', 'revision', 'version', 'keep_before') as $field) {
                 if (array_key_exists($field, $request)) {
                     $data[$field] = $request[$field];
                 }

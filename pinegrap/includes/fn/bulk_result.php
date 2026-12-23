@@ -86,7 +86,19 @@ function pg_bulk_result_gone_count($selection, array $ids)
  */
 function pg_bulk_result_gone_text($selection, array $ids)
 {
-    $count = pg_bulk_result_gone_count($selection, $ids);
+    return pg_bulk_result_gone_sentence(pg_bulk_result_gone_count($selection, $ids));
+}
+
+/**
+ * The same sentence for a screen that counts its missing rows itself (the
+ * File Manager, whose items are of several kinds). '' for none.
+ *
+ * @param int $count
+ * @return string plain text
+ */
+function pg_bulk_result_gone_sentence($count)
+{
+    $count = (int) $count;
 
     return ($count > 0)
         ? lang(array('string' => '{var:1} of the selected rows were no longer in this list, so nothing was done to them.', 'vars' => array(pg_format_number($count, 0))))

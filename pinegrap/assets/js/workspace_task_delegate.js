@@ -155,6 +155,10 @@
             card.appendChild(warning);
         }
 
+        if (change.picture) {
+            card.appendChild(h.pictureLine(change.picture));
+        }
+
         var actions = h.el('div', 'ws-draft-actions');
         var buttons = [];
 

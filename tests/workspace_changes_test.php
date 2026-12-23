@@ -259,7 +259,8 @@ function test_workspace_changes_stock_refuses_a_bundle()
 }
 
 // A record is named whole when its name holds a "<", as Orders names a
-// product (pg_product_title_text()); a text editor's markup goes.
+// product (pg_product_title_text()); a text editor's markup goes from a
+// product's name alone, every other name is typed as plain text.
 function test_workspace_changes_name_keeps_a_less_than_sign()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
@@ -272,6 +273,8 @@ function test_workspace_changes_name_keeps_a_less_than_sign()
 	pg_assert_same('Mocha & Chair', ws_change_record_name('product', array('short_description' => '<p class="x">Mocha & <b>Chair</b></p>'), $product), 'markup goes');
 	pg_assert_same('CBL-5', ws_change_record_name('product', array('short_description' => '<p><br></p>', 'name' => 'CBL-5'), $product), 'markup alone is no name');
 	pg_assert_same('Ada <3 Lovelace', ws_change_record_name('contact', array('first_name' => 'Ada <3', 'last_name' => 'Lovelace', 'company' => 'Engine'), $contact), 'a contact by both names');
+	pg_assert_same('Size <b>', ws_change_record_name('product_attribute', array('name' => ' Size <b> '), array('names' => array('name'))), 'a plain name that reads as markup');
+	pg_assert_same('SKU <b>', ws_change_record_name('product', array('short_description' => '', 'name' => 'SKU <b>'), $product), 'a product\'s code');
 	pg_assert_same(120, mb_strlen(ws_change_record_name('product', array('short_description' => '<' . str_repeat('ş', 200)), $product)), 'still cut at 120 characters');
 }
 
@@ -284,7 +287,7 @@ function test_workspace_changes_name_carries_no_message_tag()
 	pg_assert_same('Cable', ws_change_name_text('Cable <@user:5>'), 'a mention');
 	pg_assert_same('Cable red', ws_change_name_text('Cable <#task:3>red'), 'a record');
 	pg_assert_same('Cable', ws_change_name_text('Cable <@us<#task:3>er:5>'), 'a tag closed by taking out another');
-	pg_assert_same('Cable', ws_change_name_text('Cable <@us<b>er:5>'), 'a tag closed by taking out markup');
+	pg_assert_same('Cable', ws_change_name_text('Cable <@us<b>er:5>', 'short_description'), 'a tag closed by taking out markup');
 	pg_assert_same('Cable <#5 wire>', ws_change_name_text('Cable <#5 wire>'), 'a number sign alone is part of the name');
 }
 
@@ -294,15 +297,64 @@ function test_workspace_changes_show_keeps_a_name_whole()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
 
-	$source = pg_test_function_source('ws_change_show');
-
-	pg_assert_contains("in_array((string) (\$field[3] ?? ''), (array) (\$types[\$type]['names'] ?? array()), true)", $source, 'a field that names the record');
-	pg_assert_contains('ws_change_name_text(', $source, 'is read as a name');
+	pg_assert_contains('ws_change_name_value(', pg_test_function_source('ws_change_show'), 'a field that names the record is read as a name');
 	pg_assert_same(0, substr_count(pg_test_function_source('ws_change_record_name'), 'strip_tags('), 'the name is never stripped');
 
 	pg_assert_same('Kablo <5 m', ws_change_show('calendar_event', 'name', 'Kablo <5 m'), 'an event by its name');
 	pg_assert_same('Soft wire', ws_change_show('calendar_event', 'short_description', '<p>Soft <em>wire</em></p>'), 'a description');
 	pg_assert_same(lang('(empty)'), ws_change_show('calendar_event', 'name', ''), 'no name');
+	pg_assert_same('Size <M>', ws_change_show('calendar_event', 'name', 'Size <M>'), 'a size');
+	pg_assert_same('Size <b>', ws_change_show('calendar_event', 'name', 'Size <b>'), 'a name that reads as markup');
+
+	$kind = array('names' => array('name', 'short_description'), 'plain' => array('label'));
+
+	pg_assert_same('Size <M>', ws_change_name_value($kind, array('text', 255, 'Label', 'label'), " Size \n <M> "), 'a label the kind lists as plain');
+	pg_assert_same('Size', ws_change_name_value($kind, array('text', 255, 'Label', 'label'), 'Size <@user:5>'), 'it mentions nobody');
+	pg_assert_same('A &amp; B', ws_change_name_value($kind, array('text', 100, 'Name', 'name'), 'A &amp; B'), 'a plain text is not decoded');
+	pg_assert_same('Mocha & Chair', ws_change_name_value($kind, array('long', 100, 'Name', 'short_description'), '<b>Mocha</b> &amp; Chair'), 'a text editor\'s name is');
+	pg_assert_same(null, ws_change_name_value($kind, array('long', 2000, 'Notes', 'notes'), 'Size <M>'), 'any other field');
+	pg_assert_same(null, ws_change_name_value($kind, array('text', 100, 'Remark', ''), 'Size <M>'), 'a field without a column');
+}
+
+// The decision's value lines and a deletion's card hold the name whole; the
+// difference drawer lays it out the same way.
+function test_workspace_changes_decision_holds_a_plain_name_whole()
+{
+	$types = array('product_attribute' => array(
+		'label' => 'Product attribute', 'tag' => '', 'names' => array('name'), 'plain' => array('label'),
+		'fields' => array('name' => array('text', 100, 'Name', 'name'), 'label' => array('text', 255, 'Label', 'label')),
+	));
+	$record = array('id' => 3, 'name' => 'Size <b>', 'label' => 'Size <M>');
+
+	$body = ws_change_decision_text($types, 'product_attribute', 'delete', array(), array(), $record, 3, array('ok' => true))['body'];
+	pg_assert_contains('“Size <b>” (Product attribute #3)', $body, 'a deletion');
+
+	$body = ws_change_decision_text($types, 'product_attribute', 'update', array(), array('label' => 'x'), $record, 3, array('ok' => true))['body'];
+	pg_assert_contains('“Size <b>” (Product attribute)', $body, 'a change');
+
+	pg_assert_same('Size <M>', ws_assist_diff_text('calendar_event', 'name', ws_change_field(ws_change_types()['calendar_event'], 'name'), 'Size <M>'), 'the difference drawer');
+	pg_assert_same('', ws_assist_diff_text('calendar_event', 'name', ws_change_field(ws_change_types()['calendar_event'], 'name'), ''), 'an empty side stays empty');
+	pg_assert_contains("'plain'    => array('label'),", pg_test_function_source('ws_ai_store_kinds'), 'an attribute\'s Label is one');
+}
+
+// A message has no tag for a calendar: a new event's decision, its card in
+// the palette and the record drawer's line name it.
+function test_workspace_changes_calendar_is_named()
+{
+	pg_assert_contains("if (\$field[1] === 'calendar') {\n        return ws_change_calendar_names(\$ids);", pg_test_function_source('ws_change_ids_tokens'), 'the decision');
+	pg_assert_contains('return ws_change_calendar_names($value);', pg_test_function_source('ws_change_show'), 'and the card');
+	pg_assert_contains("!empty(\$types[(string) \$field[1]]['tag'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php'), 'chips only for a kind with a tag');
+
+	// Every other kind an ids field names has a tag of its own.
+	foreach (ws_change_types() as $type => $kind) {
+		foreach (array('fields', 'create', 'members') as $part) {
+			foreach ((array) ($kind[$part] ?? array()) as $name => $field) {
+				if (($field[0] === 'ids') && !in_array($field[1], array('person', 'label', 'contact_group', 'calendar'), true)) {
+					pg_assert_true((string) (ws_change_types()[$field[1]]['tag'] ?? '') !== '', $type . '.' . $name);
+				}
+			}
+		}
+	}
 }
 
 // A role that takes the person out of the team passes on the channels they

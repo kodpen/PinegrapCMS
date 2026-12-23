@@ -1913,18 +1913,17 @@ function output_error($error_message, $response_code = 0) {
         }
     }
 
-    $output_error_message = $error_message;
-
     $mysql_error = '';
 
     if (db::$con) {
         $mysql_error = mysqli_error(db::$con);
     }
 
-    // if there is a MySQL error, then add that to the error message
+    // The database's own text goes to the server log, never on the page.
+    // Written here, as pg_db_failed() is in functions.php, which this file
+    // does not load.
     if ($mysql_error !== '') {
-        // h() lives in functions.php, which the router path has not loaded yet.
-        $output_error_message .= ' ' . htmlspecialchars($mysql_error, ENT_QUOTES, 'UTF-8');
+        error_log('Pinegrap get_file: ' . $error_message . ' ' . $mysql_error);
     }
 
     echo
@@ -1935,7 +1934,7 @@ function output_error($error_message, $response_code = 0) {
                 <title>Error</title>
             </head>
             <body>
-                <div style="color: red">Error: ' . $output_error_message . '</div>
+                <div style="color: red">Error: ' . $error_message . '</div>
             </body>
         </html>';
 

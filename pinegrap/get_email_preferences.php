@@ -70,24 +70,17 @@ function get_email_preferences($properties = array()) {
             output_error(lang('The email preferences link is not valid.'));
         }
         
-        // get contact information
-        $query =
-            "SELECT id
-            FROM contacts
-            WHERE email_address = ?";
-        $result = db_q($query, array((string) $email_address)) or output_error('Query failed.');
-        
-        // No contact has the address any more. email_preferences.php answers
-        // such a link itself, before it draws this screen, so only a page of
-        // the site opened at its own address comes here.
-        if (mysqli_num_rows($result) == 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+        $contact_id = pg_email_link_contact($email_address, $link_signature);
+
+        // The link opens the unsubscribe card only. email_preferences.php
+        // answers such a link itself, before it draws this screen, so only a
+        // page of the site opened at its own address comes here.
+        if ($contact_id === 0) {
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature));
             exit();
         }
         
-        $row = mysqli_fetch_assoc($result);
-        
-        $contact_id = $row['id'];
         $address_proven = true;
     }
 

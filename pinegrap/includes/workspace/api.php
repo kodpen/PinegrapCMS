@@ -2220,7 +2220,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_note_versions_list',
             'returns'     => array('list' => 'WorkspaceNoteVersion'),
             'summary'     => 'The earlier versions of a note',
-            'description' => 'The states a note had before it was changed, the latest first, for whoever may read the note: when that state was saved (saved_at, to the minute) and by whom, its title and its length in characters (size). A state is kept when the note is changed after a pause, when somebody else changes it, or when a change takes away much of it; only the latest ones are kept. text and body are null in the listing; GET /workspace/notes/{id}/versions/{version_id} carries them.',
+            'description' => 'The states a note had before it was changed, the latest first, for whoever may read the note: when that state was saved (saved_at, to the minute) and by whom, its title and its length in characters (size). A state is kept when the note is changed after a pause, when somebody else changes it, when a change takes away much of it, or when a change brings back the text of an earlier version; only the latest ones are kept. text and body are null in the listing; GET /workspace/notes/{id}/versions/{version_id} carries them.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2234,7 +2234,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_note_versions_get',
             'returns'     => 'WorkspaceNoteVersion',
             'summary'     => 'One earlier version of a note, with its text',
-            'description' => 'text is that state of the note with every tag spelled out and every figure worked out, as the reader would see it today; body keeps it as written. Putting a version back is done on the notes screen.',
+            'description' => 'text is that state of the note with every tag spelled out and every figure worked out, as the reader would see it today; body keeps it as written. To put it back, send its title and body to POST /workspace/notes/{id}: what the note held until then is kept as a version.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
