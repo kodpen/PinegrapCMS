@@ -63,3 +63,19 @@ function test_company_buys_drivers_send_the_company()
 	pg_assert_same('Ayşe Yılmaz - Örnek Ofis', pg_label_geliver_shipment_body($shipment, array('mode' => 'test'))['recipientAddress']['name']);
 	pg_assert_same('Ayşe Yılmaz - Örnek Ofis', pg_label_kargonomi_shipment_body($shipment, array('warehouse_id' => '1'), 34, 1)['shipment']['buyer_name']);
 }
+
+function test_company_buys_returns_name_the_company()
+{
+	$order = array('billing_first_name' => 'Mehmet', 'billing_last_name' => 'Kaya', 'billing_company' => 'Örnek Ofis');
+
+	pg_assert_same('Mehmet Kaya · Örnek Ofis', pg_return_customer_name($order));
+	pg_assert_same('Mehmet Kaya', pg_return_customer_name(array('billing_company' => ' ') + $order));
+	pg_assert_same('Örnek Ofis', pg_return_customer_name(array('billing_company' => 'Örnek Ofis')));
+	pg_assert_same('', pg_return_customer_name(null), 'a deleted order');
+
+	foreach (array('add_return.php', 'view_return.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('$customer = pg_return_customer_name($order);', $source, $file);
+		pg_assert_contains('billing_company', $source, $file . ' reads the column');
+	}
+}
