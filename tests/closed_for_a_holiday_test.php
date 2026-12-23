@@ -32,6 +32,56 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/quiet_hours.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
+// The closed days as date => true: 30 December to 3 January and Wednesday
+// 6 January.
+function closed_for_a_holiday_test_days()
+{
+	return array_fill_keys(array('2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-06'), true);
+}
+
+// The local moment quiet ends at, or 'now' when it is not quiet.
+function closed_for_a_holiday_test_quiet($at, $off, $off_days = 1, $zone = 'Europe/Istanbul')
+{
+	$date = new DateTime($at, new DateTimeZone($zone));
+	$setting = array('start' => '22:00', 'end' => '07:00', 'off_days' => $off_days);
+	$left = pg_quiet_hours_left($setting, $zone, 31, $date->getTimestamp(), $off);
+
+	return ($left === 0) ? 'now' : $date->modify('+' . $left . ' seconds')->format('Y-m-d H:i');
+}
+
+function test_closed_for_a_holiday_quiet_on_the_closed_days()
+{
+	$off = closed_for_a_holiday_test_days();
+
+	pg_assert_same('2027-01-04 07:00', closed_for_a_holiday_test_quiet('2026-12-29 23:00', $off), 'the night before the closure waits for the first working day');
+	pg_assert_same('2027-01-04 07:00', closed_for_a_holiday_test_quiet('2026-12-30 11:00', $off), 'a closed Wednesday');
+	pg_assert_same('2027-01-07 07:00', closed_for_a_holiday_test_quiet('2027-01-06 11:00', $off), 'one holiday in the middle of a week');
+	pg_assert_same('now', closed_for_a_holiday_test_quiet('2027-01-05 11:00', $off), 'the working day before it');
+	pg_assert_same('now', closed_for_a_holiday_test_quiet('2027-01-06 11:00', $off, 0), 'without the switch a holiday is as any day');
+	pg_assert_same('2026-12-31 07:00', closed_for_a_holiday_test_quiet('2026-12-30 23:00', $off, 0), 'and the range ends the next morning');
+}
+
+// Three weeks of leave are longer than the usual look ahead.
+function test_closed_for_a_holiday_quiet_through_a_long_leave()
+{
+	$off = array();
+
+	for ($day = 4; $day <= 24; $day++) {
+		$off[sprintf('2027-01-%02d', $day)] = true;
+	}
+
+	pg_assert_same('2027-01-25 07:00', closed_for_a_holiday_test_quiet('2027-01-04 11:00', $off), 'held until the first day back, never sent in the leave');
+}
+
+function test_closed_for_a_holiday_quiet_reads_whole_days_only()
+{
+	$notify = pg_test_function_source('ws_quiet_hours_off_dates');
+
+	pg_assert_contains('ws_plan_off_days(', $notify, 'the days off of the plan calendar');
+	pg_assert_contains("!empty(\$event['all_day'])", $notify, 'an hour of leave is no day off');
+	pg_assert_contains('ws_quiet_hours_off_dates($user_id, $now)', pg_test_function_source('ws_quiet_hours_delay'), 'every push asks it');
+}
+
 // The starts of a day as clock times, for one member of staff.
 function closed_for_a_holiday_test_slots($service, $staff, $day, $events)
 {

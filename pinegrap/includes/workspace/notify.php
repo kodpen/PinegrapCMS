@@ -160,7 +160,7 @@ function ws_notify($user_id, $kind, $data)
  * end (includes/fn/quiet_hours.php), in seconds; 0 outside them, with no
  * setting, or before step 11.0.219 ran. Read in the person's own time zone
  * (user.timezone, else the site's, as their card's local time) and against
- * their working weekdays (ws_capacity()).
+ * their working weekdays (ws_capacity()), holidays and leave.
  *
  * @param int      $user_id
  * @param int|null $now
@@ -184,7 +184,37 @@ function ws_quiet_hours_delay($user_id, $now = null)
     $zone = pg_timezone_person($zone, (string) date_default_timezone_get());
     $capacity = ws_capacity($user_id);
 
-    return pg_quiet_hours_left($setting, $zone, (int) $capacity['workdays'], ($now === null) ? time() : (int) $now);
+    $now = ($now === null) ? time() : (int) $now;
+    $decoded = pg_quiet_hours_decode($setting);
+    $off = (($decoded !== null) && $decoded['off_days']) ? ws_quiet_hours_off_dates($user_id, $now) : array();
+
+    return pg_quiet_hours_left($setting, $zone, (int) $capacity['workdays'], $now, $off);
+}
+
+/**
+ * The dates a person does not work for a holiday or their leave, from
+ * yesterday to a year ahead. Whole days only: a timed item is no day off.
+ *
+ * @param int $user_id
+ * @param int $now
+ * @return array 'YYYY-MM-DD' => true
+ */
+function ws_quiet_hours_off_dates($user_id, $now)
+{
+    // One notice asks for each of its readers: the events are read once.
+    static $read = array();
+
+    // A day either side of the site's date: the person's zone may be on it.
+    $from = date('Y-m-d', strtotime('-1 day', (int) $now));
+    $to = date('Y-m-d', strtotime('+366 days', (int) $now));
+
+    if (!isset($read[$from])) {
+        $read = array($from => array_filter(ws_events_between($from, $to), function ($event) {
+            return !empty($event['all_day']) && in_array((string) $event['kind'], array('leave', 'holiday'), true);
+        }));
+    }
+
+    return ws_plan_off_days($read[$from], $user_id, ws_user_department_ids($user_id), $from, $to);
 }
 
 /**
