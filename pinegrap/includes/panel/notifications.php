@@ -343,11 +343,13 @@ function pg_panel_push_config($request, $action)
 
     // The browser holds its own subscription and would go on reporting
     // itself subscribed after an operator ended it from the sessions
-    // screen. It asks here whether this site still knows the endpoint.
+    // screen. It asks here whether this site still sends this person's news
+    // to the endpoint: at a shared computer a colleague may have turned the
+    // notifications on, and theirs are not this person's.
     $known = false;
 
     if ((isset($request['endpoint'])) && ($request['endpoint'] != '')) {
-        $known = pg_push_subscription_exists($request['endpoint']);
+        $known = pg_push_subscription_exists($request['endpoint'], (int) $user['id']);
     }
 
     //return success json output
