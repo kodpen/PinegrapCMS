@@ -42,9 +42,9 @@
  *
  * A free photo comes as a picture step with its credit and alt text
  * (canvas_ai_photos.php): an Unsplash one with the address its API gave,
- * an Openverse one with the addresses its pixels are read from, as a pick
- * of the Photos panel reads them, so it is kept as the site's file on
- * Save. The job waits for those pixels before it runs.
+ * another by its id, by which the site gives its pixels as it does for a
+ * pick of the Photos panel, so it is kept as the site's file on Save. The
+ * job waits for those pixels before it runs.
  *
  * The holder is drawn once and put back into the panel on every redraw, so
  * the talk keeps its field, its scroll and its polling.
@@ -631,7 +631,7 @@
         }
     }
 
-    // Whether a step is an Openverse photo whose pixels are still to read.
+    // Whether a step is a copied free photo whose pixels are still to read.
     function photoWaits(op) {
         return !!(op && op.photo && (op.photo.source === 'openverse') && !op.src && !op.photoFailed);
     }
@@ -664,35 +664,7 @@
         });
     }
 
-    // An Openverse photo's pixels, its full size else its thumbnail, as a
-    // picture of the canvas: a promise of { src, w, h }.
-    Editor.prototype.assistPhotoPixels = function (photo) {
-        var self = this, get = function (url) {
-            if ((typeof url !== 'string') || (url.indexOf('https://') !== 0)) {
-                return Promise.reject(new Error('pixels'));
-            }
-
-            return window.fetch(url, { credentials: 'omit' }).then(function (r) {
-                if (!r.ok) {
-                    throw new Error('pixels');
-                }
-
-                return r.blob();
-            }).then(function (blob) {
-                if (!/^image\//.test(blob.type || '')) {
-                    throw new Error('pixels');
-                }
-
-                return blob;
-            });
-        };
-
-        return get(photo.full).catch(function () { return get(photo.thumb); }).then(function (blob) {
-            return self.readPicture(blob);
-        });
-    };
-
-    // The answer's steps with every Openverse photo's pixels read: a
+    // The answer's steps with every free photo's pixels read: a
     // promise of a copy; a photo that could not be read is marked failed.
     Editor.prototype.assistPhotos = function (ops) {
         var self = this;
@@ -720,7 +692,7 @@
 
             copy = M.clone(op);
 
-            return self.assistPhotoPixels(op.photo).then(function (pic) {
+            return self.freePhoto(op.photo.id).then(function (pic) {
                 copy.src = pic.src;
                 copy.natural = [pic.w, pic.h];
 

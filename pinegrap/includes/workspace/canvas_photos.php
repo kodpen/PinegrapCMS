@@ -73,8 +73,8 @@ function ws_canvas_photo_host_allowed($url)
     return pg_photo_route_host_allowed($url, array('api.unsplash.com', 'images.unsplash.com'));
 }
 
-// The Openverse API and the licences asked for, as the editor's model has
-// them (OPENVERSE_API, OPENVERSE_LICENCES).
+// The Openverse API and the licences asked for, which the editor's model has
+// words for (OPENVERSE_LICENCES).
 function ws_canvas_photo_openverse_api()
 {
     return 'https://api.openverse.org/v1/images/';
@@ -86,8 +86,8 @@ function ws_canvas_photo_openverse_licences()
 }
 
 /**
- * An Openverse search address, twin of M.openverseListUrl(): CC0 and public
- * domain photographs, twenty a page; '' for an empty search. Pure.
+ * An Openverse search address: CC0 and public domain photographs, twenty a
+ * page; '' for an empty search. Pure.
  *
  * @param mixed $q
  * @param mixed $page
@@ -245,7 +245,12 @@ function ws_canvas_photo_api_record($p, $link = false)
     $id = pg_photo_route_id($source . ':' . $text('id'));
     $full = $text('full');
 
-    if (($id === '') || !ws_canvas_photo_host_allowed($full) || (($keep === 'link') && (strncmp($full, 'https://images.unsplash.com/', 28) !== 0))) {
+    if (($id === '') || !ws_canvas_photo_host_allowed($full)) {
+        return null;
+    }
+
+    // Shown from its own address, a photo stands only with its creator's name.
+    if (($keep === 'link') && ((strncmp($full, 'https://images.unsplash.com/', 28) !== 0) || ($text('creator') === ''))) {
         return null;
     }
 
