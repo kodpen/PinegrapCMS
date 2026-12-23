@@ -44,6 +44,27 @@ function test_visitor_without_scripts_classic_site()
 	}
 }
 
+function test_visitor_without_scripts_designed_site()
+{
+	$css = visitor_without_scripts_css('assets/css/themes/base.css');
+	$start = strpos($css, '@media (scripting: none){');
+	pg_assert_true($start !== false && $start < strpos($css, '@media print'), 'before the print block, which has the last word');
+	$block = substr($css, (int) $start, (int) strpos($css, '@media print') - (int) $start);
+
+	foreach (array('.collapse:not(.show){display: block;}', '.tab-content > .tab-pane{display: block;opacity: 1;}', '.offcanvas{position: static;', '.carousel-inner{display: flex;overflow-x: auto;}', '> .dropdown-menu{display: block;') as $rule) {
+		pg_assert_contains($rule, $block, $rule);
+	}
+
+	// Bootstrap keeps a wide menu bar as a row with !important: a closed one
+	// opened with !important would break it.
+	pg_assert_false(strpos($block, '!important'), 'nothing beats the wide bar');
+	pg_assert_same(substr_count($block, '{') - 1, substr_count($block, ':root:not([data-pg-still]) '), 'a page\'s picture is drawn as the others see it');
+
+	$preview = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_preview.php');
+	pg_assert_contains("'<html data-pg-still'", $preview, 'the picture carries the mark');
+	pg_assert_same(1, substr_count($preview, 'pg_design_preview_strip_scripts('), 'both pictures go through it');
+}
+
 function test_visitor_without_scripts_product_options()
 {
 	$products = array(
