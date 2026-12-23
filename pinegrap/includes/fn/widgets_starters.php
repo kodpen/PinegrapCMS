@@ -616,12 +616,13 @@ function _pg_st_cart_offers()
     );
 }
 
-function _pg_st_cart_sum_row($label, $token, $class = '')
+// With $flag, drawn only while that visibility flag holds.
+function _pg_st_cart_sum_row($label, $token, $class = '', $flag = '')
 {
     return _pg_st_el('div', 'd-flex justify-content-between gap-3 mb-1', $label, array(
         _pg_st_text('span', 'text-body-secondary', lang('Label'), $label),
         _pg_st_value('span', $class, $label, lang('Amount'), $token),
-    ));
+    ), $flag !== '' ? array('_bindings' => array('eo_visible_if' => $flag)) : array());
 }
 
 // The summary: the totals, the notices, the payment schedule of a
@@ -633,6 +634,7 @@ function _pg_st_cart_summary($class)
         _pg_st_cart_sum_row(lang('Subtotal'), '__cart_subtotal'),
         _pg_st_cart_sum_row(lang('Discount'), '__cart_discount', 'text-success'),
         _pg_st_cart_sum_row(lang('Tax'), '__cart_tax'),
+        _pg_st_cart_sum_row(lang('Shipping'), '__cart_shipping', '', 'has_shipping_charge'),
         _pg_st_el('div', 'd-flex justify-content-between gap-3 border-top pt-2 mt-2 mb-3', lang('Total Row'), array(
             _pg_st_text('span', 'fw-semibold', lang('Label'), lang('Total')),
             _pg_st_value('span', 'fw-bold fs-5', lang('Total'), lang('Amount'), '__cart_total'),

@@ -58136,6 +58136,7 @@ const StyleDesigner = (function () {
             ['has_recurring_products',      _sdT('The cart has a recurring product, charged today or later')],
             ['has_recurring_non_donations', _sdT('A recurring product is not a donation')],
             ['has_discount',                _sdT('There is a discount')],
+            ['has_shipping_charge',         _sdT('The Total holds a shipping cost')],
             ['has_special_offer_code',      _sdT('The offer code box is shown')],
             ['has_currency_code',           _sdT('A currency code is shown beside amounts')],
             ['cart_item_today',                       _sdT('Row: charged today')],
@@ -81119,8 +81120,10 @@ const StyleDesigner = (function () {
                 // Helper to build a "label + value" summary row in the
                 // sidebar — keeps the verbose row tree from drowning out the
                 // rest of the starter.
-                var _scSummaryRow = function (label, valueText, valueBindToken, extraValueCss) {
-                    return createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between mb-1', customName: _sdT('{var} Row', label) }, [
+                var _scSummaryRow = function (label, valueText, valueBindToken, extraValueCss, flag) {
+                    var rowProps = { tag: 'div', cssClass: 'd-flex justify-content-between mb-1', customName: _sdT('{var} Row', label) };
+                    if (flag) rowProps._bindings = { eo_visible_if: flag };
+                    return createNode('semantic', rowProps, [
                         createNode('content', { contentType: 'paragraph', text: label, cssClass: 'mb-0 text-muted small' }),
                         createNode('content', { contentType: 'paragraph', text: valueText,
                             cssClass: 'mb-0 ' + (extraValueCss || ''),
@@ -81301,16 +81304,14 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'div', cssClass: 'card card-body', customName: _sdT('Summary Card') }, [
                                     createNode('content', { contentType: 'heading', tag: 'h5',
                                         text: _sdT('Order summary'), cssClass: 'mb-3' }),
-                                    // Cart summary — kept minimal: Subtotal,
-                                    // Discount, Tax, Total. Surcharge + Shipping
-                                    // are checkout-phase concerns and aren't
-                                    // shown here. Designer can still drop
-                                    // ^^__cart_surcharge^^ / ^^__cart_shipping^^
-                                    // tokens explicitly if a hybrid layout is
-                                    // wanted.
+                                    // Cart summary: Subtotal, Discount, Tax,
+                                    // Total, and Shipping only while the Total
+                                    // holds a cost (a method was chosen before).
+                                    // The surcharge is the checkout's.
                                     _scSummaryRow(_sdT('Subtotal'), _sdMoney(0),  '__cart_subtotal', ''),
                                     _scSummaryRow(_sdT('Discount'),    _sdMoney(0),  '__cart_discount', 'text-success'),
                                     _scSummaryRow(_sdT('Tax'),      _sdMoney(0),  '__cart_tax', ''),
+                                    _scSummaryRow(_sdT('Shipping'), _sdMoney(0),  '__cart_shipping', '', 'has_shipping_charge'),
                                     createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),
                                     createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between mb-3', customName: _sdT('Total Row') }, [
                                         createNode('content', { contentType: 'paragraph',
