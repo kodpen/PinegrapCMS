@@ -391,8 +391,24 @@ function pg_user_packing_sql($mode, $post = null)
     return "manage_packing = '" . $value . "',";
 }
 
+/**
+ * Whether an auth_tokens row, read whole, is a website session. A row without
+ * the kind column is one: before 11.0.352 the table held nothing else.
+ *
+ * The sign-in reads take SELECT * and ask here instead of naming the column:
+ * the files can arrive before the upgrade step has run.
+ *
+ * @param array $row
+ * @return bool
+ */
+function pg_auth_token_row_is_web($row)
+{
+    return !isset($row['kind']) || ((string) $row['kind'] === 'web');
+}
+
 // Verify a cookie value and return the user id, or false. An expired or
 // mismatched token is not trusted; an expired row is also deleted in passing.
+// A row of another kind is no cookie's and is left as it is.
 function pg_auth_token_verify($cookie_value)
 {
     if (!is_string($cookie_value) || (strpos($cookie_value, ':') === false)) {
@@ -407,10 +423,9 @@ function pg_auth_token_verify($cookie_value)
         return false;
     }
 
-    $row = db_item("SELECT validator_hash, user_id, expires_at
-                    FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+    $row = db_item("SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
 
-    if (!is_array($row) || !isset($row['validator_hash'])) {
+    if (!is_array($row) || !isset($row['validator_hash']) || !pg_auth_token_row_is_web($row)) {
         return false;
     }
 
@@ -457,12 +472,12 @@ function pg_auth_token_revoke($selector, $respect_pin = false)
     // itself and account deletion pass it by and remove the row regardless.
     $sql = "DELETE FROM auth_tokens WHERE selector = '" . escape($selector) . "'";
 
-    // pg_auth_tokens_have_pin() stays in functions.php (it talks to db::$con
-    // directly). Every caller that passes $respect_pin = true lives behind
+    // pg_auth_token_unpinned_sql() stays in functions.php (it asks the schema
+    // cache). Every caller that passes $respect_pin = true lives behind
     // functions.php, so the guard changes nothing there - it only keeps a
     // future misuse from get_file.php's side from being a fatal error.
-    if ($respect_pin && function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin()) {
-        $sql .= " AND pinned = 0";
+    if ($respect_pin && function_exists('pg_auth_token_unpinned_sql')) {
+        $sql .= pg_auth_token_unpinned_sql();
     }
 
     db($sql);
@@ -841,7 +856,7 @@ function pg_session_token_binding_broken()
     // left alone the way the previous release treated it, not a fatal error.
     // Not db_q(): get_file.php loads this file without functions.php, so only
     // the helpers named at the top of this file exist on both paths.
-    $result = @mysqli_query(db::$con, "SELECT user_id, expires_at FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+    $result = @mysqli_query(db::$con, "SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
 
     if (!$result) {
         return '';
@@ -849,7 +864,7 @@ function pg_session_token_binding_broken()
 
     $row = mysqli_fetch_assoc($result);
 
-    if (!is_array($row) || !isset($row['expires_at'])) {
+    if (!is_array($row) || !isset($row['expires_at']) || !pg_auth_token_row_is_web($row)) {
         return 'session token was revoked';
     }
 

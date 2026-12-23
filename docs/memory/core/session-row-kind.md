@@ -16,7 +16,8 @@ module: auth
 | Device limit: count, eviction, "over the limit" rank | `pg_auth_token_web_sql()` |
 | Sessions screen: list, counts, Lock and Unlock, live notification devices; the sessions on Edit User | `pg_auth_token_web_sql()` |
 | The browser two-step changes keep signed in (`pg_mfa_revoke_other_sessions()`) | `pg_auth_token_web_sql()` |
-| Firewall: `waf_address_has_staff_sign_in()`; false positives on the Firewall Log | own `kind = 'web'` |
+| Possible false positives on the Firewall Log | `pg_auth_token_web_sql()` |
+| Firewall, a staff member's address before a ban: `waf_address_has_staff_sign_in()` | its own `kind = 'web'` |
 
 ## Which take every row of the person?
 - Sign out everywhere, password change and reset, account deletion (`pg_auth_token_revoke_user()`), sign out of one row by its selector, the expired-row sweep, privacy erasure and export.
@@ -28,6 +29,9 @@ module: auth
 - The files arrive first, and a database can be restored from an older backup. The sign-in reads take the whole row, so no column is named and no probe is asked; a row without `kind` is a website session.
 - The lists ask `pg_auth_tokens_have_kind()` (schema cache) and leave the condition out.
 - `waf.php` has no schema cache: it names the column, and asks again without it only when the database answers "unknown column" (1054). One query a slot once the step has run.
+
+## Was it checked on a running site? (#18848)
+- Sandbox, before and after the step (run twice): sign-in with and without "Remember me", the cookie alone, the lists, the device limit (soft and strict), sign out everywhere, password change, account deletion, the firewall's question; after it with `customer` rows put in beside. Tests: `tests/session_row_kind_test.php`.
 
 ## What does the customer sign-in step find?
 - "Sign out all sessions" on Edit User and "Sign out of all devices" on My Account are drawn only when a website session is listed: a person who holds nothing but customer tokens needs their rows, or the button, there.

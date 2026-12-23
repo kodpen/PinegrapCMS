@@ -1014,7 +1014,7 @@ function pg_mfa_revoke_other_sessions($user_id)
         $parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
 
         if (preg_match('/^[a-f0-9]{24}$/', (string) $parts[0])
-            && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($parts[0]) . "'") === (int) $user_id)) {
+            && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($parts[0]) . "'" . pg_auth_token_web_sql()) === (int) $user_id)) {
             $keep = (string) $parts[0];
         }
     }
