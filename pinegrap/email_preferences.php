@@ -243,6 +243,10 @@ if (!$_POST) {
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
+
+            // The form may draw no opt-in box, so an opt-out of the address
+            // stays; the answer of a drawn box is written below.
+            pg_email_keep_opt_out((int) $contact_id, $current_email_address, true);
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
 
             // A visitor who set their e-mail preferences without having a
