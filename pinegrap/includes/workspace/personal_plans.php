@@ -889,15 +889,7 @@ function ws_personal_plans_place($days, $plans, $reader = 0, $names = array())
                 'owner'       => ((int) ($plan['user_id'] ?? 0) !== (int) $reader) ? (string) ($names[(int) ($plan['user_id'] ?? 0)] ?? '') : '',
                 // The reader's own: theirs to move by a drag or "Move to…".
                 'mine'        => ((int) ($plan['user_id'] ?? 0) === (int) $reader),
-                // The first day of the plan (or of this time of it): a later
-                // day of it moves by days alone.
-                'first'       => date('Y-m-d', (int) $plan['starts_at']),
-                // Its last day (one ending at midnight ends the day before),
-                // and whether it began before this day: 'time' is then the
-                // day's midnight, where it stands, not an hour to name.
-                'last'        => date('Y-m-d', max((int) $plan['starts_at'], (int) $plan['ends_at'] - 1)),
-                'continues'   => ((int) $plan['starts_at'] < $day_start),
-            );
+            ) + ws_calendar_event_days($plan, $day_start);
         }
     }
 

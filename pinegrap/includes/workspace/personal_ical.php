@@ -477,7 +477,7 @@ function ws_personal_ical_place($days, $events, $layer = '')
                 'meeting_url' => '',
                 'layer'       => (string) ($event['layer'] ?? $layer),
                 'readonly'    => true,
-            );
+            ) + ws_calendar_event_days($event, $day_start);
         }
     }
 

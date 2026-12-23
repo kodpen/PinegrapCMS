@@ -132,6 +132,7 @@ function test_workspace_my_calendar_draws_the_later_days_without_a_time()
 	pg_assert_contains("event.continues && event.time ? '' : (event.time || h.t('all_day'))", $js, 'the list\'s row');
 	pg_assert_contains("(event.continues ? '' : clock(place.start) + ' ')", $week, 'the block\'s tooltip');
 	pg_assert_contains('events: day.events.filter(function (event) {', $js, 'a plan of several days is listed on one day');
+	pg_assert_contains(": (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),", $js, 'a plan item\'s row names its days');
 	pg_assert_contains("(event.repeat_label ? ' · ' + event.repeat_label : '')", $js, 'the rule with its step');
 	pg_assert_true(strpos($js, 'S.repeat_options[event.repeat]') === false, 'never the rule without its step');
 }

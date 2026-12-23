@@ -10,7 +10,7 @@ description: My calendar's days in words: a plan of several days (length line, n
 ## How is a plan of several days drawn?
 - `ws_personal_plans_place()` gives each day's event `last` (Y-m-d) and `continues` (begun on an earlier day). `time` stays the day's midnight there, because the week's hour grid places by it; the chip, the list row and the block's tooltip leave it out.
 - The List view names the plan once, on its first day in the range, with its span ("21.12.2026 – 27.12.2026"), as a task over several days. A phone's day list under the month names it on every day it covers.
-- Plan items of the Planning Board (`ws_calendar_plan_place()`) do not carry `continues`: a timed one of several days still shows 00:00 on its later days (#18199).
+- Every other item of the calendars carries the same three fields: `calendar-later-days.md`.
 
 ## How is the rule named?
 - `ws_personal_plan_repeat_label($frequency, $interval)`: "Every week", "Every 2 weeks"; the event's `repeat_label`, in the list row and the repeat icon's name.

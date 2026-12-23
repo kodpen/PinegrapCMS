@@ -81,7 +81,7 @@
             face.appendChild(img);
         } else {
             face.classList.add((person.avatar_kind === 'user') ? 'theme-secondary' : AVATAR_THEMES[((parseInt(person.tone, 10) || 0) % 8 + 8) % 8]);
-            face.textContent = String(person.initials || String(person.name || '?').charAt(0).toUpperCase());
+            face.textContent = String(person.initials || String(person.name || '?').charAt(0).toLocaleUpperCase(document.documentElement.lang || undefined));
         }
 
         face.setAttribute('aria-hidden', 'true');
