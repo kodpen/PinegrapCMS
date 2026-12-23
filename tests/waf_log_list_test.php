@@ -112,6 +112,41 @@ function test_waf_log_list_condition()
 	pg_assert_contains('action IN (?', $condition['sql'], 'an action by its shown name');
 }
 
+// The screen has one search box, the address's. It keeps what the list's own
+// box could do beside it: a !word leaves out the events holding it.
+function test_waf_log_list_condition_leaves_out_words()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+
+	$source = array('search' => pg_waf_log_list_search_spec());
+
+	foreach (array('curl !wp-login', '!"unknown bot"', '!a', '"unknown bot" 203.0.113.') as $typed) {
+		$condition = pg_waf_log_list_condition(pg_waf_log_list_filters(array('search' => $typed)), 1000000);
+		$search = pg_list_table_search_where($source, pg_list_search_terms($typed));
+
+		pg_assert_same('log_timestamp >= ?' . (($search['sql'] !== '') ? ' AND ' . $search['sql'] : ''), $condition['sql'], $typed);
+		pg_assert_same(array_merge(array(1000000 - 7 * 86400), $search['params']), $condition['params'], $typed);
+	}
+
+	$condition = pg_waf_log_list_condition(pg_waf_log_list_filters(array('search' => 'curl !wp-login')), 1000000);
+	pg_assert_contains('AND NOT COALESCE((ip_address LIKE ?', $condition['sql']);
+	pg_assert_true(in_array('%wp-login%', $condition['params'], true), 'the word is looked for without its !');
+}
+
+// The links of the ban mails and of Active Automatic Bans open the rows of
+// their address, range or rule through the address's search.
+function test_waf_log_list_links_open_their_rows()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_notice.php');
+
+	foreach (array('203.0.113.7' => '%203.0.113.7%', '203.0.113.0/24' => '%203.0.113.%', '2001:db8:1:2::/64' => '%2001:db8:1:2:%') as $entry => $pattern) {
+		parse_str((string) parse_url(pg_waf_ban_log_url($entry), PHP_URL_QUERY), $query);
+		$condition = pg_waf_log_list_condition(pg_waf_log_list_filters($query), 1000000);
+		pg_assert_contains('ip_address LIKE ?', $condition['sql']);
+		pg_assert_same($pattern, $condition['params'][1], $entry);
+	}
+}
+
 // The summary counts requests; a ban row records a decision about a request
 // already counted by the row that refused it.
 function test_waf_log_list_request_actions()
