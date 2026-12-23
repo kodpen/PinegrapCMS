@@ -617,7 +617,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
 
     // The box and an empty answer say what can be typed.
     $search_all = ($scope === 'all');
-    $placeholder = $search_all ? lang('Name, company or e-mail address') : lang('Name or company');
+    $placeholder = $search_all ? lang('Name, company, e-mail or phone') : lang('Name or company');
     $no_results = $search_all ? lang('No contacts found.') : lang('No contacts found. Only names and companies are searched.');
 
     return pg_person_card_shell_html('my-7', '
@@ -677,6 +677,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
                 var lines = [];
                 if (contact.company && contact.company !== contact.name) { lines.push(escapeHtml(contact.company)); }
                 if (contact.email && contact.email !== contact.name) { lines.push(escapeHtml(contact.email)); }
+                if (contact.phone) { lines.push(escapeHtml(contact.phone)); }
                 if (contact.city) { lines.push(escapeHtml(contact.city)); }
                 // The look of a row of pg_person_rows_html().
                 summary.innerHTML = "<div class=\"d-flex flex-column gap-3\"><div class=\"pg-contact-card\">"
@@ -712,6 +713,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
                     var details = [];
                     if (contact.company && contact.company !== contact.name) { details.push(escapeHtml(contact.company)); }
                     if (contact.email && contact.email !== contact.name) { details.push(escapeHtml(contact.email)); }
+                    if (contact.phone) { details.push(escapeHtml(contact.phone)); }
                     item.innerHTML = escapeHtml(contact.name)
                         + (taken ? " <span class=\"badge theme-warning ms-1\">" + escapeHtml(texts.taken) + "</span>" : "")
                         + (details.length ? "<div class=\"fg-secondary small\">" + details.join(" · ") + "</div>" : "");
