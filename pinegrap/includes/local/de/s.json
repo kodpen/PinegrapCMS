@@ -5148,7 +5148,6 @@
     "Sorry, config.php is not configured properly. This probably means that the software has not been installed. Please install the software, or configure config.php properly.": "Leider ist config.php nicht richtig konfiguriert. Das bedeutet wahrscheinlich, dass die Software nicht installiert wurde. Bitte installieren Sie die Software oder konfigurieren Sie config.php richtig.",
     "Sorry, files of that type cannot be uploaded here.": "Leider können Dateien dieses Typs hier nicht hochgeladen werden.",
     "Sorry, it appears that a reference code was not included in the website address, so we don't know which confirmation to show you.": "Leider scheint in der Webadresse kein Referenzcode enthalten zu sein, daher wissen wir nicht, welche Bestätigung wir Ihnen zeigen sollen.",
-    "Sorry, it appears that you have not completed an order yet.": "Leider scheint es, dass Sie noch keine Bestellung abgeschlossen haben.",
     "Sorry, neither Pages nor Files are selected to be included in this Folder View, so there is nothing to display.": "Leider sind weder Seiten noch Dateien für diese Ordneransicht ausgewählt, daher gibt es nichts anzuzeigen.",
     "Sorry, no feed is available because the item could not be found.": "Leider ist kein Feed verfügbar, da das Element nicht gefunden werden konnte.",
     "Sorry, no feed is available because the item is not currently available.": "Leider ist kein Feed verfügbar, da das Element derzeit nicht verfügbar ist.",

@@ -21,9 +21,8 @@ module: reservation_spots, stock_sales
 - The figures are summed over the dates that were short. A date's first line says what it had, so two lines of 2 on a date with 3 left read 4 asked, 3 (`pg_reservation_spots_short()`).
 - `pg_reservation_spots_write()` hands back what the date had, read under the date's lock (`$had`). The bell row keeps it in `order_total` as "products/asked/there were" (`pg_stock_oversold_counts()`); a stock-only line is the plain number it always was.
 
-## What was left?
-- The order screen does not say how many places were asked and how many there were: no column keeps it, and staff can delete the bell line. The owner is asked (poll 372).
-- A cancel or a refunded return, with event tickets on, gives back every place asked, also those the order never got. Waits for the same answer.
+## What does the order keep of it?
+- Each line keeps the places it got (`order_items.places_taken`): View Order says asked and free, and a cancel or a refund gives back only those (`order-places-taken.md`).
 
 Tests: `tests/paid_order_stock_gone_test.php`. Run on a sandbox with a stand-in Stripe service, not with a real one.
 

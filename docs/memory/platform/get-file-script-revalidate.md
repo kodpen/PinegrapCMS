@@ -4,7 +4,7 @@ description: get_file.php answers a .css, .js or document at its bare address no
 ---
 
 ## What does a .css, .js or document file get?
-- At its bare address (`/site.js`, a style's `{path}site.js`, `/price-list.pdf`, any type not in `pg_file_stamped_extensions()`): `Cache-Control: public, no-cache` (or `private, no-cache` by its folder). The browser and a CDN keep it but ask each time; `get_file.php` answers 304 while the file's `Last-Modified` (its mtime) is the same.
+- At its bare address (`/site.js`, a style's `{path}site.js`, `/price-list.pdf`, any type not in `pg_file_stamped_extensions()`): `Cache-Control: public, no-cache` (or `private, no-cache` by its folder). The browser and a CDN keep it but ask each time; `get_file.php` answers 304 while the file's `Last-Modified` (its mtime; for a `.css` the newest of its own and its local pictures', `designer/stored-picture-stamp-output.md`) is the same.
 - At a stamped address (`?v=` as the designer and `pg_file_stamped_address()` print it, `?_t=` on the designer canvas): a week (`max-age=604800`). An empty or non-string stamp counts as none.
 - Pictures, fonts, video and sound (`pg_file_stamped_extensions()`) keep the week at any address: pages print them stamped.
 - The rule is `pg_file_cache_lifetime($extension, $_GET)` in `includes/http_range.php` (pure; `get_file.php` requires it before the header, the 304 path included).

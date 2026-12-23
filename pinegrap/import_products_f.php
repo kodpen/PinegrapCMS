@@ -123,6 +123,24 @@ function pg_products_import_damaged_numbers($row, $positions, $stored)
     return $damaged;
 }
 
+// The number columns of a row whose cell is a number a spreadsheet shortened
+// (8,69012E+12): its digits are lost, so it is no value for a product. A cell
+// that is on file just so ($stored, the product's row) is one the shop wrote.
+function pg_products_import_shortened_numbers($row, $positions, $stored = array())
+{
+    $shortened = array();
+
+    foreach ($positions as $column => $position) {
+        $cell = trim((string) ($row[$position] ?? ''));
+
+        if (pg_sheet_shortened_number($cell) && ($cell !== trim((string) ($stored[$column] ?? '')))) {
+            $shortened[] = $column;
+        }
+    }
+
+    return $shortened;
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more

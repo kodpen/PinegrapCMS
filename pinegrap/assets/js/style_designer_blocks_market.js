@@ -68,10 +68,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on the grey
-    // band the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // ── Makers' hero ────────────────────────────────────────────────────

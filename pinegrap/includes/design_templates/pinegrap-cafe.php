@@ -1323,8 +1323,10 @@ $record_toolbar = function ($back_text, $back_page, $edit_text = '') use ($el, $
 // A label and its value in a record's definition list.
 $detail = function ($label, $sample, $token, $class = 'col-sm-8') use ($el, $bind) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', $class, $label, array(), array_merge(array('text' => $sample), $bind($token))),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', $class . ' pg-field-value', $label, array(), array_merge(array('text' => $sample), $bind($token))),
+        )),
     );
 };
 // The guest's name, in a definition list or a line.
@@ -4966,7 +4968,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.2',
+    'version'     => '1.5.3',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

@@ -196,12 +196,135 @@ function test_merge_train_skipped_run_does_not_decide()
 	$rerun = array('id' => 90, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
 	pg_assert_same('red', merge_train_checks_state(array($pass, $fail, $skipped)));
 	pg_assert_same('green', merge_train_checks_state(array($rerun, $skipped, $fail, $pass)));
+}
 
-	// Skipped every time: skipped, which passes, the newest one kept.
-	$older = array('id' => 40) + $skipped;
-	pg_assert_same(array($skipped), merge_train_gating_runs(array($older, $skipped)));
-	pg_assert_same(array($skipped), merge_train_gating_runs(array($skipped, $older)));
-	pg_assert_same('green', merge_train_checks_state(array($older, $skipped)));
+// Right after a push the skipped runs can stand alone, before the PHP and
+// install runs exist: such a commit has no check yet. Once a run did more
+// than skip, the skipped ones beside it pass.
+function test_merge_train_only_skipped_runs_are_no_check()
+{
+	$now = 1800000000;
+	$first = array('id' => 40, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'skipped');
+	$second = array('id' => 41) + $first;
+	$other = array('id' => 42, 'name' => 'branch guards') + $first;
+	$report = array('id' => 43, 'name' => 'report to the agent channel', 'conclusion' => 'success') + $first;
+
+	foreach (array(array($first), array($first, $second), array($second, $first, $other), array($first, $report)) as $runs) {
+		pg_assert_same(array(), merge_train_gating_runs($runs));
+		pg_assert_false(merge_train_checks_green($runs));
+		pg_assert_same('running', merge_train_checks_state($runs));
+		pg_assert_same('no checks yet', merge_train_checks_reason($runs));
+		pg_assert_same('running', merge_train_train_state($runs, $now - 600, $now));
+		pg_assert_same('stuck', merge_train_train_state($runs, $now - 1800, $now));
+	}
+
+	$checks = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	pg_assert_same('green', merge_train_checks_state(array($first, $second, $checks)));
+	pg_assert_same('running', merge_train_checks_state(array($first, array('status' => 'queued', 'conclusion' => null) + $checks)));
+	pg_assert_same('red', merge_train_checks_state(array($first, array('conclusion' => 'failure') + $checks)));
+}
+
+// The check runs of a head whose CI has passed, by a short key; $change sets
+// a run's fields, or takes the run away with null.
+function merge_train_test_full_runs($train, array $change = array())
+{
+	$runs = array(
+		'php' => array('name' => 'lint, consistency checks, unit tests and JS syntax (PHP 8.6, Node 24)', 'conclusion' => 'success'),
+		'php71' => array('name' => 'syntax with bundled libraries and unit tests (PHP 7.1)', 'conclusion' => 'success'),
+		'guards' => array('name' => 'branch guards (trailers, commit author, changelog, size)', 'conclusion' => 'success'),
+		'changes' => array('name' => 'files the install check depends on', 'conclusion' => 'success'),
+		'install' => $train
+			? array('name' => 'install and upgrade on mysql:8.4', 'conclusion' => 'success')
+			: array('name' => 'install and upgrade on ${{ matrix.db }}', 'conclusion' => 'skipped'),
+		'screen' => array('name' => 'screen check (PR body)', 'conclusion' => $train ? 'skipped' : 'success'),
+	);
+	$id = 0;
+
+	foreach ($runs as $key => $run) {
+		$runs[$key] = array('id' => ++$id, 'status' => 'completed') + $run;
+
+		if (array_key_exists($key, $change)) {
+			$runs[$key] = ($change[$key] === null) ? null : $change[$key] + $runs[$key];
+		}
+	}
+
+	return array_values(array_filter($runs));
+}
+
+// A head is green only with every check it must have: GitHub creates the runs
+// of a push one workflow after the other, so a quick one can have passed
+// before another exists.
+function test_merge_train_missing_checks()
+{
+	$skipped = array('conclusion' => 'skipped');
+	$queued = array('status' => 'queued', 'conclusion' => null);
+
+	foreach (array(false, true) as $train) {
+		$label = $train ? 'train' : 'PR';
+		$full = merge_train_test_full_runs($train);
+		pg_assert_same($full, merge_train_with_missing($full, $train), $label);
+		pg_assert_same('green', merge_train_checks_state(merge_train_with_missing($full, $train)), $label);
+
+		foreach (array('php' => 'lint, consistency checks', 'php71' => 'syntax with bundled libraries', 'guards' => 'branch guards', 'changes' => 'files the install check', 'install' => 'install and upgrade on') as $key => $name) {
+			$runs = merge_train_with_missing(merge_train_test_full_runs($train, array($key => null)), $train);
+			pg_assert_false(merge_train_checks_green($runs), "$label without $key");
+			pg_assert_same('running', merge_train_checks_state($runs), "$label without $key");
+			pg_assert_same(0, strpos(merge_train_checks_reason($runs), 'checks missing: ' . $name), "$label without $key");
+		}
+
+		// Skipped where it has to run counts as missing; on its way does not.
+		foreach (array('php', 'php71', 'guards', 'changes') as $key) {
+			$runs = merge_train_with_missing(merge_train_test_full_runs($train, array($key => $skipped)), $train);
+			pg_assert_same('running', merge_train_checks_state($runs), "$label skipped $key");
+			$runs = merge_train_test_full_runs($train, array($key => $queued));
+			pg_assert_same($runs, merge_train_with_missing($runs, $train), "$label queued $key");
+		}
+	}
+
+	// The install matrix may be skipped on a pull request, never on a train.
+	$runs = merge_train_with_missing(merge_train_test_full_runs(true, array('install' => $skipped)), true);
+	pg_assert_same('checks missing: install and upgrade on ', merge_train_checks_reason($runs));
+
+	// No check at all stays "no checks yet".
+	pg_assert_same('no checks yet', merge_train_checks_reason(merge_train_with_missing(array(), true)));
+
+	// A finished failure is red, a missing check beside it or not; a run
+	// still going on keeps the head running.
+	$fail = array('conclusion' => 'failure');
+	pg_assert_same('red', merge_train_checks_state(merge_train_with_missing(merge_train_test_full_runs(true, array('changes' => $fail, 'install' => $skipped)), true)));
+	pg_assert_same('running', merge_train_checks_state(merge_train_with_missing(merge_train_test_full_runs(true, array('changes' => $fail, 'install' => null, 'php' => $queued)), true)));
+}
+
+// A run GitHub never creates: stuck after half an hour, once nothing that
+// exists is still to finish.
+function test_merge_train_missing_check_is_stuck()
+{
+	$now = 1800000000;
+	$runs = merge_train_with_missing(merge_train_test_full_runs(true, array('changes' => null, 'install' => null)), true);
+	pg_assert_same('running', merge_train_train_state($runs, $now - 1799, $now));
+	pg_assert_same('stuck', merge_train_train_state($runs, $now - 1800, $now));
+	pg_assert_same('running', merge_train_train_state($runs, 0, $now), 'no commit time');
+
+	$queued = merge_train_with_missing(merge_train_test_full_runs(true, array('php' => array('status' => 'queued', 'conclusion' => null), 'install' => null)), true);
+	pg_assert_same('running', merge_train_train_state($queued, $now - 7200, $now), 'another run is still to finish');
+}
+
+// The names a head must have are job names of the workflows: a renamed job
+// would otherwise keep every pull request and train out.
+function test_merge_train_required_checks_are_jobs()
+{
+	$jobs = '';
+
+	foreach (array('php-checks', 'install-check') as $file) {
+		$jobs .= file_get_contents(dirname(__DIR__) . '/.github/workflows/' . $file . '.yml');
+	}
+
+	$required = merge_train_required_checks();
+	pg_assert_same(5, count($required));
+
+	foreach (array_keys($required) as $name) {
+		pg_assert_same(1, preg_match_all('/^    name: ' . preg_quote($name, '/') . '/m', $jobs), $name);
+	}
 }
 
 // Why a gating run set keeps a ready PR out, in a few words.

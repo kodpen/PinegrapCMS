@@ -204,10 +204,12 @@ $application_request = array(
         $detail(lang('Applicant'), '', lang('Applicant'), $fm_sender_name(), true),
         $detail(lang('Experience'), '', lang('Experience'), $bound($experience_choices[1], 'experience')),
         $detail(lang('Showreel or Portfolio'), 'text-break', lang('Showreel or Portfolio'), array(
+            $span($sample_reel, 'pg-field-value d-none', lang('Value'), $bind('showreel')),
             $link($sample_reel, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'showreel', 'text' => 'showreel'))),
         ), true),
         $detail(lang('CV'), 'text-break', lang('CV'), array(
+            $span('cv.pdf', 'pg-field-value d-none', lang('Value'), $bind('cv')),
             $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
         ), true),

@@ -46,7 +46,7 @@
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - bg-layers-corner-gradient.md: Background layers: a linear gradient toward a corner (to top right) is read with its nearest angle but written back as the corner until the angle is typed
 - billing-information-widget.md: The Billing Information widget (third classic checkout step): handler and page row, prefill from order and contact, parts the page turns off, helpers shared with step 1.
-- block-rule-fixes-earlier.md: Upgrade step 11.0.343 runs the block rule list again for eight rules corrected before it existed (Campsite marker first); the 'with' key; how the rules' history is scanned
+- block-rule-fixes-earlier.md: Upgrade step 11.0.343 runs the block rule list again for eight rules corrected before it existed (Campsite marker first); the 'with' and 'without' keys; how the rules' history is scanned
 - block-rule-fixes.md: Saved designs get a corrected designer block rule through pg_designer_block_rule_fixes(), the list of old rule texts, and an upgrade step; a PR that changes a block's rule adds its old text there
 - booking-templates.md: The online booking page of the Salon, Clinic and Law templates (BK10): book_online with the booking widget's starter layout beside the request form, the links between them, new installs only
 - booking-widget-confirm.md: Booking widget details step and confirm (#6596): form fields by name, signed-in prefill, auto_confirm status, expired hold rebooked when free, taken path, privacy page link [decision: decisions-made-product-284.md]
@@ -381,6 +381,7 @@
 - design-template-drivingschool-theme.md: Driving School template 1.1.5: fonts only under its own look (bold), no pill buttons or badges, licence plates in a sans under every look, aligned test day, card edges, neutral portraits
 - design-template-drivingschool-theory-lessons.md: Driving School template 1.2.0: the six theory topics as lessons on the course blocks in a private theory folder, My Theory Lessons, the branches' map on the contact page, its features
 - design-template-drivingschool.md: Driving School template (pinegrap-drivingschool): licence classes, courses and pass stories as collections, enrolment and lesson requests, online lessons, no shop, pdr- look, tests.
+- design-template-empty-values.md: Design template record pages: an empty detail takes its label with it: row, link and badge patterns, and their test
 - design-template-events-key.md: A template's `events` key (TF1): a sample calendar and events dated from the day of publishing, made by Publish only while the site has no upcoming calendar event
 - design-template-events-map-news.md: Events template 2.2.0: the venue map over the Venue Places list, programme news as a notification, sample calendar events, the passes as the shop's cards and their "Most chosen" mark (2.2.1)
 - design-template-events-pages.md: Events template 2.0.0: home and programme on the Conference blocks: the builders, each page's composition, motion, what left, the test
@@ -674,7 +675,7 @@
 - designer-block-product-bar.md: The Product Bar blocks (spotlight-bar, spotlight-bar-dark) in Marketing: a sticky bar under a sticky site header with the product name, section links and one button; offset 56, light and dark
 - designer-block-sample-content.md: Canonical sample content (brand, companies, people, plans, domains, images, prices) to use when writing ready-made designer blocks.
 - designer-block-style.md: Where CSS for ready-made designer blocks may live: Bootstrap classes, _SD_BLOCK_CSS in the Styles panel, never inline style or a <style> element; how a design template ships them.
-- designer-block-text-on-primary.md: Text a block's own rule puts on a --bs-primary fill reads var(--pg-on-primary, var(--bs-white)), never --bs-body-bg; what each palette writes, which files still differ
+- designer-block-text-on-primary.md: Text a block's own rule puts on a --bs-primary fill reads var(--pg-on-primary, var(--bs-white)), never --bs-body-bg; what each palette writes, the one exception
 - designer-block-theme-colours.md: Which classes keep a ready-made designer block in step with the design's look and colour palette, which ones break it, and the contrast traps measured on the ready-made blocks.
 - designer-block-theme-surfaces.md: How a ready-made designer block writes a dark navbar, a hero on a photo, buttons and links on tinted or primary surfaces, and carousel slides so they pass contrast in every look, palette and mode.
 - designer-block-variant-picker.md: Variant Picker block (variant-picker, Marketing): radios and :has() switch a picture, colour dots or text pills, two to six choices, its Options panel, Product Launch's colour band
@@ -735,6 +736,7 @@
 - designer-blocks-salon.md: The Salon block family (salon- prefix): in today hero, treatment timeline, aftercare and rebooking; general blocks placed instead; rules, test
 - designer-blocks-school.md: The School block family (school- prefix, own palette group): hero with an age finder, age ladder, school year in terms; general blocks placed instead; rules, test
 - designer-blocks-skiresort.md: The Ski Resort block family (skiresort- prefix, its own palette group): the five blocks, what each draws, its pg-ski-* rules, why the pass cards are not a pricing or compare block, its test
+- designer-blocks-small-primary-text.md: Small text and text links in a ready block never take the bare primary colour (3.43:1 in dark mode without a palette): the class each one takes, what may stay primary, why saved designs keep theirs
 - designer-blocks-social.md: Social Community block family (social-, own group): community hero with a photo mosaic, feed post with trending tags, member profile with a photo grid; blocks placed instead; test [decision: decisions-made-product-24.md]
 - designer-blocks-sportsclub.md: The Sports Club block family (sportsclub-): match day, fixtures and results, league table, squad by position; what a club places instead; rules; test
 - designer-blocks-store.md: Online Store block family (store-, own group): campaign hero with two offers, shop the look with numbered pins, bought together set; blocks placed instead; test
@@ -1153,6 +1155,7 @@
 - form-list-sort-multi-value.md: The form_list widget sorted by a check box or a multiple pick list sorts by the values joined in a subquery, so a record is listed once, not once per value (#7689)
 - form-list-url-filters.md: form_list_view filters valued from the page address (author, tag archives): reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
+- form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
@@ -1514,7 +1517,7 @@
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.
-- signature-typed-name.md: Signing a signature form field by typing the name instead of drawing: what is posted, the server-drawn picture, what the strokes column holds, allowed letters, where "not drawn" is said. [decision: here]
+- signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export. [decision: here]
 - site-banner.md: The home page's banner of a "Describe it" run (SC6b): drawn by Pinegrap AI on the Artifact Canvas when it may draw, kept in the "Photos" folder; otherwise the free photo stays
 - site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part [decision: here]
 - site-kit-publish.md: What a run's site kit sets up beyond its tabs (SC3b): sign-in region and cart link in the header, the contact form on the plan's contact page, the switches at Publish

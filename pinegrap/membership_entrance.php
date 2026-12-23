@@ -23,29 +23,16 @@ $liveform = new liveform('membership_entrance');
 // Where a sign-in lands is one address; an array is no destination.
 pg_request_single_values(array('send_to', 'return_to'));
 
-// If the user is already logged in and has a user role, then determine if we should send user to login home.
-// We don't want to send managers and above to the login home, because we want to allow them to
-// view this screen in case they want to edit it.
-if (
-    (USER_LOGGED_IN == true)
-    && (USER_ROLE == 3)
-) {
-    // Get the folder for the membership entrance page, so we can determine if
-    // the user has edit access to the page.
-    // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('membership entrance', 'page_folder AS folder_id');
-    $folder_id = ($row !== null) ? $row['folder_id'] : '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
 
-    // If there is not a membership entrance page or if the user does not have
-    // edit access to the membership entrance page, then send user to login home.
-    // We don't want to send users with edit access to the login home,
-    // because we want to allow them to view this screen in case they want to edit it.
-    if (
-        ($folder_id == '')
-        || (check_edit_access($folder_id) == false)
-    ) {
-        send_user_to_login_home();
-    }
+$pg_link_visitor = pg_membership_link_visitor();
+$pg_link_submit = (($_POST['link_membership'] ?? '') === 'true');
+
+// A signed-in member account links its membership on this screen; one whose
+// membership runs, or that posts another form, goes to its login home. Staff
+// and an account that may edit the page keep the screen, to edit it.
+if ($pg_link_visitor && ((USER_MEMBER == true) || ($_POST && !$pg_link_submit))) {
+    send_user_to_login_home();
 }
 
 // if the user has not submitted the form yet, then output form
@@ -74,6 +61,45 @@ if (!$_POST) {
         $query_string = '?send_to=' . urlencode($_POST['send_to']);
     }
     
+    // if a signed-in account sent the member number form
+    if ($pg_link_submit) {
+        // Signed out since the form was drawn, or staff: the screen again.
+        if (!$pg_link_visitor) {
+            $liveform->remove_form('membership_entrance');
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string);
+            exit();
+        }
+
+        pg_liveform_single_values($liveform, array('member_id'));
+        $liveform->validate_required_field('member_id', lang(array('string' => '{var:1} is required.', 'vars' => h(MEMBER_ID_LABEL))));
+
+        if ($liveform->check_form_errors() == false) {
+            $linked = pg_membership_link(USER_ID, (string) $liveform->get_field_value('member_id'));
+
+            if ($linked['result'] === 'linked') {
+                $liveform->remove_form('membership_entrance');
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . $query_string);
+                exit();
+            }
+
+            if ($linked['result'] === 'limit') {
+                http_response_code(429);
+                header('Retry-After: ' . $linked['retry_after']);
+                $liveform->mark_error('member_id', lang('Too many tries. Please try again later.'));
+                print get_membership_entrance_screen();
+                exit();
+            }
+
+            // An account that is not verified reads so on the screen itself.
+            if ($linked['result'] === 'refused') {
+                $liveform->mark_error('member_id', pg_membership_link_refused_message());
+            }
+        }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string);
+        exit();
+    }
+
     // if the login form was submitted
     if (($_POST['login'] ?? '') == 'true') {
         check_banned_ip_addresses('login');

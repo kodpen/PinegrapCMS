@@ -312,6 +312,7 @@
 - decisions-made-product-303.md: Decisions made, product part 303 (2026-12-23): a renamed product's old address stays 404, a copied product starts as its original; Bookings texts, "Answered", tickets of a short date
 - decisions-made-product-304.md: Decisions made, product part 304 (2026-12-23, architect): the checkout form at sign-in, who an offer counts as the same customer, a membership order's receipt, an erased address
 - decisions-made-product-305.md: Decisions made, product part 305 (2026-12-23): a form record's reply e-mail carries the visitor's message and the reference code; a base currency move holds new sales; its catalogue copy
+- decisions-made-product-306.md: Decisions made, product part 306 (2026-12-23, architect): old bank transfer orders are never cancelled as unpaid, a receipt against a foreign currency invoice, a fee asked before a base currency move
 - decisions-made-product-31.md: Decisions list, product part 31 (2026-11-05 evening on): the image editor's move recorded by dragging, sound in an animation's video, the hole a cut leaves
 - decisions-made-product-32.md: Decisions list, product part 32 (2026-11-05 night on): a Calculate rule in the value box; a refund by lines remembers its lines; the credit refund bonus on the payment part only
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
@@ -469,6 +470,7 @@
 - decisions-made-schema-81.md: Decisions made, schema part 81 (2026-12-22): an index on erp_invoices.parent_invoice_id, for the reads that look for an invoice's returns and corrections
 - decisions-made-schema-82.md: Decisions made, schema part 82 (2026-12-22): a column on ws_wtable_rows and ws_wtable_row_bin that names the flow which added a Data table row
 - decisions-made-schema-83.md: Decisions made, schema part 83 (2026-12-23): order_items.places_taken for the places a line took of an event's date, erp_waybills.ship_to_id for a delivery note an address
+- decisions-made-schema-84.md: Decisions made, schema part 84 (2026-12-23): products.created_timestamp, the day a product was added, for the designed widgets' "Date added" field
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites

@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+
 function get_view_order_screen_content($properties)
 {
     // An order kept in another currency than the base prints in it, as
@@ -78,6 +80,16 @@ function get_view_order_screen_body($properties)
 
 
 
+    // What was cancelled or given back since the order was placed, each once
+    // the schema has it.
+    $state_columns = '';
+
+    foreach (array('refunded_amount', 'refund_status', 'cancellation_reason') as $state_column) {
+        if (pg_schema_has('orders', $state_column)) {
+            $state_columns .= 'orders.' . $state_column . ', ';
+        }
+    }
+
     // get order info that we will need to use below
     $query =
         "SELECT
@@ -113,6 +125,7 @@ function get_view_order_screen_body($properties)
             orders.payment_method,
             orders.transaction_id,
             " . (pg_schema_has('orders', 'paid_at') ? 'orders.paid_at,' : '') . "
+            " . $state_columns . "
             orders.card_type,
             orders.card_number,
             orders.cardholder,
@@ -185,6 +198,8 @@ function get_view_order_screen_body($properties)
     // The discount, tax and total the order was charged, or the visitor's
     // cart's discount while it is not placed (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    $output_order_state = pg_order_page_state_html($row);
 
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
@@ -504,7 +519,8 @@ function get_view_order_screen_body($properties)
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'html');
+                        $original_minor = pg_order_line_original($status, $order_date, $product_id, $original_product_price * 100, $product_price * 100, $discounted);
+                        $output_product_price = pg_order_line_price_output($original_minor, $product_price * 100, $original_minor !== null, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -1251,6 +1267,11 @@ function get_view_order_screen_body($properties)
                 </fieldset>';
         }
 
+        // Nothing was bought yet, or the order was cancelled.
+        if (!pg_order_page_messages_shown($status)) {
+            $output_order_receipt_messages = '';
+        }
+
         // format subtotal, tax, and total
         $subtotal = $subtotal;
 
@@ -1418,7 +1439,7 @@ function get_view_order_screen_body($properties)
                 if ($payment_period['exists'] == true) {
                     $output_payment_periods .=
                         '<tr class="order_totals data">
-                            <td class="mobile_left" colspan="5" style="text-align: right">' . $payment_period_name . ' Subtotal:</td>
+                            <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Subtotal')) . ':</td>
                             <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['subtotal'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
                         </tr>';
                         
@@ -1436,7 +1457,7 @@ function get_view_order_screen_body($properties)
 
                         $output_payment_periods .=
                                 '<tr class="order_totals data">
-                                    <td class="mobile_left" colspan="5" style="text-align: right">' . $payment_period_name . ' Tax:</td>
+                                    <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
                                     <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
                                 </tr>';
 
@@ -1446,7 +1467,7 @@ function get_view_order_screen_body($properties)
                     
                     $output_payment_periods .=
                         '<tr class="order_totals data">
-                            <td class="mobile_left" colspan="5" style="text-align: right"><strong>' . $payment_period_name . ' Total:</strong></td>
+                            <td class="mobile_left" colspan="5" style="text-align: right"><strong>' . h(lang($payment_period_name)) . ' ' . h(lang('Total')) . ':</strong></td>
                             <td class="mobile_right" style="text-align: right"><strong>' . prepare_price_for_output($payment_period_total * 100, FALSE, $discounted_price = '', 'html') . '</strong></td>
                         </tr>';
                         
@@ -1741,7 +1762,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_return_messages . $output . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $output . $output_returns . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -2268,7 +2289,8 @@ function get_view_order_screen_body($properties)
 
                 // If this item is not a donation then prepare price.
                 if ($item['selection_type'] != 'donation') {
-                    $item['price_info'] = pg_order_line_price_output($item['product_price'] * 100, $item['price'] * 100, $item['discounted'], 'html');
+                    $original_minor = pg_order_line_original($status, $order_date, $item['product_id'], $item['product_price'] * 100, $item['price'] * 100, $item['discounted']);
+                    $item['price_info'] = pg_order_line_price_output($original_minor, $item['price'] * 100, $original_minor !== null, 'html');
                 }
 
                 $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2662,6 +2684,11 @@ function get_view_order_screen_body($properties)
                 $currencies = array();
             }
         }
+        // Nothing was bought yet, or the order was cancelled.
+        if (!pg_order_page_messages_shown($status)) {
+            $order_receipt_messages = array();
+        }
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages(),
@@ -2759,7 +2786,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_return_messages . $content . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $content . $output_returns . '
             </div>';
 
     }

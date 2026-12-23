@@ -29,6 +29,8 @@ pg_upload_refuse_discarded_body();
 $user = validate_user();
 validate_ecommerce_access($user);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
+
 if (!$_POST) {
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
@@ -69,6 +71,7 @@ if (!$_POST) {
                                     <input type="file" id="file" name="file" class="form-control" required />
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_import_dates_line(pg_key_code_import_date_lines(DATE_FORMAT)) . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -120,6 +123,7 @@ if (!$_POST) {
                     });
                 })();
             </script>
+            ' . pg_import_dates_script('import_key_codes.php') . '
         </div>
     </div>
 </main>' .
@@ -128,6 +132,13 @@ if (!$_POST) {
     print $output;
     
 } else {
+    // The form asks about the chosen file before the import, in JSON.
+    if (isset($_POST['read_dates'])) {
+        pg_import_dates_answer(function ($headings) {
+            return pg_key_code_import_date_readers($headings, DATE_FORMAT);
+        }, array_keys(pg_key_code_import_date_lines(DATE_FORMAT)));
+    }
+
     validate_token_field();
 
     // A workbook comes in as the CSV file of its chosen sheet.

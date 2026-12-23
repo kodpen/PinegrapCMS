@@ -63,7 +63,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             body[0].children.push(kit.h('span', _sdT('Next up'), 'badge rounded-pill text-bg-primary'));
         }
         var item = kit.tag('li', 'd-flex gap-3 p-3 rounded-3' + (next ? ' bg-body shadow-sm' : ''), _sdT('Slot {var}', n), [
-            kit.time(at, at, 'pg-zoo-time h4 fw-bold mb-0 text-primary', _sdT('Slot Time')),
+            kit.time(at, at, 'pg-zoo-time h4 fw-bold mb-0 text-body-emphasis', _sdT('Slot Time')),
             kit.div('flex-grow-1 border-start border-2 ps-3', _sdT('Slot Details'), body)
         ]);
         if (next) item.props._attrs = [{ name: 'aria-current', value: 'time' }];
@@ -137,7 +137,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ])
                 ], '5', '', '', 'mb-4 mb-lg-0'),
                 kit.col(_sdT('Story Column'), [
-                    kit.h('span', _sdT('Animal spotlight'), 'd-block small fw-bold text-uppercase text-primary mb-2'),
+                    kit.h('span', _sdT('Animal spotlight'), 'd-block small fw-bold text-uppercase text-body-secondary mb-2'),
                     kit.h('h2', _sdT('Meet Amani'), 'display-5 fw-bold mb-1'),
                     kit.div('mb-3', _sdT('Species'), [
                         kit.h('span', _sdT('Reticulated giraffe'), 'fw-semibold me-2'),
@@ -200,7 +200,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.img('zoo-park-map', 1200, 900, _sdT('Map of the zoo with its numbered habitats and the step-free loop'), 'img-fluid w-100 rounded-4 border'),
                         kit.tag('figcaption', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-3', _sdT('Map Caption'), [
                             kit.h('span', _sdT('The numbers on the map match the signs at each habitat.'), 'small text-body-secondary'),
-                            kit.link(_sdT('Download the map (PDF)'), '#', 'link-primary fw-semibold', _sdT('Map Download Link'))
+                            kit.link(_sdT('Download the map (PDF)'), '#', 'link-body-emphasis fw-semibold', _sdT('Map Download Link'))
                         ])
                     ])
                 ], '7'),

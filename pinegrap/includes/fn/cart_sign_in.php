@@ -82,7 +82,7 @@ function pg_guest_addresses_typed($recipients, $from_link)
 
 /**
  * Whether the order's billing e-mail names somebody other than the account
- * that signs in: a browser several people use. Pure.
+ * that signs in. False while one of the two has no e-mail. Pure.
  *
  * @param string $billing_email
  * @param string $account_email
@@ -91,13 +91,79 @@ function pg_guest_addresses_typed($recipients, $from_link)
 function pg_guest_order_of_another($billing_email, $account_email)
 {
     $billing_email = trim((string) $billing_email);
+    $account_email = trim((string) $account_email);
 
-    return ($billing_email !== '') && (strcasecmp($billing_email, trim((string) $account_email)) !== 0);
+    return ($billing_email !== '') && ($account_email !== '') && (strcasecmp($billing_email, $account_email) !== 0);
+}
+
+/**
+ * The express order form kept in the session without the personal fields of
+ * its billing part and its recipients. The marks of its last submit go too:
+ * the page fills the recipients' fields only before one. Pure.
+ *
+ * @param array|null $form $_SESSION['software']['liveforms']['express_order'][0]
+ * @return array
+ */
+function pg_checkout_form_without_person($form)
+{
+    $kept = array();
+
+    foreach ((array) $form as $field => $value) {
+        if (
+            !preg_match('/^(?:billing|shipping_\d+)_(?:salutation|first_name|last_name|company|address_1|address_2|city|district|state|zip_code|country|address_type|phone_number|fax_number|email_address)$/', (string) $field)
+            && !in_array((string) $field, array('tax_number', 'tax_office', 'submit_update', 'submit_purchase_now'), true)
+        ) {
+            $kept[$field] = $value;
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * Empties the personal fields of an incomplete order, in the checkout form
+ * kept in the session and in the tables: the billing details with the custom
+ * billing form's answers (pg_cart_link_reset_billing()), each recipient's
+ * address with those of the custom shipping form. A recipient is then
+ * incomplete, as after a changed address, so its shipping method is asked
+ * again. The lines, the recipients' names and arrival dates, the applied gift
+ * cards and the offer code stay. The taxes are worked out again: the tax
+ * exemption goes too.
+ *
+ * @param int $order_id the session's order
+ * @return void
+ */
+function pg_guest_order_forget_person($order_id)
+{
+    if (isset($_SESSION['software']['liveforms']['express_order'][0])) {
+        $_SESSION['software']['liveforms']['express_order'][0] = pg_checkout_form_without_person($_SESSION['software']['liveforms']['express_order'][0]);
+    }
+
+    // The classic steps keep nothing but what was typed there and refused.
+    unset($_SESSION['software']['liveforms']['billing_information'], $_SESSION['software']['liveforms']['shipping_address_and_arrival']);
+
+    pg_cart_link_reset_billing($order_id, true);
+
+    foreach ((array) db_values("SELECT id FROM ship_tos WHERE order_id = '" . (int) $order_id . "'") as $ship_to_id) {
+        db_q(
+            "UPDATE ship_tos
+            SET salutation = '', first_name = '', last_name = '', company = '', address_1 = '', address_2 = '',
+                city = '', state = '', zip_code = '', country = '', address_type = '', address_verified = '0',
+                phone_number = '', complete = '0'
+            WHERE id = ?",
+            array((int) $ship_to_id));
+        pg_ship_to_district_save((int) $ship_to_id, '', '', '');
+        db_q("DELETE FROM form_data WHERE ship_to_id = ? AND ship_to_id != 0", array((int) $ship_to_id));
+    }
+
+    update_order_item_taxes();
 }
 
 /**
  * Notes, when a guest's order joins the account, the recipients whose address
- * the guest typed: their forms keep it (pg_checkout_saved_address()).
+ * the guest typed: their forms keep it (pg_checkout_saved_address()). An
+ * order of somebody else gets no note and loses its personal fields
+ * (pg_guest_order_forget_person()).
  *
  * @param array $order   orders row: id, billing_email_address
  * @param array $account id, email
@@ -107,7 +173,13 @@ function pg_guest_addresses_note($order, $account)
 {
     unset($_SESSION['ecommerce']['guest_addresses']);
 
-    if (pg_guest_order_of_another($order['billing_email_address'] ?? '', $account['email'] ?? '')) {
+    // The e-mail typed last goes before the stored one.
+    $typed_email = $_SESSION['software']['liveforms']['express_order'][0]['billing_email_address']['value'] ?? '';
+    $typed_email = is_string($typed_email) ? trim($typed_email) : '';
+
+    if (pg_guest_order_of_another(($typed_email !== '') ? $typed_email : ($order['billing_email_address'] ?? ''), $account['email'] ?? '')) {
+        pg_guest_order_forget_person((int) $order['id']);
+
         return;
     }
 

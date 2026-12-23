@@ -5,11 +5,10 @@ module: email_address_proof
 ---
 
 ## What was fixed?
-- A link opened after the old address had gone somewhere else (a second new address confirmed first, or the contact deleted) said "This address change is done already." although the change of that link was never made.
-- `pg_eap_link_state()` answers `gone` there and the page says "Nothing was changed: … is no longer in use here …", with no preferences link (#16547).
-- The same false "done" came back when the new address belonged to another contact (#16605): any contact on the new address counted.
-- Now `done` needs this link's own change. The link stores no contact id, so `pg_eap_change_made()` reads the audit line `pg_eap_confirm()` wrote: type `contact`, a contact that holds the new address now, `email_address` old before and new after, since the link's time minus 5 minutes. Otherwise `gone`. No schema.
-- Asked only when no contact has the old address and one has the new; without the audit table any contact on the new address counts, as before. Test: `tests/email_preferences_address_test.php`.
+- A link whose change was never made said "This address change is done already." (#16547, #16605).
+- `done` needs this link's own change: `pg_eap_change_made()` reads the audit line `pg_eap_confirm()` wrote for the contact the link names, `email_address` old before and new after, since the link's time minus 5 minutes. For a link that names none, any contact that holds the new address now, while none has the old one.
+- Every other link that cannot act is `invalid`, with one sentence (`email-preferences-address-proof.md`).
+- Without the audit table: the named contact holding the new address counts; for a link that names none, any contact on it. Test: `tests/email_preferences_address_test.php`.
 
 ## What read clean?
 - Signature: own purpose, both addresses normalised, swapped addresses, another key or time, a double opt-in or preferences HMAC never pass; future issue time over 5 minutes refused.

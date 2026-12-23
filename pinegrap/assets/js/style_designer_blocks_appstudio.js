@@ -86,7 +86,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ]);
     };
     var eyebrow = function (text, cls) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-primary' + (cls ? ' ' + cls : ''));
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary' + (cls ? ' ' + cls : ''));
     };
 
     return {

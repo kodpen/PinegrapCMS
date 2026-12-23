@@ -193,6 +193,62 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
 }
 
 /**
+ * The "Event places: a asked, b free" part of a line row's grey line, for a
+ * line that got fewer event places than it asked (places_taken), with the
+ * tickets it was issued all the same; '' otherwise. Pure.
+ *
+ * @param mixed    $taken   order_items.places_taken, null for not recorded
+ * @param int      $asked   the line's quantity
+ * @param int|null $tickets the line's tickets, null with tickets off
+ * @return string
+ */
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null)
+{
+    if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
+        return '';
+    }
+
+    $text = lang(array('string' => '{var:1} asked, {var:2} free', 'vars' => array((int) $asked, (int) $taken)));
+
+    if ($tickets !== null) {
+        $text .= '; ' . lang(array('string' => 'tickets issued: {var:1}', 'vars' => array((int) $tickets)));
+    }
+
+    return pg_order_view_line_meta_part(h(lang('Event places')), h($text));
+}
+
+/**
+ * The event places part of one line (pg_order_view_places_taken_fact()),
+ * from one read of the order's lines that got fewer than they asked.
+ *
+ * @param int $order_id
+ * @param int $order_item_id
+ * @return string
+ */
+function pg_order_view_line_places($order_id, $order_item_id)
+{
+    static $orders = array();
+
+    $order_id = (int) $order_id;
+
+    if (!isset($orders[$order_id])) {
+        $orders[$order_id] = array();
+
+        if (pg_schema_has('order_items', 'places_taken')) {
+            $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE event_tickets.order_item_id = order_items.id)" : "NULL";
+
+            foreach ((array) db_items("SELECT order_items.id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
+                FROM order_items
+                WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.places_taken < order_items.quantity)") as $line) {
+                $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets']);
+            }
+        }
+    }
+
+    return $orders[$order_id][(int) $order_item_id] ?? '';
+}
+
+/**
  * Lets a long word (a product code, an answer, an e-mail address) break
  * inside its cell, so it does not push an order's table wider than the
  * window or the mail. Used on the order screens' ready markup, whichever

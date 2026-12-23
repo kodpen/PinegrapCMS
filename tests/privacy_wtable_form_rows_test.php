@@ -169,7 +169,7 @@ function test_wtable_row_flow_step()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
-	pg_assert_same(1, preg_match_all('~\tupgrade_2026_11_0_wtable_row_flow\(\);\s+// 11\.0\.351\n~', $source));
+	pg_assert_same(1, preg_match_all('~\tupgrade_2026_11_0_wtable_row_flow\(\);\s+// 11\.0\.350\n~', $source));
 	pg_assert_true(preg_match('/^function upgrade_2026_11_0_wtable_row_flow\(\) \{\n(.*?)\n\}\n/ms', $source, $match) === 1);
 	pg_assert_contains("array('ws_wtable_rows', 'ws_wtable_row_bin')", $match[1]);
 	pg_assert_contains("install_add_column(\$table, 'added_by_flow', \"INT UNSIGNED NOT NULL DEFAULT 0\")", $match[1]);

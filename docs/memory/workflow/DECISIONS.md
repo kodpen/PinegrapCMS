@@ -646,6 +646,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-305.md: Does the e-mail of a reply to a form record carry the visitor's question? (owner, 2026-12-23, agent channel poll 384, message 5877)
 - decisions-made-product-305.md: Is a sale taken while a base currency move converts the prices? (architect, 2026-12-23)
 - decisions-made-product-305.md: How does the move tell an old amount from one staff changed meanwhile? (architect, 2026-12-23)
+- decisions-made-product-306.md: Which bank transfer orders does "cancel unpaid orders after N days" never touch? (architect, 2026-12-23)
+- decisions-made-product-306.md: With the ERP's foreign currency switch off, how is an invoice in another currency collected? (architect, 2026-12-23)
+- decisions-made-product-306.md: What is asked for a form's fee or a booking's deposit opened before a base currency move? (architect, 2026-12-23)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
@@ -1069,6 +1072,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-82.md: Does a Data table row keep which flow added it? (owner, 2026-12-22, agent channel poll 363, message 5453)
 - decisions-made-schema-83.md: Does an order line keep how many places it took? (owner, 2026-12-23, agent channel poll 372, message 5667)
 - decisions-made-schema-83.md: Is a delivery note written an address when an order ships to several? (owner, 2026-12-23, agent channel poll 381, message 5738)
+- decisions-made-schema-84.md: Does a product keep the day it was added? (owner, 2026-12-23, agent channel poll 385, message 5919)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1483,6 +1487,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
+- commerce/order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free"
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076)
 - commerce/order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing()
@@ -1866,7 +1871,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/shared-component-opened-alone.md: A shared component opened on its own in the designer (edit_system_style.php ?component=): who may, which design draws it, the one synthetic tab, Save writing only the component, the edit links
 - designer/signature-document-readings.md: Document hash of a signed form and a signed sales quote: what is bound, what stays out, and the readings that keep signatures made with an older hash unchanged.
 - designer/signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message
-- designer/signature-typed-name.md: Signing a signature form field by typing the name instead of drawing: what is posted, the server-drawn picture, what the strokes column holds, allowed letters, where "not drawn" is said.
+- designer/signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export.
 - designer/site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part
 - designer/sketch-overview.md: Start file of the Prototype view's Sketch tool: decisions, parts by label (Sketch, New page, Build the page, Page details, Describe the page, Read the picture), which file holds what
 - designer/sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept
@@ -2006,6 +2011,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/problem-report.md: Start file of the site problem report and Send feedback: what the owner decided, what a report holds and never holds, the rules every part keeps, which file holds what, what is still open
 - platform/proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which.
 - platform/record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439)
+- platform/renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left
 - platform/return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages
 - platform/search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, the job switch, Run now, where it is linked
 - platform/secure-mode-lockout-way-out.md: The loop guard's 500 page of a site locked out by Secure Mode behind an untrusted proxy points at test_secure_mode.php as the way out and never names a file constant

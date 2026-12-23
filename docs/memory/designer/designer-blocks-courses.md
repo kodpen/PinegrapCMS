@@ -8,10 +8,10 @@ description: The Online Courses block family (courses- prefix, own palette group
 - It is not the `course-` family (`style_designer_blocks_course.js`, group "Courses"): those are the member's progress, lessons, Mark as done and My courses, filled from the member's data ([[designer-blocks-course]]). This family holds plain palette blocks with sample content.
 
 ## Which blocks does it hold?
-- `courses-hero` (Online Courses: Classroom Hero): eyebrow, `h1`, lead, Browse courses (`btn-primary`) and Watch a free lesson (`btn-outline-secondary`), three facts.
+- `courses-hero` (Online Courses: Classroom Hero): eyebrow, `h1`, lead, Browse courses (`btn-primary`) and Watch a free lesson (`btn-secondary`: the outline was 3.29:1 in dark mode), three facts.
 - Beside it a lesson card: the video's picture (`ratio ratio-16x9`) with a round play button (`pg-courses-play`, `aria-hidden`), "Lesson 3 of 12", the lesson's `h2`, a watched bar (`progress` named "Lesson watched", fill `w-50`), what is left (`pg-courses-time`), "Up next" with two lessons (play or lock icon, length). The text rises on load, the card fades in after.
 - `courses-syllabus` (Online Courses: Syllabus): eyebrow "Curriculum", `h2`, a line; an `ol` of three modules (`pg-courses-module`: number square `pg-courses-num`, `h3`, lessons and minutes), each lesson a play icon and a "Free preview" badge (`bg-primary-subtle text-primary-emphasis`) on the first, a lock on the rest, its length; the project as the last line.
-- Beside it the enrol card (`pg-courses-enrol`, sticky from 992 px): price, one line, `h3` "This course includes" with five icon lines, Enrol now (`btn-primary`) and Watch the free lesson (`btn-outline-secondary`). The modules rise on view (stagger 120).
+- Beside it the enrol card (`pg-courses-enrol`, sticky from 992 px): price, one line, `h3` "This course includes" with five icon lines, Enrol now (`btn-primary`) and Watch the free lesson (`btn-secondary`). The modules rise on view (stagger 120).
 
 ## Why are these not reused blocks?
 - The hero is not `hero-split` or `school-hero`: its picture is a lesson in progress (play button, watched bar, up next). The syllabus is not `timeline-*`, `travel-itinerary` or `conference-agenda`: lessons grouped in modules with lengths and locks, beside an enrol card.

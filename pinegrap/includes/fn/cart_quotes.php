@@ -924,6 +924,26 @@ function pg_cart_quote_lines_summary(array $lines, $shown = 3)
 }
 
 /**
+ * Whom a quote is for, in the list: "name · company", as an order's address
+ * names both, or the one of them the contact has. The e-mail address is never
+ * read: the list opens with the store's right alone. Pure.
+ *
+ * @param array $contact first_name, last_name, company
+ * @return string unescaped, '' when the contact has neither
+ */
+function pg_cart_quote_contact_text(array $contact)
+{
+    $company = trim((string) ($contact['company'] ?? ''));
+    $name = pg_contact_heading_name(array(
+        'first_name' => $contact['first_name'] ?? '',
+        'last_name'  => $contact['last_name'] ?? '',
+        'company'    => $company,
+    ));
+
+    return (($company === '') || ($name === $company)) ? $name : $name . ' · ' . $company;
+}
+
+/**
  * The newest quotes for the panel, with whom each is for, who made it and its
  * lines (product name and quantity).
  *
@@ -984,7 +1004,7 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
     foreach ($rows as $index => $row) {
         // The row holds no e-mail address: the list opens with the store's
         // right alone, and a contact with nothing else goes by its number.
-        $rows[$index]['contact_name'] = pg_contact_heading_name($row);
+        $rows[$index]['contact_name'] = pg_cart_quote_contact_text($row);
         // A deleted contact leaves its id on the quote: the list names it so
         // and links nowhere.
         $rows[$index]['contact_found'] = ((int) $row['contact_found'] > 0);

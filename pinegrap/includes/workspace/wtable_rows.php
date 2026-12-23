@@ -585,7 +585,7 @@ function ws_wtable_via_value($via)
 
 /**
  * Has the step that keeps which flow added a row run
- * (ws_wtable_rows.added_by_flow and the bin's, 11.0.351)?
+ * (ws_wtable_rows.added_by_flow and the bin's, 11.0.350)?
  *
  * @return bool
  */

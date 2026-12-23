@@ -334,7 +334,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_user_number();            // 11.0.345
 	upgrade_2026_11_0_address_line_widths();    // 11.0.346
 	upgrade_2026_11_0_lost_product_groups();    // 11.0.347
-	upgrade_2026_11_0_wtable_row_flow();        // 11.0.351
+	upgrade_2026_11_0_places_taken();           // 11.0.348
+	upgrade_2026_11_0_block_rule_fixes_on_primary(); // 11.0.349
+	upgrade_2026_11_0_wtable_row_flow();        // 11.0.350
 
 }
 
@@ -12026,7 +12028,35 @@ function upgrade_2026_11_0_lost_product_groups() {
 
 }
 
-// 11.0.351 - The flow that added a Data table row: added_by_flow on
+// 11.0.348 - The event places an order line got: order_items.places_taken. A
+// date can lose its last places while an order waits for its payment, so a
+// line may get fewer places than it asked, and a cancel or a refund gives
+// back only those. It is the places the line has got so far, those its refunds
+// gave back included: a restored order takes its places again and writes the
+// figure anew. NULL is "not recorded": a line from before this step, or
+// one that takes no place; such a line gives back every place it asked, as
+// before. 0 is a line that got none. No row is filled and no key is added.
+function upgrade_2026_11_0_places_taken() {
+
+	install_add_column('order_items', 'places_taken', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now records how many event places it got, so a cancel or a refund gives back only those; earlier orders are not changed.');
+
+}
+
+// 11.0.349 - The list of 11.0.340 once more, for the sites that ran 11.0.343
+// before it held these texts: the Theatre stage picture keeps its 4 to 3
+// shape, and the Campsite marker, the Construction stages and the Courses play
+// button read on the primary colour in dark mode without a palette. Data only,
+// and a rule changed by hand stays, as in 11.0.340.
+function upgrade_2026_11_0_block_rule_fixes_on_primary() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
+	pg_designer_block_rule_fixes_run();
+
+}
+
+// 11.0.350 - The flow that added a Data table row: added_by_flow on
 // ws_wtable_rows and on the bin's copy (ws_wtable_row_bin). Only the flow box
 // "Add a row to a table" writes it (includes/workspace/steps.php); 0 is every
 // other row, and every row from before this step. A form submission deleted by

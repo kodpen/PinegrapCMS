@@ -395,6 +395,7 @@ $estimate_widgets = array(
                                         $detail(lang('Customer'), '', lang('Customer'), $customer_name(), true),
                                         $detail(lang('Contact by'), '', lang('Contact by'), $bound($estimate_contact, 'contact_method')),
                                         $detail(lang('Photos'), 'text-break', lang('Photos'), array(
+                                            $span('balcony-door.jpg', 'pg-field-value d-none', lang('Value'), $bind('photos')),
                                             $link('balcony-door.jpg', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'photos', 'text' => 'photos'))),
                                         ), true),

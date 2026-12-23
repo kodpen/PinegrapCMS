@@ -106,6 +106,12 @@ if ($pg_moved_input['call'] === 'ws_change_contact_address_kept') {
 	eval($pg_moved_source[0]);
 }
 
+// The recipient's contact, out of the module it is in.
+if ($pg_moved_input['call'] === 'pg_contact_of_recipient') {
+	preg_match('/^function pg_contact_of_recipient\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php'), $pg_moved_source);
+	eval($pg_moved_source[0]);
+}
+
 $pg_moved_seen['answer'] = call_user_func_array($pg_moved_input['call'], $pg_moved_input['args']);
 
 echo json_encode($pg_moved_seen);

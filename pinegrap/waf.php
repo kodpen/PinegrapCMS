@@ -3586,13 +3586,15 @@ function waf_rate_sweep()
  * and per new address (pg_eap_mail_allowed()); 'shipmail' is the guest
  * parcel lookup's daily failed-lookup count per e-mail address
  * (pg_shipment_lookup_email_failed()); 'dts' is a Data table token spent
- * on a row whose elapsed time it measured (pg_data_rows_token_spend()).
+ * on a row whose elapsed time it measured (pg_data_rows_token_spend());
+ * 'memlink' is the membership link form's daily count per account
+ * (pg_membership_link()).
  *
  * @return array scope => seconds
  */
 function waf_rate_long_scopes()
 {
-    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400);
+    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400);
 }
 
 /**

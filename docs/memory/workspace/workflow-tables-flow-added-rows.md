@@ -7,11 +7,11 @@ module: privacy
 ## Which Data table row goes when a form submission is deleted?
 - A row the flow box "Add a row to a table" wrote, whose record-link cell names the deleted submission, and its copy in the table's bin; by a retention rule (form submissions, passive contacts) and by a person's erasure alike. Also when a person edited the row later (`workflow/decisions-made-product-289.md`).
 - It stays when its link cell was emptied, or its link column was deleted: the row no longer names the submission.
-- A linked row without the mark (typed, imported, sent through the API or a live page, duplicated, or added before step 11.0.351) stays. Its cell keeps the id and shows "Deleted record", as a link to any deleted record does (`ws_refs_resolve()`).
+- A linked row without the mark (typed, imported, sent through the API or a live page, duplicated, or added before step 11.0.350) stays. Its cell keeps the id and shows "Deleted record", as a link to any deleted record does (`ws_refs_resolve()`).
 - A submission deleted by hand in the panel takes no row; the decision covers the two paths above.
 
 ## How is the mark kept?
-- `added_by_flow` on `ws_wtable_rows` and `ws_wtable_row_bin` (step 11.0.351): the flow's id, 0 for every other write; read and written behind `ws_wtable_flow_mark_ready()`.
+- `added_by_flow` on `ws_wtable_rows` and `ws_wtable_row_bin` (step 11.0.350): the flow's id, 0 for every other write; read and written behind `ws_wtable_flow_mark_ready()`.
 - `ws_wtable_row_create()` takes it as an argument of its own, passed by `ws_step_row_do()` alone. It is never read from `$input`, which an API caller fills. An edit does not touch it; the bin and a restore keep it.
 - No API answer and no webhook carries it.
 

@@ -56,9 +56,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only.
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
     var eyebrow = function (text) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary mb-2');
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary mb-2');
     };
 
     // ── Counter hero ────────────────────────────────────────────────────

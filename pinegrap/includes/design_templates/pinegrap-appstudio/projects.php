@@ -285,8 +285,10 @@ $project_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $pro
 // $children, the nodes it is made of.
 $project_detail_line = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $project_bound = function ($sample, $field) use ($bind) {
@@ -352,6 +354,7 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                                     $project_detail_line(lang('Client'), '', lang('Client'), $project_person(), true),
                                     $project_detail_line(lang('Company'), '', lang('Company'), $project_bound(lang('Sample Company'), 'company')),
                                     $project_detail_line(lang('Specs or sketches'), 'text-break', lang('Documents'), array(
+                                        $span('app-brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                                         $link('app-brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                             '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                     ), true),

@@ -66,6 +66,25 @@
  *                                               service; the subscription itself
  *                                               ends store-side
  *
+ * One more operation of the store mode belongs to the checkout: an order that
+ * charges nothing today but has a subscription to renew
+ * (pg_subscription_checkout_card_step()) saves the card without a payment:
+ *
+ *   pg_payment_<key>_save_card($order, $payment)
+ *                                               keep the card the visitor submitted
+ *                                               ($payment: as for authorize()) for
+ *                                               the renewals; nothing is charged or
+ *                                               held. Answers saved with card_ref,
+ *                                               and card_last4 when the service
+ *                                               gives it; redirect, with the state
+ *                                               complete() needs, when the visitor
+ *                                               must confirm on a page; or a
+ *                                               failure, which is a failed payment
+ *
+ * Its form is prepare() with an amount of 0. complete() answers saved for a
+ * visitor back from that page, and notify() for the service's own message
+ * about it.
+ *
  * A driver that does not define one of them does not support it:
  * pg_payment_call() answers a failure, as for any operation.
  *
@@ -163,6 +182,7 @@ function pg_payment_operations()
         'charge_renewal'      => 1,
         'update_card'         => 1,
         'subscription_cancel' => 1,
+        'save_card'           => 2,
     );
 }
 
@@ -201,12 +221,13 @@ function pg_payment_capability_names()
  *   redirect   the visitor continues at redirect_url, or with html
  *   refunded   refund() gave the amount back
  *   cancelled  cancel() voided the payment
+ *   saved      nothing was charged; the card is kept for renewals (card_ref)
  *
  * @return array
  */
 function pg_payment_statuses()
 {
-    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled');
+    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved');
 }
 
 /**
@@ -221,8 +242,13 @@ function pg_payment_operation_statuses($operation)
 {
     switch ((string) $operation) {
         case 'authorize':
-        case 'complete':
             return array('paid', 'authorized', 'pending', 'redirect');
+
+        case 'complete':
+            return array('paid', 'authorized', 'pending', 'redirect', 'saved');
+
+        case 'save_card':
+            return array('saved', 'redirect');
 
         case 'capture':
             return array('paid');
@@ -243,7 +269,7 @@ function pg_payment_operation_statuses($operation)
             return array('cancelled');
 
         case 'notify':
-            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled');
+            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved');
     }
 
     return array();
@@ -490,7 +516,7 @@ function pg_payment_failure_logged($error, $log)
  * caller would otherwise record a payment nobody can account for: no status
  * where the operation must give one, a status the operation cannot have, a
  * redirect with neither an https address nor a page, a callback that names
- * no order.
+ * no order, a saved card without the token that charges it.
  *
  * @param string $operation pg_payment_operations() key, '' for none
  * @param mixed  $answer    what the driver returned
@@ -609,6 +635,11 @@ function pg_payment_answer($operation, $answer)
         $shape['unclear'] = true;
         $shape['status'] = '';
         $shape['error'] = lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.');
+    } elseif (($shape['status'] === 'saved') && ($shape['card_ref'] === '')) {
+        // Nothing was charged, so the visitor can simply try again.
+        $shape['success'] = false;
+        $shape['status'] = '';
+        $shape['error'] = lang('Your card could not be saved. Please try again or use another card.');
     }
 
     if ($shape['status'] !== 'redirect') {
@@ -920,13 +951,20 @@ function pg_payment_call($key, $operation, $args = array())
     }
 
     $answer = pg_payment_answer($operation, $answer);
+
+    // The order cost nothing when the visitor left to confirm the card and
+    // costs something now: a saved card does not pay for it.
+    if (($operation === 'complete') && ($answer['status'] === 'saved') && ((int) round((float) $args[1]) > 0)) {
+        $answer = array('log' => $answer['log']) + pg_payment_failure(lang('Your order has an amount to pay now, and only your card was saved. Nothing was charged. Please review your order and try again.'), $answer['raw']);
+    }
+
     pg_payment_keep_record($key, $operation, $answer);
 
     if (($priced !== array()) && $answer['success'] && in_array($answer['status'], array('paid', 'authorized', 'pending'), true)) {
         pg_base_move_order_keep($returned, $priced);
     }
 
-    if (in_array($operation, array('authorize', 'complete'), true)) {
+    if (in_array($operation, array('authorize', 'complete', 'save_card'), true)) {
         $answer['state'] = pg_payment_state_currency($answer['state'], $args[0], defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
     }
 

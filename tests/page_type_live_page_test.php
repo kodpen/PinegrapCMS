@@ -64,7 +64,7 @@ function test_system_screen_live_lookups_used()
 	$files = array(
 		'my_account_profile.php' => "pg_page_type_live_row('my account profile')",
 		'update_address_book.php' => "pg_page_type_live_row('update address book')",
-		'membership_entrance.php' => "pg_page_type_live_row('membership entrance'",
+		'includes/fn/membership_link.php' => "pg_page_type_live_row('membership entrance'",
 		'order_history_view_order.php' => "pg_page_type_live_row('view order')",
 		'email_preferences.php' => "pg_page_type_live_row('email preferences'",
 	);

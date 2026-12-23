@@ -454,9 +454,55 @@ function pg_subscription_checkout_lines($lines, $recurring_mode, $card_ref)
 }
 
 /**
+ * The order lines a subscription is charged for: recurring, with a price.
+ * Pure.
+ *
+ * @param array $lines order lines as pg_order_lines_sql() reads them
+ * @return array
+ */
+function pg_subscription_checkout_priced_lines($lines)
+{
+    return array_values(array_filter(is_array($lines) ? $lines : array(), function ($line) {
+        return !empty($line['recurring']) && ((int) ($line['price'] ?? 0) > 0);
+    }));
+}
+
+/**
+ * What a checkout asks of the chosen payment driver, so that the order's
+ * subscriptions have a card to renew from:
+ *
+ *   pay         something is charged today; that payment keeps the card
+ *   save_card   nothing is charged today; the driver's save_card() keeps it
+ *   no_renewal  nothing is charged today and the driver cannot keep a card
+ *               without a payment: the subscriptions will not renew
+ *   ''          nothing is charged, today or later: nothing is asked
+ *
+ * Not asked for a legacy gateway: it has no driver and keeps its own
+ * recurring profiles. Pure.
+ *
+ * @param array  $lines          order lines as pg_order_lines_sql() reads them
+ * @param string $recurring_mode pg_payment_recurring_mode() of the chosen driver
+ * @param bool   $can_save_card  pg_payment_can($driver, 'save_card')
+ * @param bool   $charged_today  the order takes a payment today
+ * @return string
+ */
+function pg_subscription_checkout_card_step($lines, $recurring_mode, $can_save_card, $charged_today)
+{
+    if ($charged_today) {
+        return 'pay';
+    }
+
+    if (!pg_subscription_checkout_priced_lines($lines)) {
+        return '';
+    }
+
+    return (($recurring_mode === 'store') && $can_save_card) ? 'save_card' : 'no_renewal';
+}
+
+/**
  * Whether a checkout is refused on a driver that runs subscriptions itself:
- * it charges nothing today and every priced recurring line starts later.
- * The card is stored only with a payment, so such an order would leave
+ * it charges nothing today, every priced recurring line starts later and the
+ * card cannot be saved without a payment, so the order would leave
  * subscriptions with no card to charge. The legacy gateways keep their own
  * profiles and are never refused here. Pure.
  *
@@ -464,29 +510,23 @@ function pg_subscription_checkout_lines($lines, $recurring_mode, $card_ref)
  * @param string $recurring_mode pg_payment_recurring_mode() of the chosen driver
  * @param bool   $charged_today  the order takes a payment today
  * @param string $today          Y-m-d
+ * @param bool   $can_save_card  the checkout saves the card with the driver's
+ *                               save_card(); false for one that never calls it
  * @return bool
  */
-function pg_subscription_checkout_starts_later_only($lines, $recurring_mode, $charged_today, $today)
+function pg_subscription_checkout_starts_later_only($lines, $recurring_mode, $charged_today, $today, $can_save_card = false)
 {
-    if (($recurring_mode !== 'store') || $charged_today || !is_array($lines)) {
+    if (($recurring_mode !== 'store') || (pg_subscription_checkout_card_step($lines, $recurring_mode, $can_save_card, $charged_today) !== 'no_renewal')) {
         return false;
     }
 
-    $later = false;
-
-    foreach ($lines as $line) {
-        if (empty($line['recurring']) || ((int) ($line['price'] ?? 0) <= 0)) {
-            continue;
-        }
-
+    foreach (pg_subscription_checkout_priced_lines($lines) as $line) {
         if ((string) ($line['recurring_start_date'] ?? '') <= (string) $today) {
             return false;
         }
-
-        $later = true;
     }
 
-    return $later;
+    return true;
 }
 
 /* ---------------------------------------------------------------------------

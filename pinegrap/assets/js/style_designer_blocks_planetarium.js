@@ -99,7 +99,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return kit.section('py-5 bg-body-tertiary', _sdT('Planetarium (Tonight\'s Sky)'), [
             kit.row(_sdT('Tonight Row'), [
                 kit.col(_sdT('Sky Column'), [
-                    kit.h('span', _sdT('Tonight\'s sky'), 'd-block small fw-bold text-uppercase text-primary mb-2'),
+                    kit.h('span', _sdT('Tonight\'s sky'), 'd-block small fw-bold text-uppercase text-body-secondary mb-2'),
                     kit.h('h2', _sdT('Clear enough to look up'), 'display-6 fw-bold mb-3'),
                     kit.div('mb-4', _sdT('Telescope Status'), [
                         pill('text-bg-success', 'bi-check-circle-fill', _sdT('Telescopes open tonight'))
@@ -227,7 +227,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.div('d-flex align-items-center gap-3 mb-3', _sdT('Object Head'), [
                         orb('bg-primary-subtle text-primary-emphasis', [kit.icon(icon)]),
                         kit.div('', _sdT('Object Kind'), [
-                            kit.h('span', kind, 'd-block small fw-bold text-uppercase text-primary'),
+                            kit.h('span', kind, 'd-block small fw-bold text-uppercase text-body-secondary'),
                             kit.h('h3', name, 'h5 fw-bold mb-0')
                         ])
                     ]),

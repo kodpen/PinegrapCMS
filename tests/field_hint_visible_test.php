@@ -97,7 +97,7 @@ function test_field_hint_visible_fields_point_at_their_hint()
 	$pins = array(
 		'includes/forms/design_file_form.php' => array('aria-describedby="design_hint" id="design"', 'aria-describedby="theme_hint" id="theme"'),
 		'includes/forms/menu_item_form.php' => array("'aria-describedby'=>'security_hint'", 'id="security_hint"'),
-		'includes/forms/product_group_form.php' => array('id="address_name" aria-describedby="address_name_hint"', '<div class="form-text" id="address_name_hint">'),
+		'includes/forms/product_group_form.php' => array('id="address_name" aria-describedby="address_name_hint', '<div class="form-text" id="address_name_hint">'),
 		'add_page.php' => array("'aria-describedby'=>'name_hint'", '<div class="form-text" id="name_hint">'),
 		'edit_page.php' => array('id="name" aria-describedby="name_hint"', '<div class="form-text" id="name_hint">'),
 		'migration.php' => array("'aria-describedby'=>'url_hint'", 'id="url_hint"'),

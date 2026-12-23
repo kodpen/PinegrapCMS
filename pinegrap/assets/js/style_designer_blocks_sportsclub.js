@@ -89,7 +89,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.div('text-center', _sdT('Kick-off'), [
                                 kit.h('span', _sdT('Saturday'), 'd-block small text-body-secondary'),
                                 kit.time('15:00', _sdT('3:00 pm'), 'd-block display-6 pg-sc-score', _sdT('Kick-off Time')),
-                                kit.h('span', _sdT('vs'), 'd-block small fw-semibold text-uppercase text-primary')
+                                kit.h('span', _sdT('vs'), 'd-block small fw-semibold text-uppercase text-body-secondary')
                             ]),
                             side(_sdT('RR'), _sdT('Riverside Rovers'), _sdT('Away side'))
                         ]), 'slide-up', 'view', 150),
@@ -112,7 +112,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.h('span', _sdT('Hillside Athletic'), 'fw-semibold text-end')
                                 ]),
                                 kit.p(_sdT('A late header from a corner settled it in front of a full stand.'), 'small text-body-secondary mb-3'),
-                                kit.link(_sdT('Match report'), '#', 'link-primary fw-semibold mt-auto', _sdT('Report Link'))
+                                kit.link(_sdT('Match report'), '#', 'link-body-emphasis fw-semibold mt-auto', _sdT('Report Link'))
                             ])
                         ]), 'fade', 'view')
                     ], '4')
