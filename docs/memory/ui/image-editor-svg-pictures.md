@@ -10,7 +10,7 @@ module: image_editor, image_editor_svg_pictures, image_editor_words
 - The whole import is one undo step. The drawing's texts stay in the art; "Take the words out" does them (`ui/image-editor-svg-words.md`).
 
 ## Who decides which picture comes out?
-- `ws_canvas_words_svg()` alone, called with `$texts = false` by `pg_image_editor_svg_pictures()` (`includes/fn/image_editor_svg_pictures.php`, loaded by the import action); there is no twin in JavaScript. The browser lays the answer (`pg_image_editor_svg_pictures.js`).
+- `ws_canvas_words_svg()` alone, called with `$texts = false` by `pg_image_editor_svg_pictures()` (`includes/fn/image_editor_svg_pictures.php`, loaded by the import action); there is no twin in JavaScript. The browser lays the answer (`pg_image_editor_svgpictures.js`).
 - The import request sends `taken`, the document's ids; without it `svg_import` answers the cleaned drawing alone, as before.
 - Imports run one after the other (`importSvgRequest()`), so two files dropped together never get the same ids.
 

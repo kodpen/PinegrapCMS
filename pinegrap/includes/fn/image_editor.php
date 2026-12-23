@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'light', 'style', 'menu');
 }
 
 /**
@@ -5606,6 +5606,18 @@ function pg_image_editor_strings_svg()
         'svgWord_long'      => lang('It is too long for one text layer.'),
         'svgWord_covered'   => lang('A part of the drawing that cannot be split lies over it.'),
         'svgWord_reused'    => lang('The drawing uses it more than once.'),
+    );
+}
+
+/**
+ * The labels of the pictures an imported SVG leaves as layers
+ * (pg_image_editor_svgpictures.js).
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_svgpictures()
+{
+    return array(
         'svgPicsOut'        => lang('{n} pictures of the drawing are layers now.'),
         'svgPicsOutOne'     => lang('1 picture of the drawing is a layer now.'),
         'svgPicsStayed'     => lang('{n} pictures stayed in the drawing, so the canvas can only be saved as a flat picture.'),

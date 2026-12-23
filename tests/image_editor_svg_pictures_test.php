@@ -5,7 +5,7 @@
  * Tests for the pictures written inside an SVG that Import takes out as
  * picture layers: the answer of the action svg_import
  * (includes/fn/image_editor_svg_pictures.php), and in
- * assets/js/pg_image_editor_svg_pictures.js where they are laid and what the
+ * assets/js/pg_image_editor_svgpictures.js where they are laid and what the
  * person is told.
  *
  * @author      Erdal Güral (Kodpen)
@@ -158,7 +158,7 @@ function image_editor_svg_pictures_node($script)
 	file_put_contents($file, 'var none = function () {}, M = require(' . json_encode($js . 'pg_image_editor_model.js') . ');' . "\n"
 		. 'var Editor = function () {}; Editor.layerTypes = {}; Editor.views = []; Editor.stillNotes = [];' . "\n"
 		. 'global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, SVGNS: "", t: function (k) { return k + " {n} {types}"; }, el: none, section: none, swatches: none } } };' . "\n"
-		. 'require(' . json_encode($js . 'pg_image_editor_svg.js') . '); require(' . json_encode($js . 'pg_image_editor_svg_pictures.js') . ');' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor_svg.js') . '); require(' . json_encode($js . 'pg_image_editor_svgpictures.js') . ');' . "\n"
 		. 'var W = Editor.svgPictures;' . "\n" . $script);
 
 	$out = array();
@@ -201,6 +201,6 @@ function test_image_editor_svg_pictures_notice()
 		'svgPicsStayedOne 1 {types} svgPic_filter {n} {types}'), $r, 'what came out, what stayed and why, what was left out');
 
 	foreach (array('svgPicsOut', 'svgPicsOutOne', 'svgPicsStayed', 'svgPicsStayedOne', 'svgPicsLeft', 'svgPic_filter', 'svgPic_slant') as $key) {
-		pg_assert_true(!empty(pg_image_editor_strings_svg()[$key]), 'a sentence for ' . $key);
+		pg_assert_true(!empty(pg_image_editor_strings_svgpictures()[$key]), 'a sentence for ' . $key);
 	}
 }
