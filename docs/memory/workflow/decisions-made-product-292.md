@@ -24,7 +24,7 @@ description: Decisions made, product part 292 (2026-12-23, architect): an unread
 - Such groups also came from the new product screen's group mode, the product import and a template's installation. Each is fixed as its own bug: a live group is never made under a binned or missing parent, it goes under the root and the answer says so; a binned group never matches by name.
 
 ## What happens when an event's last place goes while a shopper is paying? (architect, 2026-12-23, #18222)
-- Answered by the owner's rule for stock (poll 172, `decisions-made-product-86.md`: a warning, no lock, no automatic refund). The order completes as submitted, the places left stop at 0, the team gets the `oversold` bell. Showing on the order screen how many places were asked and how many there were, and giving back only the places taken on a cancel or return, needs a column: asked of the owner (agent channel poll 372, message 5667).
+- Answered by the owner's rule for stock (poll 172, `decisions-made-product-86.md`: a warning, no lock, no automatic refund). The order completes as submitted, the places left stop at 0, the team gets the `oversold` bell. Showing on the order screen how many places were asked and how many there were, and giving back only the places taken on a cancel or return, needed a column: approved (`decisions-made-schema-83.md`).
 - Holding a place while a payment runs needs a new yes from the owner (`architect-open-items-2.md`).
 
 Related: docs/memory/commerce/stock-holds.md, docs/memory/waf/db-guard-hunt.md, docs/memory/commerce/api-catalog-recycle-bin.md, docs/memory/core/sealed-values-census.md
