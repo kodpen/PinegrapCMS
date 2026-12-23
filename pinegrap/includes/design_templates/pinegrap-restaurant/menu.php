@@ -156,17 +156,21 @@ $dish_list_config = function ($more) {
         'order_by_direction'  => 'ASC',
     ), $more);
 };
+// The events still to come, today's among them: the lists and the event's
+// own page read the same rule, so an old link never offers a place at an
+// event that is over.
+$coming_events = array(
+    array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
+);
 // A list of the Events form's events from today on, the nearest first.
-$event_list_config = function ($more) {
+$event_list_config = function ($more) use ($coming_events) {
     return array_merge(array(
         'regionType'          => 'form_list_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'detail_page_id'      => '{{tab:event}}',
         'order_by_field'      => 'event_date',
         'order_by_direction'  => 'ASC',
-        'filters'             => array(
-            array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
-        ),
+        'filters'             => $coming_events,
         'empty_message'       => lang('No events planned right now. Subscribe to the newsletter to hear about the next ones.'),
     ), $more);
 };
@@ -609,6 +613,7 @@ $menu_widgets['event_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'access_control'      => 'public',
+        'filters'             => $coming_events,
         'not_found_message'   => lang('This event could not be found. It may have passed, or the page was renamed.'),
     ),
     'tree'   => $widget_root(array(

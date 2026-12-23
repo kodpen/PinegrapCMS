@@ -193,6 +193,7 @@ function test_restaurant_events_form_lists_and_links()
 		pg_assert_same('{{tab:event}}', $cfg['detail_page_id'], "$key: the event page");
 	}
 	pg_assert_same(3, $w['home_events']['config']['max_results'], 'three on the home');
+	pg_assert_same($w['events_list']['config']['filters'], $w['event_detail']['config']['filters'], 'the page of an event that is over offers no place');
 	$links = 0;
 	foreach (array($w['events_list']['tree'], $w['event_detail']['tree']) as $tree) {
 		$nodes = array();
