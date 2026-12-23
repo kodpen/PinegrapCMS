@@ -558,12 +558,32 @@ function ws_agent_change_undo($viewer, $change_id)
         return $fail(lang('The record changed after this change, so it cannot be undone.'));
     }
 
-    $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], ($reverse['action'] === 'delete') ? array() : $laid['values'], false);
+    $values = ($reverse['action'] === 'delete') ? array() : $laid['values'];
+    $opt_in_plan = ($type === 'contact') ? ws_contact_opt_in_plan($change, (array) $laid['record']) : null;
+
+    if (($opt_in_plan !== null) && ($reverse['action'] !== 'delete')) {
+        // An opt-in alone that may have been answered since: nothing is left
+        // to put back.
+        if ($opt_in_plan['held'] && !$opt_in_plan['others'] && (array_keys($values) === array('opt_in'))) {
+            $release();
+
+            return $fail(lang('The record changed after this change, so it cannot be undone.'));
+        }
+
+        $values['__opt_in'] = $opt_in_plan;
+    }
+
+    $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
 
     if (!$done['ok']) {
         $release();
 
         return $fail($done['error']);
+    }
+
+    // The contact made here is gone; the others with its address stay.
+    if (($opt_in_plan !== null) && ($reverse['action'] === 'delete')) {
+        ws_contact_opt_in_others_back($opt_in_plan);
     }
 
     $types = ws_change_types();
@@ -576,7 +596,10 @@ function ws_agent_change_undo($viewer, $change_id)
         $tag = ($types[$type]['tag'] !== '')
             ? '<#' . $types[$type]['tag'] . ':' . (int) $change['record_id'] . '>'
             : '“' . ws_change_record_name($type, $laid['record']) . '” (' . $types[$type]['label'] . ')';
-        $body = lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
+        // Every member of the channel reads this: what stays is not named.
+        $body = (($opt_in_plan !== null) && $opt_in_plan['held'])
+            ? lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it, except what may have been answered since.', 'vars' => array($tag, $proposer)))
+            : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
