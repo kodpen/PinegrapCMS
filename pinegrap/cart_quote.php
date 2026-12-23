@@ -100,7 +100,7 @@ if ($view['state'] === 'open') {
             . '<input type="hidden" name="t" value="' . h($token) . '">'
             . '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-cart-plus me-1" aria-hidden="true"></i>' . h(lang('Add to Cart')) . '</button>'
             . '<p class="pg-cart-quote-fine">' . h(lang('Prices are the store\'s current prices, shown in the cart before you order.'))
-            . (($view['valid_until'] > 0) ? ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => date('d.m.Y H:i', $view['valid_until'])))) : '')
+            . (($view['valid_until'] > 0) ? ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => pg_short_time_text($view['valid_until'])))) : '')
             . '</p></form>';
     } else {
         $card .= '<p class="pg-cart-quote-meta">' . h(lang('None of the products of this cart quote can be ordered now.')) . '</p>' . pg_mail_link_shop_html();

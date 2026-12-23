@@ -1433,7 +1433,7 @@ function ws_mail_card_answered_html($conversation, $who)
         return '';
     }
 
-    $when = function_exists('ws_time_label') ? ws_time_label($out) : date('d.m.Y H:i', $out);
+    $when = function_exists('ws_time_label') ? ws_time_label($out) : pg_short_time_text($out);
     $parts = array_filter(array(lang('Answered'), (string) $who, $when), 'strlen');
 
     // Look A's status pill (the owner's rule for new parts inside a channel).

@@ -133,7 +133,7 @@ function pg_install_ui_rollback($offers)
             . '<input type="radio" class="pg-choice-input radio" name="update_rollback_name" id="' . $id . '" value="' . h($offer['name']) . '" aria-describedby="' . $id . '_line"' . (($index === 0) ? ' checked' : '') . '>'
             . '<label class="pg-install-backup-text" for="' . $id . '">'
             . '<span class="pg-list-row-title">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array($offer['version'])))) . '</span>'
-            . '<span class="pg-text-meta" id="' . $id . '_line">' . h(date('d.m.Y H:i', (int) $offer['created'])) . ' · ' . h($offer['name']) . '</span>'
+            . '<span class="pg-text-meta" id="' . $id . '_line">' . h(pg_install_short_time_text((int) $offer['created'])) . ' · ' . h($offer['name']) . '</span>'
             . '</label>'
             . '</div>';
     }

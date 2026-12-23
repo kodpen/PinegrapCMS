@@ -2358,7 +2358,7 @@ function install_preflight_checks($versions, $from_key) {
 
 			$checks[] = array(
 				'label' => lang('Last run'),
-				'value' => lang(array('string' => 'stopped at {var:1}', 'vars' => $last['version'])) . (($last['time'] > 0) ? ' · ' . date('d.m.Y H:i', $last['time']) : ''),
+				'value' => lang(array('string' => 'stopped at {var:1}', 'vars' => $last['version'])) . (($last['time'] > 0) ? ' · ' . pg_install_short_time_text($last['time']) : ''),
 				'state' => 'warning',
 				'detail' => $last['message'] . (($last['statement'] != '') ? ' — ' . $last['statement'] : '')
 			);

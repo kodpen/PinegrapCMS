@@ -100,7 +100,7 @@ function ws_channel_gone_owner_line($channel, $name, $next)
  */
 function ws_channel_gone_conclude_line($purge)
 {
-    return lang(array('string' => 'Nobody is left in this discussion, so it was concluded. It is kept until {var:1}, then deleted; its decisions and tasks stay in the channel.', 'vars' => date('d.m.Y', (int) $purge)));
+    return lang(array('string' => 'Nobody is left in this discussion, so it was concluded. It is kept until {var:1}, then deleted; its decisions and tasks stay in the channel.', 'vars' => pg_short_time_text((int) $purge, 'date')));
 }
 
 /**

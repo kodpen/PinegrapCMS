@@ -116,11 +116,15 @@
         }
     }
 
-    // "Mon 16.11", as the list's rows write a day.
+    // "Mon 16.11" ("Mon 11/16" with the month first), as the list's rows
+    // write a day.
     function dayText(iso) {
-        var part = String(iso).split('-');
+        return dateName(iso, { weekday: 'short' }) + ' ' + window.PGWsDates.text(Date.parse(iso + 'T12:00:00Z') / 1000, 'day', 'UTC');
+    }
 
-        return dateName(iso, { weekday: 'short' }) + ' ' + part[2] + '.' + part[1];
+    // A time field's "16:05" on the site's clock; '' for none.
+    function clockText(value) {
+        return value ? window.PGWsDates.text(Date.parse('2000-01-01T' + value.slice(0, 5) + ':00Z') / 1000, 'time', 'UTC') : '';
     }
 
     // ── The chips and "Add to the task" (pure) ───────────────────────────
@@ -1208,7 +1212,7 @@
                 remind.time.value = time.value;
                 remind.time.dispatchEvent(new Event('change'));
                 closePicker(true);
-                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + time.value : ''));
+                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + clockText(time.value) : ''));
             });
         }
 
@@ -2901,7 +2905,7 @@
                 return valueChip(ctx, 'people', 'bi-person-plus', t('people'), opts('people', { tone: 'add' }));
             case 'due':
                 var today = localToday();
-                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + f.remind.time.value : '';
+                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + clockText(f.remind.time.value) : '';
 
                 return valueChip(ctx, key, 'bi-calendar3', dayText(values.due_date) + time,
                     opts('due', { tone: dueTone({ due_date: values.due_date, overdue: values.due_date < today }, today) }));

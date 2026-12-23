@@ -497,7 +497,7 @@ function ws_recurrence_label($series)
     $end = (string) ($series['end_date'] ?? '');
 
     if (($end !== '') && ($end !== '0000-00-00')) {
-        $label .= ' · ' . lang(array('string' => 'until {var:1}', 'vars' => date('d.m.Y', strtotime($end . ' 12:00:00'))));
+        $label .= ' · ' . lang(array('string' => 'until {var:1}', 'vars' => pg_short_time_text(strtotime($end . ' 12:00:00'), 'date')));
     }
 
     return $label;
