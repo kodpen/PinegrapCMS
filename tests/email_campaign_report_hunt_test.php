@@ -124,3 +124,15 @@ function test_email_campaign_report_finished_campaign_is_closed()
 	pg_assert_contains('created_timestamp < (UNIX_TIMESTAMP() - 900)', $query, 'not one still being written');
 	pg_assert_contains('pg_email_campaigns_finished_query()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_campaign_job.php'));
 }
+
+// Send Campaign with nobody left (everybody opted out meanwhile) does not
+// say that the campaign was sent to all recipients.
+function test_email_campaign_report_nobody_left_is_said()
+{
+	$summary = pg_email_campaign_send_summary(0, 0, 0, 0);
+
+	pg_assert_true($summary['complete'], 'the campaign is over');
+	pg_assert_same(false, $summary['all_sent'], 'nothing was sent');
+	pg_assert_same(lang('Nothing Was Sent'), $summary['heading']);
+	pg_assert_same(true, pg_email_campaign_send_summary(2, 2, 0, 0)['all_sent']);
+}

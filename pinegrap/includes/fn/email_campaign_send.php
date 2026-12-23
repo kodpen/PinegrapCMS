@@ -582,9 +582,20 @@ function pg_email_campaign_send_summary($total, $delivered, $failed, $waiting, $
         $percent = 99;
     }
 
-    if ($all_sent || ($total === 0)) {
+    // Everybody opted out since the campaign was made.
+    if ($total === 0) {
         return array(
-            'percent' => ($total === 0) ? 100 : $percent,
+            'percent' => 100,
+            'all_sent' => false,
+            'complete' => true,
+            'heading' => lang('Nothing Was Sent'),
+            'message' => lang('Nobody was left to send to: the recipients have opted out since the campaign was created.'),
+        );
+    }
+
+    if ($all_sent) {
+        return array(
+            'percent' => $percent,
             'all_sent' => true,
             'complete' => true,
             'heading' => lang('Campaign Sent'),
