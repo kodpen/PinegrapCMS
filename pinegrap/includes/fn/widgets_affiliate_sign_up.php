@@ -71,11 +71,12 @@ function pg_aff_handler_next_page_id($row)
 
 /**
  * The form's starting values for a visitor who has not posted it: the
- * contact's business address, company and website, as the classic page
+ * contact's business address, affiliate name and website, as the classic page
  * prefills them; the website box opens empty when there is none
  * (pg_aff_website_box()).
  *
- * @param array|null $contact contacts columns, null without a contact
+ * @param array|null $contact contacts columns and affiliate_earned
+ *                            (pg_aff_code_earned()), null without a contact
  * @return array control name => value
  */
 function pg_aff_prefill($contact)
@@ -96,10 +97,41 @@ function pg_aff_prefill($contact)
         'phone_number'      => $v('business_phone'),
         'fax_number'        => $v('business_fax'),
         'email_address'     => $v('email_address'),
-        'affiliate_name'    => $v('company'),
+        'affiliate_name'    => pg_aff_name_box($v('affiliate_name'), $v('company')),
         'affiliate_website' => pg_aff_website_box($v('website')),
-        'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved')),
+        'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved'), !empty($c['affiliate_earned'])),
     );
+}
+
+/**
+ * The value the Affiliate / Company Name box opens with: the affiliate name
+ * the contact has, else its company. Pure.
+ *
+ * @param mixed $affiliate_name contacts.affiliate_name
+ * @param mixed $company        contacts.company
+ * @return string
+ */
+function pg_aff_name_box($affiliate_name, $company)
+{
+    return (trim((string) $affiliate_name) !== '') ? (string) $affiliate_name : (string) $company;
+}
+
+/**
+ * The company the sign-up form writes beside the affiliate name: the posted
+ * name, unless the contact is known under an affiliate name and has a
+ * company of another name, which stays. Pure.
+ *
+ * @param mixed $posted         the posted affiliate_name
+ * @param mixed $affiliate_name contacts.affiliate_name before the save
+ * @param mixed $company        contacts.company before the save
+ * @return string
+ */
+function pg_aff_company($posted, $affiliate_name, $company)
+{
+    $affiliate_name = trim((string) $affiliate_name);
+    $own_company = trim((string) $company);
+
+    return (($affiliate_name !== '') && ($own_company !== '') && ($own_company !== $affiliate_name)) ? (string) $company : (string) $posted;
 }
 
 /**
@@ -120,13 +152,27 @@ function pg_aff_website_box($value)
 }
 
 /**
+ * Whether the program approves this application by itself: the setting is on
+ * and the contact holds no affiliate code yet. A contact that has a code and
+ * is not approved waits for the staff. Pure.
+ *
+ * @param bool  $automatic AFFILIATE_AUTOMATIC_APPROVAL
+ * @param mixed $stored    contacts.affiliate_code, null without a contact
+ * @return bool
+ */
+function pg_aff_approves_itself($automatic, $stored)
+{
+    return $automatic && (trim((string) $stored) === '');
+}
+
+/**
  * The mail the sign-up form sends after the applicant's confirmation:
  * 'welcome' when the program approves by itself, 'approval' (the staff's
  * request with the approval link) otherwise, '' for an affiliate approved
  * before the form was sent again: it is no new member and no request.
  * Pure.
  *
- * @param bool  $automatic    AFFILIATE_AUTOMATIC_APPROVAL
+ * @param bool  $automatic    pg_aff_approves_itself()
  * @param mixed $was_approved contacts.affiliate_approved before the save
  * @return string
  */
@@ -143,33 +189,86 @@ function pg_aff_sign_up_mail($automatic, $was_approved)
  * The affiliate code the sign-up form writes. An approved affiliate who
  * sends the form again (to change the address or the website) keeps the
  * code it has: its links, the group offer's key code and its commissions
- * carry that code, and a new one would leave them with no affiliate. A
- * pending or new applicant writes the posted code. Pure.
+ * carry that code, and a new one would leave them with no affiliate. So
+ * does an affiliate who was switched off and applies again, when the code
+ * has earned. A pending or new applicant writes the posted code. Pure.
  *
  * @param mixed $posted   the posted affiliate_code
  * @param mixed $stored   contacts.affiliate_code, null without a contact
  * @param mixed $approved contacts.affiliate_approved
+ * @param bool  $earned   pg_aff_code_earned() of the stored code
  * @return string
  */
-function pg_aff_kept_code($posted, $stored, $approved)
+function pg_aff_kept_code($posted, $stored, $approved, $earned = false)
 {
-    return pg_aff_code_is_kept($stored, $approved) ? trim((string) $stored) : (string) $posted;
+    return pg_aff_code_is_kept($stored, $approved, $earned) ? trim((string) $stored) : (string) $posted;
 }
 
 /**
  * Whether the sign-up form keeps the stored code (pg_aff_kept_code()): an
- * approved affiliate with a code. A kept code is not checked again for its
+ * approved affiliate with a code, or a code that has earned. A kept code is not checked again for its
  * length, shape or owner: one stored before those checks, or typed by staff
  * on the contact screen, would refuse every later send, and the affiliate
  * could never change the address. Pure.
  *
  * @param mixed $stored   contacts.affiliate_code, null without a contact
  * @param mixed $approved contacts.affiliate_approved
+ * @param bool  $earned   pg_aff_code_earned() of the stored code
  * @return bool
  */
-function pg_aff_code_is_kept($stored, $approved)
+function pg_aff_code_is_kept($stored, $approved, $earned = false)
 {
-    return ((int) $approved === 1) && (trim((string) $stored) !== '');
+    return (((int) $approved === 1) || $earned) && (trim((string) $stored) !== '');
+}
+
+/**
+ * Whether a commission or a recurring commission profile names the code. It
+ * is the only thing that ties them to their affiliate, so such a code stays
+ * with its contact.
+ *
+ * @param mixed $code contacts.affiliate_code
+ * @return bool
+ */
+function pg_aff_code_earned($code)
+{
+    $code = trim((string) $code);
+
+    if ($code === '') {
+        return false;
+    }
+
+    foreach (array('commissions', 'recurring_commission_profiles') as $table) {
+        $result = db_q("SELECT id FROM " . $table . " WHERE affiliate_code = ? LIMIT 1", array($code)) or output_error('Query failed.');
+
+        if (mysqli_num_rows($result) > 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * What an affiliate's link does on arrival when visits are not recorded:
+ * the code is kept for the visit, as a referral link's is
+ * (pg_referral_arrival()), so the affiliate is paid for the order. With
+ * visits recorded init_tracking() keeps it, in the cookie too. A code no
+ * approved affiliate holds is left, and the visitor's earlier one stays.
+ *
+ * @param mixed $code ?a=
+ * @return void
+ */
+function pg_aff_link_arrival($code)
+{
+    if ((AFFILIATE_PROGRAM != true) || (defined('VISITOR_TRACKING') && VISITOR_TRACKING) || !is_string($code)) {
+        return;
+    }
+
+    $code = trim($code);
+
+    if (($code !== '') && (pg_order_affiliate_row($code) !== null)) {
+        $_SESSION['software']['affiliate_code'] = $code;
+    }
 }
 
 /**
@@ -413,6 +512,9 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
                 $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
                     WHERE user.user_id = '" . (int)$user_id . "'");
             }
+        }
+        if (is_array($contact)) {
+            $contact['affiliate_earned'] = pg_aff_code_earned($contact['affiliate_code'] ?? '');
         }
         $values = pg_aff_prefill($contact);
     } else {
