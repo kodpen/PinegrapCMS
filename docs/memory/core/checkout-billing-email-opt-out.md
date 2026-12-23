@@ -17,6 +17,7 @@ module: email_address_moved
 ## Whose own 0 counts?
 - A signed-in buyer's: a person who unsubscribed under the old address stays unsubscribed under the new one, as on E-mail Preferences.
 - Not a guest's, nor that of an order staff place while ghosting (`$own_counts` false): the contact found through the order began at 0 because nobody was asked, and a second post with a corrected address would otherwise unsubscribe a subscriber who has it.
+- A member's contact that stands at 0 only because nobody asked cannot be told from a refusal; it counts as one.
 
 ## Which address do waiting campaign e-mails go to?
 - The new one: `pg_email_move_waiting_mail()` runs after the UPDATE, whether or not the box was drawn. Before, they were dropped or went to the earlier address.
