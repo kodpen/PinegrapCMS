@@ -1,0 +1,78 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs one function of includes/fn/email_address_moved.php with the database
+ * replaced by stand-ins and prints what it asked, wrote and answered as
+ * JSON. A process of its own, because the test runner has the real db().
+ * Usage: php email_address_moved_run.php <json: call, args, values, items>
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+
+$pg_moved_input = json_decode((string) $argv[1], true);
+$pg_moved_seen = array('writes' => array(), 'audit' => array());
+
+function _pg_moved_sql($sql) { return trim((string) preg_replace('/\s+/', ' ', (string) $sql)); }
+function e($value) { return addslashes((string) $value); }
+function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
+
+function db_value($sql)
+{
+	global $pg_moved_input;
+	return array_shift($pg_moved_input['values']);
+}
+
+function db_items($sql)
+{
+	global $pg_moved_input, $pg_moved_seen;
+	$pg_moved_seen['reads'][] = _pg_moved_sql($sql);
+	return array_shift($pg_moved_input['items']);
+}
+
+function db($sql)
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['writes'][] = _pg_moved_sql($sql);
+}
+
+function pg_schema_has($table, $column = '')
+{
+	global $pg_moved_input;
+	return !in_array($table . '.' . $column, $pg_moved_input['missing'] ?? array(), true);
+}
+
+function pg_booking_ready() { return pg_schema_has('bookings', 'hold_until'); }
+function pg_audit_ready() { return pg_schema_has('audit_log'); }
+
+function pg_audit_fetch_by($table, $column, $value)
+{
+	return array(4 => array('id' => 4), 9 => array('id' => 9));
+}
+
+function pg_audit_record_many($action, $table, array $rows)
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['audit'][] = array('panel', array_keys($rows));
+}
+
+function pg_audit_site_record_many($action, $table, array $rows)
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['audit'][] = array('site', array_keys($rows));
+}
+
+require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+$pg_moved_seen['answer'] = call_user_func_array($pg_moved_input['call'], $pg_moved_input['args']);
+
+echo json_encode($pg_moved_seen);

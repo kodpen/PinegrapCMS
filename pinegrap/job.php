@@ -282,6 +282,21 @@ if (($audiences['added'] + $audiences['removed']) > 0) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('base_move');
+try {
+// The shop's move to another base currency (includes/fn/base_move.php), a
+// batch at a time within PG_BASE_MOVE_SECONDS of this tick until every part
+// is through; one small read when no move is open. The ERP's records are
+// moved too, so it does not ask for the shop.
+if (function_exists('pg_base_move_run')) {
+
+    pg_base_move_run(pg_cron_time_left(PG_BASE_MOVE_SECONDS));
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('order_currency_fill');
 try {
 // The charged currency and rate of the marketplace orders written before the

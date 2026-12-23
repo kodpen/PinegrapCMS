@@ -1054,25 +1054,86 @@ function pg_geo_country_label_site($stored)
  *
  * @param string $x
  * @param string $y
+ * @param bool   $numeric a number inside the label counts by its size, so
+ *                        "Depo 2" stands before "Depo 10"
  * @return int
  */
-function pg_geo_label_compare($x, $y)
+function pg_geo_label_compare($x, $y, $numeric = false)
 {
     static $collators = array();
 
     $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
 
-    if (!array_key_exists($locale, $collators)) {
-        $collators[$locale] = (class_exists('Collator') && ($locale !== '')) ? new Collator($locale) : null;
+    $key = $locale . ($numeric ? ' numeric' : '');
+
+    if (!array_key_exists($key, $collators)) {
+        $collators[$key] = (class_exists('Collator') && ($locale !== '')) ? new Collator($locale) : null;
+
+        if ($numeric && ($collators[$key] !== null)) {
+            $collators[$key]->setAttribute(Collator::NUMERIC_COLLATION, Collator::ON);
+        }
     }
 
-    if ($collators[$locale] !== null) {
-        $result = $collators[$locale]->compare((string) $x, (string) $y);
+    if ($collators[$key] !== null) {
+        $result = $collators[$key]->compare((string) $x, (string) $y);
 
         return ($result === false) ? 0 : (int) $result;
     }
 
-    return strcasecmp((string) $x, (string) $y);
+    return $numeric ? strnatcasecmp((string) $x, (string) $y) : strcasecmp((string) $x, (string) $y);
+}
+
+/**
+ * The values a form list view offers to filter by, in order. A date, date
+ * and time or time field goes by its stored value, whatever format the
+ * visitor reads it in; elsewhere numbers come first, by their size, then
+ * texts in the current language's order (pg_geo_label_compare()). Equal
+ * values keep their order. The keys stay, whole numbers included, which
+ * array_multisort() would count anew. Pure.
+ *
+ * @param array  $filters
+ * @param array  $values     the stored value of each filter, in the same order
+ * @param string $type       the field's type
+ * @param bool   $descending
+ * @return array
+ */
+function pg_geo_sort_filter_values(array $filters, array $values, $type, $descending)
+{
+    $keys = array_keys($filters);
+    $values = array_map('strval', array_values($values));
+    $order = array_keys($keys);
+    $by_bytes = in_array((string) $type, array('date', 'date and time', 'time'), true);
+    // Without intl the texts are compared by their bytes in lower case.
+    $lower = !class_exists('Collator');
+
+    usort($order, function ($a, $b) use ($values, $by_bytes, $lower, $descending) {
+        $x = $values[$a] ?? '';
+        $y = $values[$b] ?? '';
+
+        if ($by_bytes) {
+            $compare = strcmp($x, $y);
+        } elseif (is_numeric($x) && is_numeric($y)) {
+            $compare = ($x + 0) <=> ($y + 0);
+        } elseif (is_numeric($x) || is_numeric($y)) {
+            $compare = is_numeric($x) ? -1 : 1;
+        } else {
+            $compare = $lower ? strcmp(mb_strtolower($x), mb_strtolower($y)) : pg_geo_label_compare($x, $y);
+        }
+
+        if ($compare === 0) {
+            return $a - $b;
+        }
+
+        return $descending ? -$compare : $compare;
+    });
+
+    $sorted = array();
+
+    foreach ($order as $at) {
+        $sorted[$keys[$at]] = $filters[$keys[$at]];
+    }
+
+    return $sorted;
 }
 
 /**

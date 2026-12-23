@@ -327,6 +327,16 @@ function api_user_schema() {
 
 }
 
+// What POST /users returns: the user, and whether the mail server took the
+// e-mail with the set password link.
+function api_user_created_schema() {
+
+	return api_user_schema() + array(
+		'invitation_sent' => 'boolean'
+	);
+
+}
+
 // What the permissions field of api_user_present() holds.
 function api_user_permissions_schema() {
 
@@ -1025,14 +1035,26 @@ function api_user_customer_problem($customer_id, $lookup) {
 
 }
 
-// The answer of a write: the account as GET /users/{id} shows it.
-function api_user_answer($id, $status = 200) {
+// The answer of a create: the user, and whether the New Account e-mail went.
+// $mail is what pg_user_new_account_mail() answered; its link opens the
+// account, so it is never passed on.
+function api_user_created_present($user, $mail) {
+
+	return $user + array('invitation_sent' => !empty($mail['sent']));
+
+}
+
+// The answer of a write: the account as GET /users/{id} shows it. A create
+// hands over what pg_user_new_account_mail() answered.
+function api_user_answer($id, $status = 200, $mail = null) {
 
 	$row = api_row(api_users_select_sql(api_user_optional_columns()) . " WHERE user.user_id = '" . (int)$id . "' LIMIT 1");
 
 	$two_step = api_users_two_step(array($row));
 
-	api_ok(api_user_present($row, isset($two_step[(int)$id]) ? $two_step[(int)$id] : null), $status);
+	$user = api_user_present($row, isset($two_step[(int)$id]) ? $two_step[(int)$id] : null);
+
+	api_ok(($mail === null) ? $user : api_user_created_present($user, $mail), $status);
 
 }
 
@@ -1098,8 +1120,9 @@ function api_users_create($params) {
 	$id = (int)$created['id'];
 
 	// The account learns of itself by the set password link; no password
-	// leaves the site.
-	pg_user_new_account_mail($id, $fields);
+	// leaves the site. A refused e-mail leaves the account open, so it is
+	// told in the answer, not as an error.
+	$mail = pg_user_new_account_mail($id, $fields);
 
 	log_activity(lang(array(
 		'string' => 'User ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
@@ -1108,7 +1131,7 @@ function api_users_create($params) {
 
 	pg_announce('user.created', api_user_event_payload($id, $fields));
 
-	api_user_answer($id, 201);
+	api_user_answer($id, 201, $mail);
 
 }
 

@@ -553,7 +553,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
     $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     if ($self !== '') {
-        $login_url .= ((strpos($login_url, '?') === false) ? '?' : '&') . 'send_to=' . urlencode($self);
+        $login_url = pg_url_with_send_to($login_url, pg_url_without_send_to($self));
     }
 
     $detail_name = pg_sw_catalog_detail_page_name(0);

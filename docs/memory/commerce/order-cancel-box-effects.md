@@ -6,7 +6,7 @@ module: order_view
 
 ## What does the cancel box list?
 - Under "Cancelling this order:", a line only where it applies, in the order the cancel takes its steps: the payment line (by `pg_order_cancel_payment_plan()`: void, manual by transfer or provider, partly or fully refunded); "The customer gets an e-mail." or "No e-mail is sent.";
-- then the gift cards the order issued that stop working; the affiliate commission voided; the event places freed; the ERP invoice that stays. The stock is not a line: the box's "Put the stock back" switch sits under the list (`order-cancel-stock.md`).
+- then the gift cards the order issued that stop working; the affiliate commission voided; the membership days taken back (`order-cancel-membership-days.md`); the event places freed; the ERP invoice that stays. The stock is not a line: the box's "Put the stock back" switch sits under the list (`order-cancel-stock.md`).
 - The mail line follows the cancel's own gates: `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION`, `pg_order_cancellation_mails_customer()` (no marketplace order), a billing address with `@`, `EMAIL_ADDRESS` set.
 - Event places: tickets on, `CALENDARS`, a line of a date with `reservations` and `limit_reservations` (as `pg_order_event_places()`).
 

@@ -74,7 +74,7 @@ function test_assistant_canvas_photos_shape()
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'flickr', 'id' => 'a1b2'), 'source openverse or unsplash'),
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse'), 'takes id'),
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => '  '), 'takes id'),
-		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => str_repeat('a', 65)), 'takes id'),
+		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => str_repeat('a', 98)), 'takes id'),
 		array(array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => 7), 'takes id'),
 		array(array('op' => 'add', 'type' => 'image', 'file_id' => 7, 'source' => 'openverse'), 'use type photo'),
 		array(array('op' => 'style', 'layer' => 'l1', 'source' => 'openverse'), '"source" is not a field of style'),
@@ -165,6 +165,26 @@ function test_assistant_canvas_photos_step()
 	pg_assert_same(array('unsplash', 'Grace'), array($un['credit']['source'], $un['credit']['name']));
 	pg_assert_same('a pine forest', $un['alt']);
 	pg_assert_same(false, isset($un['fileName']));
+}
+
+// A free photo of another source: the server keeps its file; an open canvas,
+// whose browser may ask only Openverse for pixels, refuses it with a way on.
+function test_assistant_canvas_photos_other_source()
+{
+	$op = array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => 'some-longer-source-name-of-thirty:' . str_repeat('a', 63));
+	pg_assert_same(PG_PHOTO_ROUTE_ID, strlen($op['id']));
+	pg_assert_same('', ws_canvas_ai_photo_fault($op), 'a source and an id as long as they may be');
+
+	$found = function ($full, $source = 'openverse') {
+		return array(3 => array('source' => $source, 'record' => array('id' => 'x', 'full' => $full), 'key' => ''));
+	};
+	pg_assert_same('', ws_canvas_ai_photo_unread($found('https://api.openverse.org/v1/images/a/thumb/?full_size=true')));
+	pg_assert_same('', ws_canvas_ai_photo_unread($found('', 'unsplash')));
+	$why = ws_canvas_ai_photo_unread($found('https://cdn.pixabay.com/a.jpg'));
+	pg_assert_contains('Operation 3: ', $why);
+	pg_assert_contains('openverse:', $why, 'which photo to take instead');
+	pg_assert_contains('Nothing was changed.', $why);
+	pg_assert_contains('ws_canvas_ai_photo_unread($found[\'found\'])', pg_test_function_source('ws_talk_canvas_photo_steps'));
 }
 
 // A design's photo becomes the picture the photo route places.

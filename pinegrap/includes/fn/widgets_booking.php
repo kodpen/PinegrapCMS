@@ -502,8 +502,8 @@ function pg_booking_widget_details_clean($input)
 /**
  * Whether the customer's mail of a confirmed booking was made: with the
  * booking's id its own campaign, without it an enabled campaign profile that
- * makes one (pg_booking_message_send()). No install and no template brings
- * such a profile.
+ * makes one (pg_booking_message_send()). A design template with the widget
+ * brings such a profile (pg_design_template_booking_mail_run()).
  *
  * @param int $id bookings.id, 0 when the caller does not know it
  * @return bool
@@ -544,6 +544,29 @@ function pg_booking_widget_done_text($status, $texts, $id = 0)
     return pg_booking_widget_mailed($id)
         ? lang('Your appointment is booked. We have sent the details to your e-mail address.')
         : lang('Your appointment is booked.');
+}
+
+/**
+ * The link the confirmation gives the visitor to change or cancel the
+ * booking, whether or not a mail carries it too. Only the answer to the
+ * request that made the booking may hold it: never a page, a confirmation
+ * sent again or the session. Null while the booking has no link that opens
+ * (a hold, a cancelled or ended booking, a site without a key).
+ *
+ * @param int $id  bookings.id
+ * @param int $now
+ * @return array|null url, label
+ */
+function pg_booking_widget_manage($id, $now)
+{
+    $row = db_item("SELECT status, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+
+    if (!is_array($row) || !in_array((string) $row['status'], array('requested', 'confirmed'), true)
+        || !pg_booking_manage_token_valid(pg_booking_manage_token((int) $id, (int) $row['end_at'], pg_booking_key()), (string) $row['manage_token'], (int) $row['end_at'], $now)) {
+        return null;
+    }
+
+    return array('url' => pg_booking_manage_url((int) $id, (int) $row['end_at']), 'label' => lang('Change or cancel your booking'));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1421,5 +1444,6 @@ function pg_booking_confirm_request($request, $now)
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
     $_SESSION['software']['booking_made'] = array('id' => (int) $done['id'], 'staff' => $staff_id, 'start' => $start, 'key' => pg_booking_confirm_key($details['values']));
 
-    return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $done['id']));
+    return array('ok' => true, 'status' => $status, 'message' => pg_booking_widget_done_text($status, pg_booking_texts(), (int) $done['id']),
+        'manage' => pg_booking_widget_manage((int) $done['id'], $now));
 }
