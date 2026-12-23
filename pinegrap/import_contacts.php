@@ -246,7 +246,12 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name']);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+    if (!$handle) {
+        output_error(h(pg_csv_open_message($open_error)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     // The header line says which separator the file uses (Excel in Turkish
     // writes ';').
     $separator = pg_csv_read_separator($handle);
