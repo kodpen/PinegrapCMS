@@ -51103,10 +51103,13 @@ main#content.pg-install {
 .pg-toast-info { --pg-toast-tone: var(--pg-tone-blue); }
 .pg-toast-neutral { --pg-toast-tone: var(--pg-tone-gray); }
 /* The text takes what is left and breaks a long path or address inside the
-   toast instead of pushing the buttons out. */
+   toast instead of pushing the buttons out. A long list scrolls in it: a
+   toast taller than the window had its Close above the top edge. */
 .pg-toast-text {
   flex: 1 1 auto;
   min-width: 0;
+  max-height: min(50dvh, 20rem);
+  overflow-y: auto;
   overflow-wrap: anywhere;
 }
 .pg-toast-link {
