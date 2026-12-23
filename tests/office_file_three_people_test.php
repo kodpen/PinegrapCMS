@@ -132,3 +132,10 @@ function test_office_three_people_view_is_held_while_saving()
 	pg_assert_contains('fileEdit.office.hold(true);', $window);
 	pg_assert_contains('fileEdit.office.hold(false);', $window);
 }
+
+function test_office_three_people_close_waits_for_the_save()
+{
+	$preview = office_three_people_part('/assets/js/workspace.js', 'function previewFile(', "\n    // ── Context menus");
+	pg_assert_contains("if (state.saving) {\n                    event.preventDefault();\n                    state.closing = true;", str_replace("\r\n", "\n", $preview), 'Close during a save waits for its answer');
+	pg_assert_contains('if (!fresh || state.closing) {', $preview, 'and closes once it is stored');
+}

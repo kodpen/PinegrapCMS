@@ -2543,8 +2543,20 @@
             pgUI.dialog.on(previewModal, 'hide', function (event) {
                 var state = previewSheets;
 
-                if (leaving || !state || state.saving || !state.view || state.view.count() <= 0) {
+                if (leaving || !state || state.sent || !state.view) {
                     leaving = false;
+                    return;
+                }
+
+                // A save on its way answers first: once it is stored the
+                // window closes, refused it stays with its changes.
+                if (state.saving) {
+                    event.preventDefault();
+                    state.closing = true;
+                    return;
+                }
+
+                if (state.view.count() <= 0) {
                     return;
                 }
 
@@ -2650,7 +2662,9 @@
                     drawPreviewHead();
                 }
 
-                var state = { view: null, saving: false };
+                // sent: the changes are stored; closing: Close was pressed
+                // while they were on their way.
+                var state = { view: null, saving: false, sent: false, closing: false };
 
                 // A .csv or .tsv, only looked at, is read again with the
                 // separator and character set chosen above its sheet.
@@ -2736,6 +2750,7 @@
                     api('ws_file_office_save', request).then(function (result) {
                         var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
 
+                        state.sent = true;
                         toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
                         if (typeof onSaved === 'function') {
@@ -2750,7 +2765,7 @@
                         // read again, where it was left; the next save is
                         // checked against the version just written. A copy
                         // sent goes as another message: the window closes.
-                        if (!fresh) {
+                        if (!fresh || state.closing) {
                             pgUI.dialog.hide(previewModal);
                             return;
                         }
