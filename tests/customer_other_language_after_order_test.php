@@ -131,3 +131,20 @@ function test_customer_other_language_form_mail_to_staff()
 		pg_assert_contains("administrator_email_page_id", $held, $file . ': the page');
 	}
 }
+
+// The invoice of an order came to its customer in the language of the member
+// of staff who issued it.
+function test_customer_other_language_invoice_mail()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/mail.php');
+
+	$said = function () {
+		return 'said';
+	};
+
+	pg_assert_same('said', erp_mail_invoice_lang(array('order_id' => 0), $said), 'an invoice without an order');
+	pg_assert_contains('pg_order_mail_lang($invoice, $build)', pg_test_function_source('erp_mail_invoice_lang'));
+	pg_assert_contains('LEFT JOIN orders o ON o.id = i.order_id', pg_test_function_source('erp_mail_invoice'));
+	customer_other_language_test_order('erp_mail_invoice_defaults', array('erp_mail_invoice_lang(', 'erp_mail_invoice_kind(', 'erp_mail_default_message('), 'the subject and the text');
+	customer_other_language_test_order('erp_mail_invoice_send', array('erp_mail_invoice_attachment(', 'erp_mail_invoice_lang(', 'erp_mail_invoice_html(', 'email(array('), 'the document outside, the figures inside');
+}
