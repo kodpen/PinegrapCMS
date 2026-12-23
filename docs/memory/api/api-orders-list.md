@@ -19,7 +19,7 @@ description: GET /orders: status comma list, sort placed_desc, modified_since on
 
 ## Which writers move the stamp?
 - Every UPDATE that changes what `GET /orders/{id}` shows sets `pg_order_touch_sql()` (`includes/fn/order_status.php`, `last_modified_timestamp = UNIX_TIMESTAMP()`) in the same statement.
-- The writers: `process_order_cancellation()` and its refund outcome, `pg_order_restore_cancelled()` (all three UPDATEs), `api_orders_update()`'s status/notes write, `ws_change_write_order()` (status and fields), `pg_order_quick_update()` (list status cell), `view_order.php` (refunded amount, operator's refund mark), `pg_return_refund()` (a return's refund, PR #PRNUM), `pg_credit_refund_cancelled_order_locked()` (all four), the exports (`view_orders.php` twice, `shipworks.php`).
+- The writers: `process_order_cancellation()` and its refund outcome, `pg_order_restore_cancelled()` (all three UPDATEs), `api_orders_update()`'s status/notes write, `ws_change_write_order()` (status and fields), `pg_order_quick_update()` (list status cell), `view_order.php` (refunded amount, operator's refund mark), `pg_return_refund()` (a return's refund, PR #18438), `pg_credit_refund_cancelled_order_locked()` (all four), the exports (`view_orders.php` twice, `shipworks.php`).
 - Already moving it before: basket insert, placing the order, marketplace import, `update_order.php` (shipping), counter sales.
 - An exported order's stamp moves, so the ShipWorks feed (which polls by the same stamp) sends it once more, now as exported.
 - No index on the stamp (none asked); `tests/order_touch_test.php` reads each writer's source and fails an orders UPDATE without the touch.

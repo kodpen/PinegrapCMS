@@ -4,7 +4,7 @@ description: Bug hunt of an order paid by gift card, store credit and transfer, 
 module: returns, store_credit_refunds
 ---
 
-## What was fixed?
+## What was fixed (PR #18438)?
 - An outside system that polls `GET /orders?modified_since=` never heard of a return's refund: `pg_return_refund()` and the store credit refund of a cancelled order (`pg_credit_refund_cancelled_order_locked()`) changed `orders.refunded_amount` without `pg_order_touch_sql()`. Both set it now.
 - The Order object had `refund_status` but no figure. `refunded_amount` is added: payment money given back, in minor units, null where the column is missing. What went back of a gift card part is not in it (`gift-card-part-owed.md`), so a refund of that part alone moves nothing on the order.
 - On an order still waiting for its payment only the part already paid can be refunded: `pg_return_refund_plan()` gives the figure to the return screen and the API; a payment recorded later opens it by itself.
