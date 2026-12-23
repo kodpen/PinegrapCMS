@@ -569,6 +569,7 @@
 - spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
 - starter-focus-and-link-names.md: Starter design and the keyboard — the :focus-visible ring of its themes, the aria-label of its icon-only links and boxes; what a running site gets
 - starter-header-menu.md: The starter design's own header menu by touch, mouse and keyboard (#18449): the classes toggle-sub and sub-closed, the menu button, Escape, Pop-up and Accordion menus in it, what a running site gets
+- starter-keyboard-stops.md: Form list view drops a link whose fields came out blank; the starter design's sliders give the keyboard only the slides that show, and stand still while the focus is in them
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]

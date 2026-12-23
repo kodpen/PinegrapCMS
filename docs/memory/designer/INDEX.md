@@ -1530,7 +1530,7 @@
 - site-plan-request.md: The plan of pages of the "Describe it" start (SB3): the designer/site_plan action, what it sends, the answer's pages and theme and their checks, the drafts it reports, the limits
 - site-plan-screen.md: The plan screen of "Describe it" (SB4): the page rows, the theme's five answers, the drafts line that stops "Make my site", what "Make my site" keeps and opens
 - site-plan-site-names.md: The plan of pages of "Describe it" never gives an address the site already uses: pg_site_plan_site_taken() and its -2, -3 endings (#17154)
-- site-printed-pages.md: Printing a visitor's page (Ctrl+P) — the print block of themes/base.css, entrance effects on paper (pg_fx), what is hidden, designs without the block
+- site-printed-pages.md: Printing a visitor's page (Ctrl+P) — the print block of themes/base.css, site_print.css for designs without it, entrance effects on paper (pg_fx), what is hidden
 - site-run-booking-words.md: The booking pages a "Describe it" run or add_capability cuts from the salon template: neutral words, the form's answers, one source for the opening hours and the sample staff's, the tests
 - site-run-capabilities.md: How a "Describe it" run makes the capabilities its plan names (SC5b): a forum, booking or jobs opened with the site kit, the plan page that shows the list, the shop's catalog, menu, last line
 - site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line
