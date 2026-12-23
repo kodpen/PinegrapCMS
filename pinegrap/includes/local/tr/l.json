@@ -1249,6 +1249,7 @@
     "Line style": "Çizgi biçimi",
     "Line total": "Satır tutarı",
     "Line totals are after the discount and include VAT.": "Satır tutarları indirim düşülmüş ve KDV dahildir.",
+    "Line totals are after the discount and include the taxes.": "Satır tutarları indirim düşülmüş ve vergiler dahildir.",
     "Line width": "Kalınlık",
     "Line {var:1}": "Satır {var:1}",
     "Line {var:1} ({var:2})": "Satır {var:1} ({var:2})",
