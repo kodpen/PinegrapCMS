@@ -200,7 +200,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     }
 
     foreach ($privacy_erase_found['contacts'] as $privacy_erase_contact) {
-        $privacy_erase_name = trim($privacy_erase_contact['first_name'] . ' ' . $privacy_erase_contact['last_name']);
+        $privacy_erase_name = pg_contact_heading_name($privacy_erase_contact);
 
         $privacy_erase_people .= '
                         <li class="mb-1"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>' . h(($privacy_erase_name !== '') ? $privacy_erase_name : '#' . (int) $privacy_erase_contact['id']) . ' <span class="fg-secondary small">' . h(lang('Contact')) . '</span></li>';

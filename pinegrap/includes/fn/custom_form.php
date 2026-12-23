@@ -139,6 +139,52 @@ function pg_cf_contact_column($contact_field)
 }
 
 /**
+ * The `autocomplete` token of a form field, '' when none fits: by the contact
+ * field it is bound to, else `email` for an e-mail field. The boxes post
+ * under row ids and carry the site's own labels, so without it the browser
+ * has only the label to go by and leaves "E-posta" empty. Pure.
+ *
+ * @param string $type          form_fields.type
+ * @param string $contact_field form_fields.contact_field
+ * @return string
+ */
+function pg_cf_autocomplete($type, $contact_field)
+{
+    if (!in_array((string)$type, array('text box', 'email address', 'pick list'), true)) return '';
+
+    if ((string)$type === 'email address') return 'email';
+
+    $contact_field = (string)$contact_field;
+    $tokens = array(
+        'salutation'    => 'honorific-prefix',
+        'first_name'    => 'given-name',
+        'last_name'     => 'family-name',
+        'suffix'        => 'honorific-suffix',
+        'nickname'      => 'nickname',
+        'company'       => 'organization',
+        'title'         => 'organization-title',
+        'mobile_phone'  => 'tel',
+        'email_address' => 'email',
+        'website'       => 'url',
+    );
+    if (isset($tokens[$contact_field])) return $tokens[$contact_field];
+
+    // The business and home columns share their endings.
+    $endings = array(
+        'address_1' => 'address-line1',
+        'address_2' => 'address-line2',
+        'city'      => 'address-level2',
+        'state'     => 'address-level1',
+        'zip_code'  => 'postal-code',
+        'country'   => 'country-name',
+        'phone'     => 'tel',
+    );
+    $ending = preg_replace('/^(business|home)_/', '', $contact_field, 1, $bound);
+
+    return ($bound && isset($endings[$ending])) ? $endings[$ending] : '';
+}
+
+/**
  * Whether a custom form asks a mobile number: a field bound to mobile_phone
  * that is not office use only and not hidden by ?show_<id>=false in $query.
  * Pure.
@@ -2612,6 +2658,14 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 }
             }
             $cf_ref_options = ($tag_lc === 'select') ? pg_cf_reference_choices_for($row) : null;
+
+            // What the browser may fill in; the designer's own attribute wins.
+            $cf_autocomplete = pg_cf_autocomplete(
+                isset($row['type']) ? $row['type'] : '', isset($row['contact_field']) ? $row['contact_field'] : '');
+            if ($cf_autocomplete !== '' && !isset($attrs['autocomplete'])
+                && ($tag_lc === 'select' || in_array($input_type, array('text', 'email', 'tel', 'url'), true))) {
+                $set_attr($tree['props']['_attrs'], 'autocomplete', $cf_autocomplete);
+            }
 
             // A <select> shows the FIELD's choices. They were written from
             // this very markup on save, so normally the two are identical -

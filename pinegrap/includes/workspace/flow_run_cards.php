@@ -111,7 +111,7 @@ function ws_flows_runnable_in($viewer, $channel_id)
     }
 
     usort($out, function ($a, $b) {
-        return strcasecmp((string) $a['name'], (string) $b['name']);
+        return pg_geo_label_compare($a['name'], $b['name']);
     });
 
     return $out;

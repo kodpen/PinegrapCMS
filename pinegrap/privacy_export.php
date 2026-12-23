@@ -196,11 +196,8 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
     }
 
     foreach ($privacy_export_found['contacts'] as $privacy_export_contact) {
-        $privacy_export_name = trim($privacy_export_contact['first_name'] . ' ' . $privacy_export_contact['last_name']);
-
-        if ($privacy_export_name === '') {
-            $privacy_export_name = ((string) $privacy_export_contact['company'] !== '') ? (string) $privacy_export_contact['company'] : '#' . (int) $privacy_export_contact['id'];
-        }
+        $privacy_export_name = pg_contact_heading_name($privacy_export_contact);
+        $privacy_export_name = ($privacy_export_name !== '') ? $privacy_export_name : '#' . (int) $privacy_export_contact['id'];
 
         $privacy_export_people .= '
                         <li class="mb-1"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i><a href="edit_contact.php?id=' . (int) $privacy_export_contact['id'] . '">' . h($privacy_export_name) . '</a> <span class="fg-secondary small">' . h(lang('Contact')) . '</span></li>';

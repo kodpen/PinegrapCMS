@@ -133,7 +133,9 @@ function pg_volunteer_board_places_html(array $programme, array $places, $monday
 {
     if (($place !== '') && !in_array($place, $places, true)) {
         $places[] = $place;
-        sort($places);
+        usort($places, function ($a, $b) {
+            return pg_geo_label_compare($a, $b);
+        });
     }
 
     if (count($places) < 2) {

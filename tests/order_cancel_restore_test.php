@@ -55,7 +55,7 @@ function test_order_restore_sql_one_guarded_statement()
 
 function test_order_restore_uses_one_statement()
 {
-	$code = pg_test_order_cancel_code(pg_test_function_source('pg_order_restore_cancelled'));
+	$code = pg_test_order_cancel_code(pg_test_function_source('pg_order_restore_cancelled_locked'));
 
 	pg_assert_contains('db(pg_order_restore_sql(', $code, 'the restore runs the guarded statement');
 	pg_assert_same(0, substr_count($code, 'UPDATE orders'), 'no second UPDATE of the order');
@@ -89,7 +89,7 @@ function test_order_bulk_cancel_gift_card_sum_in_base()
 // order was charged in, not the base symbol.
 function test_order_cancel_manual_refund_line_in_order_currency()
 {
-	$code = pg_test_order_cancel_code(pg_test_function_source('process_order_cancellation'));
+	$code = pg_test_order_cancel_code(pg_test_function_source('process_order_cancellation_locked'));
 	$start = strpos($code, "elseif (\$payment_plan['action'] === 'manual')");
 	$end = strpos($code, 'pg_order_gift_card_refund_line(', (int) $start);
 	pg_assert_true(($start !== false) && ($end !== false), 'manual branch found');
@@ -109,7 +109,7 @@ function test_order_cancel_gift_card_note_languages()
 	pg_assert_same(array('tr', 'de'), pg_gift_card_cancel_note_languages('tr', 'de'), 'Turkish panel, German site');
 	pg_assert_same(array('tr'), pg_gift_card_cancel_note_languages('', ''), 'nothing known');
 
-	$code = pg_test_order_cancel_code(pg_test_function_source('process_order_cancellation'));
+	$code = pg_test_order_cancel_code(pg_test_function_source('process_order_cancellation_locked'));
 	pg_assert_contains("\$cancel_note = pg_log_lang(array(\n                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.'", $code, 'no date note in the software language');
 	pg_assert_contains("\$cancel_note = pg_log_lang(array(\n                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.'", $code, 'dated note in the software language');
 }

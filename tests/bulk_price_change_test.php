@@ -102,3 +102,35 @@ function test_bulk_price_change_percentage_is_the_exact_product()
 	pg_assert_false(strpos($source, '/ 100) * $price') !== false, 'no float percentage formula');
 	pg_assert_true(strpos($source, 'pg_percent_off(') !== false, 'the percentage goes through pg_percent_off()');
 }
+
+// The result and the Site Log said "price changed" whatever was typed: with
+// no amount and no direction, a wrong percentage could not be worked back.
+function test_bulk_price_change_note_names_the_way_and_the_amount()
+{
+	pg_assert_same('price lowered by 12.5%', pg_products_mass_price_note('decrease_percent', 12.5));
+	pg_assert_same('price raised by 20%', pg_products_mass_price_note('increase_percent', 20.0));
+	pg_assert_contains('price raised by ', pg_products_mass_price_note('increase', 150000.0));
+	pg_assert_contains('1,500.00', pg_products_mass_price_note('increase', 150000.0));
+	pg_assert_contains('price lowered by ', pg_products_mass_price_note('decrease', 250.0));
+
+	// The products list's own numbers: 1 and 3 lower, 2 and 4 raise.
+	pg_assert_same('price lowered by 20%', pg_products_mass_price_note('3', 20.0));
+	pg_assert_same('price raised by 20%', pg_products_mass_price_note('4', 20.0));
+	pg_assert_contains('price lowered by ', pg_products_mass_price_note('1', 250.0));
+	pg_assert_contains('price raised by ', pg_products_mass_price_note('2', 250.0));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	pg_assert_contains('[] = pg_products_mass_price_note(', $source);
+	pg_assert_false(strpos($source, "[] = lang('price changed')") !== false, 'the bare note');
+}
+
+// A price fixed in a market does not follow the product's price: the shop is
+// told how many of the products it changed still sell there at the old one.
+function test_bulk_price_change_names_the_fixed_market_prices()
+{
+	pg_assert_same('', pg_products_mass_market_price_text(0));
+	pg_assert_contains('3', pg_products_mass_market_price_text(3));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	pg_assert_contains('pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids))', $source);
+}

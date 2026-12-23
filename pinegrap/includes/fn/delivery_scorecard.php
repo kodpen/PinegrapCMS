@@ -273,7 +273,7 @@ function _pg_delivery_scorecard_by_parcels($a, $b)
     if ($a['figures']['parcels'] !== $b['figures']['parcels']) {
         return $b['figures']['parcels'] - $a['figures']['parcels'];
     }
-    return strcmp(isset($a['name']) ? $a['name'] : $a['carrier'], isset($b['name']) ? $b['name'] : $b['carrier']);
+    return pg_geo_label_compare(isset($a['name']) ? $a['name'] : $a['carrier'], isset($b['name']) ? $b['name'] : $b['carrier']);
 }
 
 /**

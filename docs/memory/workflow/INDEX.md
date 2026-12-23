@@ -34,6 +34,7 @@
 - auto-memory-off.md: Claude Code's auto memory (MEMORY.md) is off for this repository (2026-11-23, #11186): memory lives in docs/memory; what it cost
 - branch-guards.md: tools/check_pr.php (#1878): fails a trailer, a wrong author or committer, a changelog.txt or config.php change; warns above 1,000 product lines; asks a Screen check where markup is added
 - bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder [decision: here]
+- ci-landing-checked.md: A landing on development skips the PHP, install and Docker checks its merge train passed on the same commit (tools/ci_landing_checked.php); when everything still runs
 - ci-outdated-runs.md: A newer push to a pull request or merge train cancels the CI runs of its older push; pushes, drafts and edited bodies never cancel; what each reader makes of a cancelled run
 - ci-runners.md: GitHub Actions runner labels: ubuntu-latest (26.04 since 2026-11-19) for the checks, ubuntu-24.04 and its arm twin for the Docker publish builds, nothing pinned
 - ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line [decision: here]

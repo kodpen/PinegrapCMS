@@ -20,11 +20,11 @@ module: quiet_hours
 - `ws_profiles.quiet_hours` TEXT NULL (step 11.0.219), JSON `{"start": "HH:MM", "end": "HH:MM", "off_days": 0|1}`. Both times empty, or equal, is no range: the writer stores NULL. Read back by `ws_quiet_hours_get()` through `pg_quiet_hours_decode()`; `ws_quiet_hours_ready()` probes the column.
 
 ## What is the rule?
-- `pg_quiet_hours_left($setting, $zone, $workdays, $now)` (`includes/fn/quiet_hours.php`, pure): 0 outside the range, else seconds to the first moment no longer quiet. The range runs over midnight when its end comes first; with `off_days` a day that is not a working day (`ws_capacity()['workdays']`, bit 0 Monday) is quiet all day; with no working day known none is off.
-- Counted in the person's zone (`pg_timezone_person()`: `user.timezone` as PHP knows it, Etc/Greenwich and the Etc/GMT offsets included, else the site's, as the person card's local time), so it keeps its clock times on the days the clock changes; an end in the hour the clock skips ends at the jump. Looks 8 days ahead at most.
+- `pg_quiet_hours_left($setting, $zone, $workdays, $now)` (`includes/fn/quiet_hours.php`, pure): 0 outside the range, else seconds to the first moment no longer quiet. The range runs over midnight when its end comes first; with `off_days` a day that is not a working day (`ws_capacity()['workdays']`, bit 0 Monday), an all-day holiday or the person's leave (`ws_quiet_hours_off_dates()`) is quiet all day; with no working day known no weekday is off.
+- Counted in the person's zone (`pg_timezone_person()`: `user.timezone` as PHP knows it, Etc/Greenwich and the Etc/GMT offsets included, else the site's, as the person card's local time), so it keeps its clock times on the days the clock changes; an end in the hour the clock skips ends at the jump. Looks 8 days ahead, and one more for each holiday or leave day of the coming year.
 
 ## Tests?
-- `tests/quiet_hours_test.php`: the rule, the input, the writer's refusals, the panel action and the device route being the only writers. The save against a database was tried on a sandbox only.
+- `tests/quiet_hours_test.php`: the rule, the input, the writer's refusals, the panel action and the device route being the only writers.
 
 ## Which PRs?
 - #9844 (the column, the rule, the delay), #9862 (the setting) and #10388 (the API read and route).

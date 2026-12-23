@@ -931,6 +931,8 @@ if (!$_POST) {
                         $sql_seo_analysis_current = "seo_analysis_current = '0',";
                     }
                     
+                    $audit_before = pg_audit_fetch('products', $product_id);
+
                     // Update row into products table
                     $query = "
                         UPDATE products 
@@ -964,6 +966,7 @@ if (!$_POST) {
                     }
 
                     pg_price_history_queue($product_id, 'import');
+                    pg_audit_record('update', 'products', $product_id, $audit_before);
 
                     if ($marketplace_columns_in_file) {
                         $marketplace_product_ids[] = $product_id;
@@ -1235,6 +1238,8 @@ if (!$_POST) {
                 // update the product's address name
                 $query = "UPDATE products SET address_name = ? WHERE id = ?";
                 $result = db_q($query, array((string) $address_name, (string) $product_id)) or output_error('Query failed.');
+
+                pg_audit_record('create', 'products', $product_id);
 
                 // If a submit form field column exists, then update those fields.
                 if ($submit_form_fields) {

@@ -108,11 +108,16 @@ foreach ($all_rows as $row) {
         : h(lang(array('string' => '{var:1} days', 'vars' => $lead)))
             . '<div class="pg-text-meta">' . h(($row['lead_source'] === 'measured') ? lang('Measured') : lang('From the account card')) . '</div>';
 
+    // Off sale: listed for its stock, but not in New purchase order.
+    $on_sale = ((string) $row['enabled'] === '1');
+
     $list_rows[] = array(
         'id' => $product_id,
+        'class' => $on_sale ? '' : 'opacity-75',
         'cells' => erp_list_export_stock_plan(array(
             'product' => pg_list_cell(pg_commerce_list_open_link('erp_stock.php?product_id=' . $product_id . '#erp_stock_moves', h($label))
-                . ((($sku !== '') && ($sku !== trim($label))) ? '<div class="pg-text-meta font-monospace">' . h($sku) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $label)),
+                . ((($sku !== '') && ($sku !== trim($label))) ? '<div class="pg-text-meta font-monospace">' . h($sku) . '</div>' : '')
+                . ($on_sale ? '' : pg_pill(lang('Not on sale'), 'secondary')), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $label)),
             'stock' => pg_list_cell(pg_format_number((int) $row['inventory_quantity'], 0), 'align-middle text-end', array('data-pg-sort-value' => (string) (int) $row['inventory_quantity'])),
             'units_day' => pg_list_cell($planned ? h(pg_format_number($units_day, 2))
                 . ((abs($season - 1) > 0.001) ? '<div class="pg-text-meta">' . h(lang(array('string' => 'Season ×{var:1}', 'vars' => pg_format_number($season, 2)))) . '</div>' : '')

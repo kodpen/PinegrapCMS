@@ -173,8 +173,7 @@ if ($quote_id > 0) {
     $heading = lang('Cart quote') . ' #' . $quote_id;
 } elseif ($contact_id > 0) {
     $contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $contact_id . "'");
-    $person = is_array($contact) ? trim(trim((string) $contact['first_name']) . ' ' . trim((string) $contact['last_name'])) : '';
-    $name = ($person !== '') ? $person : (is_array($contact) ? trim((string) $contact['company']) : '');
+    $name = is_array($contact) ? pg_contact_heading_name($contact) : '';
     $heading = lang('Cart quotes') . ': ' . (($name !== '') ? $name : '#' . $contact_id);
 }
 

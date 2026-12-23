@@ -65,9 +65,8 @@ function api_cart_quote_present($row, $lines = array(), $link = null, $now = nul
 
 	$contact_id = (int)$row['contact_id'];
 
-	$person = trim(trim((string)$row['first_name']) . ' ' . trim((string)$row['last_name']));
-
-	$name = ($person !== '') ? $person : trim((string)$row['company']);
+	// The full name, else the company: the row is read without the address.
+	$name = pg_contact_heading_name($row);
 
 	$out = array();
 

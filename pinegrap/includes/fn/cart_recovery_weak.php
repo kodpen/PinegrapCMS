@@ -187,7 +187,7 @@ function pg_cart_recovery_weak_messages(array $messages)
             return ($a['sent'] > $b['sent']) ? -1 : 1;
         }
 
-        return strcmp($a['label'], $b['label']);
+        return pg_geo_label_compare($a['label'], $b['label']);
     });
 
     return array_slice($out, 0, PG_CART_RECOVERY_WEAK_MESSAGES);

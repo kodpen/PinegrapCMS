@@ -1799,6 +1799,57 @@ function validate_email_address($email_address)
         return false;
     }
 }
+/**
+ * The letters a refused e-mail address cannot be written with, each once, in
+ * the order typed: "ı" for yıldız@example.com. '' when the address is valid,
+ * when the text is not one address (a name, a sentence) or when something
+ * other than a letter is wrong. The address is never changed: which letter
+ * was meant is a guess. Pure.
+ *
+ * @param mixed $email_address
+ * @return string
+ */
+function pg_email_address_refused_letters($email_address)
+{
+    if (!is_string($email_address)) {
+        return '';
+    }
+
+    $email_address = trim($email_address);
+
+    if (!preg_match('/^[^\s@]+@[^\s@]+$/uD', $email_address) || validate_email_address($email_address)) {
+        return '';
+    }
+
+    preg_match_all('/\p{L}\p{M}*/u', $email_address, $letters);
+
+    return implode(', ', array_unique(preg_grep('/[^\x00-\x7F]/', $letters[0])));
+}
+/**
+ * A form's own error sentence with those letters named after it, as HTML.
+ * It comes back as it is when no letter is at fault, when it is empty or
+ * when it names them already.
+ *
+ * @param string $message
+ * @param mixed  $email_address what the field holds
+ * @return string
+ */
+function pg_email_address_error_text($message, $email_address)
+{
+    $letters = ((string) $message === '') ? '' : pg_email_address_refused_letters($email_address);
+
+    if ($letters === '') {
+        return $message;
+    }
+
+    $named = lang(array('string' => 'Not allowed in an e-mail address: {var:1}', 'vars' => h($letters)));
+
+    if (strpos($message, $named) !== false) {
+        return $message;
+    }
+
+    return $message . (preg_match('/[.!?:]\s*$/D', $message) ? ' ' : '. ') . $named;
+}
 // Hour, minute and second of a 24-hour time (H:MM or HH:MM, seconds
 // optional, as <input type="time"> posts it), or null when the text is not
 // one. Surrounding white space is allowed, other text is not.
@@ -1900,7 +1951,7 @@ function pg_product_form_value_error(array $field, $value, array $option_values)
         }
 
         if (($type === 'email address') && !validate_email_address($text)) {
-            return lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => $label));
+            return pg_email_address_error_text(lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => $label)), $text);
         }
 
         if (($type === 'time') && !validate_time($text)) {
