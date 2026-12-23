@@ -423,15 +423,15 @@ function test_record_files_filter_sql_fails_closed()
 	pg_assert_contains("= 'Published'", pg_record_file_filter_sql(array($address), $fields, true)['where']);
 }
 
-// A list shows only complete records, so its question always carries
-// forms.complete = 1, with filters or without; a record view shows an
-// incomplete record by its address, and with no filter asks nothing.
+// A list and a public record view show only complete records, so their
+// question always carries forms.complete = 1, with filters or without; a
+// record view where people read their own records asks for its filters alone.
 function test_record_files_filter_count_sql_lists_complete_records()
 {
 	$none   = array('where' => '', 'closed' => false);
 	$status = array('where' => " AND (IFNULL((x), '') = 'Published')", 'closed' => false);
 
-	pg_assert_same('', pg_record_file_filter_count_sql(false, $none, 12, 7), 'a record view with no filter');
+	pg_assert_same('', pg_record_file_filter_count_sql(false, $none, 12, 7), 'a submitter\'s record view with no filter');
 
 	foreach (array($none, $status) as $clause) {
 		$list = pg_record_file_filter_count_sql(true, $clause, 12, 7);
@@ -443,7 +443,7 @@ function test_record_files_filter_count_sql_lists_complete_records()
 
 	$view = pg_record_file_filter_count_sql(false, $status, 12, 7);
 	pg_assert_contains("= 'Published'", $view);
-	pg_assert_same(false, strpos($view, 'complete'), 'a record view shows incomplete records');
+	pg_assert_same(false, strpos($view, 'complete'), 'a submitter\'s record view shows incomplete records');
 
 	// The same rule as the list's own query.
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
@@ -534,6 +534,22 @@ function test_record_files_widget_public_matches_widgets()
 	);
 	foreach ($configs as $i => $cfg) {
 		pg_assert_same(pg_sw_form_widget_public($cfg), pg_record_file_widget_public($cfg), 'config ' . $i);
+	}
+}
+
+function test_record_files_view_complete_only_matches_widgets()
+{
+	$viewer = array('field' => 'submitter', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'viewer');
+	$configs = array(
+		array(), null, 'x', array('access_control' => ''), array('access_control' => 'unknown'),
+		array('access_control' => 'logged_in'), array('access_control' => 'submitter_only'),
+		array('filters' => array($viewer)), array('filters' => array('junk', $viewer)),
+		array('filters' => array(array('dynamic_value' => 'viewers email address') + $viewer)),
+		array('filters' => array(array('value' => 'x') + $viewer)),
+		array('filters' => array(array('field' => ' ') + $viewer)),
+	);
+	foreach ($configs as $i => $cfg) {
+		pg_assert_same(pg_sw_record_view_complete_only($cfg), pg_record_file_view_complete_only($cfg), 'config ' . $i);
 	}
 }
 
