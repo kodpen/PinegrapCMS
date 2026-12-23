@@ -1,0 +1,107 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a meeting on the plan from its invitation to what follows it:
+ * the people /meeting invites, the notice of a meeting moved or joined late
+ * (includes/workspace/meetings.php), a repeating plan's reminder
+ * (personal_plans.php), the last day of the two plan drawers, and what a
+ * meeting note brings to a channel.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+// The start of a run in a process of its own: a plan item, the lines its
+// notice wrote, and a team, in place of the database.
+function workspace_meeting_story_stubs()
+{
+	return <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('WS_MEETING_REMIND_MINUTES', 10);
+$event = array(); $lines = array(); $people = array(); $notified = array(); $deleted = array(); $updates = array();
+function e($text) { return addslashes((string) $text); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function db($sql) { global $updates; $updates[] = $sql; return true; }
+function db_item($sql) { global $event; return $event; }
+function db_values($sql)
+{
+	global $lines, $people;
+	return (strpos($sql, 'FROM ws_inbox') !== false) ? $lines : $people;
+}
+function ws_is_team_member($id) { return in_array((int) $id, array(1, 2, 3), true); }
+function ws_notify($user_id, $kind, $data) { global $notified; $notified[] = array($user_id, $kind, $data['event_id'] ?? ($data['plan_id'] ?? 0)); return 1; }
+function ws_inbox_delete($where) { global $deleted; $deleted[] = $where; }
+PHP;
+}
+
+// Runs ws_meeting_link_set() over an item as it was and as it is now.
+function workspace_meeting_story_saved($current, $now, $people, $lines)
+{
+	$event = $now + array('id' => 9, 'scope' => 'people', 'title' => 'Budget', 'meeting_url' => 'https://meet.example.test/a', 'reminded_at' => 0);
+
+	return pg_test_php_run(workspace_meeting_story_stubs() . '
+$event = ' . var_export($event, true) . ';
+$people = ' . var_export($people, true) . ';
+$lines = ' . var_export($lines, true) . ';
+require $pg_dir . "/includes/workspace/meetings.php";
+ws_meeting_link_set(9, ' . var_export($current, true) . ', $event["meeting_url"], $event["starts_at"]);
+echo json_encode(array("notified" => $notified, "deleted" => $deleted, "armed" => strpos($updates[0], "reminded_at = 0") !== false));');
+}
+
+// The line of the first time says "Starting soon" of a meeting that is not,
+// and while it is unread the notice at the new time would be folded into it.
+function test_workspace_meeting_moved_after_its_notice_is_told_again()
+{
+	$start = time() + 300;
+	$run = workspace_meeting_story_saved(
+		array('remind_at' => $start - 600, 'reminded_at' => $start - 600),
+		array('starts_at' => $start + 86400, 'ends_at' => $start + 90000),
+		array(1, 2),
+		array(1, 2)
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(true, $run['armed'] ?? $run, 'armed for the new time');
+	pg_assert_same(array("kind = 'meeting_soon' AND event_id = '9'"), $run['deleted'], 'the lines of the old time are taken away');
+	pg_assert_same(array(), $run['notified'], 'nobody is told before the new time');
+}
+
+function test_workspace_meeting_late_colleague_is_told_and_one_taken_off_is_not_kept()
+{
+	$start = time() + 300;
+	$current = array('remind_at' => $start - 600, 'reminded_at' => $start - 600);
+	$now = array('starts_at' => $start, 'ends_at' => $start + 3600, 'reminded_at' => $start - 600);
+	$run = workspace_meeting_story_saved($current, $now, array(1, 3), array(1, 2));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(3, 'meeting_soon', 9)), $run['notified'] ?? $run, 'only the one added after the notice');
+	pg_assert_same(array("kind = 'meeting_soon' AND event_id = '9' AND user_id IN (2)"), $run['deleted'], 'the line of the one taken off goes');
+
+	$run = workspace_meeting_story_saved($current, $now, array(1, 2), array(1, 2));
+	pg_assert_same(array(array(), array()), array($run['notified'], $run['deleted']), 'a save that changes nobody tells nobody');
+
+	$run = workspace_meeting_story_saved($current, array('ends_at' => time() - 60) + $now, array(1, 2, 3), array(1, 2));
+	pg_assert_same(array(), $run['notified'], 'a meeting that is over tells nobody');
+
+	$run = workspace_meeting_story_saved($current, $now, array(1, 2, 3), array());
+	pg_assert_same(array(), $run['notified'], 'a notice that went to nobody starts nothing');
+
+	$run = workspace_meeting_story_saved(array('reminded_at' => 0) + $current, $now, array(1, 2, 3), array());
+	pg_assert_same(array(array(), array()), array($run['notified'], $run['deleted']), 'before the notice nothing is told');
+}

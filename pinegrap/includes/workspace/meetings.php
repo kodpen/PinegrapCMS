@@ -64,7 +64,12 @@ function ws_meeting_url_clean($value)
 /**
  * Writes a plan item's meeting link and arms its notice:
  * WS_MEETING_REMIND_MINUTES before a timed item with a link starts. A changed
- * time or link arms it again; an all-day item, or one without a link, has none.
+ * time arms it again; an all-day item, or one without a link, has none.
+ *
+ * The lines an earlier notice wrote go when the item is armed again: they say
+ * "Starting soon" of a time that is no longer the meeting's, and while one is
+ * unread ws_notify() would fold the next notice into it. An item saved after
+ * its notice went, at the same time, tells the people it did not reach yet.
  *
  * @param int        $event_id
  * @param array|null $current   the row before the save, null for a new item
@@ -79,6 +84,49 @@ function ws_meeting_link_set($event_id, $current, $url, $starts_at)
     db("UPDATE ws_events SET meeting_url = '" . e($url) . "', remind_at = '" . $remind_at . "'"
         . ($rearm ? ", reminded_at = 0" : '') . "
         WHERE id = '" . (int) $event_id . "'");
+
+    if (!is_array($current) || ((int) $current['reminded_at'] === 0)) {
+        return;
+    }
+
+    if ($rearm) {
+        ws_inbox_delete("kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "'");
+    } else {
+        ws_meeting_notice_people($event_id);
+    }
+}
+
+/**
+ * Brings the notice of a meeting already announced in line with its people:
+ * somebody added since is told while it is not over, the line of somebody
+ * taken off goes. A notice that reached nobody (the meeting was over when
+ * the job came to it) starts nothing.
+ *
+ * @param int $event_id
+ */
+function ws_meeting_notice_people($event_id)
+{
+    $told = array_map('intval', (array) db_values("SELECT user_id FROM ws_inbox WHERE kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "'"));
+    $event = empty($told) ? null : db_item("SELECT * FROM ws_events WHERE id = '" . (int) $event_id . "'");
+
+    if (!is_array($event)) {
+        return;
+    }
+
+    $people = ws_event_people_ids($event);
+    $gone = array_values(array_unique(array_diff($told, $people)));
+
+    if (!empty($gone)) {
+        ws_inbox_delete("kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "' AND user_id IN (" . implode(',', $gone) . ")");
+    }
+
+    if (((string) $event['meeting_url'] === '') || ((int) $event['ends_at'] <= time())) {
+        return;
+    }
+
+    foreach (array_diff($people, $told) as $user_id) {
+        ws_notify($user_id, 'meeting_soon', array('event_id' => (int) $event_id, 'actor_id' => 0));
+    }
 }
 
 /**
