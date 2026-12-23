@@ -25,5 +25,5 @@ description: ERP bell and device notices (4.91): money in, low stock, quotes run
 - Only with `erp_quote_expiry_followup_on()` (column 1 or constant true, `erp_quote_expiry_followup_switch()`) and the Workspace on; the bell and the job's summary read that one function.
 - Opened as the quote's `created_by` (`pg_load_user_row()`, `ws_viewer()`, members only), skipped when nobody is left to open it as. Channel: the first of `ws_customer_channels('erp_account', account)` (about the account or its contact, most recently active first) the maker may post in; none: the maker's own task.
 - `erp_quote_followup_input()` (pure): tag `<#erp_quote:id>`, title "Sales quote <number> runs out" (never the account's name), due on `valid_until` at 23:59, reminded that day at `WS_TASK_REMIND_DAY_TIME` (at once when that has passed).
-- `ws_followup_task_open(..., true)`: an open follow-up of the quote is handed back, so a moved date announced again opens no second one. The days window is `erp_quote_expiry_window()`, shared with `erp_quote_expiring_count()`.
+- `erp_quote_followups_settle()` closes it when it no longer holds: `erp-quote-followup-settle.md`. `ws_followup_task_open(..., true)` hands back an open one. The days window is `erp_quote_expiry_window()`, shared with `erp_quote_expiring_count()`.
 - Tests: tests/erp_quote_expiry_followup_test.php.
