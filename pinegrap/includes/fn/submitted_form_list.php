@@ -1876,7 +1876,7 @@ function pg_submitted_form_export_fields($page_id)
 
     $rows = array();
     $result = db_q(
-        "SELECT id, page_id, name, label, type
+        "SELECT id, page_id, name, label, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . "
         FROM form_fields
         WHERE (page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")) AND (type != 'information') AND (type != 'file upload')
         ORDER BY sort_order, id",
@@ -1916,7 +1916,7 @@ function pg_submitted_form_export_merge($page_ids, $rows)
 
             if (!isset($index[$name])) {
                 $index[$name] = count($fields);
-                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''));
+                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''), 'rules' => (string) ($row['rules'] ?? ''));
             }
 
             $fields[$index[$name]]['ids'][] = (string) $row['id'];
@@ -1924,6 +1924,51 @@ function pg_submitted_form_export_merge($page_ids, $rows)
     }
 
     return $fields;
+}
+
+/**
+ * What a field's column of the Excel export holds: the number of a rating or
+ * a scale, a date, else text. A text box stays text whatever was typed, so a
+ * phone number keeps its first 0. Pure.
+ *
+ * @param array $field a field of pg_submitted_form_export_fields()
+ * @return string 'number', 'date' or 'text', as pg_list_excel_capture() takes
+ */
+function pg_submitted_form_export_type($field)
+{
+    if (in_array($field['type'] ?? '', array('date', 'date and time'), true)) {
+        return 'date';
+    }
+
+    return in_array(pg_cf_field_kind($field)['is'], array('rating', 'scale'), true) ? 'number' : 'text';
+}
+
+/**
+ * The Excel export's column types by place: the record's own columns, then
+ * the fields. By place, not by heading: a field may be named "submitted".
+ * Pure.
+ *
+ * @param bool  $quiz   whether the quiz score follows the record's columns
+ * @param array $fields pg_submitted_form_export_fields()
+ * @return array column place => type
+ */
+function pg_submitted_form_export_types($quiz, $fields)
+{
+    $types = array();
+
+    foreach (pg_submitted_form_export_columns() as $column) {
+        $types[] = in_array($column, array('submitted', 'last_modified'), true) ? 'date' : 'text';
+    }
+
+    if ($quiz) {
+        $types[] = 'number';
+    }
+
+    foreach ($fields as $field) {
+        $types[] = pg_submitted_form_export_type($field);
+    }
+
+    return $types;
 }
 
 /**
@@ -2132,6 +2177,11 @@ function pg_submitted_form_answer_cell($field, $values)
     $cell = pg_list_cell_export(
         pg_list_cell(h((mb_strlen($text, 'UTF-8') > 500) ? rtrim(mb_substr($text, 0, 499, 'UTF-8')) . '…' : $text)),
         'text', $text);
+
+    // A rating's or a scale's number, so the workbook can average it.
+    if (pg_submitted_form_export_type($field) === 'number') {
+        $cell = pg_list_cell_export($cell, 'number', preg_match('/^[0-9]{1,2}$/', $text) ? (int) $text : $text);
+    }
 
     if (in_array($field['type'], array('date', 'date and time'), true)) {
         $dates = pg_submitted_form_export_row(array($field), array_map(function ($rows) {

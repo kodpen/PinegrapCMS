@@ -549,3 +549,24 @@ function test_submitted_form_list_field_filter_names_an_option()
 	pg_assert_same(array(), pg_submitted_form_list_field_option(array(array('label' => '', 'value' => '')), ''), 'no text names nothing');
 	pg_assert_same(array('Iğdır'), pg_submitted_form_list_field_option(array(array('label' => 'Iğdır', 'value' => 'Iğdır')), 'ığdır'), 'the Turkish lower case');
 }
+
+// The Excel export wrote a scale's 7 and a date as text: no average, no sort.
+function test_submitted_form_export_types_by_place()
+{
+	$types = pg_submitted_form_export_types(true, array(
+		array('type' => 'radio button', 'rules' => '{"kind":{"is":"scale","from":0,"to":10}}'),
+		array('type' => 'radio button', 'rules' => '{"kind":{"is":"rating","count":5}}'),
+		array('type' => 'radio button', 'rules' => ''),
+		array('type' => 'date', 'rules' => ''),
+		array('type' => 'text box', 'rules' => '', 'name' => 'submitted'),
+	));
+	$fixed = pg_submitted_form_export_columns();
+
+	pg_assert_same('date', $types[array_search('submitted', $fixed, true)], 'the record\'s own dates');
+	pg_assert_same(array('number', 'number', 'number', 'text', 'date', 'text'), array_slice($types, count($fixed)),
+		'the quiz score, a scale, a rating, a choice, a date; a text box stays text, whatever its name');
+
+	$cell = pg_submitted_form_answer_cell(array('id' => '7', 'ids' => array('7'), 'type' => 'radio button', 'rules' => '{"kind":{"is":"scale","from":0,"to":10}}'),
+		array('7' => array(array('data' => '7', 'type' => 'standard'))));
+	pg_assert_same(array('type' => 'number', 'value' => 7), $cell['export'], '"Export this view to Excel" too');
+}

@@ -263,14 +263,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         : (array) pg_submitted_form_list_narrowed_forms($export_state);
     $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
 
-    pg_list_excel_capture(array('submitted' => 'date', 'last_modified' => 'date', 'quiz_score' => 'number'), lang('Forms'));
-    pg_export_hold_start();
-
-    echo "\xEF\xBB\xBF";
-
-    // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
-    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
-
     // check if custom form is a quiz
     $query =
         "SELECT quiz
@@ -280,11 +272,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $row = mysqli_fetch_assoc($result);
     // An export with no form chosen has no form row, and so no quiz column.
     $quiz = $row['quiz'] ?? '';
-
-    // if custom form is a quiz, then include quiz score column
-    if ($quiz == 1) {
-        print ',"quiz_score"';
-    }
 
     // The form's field columns, read once: every row below prints its values
     // in this order, so a value can never land under another field's heading
@@ -296,6 +283,19 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // answer out of the file.
     if (mysqli_errno(db::$con) !== 0) {
         pg_db_failed();
+    }
+
+    pg_list_excel_capture(pg_submitted_form_export_types($quiz == 1, $export_fields), lang('Forms'));
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
+
+    // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
+    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
+
+    // if custom form is a quiz, then include quiz score column
+    if ($quiz == 1) {
+        print ',"quiz_score"';
     }
 
     foreach ($export_fields as $export_field) {
