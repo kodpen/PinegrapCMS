@@ -641,3 +641,74 @@ function pg_order_access_ended_html($until, $order_number, $order_url, $account_
 
     return h($text) . $links;
 }
+
+/**
+ * What the account page lists of the access an account bought: the products
+ * of its orders whose folder it holds, with the last day.
+ *
+ * @param int    $user_id
+ * @param string $today the site's date, Y-m-d
+ * @return array pg_order_access_bought_rows()
+ */
+function pg_order_access_bought($user_id, $today)
+{
+    $rows = db_items(
+        "SELECT DISTINCT
+            products.id,
+            products.short_description AS name,
+            aclfolder.expiration_date
+        FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        INNER JOIN products ON products.id = order_items.product_id
+        INNER JOIN aclfolder ON (aclfolder.aclfolder_folder = products.private_folder) AND (aclfolder.aclfolder_user = orders.user_id)
+        WHERE
+            (orders.user_id = '" . (int) $user_id . "')
+            AND (orders.status IN ('complete', 'exported'))
+            AND (products.grant_private_access = '1')
+            AND (products.private_folder > 0)
+            AND (aclfolder.aclfolder_rights = 1)
+        ORDER BY products.short_description ASC, products.id ASC");
+
+    return pg_order_access_bought_rows(is_array($rows) ? $rows : array(), $today);
+}
+
+/**
+ * The rows as the page prints them. The end date is the last day of access.
+ * Pure but for the site's date format.
+ *
+ * @param array  $rows  name, expiration_date
+ * @param string $today Y-m-d
+ * @return array rows: name, until ('' for access without an end), ended
+ */
+function pg_order_access_bought_rows(array $rows, $today)
+{
+    $list = array();
+
+    foreach ($rows as $row) {
+        $dated = preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/', (string) $row['expiration_date']) === 1;
+
+        $list[] = array(
+            'name' => (string) $row['name'],
+            'until' => $dated ? prepare_form_data_for_output((string) $row['expiration_date'], 'date', false) : '',
+            'ended' => $dated && ((string) $row['expiration_date'] < (string) $today));
+    }
+
+    return $list;
+}
+
+/**
+ * A row's last day in words. Pure but for lang().
+ *
+ * @param array $row one of pg_order_access_bought_rows()
+ * @return string
+ */
+function pg_order_access_bought_until(array $row)
+{
+    if ($row['until'] === '') {
+        return lang('No end date');
+    }
+
+    return $row['ended']
+        ? lang(array('string' => 'Ended on {var:1}', 'vars' => array($row['until'])))
+        : lang(array('string' => 'Open until {var:1}', 'vars' => array($row['until'])));
+}

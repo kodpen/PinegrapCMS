@@ -2220,6 +2220,7 @@
     "Open until 23:00": "23:00'e kadar açık",
     "Open until after the last show": "Son oyunun sonrasına kadar açık",
     "Open until someone closes it": "Kapatılana kadar açık",
+    "Open until {var:1}": "{var:1} tarihine kadar açık",
     "Open visitors": "Ziyaretçileri aç",
     "Open with your PIN": "PIN'inizle açın",
     "Open your app": "Uygulamanızı açın",

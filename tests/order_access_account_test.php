@@ -243,3 +243,26 @@ function test_order_access_ended_html()
 	pg_assert_contains($date, $membership);
 	pg_assert_contains('<a href="/my-account">', $membership);
 }
+
+// My Account lists the bought access with its last day, still open that day.
+function test_order_access_bought_rows()
+{
+	$row = function ($end) {
+		return array('id' => '1', 'name' => 'Exam', 'expiration_date' => $end);
+	};
+	$date = prepare_form_data_for_output('2026-12-23', 'date', false);
+
+	pg_assert_same(array(
+		array('name' => 'Exam', 'until' => '', 'ended' => false),
+		array('name' => 'Exam', 'until' => $date, 'ended' => false),
+	), pg_order_access_bought_rows(array($row('0000-00-00'), $row('2026-12-23')), '2026-12-23'));
+	pg_assert_same(true, pg_order_access_bought_rows(array($row('2026-12-23')), '2026-12-24')[0]['ended']);
+
+	pg_assert_same(lang('No end date'), pg_order_access_bought_until(array('until' => '', 'ended' => false)));
+	pg_assert_same(lang(array('string' => 'Ended on {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => true)));
+	pg_assert_same(lang(array('string' => 'Open until {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => false)));
+
+	foreach (array('my_account.php', 'my_account_system.php') as $template) {
+		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/includes/templates/' . $template), $template);
+	}
+}

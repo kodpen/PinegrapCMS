@@ -3790,6 +3790,7 @@
     "Purchase orders": "Satın alma siparişleri",
     "Purchase orders come with the software update; run the update to use them.": "Satın alma siparişleri yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
     "Purchase returns would be numbered in the series {var:1}, but purchase invoices already hold numbers in it. Enter another invoice series.": "Alış iadeleri {var:1} serisinden numaralanacaktı, ancak alış faturaları bu seride numara almış. Başka bir fatura serisi girin.",
+    "Purchased Access": "Satın Alınan Erişim",
     "Purchases": "Alış",
     "Purchases and refunds are sent from the server to Google Analytics, after the buyer accepted marketing cookies.": "Satın almalar ve iadeler, alıcı pazarlama çerezlerini kabul ettikten sonra sunucudan Google Analytics'e gönderilir.",
     "Purchases and refunds sent from the server": "Sunucudan gönderilen satın almalar ve iadeler",
