@@ -10,7 +10,7 @@ module: export_hold
 - Before (#18753, #18754, PR #18756) the headings went out first: the error page was printed into the CSV, the workbook opened as if whole, and the visitor report just ended early, all with status 200.
 
 ## How does an export use it?
-- `pg_list_excel_capture()` (if the list has an Excel form), `pg_export_hold_start()`, the rows, `pg_export_hold_ready()`, then the log line and what the export changes, `pg_export_hold_send($headers)`. The module is required by the four screens, not by `functions.php`.
+- `pg_list_excel_capture()` (if the list has an Excel form), `pg_export_hold_start()`, the rows, `pg_export_hold_ready()`, then the log line and what the export changes, `pg_export_hold_send($headers)`. The module is required by the screens that use it, not by `functions.php`.
 - Between start and send `output_error()` throws (`pg_error_throws()`) and the uncaught exception lands in `pg_export_hold_stop()`; so `db_items()`, `... or output_error()` and a PHP error all end the same way, with no `try` in the screen.
 - No header of the file is sent before `pg_export_hold_send()`: `header()` or `pg_csv_download_start()` in between would name the error page a CSV. The byte order mark is echoed by the export itself.
 - A request that dies (no memory, no time) gives no row either: after a fatal error PHP skips the output handler and prints what the buffer holds, so `pg_export_hold_died()` empties it at shutdown; `pg_list_excel_finish()` calls it first, being registered earlier.
@@ -22,10 +22,10 @@ module: export_hold
 - The download starts only after the last row was read; before, the first rows arrived at once.
 
 ## When is an order marked as exported?
-- After the file is whole: `pg_order_export_done()` (`includes/fn/order_status.php`) moves complete orders to exported and clears their card data, for the single file, the Excel file and the zip. Before, both were done row by row, so an export that failed left orders exported and their card data gone, with no file.
+- After the file is whole: `pg_order_export_done()` (`includes/fn/order_status.php`) moves complete orders to exported and clears their card data, for the single file, the Excel file, the zip and the ShipWorks feed. Before, both were done row by row, so an export that failed left orders exported and their card data gone, with no file.
 - An error inside it does not stop the file, which may be the only place left with the card data: it is recorded, and the orders not reached stay complete.
 - An order without a tax amount (NULL on a cart) is written as 0.00; on PHP 8 it ended both order exports.
 
 Tests: `tests/export_hold_test.php`.
 
-Related: docs/memory/platform/list-excel-export.md, docs/memory/core/csv-exports.md, docs/memory/visitors/visitor-report-sql-pitfalls.md
+Related: docs/memory/platform/export-file-whole-lists.md (the other lists, ShipWorks), docs/memory/platform/list-excel-export.md, docs/memory/core/csv-exports.md, docs/memory/visitors/visitor-report-sql-pitfalls.md

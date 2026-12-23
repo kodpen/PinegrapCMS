@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/key_code_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_code_list_edit.php');
 
@@ -92,7 +93,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Key Codes') {
     )));
 
     pg_list_excel_capture(array('expiration_date' => 'date', 'last_modified' => 'date'), lang('Key Codes'));
-    pg_csv_download_start('key_codes.csv');
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
 
     // Output column headings for CSV data.
     echo
@@ -126,6 +129,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Key Codes') {
     foreach ($key_codes as $key_code) {
         echo pg_key_code_export_line($key_code);
     }
+
+    pg_export_hold_send(pg_csv_download_headers('key_codes.csv'));
 
     exit;
 
