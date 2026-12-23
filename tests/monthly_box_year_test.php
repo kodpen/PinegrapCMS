@@ -93,3 +93,56 @@ function test_monthly_box_renewal_keeps_the_shipping_method()
 		pg_assert_false(in_array($column, $columns, true), $column . ' is the first parcel\'s own');
 	}
 }
+
+function monthly_box_year_test_price_row(array $over = array())
+{
+	return array_merge(array(
+		'id' => '7', 'status' => 'active', 'period' => 'monthly', 'amount' => '4500', 'currency' => 'USD',
+		'next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2027), 'created_at' => (string) mktime(10, 0, 0, 1, 31, 2027),
+		'price' => '4500', 'quantity' => '1', 'tax_total' => '0', 'recurring_start_date' => '',
+		'recurring_number_of_payments' => '3', 'renewed_count' => '1', 'notice_amount' => null,
+	), $over);
+}
+
+function monthly_box_year_test_price_plan(array $over, $days, $price = 5200)
+{
+	$row = monthly_box_year_test_price_row($over);
+
+	return pg_subscription_price_notice_plan($row, $row, $price, $row['notice_amount'], (int) $row['next_charge_at'] - $days * 86400, 'USD');
+}
+
+// A gift of three boxes, one payment left on 31 March: a price raised ten days
+// before it would start on 30 April, a charge that never comes.
+function test_monthly_box_price_notice_needs_a_payment_left()
+{
+	pg_assert_same(null, monthly_box_year_test_price_plan(array(), 10), 'the last payment comes first');
+	pg_assert_same(array('amount' => 5200, 'detail' => '2027-03-31'), monthly_box_year_test_price_plan(array(), 20), 'the last payment itself is told');
+	pg_assert_same(array('amount' => 5200, 'detail' => '2027-04-30'), monthly_box_year_test_price_plan(array('recurring_number_of_payments' => '4'), 10), 'one more after it');
+	pg_assert_same(array('amount' => 5200, 'detail' => '2027-04-30'), monthly_box_year_test_price_plan(array('recurring_number_of_payments' => '0'), 10), 'until cancelled');
+	pg_assert_same(null, monthly_box_year_test_price_plan(array('renewed_count' => '2'), 20), 'every payment made');
+
+	// A weekly box has two or three charges before the notice's date.
+	$weekly = array('period' => 'weekly', 'created_at' => (string) mktime(10, 0, 0, 3, 24, 2027), 'renewed_count' => '0');
+	pg_assert_same(null, monthly_box_year_test_price_plan($weekly, 1), 'three payments, two left: 31 March and 7 April');
+	pg_assert_same(array('amount' => 5200, 'detail' => '2027-04-14'), monthly_box_year_test_price_plan(array('recurring_number_of_payments' => '4') + $weekly, 1), 'the fourth is on 14 April');
+
+	// A line that started later was not charged in the order.
+	pg_assert_same(array('amount' => 5200, 'detail' => '2027-04-28'), monthly_box_year_test_price_plan(array('recurring_start_date' => '2027-02-28', 'recurring_number_of_payments' => '3'), 10), 'three renewals, one made');
+}
+
+// The later notice takes the place of the one told before it, so a price set
+// back still reaches the last payment.
+function test_monthly_box_price_set_back_before_the_last_payment()
+{
+	pg_assert_same(array('amount' => 4500, 'detail' => '2027-04-30'), monthly_box_year_test_price_plan(array('notice_amount' => '5200'), 10, 4500), 'told 5200 for the last payment, set back');
+	pg_assert_same(null, monthly_box_year_test_price_plan(array('amount' => '5200', 'notice_amount' => '5200'), 10, 4500), 'the told price is charged already');
+}
+
+function test_monthly_box_price_notice_query_reads_the_payments()
+{
+	foreach (array(false, true) as $one) {
+		$sql = pg_subscription_price_notice_sql($one);
+		pg_assert_contains('oi.recurring_number_of_payments', $sql);
+		pg_assert_contains("(r.kind = 'renewed')) AS renewed_count", $sql);
+	}
+}
