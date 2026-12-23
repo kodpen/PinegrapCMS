@@ -27,9 +27,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
 
 /**
- * How an SVG becomes layers: split (a layer per top-level element) or one
- * (one imported layer, the default when nothing is given); null for a
- * word that is neither. Pure.
+ * How an SVG becomes layers: split (a layer per top-level element), words
+ * (the art as one layer, its texts and pictures apart, canvas_split_words.php)
+ * or one (one imported layer, the default when nothing is given); null for
+ * any other word. Pure.
  *
  * @param mixed $value
  * @return string|null
@@ -40,7 +41,7 @@ function ws_canvas_split_mode($value)
         return 'one';
     }
 
-    return (is_string($value) && in_array($value, array('split', 'one'), true)) ? $value : null;
+    return (is_string($value) && in_array($value, array('split', 'words', 'one'), true)) ? $value : null;
 }
 
 /**
