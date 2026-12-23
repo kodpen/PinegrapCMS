@@ -4,7 +4,7 @@ description: Recipe for a new flow box or start event, never one example: is it 
 ---
 
 ## What may a new box or event be?
-- A general mechanism that serves every scenario, never one made for one example (the bakery flow on dev was an example). Ready flows for one need are templates: `workspace-flows-template-adding.md`.
+- A general mechanism that serves every scenario, never one made for one example. Ready flows for one need are templates: `workspace-flows-template-adding.md`.
 - Why (owner, 2026-11-05): people get the steps other automation tools have, while flows run inside the site with its records, rights and drafts by Claude or Pinegrap AI, at no price per task (`workflow/decisions-made-product-33.md`).
 
 ## Is it there already?
@@ -22,7 +22,7 @@ description: Recipe for a new flow box or start event, never one example: is it 
 ## Where is every new box named?
 - `ws_flow_box_tiers()` (`flow_agent_box.php`), held by `tests/workspace_flow_agent_box_test.php`.
 - `ws_flow_member_kinds()` (`flow_member.php`) only if role-3 members may use it; that is an owner question (`workflow/decisions-made-workspace-3.md`).
-- `ws_flow_kinds_not_offered()` if no new box may be made of it.
+- `ws_flow_kinds_not_offered()` if no new box may be made of it; `ws_flow_kinds_unfinished()` until the canvas draws it.
 - `fl_kind_<kind>` in `ws_flow_js_strings()` (`flows.php`); each new label through `php tools/tr_add.php`.
 - Pinegrap AI: `ws_flow_kind_catalogue()` reads the kinds and settings by itself; a setting whose type does not say enough gets a line in `ws_flow_ai_catalogue_hints()` (`flow_draft.php`) or a type override in `ws_flow_kind_settings()` (`flow_catalogue.php`).
 - Canvas `assets/js/workspace_flow.js`: `KINDS` (group, into, out), `PALETTE`, its default settings in `addItem()`, its `…Fields(box, node)` form and its call by kind, `VALUE_FIELDS` for value settings, meta text; its line icon in `FLOW_ICONS` of `assets/js/workspace.js`.

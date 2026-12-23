@@ -10,7 +10,8 @@
  * Such a home is read from the folder's live article pages and written by
  * the new page change (page_new of assist_page_new.php, the writer of the
  * assistant box's propose_page): a copy of the newest article, its title
- * and body places filled, always made as a draft. A home's id is its
+ * and body places filled, always made as a draft; a flow's "Write a post"
+ * box with its switch on then puts that draft on the site (page_publish). A home's id is its
  * folder's id made negative, so it never meets a form's page id.
  *
  * @author      Erdal Güral (Kodpen)
@@ -346,7 +347,7 @@ function ws_ai_post_pages_homes($viewer, $max)
         FROM page
         JOIN folder ON folder.folder_id = page.page_folder
         WHERE " . pg_page_visual_design_sql('page.') . "
-            AND page.page_home = '0' AND page.page_style > 0
+            AND page.page_home <> 'yes' AND page.page_style > 0
             AND folder.folder_parent > 0
             AND page.page_folder NOT IN (" . implode(',', $off) . ")
         GROUP BY page.page_folder, folder.folder_name, page.page_style
@@ -391,7 +392,7 @@ function ws_ai_post_pages_homes($viewer, $max)
 function ws_ai_post_pages_folder_home($folder, $name)
 {
     $rows = db_items("SELECT page_id FROM page
-        WHERE page_folder = '" . (int) $folder . "' AND page_home = '0' AND " . pg_page_visual_design_sql('page.') . "
+        WHERE page_folder = '" . (int) $folder . "' AND page_home <> 'yes' AND " . pg_page_visual_design_sql('page.') . "
         ORDER BY page_timestamp DESC, page_id DESC
         LIMIT " . (int) WS_AI_POST_PAGES_READ_MAX);
 
@@ -417,7 +418,7 @@ function ws_ai_post_pages_folder_home($folder, $name)
     }
 
     // Every live page of the design in the folder, beyond the ones read.
-    $found['posts'] = max($found['posts'], (int) db_value("SELECT COUNT(*) FROM page WHERE page_folder = '" . (int) $folder . "' AND page_home = '0' AND page_style = '" . (int) $found['style'] . "'"));
+    $found['posts'] = max($found['posts'], (int) db_value("SELECT COUNT(*) FROM page WHERE page_folder = '" . (int) $folder . "' AND page_home <> 'yes' AND page_style = '" . (int) $found['style'] . "'"));
     $template = $read[$found['template']];
     $fields = ws_ai_post_pages_fields();
     $home = ws_ai_posts_home_present(array('page_id' => ws_ai_post_pages_home_id($folder), 'name' => $name, 'posts' => $found['posts']), 'page', 'page', $fields);
@@ -470,36 +471,46 @@ function ws_ai_post_pages_read($home, $count)
 
 /**
  * Writes an article as a draft page in a home, as the reader, through the
- * new page change: ws_change_check(), then ws_change_write().
+ * new page change: ws_change_check(), then ws_change_write(). With $live the
+ * draft is then put on the site by the change that publishes one; a draft
+ * that could not be published stays a draft, publish_error saying why.
  *
  * @param array $viewer ws_viewer()
  * @param array $home   ws_ai_post_pages_homes() entry
  * @param mixed $values title, body, description
- * @return array post (id, title, home, url), visible, removed; or error
+ * @param bool  $live
+ * @return array ws_ai_posts_write(), with publish_error
  */
-function ws_ai_post_pages_write($viewer, $home, $values)
+function ws_ai_post_pages_write($viewer, $home, $values, $live = false)
 {
+    $fail = function ($error) {
+        return array('error' => $error, 'why' => $error, 'unsure' => false);
+    };
+
     if ((string) ($home['__body_key'] ?? '') === '') {
-        return array('error' => 'This home\'s newest article has no body to copy.');
+        return $fail('This home\'s newest article has no body to copy.');
     }
 
     $made = ws_ai_post_pages_change($home, $values);
 
     if (!empty($made['error'])) {
-        return array('error' => $made['error']);
+        return $fail($made['error']);
     }
 
     $refusal = ws_change_check($viewer, 'page_new', 'create', null, $made['values']);
 
     if ($refusal !== '') {
-        return array('error' => $refusal);
+        return $fail($refusal);
     }
 
     $done = ws_change_write($viewer, 'page_new', 'create', null, $made['values']);
 
     if (empty($done['ok'])) {
-        return array('error' => (string) ($done['error'] ?? 'The draft was not written.'));
+        return $fail((string) ($done['error'] ?? 'The draft was not written.'));
     }
+
+    $publish_error = $live ? ws_ai_post_pages_publish($viewer, (int) $done['id']) : '';
+    $shown = $live && ($publish_error === '');
 
     if (!function_exists('pg_page_edit_url')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
@@ -514,7 +525,42 @@ function ws_ai_post_pages_write($viewer, $home, $values)
             'home'  => (string) $home['name'],
             'url'   => is_array($page) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_page_edit_url($page) : '',
         ),
-        'visible' => false,
-        'removed' => $made['removed'],
+        'visible'       => $shown,
+        'removed'       => $made['removed'],
+        'panel'         => is_array($page) ? URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . pg_page_edit_url($page) : '',
+        'address'       => $shown ? URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path((string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $done['id'] . "'")) : '',
+        'publish_error' => $publish_error,
     );
+}
+
+/**
+ * Puts a draft article page on the site, as the viewer: the page_publish
+ * change, its right, its check, then its write.
+ *
+ * @param array $viewer
+ * @param int   $page_id
+ * @return string '' when it is on the site, else why not
+ */
+function ws_ai_post_pages_publish($viewer, $page_id)
+{
+    $record = ws_change_record('page_publish', (int) $page_id);
+    $values = array('published' => true);
+
+    if (!is_array($record)) {
+        return lang('The draft could not be published.');
+    }
+
+    if (!ws_change_allowed($viewer, 'page_publish', (int) $page_id)) {
+        return lang('You may not publish pages there.');
+    }
+
+    $refusal = ws_change_check($viewer, 'page_publish', 'update', $record, $values);
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    $done = ws_change_write($viewer, 'page_publish', 'update', $record, $values);
+
+    return empty($done['ok']) ? ((string) ($done['error'] ?? '') ?: lang('The draft could not be published.')) : '';
 }

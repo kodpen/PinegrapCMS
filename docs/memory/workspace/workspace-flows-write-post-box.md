@@ -11,12 +11,12 @@ description: The flow box "Write a post" (kind write_post, flow_post_box.php): s
 ## What is refused, and when?
 - At publishing and again as it runs (`ws_step_post_box_check()`): no instruction; Pinegrap AI not set up; its key without the permission; no home the person may write in; more homes and none chosen; the chosen one gone or not theirs. With the switch on also: no home chosen, no public page showing its posts, no Status option that publishes, a required picture (the box gives none), no right to publish there.
 - The switch never follows "the only home": a home made later must not go live unseen.
-- The run's starter needs the same rights as the flow's publisher (`ws_step_starter_refusal()`): writing there, and publishing with the switch on. Asked again after the model answered, right before the post is written. A form's home has one right for both, as on Add Submitted Form; a folder of article pages asks `page_publish` too.
+- The run's starter needs the same rights as the flow's publisher (`ws_step_starter_refusal()`): writing there, and publishing with the switch on. Asked again after the model answered, right before the post is written, with role and team place read afresh (`ws_step_post_box_viewer()`; `ws_rights()` keeps them for the request). A form's home has one right for both, as on Add Submitted Form; a folder of article pages asks `page_publish` too.
 
 ## What does the model read, and what may it decide?
 - It waits, is called and asked again as the Ask Pinegrap AI box (`workspace-flows-ai-box.md`, `workspace-flows-ai-box-tries.md`): the same key `ai:<step>`, queue, hourly look, deadline and tries.
 - One call with no tools: the instruction, the home's fields, its newest live posts (read by read_posts' code). Values are not written into the instruction: `[value 1]` stands there and what it holds is in a data block (`ws_step_post_box_parts()`), so a visitor's words are never part of the order.
-- The answer is JSON `values` by field name and nothing else is read from it: home, status, completeness and the switch come from the box alone. Unknown fields, the Status field, uploads, signatures and rows fields are dropped.
+- The answer is JSON `values` by field name, with a title and text in any long field, and nothing else is read from it: home, status, completeness and the switch come from the box alone. Unknown fields, the Status field, uploads, signatures and rows fields are dropped.
 
 ## How is it written, and only once?
 - `ws_ai_posts_save()`, the writer of draft_post: `forms.submission_create`, or the new page change for article pages (then `page_publish` with the switch on). Live: `complete` true and the Status field's first option that publishes.

@@ -633,7 +633,7 @@ function ws_flow_box_tiers()
         $tiers[$kind] = WS_TIER_READ;
     }
 
-    foreach (array('task', 'task_open', 'row_add', 'row_set', 'approval', 'lead', 'set_variable') as $kind) {
+    foreach (array('task', 'task_open', 'row_add', 'row_set', 'approval', 'lead', 'set_variable', 'write_post') as $kind) {
         $tiers[$kind] = WS_TIER_REVERSIBLE;
     }
 
@@ -650,8 +650,8 @@ function ws_flow_box_tiers()
  * The tier of one box: a start is 1, a change box its change's
  * (ws_change_tier(): a deletion, money, an order's status or a stock count
  * is 3), an assistant box by what its job may write
- * (ws_flow_assist_box_tier()), a summary mailed to addresses 3, any other
- * its kind's. Pure but for the catalogues.
+ * (ws_flow_assist_box_tier()), a summary mailed to addresses 3, a post put
+ * on the site at once 3, any other its kind's. Pure but for the catalogues.
  *
  * @param array      $node  kind, config
  * @param array|null $types ws_change_types(), read when null
@@ -676,6 +676,11 @@ function ws_flow_box_tier($node, $types = null)
 
     if ($kind === 'assist') {
         return ws_flow_assist_box_tier($config);
+    }
+
+    // A post read by nobody first is out before anybody can take it back.
+    if (($kind === 'write_post') && ws_step_post_box_normalize($config)['publish']) {
+        return WS_TIER_IRREVERSIBLE;
     }
 
     // A summary mailed to addresses is an e-mail; one posted in a channel

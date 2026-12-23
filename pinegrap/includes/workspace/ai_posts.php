@@ -260,13 +260,14 @@ function ws_ai_posts_post_present($post, $fields)
 
 /**
  * The value of the Status field a draft holds: the first option that does
- * not publish, '' when the home has no Status field or no such option.
- * Pure.
+ * not publish, '' when the home has no Status field or no such option; with
+ * $live the first option that publishes. Pure.
  *
  * @param array[] $fields api_form_fields_present()
+ * @param bool    $live
  * @return array name, value; both '' when none
  */
-function ws_ai_posts_draft_status($fields)
+function ws_ai_posts_draft_status($fields, $live = false)
 {
     foreach ((array) $fields as $field) {
         if ((string) ($field['role'] ?? '') !== 'status') {
@@ -274,7 +275,7 @@ function ws_ai_posts_draft_status($fields)
         }
 
         foreach ((array) ($field['options'] ?? array()) as $option) {
-            if (($option['publishes'] ?? null) === false) {
+            if (($option['publishes'] ?? null) === (bool) $live) {
                 return array('name' => (string) $field['name'], 'value' => (string) $option['value']);
             }
         }
@@ -288,15 +289,18 @@ function ws_ai_posts_draft_status($fields)
  * takes them ({name, value}, a choice repeated per value, an upload field's
  * file by file_id), the Status field set to the option that does not
  * publish whatever was sent, and complete false, so the record is saved
- * for later and never live. A sentence for the model when the values are
- * not a set of field names. Pure.
+ * for later and never live. With $live, which only a flow box's own switch
+ * passes (flow_post_box.php), the record is complete and the Status field
+ * holds the option that publishes, again whatever was sent. A sentence for
+ * the model when the values are not a set of field names. Pure.
  *
  * @param int     $home
  * @param mixed   $values name => value (text, a list of choices, or a file id)
  * @param array[] $fields api_form_fields_present()
+ * @param bool    $live
  * @return array|string
  */
-function ws_ai_posts_draft_input($home, $values, $fields)
+function ws_ai_posts_draft_input($home, $values, $fields, $live = false)
 {
     if (!is_array($values) || empty($values)) {
         return 'values must be an object of field name => value, with at least the title and the body.';
@@ -308,7 +312,7 @@ function ws_ai_posts_draft_input($home, $values, $fields)
         $by_name[(string) $field['name']] = $field;
     }
 
-    $status = ws_ai_posts_draft_status($fields);
+    $status = ws_ai_posts_draft_status($fields, $live);
     $items = array();
 
     foreach ($values as $name => $value) {
@@ -352,7 +356,7 @@ function ws_ai_posts_draft_input($home, $values, $fields)
         $items[] = array('name' => $status['name'], 'value' => $status['value']);
     }
 
-    return array('id' => (int) $home, 'values' => $items, 'complete' => false);
+    return array('id' => (int) $home, 'values' => $items, 'complete' => (bool) $live);
 }
 
 /**
@@ -591,11 +595,11 @@ function ws_ai_posts_tools($tool, $row, $asker)
 
 /**
  * The person who asked as the API's owner, and the scopes the routes run
- * with; an error sentence when a scope is not held.
+ * with; an error sentence when a scope is not held, and who lacks it.
  *
  * @param array  $asker ws_ai_viewer()
  * @param string $scope
- * @return array owner, scopes, app; or error
+ * @return array owner, scopes, app; or error, lacks (app | person)
  */
 function ws_ai_posts_caller($asker, $scope)
 {
@@ -604,19 +608,19 @@ function ws_ai_posts_caller($asker, $scope)
     $app = ws_ai_app();
 
     if (!$app || !api_has_scope((array) ($app['scopes'] ?? array()), $scope)) {
-        return array('error' => ws_ai_posts_scope_refusal($scope, false));
+        return array('error' => ws_ai_posts_scope_refusal($scope, false), 'lacks' => 'app');
     }
 
     $owner = api_load_owner((int) $asker['id']);
 
     if ($owner === null) {
-        return array('error' => 'The person who asked is no longer an active user.');
+        return array('error' => 'The person who asked is no longer an active user.', 'lacks' => 'person');
     }
 
     $scopes = ws_report_ai_scopes($owner);
 
     if (!api_has_scope($scopes, $scope)) {
-        return array('error' => ws_ai_posts_scope_refusal($scope, true));
+        return array('error' => ws_ai_posts_scope_refusal($scope, true), 'lacks' => 'person');
     }
 
     return array('owner' => $owner, 'scopes' => $scopes, 'app' => $app);
@@ -795,7 +799,8 @@ function ws_ai_posts_homes($caller)
  *
  * @param array $asker ws_viewer()
  * @param bool  $write
- * @return array homes (id => home), caller (the forms', or null), error ('' when one kind was reachable)
+ * @return array homes (id => home), caller (the forms', or null), error ('' when one kind was reachable),
+ *               lacks (who lacks the forms permission: app, person or '')
  */
 function ws_ai_posts_all_homes($asker, $write)
 {
@@ -811,6 +816,7 @@ function ws_ai_posts_all_homes($asker, $write)
         'homes'  => $homes,
         'caller' => empty($caller['error']) ? $caller : null,
         'error'  => (!empty($caller['error']) && !empty($pages['error'])) ? (string) $caller['error'] : '',
+        'lacks'  => (string) ($caller['lacks'] ?? ''),
     );
 }
 
@@ -837,27 +843,34 @@ function ws_ai_posts_keep($row, $post)
 
 /**
  * Writes a new post in one home as a draft, through forms.submission_create
- * as the caller: the one writer of draft_post and of a document card's
- * "Save as a draft post".
+ * as the caller: the one writer of every home that is a form
+ * (ws_ai_posts_save()). With $live the record is complete and published.
  *
  * @param array $caller ws_ai_posts_caller()
  * @param array $home   ws_ai_posts_homes() entry, with __fields
  * @param mixed $values name => value
- * @return array post (id, title, home, url), visible, removed; or error
+ * @param bool  $live
+ * @return array post (id, title, home, url), visible, removed, panel (its panel screen), address (its public one, '' while not shown); or error, why, unsure (the record may have been written)
  */
-function ws_ai_posts_write($caller, $home, $values)
+function ws_ai_posts_write($caller, $home, $values, $live = false)
 {
-    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields']);
+    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
 
     if (is_string($input)) {
-        return array('error' => $input);
+        return array('error' => $input, 'why' => $input, 'unsure' => false);
     }
 
     unset($input['id']);
     $done = ws_ai_posts_route_run('forms.submission_create', array('id' => (int) $home['home']), $input, $caller);
 
     if ($done['status'] !== 201) {
-        return array('error' => ws_ai_posts_refusal($done, 'The draft was not written'));
+        // A refusal (4xx) comes before the write; anything else may have
+        // come after the record was made.
+        return array(
+            'error'  => ws_ai_posts_refusal($done, 'The draft was not written'),
+            'why'    => is_array($done['body']) ? (string) ($done['body']['error']['message'] ?? '') : '',
+            'unsure' => ($done['status'] < 400) || ($done['status'] >= 500),
+        );
     }
 
     $made = (array) $done['body'];
@@ -871,7 +884,60 @@ function ws_ai_posts_write($caller, $home, $values)
         ),
         'visible' => !empty($made['visible']),
         'removed' => (array) ($made['removed'] ?? array()),
+        'panel'   => (string) api_form_submission_preview(null, false, (int) ($made['id'] ?? 0))['url'],
+        'address' => !empty($made['visible']) ? (string) ($made['url'] ?? '') : '',
     );
+}
+
+/**
+ * Writes a new post in a home of any kind, as the viewer: the one writer
+ * of draft_post, of a document card's "Save as a draft post" and of a
+ * flow's "Write a post" box, which alone may pass $live.
+ *
+ * @param array $viewer ws_viewer()
+ * @param array $caller ws_ai_posts_all_homes() caller, unused for article pages
+ * @param array $home   ws_ai_posts_all_homes() home
+ * @param mixed $values name => value
+ * @param bool  $live
+ * @return array ws_ai_posts_write()
+ */
+function ws_ai_posts_save($viewer, $caller, $home, $values, $live = false)
+{
+    return ($home['kind'] === 'page')
+        ? ws_ai_post_pages_write($viewer, $home, $values, $live)
+        : ws_ai_posts_write($caller, $home, $values, $live);
+}
+
+/**
+ * The newest live posts of one home, newest first, as read_posts gives
+ * them.
+ *
+ * @param array $caller ws_ai_posts_caller(), unused for article pages
+ * @param array $home   ws_ai_posts_all_homes() home
+ * @param int   $count
+ * @return array posts; or error
+ */
+function ws_ai_posts_read($caller, $home, $count)
+{
+    if ($home['kind'] === 'page') {
+        return array('posts' => ws_ai_post_pages_read($home, $count));
+    }
+
+    $done = ws_ai_posts_route_run('forms.submissions', array('id' => (int) $home['home']), array('complete' => 'true', 'sort' => 'newest', 'limit' => '30'), $caller);
+
+    if ($done['status'] !== 200) {
+        return array('error' => ws_ai_posts_refusal($done, 'The posts could not be read'));
+    }
+
+    $posts = array();
+
+    foreach ((array) ($done['body']['data'] ?? array()) as $post) {
+        if (!empty($post['visible']) && (count($posts) < $count)) {
+            $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
+        }
+    }
+
+    return array('posts' => $posts);
 }
 
 /**
@@ -927,28 +993,20 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         $count = is_scalar($args['count'] ?? null) ? (int) $args['count'] : WS_AI_POSTS_READ_MAX;
         $count = max(1, min(WS_AI_POSTS_READ_MAX, $count));
 
-        if ($home['kind'] === 'page') {
-            $posts = ws_ai_post_pages_read($home, $count);
+        $read = ws_ai_posts_read($caller, $home, $count);
 
+        if (!empty($read['error'])) {
+            return array('error' => $read['error']);
+        }
+
+        $posts = $read['posts'];
+
+        if ($home['kind'] === 'page') {
             return array(
                 'home'  => $home['name'],
                 'posts' => $posts,
                 'note'  => 'Each post is a page of this folder. Write the new one in the same shape: its headings, its length, its language.',
             );
-        }
-
-        $done = ws_ai_posts_route_run('forms.submissions', array('id' => $id), array('complete' => 'true', 'sort' => 'newest', 'limit' => '30'), $caller);
-
-        if ($done['status'] !== 200) {
-            return array('error' => ws_ai_posts_refusal($done, 'The posts could not be read'));
-        }
-
-        $posts = array();
-
-        foreach ((array) ($done['body']['data'] ?? array()) as $post) {
-            if (!empty($post['visible']) && (count($posts) < $count)) {
-                $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
-            }
         }
 
         return array(
@@ -959,7 +1017,7 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
-    $written = ($home['kind'] === 'page') ? ws_ai_post_pages_write($asker, $home, $values) : ws_ai_posts_write($caller, $home, $values);
+    $written = ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);
@@ -1227,7 +1285,7 @@ function ws_ai_posts_document_draft($viewer, $home_id, $title, $text)
         return array('ok' => false, 'error' => lang('That place for posts is not one you may write in.'));
     }
 
-    $written = ($home['kind'] === 'page') ? ws_ai_post_pages_write($viewer, $home, $values) : ws_ai_posts_write($all['caller'], $home, $values);
+    $written = ws_ai_posts_save($viewer, $all['caller'], $home, $values);
 
     if (!empty($written['error'])) {
         return array('ok' => false, 'error' => lang('The draft was not saved.'));

@@ -192,3 +192,13 @@ function test_ws_ai_post_pages_document_fields()
 	pg_assert_same(false, $home['has_status']);
 	pg_assert_same(array('title', 'body', 'description'), array_column($home['fields'], 'name'));
 }
+
+// page.page_home is yes, no or empty, never 0: asked for '0', no page of any
+// folder is read and no site has a folder of articles.
+function test_ws_ai_post_pages_read_past_the_home_page()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');
+
+	pg_assert_same(3, substr_count($source, "page_home <> 'yes'"), 'the folders, a folder\'s newest pages, their count');
+	pg_assert_same(0, substr_count($source, "page_home = '0'"));
+}

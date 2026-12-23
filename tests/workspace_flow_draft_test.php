@@ -1144,7 +1144,7 @@ function test_ws_flow_card_embed_names_channels()
 // stays known, so a flow holding such a box keeps it and runs it.
 function test_ws_flow_kinds_not_offered()
 {
-	pg_assert_same(array('start_action'), ws_flow_kinds_not_offered());
+	pg_assert_same(array_merge(array('start_action'), ws_flow_kinds_unfinished()), ws_flow_kinds_not_offered());
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var PALETTE = \[.*?\];$/ms', $source, $palette);
@@ -1157,6 +1157,13 @@ function test_ws_flow_kinds_not_offered()
 	foreach (ws_flow_kinds_not_offered() as $kind) {
 		pg_assert_false(strpos($palette[0] ?? '', "['" . $kind . "'") !== false, $kind . ' is not in the palette');
 		pg_assert_true(isset(ws_flow_kinds()[$kind]), $kind . ' is still a kind of box');
+
+		// One the canvas does not draw yet stands in no saved flow.
+		if (in_array($kind, ws_flow_kinds_unfinished(), true)) {
+			pg_assert_false(strpos($source, $kind . ': { name:') !== false, $kind . ' is drawn: take it off ws_flow_kinds_unfinished()');
+			continue;
+		}
+
 		pg_assert_contains($kind . ': { name:', $source, $kind . ' is still drawn and changed on the canvas');
 	}
 

@@ -4,7 +4,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 ---
 
 ## What do the tools do?
-- `find_post_homes`: where the site keeps posts, within the asker's rights. `read_posts` (home, 1-5): the newest live posts. `draft_post` (home, values): a new post there as a draft. All in `includes/workspace/ai_posts.php`, PP13 of `plans/pinegrap-ai-claude-parity-steps-4.md`.
+- `find_post_homes`: where the site keeps posts, within the asker's rights. `read_posts` (home, 1-5): the newest live posts. `draft_post` (home, values): a new post there as a draft. All in `includes/workspace/ai_posts.php`. Flow box: `workspace-flows-write-post-box.md`.
 - Offered to a request a person asked, not to an MCP server's alias, a flow's assistant job or the Studio's page request; group `post` of `ws_ai_tool_groups()` (blog, makale, gönderi, haber, post, article, news, collection).
 
 ## What is a home?
@@ -17,7 +17,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 
 ## How is a draft written, and why is it never live?
 - Through `forms.submission_create`, the route Claude uses: `pg_submitted_form_create_check()` / `pg_submitted_form_create()`, the rich text cleaned as the API cleans it, `removed` told back to the model. No second write path.
-- Always `complete` false (saved for later), and a Status field holds its first option whose `publishes` is false, whatever the model sent. Both, since a complete record with a draft status could still show in a list that does not filter on status.
+- Always `complete` false (saved for later), and a Status field holds its first option whose `publishes` is false, whatever the model sent. Both, as a list may not filter on status. Only the flow box's own switch passes `$live` (`ws_ai_posts_save()`).
 - Values: field name => text, HTML, a list of option values, or a file id for an upload field (pictures already on the site; Pinegrap AI uploads none; an address is refused).
 - Publishing is the person's, on the record's screen. No `publish_post` tool exists; one added later is a change kind that asks every time (`decisions-made-product-234.md`).
 

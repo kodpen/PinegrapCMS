@@ -190,7 +190,39 @@ function ws_flow_kinds()
  */
 function ws_flow_kinds_not_offered()
 {
-    return array('start_action');
+    return array_merge(array('start_action'), ws_flow_kinds_unfinished());
+}
+
+/**
+ * The kinds of box the server knows and the canvas does not draw yet: they
+ * are offered nowhere (ws_flow_kinds_not_offered()), stand in no catalogue
+ * (ws_flow_kind_catalogue()) and no draft may be saved with one
+ * (ws_flow_save_check()). A kind leaves this list with its form on the
+ * canvas. Pure.
+ *
+ * @return string[]
+ */
+function ws_flow_kinds_unfinished()
+{
+    return array('write_post');
+}
+
+/**
+ * Why a graph may not be saved for a box of a kind that is not finished,
+ * '' when it may. Pure but for lang().
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return string
+ */
+function ws_flow_unfinished_refusal($graph)
+{
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if (in_array((string) $node['kind'], ws_flow_kinds_unfinished(), true)) {
+            return lang(array('string' => 'The box {var:1} is of a kind the flow does not know ({var:2}).', 'vars' => array(ws_flow_box_name($node), (string) $node['kind'])));
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -220,7 +252,7 @@ function ws_flow_kinds_workspace()
         'row', 'row_add', 'row_set', 'row_get', 'rows_get',
         // Pinegrap AI, whose settings are the Workspace's; an MCP server's
         // tool; a scheduled action started.
-        'ai', 'mcp', 'start_action',
+        'ai', 'write_post', 'mcp', 'start_action',
     );
 }
 
@@ -2701,6 +2733,12 @@ function ws_flow_save_check($viewer, $data, $flow = null)
 
         if (strlen($json) > WS_FLOW_GRAPH_BYTES) {
             return ws_flow_refusal(lang(array('string' => 'The flow is too large to keep: at most {var:1} KB.', 'vars' => (int) (WS_FLOW_GRAPH_BYTES / 1024))), 422, 'graph');
+        }
+
+        $unfinished = ws_flow_unfinished_refusal($graph);
+
+        if ($unfinished !== '') {
+            return ws_flow_refusal($unfinished, 422, 'graph');
         }
 
         // A group e-mail's campaign takes no BCC; refused, not dropped, so
