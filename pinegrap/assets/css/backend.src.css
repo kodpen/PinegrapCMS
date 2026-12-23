@@ -27873,6 +27873,15 @@ button.ws-file-name {
 .ws-sharing-line {
   white-space: normal;
 }
+/* A channel brought back from the archive (workspace_channel_back.js): what
+   becomes of the links stays in sight under a long list of them. */
+.ws-back-choice {
+  position: sticky;
+  bottom: calc(-1 * var(--bs-dialog-padding, 1rem));
+  margin-bottom: calc(-1 * var(--bs-dialog-padding, 1rem));
+  padding: .5rem 0 var(--bs-dialog-padding, 1rem);
+  background: var(--bs-dialog-bg, var(--pg-bg-body));
+}
 /* Channel info's Sharing: a part's name over its rows, Stop sharing at a
    link row's right. */
 .ws-info-sharing-part {

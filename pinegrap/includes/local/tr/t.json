@@ -10516,6 +10516,7 @@
     "Their e-mail opens no conversation, tells nobody and gets no automatic answer. It is kept for 30 days.": "E-postası konuşma açmaz, kimseye bildirilmez ve otomatik yanıt almaz. 30 gün saklanır.",
     "Their link could not be sent: check the address, or copy the link from the row's menu.": "Bağlantısı gönderilemedi: adresi kontrol edin ya da bağlantıyı satırın menüsünden kopyalayın.",
     "Their link was sent to {var:1}.": "Bağlantısı {var:1} adresine gönderildi.",
+    "Their links are ended with it: only staff who may share this channel can keep them.": "Bağlantıları da birlikte sonlandırılır: onları yalnızca bu kanalı paylaşabilen yöneticiler açık bırakabilir.",
     "Their member state is taken from the recipient's address, else the billing address: orders placed before the state was stored, counter sales, renewals and marketplace orders.": "Üye devletleri alıcının adresinden, yoksa fatura adresinden alınır: devlet saklanmaya başlamadan önce verilen siparişler, tezgâh satışları, yenilemeler ve pazar yeri siparişleri.",
     "Their month": "Ayı",
     "Their names, separated by commas.": "Adları, virgülle ayrılmış olarak.",
