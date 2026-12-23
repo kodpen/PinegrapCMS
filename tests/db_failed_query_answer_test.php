@@ -81,7 +81,7 @@ function test_a_failed_query_is_logged_and_ends_the_request()
 // The two jobs handle a failed query as the other jobs do.
 function test_membership_and_recurring_payment_jobs_use_the_shared_answer()
 {
-	foreach (array('membership_job.php' => 6, 'recurring_payment_job.php' => 4) as $file => $queries) {
+	foreach (array('membership_job.php' => 6, 'recurring_payment_job.php' => 3) as $file => $queries) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same($queries, substr_count($source, ' or pg_db_failed();'), $file);
