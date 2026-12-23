@@ -23,4 +23,7 @@ module: returns
 - Two refunds at the same moment: the second waits for the lock and reads what is left.
 - An order cancelled after it was returned finds nothing pending or payable; its restore is refused, as its money went back in full.
 
+## Where are the tests?
+- `tests/returns_full_commission_test.php`; the Returns screens were walked on a sandbox: two returns, shipping kept, a store credit part, a transfer not arrived, two refunds at once, a cancel afterwards.
+
 Related: docs/memory/commerce/order-cancel-commissions.md, docs/memory/commerce/order-returns-refund.md
