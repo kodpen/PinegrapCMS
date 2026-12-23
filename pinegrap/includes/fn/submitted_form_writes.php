@@ -370,6 +370,36 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
 }
 
 /**
+ * The files the submission's answers to these fields name.
+ *
+ * @param int|string $form_id
+ * @param array      $field_ids
+ * @return int[]
+ */
+function pg_submitted_form_upload_ids($form_id, array $field_ids)
+{
+    $field_ids = array_filter(array_map('intval', $field_ids));
+
+    if (!$field_ids) {
+        return array();
+    }
+
+    return array_map('intval', db_values("SELECT file_id FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (file_id > 0) AND (form_field_id IN (" . implode(',', $field_ids) . "))"));
+}
+
+/**
+ * Deletes, of the files a submission named before a save, the uploads that
+ * nothing names after it: no answer, no other place and no revision.
+ *
+ * @param int[] $file_ids pg_submitted_form_upload_ids(), read before the save
+ * @return array names of the files deleted
+ */
+function pg_submitted_form_forget_replaced(array $file_ids)
+{
+    return $file_ids ? pg_record_files_delete(pg_record_revision_files_unnamed($file_ids)) : array();
+}
+
+/**
  * Deletes a submitted form with everything that names it: the uploaded
  * files it owns (pg_record_files_owned()), the forms and form_data rows,
  * its revisions with the uploads only they named, its signatures, its view rows, its

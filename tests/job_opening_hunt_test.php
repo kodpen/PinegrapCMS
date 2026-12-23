@@ -116,3 +116,28 @@ function test_job_opening_send_mails_only_what_the_drawer_showed()
 	pg_assert_contains('name="mail_shown"', $screen, 'the drawer posts what it drew');
 	pg_assert_contains('pg_application_mail_send($ap_program, $_POST[\'mail_shown\'] ?? null)', $screen);
 }
+
+// A CV replaced through the correction link: the first one goes once its
+// answer names the new one, or no export would name it and no erasure reach
+// it. A file something else names, the record's History too, stays.
+function test_job_opening_corrected_upload_takes_the_replaced_file()
+{
+	pg_assert_true(function_exists('pg_submitted_form_forget_replaced'), 'the replaced files are cleared');
+
+	if (!function_exists('pg_submitted_form_forget_replaced')) {
+		return;
+	}
+
+	$forget = pg_test_function_source('pg_submitted_form_forget_replaced');
+	pg_assert_contains('pg_record_files_delete(pg_record_revision_files_unnamed($file_ids))', $forget, 'only what nothing names any more');
+
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
+	$read = strpos($page, '$af_replaced = pg_submitted_form_upload_ids(');
+	$save = strpos($page, 'pg_application_fix_save(');
+	$clear = strpos($page, 'pg_submitted_form_forget_replaced($af_replaced)');
+
+	pg_assert_true(($read !== false) && ($clear !== false), 'the page reads them and clears them');
+	pg_assert_true(($read < $save) && ($save < $clear), 'read before the save, cleared after it');
+	// One upload may be saved before another is refused.
+	pg_assert_true($clear < strpos($page, "if (\$af_saved['ok'])"), 'also after a save that stopped half way');
+}

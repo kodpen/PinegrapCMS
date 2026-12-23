@@ -22,6 +22,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_jurors.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
 // A personal page: never kept by a cache, never indexed, never framed, and
 // the signed address is not handed to another site as a referrer.
@@ -58,7 +59,13 @@ $af_error = '';
 
 if ($af_post) {
     validate_token_field();
+    // A corrected upload replaces the file sent first, which goes with it.
+    $af_uploads = array_filter($af_fields, function ($field) {
+        return (string) $field['type'] === 'file upload';
+    });
+    $af_replaced = pg_submitted_form_upload_ids($af_fix['entry']['form_id'], array_column($af_uploads, 'id'));
     $af_saved = pg_application_fix_save($af_fix, $af_fields, pg_application_fix_input($af_fields, is_array($_POST['answer'] ?? null) ? $_POST['answer'] : array()), pg_application_fix_files($_FILES['answer'] ?? null));
+    pg_submitted_form_forget_replaced($af_replaced);
 
     if ($af_saved['ok']) {
         go($af_page . '?t=' . $af_token . ($af_saved['eligible'] ? '' : '&again=1'));
