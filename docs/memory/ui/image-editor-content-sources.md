@@ -8,7 +8,7 @@ module: image_editor
 - Own content, no licence line: Site colours (read from the site's designs), text styles and font pairs, the Elements shapes and frames, the thirty ready designs, Resize. The faces are Google Fonts under the SIL Open Font License, as the Text tool's.
 - Tabler Icons: MIT, its `LICENSE` shipped beside the file (`image-editor-tabler.md`).
 - Unsplash: the Unsplash License; the API guidelines' hotlink, download call and credit are kept, so its layer keeps the returned address, not a files row (`image-editor-unsplash.md`). Shown only with the site's key.
-- Openverse: only CC0 and the Public Domain Mark, the record's credit kept on the layer (`image-editor-openverse.md`). Keyless, for every site.
+- Free photos: from the sources the Kodpen API gives (`platform/photo-route.md`), the record's credit kept on the layer (`image-editor-openverse.md`). Keyless, for every site.
 - A ready design ships no photo: a photo's place is a "Your picture" box, so no photo licence enters the designs (`image-editor-starts-designs.md`).
 
 ## What was left out, and why?
