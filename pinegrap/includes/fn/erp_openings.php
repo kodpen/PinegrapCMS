@@ -4,7 +4,8 @@
  *
  * What a store brings into Accounting on the day it starts: the opening
  * balances of the accounts that have none (Accounts, Opening balances:
- * erp_accounts.php?view=openings).
+ * erp_accounts.php?view=openings) and the cost of the stock on hand (Stock
+ * and cost, Opening costs: erp_stock.php?view=costs).
  *
  * Add Account books one opening balance with the card. The accounts opened
  * from contacts, by the CSV import or by an order's invoice have none, and
@@ -385,6 +386,53 @@ function erp_openings_row($account, $typed, $error, $base, $hint)
 }
 
 /**
+ * Print an opening screen: its heading, search, form and side card.
+ *
+ * @param liveform $liveform
+ * @param array    $page  title, description, class, file, view, parent, search,
+ *                        placeholder, hidden (name => value), card, side
+ * @return void
+ */
+function erp_openings_page($liveform, array $page)
+{
+    $hidden = '';
+
+    foreach ($page['hidden'] as $name => $value) {
+        $hidden .= '<input type="hidden" name="' . h($name) . '" value="' . h($value) . '" />';
+    }
+
+    echo pg_page_shell(array(
+        'title' => $page['title'],
+        'extra classes' => 'erp ' . $page['class'] . ' pg-measure-list',
+        'icon' => 'erp',
+        'heading' => $page['title'],
+        'heading_description' => $page['description'],
+        'cancel' => array('enable' => 'true', 'url' => $page['file']),
+        'breadcrumb' => array(
+            array('label' => $page['parent'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $page['file']),
+            array('label' => $page['title']),
+        ),
+    )) . '
+<main id="content" class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            ' . $liveform->output_errors() . '
+            ' . $liveform->get_warnings() . '
+            ' . $liveform->output_notices() . '
+        </div>
+        <div class="col-12 lg:col-8 2xl:col-9 order-1">
+            ' . erp_openings_search($page['file'], $page['view'], $page['search'], $page['placeholder']) . '
+            <form method="post" action="' . h($page['file'] . '?view=' . $page['view']) . '">
+                ' . get_token_field() . $hidden . '
+                ' . $page['card'] . '
+            </form>
+        </div>
+        ' . $page['side'] . '
+    </div>
+</main>' . get_date_picker_format() . pg_fields_script() . output_footer();
+}
+
+/**
  * The Opening balances screen: reads the form when it was sent and prints
  * the page. The caller has checked the write right.
  *
@@ -472,41 +520,230 @@ function erp_openings_screen($user)
                         <div class="form-text">' . lang('The last day before you started here. Leave an account empty when nothing was owed.') . '</div>
                     </div>';
 
-    echo pg_page_shell(array(
+    erp_openings_page($liveform, array(
         'title' => lang('Opening balances'),
-        'extra classes' => 'erp erp_accounts pg-measure-list',
-        'icon' => 'erp',
-        'heading' => lang('Opening balances'),
-        'heading_description' => lang('What each account owed you, or you owed it, on the day you started keeping your books here.'),
-        'cancel' => array('enable' => 'true', 'url' => 'erp_accounts.php'),
-        'breadcrumb' => array(
-            array('label' => lang('Accounts'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_accounts.php'),
-            array('label' => lang('Opening balances')),
-        ),
-    )) . '
-<main id="content" class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            ' . $liveform->output_errors() . '
-            ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
-        </div>
-        <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . erp_openings_search('erp_accounts.php', 'openings', $search, lang('Name or tax number')) . '
-            <form method="post" action="erp_accounts.php?view=openings">
-                ' . get_token_field() . '
-                <input type="hidden" name="search" value="' . h($search) . '" />
-                <input type="hidden" name="account_id" value="' . $account_id . '" />
-                ' . erp_openings_card($head, $rows, (($search !== '') || ($account_id > 0)) ? lang('No account without an opening balance matches.') : lang('Every active account has an opening balance.'), count($accounts), $total) . '
-            </form>
-        </div>
-        ' . erp_openings_side_card(lang('So that nothing counts twice'), array(
+        'description' => lang('What each account owed you, or you owed it, on the day you started keeping your books here.'),
+        'class' => 'erp_accounts',
+        'file' => 'erp_accounts.php',
+        'view' => 'openings',
+        'parent' => lang('Accounts'),
+        'search' => $search,
+        'placeholder' => lang('Name or tax number'),
+        'hidden' => array('search' => $search, 'account_id' => $account_id),
+        'card' => erp_openings_card($head, $rows, (($search !== '') || ($account_id > 0)) ? lang('No account without an opening balance matches.') : lang('Every active account has an opening balance.'), count($accounts), $total),
+        'side' => erp_openings_side_card(lang('So that nothing counts twice'), array(
             lang('A sale you will still invoice here from its order stays out of the figure: the invoice adds it.'),
             lang('A cheque you still hold stays in what the customer owes: entering it under Cheques takes it off.'),
             lang('A saved figure stays in the account\'s statement and cannot be entered a second time.'),
-        )) . '
-    </div>
-</main>' . get_date_picker_format() . pg_fields_script() . output_footer();
+        )),
+    ));
+
+    $liveform->remove_form();
+}
+
+/**
+ * The FROM and WHERE of the products whose stock has no purchase behind it:
+ * they track stock, wait in no Recycle Bin and no purchase invoice has set
+ * their last cost.
+ *
+ * @param string $search  Part of the name or the product code
+ * @return string
+ */
+function erp_openings_costs_sql($search = '')
+{
+    $like = escape(escape_like((string) $search));
+
+    return "FROM products p
+        LEFT JOIN erp_product_costs c ON c.product_id = p.id
+        WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
+        . (((string) $search !== '') ? " AND (p.short_description LIKE '%" . $like . "%' OR p.name LIKE '%" . $like . "%')" : '');
+}
+
+/**
+ * What the typed costs change, and what is wrong with them. Pure.
+ *
+ * @param mixed $posted    product id => the typed unit cost
+ * @param array $products  product id => row (avg_cost), the ones no purchase has costed
+ * @return array  ['costs' => product id => kurus (0 takes the cost away), 'errors' => product id => message]
+ */
+function erp_openings_costs_read($posted, array $products)
+{
+    $costs = array();
+    $errors = array();
+
+    foreach (is_array($posted) ? $posted : array() as $product_id => $typed) {
+        $product_id = (int) $product_id;
+
+        if (!isset($products[$product_id]) || !is_scalar($typed)) {
+            continue;
+        }
+
+        $typed = trim((string) $typed);
+        $cost = 0;
+
+        if ($typed !== '') {
+            $cost = erp_amount_text_valid($typed) ? erp_kurus($typed) : -1;
+
+            if ($cost < 0) {
+                $errors[$product_id] = lang('Please enter a valid amount.');
+                continue;
+            }
+
+            if (($refusal = erp_account_opening_refusal($cost)) !== '') {
+                $errors[$product_id] = $refusal;
+                continue;
+            }
+        }
+
+        if ($cost !== (int) $products[$product_id]['avg_cost']) {
+            $costs[$product_id] = $cost;
+        }
+    }
+
+    return array('costs' => $costs, 'errors' => $errors);
+}
+
+/**
+ * Write the opening costs. A row whose last_move_id is not 0 has been costed
+ * by a purchase since the form was opened and is left as it is; the first
+ * purchase after an opening cost is averaged with it (erp_stock_record()).
+ *
+ * @param array $costs  product id => kurus
+ * @return bool
+ */
+function erp_openings_costs_save(array $costs)
+{
+    if (!erp_tx_begin()) {
+        return false;
+    }
+
+    foreach ($costs as $product_id => $cost) {
+        $saved = ($cost > 0)
+            ? erp_query("INSERT INTO erp_product_costs (product_id, avg_cost, updated_at)
+                VALUES ('" . (int) $product_id . "', '" . (int) $cost . "', '" . time() . "')
+                ON DUPLICATE KEY UPDATE avg_cost = IF(last_move_id = 0, VALUES(avg_cost), avg_cost), updated_at = VALUES(updated_at)")
+            : erp_query("DELETE FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "' AND last_move_id = 0");
+
+        if ($saved === false) {
+            erp_tx_rollback();
+
+            return false;
+        }
+    }
+
+    if (!erp_tx_commit()) {
+        erp_tx_rollback();
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * One product's row: its name and code, the stock on hand and the cost box.
+ *
+ * @param array       $product  product_id, product_name, product_sku, inventory_quantity, avg_cost
+ * @param string|null $typed    What was posted, null for the stored cost
+ * @param string      $error
+ * @return string  HTML
+ */
+function erp_openings_cost_row($product, $typed, $error)
+{
+    $id = (int) $product['product_id'];
+    $title = erp_stock_product_label($product);
+    $wrong = erp_openings_box_error('cost_' . $id, $error);
+
+    return '
+                        <li class="list-group-item px-5">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-12 md:col text-break">' . h($title)
+        . ((trim((string) $product['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($product['product_sku']) . '</div>' : '') . '</div>
+                                <div class="col-5 md:col-3 md:text-end pg-text-2 fg-secondary">' . h(lang(array('string' => '{var:1} on hand', 'vars' => erp_quantity_text($product['inventory_quantity'])))) . '</div>
+                                <div class="col-7 md:col-3">
+                                    <label class="form-control form-adorn form-adorn-end' . $wrong['class'] . '">
+                                        <span class="form-adorn-text" aria-hidden="true">' . h(erp_base_currency()) . '</span>
+                                        <input type="text" class="form-ghost text-end" name="costs[' . $id . ']" value="' . h(($typed !== null) ? $typed : (((int) $product['avg_cost'] > 0) ? erp_money_input((int) $product['avg_cost']) : '')) . '" maxlength="20" inputmode="decimal" autocomplete="off" aria-label="' . h(lang(array('string' => 'Unit cost: {var:1}', 'vars' => $title))) . '"' . $wrong['attributes'] . ' />
+                                    </label>
+                                </div>
+                                ' . $wrong['line'] . '
+                            </div>
+                        </li>';
+}
+
+/**
+ * The Opening costs screen. The caller has checked the write right and
+ * erp_stock_ready().
+ *
+ * @param array $user
+ * @return void
+ */
+function erp_openings_costs_screen($user)
+{
+    $liveform = new liveform('erp_opening_costs');
+    $source = $_POST ?: $_GET;
+    $search = mb_substr(trim(is_string($source['search'] ?? null) ? $source['search'] : ''), 0, 100);
+    $posted = array();
+    $errors = array();
+
+    if ($_POST) {
+        validate_token_field();
+
+        $posted = is_array($_POST['costs'] ?? null) ? array_filter($_POST['costs'], 'is_scalar') : array();
+        $ids = array_filter(array_map('intval', array_keys($posted)));
+        $products = array();
+
+        foreach (empty($ids) ? array() : (array) db_items("SELECT p.id AS product_id, c.avg_cost " . erp_openings_costs_sql() . " AND p.id IN (" . implode(',', $ids) . ")") as $row) {
+            $products[(int) $row['product_id']] = $row;
+        }
+
+        $read = erp_openings_costs_read($posted, $products);
+        $errors = $read['errors'];
+
+        if (!empty($errors)) {
+            $liveform->mark_error('_error', lang(array('string' => 'Nothing was saved: {var:1} row(s) need a correction.', 'vars' => count($errors))));
+        } elseif (!empty($read['costs']) && !erp_openings_costs_save($read['costs'])) {
+            $liveform->mark_error('_error', h(erp_db_error()));
+        } else {
+            if (!empty($read['costs'])) {
+                log_activity(lang(array('string' => 'erp opening costs were changed for {var:1} product(s)', 'vars' => count($read['costs']))), $_SESSION['sessionusername']);
+            }
+
+            $liveform->add_notice(lang(array('string' => 'Opening costs saved for {var:1} product(s).', 'vars' => count($read['costs']))));
+            go(PATH . SOFTWARE_DIRECTORY . '/erp_stock.php?' . http_build_query(array_filter(array('view' => 'costs', 'search' => $search))));
+        }
+    }
+
+    $total = (int) db_value("SELECT COUNT(*) " . erp_openings_costs_sql($search));
+    // The ones without a cost first, so each save brings the next ones up.
+    $products = (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, c.avg_cost
+        " . erp_openings_costs_sql($search) . "
+        ORDER BY COALESCE(c.avg_cost, 0) > 0, COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC
+        LIMIT " . erp_openings_limit());
+    $rows = '';
+
+    foreach ($products as $product) {
+        $id = (int) $product['product_id'];
+        $rows .= erp_openings_cost_row($product, isset($posted[$id]) ? (string) $posted[$id] : null, $errors[$id] ?? '');
+    }
+
+    erp_openings_page($liveform, array(
+        'title' => lang('Opening costs'),
+        'description' => lang('What one unit of the stock you already had has cost you, before the first purchase invoice here.'),
+        'class' => 'erp_stock',
+        'file' => 'erp_stock.php',
+        'view' => 'costs',
+        'parent' => lang('Stock and cost'),
+        'search' => $search,
+        'placeholder' => lang('Product or code'),
+        'hidden' => array('search' => $search),
+        'card' => erp_openings_card('<h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Unit cost') . '</h2>', $rows, ($search !== '') ? lang('No product without a purchase matches.') : lang('No product that tracks stock is waiting for a cost.'), count($products), $total),
+        'side' => erp_openings_side_card(lang('What an opening cost does'), array(
+            lang('Enter it without VAT. The stock count does not change.'),
+            lang('The first purchase invoice is averaged with it; from then on the product leaves this list.'),
+            lang('Sales already invoiced without a cost take it too in Profit and loss.'),
+        )),
+    ));
 
     $liveform->remove_form();
 }

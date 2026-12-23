@@ -33,6 +33,14 @@ if (!erp_stock_ready()) {
     $liveform->mark_error('', lang('Stock and cost come with the software update; run the update to use this screen.'));
 }
 
+// ?view=costs is the Opening costs screen, for who may write.
+if (!$readonly && (($_GET['view'] ?? '') === 'costs') && erp_stock_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    erp_openings_costs_screen($user);
+    exit();
+}
+
 // A move whose request ended before the count changed is counted now, so the
 // figures below are the counts as they are.
 erp_stock_apply_pending();
@@ -67,7 +75,7 @@ foreach ($products as $row) {
                 . ((trim((string) $row['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($row['product_sku']) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $name)),
             'stock' => pg_list_cell($tracked ? h(erp_quantity_text($row['inventory_quantity'])) : '<span class="fg-secondary">' . lang('Stock not tracked') . '</span>', 'align-middle', array('data-pg-sort-value' => (string) ($tracked ? (int) $row['inventory_quantity'] : -1))),
             'avg_cost' => pg_list_cell(h(erp_money_out((int) $row['avg_cost'])), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['avg_cost'])),
-            'last_cost' => pg_list_cell(h(erp_money_out((int) $row['last_cost']))
+            'last_cost' => pg_list_cell((((int) $row['last_cost'] === 0) && ((string) $row['last_cost_date'] <= '0000-00-00')) ? '<span class="fg-secondary">—</span>' : h(erp_money_out((int) $row['last_cost']))
                 . (((string) $row['last_cost_date'] > '0000-00-00') ? '<div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $row['last_cost_date'], 'date')) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['last_cost'])),
             'value' => pg_list_cell($tracked ? h(erp_money_out($value)) : '<span class="fg-secondary">—</span>', 'align-middle fw-bold', array('data-pg-sort-value' => (string) $value)),
         ), $row, $value),
@@ -159,7 +167,7 @@ if (!erp_stock_documents_on() && erp_stock_ready()) {
 }
 
 if ($uncosted > 0) {
-    $output_notes .= '<div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} product(s) that track stock have no cost yet; a purchase invoice gives them one.', 'vars' => $uncosted))) . '</div>';
+    $output_notes .= '<div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} product(s) that track stock have no cost yet. A purchase invoice gives them one; the cost of what you already had goes in under Opening costs.', 'vars' => $uncosted))) . '</div>';
 }
 
 echo
@@ -185,6 +193,7 @@ pg_page_shell(array(
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 ' . (!$readonly ? '<a class="btn btn-sm btn-outline theme-secondary" href="add_erp_manual_invoice.php?direction=purchase"><i class="bi bi-bag-plus me-1"></i>' . lang('New purchase invoice') . '</a>' : '') . '
+                ' . ((!$readonly && erp_stock_ready()) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_stock.php?view=costs"><i class="bi bi-tag me-1" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_stock_minimums.php"><i class="bi bi-sliders me-1"></i>' . lang('Minimum stock') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_stock_counts.php"><i class="bi bi-upc-scan me-1"></i>' . lang('Stock counts') . '</a>' : '') . '
                 <div class="pg-toolbar-grow pg-text-meta text-truncate">

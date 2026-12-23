@@ -97,3 +97,30 @@ function test_erp_openings_start_date()
 	pg_assert_same('2026-07-01', erp_openings_start_date('2026-06-30', '2026-06-30', '2026-12-23'));
 	pg_assert_same('2026-12-23', erp_openings_start_date('', '2026-06-30', '2026-12-23'));
 }
+
+// Opening costs: what is written, cleared, left alone and refused.
+function test_erp_openings_costs_read()
+{
+	$products = array(
+		3 => array('product_id' => 3, 'avg_cost' => null),
+		4 => array('product_id' => 4, 'avg_cost' => '1250'),
+	);
+	$read = erp_openings_costs_read(array(3 => '7.50', 4 => '12.50'), $products);
+	pg_assert_same(array(3 => 750), $read['costs'], 'an unchanged cost is not written again');
+	pg_assert_same(array(), $read['errors']);
+	$read = erp_openings_costs_read(array(3 => '', 4 => ''), $products);
+	pg_assert_same(array(4 => 0), $read['costs'], 'an emptied box takes the cost away');
+	$read = erp_openings_costs_read(array(3 => 'x', 4 => '-1', 9 => '5'), $products);
+	pg_assert_same(array(), $read['costs']);
+	pg_assert_same(array(3, 4), array_keys($read['errors']), 'a product bought meanwhile keeps its purchase cost');
+	pg_assert_same(array('costs' => array(), 'errors' => array()), erp_openings_costs_read('x', $products));
+}
+
+// The uncosted note asked for a purchase invoice of goods bought before the
+// books began; it names the screen that takes their cost.
+function test_erp_openings_costs_reached_from_stock()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock.php');
+	pg_assert_contains('erp_stock.php?view=costs', $screen);
+	pg_assert_true(strpos($screen, 'a purchase invoice gives them one.') === false);
+}

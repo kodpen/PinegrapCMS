@@ -2323,6 +2323,8 @@
     "Opening balances are not imported; enter them on the account.": "Açılış bakiyeleri içe aktarılmaz; cari kart üzerinden girin.",
     "Opening balances entered for {var:1} account(s).": "{var:1} cari hesabın açılış bakiyesi girildi.",
     "Opening checklists and stock counts done before ten.": "Açılış kontrol listeleri ve stok sayımları saat ondan önce biter.",
+    "Opening costs": "Açılış maliyetleri",
+    "Opening costs saved for {var:1} product(s).": "{var:1} ürünün açılış maliyeti kaydedildi.",
     "Opening hours": "Çalışma saatleri",
     "Opening hours and addresses of our three libraries, how to get there and what every branch offers.": "Üç kütüphanemizin çalışma saatleri ve adresleri, nasıl gidileceği ve her şubenin sundukları.",
     "Opening hours by season": "Sezona göre çalışma saatleri",

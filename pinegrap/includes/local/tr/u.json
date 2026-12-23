@@ -151,6 +151,7 @@
     "Unit Price": "Birim fiyatı",
     "Unit code": "Birim kodu",
     "Unit cost": "Birim maliyet",
+    "Unit cost: {var:1}": "Birim maliyet: {var:1}",
     "Unit of the Weight column": "Ağırlık sütununun birimi",
     "Unit price": "Birim fiyat",
     "Unit price (currency)": "Birim fiyat (₺)",
