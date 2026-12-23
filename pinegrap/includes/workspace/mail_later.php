@@ -166,6 +166,9 @@ function ws_mail_later_release($item)
         ws_message_touch((int) $item['message_id']);
     }
 
+    // The customer is answered now, not when it was written.
+    ws_mail_answer_leaves($item, time());
+
     return ws_mail_send_dispatch($item, 0);
 }
 
