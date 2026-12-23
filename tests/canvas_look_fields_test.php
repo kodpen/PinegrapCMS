@@ -226,7 +226,7 @@ function test_canvas_look_fields_guide()
 {
 	$text = ws_canvas_guide_text();
 
-	foreach (array('Looks, for a post', 'one grainy gradient or blob ground', 'one accent colour, big type', 'Glass only over a busy ground', 'A canvas the server must draw', 'blend normal|multiply|screen|overlay|soft-light') as $words) {
+	foreach (array('Looks, for a post', 'one grainy gradient or blob ground', 'one accent colour, big type', 'Glass only over a busy ground', 'A canvas the server must draw', 'An edit\'s add takes them', 'blend normal|multiply|screen|overlay|soft-light') as $words) {
 		pg_assert_contains($words, $text);
 	}
 }

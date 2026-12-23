@@ -136,9 +136,9 @@ function pg_site_banner_messages($in, $guide)
 {
     $system = 'You draw the banner picture at the top of a website\'s home page, as one SVG for the Artifact Canvas. '
         . 'The page\'s heading and buttons are laid over it on a light panel, so the picture has no words, letters, numbers or logos of its own. '
-        . 'Draw a calm illustration of the subject in flat shapes and soft colours that fill the whole board, with no empty white. '
+        . 'Draw a calm illustration of the subject by the guide\'s part Illustration, in soft colours that fill the whole board, with no empty white. '
         . 'Answer with the <svg> element alone: xmlns="http://www.w3.org/2000/svg", width="' . PG_SITE_BANNER_WIDTH . '" height="' . PG_SITE_BANNER_HEIGHT . '", '
-        . 'no scripts, no outside addresses, no pictures as data, no text elements, at most 60 elements. '
+        . 'no scripts, no outside addresses, no pictures as data, no text elements, no filter, mask or blend mode (the server draws it alone), at most 120 elements. '
         . "\n" . implode("\n", pg_ai_prompt_rules('writer', '')) . "\n"
         . "Draw it by this guide:\n\n" . (string) $guide;
     $user = 'Subject: ' . (($in['q'] !== '') ? $in['q'] : $in['name']) . "\n";
@@ -251,7 +251,7 @@ function pg_site_banner_request($request, $user)
         @set_time_limit(ws_ai_call_timeout() + 30);
     }
 
-    $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 6000));
+    $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));
 
     if (!$reply['ok']) {
         return $fail($reply['error']);

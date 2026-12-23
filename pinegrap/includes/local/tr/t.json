@@ -11150,6 +11150,7 @@
     "This account's two-step verification uses a passkey, which cannot be used from a device. Add an authenticator app on the website, or use Pair a device there.": "Bu hesabın iki adımlı doğrulaması bir geçiş anahtarı kullanıyor ve geçiş anahtarı cihazdan kullanılamaz. Web sitesinde bir doğrulama uygulaması ekleyin ya da orada Cihaz eşleştir'i kullanın.",
     "This action cannot become a flow yet, so it runs on as it is until it is cancelled. Duplicate makes a new flow from it, where these can be fixed:": "Bu iş henüz akışa dönüştürülemiyor; iptal edilene kadar olduğu gibi çalışmaya devam eder. Çoğalt, bunların düzeltilebileceği yeni bir akış oluşturur:",
     "This acts as the person who signs in. For an agent that answers as itself in a channel, use Agent in a channel.": "Bu bağlantı oturum açan kişi adına çalışır. Kanalda kendi adıyla yanıt veren bir ajan için Kanalda ajan'ı kullan.",
+    "This add does not take the field {var:1}.": "Bu ekleme {var:1} alanını almaz.",
     "This address": "Bu adres",
     "This address already has a label. Print it again, or cancel it before creating another.": "Bu adresin zaten bir etiketi var. Yeniden yazdırın ya da yenisini oluşturmadan önce iptal edin.",
     "This address already has a return label. Print it again, or cancel it before creating another.": "Bu adresin zaten bir iade etiketi var. Yeniden yazdırın ya da yenisini oluşturmadan önce iptal edin.",
