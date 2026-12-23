@@ -1046,7 +1046,7 @@
 - picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script [decision: here]
 - picker-folder-zero-and-name-case.md: The picker leaves out files in no folder (ERP documents) and matches a stored file name without letter case (#13335)
 - picker-frame-hunt.md: Bug hunt of the framed picker on a site page in Edit mode: the dialog closed without a cancel event, the Close button under a theme rule, the frame size on a phone
-- picker-long-selects.md: Selects of every product or account that became picker fields (Short Link, Campaign Profile, Cheques and Notes), pg_picker_product_field(), the required mark, and the screens left
+- picker-long-selects.md: Selects of every product, account or form that became picker fields (short link, campaign, calendar event, page form, product, cheques), pg_picker_product_field(), who still gets a select
 - picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-42.md, decisions-made-product-48.md]
 - picker-page-fields-screens.md: Page picker fields outside the page form (#8803): product builder, Edit Offer, short links, menu item, calendar, e-mail campaign profile; why quick edit keeps its lists
 - picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra) [decision: here]
