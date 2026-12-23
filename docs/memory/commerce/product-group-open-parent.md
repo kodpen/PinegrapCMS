@@ -10,7 +10,7 @@ module: ecommerce
 - Create and Edit Product Group refuse such a parent instead: their form comes back and another can be chosen. The API and the Workspace refuse it too, before they write.
 
 ## Who asks it, and where is the sentence?
-- `pg_catalog_variant_set_create()`: `parent_note` in its answer, plain text from `pg_catalog_restore_note()` ("Set was put under Shop: its parent group Office is in the Recycle Bin."). New product shows it as a second notice on Edit Product Group, or on the form's field list.
+- `pg_catalog_variant_set_create()`: `parent_note` in its answer, plain text from `pg_catalog_restore_note()` ("Set was put under Shop: its parent group Office is in the Recycle Bin."). New product (`pg_pb_save_new_product()`) shows it as a notice on Edit Product Group, or on the form's field list.
 - The product import (`pg_import_product_category()`): the item's report says "The group chosen for this import is gone or in the Recycle Bin: the categories are under …", once an item. A simple product without categories opens no group: its link to the mapped group is written as before.
 - Supplier feed drafts go through the same writer; a set of theirs goes under the root too, without a sentence.
 

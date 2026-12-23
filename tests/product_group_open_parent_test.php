@@ -188,8 +188,7 @@ function test_product_group_open_parent_writers_say_it()
 	$asked = strpos($set, 'pg_catalog_open_parent(');
 
 	pg_assert_true(($asked !== false) && ($asked < strpos($set, 'pg_pb_create_group($group)')), 'the variant set writer asks before the group is written');
-	pg_assert_contains("'parent_note' => \$created['parent_note']", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php'), 'group mode hands the sentence on');
-	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_product.php'), "add_notice(h(\$result['parent_note']))"), 'both screens a set lands on show it');
+	pg_assert_contains("\$landing->add_notice(h(\$created['parent_note']))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php'), 'group mode tells it on the screen the save lands on');
 }
 
 function product_group_open_parent_test_step($groups)

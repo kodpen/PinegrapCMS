@@ -127,10 +127,6 @@ if ($_POST) {
                     'vars'   => array(count($result['product_ids'])),
                     'suffix' => count($result['product_ids']) == 1 ? '' : 's')));
 
-            if ($result['parent_note'] !== '') {
-                $liveform_target->add_notice(h($result['parent_note']));
-            }
-
             go(PATH . SOFTWARE_DIRECTORY . '/view_fields.php?product_group_id=' . (int) $result['group_id']);
         }
 
@@ -168,10 +164,6 @@ if ($_POST) {
                 'string' => '{var:1} variant product{suffix:1} were created.',
                 'vars'   => array(count($result['product_ids'])),
                 'suffix' => count($result['product_ids']) == 1 ? '' : 's')));
-
-        if ($result['parent_note'] !== '') {
-            $liveform_target->add_notice(h($result['parent_note']));
-        }
 
         go(PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $result['group_id']);
     }

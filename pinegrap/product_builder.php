@@ -1788,9 +1788,11 @@ function pg_pb_create_product($product, $relations = array())
  *     'group_id'     => int (0 in single mode),
  *     'product_ids'  => array of int,
  *     'name'         => string, the thing that was created
- *     'parent_note'  => string, group mode only: the sentence for a set opened
- *                       under the top because its parent is gone or binned
  *   )
+ *
+ * A set opened under the top of the catalogue because its parent is gone or
+ * in the Recycle Bin is told by a notice, queued here for the screen the save
+ * lands on.
  *
  * @return array
  */
@@ -1953,13 +1955,17 @@ function pg_pb_save_new_product()
             output_error(h($created['errors'][0]['message']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
+        if ($created['parent_note'] !== '') {
+            $landing = new liveform(!empty($_POST['product_form']) ? 'view_fields' : 'edit_product_group');
+            $landing->add_notice(h($created['parent_note']));
+        }
+
         return array(
             'mode'        => 'group',
             'group_id'    => $created['group_id'],
             'product_ids' => $created['product_ids'],
             'name'        => $created['name'],
             'form'        => !empty($_POST['product_form']),
-            'parent_note' => $created['parent_note'],
         );
     }
 
