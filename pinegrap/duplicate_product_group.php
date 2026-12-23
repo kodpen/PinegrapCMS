@@ -377,6 +377,8 @@ if (!$_POST) {
                 // Otherwise this product has not already been duplicated, so duplicate it.
                 } else {
                     $product_id = duplicate_product($product_reference['id']);
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php');
+                    pg_product_copy_parts($product_reference['id'], $product_id);
 
                     // duplicate_product() links the copy to every group the
                     // original is in. The copy belongs only to the new groups,

@@ -42,7 +42,10 @@ if (pg_catalog_product_binned($id)) {
 
 include_once('product_builder.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php');
+
 $new_product_id = duplicate_product($_GET['id']);
+pg_product_copy_parts($id, $new_product_id);
 
 // A copy of a variant set member leaves the set: the set holds one member per
 // attribute combination, and the copy carries the same combination, so the

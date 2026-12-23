@@ -1621,6 +1621,9 @@ if (!$_POST) {
             pg_bundle_refresh($new_product_id);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php');
+        pg_product_copy_parts($id, $new_product_id);
+
         pg_audit_record('create', 'products', (int) $new_product_id);
 
         pg_product_announce_created(array($new_product_id));
