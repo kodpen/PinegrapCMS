@@ -18,6 +18,13 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- assistant-actions-census.md: Plan assistant-actions: what Pinegrap AI and Claude could not do on 2026-12-23, five trials on a dev site and the code read: tasks, plans, variant products, screen fill, MCP
+- assistant-actions-steps-claude.md: Plan assistant-actions, steps AA18-AA21: what a Claude desktop connection may do and says it cannot, the guide and skills, the tools only Pinegrap AI has, steps for the register's owed rows
+- assistant-actions-steps-engine.md: Plan assistant-actions, steps AA1-AA3: several new records in one answer, no answer naming a card that is not there, the parity register both ways and over MCP, no raw tag
+- assistant-actions-steps-products.md: Plan assistant-actions, steps AA9-AA13: shipping zones on a product made by the API or an assistant, the product fields each side lacks, sale settings, a variant product in one proposal
+- assistant-actions-steps-screen.md: Plan assistant-actions, steps AA14-AA17: the assistant fills the open panel form and saves nothing, the Add Product screen with its variants, Claude's half, the screen over MCP
+- assistant-actions-steps-work.md: Plan assistant-actions, steps AA4-AA8: a task whole in one proposal, work given out as one card, decisions and messages made tasks, plan items for people, a person's own plan drafted
+- assistant-actions.md: Plan (owner 2026-12-23): Pinegrap AI and Claude (MCP too) do a person's everyday work, tasks, plans, whole products with variants, and fill an open screen's fields; steps AA1-AA22
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
 - assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped
@@ -33,7 +40,7 @@
 - canvas-drawing-quality-recipe.md: How the trial scenes get their soft, three-dimensional look in plain SVG, in numbers: ground, light, volume, shadows, depth, words, no filter; what CQ9 writes into the drawing guide
 - canvas-drawing-quality-steps-2.md: CQ5-CQ8 of plans/canvas-drawing-quality.md: "Take the words out" in the Artifact Canvas, pictures inside an imported SVG, a saved record's pictures, a picture with words into Files by the API
 - canvas-drawing-quality-steps-3.md: CQ9-CQ11 of plans/canvas-drawing-quality.md: the drawing guide's Illustration part and an add that takes the looks, kerning and weights of a text layer, the font of words left in a drawing
-- canvas-drawing-quality-steps-4.md: CQ12-CQ14 of plans/canvas-drawing-quality.md: see-through gradient stops and a radial centre, Soft edge and Inner light, words the server draws by itself; what the plan leaves out and what is open
+- canvas-drawing-quality-steps-4.md: CQ12-CQ14b of plans/canvas-drawing-quality.md: see-through gradient stops and a radial centre, Soft edge and Inner light, words the server draws by itself; what the plan leaves out and what is open
 - canvas-drawing-quality-steps.md: CQ1-CQ4 of plans/canvas-drawing-quality.md: an svg layer painted whole, a save that names lost layers, words apart for agents, an agent's save into Files that keeps its words
 - canvas-drawing-quality-trials.md: What the Artifact Canvas made of one scene on 2026-12-23: an SVG in one layer, split, words added after, own layers only, a 3D render; the words' way into another language, with the figures
 - canvas-drawing-quality.md: Plan (owner 2026-12-23): drawings of a Claude artifact's quality on the Artifact Canvas, their words text layers a translation reaches; whole saves, words apart, a drawing recipe; steps CQ1-CQ15
@@ -124,6 +131,7 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- subscription-address.md: Plan (owner 2026-12-23): a subscription keeps a delivery address the customer and the shop choose from the address book, renewals go to it, receipts to the current e-mail; steps SA1-SA3
 - subscription-card-without-payment.md: Plan (owner 2026-12-23): a subscription whose order charges nothing today still saves the card on iyzico and Stripe, opens and renews; steps CS1-CS5
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps

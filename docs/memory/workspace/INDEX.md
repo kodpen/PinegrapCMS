@@ -149,7 +149,7 @@
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
-- assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
+- assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out [decision: here]
 - assistant-plans-think-hunt.md: Bug hunt of "Read my plans" and "Think deeply" (#17607): plan words leaving by a later line or a task note, lists cut unsaid, the pill in Claude's talk; what read clean
 - assistant-posts-campaigns-hunt.md: Bug hunt of Pinegrap AI's post, campaign, contact group, task and note writes (PR #17551): what was fixed, what read clean, what is left for changes.php (#17558, #17559)
 - assistant-product-guide.md: What Pinegrap AI and Claude are told of a product change: Product Name and Product ID / SKU, where pictures come from, the choice offered when none is named, the shapes of its fields (AP1)
@@ -330,6 +330,7 @@
 - channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842) [decision: here]
 - channel-tools-list.md: The one list of what an agent makes in a channel (ws_channel_tools()): routes, guide, assistant twins, Claude's lines; Claude's canvas, live page, agent question and voice held to its request
 - channel-typing-line.md: The typing line above the writing box of a channel, a discussion and a direct message (#15927): the mark sent with ws_sync, the data/temp/ws_typing_<channel> stamp, its 8 s life, who gets none
+- channel-year-old-hunt.md: Bug hunt of a Workspace channel with twenty thousand messages (PR #18821): coming back after weeks, jumping to an old message, other tabs, search, Decisions, discussions; fixed, read clean, left
 - chat-requests-hunt.md: Bug hunt of site chat requests (2026-12-17): a visitor's new chats limited per address, one closing line when two staff close at once, what was read clean, what was left
 - claude-code-channel-check.md: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a stdio MCP server with the claude/channel capability pushes into a running CLI session; start flag, handshake, what is open
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
@@ -873,6 +874,7 @@
 - workspace-channel-timeline-reread.md: The conversation timeline read again: the message shown kept by id (timelineKeep()), the read token, the total without the reader's hidden messages (bug hunt channel-customer)
 - workspace-channel-timeline-zoom.md: The conversation timeline's zoom and movement: buttons in the well, Ctrl+wheel, Shift+wheel, pinch, the keys, where a strip opens, the zoom kept per channel [decision: here]
 - workspace-channel-timeline.md: Conversation timeline as an upright rail beside the conversation, with a switch (Channel info on the other tabs): days, runs as bars, writer colours, the window, the counts, the read, live updates [decision: decisions-made-workspace-44.md, decisions-made-workspace-46.md, decisions-made-workspace-54.md]
+- workspace-channel-window.md: A channel opened on an old message holds only that part of the conversation: has_newer, Later messages, the arrow to the newest page, sending from there, a screen asleep for days
 - workspace-checklist-to-task.md: A checklist item of a Workspace message made into a task (ws_checklist_item_task(), step 9b): read as /task reads it, item tied by message + words, button, tag, edits, rights, API
 - workspace-claude-bootstrap.md: Claude's routine reads its instructions and each request's briefing (ws_ai_briefing()) from the site; the short versioned bootstrap pasted on claude.ai and the card's warning
 - workspace-claude-daily-summary-brief.md: Claude's daily digest (DG3): its brief carries the digest's sheet and Pinegrap AI's rules, an empty sheet asks nothing, what Claude's key may be told, its tries, why no GET /meta

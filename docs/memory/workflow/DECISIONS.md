@@ -666,6 +666,22 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-311.md: Does a "Packing only" user read what the buyer wrote for the parcel? (architect, 2026-12-23, #18784, issue #18731)
 - decisions-made-product-312.md: Is an incoming e-invoice refused when the supplier's address is longer than the account holds? (architect, 2026-12-23, #18813)
 - decisions-made-product-312.md: May Pinegrap AI change an e-mail conversation's status, and how does it name an e-mail? (owner, 2026-12-23)
+- decisions-made-product-313.md: What may an assistant do in the interface? (owner, 2026-12-23)
+- decisions-made-product-313.md: Do the two assistants stay equal?
+- decisions-made-product-313.md: May an assistant fill a screen?
+- decisions-made-product-313.md: How far does a product go?
+- decisions-made-product-313.md: May Pinegrap AI write a person's own plan?
+- decisions-made-product-313.md: May Claude see the screen over MCP?
+- decisions-made-product-314.md: Does a switched-off affiliate's offer code stop giving its discount? (owner, 2026-12-23, agent channel poll 390, message 6093)
+- decisions-made-product-314.md: What does a switched-off affiliate still see? (architect, 2026-12-23, #18839)
+- decisions-made-product-314.md: What happens to the commissions of an order returned in full? (architect, 2026-12-23, #18838)
+- decisions-made-product-315.md: What happens to a running subscription when its first order is cancelled? (owner, 2026-12-23, agent channel poll 392, message 6139)
+- decisions-made-product-315.md: What did the architect settle inside it? (architect, 2026-12-23)
+- decisions-made-product-316.md: Which address does a subscription's renewal go to? (owner, 2026-12-23, agent channel poll 393, message 6140)
+- decisions-made-product-316.md: What did the architect settle inside it? (architect, 2026-12-23)
+- decisions-made-product-317.md: Is a product only a pickup location holds removed from the cart before pickup can be chosen? (architect, 2026-12-23, #18853)
+- decisions-made-product-317.md: What does a return say when some of the returned goods were already sold? (architect, 2026-12-23, #18859)
+- decisions-made-product-317.md: What happens to the home currency balance of a foreign account that comes to zero? (architect, 2026-12-23, #18858)
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -1088,6 +1104,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-83.md: Is a delivery note written an address when an order ships to several? (owner, 2026-12-23, agent channel poll 381, message 5738)
 - decisions-made-schema-84.md: Does a product keep the day it was added? (owner, 2026-12-23, agent channel poll 385, message 5919)
 - decisions-made-schema-85.md: Does the sessions table get a column that tells a customer token from a website session? (owner, 2026-12-23, agent channel poll 388, message 5956)
+- decisions-made-schema-86.md: May the open version add an index on a campaign's send time? (owner, 2026-12-23, agent channel poll 391, message 6121)
+- decisions-made-schema-87.md: May the open version add a column for the units a stock move really took? (owner, 2026-12-23, agent channel poll 394, message 6141)
+- decisions-made-schema-88.md: May the open version add a column for a subscription's chosen address? (owner, 2026-12-23, agent channel poll 393, message 6140)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -2515,6 +2534,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
 - workspace/assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
 - workspace/assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply
+- workspace/assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
 - workspace/assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
