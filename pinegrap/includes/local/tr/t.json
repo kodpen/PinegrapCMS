@@ -5767,6 +5767,8 @@
     "The job passed from {var:1} to {var:2} at {var:3}.": "İş saat {var:3} itibarıyla {var:1} asistanından {var:2} asistanına geçti.",
     "The job reached its limit of changes.": "İş, değişiklik sınırına ulaştı.",
     "The job reached its token budget.": "İş token bütçesine ulaştı.",
+    "The job stopped here: a step could not be applied. Its card says why.": "İş burada durdu: bir adım uygulanamadı. Nedeni kartında yazıyor.",
+    "The job stopped here: you did not take one of its steps.": "İş burada durdu: adımlarından birini almadınız.",
     "The job stopped while sending this message.": "İş bu iletiyi gönderirken durdu.",
     "The job stops once the record in hand is done.": "İş, elindeki kayıt bitince durur.",
     "The job this token was given for has ended.": "Bu anahtarın verildiği iş sona erdi.",

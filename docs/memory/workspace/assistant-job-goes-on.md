@@ -19,6 +19,11 @@ module: assistant_panel
 
 ## Why do two presses, two tabs or a reload start one round?
 - The answered request is claimed under its work file's lock before the line is sent; the second one writes no line.
-- A claim whose line was never sent (the send was refused) is given back; one left by a broken request is free again after a minute.
+- A claim whose line was never sent (the send was refused) is given back; one left by a broken request is free again after a minute (`WS_TALK_JOB_CLAIM`).
+- An answer's line is stored before its changes are applied under the leave; until they are, the open talk does not draw it (`settling` in the work file), else it would be drawn half done and never go on.
+- Tabs of one browser tell each other of a decision (BroadcastChannel); any tab reads its open cards again when it is entered.
+
+## Test?
+- `tests/workspace_answer_shows_test.php`. PR #18954.
 
 Related: assistant-job-leave.md, ui/assistant-panel-cards-all.md

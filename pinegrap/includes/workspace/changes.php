@@ -3451,7 +3451,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 'action'    => 'bulk',
                 'record_id' => 0,
                 'fields'    => $checked['spec'],
-                'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($change['reason'] ?? '')), 0, 500)),
+                'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
                 'snapshot'  => array('matched' => $checked['matched'], 'sample' => $checked['sample']),
             );
 
@@ -3712,7 +3712,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             'action'    => $action,
             'record_id' => ($action === 'create') ? 0 : $record_id,
             'fields'    => $list,
-            'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($change['reason'] ?? '')), 0, 500)),
+            'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
             'snapshot'  => $snapshot,
         );
     }
@@ -4276,6 +4276,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'create'   => is_array($spec) && (($spec['action'] ?? '') === 'create'),
                     'progress' => $bulk['progress'],
                     'mine'     => $asker,
+                    // The rows "Compare" shows its asker (ws_talk_change_table()).
+                    'rows'     => ($sees && $asker) ? $bulk['rows'] : array(),
                 ),
                 'status'       => (string) $row['status'],
                 'error'        => (string) $row['error'],

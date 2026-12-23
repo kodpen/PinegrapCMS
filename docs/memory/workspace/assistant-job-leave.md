@@ -7,11 +7,12 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - Owner (2026-12-14, `workflow/decisions-made-product-234.md`): leave for one job; what cannot be undone asks every time.
 - One request a line of the person asks, and the requests started by a button of its own answers: "Go on".
 - Architect (2026-12-16): every line the person types is a new job, so a leave never reaches it; it ends with the job.
-- An answer says more steps follow with `more` true: Pinegrap AI's `answer` tool takes it in a talk only, Claude's `POST /workspace/claude/requests/{id}/answer` as the body's `more`. "Go on" is a quiet button under it (`go_on` on the answer line), never on an answer already taken up, at most `WS_TALK_JOB_MOST` (20) requests a job.
+- An answer says more steps follow with `more` true: Pinegrap AI's `answer` tool takes it in a talk only, Claude's `POST /workspace/claude/requests/{id}/answer` as the body's `more`. "Go on" is a quiet button under it (`go_on` on the answer line), never on an answer already taken up; under a leave the job goes on by itself (`assistant-job-goes-on.md`); at most `WS_TALK_JOB_MOST` (20) requests a job.
 - A question's options are no button yet (no talk answer carries them); one added ties its request the same way.
 
 ## When does the card ask?
-- On the job's first answer when it proposes two changes or more, or the job says more steps follow, while something is left to decide (`ws_talk_leave_state()`).
+- On the job's newest answer when it proposes two changes or more, or the job says more steps follow, while something is left to decide (`ws_talk_leave_state()`). Once every change is decided it closes, in this tab, after a reload and in another tab; "Go on" stays (`assistant-job-goes-on.md`).
+- With nothing to follow, it asks only while a change it may apply waits. The quiet line "Leave given" stays on the first answer.
 - "May the assistant apply this job's steps without asking?", "Steps that cannot be undone are still asked one by one.", "For this job" (filled), "This time" (quiet, while a change it may apply waits), "No". `pgAssistantCards.leave()`, above the first card, in every holder of the talk.
 - The "Apply all" row stays beside it.
 
@@ -26,7 +27,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - `ws_talk_leave_kinds()` classes every kind of `ws_change_types()` may or asks; a kind not listed asks and `tests/assistant_job_leave_test.php` fails. Asks: order (its fields reach the customer), comment (a reply goes to a visitor), page_publish (a post), user, setting, erp_account, erp_quote, return, gift_card.
 - A may kind still asks when `ws_change_tier()` gives tier 3 (deletion, invoice, money field, a field it does not know, an order's status).
 - Under a standing leave such a card says "This cannot be undone, so it is asked." (`asks` on the card).
-- A change the person could not make is refused by `ws_change_apply()` and stays a proposal. The Studio's proposals and Console are not reached.
+- A change the person could not make is refused by `ws_change_apply()` and stays a proposal, with the refusal's sentence on its card (`refused` in the work file). The Studio's proposals and Console are not reached.
 
 ## Where is it kept?
 - In the work file of the job's first request, `data/assistant_talk/request-<id>.json` (`ws_talk_work_file_change()` under one lock, the work list kept): `leave` {choice job|no, by, at, back_at}, `job` [request ids], and on each request `more`, `continues` (its first), `continued_by`. No table or column.

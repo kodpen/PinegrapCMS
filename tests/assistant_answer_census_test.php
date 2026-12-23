@@ -166,6 +166,8 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'bulk'   => '"Apply all" over the change cards',
 		'leave'  => 'the job\'s leave card, asked before the changes it covers',
 		'go_on'  => '"Go on" of a job, asked in the talk itself',
+		'stopped' => 'why a job did not go on by itself, above its "Go on"',
+		'on'     => 'whether the job goes on by itself, no thing drawn',
 		'canvas' => 'operations run on the open canvas by the answer itself',
 		'asked'  => 'the line the answer replies to',
 	);

@@ -17,7 +17,7 @@ module: assistant_panel
 - One a `ws_ai_changes` row of the answer (the payload's `changes`, `ws_changes_map()`), shaped by `ws_talk_change_card()`: record kind's icon, "New record · Product: Ceramic mug" or the record's tag, at most `WS_TALK_CARD_ROWS` (6) rows and "2 more", the warning, then "Apply" (fill), "Compare" (quiet), "Dismiss" (ghost, right); the foot wraps.
 - `api.php assistant_talk_decide` (apply, dismiss, undo, open, step) refuses a change not proposed in the person's own talk, then calls the Workspace's own actions (`ws_talk_decide_actions()`) through `ws_handle_action()`: the person decides with their rights; no second road writes a change. It answers the card as it stands after.
 - Decided: one quiet line "Applied · 15:24" ("Undo" only where `can_undo`: an agent's or job's change in its undo time), "Dismissed", "Undone · …" or the failure; no buttons left.
-- "Compare" (an update or delete whose values the reader sees, not a bulk change or an MCP call) opens "Before and after": Field, Before, After.
+- "Compare" (an update or delete whose values the reader sees) opens "Before and after": Field, Before, After. A card that holds a list opens "All rows" (`assistant-panel-cards-rows.md`).
 - Bulk change, MCP call: `assistant-panel-cards-bulk-mcp.md`.
 - A scheduled or flow draft: `assistant-panel-flow-draft-card.md`. "Decide it in the Workspace." is left only for a scheduled or flow entry that is not a draft.
 

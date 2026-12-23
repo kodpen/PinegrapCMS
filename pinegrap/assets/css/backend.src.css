@@ -6947,9 +6947,13 @@ body.toolbar {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* A price or a code stays whole: a wide table scrolls in its own box. */
+.dialog-body .table.pg-assistant-compare {
+  margin: 0 0 16px;
+}
 .pg-assistant-compare td,
 .pg-assistant-compare th {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .pg-assistant-who {
   position: relative;

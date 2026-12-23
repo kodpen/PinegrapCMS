@@ -346,6 +346,27 @@
         // place is the screen's, as an open dialog has no transform. A window
         // opened from the column sits inside it and is left alone; a drawer
         // (the bell's) lies over the column's own edge and is left alone too.
+        // Where the column is not docked it would cover a window that one of
+        // its own cards opened (Compare, "Apply 2 changes?"): that window
+        // stands over the column, which waits behind it.
+        var docked = window.matchMedia ? window.matchMedia("(min-width: 1200px)") : null;
+        var pressedHere = false;
+
+        ["pointerdown", "keydown"].forEach(function (name) {
+            document.addEventListener(name, function (event) {
+                pressedHere = !!(event.target && event.target.nodeType === 1 && column.contains(event.target));
+            }, true);
+        });
+        document.addEventListener("show.bs.dialog", function (event) {
+            if (event.target && event.target.toggleAttribute) {
+                event.target.toggleAttribute("data-pg-assistant-own", pressedHere);
+            }
+        });
+
+        function covered(node) {
+            return node.hasAttribute("data-pg-assistant-own") && !!docked && !docked.matches;
+        }
+
         function modal(node) {
             try {
                 return node.matches(":modal");
@@ -359,7 +380,7 @@
 
             for (var i = open.length - 1; i >= 0; i--) {
                 if (!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i])) {
-                    return open[i];
+                    return covered(open[i]) ? null : open[i];
                 }
             }
 
