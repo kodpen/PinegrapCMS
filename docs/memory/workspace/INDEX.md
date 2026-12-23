@@ -519,6 +519,7 @@
 - message-delete-trace-guest.md: The Workspace guest page draws "This message was deleted." as the panel does (#14702): which deleted rows it reads, the bare line, what it never carries [decision: here]
 - message-delete-trace.md: A message deleted for everyone leaves "This message was deleted." only when somebody else wrote after it (DT1): who counts, ws_delete_trace_from, trace, the dialog [decision: decisions-made-workspace-66.md]
 - message-edit-delete-pin-hunt.md: Bug hunt of a Workspace message's edit, delete and the channel's pinned message (pins.php, messages.php, the panel actions, the API): the six faults fixed in PR #15344 and what read clean
+- message-file-gone.md: A Workspace message whose file was deleted for good keeps the file's name with "This file was deleted."; the payload key file_gone, what reads it, a group with gone files, the preview's answer
 - message-interact-rules.md: What interact.php allows for reactions, ticks and poll votes, changes and results: deleted and earlier-version messages, who ticked, guest voters, the emoji cap, stale or repeated options
 - message-menu-groups.md: A message's menu in groups: the first list, "Make of it ›" and "More ›" as submenus beside the row on a pointer, in the list's place on touch, by keys; groupMessageMenu() and an item's group and rank [decision: here]
 - message-parts-narrow-column.md: Every part of a Workspace message follows the width of its own column (the 320 px discussion panel, a phone): wrapping, minimum widths, the ws-poll container (#10030) [decision: here]
