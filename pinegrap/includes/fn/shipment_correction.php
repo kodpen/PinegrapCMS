@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a correction made on an order's shipping details does to the parcels
- * the first entry was recorded on: the delivery date. Used by update_order()
- * only, so the order screen, the API, the Workspace and the imports follow
+ * the first entry was recorded on: the delivery date and the tracking number.
+ * Used by update_order() only, so the order screen, the API, the Workspace and the imports follow
  * one rule. A time a carrier reported is never moved by a typed day.
  *
  * Loaded by update_order.php, not by functions.php.
@@ -128,4 +128,78 @@ function pg_shipment_correction_delivery_write($ship_to_id, $before, $after)
                 status_at = '" . $now . "'
             WHERE (id = '" . (int) $id . "') AND (ship_to_id = '" . (int) $ship_to_id . "') AND (delivered_at > 0)");
     }
+}
+
+/**
+ * What a corrected tracking number takes over from the number it replaces.
+ * Pure.
+ *
+ * A save that takes one number out and puts one in corrects a mistyped
+ * number: the parcel is the same one, so it keeps the day it left and the
+ * delivery staff entered. A delivery a carrier reported was about the wrong
+ * number and is not carried over. A parcel that came back or met a problem
+ * was sent again under its new number, and begins anew.
+ *
+ * @param  array  $before        pg_shipment_correction_rows() before the save
+ * @param  array  $after         the same after its numbers were written
+ * @param  string $delivery_date the address's delivery date before the save
+ * @return array|null id of the new row, shipped_at, delivered_at, status_at;
+ *                    null when no number was corrected
+ */
+function pg_shipment_correction_number($before, $after, $delivery_date)
+{
+    $before = array_column((array) $before, null, 'id');
+    $after = array_column((array) $after, null, 'id');
+    $removed = array_values(array_diff_key($before, $after));
+    $added = array_values(array_diff_key($after, $before));
+
+    if ((count($removed) !== 1) || (count($added) !== 1)
+        || in_array((string) ($removed[0]['status'] ?? ''), array('returned', 'exception'), true)) {
+        return null;
+    }
+
+    $entered = pg_shipment_correction_entered($removed[0], $delivery_date);
+
+    return array(
+        'id'           => (int) $added[0]['id'],
+        'shipped_at'   => (int) $removed[0]['shipped_at'],
+        'delivered_at' => $entered ? (int) $removed[0]['delivered_at'] : 0,
+        'status_at'    => $entered ? (int) $removed[0]['status_at'] : 0,
+    );
+}
+
+/**
+ * Writes pg_shipment_correction_number() for an address.
+ *
+ * @param  int    $ship_to_id
+ * @param  array  $before        pg_shipment_correction_rows() before the save
+ * @param  string $delivery_date the address's delivery date before the save
+ * @return bool true when the corrected number's parcel had already arrived
+ */
+function pg_shipment_correction_number_write($ship_to_id, $before, $delivery_date)
+{
+    if (!$before) {
+        return false;
+    }
+
+    $kept = pg_shipment_correction_number($before, pg_shipment_correction_rows($ship_to_id), $delivery_date);
+
+    if ($kept === null) {
+        return false;
+    }
+
+    // A row from before the time was kept has none to hand over.
+    if ($kept['shipped_at'] > 0) {
+        db("UPDATE shipping_tracking_numbers SET shipped_at = '" . $kept['shipped_at'] . "' WHERE id = '" . $kept['id'] . "'");
+    }
+
+    if ($kept['delivered_at'] <= 0) {
+        return false;
+    }
+
+    db("UPDATE shipping_tracking_numbers
+        SET status = 'delivered', status_at = '" . $kept['status_at'] . "', delivered_at = '" . $kept['delivered_at'] . "'
+        WHERE (id = '" . $kept['id'] . "') AND (delivered_at = 0)");
+
+    return true;
 }

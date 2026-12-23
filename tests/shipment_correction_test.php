@@ -88,3 +88,39 @@ function test_shipment_correction_reads_a_new_date_as_the_waiting_parcels()
 	pg_assert_same(array(), pg_shipment_correction_delivery($rows, '2026-12-16', '2026-12-22', shipment_correction_test_now()));
 	pg_assert_same(array(5 => 0), pg_shipment_correction_delivery($rows, '2026-12-16', '', shipment_correction_test_now()));
 }
+
+// One number out, one in: the parcel keeps the day it left and the delivery
+// staff entered.
+function test_shipment_correction_number_keeps_the_parcels_days()
+{
+	$old = array('status' => 'delivered', 'shipped_at' => 1765800000) + shipment_correction_test_typed();
+	$new = array('id' => 9, 'number' => 'B1', 'status' => 'created', 'status_at' => 1766500000, 'shipped_at' => 1766500000, 'delivered_at' => 0);
+	$other = array('id' => 6, 'number' => 'A2') + $old;
+
+	$kept = array('id' => 9, 'shipped_at' => 1765800000, 'delivered_at' => $old['delivered_at'], 'status_at' => $old['status_at']);
+
+	pg_assert_same($kept, pg_shipment_correction_number(array($old), array($new), '2026-12-16'));
+	pg_assert_same($kept, pg_shipment_correction_number(array($other, $old), array($other, $new), '2026-12-16'), 'the other parcel stays');
+
+	// Delivered on a day staff never entered: the carrier spoke of the wrong number.
+	pg_assert_same(array('id' => 9, 'shipped_at' => 1765800000, 'delivered_at' => 0, 'status_at' => 0), pg_shipment_correction_number(array($old), array($new), '2026-12-24'));
+}
+
+// A number added, taken out, or two exchanged at once is no correction, and
+// neither is the new number of a parcel that came back.
+function test_shipment_correction_number_only_for_one_exchanged()
+{
+	$old = array('status' => 'delivered', 'shipped_at' => 1765800000) + shipment_correction_test_typed();
+	$new = array('id' => 9, 'number' => 'B1') + $old;
+	$newer = array('id' => 10, 'number' => 'B2') + $old;
+	$other = array('id' => 6, 'number' => 'A2') + $old;
+
+	pg_assert_same(null, pg_shipment_correction_number(array($old), array($old, $new), '2026-12-16'));
+	pg_assert_same(null, pg_shipment_correction_number(array($old, $other), array($old), '2026-12-16'));
+	pg_assert_same(null, pg_shipment_correction_number(array($old, $other), array($new, $newer), '2026-12-16'));
+	pg_assert_same(null, pg_shipment_correction_number(array(), array($new), '2026-12-16'));
+
+	foreach (array('returned', 'exception') as $status) {
+		pg_assert_same(null, pg_shipment_correction_number(array(array('status' => $status) + $old), array($new), '2026-12-16'), $status);
+	}
+}

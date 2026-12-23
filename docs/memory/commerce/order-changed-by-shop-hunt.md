@@ -1,6 +1,6 @@
 ---
 name: order-changed-by-shop-hunt
-description: Bug hunt on what staff change on a placed order: a corrected or cleared delivery date reaches the parcels, the withdrawal deadline and the tracking
+description: Bug hunt on what staff change on a placed order: a corrected or cleared delivery date reaches the parcels, the withdrawal deadline and the tracking; a corrected number or ship date keeps the parcel's days
 module: shipment_correction
 ---
 
@@ -12,5 +12,10 @@ module: shipment_correction
 - Before, a delivery typed with the wrong day kept that day on the parcel: the customer's withdrawal deadline ran from it, and a date cleared left the parcel "Delivered" and no longer tracked.
 - Now `pg_shipment_correction_delivery()` moves the parcels whose delivery staff entered with the old date (its noon, or the moment of the save on the day itself). Cleared, or a day to come: the delivery is taken back, the carrier is asked again and the arrival is announced when it comes. The correction itself tells nobody.
 - A time a carrier or marketplace reported stays. While another parcel of the address is on its way, a new day is that parcel's arrival and the arrived ones keep theirs.
+
+## What happens when staff correct a tracking number?
+- Before, the corrected number was a new parcel: "Created", shipped now, on an address whose goods had arrived, and the customer got the shipping e-mail again.
+- Now one number out and one in within a save is a correction (`pg_shipment_correction_number()`): the new row keeps the day it left and the delivery staff entered. A delivery a carrier reported was about the wrong number and is dropped. After an arrival no second e-mail goes out unless the caller sends `shipped`; `order.shipped` is still announced with the new number.
+- Several exchanged at once, or the number of a parcel that came back or met a problem (`returned`, `exception`), begin anew.
 
 Related: docs/memory/commerce/shipment-write-path.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md

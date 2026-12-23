@@ -35,9 +35,6 @@ function update_order($request) {
     // customer is told about it.
     $deliveries = array();
 
-    // The delivery date of each address before and after this save.
-    $corrected_deliveries = array();
-
     $order = db_item(
         "SELECT id, billing_email_address, order_number, contact_id, status,
             " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . "
@@ -128,6 +125,9 @@ function update_order($request) {
             return error_response('The recipient does not belong to that order.');
         }
 
+        // What the address held before this save, to tell a correction by.
+        $stored_delivery_date = (string) $recipient['delivery_date'];
+
         // If the request contains a shipped override, then remember that. This allows an email to
         // be sent to customer, even if there is no tracking code (foreign address).  This overrides
         // the manual detection below for new tracking numbers or shipped qty, to determine if the
@@ -168,15 +168,6 @@ function update_order($request) {
                 );
             }
 
-            // A date corrected or cleared also corrects the parcels that hold
-            // it. Written below, once the numbers of this save are.
-            if (isset($recipient_request['delivery_date'])) {
-                $corrected_deliveries[$recipient['id']] = array(
-                    'before' => (string) $recipient['delivery_date'],
-                    'after'  => (string) $recipient_request['delivery_date'],
-                );
-            }
-
             db(
                 "UPDATE ship_tos SET
                     ship_date = '" . e($recipient_request['ship_date']) . "',
@@ -196,6 +187,7 @@ function update_order($request) {
         if (isset($recipient_request['tracking_numbers'])) {
 
             $kept_numbers = array();
+            $stored_parcels = pg_shipment_correction_rows($recipient['id']);
 
             foreach ((array) $recipient_request['tracking_numbers'] as $entry) {
 
@@ -255,12 +247,19 @@ function update_order($request) {
             // Delete old tracking numbers that were not included in this request.
             pg_shipment_prune($recipient['id'], $kept_numbers,
                 isset($recipient_request['tracking_numbers_shown']) ? (array) $recipient_request['tracking_numbers_shown'] : null);
+
+            // A number corrected after the goods arrived is no new shipment to
+            // tell the customer about, unless the caller says to.
+            if (pg_shipment_correction_number_write($recipient['id'], $stored_parcels, $stored_delivery_date)
+                && !isset($recipient_request['shipped'])) {
+                unset($recipient['shipped']);
+            }
         }
 
-        if (isset($corrected_deliveries[$recipient['id']])) {
-            pg_shipment_correction_delivery_write($recipient['id'],
-                $corrected_deliveries[$recipient['id']]['before'],
-                $corrected_deliveries[$recipient['id']]['after']);
+        // A delivery date corrected or cleared also corrects the parcels that
+        // hold it, those of a number corrected in the same save included.
+        if (isset($recipient_request['delivery_date'])) {
+            pg_shipment_correction_delivery_write($recipient['id'], $stored_delivery_date, (string) $recipient_request['delivery_date']);
         }
 
         // If there are items in the request, then deal with updating shipped qty for them.
