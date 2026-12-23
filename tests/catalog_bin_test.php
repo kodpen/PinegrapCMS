@@ -165,7 +165,7 @@ function test_catalog_bin_binned_subgroups_are_not_left_without_a_parent()
 	$start = strpos($explorer, 'function pg_explorer_handle_catalog_restore(');
 	$restore = ($start === false) ? '' : (string) substr($explorer, $start, 4000);
 
-	pg_assert_contains("SELECT id FROM product_groups WHERE parent_id = '0'", $restore, 'restore finds the root group for an orphan');
+	pg_assert_contains('pg_catalog_group_top_id()', $restore, 'restore finds the root group for an orphan');
 }
 
 function test_catalog_bin_panel_screens_send_deletes_to_the_bin()
