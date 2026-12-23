@@ -54,16 +54,19 @@ function pg_import_cell_date($text)
 /**
  * The line an import prints before it saves, when it reads dates: the site's
  * order of day and month, and which day 05/04/2026 is in it, the month in
- * words. The example is read by pg_import_cell_date() itself, so the line
- * says what the cells get. Pure but for DATE_FORMAT and lang().
+ * words. The example is read by pg_import_cell_date() itself, or by the
+ * import's own reader, so the line says what the cells get. Pure but for
+ * DATE_FORMAT and lang().
  *
+ * @param string        $written 5 April or 4 May 2026 as the file writes it
+ * @param callable|null $read    the cell => YYYY-MM-DD, for an import that
+ *                               does not read with pg_import_cell_date()
  * @return string plain text
  */
-function pg_import_cell_date_order_text()
+function pg_import_cell_date_order_text($written = '05/04/2026', $read = null)
 {
-    $written = '05/04/2026';
-    $read = pg_import_cell_date($written);
-    $day = strtotime($read['date'] . ' 12:00:00');
+    $date = ($read === null) ? pg_import_cell_date($written)['date'] : $read($written);
+    $day = strtotime($date . ' 12:00:00');
 
     return lang(array(
         'string' => (date('n', $day) === '4') ? 'Dates are read day first: {var:1} is {var:2}.' : 'Dates are read month first: {var:1} is {var:2}.',

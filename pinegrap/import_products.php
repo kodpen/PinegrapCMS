@@ -461,6 +461,7 @@ if (!$_POST) {
     // Cells left out because they were the stored GTIN, MPN or code without
     // its first zeros or shortened, each as its row and heading.
     $rows_numbers_kept = array();
+    $rows_numbers_emptied = array();
     $rows_shelf_too_long = array();
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
@@ -719,6 +720,20 @@ if (!$_POST) {
                     foreach (pg_products_import_damaged_numbers($row, $number_positions, $row_2) as $number_column) {
                         $row[$number_positions[$number_column]] = '';
                         $rows_numbers_kept[] = $row_label . ': ' . h(trim((string) $columns[$number_positions[$number_column]]));
+                    }
+
+                    // Any other shortened number is not written either: the
+                    // product keeps the number it has, or stays without one.
+                    foreach (pg_products_import_shortened_numbers($row, $number_positions, $row_2) as $number_column) {
+                        $number_position = $number_positions[$number_column];
+
+                        if (trim((string) $row_2[$number_column]) !== '') {
+                            $rows_numbers_kept[] = $row_label . ': ' . h(trim((string) $columns[$number_position]));
+                        } else {
+                            $rows_numbers_emptied[] = array($row_number, pg_sheet_shortened_number_problem(trim((string) $columns[$number_position]), $row[$number_position]));
+                        }
+
+                        $row[$number_position] = '';
                     }
 
                     $enabled = '';
@@ -1081,6 +1096,14 @@ if (!$_POST) {
                         $rows_hs_code_short[] = $row_label;
                         continue;
                     }
+                }
+
+                // A new product has no stored number to keep: one the
+                // spreadsheet shortened is left empty and named.
+                foreach (pg_products_import_shortened_numbers($row, $number_positions) as $number_column) {
+                    $number_position = $number_positions[$number_column];
+                    $rows_numbers_emptied[] = array($row_number, pg_sheet_shortened_number_problem(trim((string) $columns[$number_position]), $row[$number_position]));
+                    $row[$number_position] = '';
                 }
 
                 // Create new product
@@ -1453,6 +1476,11 @@ if (!$_POST) {
     if ($rows_numbers_kept) {
         $rows_listed = implode(', ', array_slice($rows_numbers_kept, 0, 50)) . ((count($rows_numbers_kept) > 50) ? ', ...' : '');
         $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored number, because the file had it without its first zeros or shortened, as a spreadsheet writes it: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Shortened numbers that were left empty, as there was none to keep.
+    if ($rows_numbers_emptied) {
+        $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($rows_numbers_emptied))));
     }
 
     // Rows left out because a shelf address is longer than its column.

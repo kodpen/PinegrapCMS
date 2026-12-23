@@ -113,6 +113,7 @@ if (!$_POST) {
                                     <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_import_dates_line() . '
                                 <div class="my-5" role="radiogroup" aria-labelledby="import_mode_label">
                                     <div class="form-label" id="import_mode_label">' . lang('Import Mode') . '</div>
                                     <div class="form-field">
@@ -213,6 +214,7 @@ if (!$_POST) {
                 })();
             </script>
             ' . pg_contact_import_opt_in_script('import_contacts.php') . '
+            ' . pg_import_dates_script('import_contacts.php') . '
         </div>
     </div>
 </main>' .
@@ -222,6 +224,12 @@ if (!$_POST) {
     // The form asks about the chosen file before the import, in JSON.
     if (isset($_POST['read_headings'])) {
         pg_contact_import_answer_headings('convert_column_name');
+    }
+
+    if (isset($_POST['read_dates'])) {
+        pg_import_dates_answer(function ($headings) {
+            return pg_contact_import_date_readers($headings, 'convert_column_name');
+        });
     }
 
     validate_token_field();

@@ -520,6 +520,12 @@ function pg_import_product_barcode($product_id, $barcode, &$notes)
         return;
     }
 
+    // Code 128 would take the text of a number whose digits are lost.
+    if (pg_sheet_shortened_number($barcode)) {
+        $notes[] = pg_sheet_shortened_number_problem('barcode', $barcode);
+        return;
+    }
+
     if (pg_assign_product_barcode((int) $product_id, $barcode) === '') {
         $notes[] = lang(array('string' => 'The barcode {var:1} was not kept: it does not fit this site\'s barcode type or another product holds it.', 'vars' => array($barcode)));
     }

@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 
 /**
  * The e-mail address of an imported row as the contacts table stores it:
@@ -178,7 +179,7 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
     $shortened = pg_contact_import_shortened($column, $cell);
 
     if ($shortened !== '') {
-        return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: the spreadsheet shortened the number to {var:2}, so it was left empty. Format the column as text and save the file again.', 'vars' => array($heading, $shortened))));
+        return array('value' => '', 'problem' => pg_sheet_shortened_number_problem($heading, $shortened));
     }
 
     // A date a spreadsheet wrote with "/" or with its midnight after it.
@@ -200,6 +201,25 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
     }
 
     return array('value' => '0.00', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is not a commission rate from 0 to 100, so it was left empty.', 'vars' => array($heading, $text))));
+}
+
+/**
+ * What reads the file's expiration dates as the row does, for the line that
+ * names the date order (includes/fn/import_dates.php). Pure.
+ *
+ * @param array    $headings
+ * @param callable $field    a heading's contacts column, false for none
+ * @return array column index => reader
+ */
+function pg_contact_import_date_readers($headings, $field)
+{
+    $key = array_search('expiration_date', pg_import_unique_columns(array_map($field, $headings))['columns'], true);
+
+    return ($key === false) ? array() : array($key => function ($cell) {
+        $date = pg_contact_import_value('expiration_date', $cell, 0, '')['value'];
+
+        return ($date === '0000-00-00') ? '' : $date;
+    });
 }
 
 /**
