@@ -9,9 +9,11 @@ module: contacts
 - It is a plain lookup: no right is asked and nothing is filtered. The caller checks what it must first (a mail's sender passed the check, a marketplace's relay address is left out, a form's own contact goes before the address).
 - Before, seven places took the oldest, two the newest and the rest gave no order, so one customer's booking and mail could hang on two different contacts. The pick most callers made was kept.
 
+- `pg_contact_of_recipient($address, $contact_id)`, same file: the contact a sender knows while it has the address, else the one above.
+
 ## Who asks it?
 - Bounce events for flows (`pg_event_workspace_payload()`), the booking's customer card and messages (`pg_booking_message_send()`), survey sends, marketplace orders (`mp_order_contact()`), the values of a flow's e-mail box (`ws_flow_mail_contact()`), the contacts import check of `includes/import/write_contact.php`.
-- An e-mail's preferences link that names no contact (`pg_email_link_contact()`, `core/unsubscribe-old-link.md`), a flow's marketing mail for its preferences link, the person of an unsubscribe (`pg_email_unsubscribe()`).
+- An e-mail's preferences link that names no contact (`pg_email_link_contact()`, `core/unsubscribe-old-link.md`), a flow's marketing mail, a form's e-mail and a campaign's test for their preferences link, the person of an unsubscribe (`pg_email_unsubscribe()`).
 - Changed from the newest to the oldest: the "New customer" step of a form (`ws_lead_contact_find()`) and a new mail conversation (`ws_mail_ingest()`). A conversation or channel already tied to another contact keeps it.
 
 ## Which queries of their own are left?

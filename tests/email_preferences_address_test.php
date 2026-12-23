@@ -33,6 +33,31 @@ function test_email_address_proof_token_is_keyed_and_bound()
 	pg_assert_false($token === pg_eap_token('old@example.com', 'new@example.com', 1760000000, 'k2'), 'another key');
 }
 
+// The contact the link is made for is part of what is signed.
+function test_email_address_proof_token_carries_the_contact()
+{
+	$plain = pg_eap_token('old@example.com', 'new@example.com', 1760000000, 'k1');
+	$token = pg_eap_token(' OLD@Example.com', 'new@example.com', 1760000000, 'k1', 12);
+	$mac = substr($token, 3);
+
+	pg_assert_same(1, preg_match('/^12-[0-9a-f]{40}$/', $token), 'the contact in front');
+	pg_assert_same(12, pg_email_preferences_signature_contact($token), 'read as the preferences link reads it');
+	pg_assert_same($plain, pg_eap_token('old@example.com', 'new@example.com', 1760000000, 'k1', 0), 'contact 0 is none');
+	pg_assert_false($mac === substr(pg_eap_token('old@example.com', 'new@example.com', 1760000000, 'k1', 13), 3), 'another contact');
+	pg_assert_false($mac === substr($plain, 0, 40), 'not cut out of the one without a contact');
+	pg_assert_false($mac === substr(hash_hmac('sha256', "Contact:12\nold@example.com", 'k1'), 0, 40), 'not the preferences link\'s');
+
+	$link = pg_eap_parse(array('o' => 'old@example.com', 'n' => 'new@example.com', 't' => '1760000000', 's' => $token));
+	pg_assert_same($token, $link['s'] ?? null, 'parsed');
+	pg_assert_same('confirm', pg_eap_link_state($link, $token, 1760000000, 12, false), 'valid');
+
+	foreach (array('13-' . $mac, '012-' . $mac, '0-' . $mac, $mac, $token . "\n", '12-' . $plain) as $forged) {
+		$link = pg_eap_parse(array('o' => 'old@example.com', 'n' => 'new@example.com', 't' => '1760000000', 's' => $forged));
+		$expected = is_array($link) ? pg_eap_link_token($link, 'k1') : '';
+		pg_assert_same('invalid', pg_eap_link_state($link, $expected, 1760000000, 12, false), 'forged ' . trim($forged));
+	}
+}
+
 // No token without every part, and none for an address that does not change.
 function test_email_address_proof_token_needs_every_part()
 {
@@ -98,21 +123,15 @@ function test_email_address_proof_link_state()
 	$expected = pg_eap_token($link['o'], $link['n'], $link['t'], 'k1');
 
 	pg_assert_same('confirm', pg_eap_link_state($link, $expected, $now, 2, false), 'a good link');
-	pg_assert_same('done', pg_eap_link_state($link, $expected, $now, 0, true, true), 'this change was made');
-	pg_assert_same('taken', pg_eap_link_state($link, $expected, $now, 1, true), 'the new address is another contact\'s');
-	pg_assert_same('expired', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 1, false), 'run out');
 	pg_assert_same('confirm', pg_eap_link_state($link, $expected, $t + pg_eap_ttl(), 1, false), 'the last second');
+	pg_assert_same('done', pg_eap_link_state($link, $expected, $now, 0, true, true), 'this change was made');
 	pg_assert_same('done', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, true, true), 'done before run out');
 
-	// The old address left the contacts some other way (another new address
-	// confirmed, the contact deleted): this change was never made.
-	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, false), 'the old address went elsewhere');
-	pg_assert_same('gone', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, false), 'gone before run out');
-
-	// The old address went elsewhere and the new one is another contact's:
-	// that contact did not get it through this link.
-	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, true, false), 'the new address is another contact\'s');
-	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, true), 'not known to be made');
+	// Every other link is invalid, without telling the page why.
+	pg_assert_same('invalid', pg_eap_link_state($link, $expected, $now, 1, true), 'the new address has a contact');
+	pg_assert_same('invalid', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 1, false), 'run out');
+	pg_assert_same('invalid', pg_eap_link_state($link, $expected, $now, 0, false), 'the contact left the old address');
+	pg_assert_same('invalid', pg_eap_link_state($link, $expected, $now, 0, true), 'it left, and the new address has a contact');
 
 	// A changed address: the link's values no longer match the signature.
 	$changed = array('n' => 'evil@example.com') + $link;
@@ -179,4 +198,22 @@ function test_email_address_proof_change_made_in_audit()
 	pg_assert_false(pg_eap_change_made_in(array($line('old@example.com', 'third@example.com')), 'old@example.com', 'new@example.com'), 'moved to another address');
 	pg_assert_false(pg_eap_change_made_in(array(array('before_json' => '{"first_name":"A"}', 'after_json' => '{"first_name":"B"}')), 'old@example.com', 'new@example.com'), 'another field');
 	pg_assert_false(pg_eap_change_made_in(array(array('before_json' => null, 'after_json' => 'not json'), 'junk'), 'old@example.com', 'new@example.com'), 'unreadable lines');
+}
+
+// The page has one sentence for a link that cannot be used.
+function test_email_address_proof_page_has_one_sentence_for_an_invalid_link()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/confirm_email_address.php');
+
+	pg_assert_same(array("'confirm'", "'confirmed'", "'done'", "'failed'"), preg_match_all("/case ('\\w+'):/", $page, $cases) ? $cases[1] : array(), 'the states with a sentence of their own');
+	pg_assert_contains("in_array(\$pg_eap_state, array('confirmed', 'done'), true)", $page, 'no preferences link beside an invalid one');
+	pg_assert_contains('pg_eap_link_contact($pg_eap_link)', $page, 'asks for the contact');
+}
+
+// The save signs the link for the contact whose preferences the link opened.
+function test_email_address_proof_request_names_the_contact()
+{
+	$save = preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php'));
+
+	pg_assert_true(strpos($save, "pg_eap_request(\$current_email_address, trim((string) \$liveform->get_field_value('email_address')), (int) \$contact_id);") !== false, 'the contact is handed on');
 }

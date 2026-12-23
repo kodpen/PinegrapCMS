@@ -105,7 +105,9 @@ function test_preferences_link_builders_give_the_contact()
 		'email_campaign_job.php' => array("pg_email_preferences_query(\$email_recipient['email_address'], \$email_recipient['contact_id'])", "pg_email_preferences_placeholder_value(\$email_recipient['email_address'], \$email_recipient['contact_id'])"),
 		'view_email_campaign.php' => array('pg_email_preferences_placeholder_value($email_address, $contact_id)'),
 		'includes/workspace/scheduled.php' => array("pg_email_preferences_placeholder_value(\$address, \$properties['contact_id'])", "pg_email_preferences_url(\$address, \$properties['contact_id'])"),
-		'confirm_email_address.php' => array('pg_email_preferences_url($pg_eap_new, '),
+		'confirm_email_address.php' => array('pg_email_preferences_url($pg_eap_new, pg_eap_moved_contact($pg_eap_link))'),
+		'includes/fn/custom_form.php' => array('pg_email_preferences_url($email_address, pg_contact_of_recipient($email_address, $contact_id))'),
+		'includes/fn/campaign_test_send.php' => array("\$campaign['contact_id'] = pg_contact_of_address(\$address);", "pg_campaign_test_body(\$campaign, \$merge['fields'], \$address, null, \$campaign['contact_id'])"),
 	) as $file => $calls) {
 		foreach ($calls as $call) {
 			pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $call) !== false, $file . ': ' . $call);

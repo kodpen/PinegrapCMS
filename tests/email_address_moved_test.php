@@ -222,6 +222,29 @@ function test_link_without_a_contact_asks_who_left_the_address()
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array(array('x'), array('y')), array(0))['answer'], 'lists');
 }
 
+// A link that tells when it was made: only a contact that left after that counts.
+function test_link_without_a_contact_asks_since_it_was_made()
+{
+	$gone = array('before_json' => '{"email_address":"old@example.com"}', 'after_json' => '');
+
+	$seen = _email_moved_run('pg_email_link_contact', array('old@example.com', 'good', 1760000000), array(9), array(array($gone)));
+	pg_assert_same(0, $seen['answer'], 'a contact left');
+	pg_assert_contains("(created_at >= '1760000000')", $seen['reads'][0], 'since the link');
+
+	pg_assert_same(9, _email_moved_run('pg_email_link_contact', array('old@example.com', 'good', 1760000000), array(9), array(array()))['answer'], 'none left');
+	pg_assert_false(strpos(_email_moved_run('pg_email_link_contact', array('old@example.com', 'good'), array(9), array(array()))['reads'][0], 'created_at'), 'without a time the whole log');
+	pg_assert_same(array(), _email_moved_run('pg_email_link_contact', array('old@example.com', '7-good', 1760000000), array(null))['reads'] ?? array(), 'a named contact needs no log');
+}
+
+// The contact the sender knows is taken only while it has the address.
+function test_contact_of_recipient_is_the_known_one_or_the_addresss()
+{
+	pg_assert_same(5, _email_moved_run('pg_contact_of_recipient', array(' ann@example.com ', 5), array('5'))['answer'], 'the known one');
+	pg_assert_same(9, _email_moved_run('pg_contact_of_recipient', array('ann@example.com', 5), array(null, '9'))['answer'], 'it has another address: the contact of this one');
+	pg_assert_same(9, _email_moved_run('pg_contact_of_recipient', array('ann@example.com'), array('9'))['answer'], 'none known');
+	pg_assert_same(0, _email_moved_run('pg_contact_of_recipient', array('ann@example.com', 5), array(null, null))['answer'], 'nobody\'s');
+}
+
 // Everything that shows or saves the lists of a link asks the same question.
 function test_every_door_of_the_link_asks_whose_it_is()
 {

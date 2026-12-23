@@ -2507,6 +2507,27 @@ function pg_contact_of_address($address)
 }
 
 /**
+ * The contact an e-mail to an address goes to: the one the sender knows, while
+ * it has the address, else the contact of the address.
+ *
+ * @param string $address
+ * @param int    $contact_id the contact the sender knows, 0 for none
+ * @return int contact id, 0 for none
+ */
+function pg_contact_of_recipient($address, $contact_id = 0)
+{
+    $address = trim((string) $address);
+    $contact_id = (int) $contact_id;
+
+    if (($address !== '') && ($contact_id > 0)
+        && ((int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e($address) . "')") > 0)) {
+        return $contact_id;
+    }
+
+    return pg_contact_of_address($address);
+}
+
+/**
  * The contacts a person with the user role (3) may open, as SQL: those filed
  * in a contact group given to them (users_contact_groups_xref), the rule of
  * validate_contact_access() written as one condition. A contact in no group,

@@ -310,9 +310,10 @@ function pg_email_left_in($rows, $email)
  * change. No without the audit table.
  *
  * @param string $email
+ * @param int    $since Unix time: only leaving since then counts, 0 for ever
  * @return bool
  */
-function pg_email_left($email)
+function pg_email_left($email, $since = 0)
 {
     return pg_audit_ready() && pg_email_left_in(
         db_items(
@@ -321,13 +322,15 @@ function pg_email_left($email)
             WHERE
                 (entity_type = 'contact')
                 AND (action IN ('update', 'delete'))
+                " . (((int) $since > 0) ? "AND (created_at >= '" . (int) $since . "')" : '') . "
                 AND (before_json LIKE '%" . e(escape_like((string) $email)) . "%')"),
         $email);
 }
 
 /**
- * The contact whose preferences a link opens, 0 when it opens only the
- * unsubscribe card. The whole page is for the person the e-mail was sent to:
+ * The contact a signed link acts for, 0 for none: the preferences link then
+ * opens only the unsubscribe card, the confirmation link of a new address
+ * (pg_eap_link_contact()) changes nothing. The whole page is for the person the e-mail was sent to:
  * a link that carries its contact opens while that contact has the address.
  * One that carries none (a mail without a contact, a link sent before links
  * carried it) opens for the contact of the address, unless the audit log saw
@@ -336,9 +339,10 @@ function pg_email_left($email)
  *
  * @param string $email     the address of the link
  * @param string $signature the link's sig
+ * @param int    $since     when the link was made, 0 when it does not tell
  * @return int
  */
-function pg_email_link_contact($email, $signature)
+function pg_email_link_contact($email, $signature, $since = 0)
 {
     $contact_id = pg_email_preferences_signature_contact(trim((string) $signature));
 
@@ -348,7 +352,7 @@ function pg_email_link_contact($email, $signature)
 
     $contact_id = pg_contact_of_address($email);
 
-    return (($contact_id > 0) && pg_email_left($email)) ? 0 : $contact_id;
+    return (($contact_id > 0) && pg_email_left($email, $since)) ? 0 : $contact_id;
 }
 
 /**
