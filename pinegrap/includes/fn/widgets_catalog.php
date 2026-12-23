@@ -88,6 +88,29 @@ function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
     return $sql;
 }
 
+/**
+ * The query of the groups directly under a group that the Catalog widget
+ * lists: switched on, in their own order. A variant set with every variant
+ * off sale is left out, as its link answers 404. Pure.
+ *
+ * @param int    $parent_id
+ * @param string $columns   the columns read, of product_groups
+ * @param string $and       a further condition on product_groups, or ''
+ * @return string SQL
+ */
+function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
+    return "SELECT $columns
+        FROM product_groups
+        WHERE product_groups.parent_id = '" . (int)$parent_id . "'
+          AND product_groups.enabled = 1
+          AND " . pg_catalog_set_on_sale_sql() . (($and !== '') ? "
+          AND " . $and : '') . "
+        ORDER BY product_groups.sort_order ASC, product_groups.name ASC";
+}
+
 // ============================================================================
 // Recursive helper: build a nested <ul>/<li> tree of product_groups starting
 // at $parent_id. Used by both the new `group_tree` binding section and the
@@ -109,13 +132,7 @@ function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
 function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0)
 {
     if ($depth > 6) return '';
-    $rows = db_items(
-        "SELECT id, name, address_name, display_type
-         FROM product_groups
-         WHERE parent_id = '" . (int)$parent_id . "'
-           AND enabled = 1
-         ORDER BY sort_order ASC, name ASC"
-    );
+    $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type'));
     if (!$rows) return '';
     return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,
         function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix) {
@@ -3054,6 +3071,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             ? (int)$active_group_id
             : 0;
 
+        $_pg_group_columns = 'id, name, address_name, image_name, short_description, display_type, sort_order,
+                        full_description, details, keywords, featured, new_date';
+
         // Search-aware group filter: while the visitor searches, only the
         // groups whose own name, description or address matches are shown.
         // The product list already spans the whole subtree during a search
@@ -3063,27 +3083,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // matching items' — it read as a result that did not match.
         if ($search_active) {
             $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
-            $children = db_items(
-                "SELECT product_groups.id, product_groups.name, product_groups.address_name,
-                       product_groups.image_name, product_groups.short_description,
-                       product_groups.display_type, product_groups.sort_order,
-                       product_groups.full_description, product_groups.details,
-                       product_groups.keywords, product_groups.featured, product_groups.new_date
-                FROM product_groups
-                WHERE product_groups.parent_id = '" . $_pg_parent_filter . "'
-                  AND product_groups.enabled = 1
-                  AND " . $_q_sql . "
-                ORDER BY product_groups.sort_order ASC, product_groups.name ASC"
-            );
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql));
         } else {
-            $children = db_items(
-                "SELECT id, name, address_name, image_name, short_description, display_type, sort_order,
-                        full_description, details, keywords, featured, new_date
-                 FROM product_groups
-                 WHERE parent_id = '" . $_pg_parent_filter . "'
-                   AND enabled = 1
-                 ORDER BY sort_order ASC, name ASC"
-            );
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
         if ($children && count($children) > 0) {
             $has_children = 1;

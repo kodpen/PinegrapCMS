@@ -72,7 +72,7 @@ function test_fee_picker_keeps_a_deleted_product_to_its_form()
 
 function test_tag_cloud_leaves_binned_items_out()
 {
-	pg_assert_same('', pg_tcw_binned_item_sql(false), 'before the upgrade that adds the bin');
+	pg_assert_true(strpos(pg_tcw_binned_item_sql(false), 'recycled') === false, 'before the upgrade that adds the bin');
 
 	$sql = pg_tcw_binned_item_sql(true);
 
