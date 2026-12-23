@@ -1392,6 +1392,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // freed line by line as each line takes them.
     $stock_held = pg_stock_hold_order_held($order_id);
 
+    // What each reservation line asked and what its date had left.
+    $place_takes = array();
+
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
@@ -1410,7 +1413,11 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // checkout was refused units that were free.
         pg_stock_hold_taken($order_id, $stock_held, $product);
 
-        pg_order_complete_line_reservation($product, $contact_id, array('order_id' => $order_id, 'order_number' => $order['order_number'] ?? 0));
+        $place_take = pg_order_complete_line_reservation($product, $contact_id, array('order_id' => $order_id, 'order_number' => $order['order_number'] ?? 0));
+
+        if ($place_take !== null) {
+            $place_takes[] = $place_take;
+        }
 
         // if contact group has not already been added to array, add it to array
         if (in_array($contact_group_id, $contact_groups) == false) {
@@ -1543,8 +1550,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
     // A line that took fewer units than it asked while its product takes no
     // back orders (another order took the last ones while this one was
-    // paid): one bell line for the order.
-    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''));
+    // paid), or that reserved more places than its date had left: one bell
+    // line for the order.
+    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), pg_reservation_spots_short($place_takes));
 
     return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets);
 }
@@ -2261,7 +2269,9 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
  *                          quantity, order_item_id
  * @param int   $contact_id
  * @param array $order      order_id, order_number
- * @return void
+ * @return array|null for an event that limits its places: event id, date,
+ *                    places asked, places the date had left before the line
+ *                    (pg_reservation_spots_short()); null otherwise
  */
 function pg_order_complete_line_reservation(array $line, $contact_id, array $order = array())
 {
@@ -2270,14 +2280,20 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
     $quantity = $line['quantity'];
 
     if ((CALENDARS != TRUE) || ($calendar_event_id == '') || ($line['reservations'] != 1)) {
-        return;
+        return null;
     }
+
+    $take = null;
 
     // The places are taken under the date's lock, never below 0: the date
     // may have sold out while the order waited for its payment
     // (pg_reservation_spots_write()).
     if ($line['limit_reservations'] == 1) {
-        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots']);
+        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots'], $had);
+
+        if ($had !== null) {
+            $take = array((int) $calendar_event_id, (int) $recurrence_number, (int) $quantity, $had);
+        }
     }
 
     create_auto_email_campaigns(array(
@@ -2289,6 +2305,8 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
     $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
 
     pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : ''));
+
+    return $take;
 }
 
 /**

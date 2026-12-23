@@ -7681,6 +7681,7 @@
     "An order not collected by closing time is kept until noon the next day, then given away": "Kapanışa kadar teslim alınmayan sipariş ertesi gün öğlene kadar saklanır, sonra bağışlanır",
     "An order number is made of digits only.": "Sipariş numarası yalnızca rakamlardan oluşur.",
     "An order preview page could not be found for the id that was passed.": "İletilen kimlik için bir sipariş önizleme sayfası bulunamadı.",
+    "An order reserved more places than the event had left.": "Bir sipariş, etkinlikte kalandan fazla yer ayırttı.",
     "An order sold folder access, but no account could be given it.": "Bir siparişte klasör erişimi satıldı ama erişim verilecek bir hesap bulunamadı.",
     "An order spent a customer's store credit card; order_id and amount_used name the order and what it took, balance what is left (giving it back when the order is cancelled is not announced)": "Bir sipariş, müşterinin mağaza kredisi kartından harcadı; order_id ve amount_used siparişi ve kullanılan tutarı, balance kalan tutarı belirtir (sipariş iptal edildiğinde kredinin geri verilmesi bildirilmez)",
     "An order that cannot be invoiced yet waits on its screen with the reason, and the panel bell names it.": "Henüz faturalanamayan sipariş nedeniyle kendi ekranında bekler ve panel zili onu bildirir.",

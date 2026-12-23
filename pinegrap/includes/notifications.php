@@ -899,12 +899,27 @@ function pg_notification_display($notification, $reader_role = null)
 	} elseif ($action == 'oversold') {
 
 		// title is the order number, order_total how many products the order
-		// sold beyond their stock (pg_stock_oversold_warn()).
+		// sold beyond their stock and the event places it asked and found
+		// (pg_stock_oversold_counts()).
 		$number = h($notification['title']);
-		$display['title']   = lang('An order took more units than the stock held.');
-		$display['details'] = lang('Order Number') . ': #' . $number . '<br/>' . lang(array('string' => 'Products short of stock: {var:1}', 'vars' => array((int) ($notification['order_total'] ?? 0))));
-		$display['short']   = lang(array('string' => 'Sold beyond stock #{var:1}', 'vars' => array($number)));
-		$display['brief']   = lang(array('string' => 'Products short of stock: {var:1}', 'vars' => array((int) ($notification['order_total'] ?? 0))));
+		$counts = pg_stock_oversold_counts_read($notification['order_total'] ?? '');
+		$facts  = array();
+
+		if (($counts['products'] > 0) || ($counts['asked'] <= 0)) {
+			$facts[] = lang(array('string' => 'Products short of stock: {var:1}', 'vars' => array($counts['products'])));
+			$display['title'] = lang('An order took more units than the stock held.');
+			$display['short'] = lang(array('string' => 'Sold beyond stock #{var:1}', 'vars' => array($number)));
+		} else {
+			$display['title'] = lang('An order reserved more places than the event had left.');
+			$display['short'] = lang(array('string' => 'Sold beyond places #{var:1}', 'vars' => array($number)));
+		}
+
+		if ($counts['asked'] > 0) {
+			$facts[] = lang(array('string' => 'Event places: {var:1} asked, there were {var:2}', 'vars' => array($counts['asked'], $counts['had'])));
+		}
+
+		$display['details'] = lang('Order Number') . ': #' . $number . '<br/>' . implode('<br/>', $facts);
+		$display['brief']   = implode(' · ', $facts);
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';

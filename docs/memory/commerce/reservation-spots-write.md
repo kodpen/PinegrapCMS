@@ -12,5 +12,6 @@ module: reservation_spots
 - Before that, two first reservations of one date completing at once each found no row and inserted one, and the reader took whichever came first, so sold places showed free again.
 - Before PR #1082 (issue #734) the first row was written as initial − 1, so a first booking of 3 seats left 9 of 10 and the event oversold by quantity − 1.
 - Before the reservations hunt (2026-12-12) the take was a plain `number_of_remaining_spots - n` on the unsigned column: a date that sold out while the payment was pending hit MySQL error 1690 and the completion stopped with "Query failed.".
+- `$had` (last argument) is set to the places the date had before the write; an order that asked more raises the `oversold` bell (`paid-order-stock-gone.md`, #18222).
 
 Related: docs/memory/commerce/order-completion-stock-and-spots.md, docs/memory/commerce/event-tickets-waiting-list.md

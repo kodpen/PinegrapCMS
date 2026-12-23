@@ -72,7 +72,7 @@ function test_stock_oversold_bell_line()
 	pg_assert_contains("'Sold beyond stock #{var:1}'", $notifications, 'short title with the order number');
 	pg_assert_contains("array('new_order', 'order_return', 'out_stock', 'oversold',", $notifications, 'a shop row');
 	pg_assert_contains("'action'      => 'oversold'", $sales, 'one line per order');
-	pg_assert_contains("'order_total' => (string) count(\$products)", $sales, 'the products counted on the line');
+	pg_assert_contains("'order_total' => pg_stock_oversold_counts(count(\$products), \$places)", $sales, 'the products counted on the line');
 	pg_assert_contains("'oversold'      => array('order', 'order_id')", stock_oversold_test_source('includes/api/resources/account.php'), 'the API names the order');
 	pg_assert_same(false, strpos($core, "(\$action == 'oversold')"), 'no device push: found when the panel is next opened, as out_stock');
 }
