@@ -291,7 +291,9 @@
                 return;
             }
 
-            var empty = typing ? (typedName() === '') : (strokes.length === 0);
+            // A name the server refused is no signature until it is changed.
+            var refused = typing && pad.querySelector('[data-pg-signature-problem]');
+            var empty = typing ? (refused || typedName() === '') : (strokes.length === 0);
             var words = empty ? text(pad, 'empty-text', '') : text(pad, 'signed-text', '');
 
             // Written only when it changes: it is read out by a screen reader,

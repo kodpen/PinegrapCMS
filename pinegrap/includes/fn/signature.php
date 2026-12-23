@@ -741,7 +741,7 @@ function pg_signature_field($field)
     $typed_box = $typing ? '
     <div data-pg-signature-typed style="display:' . ($typed ? 'block' : 'none') . '">
         <label for="' . $element . '_name" style="display:block;margin-bottom:.25rem">' . h(lang('Your name')) . '</label>
-        <input type="text" id="' . $element . '_name" data-pg-signature-name value="' . h($name) . '" maxlength="' . PG_SIGNATURE_NAME_MAX . '" autocomplete="name"' . ($required ? ' aria-required="true"' : '') . ' aria-describedby="' . $element . '_hint' . (($message !== '') ? ' ' . $element . '_problem' : '') . '"' . (($message !== '') ? ' aria-invalid="true"' : '') . ' style="display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:transparent;padding:.5rem .75rem;border:1px solid #868e96;border-radius:.25rem">
+        <input type="text" id="' . $element . '_name" data-pg-signature-name value="' . h($name) . '" maxlength="' . PG_SIGNATURE_NAME_MAX . '" autocomplete="name"' . ($required ? ' aria-required="true"' : '') . ' aria-describedby="' . $element . '_hint' . (($message !== '') ? ' ' . $element . '_problem' : '') . '"' . (($message !== '') ? ' aria-invalid="true"' : '') . ' style="display:block;box-sizing:border-box;width:100%;font:inherit;color:#111111;background:#ffffff;padding:.5rem .75rem;border:1px solid #868e96;border-radius:.25rem">
         ' . (($message !== '') ? '<div id="' . $element . '_problem" data-pg-signature-problem role="alert" style="margin-top:.35rem;font-weight:bold">' . h($message) . '</div>' : '') . '
         <small id="' . $element . '_hint" style="display:block;margin-top:.35rem">' . h(lang('The name you type is written as your signature.')) . '</small>
     </div>' : '';
@@ -1157,7 +1157,7 @@ function pg_signature_display($record, $options = array())
 
     $output = '
 <div class="pg-signature-view">
-    <img src="' . h($url) . '" alt="' . h(lang('Signature')) . '" style="max-width:320px;height:auto;display:block;border:1px solid #ced4da;border-radius:.25rem;background:#ffffff">
+    <img src="' . h($url) . '" alt="' . h(lang('Signature')) . '" style="box-sizing:border-box;max-width:min(100%,320px);height:auto;display:block;border:1px solid #ced4da;border-radius:.25rem;background:#ffffff">
     <a href="' . h($url) . '" download="' . h($download_name) . '" style="display:inline-block;margin-top:.35rem">' . h(lang('Download')) . '</a>
     <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/signature_receipt.php?form_id=' . (int) $record['form_id'] . '&field_id=' . (int) $record['form_field_id']) . '" target="_blank" style="display:inline-block;margin:.35rem 0 0 1rem">' . h(lang('Evidence receipt')) . '</a>';
 
@@ -1408,7 +1408,7 @@ function pg_signature_receipt_html($record)
     .prose { margin: .6rem 0 1rem; }
     .prose img { max-width: 100%; height: auto; }
     .warn { border: 1px solid #b23; background: #fdf0f1; color: #7a1220; padding: .7rem .9rem; margin: 0 0 1rem; }
-    .signature img { max-width: 22rem; height: auto; display: block; border: 1px solid #ddd; background: #fff; }
+    .signature img { box-sizing: border-box; max-width: min(100%, 22rem); height: auto; display: block; border: 1px solid #ddd; background: #fff; }
     .note { color: #555; font-size: .85rem; margin-top: 2rem; border-top: 1px solid #e3e3e3; padding-top: .8rem; }
     .actions { max-width: 46rem; margin: 1rem auto 0; text-align: right; }
     .actions button { font: inherit; padding: .4rem 1rem; border: 1px solid #bbb; background: #fff; cursor: pointer; }
