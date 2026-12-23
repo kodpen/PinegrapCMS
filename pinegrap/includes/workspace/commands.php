@@ -5833,7 +5833,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
 
         // Records the workspace tags (product groups) as chips; calendars,
         // which it does not, by their names.
-        if (($field[0] === 'ids') && isset($types[(string) $field[1]])) {
+        if (($field[0] === 'ids') && !empty($types[(string) $field[1]]['tag'])) {
             $chips = '';
 
             foreach (ws_refs_resolve($viewer, ws_tokens(ws_change_ids_tokens($field, $item['to']))) as $ref) {
