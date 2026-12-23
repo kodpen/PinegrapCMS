@@ -387,14 +387,14 @@ function pg_document_start_store($token, $numbers, $stem, $user_id)
         $name = get_unique_name(array('name' => prepare_file_name(mb_substr((string) $stem, 0, 40) . '-' . $picture['name']), 'type' => 'file'));
         $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
 
-        if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $picture['bytes'])) {
+        if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $name, $picture['bytes'])) {
             continue;
         }
 
         $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $name, $name, substr($ext, 0, 4), array(
             'folder'      => 0,
             'description' => pg_document_start_store_alt($kept['pictures'], $all),
-            'size'        => strlen($picture['bytes']),
+            'size'        => (int) filesize(FILE_DIRECTORY_PATH . '/' . $name),
             'user'        => (int) $user_id,
             'design'      => '0'));
 

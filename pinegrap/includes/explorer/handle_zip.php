@@ -330,6 +330,11 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
             continue;
         }
 
+        if (!pg_photo_location_clean_file($new_path)) {
+            @unlink($new_path);
+            continue;
+        }
+
         $new_file_id = pg_file_record_new($new_path, $new_name, mb_strtolower(pathinfo($new_name, PATHINFO_EXTENSION)), array(
             'folder'      => $extract_folder_id,
             'description' => '',

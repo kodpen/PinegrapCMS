@@ -73,7 +73,7 @@ function file_replace_keeps_old_test_importer($relative)
 
 	pg_assert_same(false, strpos($source, "@file_put_contents(FILE_DIRECTORY_PATH . '/' . \$name"), $relative . ': no unchecked write');
 
-	$write = strpos($source, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {");
+	$write = strpos($source, "if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {");
 	$insert = strpos($source, ($relative === 'import_zip.php') ? 'pg_file_record_new(' : 'INSERT INTO files');
 	pg_assert_true(($write !== false) && ($insert !== false) && ($write < $insert), $relative . ': the row is inserted only after a whole write');
 
@@ -160,7 +160,7 @@ function test_file_replace_keeps_old_panel_upload_file()
 	$body = file_replace_keeps_old_test_section($source, 'function pg_panel_upload_file(', "\n}\n");
 
 	pg_assert_same(false, strpos($body, 'fopen('), 'no unchecked fopen()');
-	$write = "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$image_data)) {";
+	$write = "if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . \$file_name, \$image_data)) {";
 	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'pg_file_record_new('), 'the row is inserted only after a whole write');
 
 	$branch = file_replace_keeps_old_test_section($body, $write, "\n    }\n");
@@ -177,7 +177,7 @@ function test_file_replace_keeps_old_designer_import_store_file()
 	$body = file_replace_keeps_old_test_section($source, 'function pg_di_store_file(', "\n}\n");
 
 	pg_assert_same(false, strpos($body, 'file_put_contents('), 'no unchecked write');
-	$write = "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {";
+	$write = "if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . \$name, \$content)) {";
 	pg_assert_true(file_replace_keeps_old_test_before($body, $write, 'pg_file_record_new('), 'the row is inserted only after a whole write');
 
 	$branch = file_replace_keeps_old_test_section($body, $write, "\n    }\n");

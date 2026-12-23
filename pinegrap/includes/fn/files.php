@@ -1990,11 +1990,14 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 
     // No row for a file that was not written whole, and nothing left under
     // the name on a full disk.
-    if (!pg_file_copy_new($source_path, $file_path)) {
+    if (!pg_photo_copy_new($source_path, $file_path)) {
         return $refuse($not_stored);
     }
 
+    // A photo's location data may have been taken out of the copy.
     $original_size = $file_size;
+    clearstatcache(true, $file_path);
+    $file_size = (int) filesize($file_path);
     $image_profile = isset($options['image_profile']) ? (string) $options['image_profile'] : '';
     $image_settings = isset($options['image_settings']) ? $options['image_settings'] : array();
 

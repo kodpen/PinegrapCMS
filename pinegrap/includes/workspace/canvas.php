@@ -213,7 +213,7 @@ function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
             pg_process_image_file($temporary);
         }
 
-        if (((int) @filesize($temporary) > ws_upload_max_bytes()) || file_exists($path) || !@rename($temporary, $path)) {
+        if (!pg_photo_location_clean_file($temporary) || ((int) @filesize($temporary) > ws_upload_max_bytes()) || file_exists($path) || !@rename($temporary, $path)) {
             @unlink($temporary);
             continue;
         }

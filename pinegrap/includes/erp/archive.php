@@ -161,7 +161,7 @@ function erp_archive_store($doc_type, $doc_id, $bytes, $label, $extension = 'pdf
     // does: a half-written PDF is worse than none, because it looks like one.
     $temp = $path . '.part';
 
-    if ((@file_put_contents($temp, (string) $bytes) === false) || !@rename($temp, $path)) {
+    if ((@file_put_contents($temp, (string) $bytes) !== strlen((string) $bytes)) || !pg_photo_location_clean_file($temp) || !@rename($temp, $path)) {
         @unlink($temp);
         return null;
     }
@@ -171,7 +171,7 @@ function erp_archive_store($doc_type, $doc_id, $bytes, $label, $extension = 'pdf
             '" . escape($name) . "',
             '0',
             '" . escape(substr(strtolower((string) $extension), 0, 4)) . "',
-            '" . (int) strlen((string) $bytes) . "',
+            '" . (int) filesize($path) . "',
             '" . (int) $user_id . "',
             '" . time() . "',
             '',

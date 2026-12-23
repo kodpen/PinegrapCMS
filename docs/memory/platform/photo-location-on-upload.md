@@ -23,6 +23,7 @@ is not compressed again. A file that is no picture, or carries no location
 
 - `pg_photo_copy_new($source, $destination)`: `pg_file_copy_new()` and the
   removal in one; false, with nothing left behind, when it could not be written.
+- `pg_photo_write_new($path, $bytes)`: the same for a new file from its bytes.
 - `pg_photo_location_clean_file($path)`: the same for a file already in place.
 - `pg_photo_location_remove($bytes)`: pure, for bytes not yet written.
 
