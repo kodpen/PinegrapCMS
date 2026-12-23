@@ -5,8 +5,8 @@ description: An agent saves a canvas into Files (POST messages/{id}/canvas/save)
 
 ## What does a save do?
 - `POST /workspace/messages/{id}/canvas/save` (`workspace.messages.canvas.save`, `api_canvas.php`): folder_id, name, format, description, text. The canvas's drawn picture becomes a new `files` row in the folder, in the name of the person the key acts for. Built in CV7.
-- Formats: the Artifact Canvas's export formats on this server (`pg_image_editor_export_formats()`: jpeg and png, webp and avif where a library writes them), and `pptx` where ZipArchive is; png when left out. A PNG is copied as drawn; another picture format goes through the engine at the save's quality (`pg_image_editor_canvas_export()`); both write the row through `pg_image_editor_canvas_file_add()`.
-- `pptx` (GO5): a slide per scene in playing order (`ws_canvas_save_slides()`, named by the scene, else "Scene n"), each one JPEG on white (`ws_canvas_save_jpeg()`, GD else Imagick) written by the editor's own `pg_pptx_write_slides()` (`ws_canvas_save_pptx()`). The open scene is the drawn picture; the others are drawn by the server (`pg_image_draw_document()`). The document is kept as the new file's version, so the Artifact Canvas opens the .pptx as the canvas.
+- Formats: the Artifact Canvas's export formats on this server (`pg_image_editor_export_formats()`: jpeg and png, webp and avif where a library writes them), and `pptx` where ZipArchive is; png when left out. A PNG is copied as drawn and keeps its document and words (`agent-canvas-save-layers.md`); another picture format goes through the engine at the save's quality (`pg_image_editor_canvas_export()`); both write the row through `pg_image_editor_canvas_file_add()`.
+- `pptx` (GO5): a slide per scene in playing order (`ws_canvas_save_slides()`, named by the scene, else "Scene n"), each one JPEG on white (`ws_canvas_save_jpeg()`, GD else Imagick) written by the editor's own `pg_pptx_write_slides()` (`ws_canvas_save_pptx()`). The open scene is the drawn picture; the others are drawn by the server (`pg_image_draw_document()`). Its document is kept too.
 - Name: the given one, else the canvas file's, with the format's extension (`ws_canvas_save_name()`), made unique by `get_unique_name()`; a blocked upload name is refused. Only a picture or .pptx extension is replaced; a dot inside ("v1.2") stays (#14447).
 
 ## How does it follow the risk tiers?
@@ -23,4 +23,4 @@ description: An agent saves a canvas into Files (POST messages/{id}/canvas/save)
 - Who: an application's agent of the channel (`ws_api_canvas_agent()`, then `ws_api_proposal_agent(true)`); Claude's key gets 403, Claude proposes in its answer. Scope workspace:write and files:read (`ws_api_proposal_scopes()`). The hourly proposal limit applies.
 
 ## Tests?
-- `tests/workspace_canvas_save_test.php`: name, change, refusals, tier, route row; `tests/workspace_agent_canvas_groups_test.php`: the slides, the JPEG, the writer read back. The write (engine encode, files row, decision) needs a database and was not run in a unit test.
+- `tests/workspace_canvas_save_test.php`: name, change, refusals, tier, route row; `tests/workspace_agent_canvas_groups_test.php`: the slides, the JPEG, the writer read back. The kept document: `tests/helpers/workspace_canvas_save_run.php`; encode, files row and decision need a database.

@@ -21,7 +21,7 @@ module: picture_translation
 - A list in the source's document costs a JSON decode per picture per page; a name beside it breaks on a rename or move.
 
 ## What does it leave out?
-- A flat picture whose letters are pixels (a scan, a PNG); words in an svg layer; an animated SVG's words, subtitles, words inside a video clip; pictures in e-mails and RSS; a Workspace canvas (its saves keep no texts).
+- A flat picture whose letters are pixels (a scan, a PNG); words in an svg layer; an animated SVG's words, subtitles, words inside a video clip; pictures in e-mails and RSS; a canvas in a Workspace channel (its PNG saved into Files counts).
 - Places the page pass does not read: a `<style>` block, the design's custom CSS, JSON-LD `image`, a variant's photos in script data.
 - Right-to-left languages (the editor places each letter, which cuts Arabic joining); other words, font or colour for one language (`picture-text-fit-correct.md`).
 
