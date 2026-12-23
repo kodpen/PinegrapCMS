@@ -27,9 +27,11 @@
  *        or {"ok": true, "status": "pay", "pay": {"html": …}} for a service
  *        with a deposit (includes/fn/booking_deposit_pay.php)
  *   {"action": "payment"}
- *        -> {"ok": true, "state": "open"|"done"|"expired"|"none", …}
- *   {"action": "release"}
- *        -> {"ok": true}
+ *        -> {"ok": true, "state": "open"|"done"|"expired"|"other_window"|
+ *        "none", …}; open carries "hold": {service, staff, start}
+ *   {"action": "release", "service": id, "staff": id, "start": unix}
+ *        -> {"ok": true}, also when the session holds another time, picked
+ *        in another tab, which stays held
  *
  * The deposit's payment itself is a form post here (pg_booking_pay=1 with
  * the form token), and a payment service's page comes back here with
@@ -124,7 +126,12 @@ try {
     }
 
     if ($action === 'release') {
-        pg_booking_release_session_hold($now);
+        // The session keeps the last hold only: another tab may have taken a
+        // different time since, which this tab does not give back.
+        if (pg_booking_confirm_matches((array) ($_SESSION['software']['booking_hold_slot'] ?? array()), $request)) {
+            pg_booking_release_session_hold($now);
+        }
+
         booking_slots_answer(array('ok' => true));
     }
 

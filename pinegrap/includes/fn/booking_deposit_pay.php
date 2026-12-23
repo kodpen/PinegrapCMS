@@ -20,6 +20,8 @@
  *
  * The session keeps the open payment in software.booking_pay: booking_id,
  * order_id, page (the widget's page to come back to), driver, state, error.
+ * It is the last one opened, so the form names its booking and Pay is refused
+ * when another tab has opened or given back a payment since.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -332,6 +334,8 @@ function pg_booking_pay_html()
 
     $html = '<form action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/booking_slots.php') . '" method="post" data-pg-booking-pay>'
           . get_token_field() . '<input type="hidden" name="pg_booking_pay" value="1">'
+          . '<input type="hidden" name="pg_booking_pay_booking" value="' . (int) $pending['booking_id'] . '">'
+          . '<input type="hidden" name="pg_booking_pay_page" value="' . h((string) ($pending['page'] ?? '')) . '">'
           . '<p>' . h(lang('A deposit is asked for this service. Your time is kept while you pay.')) . '</p>';
 
     if ((string) ($order['transaction_id'] ?? '') !== '') {
@@ -480,14 +484,49 @@ function pg_booking_pay_respond($outcome)
 }
 
 /**
+ * Whether the payment a form was drawn for is the session's open one. Pure.
+ *
+ * @param array|null $pending pg_booking_pay_pending()
+ * @param mixed      $booking the posted pg_booking_pay_booking
+ * @return bool
+ */
+function pg_booking_pay_form_matches($pending, $booking)
+{
+    return is_array($pending) && is_scalar($booking) && ((int) $booking > 0) && ((int) $booking === (int) ($pending['booking_id'] ?? 0));
+}
+
+/**
+ * Keeps, for the widget's next question, that a payment form was refused
+ * before anything was charged. The payment another tab has open stays. A form
+ * sent again for the booking this session has just paid shows its end again.
+ *
+ * @param mixed $booking the posted pg_booking_pay_booking
+ */
+function pg_booking_pay_refuse($booking)
+{
+    $booking = is_scalar($booking) ? (int) $booking : 0;
+    $ended = array((int) ($_SESSION['software']['booking_paid'] ?? 0), (int) ($_SESSION['software']['booking_pay_done'] ?? 0));
+
+    if (($booking > 0) && (pg_booking_pay_pending() === null) && in_array($booking, $ended, true)) {
+        $_SESSION['software']['booking_paid'] = $booking;
+        return;
+    }
+
+    $_SESSION['software']['booking_pay_refused'] = true;
+}
+
+/**
  * Pay from the widget's payment (a form post with the form token).
  *
  * @param int $now
  */
 function pg_booking_pay_retry($now)
 {
-    if (pg_booking_pay_pending() === null) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH);
+    $booking = $_POST['pg_booking_pay_booking'] ?? 0;
+
+    if (!pg_booking_pay_form_matches(pg_booking_pay_pending(), $booking)) {
+        pg_booking_pay_refuse($booking);
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_booking_pay_page($_POST['pg_booking_pay_page'] ?? '') . '#' . PG_BOOKING_PAY_FRAGMENT);
         exit();
     }
 
@@ -523,20 +562,30 @@ function pg_booking_pay_return()
 }
 
 /**
- * The widget's question after a payment: the payment still open (its
- * markup), its end (the booking's closing words) or nothing.
+ * The widget's question after a payment: a payment form refused because it
+ * was not the open one, the payment still open (its markup and its time, which
+ * Back gives back), its end (the booking's closing words) or nothing.
  *
  * @return array
  */
 function pg_booking_pay_state_request()
 {
+    if (!empty($_SESSION['software']['booking_pay_refused'])) {
+        unset($_SESSION['software']['booking_pay_refused']);
+
+        return array('ok' => true, 'state' => 'other_window', 'message' => lang('Nothing was charged: the payment on this page is no longer open. Please pick a time again, or go on in the window where you picked another time.'));
+    }
+
     $pending = pg_booking_pay_pending();
 
     if ($pending !== null) {
         $order = db_item("SELECT status FROM orders WHERE id = '" . (int) $pending['order_id'] . "'");
 
         if (is_array($order) && ($order['status'] === 'incomplete')) {
-            return array('ok' => true, 'state' => 'open', 'pay' => array('html' => pg_booking_pay_html()));
+            $row = db_item("SELECT service_id, staff_id, start_at FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1");
+
+            return array('ok' => true, 'state' => 'open', 'pay' => array('html' => pg_booking_pay_html()),
+                'hold' => is_array($row) ? array('service' => (int) $row['service_id'], 'staff' => (int) $row['staff_id'], 'start' => (int) $row['start_at']) : null);
         }
 
         $_SESSION['software']['booking_paid'] = (int) $pending['booking_id'];
@@ -553,6 +602,8 @@ function pg_booking_pay_state_request()
     if ($paid === 0) {
         return array('ok' => true, 'state' => 'none');
     }
+
+    $_SESSION['software']['booking_pay_done'] = $paid;
 
     // The session's hold is a booking (or a request) now.
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);

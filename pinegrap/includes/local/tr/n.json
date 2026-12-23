@@ -4003,6 +4003,7 @@
     "Nothing was changed: the campaign is no longer paused.": "Hiçbir şey değişmedi: kampanya artık duraklatılmış değil.",
     "Nothing was changed: the element is no longer as it was checked.": "Hiçbir şey değişmedi: öğe denetlendiği gibi değil artık.",
     "Nothing was changed: {var:1} is no longer in use here, so this link has nothing left to move to {var:2}.": "Hiçbir şey değiştirilmedi: {var:1} artık burada kullanılmıyor, bu yüzden bu bağlantının {var:2} adresine taşıyacağı bir şey kalmadı.",
+    "Nothing was charged: the payment on this page is no longer open. Please pick a time again, or go on in the window where you picked another time.": "Hiçbir ücret alınmadı: bu sayfadaki ödeme artık açık değil. Lütfen yeniden bir saat seçin ya da başka bir saat seçtiğiniz pencereden devam edin.",
     "Nothing was filled in.": "Hiçbir alan doldurulmadı.",
     "Nothing was fixed": "Hiçbir şey çözülmedi",
     "Nothing was found": "Hiçbir şey bulunmadı",
