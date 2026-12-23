@@ -96,6 +96,7 @@
 - cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md, decisions-made-product-324.md]
 - cookie-consent-new-question.md: A page that asks about a category the visitor has not answered yet: allowed scripts start while it waits, closing refuses only the new category (PR #11461)
 - cookie-consent-notice.md: Cookie notice: Settings, Reject all and Accept all drawn alike, nothing pre-ticked; Consent Mode v2 default at the top of <head>, update before held scripts start; focus [decision: decisions-made-product-194.md, decisions-made-product-87.md, decisions-made-product.md]
+- cookie-returning-visitor.md: The returning-visitor cookie pg_ret: when it is sent (condition in use, analytics allowed), what a visitor without consent reads as, a browser that already carries it [decision: decisions-made-product-324.md]
 - create-file-hunt.md: Bug hunt of the File Manager's Create File screen (create_file.php) and check_if_file_exists.php (2026-12-09): four fixes, what read clean, what is left
 - cron-jobs-start-together.md: Many sites on one hosting account: their cron jobs start on the same second every five minutes and hit the account's CPU limit; what was read on one account (2026-12-21) and what follows
 - cron-page-render-request-url.md: Which cron jobs define REQUEST_URL before they draw a page as an e-mail, and why a job without it died on a custom form.
@@ -266,6 +267,7 @@
 - install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why [decision: here]
 - install-sample-pictures.md: IB6: a new site from the baseline (a template or "later") gets a "Sample pictures" folder in the File Manager, 13 photos copied from english_default and two Artifact Canvas posters drawn by the server
 - install-screen-frame.md: The installer's frame (ND4): top bar and language menu, step line, 720 px column, Language tiles and server checks, Database Continue tests the connection, Summary rows with Change [decision: decisions-made-product-151.md]
+- install-secure-settings.md: What a new installation starts with: Require Strong Password on, Password Hint off, the firewall in Monitor mode with Block unknown bots; the administrator's password rule; running sites keep theirs
 - install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins [decision: here]
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
@@ -311,7 +313,7 @@
 - messages-area-census-sources.md: MA0 census (2026-11-13): what the e-mail queue, SMS queue, WhatsApp queue, e-mail campaigns and SMS campaigns store per message, how long, and which sends leave no row in any of them
 - messages-area-census-tabs.md: MA0 proposals (2026-11-13, open on #9081) for the messages area's shell: the menu row's name and slot, what each of the five tabs takes from today's screens and settings cards, and who sees each tab
 - messages-area-sends-run-now.md: Run now on Communication › Sends works the e-mail, SMS and WhatsApp queues (#13748): bounds per queue, the 90-second time limit, the answer's counts [decision: here]
-- messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue (MA2 #9252, MA2b #9275): the architect's 300 ms, keyset bounds per branch, measured batches, the slow search and heading sorts left open [decision: here]
+- messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow [decision: here]
 - messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it [decision: here]
 - messages-sends-hunt.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now

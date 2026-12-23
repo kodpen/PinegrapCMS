@@ -10,6 +10,7 @@
 - address-written-differently-hunt.md: Bug hunt (#18513): one e-mail address or phone number written in other ways (pasted marks, İ, a + in a link, 0532 / +90 / 0090): what reads it, what was clean, what is left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
 - affiliate-provider-text-lengths.md: An e-mail address or name longer than its column on the affiliate sign-up form and on a sign-up through Google, Microsoft or Apple: what is refused and what is shortened
+- agency-hands-site-over-hunt.md: Bug hunt of an agency handing a site to its customer (PR #19023): its address among the mail recipients, bell lines meant for a gone account; what read clean, what was left
 - ai-prompt-data-blocks.md: Untrusted text set apart in AI prompts, tool answers and the designer's page brief (pg_ai_data_block(), PR #1854, #1953): the marks, forged marks, what is framed
 - ai-prompt-rules.md: The rules block every language-model prompt ends with (pg_ai_prompt_rules(), PR #1124) writer and assistant profiles, the builders, the test that fails for a prompt without it
 - ai-prompt-version.md: pg_ai_prompt_version() (r + 8 hex of the rules' SHA-1), ws_ai_requests.prompt_version (11.0.112, #2829), the insert helper and its scan test, where the version is shown
@@ -290,7 +291,7 @@
 - passkey-second-factor.md: A passkey alone is a second factor (PR #1862): pg_mfa_has_passkey/has_factor/gate_mode, the passkey-only verify screen, what still looks at TOTP only [decision: decisions-made-product-232.md]
 - passkey-sessions.md: Sessions opened with a passkey (PR #2250): auth_tokens.passkey_id (11.0.46), the sign-in mark, the session row on the account page, removing a passkey ends its sessions [decision: here]
 - passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one [decision: here]
-- password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password, the installer [decision: decisions-made-product-320.md]
+- password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password [decision: decisions-made-product-320.md]
 - password-pages-hunt.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
 - person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins
