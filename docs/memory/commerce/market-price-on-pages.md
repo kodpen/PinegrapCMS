@@ -18,6 +18,9 @@ module: markets_site, market_prices, market_cart
 - `get_discounted_product_prices()` keeps the offers it read in `pg_market_visitor_offers()`; the array it returns stays in base.
 - `pg_product_jsonld_price()` (`includes/fn/seo.php`) gives the structured data the market's price, its currency and the offer's end date.
 
+## Which pages do not yet?
+- The designed Catalog List (its price sort and filter too), Catalog Item View and Product carousel (`includes/fn/widgets_catalog.php`), and the catalog RSS and the product feed's sale prices. They still print the base price converted.
+
 ## What does the reference price line show there?
 - A product with a fixed price has no history of it, so the line names the fixed price as the current one (kind `current`); a compare-at price is a base figure and is left out beside a fixed price. A converted product keeps its lowest price, converted.
 

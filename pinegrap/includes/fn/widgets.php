@@ -7944,28 +7944,31 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
         $back_query    = '?previous_url_id=' . urlencode(generate_url_id());
         $discounted    = get_discounted_product_prices();
 
-        foreach ((array)get_catalog_search_results($catalog_query, $group_id) as $item) {
+        $catalog_found = (array)get_catalog_search_results($catalog_query, $group_id);
+        pg_market_prices_read($catalog_found);
+
+        foreach ($catalog_found as $item) {
             $price = '';
             if ($item['type'] === 'product group') {
-                $range = get_price_range($item['id'], $discounted);
+                $range = pg_price_range_shown(get_price_range($item['id'], $discounted));
                 if (!empty($range['non_donation_products_exist'])) {
                     if ($range['smallest_price'] == $range['largest_price']) {
                         if (($range['number_of_products'] == 1) && !empty($range['discounted_products_exist'])) {
-                            $price = prepare_price_for_output($range['original_price'], true, $range['smallest_price'], 'html');
+                            $price = pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html');
                         } elseif (!empty($range['discounted_products_exist'])) {
-                            $price = '<span class="software_discounted_price">' . prepare_price_for_output($range['smallest_price'], false, '', 'html') . '</span>';
+                            $price = '<span class="software_discounted_price">' . pg_shown_price_output($range['smallest_price'], false, '', 'html') . '</span>';
                         } else {
-                            $price = prepare_price_for_output($range['smallest_price'], false, '', 'html');
+                            $price = pg_shown_price_output($range['smallest_price'], false, '', 'html');
                         }
                     } else {
-                        $price = prepare_price_for_output($range['smallest_price'], false, '', 'html', false) . ' - '
-                               . prepare_price_for_output($range['largest_price'], false, '', 'html');
+                        $price = pg_shown_price_output($range['smallest_price'], false, '', 'html', false) . ' - '
+                               . pg_shown_price_output($range['largest_price'], false, '', 'html');
                         if (!empty($range['discounted_products_exist'])) $price = '<span class="software_discounted_price">' . $price . '</span>';
                     }
                 }
             } elseif (!isset($item['selection_type']) || $item['selection_type'] !== 'donation') {
                 $is_discounted = isset($discounted[$item['id']]);
-                $price = prepare_price_for_output($item['price'], $is_discounted, $is_discounted ? $discounted[$item['id']] : '', 'html');
+                $price = pg_product_price_output($item['id'], $item['price'], $is_discounted, $is_discounted ? $discounted[$item['id']] : '', 'html');
             }
             $url   = $path . encode_url_path($detail_name) . '/'
                    . encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type'])) . $back_query;

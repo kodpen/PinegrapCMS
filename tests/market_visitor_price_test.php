@@ -124,6 +124,24 @@ function test_market_visitor_jsonld_price()
 	pg_assert_same(array('cents' => 8008, 'currency' => 'USD', 'valid_until' => '2099-12-31'), pg_test_market_page($call, 0), 'outside a market as before');
 }
 
+// Both site searches print the figures of the visitor's market: a printer
+// that converts would name the base price of a product with a fixed one.
+function test_market_visitor_site_search_prints_market_figures()
+{
+	$widgets = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$start = strpos($widgets, 'function _pg_sw_search_collect_one(');
+	$codes = array(
+		'classic' => file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php'),
+		'designed' => substr($widgets, $start, strpos($widgets, "\nfunction ", $start + 10) - $start),
+	);
+
+	foreach ($codes as $name => $code) {
+		pg_assert_true(strpos($code, 'prepare_price_for_output(') === false, $name);
+		pg_assert_contains('pg_product_price_output(', $code, $name);
+		pg_assert_contains('pg_price_range_shown(', $code, $name);
+	}
+}
+
 // Runs $body in a fresh PHP as a visitor of market $market (EUR at 0.90, 0
 // for none): product 5 is fixed at 120.00 there and has 20% off. Returns
 // what it printed as JSON, or null when PHP cannot be started again.
