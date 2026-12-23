@@ -155,7 +155,24 @@ PHP
 	pg_assert_same(array(false, 'choices_held', 409, array(array('label' => 'Finished', 'rows' => 2))), $run['merged'] ?? $run);
 	pg_assert_same(array(true, '', 200, null), $run['unheld'] ?? null, 'nobody holds Done');
 	pg_assert_same(array(true, '', 200, null), $run['renamed'] ?? null, 'another label, the same key');
+	pg_assert_contains('Choices: Finished (2).', ws_wtable_screen_refusal_text(array('error' => 'choices_held', 'choices' => array(array('label' => 'Finished', 'rows' => 2)))));
+
+	foreach (array('choices_held', 'digits_lost', 'currency_other') as $code) {
+		pg_assert_true(ws_wtable_screen_error_text($code) !== ws_wtable_screen_error_text('no_such_code'), $code . ' has its own sentence');
+	}
+
 	pg_assert_same('Finished (2), Waiting (1)', ws_wtable_choices_lost_text(array(array('label' => 'Finished', 'rows' => 2), array('label' => 'Waiting', 'rows' => 1))));
+}
+
+// The Columns drawer says why a column was not saved, under that column.
+function test_workspace_wtable_year_refusal_in_the_drawer()
+{
+	$refused = ws_wtable_screen_column_refused(array('id' => 7), array('id' => 4), array('error' => 'choices_held', 'choices' => array(array('label' => 'A & B', 'rows' => 2))));
+
+	pg_assert_same(array(7, 4, 0), array($refused['table'], $refused['column'], $refused['count']));
+	pg_assert_contains('Choices: A &amp; B (2).', ws_wtable_screen_column_refused_html($refused));
+	pg_assert_same(0, ws_wtable_screen_column_refused(array('id' => 7), null, array('error' => 'name_empty'))['column'], 'a new column');
+	pg_assert_same('', ws_wtable_screen_column_refused_html(ws_wtable_screen_column_refused(array('id' => 7), array('id' => 4), array('error' => 'cells_not_converted', 'faults' => array(array('label' => 1))))), 'the cells are listed instead');
 }
 
 // A deleted row still holds its choice's key: a new choice takes another
