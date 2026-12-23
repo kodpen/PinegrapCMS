@@ -12,7 +12,7 @@ module: store_currencies
 ## What happens to an order completed around the move's moment? (step BC2b)
 - An order whose amounts were written before the move's moment and that completes after it gets the old code and the move's rate at its completion, never later from the job.
 - Two ways there: a request that began before the change and ends after it; a cart with a payment started that the payment service's message completes before the job reaches it.
-- No pause of the checkout: it is a stop the visitor sees, and it does not hold back a payment service's late message.
+- A payment already started is never held, nor a payment service's late message. A new sale waits until the prices are converted: [[base-currency-move-sale-held]].
 
 ## What must an iyzico refund never do? (own task, before the door)
 - Go out in a currency other than the one the payment was charged in. iyzico's protected currency charges a base order in another currency and the order does not say so; once the move writes the old code on it, the order reads as a market's and its card refund is sent.
