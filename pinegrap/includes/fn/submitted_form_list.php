@@ -1267,8 +1267,12 @@ function pg_submitted_form_list_field_condition($field_id, $value)
 }
 
 /**
- * The search box's columns: the row's text columns, the status through its
- * label. "Complete" is part of "Incomplete", so a word of it finds both.
+ * The search box's columns: the row's text columns, everything answered in
+ * the form (the visitor's address, phone number and message), the status
+ * through its label. "Complete" is part of "Incomplete", so a word of it
+ * finds both. The answers are one joined text because the search takes
+ * expressions; pg_submitted_form_list_kept_source() raises
+ * group_concat_max_len, which would cut it.
  *
  * @return array array('columns', 'labels') for pg_list_search_where()
  */
@@ -1282,6 +1286,7 @@ function pg_submitted_form_list_search()
             'submitted_user.user_username',
             'last_modified_user.user_username',
         ),
+            "(SELECT GROUP_CONCAT(form_data.data SEPARATOR '\n') FROM form_data WHERE form_data.form_id = forms.id)",
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),
     );
 }
@@ -1453,6 +1458,10 @@ function pg_submitted_form_list_kept_source($user)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     // The same forms the screen's filter offers, so a picked form whose page
+    // The search box reads a submission's answers as one text; MySQL cuts
+    // GROUP_CONCAT() at 1024 bytes, which would hide a long message's end.
+    db_q('SET SESSION group_concat_max_len = GREATEST(@@SESSION.group_concat_max_len, 1048576)');
+
     // is gone is kept here too.
     $filter_forms = pg_submitted_form_list_filter_forms($user);
     pg_submitted_form_list_defaults($filter_forms['forms']);
