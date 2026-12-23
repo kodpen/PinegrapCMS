@@ -101,7 +101,8 @@
 - contact-import-opt-in.md: The opt-in status on Import Contacts: the switch shown when the file has no Opt In column, a no written to every contact of the address, the consent record, the counts in the result (#17746, #17747) [decision: decisions-made-product-281.md]
 - contact-import-shortened-numbers.md: Import Contacts and a number a spreadsheet shortened to 9,05321E+11 (issue #17998): left empty and named by line, which columns, a row with nothing else, mail_status passed over, first zeros
 - contact-lead-source.md: contacts.lead_source picked from referral_sources on the add/edit contact screens (#3427, decided #3416 3(a)); old free text kept; the same check on the external API (#4043); writers left as they were [decision: decisions-made-product-11.md, decisions-made-workspace-4.md]
-- contact-merge-columns.md: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
+- contact-merge-columns.md: merge_contacts(): the one SELECT list of both merge screens, which value wins (addresses, membership, affiliate, IYS), group opt-outs and SMS refusals, the write order and the lock
+- contact-merge-hunt.md: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (two affiliates, old links)
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
 - content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job, what is left [decision: decisions-made-product-284.md]
@@ -230,6 +231,7 @@
 - mail-queue-outcome.md: The mail queue's outcome hook (PR #8607): a queued row names a handler (on_outcome) and a reference (outcome_ref); after sent, given up or blocked the queue calls it; where it does not
 - mail-queue-permanent-errors.md: Mail queue gives a message up on its first attempt when the failure is permanent (no recipient, empty body, refused address), and tells the panel bell once per given-up message (action mail_failed)
 - mail-queue-sending-hunt.md: Bug hunt of e-mail sending settings and the mail queue (2026-12-15): a connected account's size refusal given up at once, Retry's sentence while the queue is inactive; what read clean
+- mail-refused-kept.md: No scheduled job and the mail server refuses: the e-mail is kept as a failed row with Retry and told once on the bell; the keep_refused modes, the sender's notice, a confirmation asked again
 - mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
 - mail-single-server-down-hunt.md: Bug hunt of single e-mails while the site's mail server refuses or does not answer (2026-12-22, #18230): what waits, what is lost, what the screens say; what read clean, the open issues
