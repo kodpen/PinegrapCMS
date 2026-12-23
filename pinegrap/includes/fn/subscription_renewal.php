@@ -2147,7 +2147,8 @@ function pg_subscription_price_pending($row)
 }
 
 /**
- * The latest price notice of a subscription.
+ * The latest price notice of a subscription: none for a donation, whose amount the
+ * giver chose, also when one was sent.
  *
  * @param int $id
  * @return array|null amount, detail
@@ -2160,6 +2161,9 @@ function pg_subscription_price_notice_latest($id)
 
     $notice = db_item("SELECT amount, detail FROM subscription_events
         WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'price_notice')
+            AND NOT EXISTS (SELECT 1 FROM subscriptions AS s
+                INNER JOIN products AS p ON p.id = s.product_id
+                WHERE (s.id = subscription_events.subscription_id) AND (p.selection_type = 'donation'))
         ORDER BY id DESC LIMIT 1");
 
     return $notice ? $notice : null;

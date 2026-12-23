@@ -14,7 +14,7 @@ module: donation_amount
 - Compared: period, number of payments, first day (a day that has passed counts as today). `pg_recurring_schedule_clashes()`; any product with a schedule the customer sets and no recipient.
 
 ## A monthly gift when the product's price changes?
-- It keeps the amount the giver chose: the price notice run leaves donations out (`pg_subscription_price_notice_sql()`). Before, a 25.00 monthly gift of a product priced 10.00 was told and then charged as 10.00.
+- It keeps the amount the giver chose: the price notice run leaves donations out (`pg_subscription_price_notice_sql()`), and one already sent is neither charged nor shown (`pg_subscription_price_notice_latest()`). Before, a 25.00 monthly gift of a product priced 10.00 was told and then charged as 10.00.
 
 ## A donation at the counter, by POST /orders and by add_to_cart.php?
 - With a price it is sold at that price; at the counter a second one is one more unit. Without a price it is refused, there is no amount box (`local_sale_product_refusal()` for the scan, search, cart and API). Before, both were written at 0.
