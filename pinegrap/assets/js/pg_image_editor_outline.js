@@ -27,7 +27,7 @@
     // A text layer's own fields, which a path does not have.
     var TEXT_FIELDS = ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'bg', 'bgGrad', 'pad', 'radius', 'outline', 'shadow'];
 
-    // A Google or site family's file (X.fontFile(), pg_image_editor_svg_fonts.js)
+    // A Google or site family's file (X.fontFile(), pg_image_editor_svg.js)
     // read.
     function loadFont(family, weight, italic) {
         var key = family + '|' + weight + '|' + (italic ? 1 : 0);

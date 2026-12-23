@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the font of the words left in a drawing on the Artifact Canvas
- * (assets/js/pg_image_editor_svg_fonts.js and its two functions in the model,
+ * (the last block of assets/js/pg_image_editor_svg.js and its two functions in the model,
  * run under Node): which face a word names, what a font file says it is, and
  * the layer's picture with the faces inside, over a stand-in of the page.
  *
@@ -73,7 +73,7 @@ function image_editor_svg_fonts_part($answer, $script)
 		. '  post: function (b) { asked.push(b.action === "font" ? b.family + " " + b.weight + (b.italic ? "i" : "") : b.action); return b.action === "font" ? answer() : Promise.resolve({ json: function () { return Promise.resolve({ status: "success", fonts: ["Own Face"] }); } }); } };' . "\n"
 		. 'var good = function () { return Promise.resolve({ ok: true, headers: { get: function () { return "font/ttf"; } }, arrayBuffer: function () { return Promise.resolve(bytes); } }); };' . "\n"
 		. 'global.window.PgImageEditor = { parts: X };' . "\n"
-		. '(0, eval)(fs.readFileSync(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_svg_fonts.js') . ', "utf8"));' . "\n"
+		. 'var part = fs.readFileSync(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_svg.js') . ', "utf8"); (0, eval)(part.slice(part.lastIndexOf("\n(function (X) {")));' . "\n"
 		. 'var e = new Editor(); e.doc = { layers: [] }; e.pictures = {}; e.renderView = function () {};' . "\n"
 		. 'var layer = function (m) { return { type: "svg", markup: "<text " + m }; };' . "\n"
 		. $script

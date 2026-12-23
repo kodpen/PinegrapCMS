@@ -5952,7 +5952,7 @@
         };
     }
 
-    // -- the font of a drawing's words (pg_image_editor_svg_fonts.js) --
+    // -- the font of a drawing's words (pg_image_editor_svg.js) --
 
     // Families a computer has by itself: a list that reaches one of them
     // before a site's family is drawn in it.

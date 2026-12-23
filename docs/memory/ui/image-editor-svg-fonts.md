@@ -10,8 +10,7 @@ module: image_editor
 - The face is the computed one of each text and tspan, class rules and inheritance included, read in a shadow tree the panel's rules do not reach. A text of the definitions that a `use` draws counts as styled where it is defined.
 
 ## How does the font get there?
-- `pg_image_editor_svg_fonts.js` wraps the svg type's `node`, `ready` and `paint`. The file is the one the outlines use (action `font`), through `X.fontFile()`: one fetch a face and page, shared with Convert to outlines.
-- The script is the svg part's second file; it has no labels, so it is no entry of `pg_image_editor_parts()`.
+- The last block of `pg_image_editor_svg.js` wraps the svg type's `node`, `ready` and `paint`. The file is the one the outlines use (action `font`), through `X.fontFile()`: one fetch a face and page, shared with Convert to outlines.
 - Each face has a name of its own, `pgie-w-<family>-<weight>[i]`, set on copies of the words right before the family it stands for. Under the real name one weight added to the page would change the panel's own Inter and the text layers.
 - The layer's picture gets an `@font-face` rule per face, the file as base64; the stage gets the same bytes as a `FontFace`. The descriptors are what the file says it is (`M.svgFontFacts()`, its OS/2 table): a family without the weight or italic is thickened or slanted by the browser, as on a page.
 - A stroke drawn on (`drawCut()`) paints a picture of the stage's node: `svgWordStyle()` puts the rules into it.
