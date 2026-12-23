@@ -4,7 +4,7 @@
  *
  * New sales while the shop moves to another base currency (base_move.php).
  * The new base is written at once, the job converts the prices later: until
- * its catalogue part has ended (PG_BASE_MOVE_SALE_PART) a price of the old base reads as one of the
+ * the part PG_BASE_MOVE_SALE_PART names has ended a price of the old base reads as one of the
  * new. So every way that takes a price from the catalogue asks
  * pg_base_move_sale_held() first and, while it holds, answers
  * pg_base_move_sale_text(). The measure is pg_base_move_waits(); no place
@@ -32,9 +32,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The part of the move that has to end before the shop sells again
+// The part of the move that has to end before the shop sells again: the bounds
+// of a form's fee are amounts of the settings, which follow the catalogue
 // (pg_base_move_sale_part()).
-define('PG_BASE_MOVE_SALE_PART', 'catalogue');
+define('PG_BASE_MOVE_SALE_PART', 'settings');
 
 // Seconds after which a held sale counts as stuck.
 define('PG_BASE_MOVE_SALE_STUCK', 900);

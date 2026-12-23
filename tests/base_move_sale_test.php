@@ -99,7 +99,8 @@ function test_base_move_sale_part()
 	pg_assert_true(in_array(pg_base_move_sale_part(), pg_base_move_parts(), true));
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/base_move_sale.php');
-	pg_assert_same(2, substr_count($source, "'catalogue'"), 'the constant and the fallback, nowhere else');
+	pg_assert_same(1, substr_count($source, "'catalogue'"), 'the fallback, nowhere else');
+	pg_assert_same(1, substr_count($source, "'settings'"), 'the constant, nowhere else');
 }
 
 // Held for more than a quarter of an hour, until the catalogue part has ended.
@@ -207,6 +208,13 @@ function test_base_move_sale_payments_are_wired()
 	pg_assert_true((strpos($charge, 'pg_form_payment_settle(') !== false) && (strpos($charge, 'pg_form_payment_settle(') < strpos($charge, "'authorize'")));
 	pg_assert_contains('pg_base_move_form_refusal(', $form);
 	pg_assert_contains("'priced' => pg_base_move_order_note(", $form);
+
+	$booking = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	$charge = substr($booking, (int) strpos($booking, 'function pg_booking_pay_charge('), 3500);
+	$start = substr($booking, (int) strpos($booking, 'function pg_booking_pay_start('), 1500);
+	pg_assert_true((strpos($charge, 'pg_booking_pay_settle(') !== false) && (strpos($charge, 'pg_booking_pay_settle(') < strpos($charge, 'pg_booking_pay_keep_hold(')));
+	pg_assert_true((strpos($start, 'pg_base_move_sale_held()') !== false) && (strpos($start, 'pg_base_move_sale_held()') < strpos($start, 'pg_booking_deposit_order_write(')));
+	pg_assert_contains('pg_base_move_order_note(', $start);
 }
 
 // The counter and the API pass one check; the API says when to come back.

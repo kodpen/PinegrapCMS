@@ -5,7 +5,7 @@ module: base_move_sale
 ---
 
 ## What is the rule?
-- `base-currency-move-sale-held.md`. The measure is `pg_base_move_waits()`; `pg_base_move_sale_held()` asks it, `pg_base_move_sale_text()` is the sentence. No place keeps a rule of its own.
+- `base-currency-move-sale-held.md`. The measure is `pg_base_move_waits()`, asked by `pg_base_move_sale_held()` for the part `PG_BASE_MOVE_SALE_PART` (`settings`; `catalogue` while the job has no such part); `pg_base_move_sale_text()` is the sentence. No place keeps a rule of its own.
 
 ## Which ways put a product into a cart, and where does each ask?
 | Way | Where it asks |
@@ -36,8 +36,8 @@ module: base_move_sale
 - A quantity changed in the cart or a saved line put back: the submit is held.
 
 ## When is a move stuck?
-- Its catalogue part still open 15 minutes after its start (`pg_base_move_sale_stuck()`): the row "Shop Prices" on System Status and the alert `base_move_stuck`, once a move. The general job, System Status and a refused sale tell it: the job itself may have stopped.
-- Edit Currency then shows "Convert Prices Now" (`pg_base_move_sale_turn()`): one run of at most 10 seconds up to the end of the catalogue part, under the job's own lock.
+- That part still open 15 minutes after its start (`pg_base_move_sale_stuck()`): the row "Shop Prices" on System Status and the alert `base_move_stuck`, once a move. The general job, System Status and a refused sale tell it: the job itself may have stopped.
+- Edit Currency then shows "Convert Prices Now" (`pg_base_move_sale_turn()`): one run of at most 10 seconds up to the end of that part, under the job's own lock.
 
 Tests: `tests/base_move_sale_test.php`.
 

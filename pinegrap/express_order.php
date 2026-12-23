@@ -193,6 +193,12 @@ $custom_shipping_form = $row['shipping_form'] ?? '';
 $special_offer_code_label = $row['special_offer_code_label'] ?? '';
 $custom_billing_form = $row['form'] ?? '';
 
+// Nothing is added while the shop's prices are carried over to another base currency.
+if ((!empty($_POST['pending_offers']) || !empty($_POST['quick_add'])) && pg_base_move_sale_refuse($liveform, 'quick_add_product_id')) {
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($_POST['page_id'] ?? '')));
+    exit();
+}
+
 add_pending_offers($liveform);
 
 // if quick add form was submitted
