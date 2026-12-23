@@ -1380,7 +1380,7 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
- * Whether the customer's order view (My Account) prints the tax of a payment
+ * Whether an order's page (My Account, the receipt) prints the tax of a payment
  * period's recurring charges: while the store charges tax, and on an order
  * that was charged tax before the store switched Tax off, or its total would
  * read lower than the payments taken. Pure.

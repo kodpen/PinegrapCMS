@@ -25,7 +25,7 @@ function order_receipt_stored_figures_source($file)
 
 function test_order_receipt_period_tax_asks_the_order()
 {
-	foreach (array('get_order_receipt.php' => 2) as $file => $count) {
+	foreach (array('get_order_receipt.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $file => $count) {
 		pg_assert_same($count, substr_count(order_receipt_stored_figures_source($file), "if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, \$payment_period['tax'])) {"), $file);
 	}
 }
@@ -43,7 +43,7 @@ function test_order_shipping_is_shown_when_it_was_charged()
 
 function test_order_pages_ask_the_order_for_its_shipping()
 {
-	foreach (array('get_order_receipt.php', 'get_view_order_screen_content.php') as $file) {
+	foreach (array('get_order_receipt.php', 'get_order_receipt_in_plain_text.php', 'get_view_order_screen_content.php') as $file) {
 		$source = order_receipt_stored_figures_source($file);
 
 		pg_assert_same(1, substr_count($source, 'ECOMMERCE_SHIPPING'), $file . ' reads the setting in one place');
