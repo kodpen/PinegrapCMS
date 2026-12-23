@@ -3049,6 +3049,8 @@ function get_catalog_search_results($search_query, $product_group_id)
         return array();
     }
     // get all product groups so we can determine which product groups can appear in search results
+    // (the address of a variant set with every variant disabled answers 410, so it is left out)
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
     $query = "SELECT
 
             id,
@@ -3059,7 +3061,9 @@ function get_catalog_search_results($search_query, $product_group_id)
 
         FROM product_groups
 
-        WHERE enabled = '1'";
+        WHERE enabled = '1'
+
+            AND " . pg_catalog_set_on_sale_sql();
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     $product_groups = array();
     // add each product group to an array
