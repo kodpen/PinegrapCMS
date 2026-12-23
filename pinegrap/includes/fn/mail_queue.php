@@ -19,7 +19,9 @@
 // request - and its database connection - for as long as PHPMailer waits,
 // and a message that fails is lost. A caller that passes 'queue' => true
 // gets a row here instead, and the general job sends it, retrying on the
-// same schedule as the webhook deliveries.
+// same schedule as the webhook deliveries. Without a scheduled job email()
+// sends at once; a message refused then is kept here as failed
+// (pg_mail_keep_refused()), so a person can send it again.
 //
 // Nothing here uses PHPMailer: the 'use' aliases of mail.php do not reach
 // this file, so an unqualified Exception here would be the global one.
@@ -116,14 +118,30 @@ function pg_mail_transport_failure_sentence()
 // can succeed, and whether the sender may be told by e-mail. A failure of
 // the PHP mail() transport is permanent and stores the product's sentence
 // instead of PHPMailer's; the "Email delivery failed" notice is not sent
-// for it, as it would go through the same mail() that just failed.
-function pg_mail_failure_outcome($error, $permanent, $transport_failed)
+// for it, as it would go through the same mail() that just failed. Nor is it
+// sent when the site's own server did not answer ($server_silent,
+// pg_mail_notice_server_silent()): the request would wait on it once more.
+function pg_mail_failure_outcome($error, $permanent, $transport_failed, $server_silent = false)
 {
     if ($transport_failed) {
         return array('error' => pg_mail_transport_failure_sentence(), 'permanent' => true, 'notify' => false);
     }
 
-    return array('error' => (string) $error, 'permanent' => (bool) $permanent, 'notify' => true);
+    return array('error' => (string) $error, 'permanent' => (bool) $permanent, 'notify' => !$server_silent);
+}
+
+// Whether the "Email delivery failed" notice would leave through the server
+// that has just failed to answer. The notice is a system e-mail: a campaign
+// server or a mailbox's own server ($route campaign, mailbox) stands in its
+// way only when it is the same host as the system's. $unanswered is
+// pg_smtp_tls_port_failure() or a repair that found no port answering.
+function pg_mail_notice_server_silent($unanswered, $route, $host, $system_host)
+{
+    if (!$unanswered || ((string) $route === '')) {
+        return false;
+    }
+
+    return ((string) $route === 'system') || (strcasecmp(trim((string) $host), trim((string) $system_host)) === 0);
 }
 
 // Whether the mail queue screen warns that the server cannot send e-mail
@@ -215,10 +233,12 @@ function pg_mail_queue_gives_up($attempt, $max_attempts, $permanent)
 
 // Whether a mail_outbox row was given up because of a permanent failure: a
 // failed row that did not use up its attempts. The retry button resets the
-// count, so the reading holds after a manual retry too.
+// count, so the reading holds after a manual retry too. A failed row with no
+// attempt is one the queue never tried: refused where it was sent at once,
+// for a reason that may pass (pg_mail_refused_state()).
 function pg_mail_failed_permanently($status, $attempts)
 {
-    return ((string) $status === 'failed') && ((int) $attempts < pg_mail_max_attempts());
+    return ((string) $status === 'failed') && ((int) $attempts > 0) && ((int) $attempts < pg_mail_max_attempts());
 }
 
 // The panel notifications for the messages one queue run gave up on, as
@@ -410,13 +430,17 @@ function pg_mail_job_alive()
 }
 
 // Write a message to the queue. Returns the row id, or 0 when it could not be
-// written - the caller then sends the message itself.
+// written - the caller then sends the message itself. $state, when given
+// (pg_mail_refused_state()), is what the row starts as in place of a message
+// that waits.
 //
 // db_q() rather than db(): db() ends the request on a failed query,
 // and a request that only wanted to send an e-mail must not die because the
 // queue refused a row.
-function pg_mail_enqueue(array $properties)
+function pg_mail_enqueue(array $properties, $state = null)
 {
+    $state = is_array($state) ? $state : array('status' => 'queued', 'attempts' => 0, 'last_error' => '');
+
     $json = pg_mail_properties_encode($properties);
 
     if ($json === false) {
@@ -434,9 +458,12 @@ function pg_mail_enqueue(array $properties)
     $subject = isset($properties['subject']) ? (string) $properties['subject'] : '';
 
     $result = db_q(
-        "INSERT INTO mail_outbox (created_at, send_after, status, mail_type, recipient, subject, properties)
-        VALUES (UNIX_TIMESTAMP(), 0, 'queued', ?, ?, ?, ?)",
+        "INSERT INTO mail_outbox (created_at, send_after, status, attempts, last_error, mail_type, recipient, subject, properties)
+        VALUES (UNIX_TIMESTAMP(), 0, ?, ?, ?, ?, ?, ?, ?)",
         array(
+            (string) $state['status'],
+            (int) $state['attempts'],
+            (string) $state['last_error'],
             (string) pg_mail_clip($type, 16),
             (string) pg_mail_clip((string) $recipient, 255),
             (string) pg_mail_clip($subject, 255),
@@ -448,6 +475,193 @@ function pg_mail_enqueue(array $properties)
     }
 
     return (int) mysqli_insert_id(db::$con);
+}
+
+// How a message refused where it was sent at once is kept. No job would pick
+// up a waiting row, so it is failed, not queued: Communication › Sends shows
+// the reason and Retry, and nothing sends it unasked weeks later when a job
+// is set up. A failure for good counts the attempt, which reads Permanent
+// there; one that may pass has none (pg_mail_failed_permanently()). Pure.
+function pg_mail_refused_state($error, $permanent)
+{
+    return array(
+        'status'     => 'failed',
+        'attempts'   => $permanent ? 1 : 0,
+        'last_error' => pg_mail_clip($error, 500),
+    );
+}
+
+// Keeps a message email() was asked to queue but sent at once, no job being
+// alive, and the mail server refused; the panel bell tells it. Returns the
+// row id, 0 when it could not be kept.
+function pg_mail_keep_refused(array $properties, $error, $permanent)
+{
+    if (!pg_mail_queue_ready()) {
+        return 0;
+    }
+
+    $id = pg_mail_enqueue($properties, pg_mail_refused_state($error, $permanent));
+
+    if ($id > 0) {
+        $to = isset($properties['to']) ? $properties['to'] : '';
+
+        pg_mail_refused_tell(array(
+            'id'        => $id,
+            'recipient' => is_array($to) ? (string) reset($to) : (string) $to,
+            'reason'    => (string) $error,
+        ), time());
+
+        // The queue's run sweeps old rows, and here it may never run.
+        pg_mail_queue_sweep(time());
+    }
+
+    return $id;
+}
+
+// What the bell does with one more refused message: null for a notice of its
+// own, else the columns the newest mail_failed notice ($last: title, form_id,
+// timestamp) gets, turned into the count of its messages. A notice nobody has
+// opened takes every message of a day and comes up again; one somebody opened
+// takes those of its first hour, so an outage tells once an hour at most and
+// never once a message. Pure.
+function pg_mail_refused_fold($last, $opened, $now)
+{
+    if (!is_array($last) || !isset($last['timestamp'])) {
+        return null;
+    }
+
+    if (((int) $now - (int) $last['timestamp']) >= ($opened ? 3600 : 86400)) {
+        return null;
+    }
+
+    // One message has its row in form_id; a summary has its count in title.
+    $count = ((int) $last['form_id'] > 0) ? 1 : max(1, (int) $last['title']);
+
+    return array(
+        'title'       => (string) ($count + 1),
+        'form_id'     => '',
+        'order_total' => '',
+        'timestamp'   => $opened ? (int) $last['timestamp'] : (int) $now,
+    );
+}
+
+// Tells the panel bell of a refused message (id, recipient, reason), folded
+// into the notice before it when they belong together. The lock keeps two
+// requests refused at once from writing a notice each; without it the notice
+// is written all the same.
+function pg_mail_refused_tell(array $message, $now)
+{
+    $lock = "CONCAT('pg_mail_refused_', MD5(DATABASE()))";
+    $locked = ((int) _pg_mail_value("SELECT GET_LOCK(" . $lock . ", 3)") === 1);
+
+    $result = db_q(
+        "SELECT id, title, form_id, timestamp, readed
+        FROM notifications
+        WHERE (action = 'mail_failed')
+        ORDER BY id DESC
+        LIMIT 1");
+
+    $last = ($result instanceof mysqli_result) ? mysqli_fetch_assoc($result) : null;
+    $opened = false;
+
+    if (is_array($last)) {
+        $opened = pg_schema_has('notification_reads')
+            ? ((int) _pg_mail_value("SELECT COUNT(*) FROM notification_reads WHERE notification_id = ?", array((int) $last['id'])) > 0)
+            : ((int) $last['readed'] > 0);
+    }
+
+    $fold = pg_mail_refused_fold($last, $opened, $now);
+
+    if ($fold !== null) {
+        db_q(
+            "UPDATE notifications SET title = ?, form_id = ?, order_total = ?, timestamp = ? WHERE id = ?",
+            array($fold['title'], $fold['form_id'], $fold['order_total'], $fold['timestamp'], (int) $last['id']));
+    } else {
+        foreach (pg_mail_given_up_notices(array($message)) as $notice) {
+            create_notification($notice);
+        }
+    }
+
+    if ($locked) {
+        _pg_mail_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
+
+// The first value of a query, null when it fails or finds nothing. db_value()
+// ends the request on a failed query, and a visitor's request must not end
+// because a refused e-mail could not be told.
+function _pg_mail_value($sql, array $params = array())
+{
+    $result = db_q($sql, $params);
+    $row = ($result instanceof mysqli_result) ? mysqli_fetch_row($result) : null;
+
+    return is_array($row) ? $row[0] : null;
+}
+
+// Whether a message that did not leave may be sent again when what asked for
+// it is asked again: refused for a reason that may pass, or left waiting by a
+// Retry while no job works the queue. One that waits for a job that runs is
+// on its way, and a permanent failure would only fail again. Pure.
+function pg_mail_refused_again_due($status, $attempts, $job_alive)
+{
+    if ((string) $status === 'failed') {
+        return !pg_mail_failed_permanently($status, $attempts);
+    }
+
+    return ((string) $status === 'queued') && !$job_alive;
+}
+
+// Sends again the newest message to $recipient that carries $ref in its
+// 'resend_ref' property and did not leave since $since. For a caller that
+// writes to an address once a day: a message that never left must not use up
+// the day, and the kept one going is still one message. Returns
+// pg_mail_queue_retry()'s answer, '' when there is nothing to send.
+function pg_mail_refused_again($recipient, $ref, $since)
+{
+    if (((string) $ref === '') || !pg_mail_queue_ready()) {
+        return '';
+    }
+
+    $rows = db_items(
+        "SELECT id, status, attempts, properties
+        FROM mail_outbox
+        WHERE
+            (created_at >= '" . (int) $since . "')
+            AND (recipient = '" . e(pg_mail_clip((string) $recipient, 255)) . "')
+        ORDER BY id DESC
+        LIMIT 20");
+
+    foreach ((array) $rows as $row) {
+        $properties = pg_mail_properties_decode($row['properties']);
+
+        if (!is_array($properties) || !isset($properties['resend_ref']) || ((string) $properties['resend_ref'] !== (string) $ref)) {
+            continue;
+        }
+
+        if (!pg_mail_refused_again_due($row['status'], $row['attempts'], pg_mail_job_alive())) {
+            return '';
+        }
+
+        $outcome = pg_mail_queue_retry($row['id']);
+
+        // Refused once more with no job to try it later: it goes back to
+        // failed, as it was kept, rather than wait for a run nobody starts.
+        if ($outcome === 'unsent') {
+            db_q("UPDATE mail_outbox SET status = 'failed', attempts = 0, send_after = 0 WHERE (id = ?) AND (status = 'queued')", array((int) $row['id']));
+        }
+
+        return $outcome;
+    }
+
+    return '';
+}
+
+// Sent rows are kept a week and failed ones a month, so the mail queue
+// screen can show what happened, then swept.
+function pg_mail_queue_sweep($now)
+{
+    db_q("DELETE FROM mail_outbox WHERE (status = 'sent') AND (sent_at < " . ((int) $now - 604800) . ")");
+    db_q("DELETE FROM mail_outbox WHERE (status IN ('failed', 'suppressed')) AND (created_at < " . ((int) $now - 2592000) . ")");
 }
 
 // The kinds a queued message's 'source' may name (Communication › Sends
@@ -872,10 +1086,7 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         create_notification($notice);
     }
 
-    // Sent rows are kept a week and failed ones a month, so the mail queue
-    // screen can show what happened, then swept.
-    db("DELETE FROM mail_outbox WHERE (status = 'sent') AND (sent_at < " . (time() - 604800) . ")");
-    db("DELETE FROM mail_outbox WHERE (status IN ('failed', 'suppressed')) AND (created_at < " . (time() - 2592000) . ")");
+    pg_mail_queue_sweep(time());
 
     return $result;
 }

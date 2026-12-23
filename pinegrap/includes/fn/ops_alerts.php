@@ -1836,10 +1836,8 @@ function pg_ops_alerts_check_disk($now)
 
 /**
  * Mail: messages of the last day that the queue could not send - given up,
- * or failed at least once and waiting to be tried again.
- *
- * Only the queue keeps a record of a failure: a message email() sent at once
- * (the general job not running) failed in the request that sent it.
+ * failed at least once and waiting to be tried again, or refused where they
+ * were sent at once and kept (pg_mail_keep_refused()).
  *
  * @param int $now
  * @return string the code of the problem found, '' for none; pg_ops_alert()
@@ -1857,8 +1855,7 @@ function pg_ops_alerts_check_mail($now)
         "SELECT COUNT(*) AS total, MAX(id) AS last_id
         FROM mail_outbox
         WHERE
-            (attempts > 0)
-            AND (status IN ('queued', 'failed'))
+            ((status = 'failed') OR ((status = 'queued') AND (attempts > 0)))
             AND (created_at >= '" . ((int) $now - 86400) . "')");
 
     $total = is_array($row) ? (int) $row['total'] : 0;

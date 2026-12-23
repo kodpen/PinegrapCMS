@@ -1370,6 +1370,9 @@ function erp_overdue_send($result, $now)
                 'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted']),
                 'type'               => 'system',
                 'queue'              => true,
+                // The next attempt lists the documents again when the mail
+                // was all that would have told of them.
+                'keep_refused'       => !erp_overdue_digest_undelivered((bool) ERP_OVERDUE_NOTIFY_PANEL, (bool) ERP_OVERDUE_NOTIFY_PUSH, false, $recipients),
             ));
         } else {
             $result['email'] = false;

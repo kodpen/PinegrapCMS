@@ -2425,6 +2425,12 @@ function email($properties)
 
     // 'queue' => true asks for the message to be handed to the general job
     // (includes/fn/mail_queue.php) instead of being sent within this request.
+    // 'keep_refused' => false is for a caller that keeps a waiting record of
+    // its own, or whose person reads the answer and sends again: a message
+    // kept here as well could go twice.
+    $keep_refused = !isset($properties['keep_refused']) || $properties['keep_refused'];
+    unset($properties['keep_refused']);
+
     if (!empty($properties['queue'])) {
         unset($properties['queue']);
 
@@ -2437,7 +2443,22 @@ function email($properties)
         }
 
         // Queue unavailable or the general job has not run lately: send now,
-        // as before, so no site that has not set up cron waits on a queue.
+        // so no site that has not set up cron waits on a queue. Refused, the
+        // message is kept to be sent again (pg_mail_keep_refused()) and the
+        // answer is that of a queued one: it is in the queue's hands, and a
+        // caller that tried again would send it twice.
+        if (email($properties)) {
+            return true;
+        }
+
+        if (!$keep_refused || (pg_mail_keep_refused($properties, pg_mail_last_error(), pg_mail_last_error_permanent()) <= 0)) {
+            return false;
+        }
+
+        pg_mail_last_error('');
+        pg_mail_last_error_permanent(false);
+
+        return true;
     }
 
     // A campaign mail's BCC gets a message of its own, without the
@@ -2472,6 +2493,11 @@ function email($properties)
 
     // Set when PHP mail() refused a fully built message (pg_mail_send_built()).
     $transport_failed = false;
+
+    // Set when no secure connection to the SMTP server could be made, and
+    // the server's route: system, campaign or a Workspace mailbox.
+    $unanswered = false;
+    $smtp_route = '';
 
     $mail = new PHPMailer(true);
 
@@ -2525,7 +2551,6 @@ function email($properties)
 
         // The SMTP server whose port a certificate repair stores: system,
         // campaign or a Workspace mailbox ('box' in 'smtp').
-        $smtp_route = '';
         $smtp_box = 0;
 
         // SMTP config
@@ -2819,6 +2844,7 @@ function email($properties)
             }
 
             if (!$repair['repaired']) {
+                $unanswered = true;
                 $mail->ErrorInfo = $repair['sentence'];
 
                 throw new Exception($repair['sentence']);
@@ -2840,12 +2866,13 @@ function email($properties)
 
     } catch (Exception $e) {
         $translations = $mail->getTranslations();
+        $unanswered = $unanswered || pg_smtp_tls_port_failure(($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $translations);
         $outcome = pg_mail_failure_outcome(pg_mail_error_printable(($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), array(
             isset($translations['smtp_detail']) ? $translations['smtp_detail'] : 'Detail:',
             isset($translations['smtp_code']) ? $translations['smtp_code'] : 'SMTP code:',
             isset($translations['smtp_code_ex']) ? $translations['smtp_code_ex'] : 'Additional SMTP info:',
             isset($translations['smtp_error']) ? $translations['smtp_error'] : 'SMTP server error:',
-        )), $permanent, $transport_failed);
+        )), $permanent, $transport_failed, pg_mail_notice_server_silent($unanswered, $smtp_route, $mail->Host, defined('SYSTEM_SMTP_HOSTNAME') ? SYSTEM_SMTP_HOSTNAME : ''));
 
         $error = $outcome['error'];
         $permanent = $outcome['permanent'];
