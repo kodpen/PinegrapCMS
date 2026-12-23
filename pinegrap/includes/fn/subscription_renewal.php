@@ -783,7 +783,7 @@ function pg_subscription_renewal_first_order($row)
             . ($page_column ? ', checkout_page_id' : '') . "
         FROM orders WHERE id = '" . e((int) $row['order_id']) . "'");
 
-    $item = db_item("SELECT id, ship_to_id, product_id, product_name, quantity, price, tax_total, recurring_start_date, recurring_number_of_payments"
+    $item = db_item("SELECT id, ship_to_id, product_id, product_name, quantity, price, tax_total, recurring_payment_period, recurring_start_date, recurring_number_of_payments"
             . (pg_schema_has('order_items', 'tax_rate') ? ', tax_rate' : '') . "
         FROM order_items
         WHERE (id = '" . e((int) $row['order_item_id']) . "') AND (order_id = '" . e((int) $row['order_id']) . "')");
@@ -944,6 +944,29 @@ function pg_subscription_renewal_currency_columns($order, $charged)
 }
 
 /**
+ * The payment schedule a renewal order's line carries, the first order's:
+ * the receipt and the order screens name the period of a recurring product
+ * from the line. The start date is always a real one, no later than the
+ * renewal: a line without it is read as starting the product's own number of
+ * days after the order, so as not charged in it. Pure.
+ *
+ * @param array $item the first order's line
+ * @param int   $now  the renewal's time
+ * @return array column => value
+ */
+function pg_subscription_renewal_schedule_columns($item, $now)
+{
+    $today = date('Y-m-d', (int) $now);
+    $start_date = (string) ($item['recurring_start_date'] ?? '');
+
+    return array(
+        'recurring_payment_period'     => (string) ($item['recurring_payment_period'] ?? ''),
+        'recurring_number_of_payments' => (int) ($item['recurring_number_of_payments'] ?? 0),
+        'recurring_start_date'         => (($start_date >= '1000-01-01') && ($start_date <= $today)) ? $start_date : $today,
+    );
+}
+
+/**
  * Writes and completes the renewal order: the first order's customer and
  * billing columns, its line's product at the stored price, and the
  * recipient's address when the line had one. Completed through
@@ -1015,7 +1038,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'price'        => $figures['price'],
         'tax'          => (int) round($figures['tax'] / $figures['quantity']),
         'tax_total'    => $figures['tax'],
-    );
+    ) + pg_subscription_renewal_schedule_columns($item, $now);
 
     // The rate the line is charged at, as the checkout stores it.
     if (pg_schema_has('order_items', 'tax_rate')) {

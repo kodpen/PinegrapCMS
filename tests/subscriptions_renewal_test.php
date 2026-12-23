@@ -1249,3 +1249,24 @@ function test_subscription_renewal_tells_the_driver_of_a_changed_card()
 
 	pg_assert_contains("'card_update_opened'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link writes the event as My Account does');
 }
+
+// The renewal order's line carries the schedule of the first order's line:
+// its receipt named no period for a recurring product.
+function test_subscription_renewal_line_keeps_the_payment_schedule()
+{
+	$now = mktime(3, 0, 0, 2, 10, 2027);
+
+	pg_assert_same(
+		array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => 12, 'recurring_start_date' => '2027-01-10'),
+		pg_subscription_renewal_schedule_columns(array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => '12', 'recurring_start_date' => '2027-01-10'), $now));
+
+	foreach (array('0000-00-00', '', '2027-05-01') as $start_date) {
+		$columns = pg_subscription_renewal_schedule_columns(array('recurring_payment_period' => 'Yearly', 'recurring_start_date' => $start_date), $now);
+		pg_assert_same('2027-02-10', $columns['recurring_start_date'], 'a real date, no later than the renewal: "' . $start_date . '"');
+		pg_assert_true(pg_order_line_charged_today(true, $columns['recurring_start_date'], 30, '2027-02-10', false), 'a line of its order that was charged');
+	}
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains('+ pg_subscription_renewal_schedule_columns($item, $now)', $source);
+	pg_assert_contains('recurring_payment_period, recurring_start_date, recurring_number_of_payments"', $source, 'read with the first line');
+}
