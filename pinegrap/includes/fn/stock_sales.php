@@ -270,6 +270,22 @@ function pg_stock_row_moves_stock($inventory, $bundle)
 }
 
 /**
+ * The products.out_of_stock assignments for an UPDATE that works the new
+ * count out in SQL, for its SET list before inventory_quantity: MySQL applies
+ * them left to right, so the expression and the flag are still read as they
+ * stand. The "out of stock since" stamp is written only on the way in, as
+ * pg_product_out_of_stock_sql() does for a count known in PHP. Pure.
+ *
+ * @param string $quantity_sql the new count as an SQL expression
+ * @return string the assignments, without a trailing comma
+ */
+function pg_stock_out_flag_sql($quantity_sql)
+{
+    return "out_of_stock_timestamp = IF((" . $quantity_sql . ") <= 0 AND out_of_stock <> '1', UNIX_TIMESTAMP(), out_of_stock_timestamp), "
+        . "out_of_stock = IF((" . $quantity_sql . ") <= 0, '1', '0')";
+}
+
+/**
  * Put a cancelled line's units back on a tracked product at the order's
  * location, record them on the line (pg_stock_put_back_record()) and
  * announce the product as a sale's take announces it

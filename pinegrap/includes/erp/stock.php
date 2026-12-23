@@ -753,14 +753,14 @@ function erp_stock_apply_pending($limit = 200)
             // out_of_stock first: MySQL applies the assignments left to right, and
             // the flag has to read the quantity as it stands.
             erp_query("UPDATE products
-                SET out_of_stock = IF((" . $quantity_sql . ") <= 0, '1', '0'),
+                SET " . pg_stock_out_flag_sql($quantity_sql) . ",
                     inventory_quantity = " . $quantity_sql . ",
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . (int) $move['product_id'] . "' AND inventory = '1'
                 LIMIT 1");
         } else {
             erp_query("UPDATE products
-                SET out_of_stock = IF(inventory_quantity <= 0, '1', '0'),
+                SET " . pg_stock_out_flag_sql('inventory_quantity') . ",
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . (int) $move['product_id'] . "'
                 LIMIT 1");
