@@ -3588,6 +3588,9 @@ function get_express_order_content($properties) {
                     </script>';
             }
             
+            // The tax boxes' widths, and a signed-in customer's own number and office.
+            pg_vat_tax_boxes_prepare($form);
+
             $output_express_order =
                 '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/express_order.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
@@ -3804,6 +3807,30 @@ function get_express_order_content($properties) {
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing email',
+                                        'spellcheck' => 'false')) . '
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><label for="tax_number">' . h(lang('VKN / TCKN')) . '</label></td>
+                                <td>' .
+                                    $form->output_field(array(
+                                        'type' => 'text',
+                                        'id' => 'tax_number',
+                                        'name' => 'tax_number',
+                                        'maxlength' => (string) pg_vat_tax_number_width(pg_erp_store_country()),
+                                        'class' => 'software_input_text',
+                                        'spellcheck' => 'false')) . '
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><label for="tax_office">' . h(lang('Tax Office')) . '</label></td>
+                                <td>' .
+                                    $form->output_field(array(
+                                        'type' => 'text',
+                                        'id' => 'tax_office',
+                                        'name' => 'tax_office',
+                                        'maxlength' => '100',
+                                        'class' => 'software_input_text',
                                         'spellcheck' => 'false')) . '
                                 </td>
                             </tr>

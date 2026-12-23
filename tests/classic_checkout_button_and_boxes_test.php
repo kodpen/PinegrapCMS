@@ -62,3 +62,18 @@ function test_express_order_system_layout_boxes_are_as_wide_as_their_columns()
 	// No address line of the page keeps a width of its own.
 	pg_assert_same(0, preg_match("/address_[12]',\s*'maxlength'(?: => |, )'?\d/", $source), 'address lines ask pg_address_line_length()');
 }
+
+function test_express_order_system_layout_asks_the_tax_number_and_office()
+{
+	$source = classic_checkout_test_source('get_express_order.php');
+	$email = strpos($source, "'name' => 'billing_email_address'");
+	$number = strpos($source, "'name' => 'tax_number'");
+	$office = strpos($source, "'name' => 'tax_office'");
+
+	pg_assert_true($email !== false && $number !== false && $office !== false, 'both boxes are drawn');
+	pg_assert_true(($email < $number) && ($number < $office), 'after the e-mail');
+	$prepared = strpos($source, 'pg_vat_tax_boxes_prepare($form)');
+	pg_assert_true(($prepared !== false) && ($prepared < $number), 'prepared before they are drawn');
+	pg_assert_same('(string) pg_vat_tax_number_width(pg_erp_store_country())', classic_checkout_test_width($source, 'tax_number'), 'number');
+	pg_assert_same("'100'", classic_checkout_test_width($source, 'tax_office'), 'office');
+}
