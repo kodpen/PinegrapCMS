@@ -210,3 +210,23 @@ function test_shipment_lookup_email_scope_swept_daily()
 
 	pg_assert_same(86400, $scopes['shipmail'] ?? null);
 }
+
+// The page names the site as a link to its home page, with an answer and
+// without one; the name is escaped.
+function test_shipment_lookup_page_links_home()
+{
+	$home = array('name' => 'Rad & Tat', 'url' => '/de/');
+	$link = '<a class="pg-track-home" href="/de/">Rad &amp; Tat</a>';
+
+	pg_assert_contains($link, pg_shipment_lookup_page_html('', '', '', 'de', $home), 'before a lookup');
+	pg_assert_contains($link, pg_shipment_lookup_page_html('1042', 'a@b.c', '<p>x</p>', 'de', $home), 'after a lookup');
+}
+
+// The home page is the visitor's language's own; a site without a title is
+// named by its host.
+function test_shipment_lookup_home_follows_the_language()
+{
+	pg_assert_same(array('name' => 'Radhaus', 'url' => '/'), pg_shipment_lookup_home(' Radhaus ', 'example.test', '/', ''));
+	pg_assert_same(array('name' => 'Radhaus', 'url' => '/shop/en/'), pg_shipment_lookup_home('Radhaus', 'example.test', '/shop/', '/shop/en/'));
+	pg_assert_same(array('name' => 'example.test', 'url' => '/'), pg_shipment_lookup_home('', 'example.test', '/', ''));
+}
