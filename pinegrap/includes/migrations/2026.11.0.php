@@ -334,6 +334,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_user_number();            // 11.0.345
 	upgrade_2026_11_0_address_line_widths();    // 11.0.346
 	upgrade_2026_11_0_lost_product_groups();    // 11.0.347
+	upgrade_2026_11_0_wtable_row_flow();        // 11.0.351
 
 }
 
@@ -12022,5 +12023,31 @@ function upgrade_2026_11_0_lost_product_groups() {
 		'SYSTEM');
 
 	install_ran(lang(array('string' => 'Product groups whose parent group was gone or in the Recycle Bin are under the root group again: {var:1}. The Site Log names them.', 'vars' => array(count($names)))));
+
+}
+
+// 11.0.351 - The flow that added a Data table row: added_by_flow on
+// ws_wtable_rows and on the bin's copy (ws_wtable_row_bin). Only the flow box
+// "Add a row to a table" writes it (includes/workspace/steps.php); 0 is every
+// other row, and every row from before this step. A form submission deleted by
+// its retention rule or by an erasure takes the marked rows that link to it
+// (includes/fn/privacy.php). No row is changed and no key is added.
+function upgrade_2026_11_0_wtable_row_flow() {
+
+	foreach (array('ws_wtable_rows', 'ws_wtable_row_bin') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		install_add_column($table, 'added_by_flow', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note(lang('A Data table row that a flow adds for a form submission is deleted with the submission by its retention rule or an erasure. Rows added before are not changed.'));
 
 }

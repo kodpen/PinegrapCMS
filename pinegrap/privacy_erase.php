@@ -190,6 +190,8 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
             </div>';
     }
 
+    $privacy_erase_body .= pg_privacy_erase_wtables_card($privacy_erase_result['wtables'], $privacy_erase_done);
+
     // Who was found, and the erasure itself once the dry run has been read.
     $privacy_erase_found = $privacy_erase_result['found'];
     $privacy_erase_people = '';
