@@ -1,7 +1,7 @@
 ---
 name: page-draft-to-live-hunt
 description: One page from draft to live with two people: whose settings and draft state stay when a tab saves a page a colleague changed, and which settings a new version puts on the live page
-module: page_base_version, page_bundles
+module: page_base_version, page_bundles, page_schedule
 ---
 
 ## Whose page settings stay when two people had the page open?
@@ -24,3 +24,9 @@ The ones changed in it, besides tree, title and description: search and sitemap 
 - Changed on both sides counts as "changed since": the sheet asks "Replace anyway".
 - The write first records the live page as it stands, because the Pages list changes settings without a revision. A take-back returns to that record, and leaves a setting changed on the site since.
 - Name, folder, home flag and times stay the live page's; the settings of the page's form are not carried.
+
+## What if a page is renamed while it is off the site?
+The old address, and its translated one, redirects as for a live page. Before, every draft counted as never published: once back, the page's old address answered 404 and nobody was told. A page whose stay on the site left no revision (put there only from the Pages list) is still not recognised.
+
+## How does a colleague who opens a draft see that it is one?
+The page panel's "Page Information" starts with "Status": draft, not on the site, and the time it goes on; a live page shows the time it comes off, or no status row (`pg_page_schedule_facts()`). Before it said only "Access: Private" and gave the folder as the reason it was out of the sitemap.

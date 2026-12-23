@@ -1706,7 +1706,7 @@ function pg_short_link_not_redirect_to_page_sql($page_id)
  * takes the language prefix off before it looks for a link, and
  * pg_short_link_location() puts it back. It leads to the page, not to an
  * address, so it still leads there after the next rename. Nothing is added
- * for a draft (the old address was never on the site), for a name the router
+ * for a draft that never was on the site under the old name, for a name the router
  * finds the page by anyway or no link can have
  * (pg_short_link_rename_problem()), or for a name somebody else holds by now.
  *
@@ -1762,7 +1762,10 @@ function pg_short_link_page_renamed($page_id, $old_name, $new_name, $redirect, $
         return $out;
     }
 
-    if (function_exists('pg_page_is_draft') && pg_page_is_draft((int) $old_folder)) {
+    // A draft that was on the site before, taken off since, keeps the
+    // visitors of its address; the link leads to the page wherever it is.
+    if (function_exists('pg_page_is_draft') && pg_page_is_draft((int) $old_folder)
+        && !pg_page_was_on_site_as(pg_page_revision_settings_kept($page_id), $old_name, (int) $old_folder)) {
         $out['skipped'] = 'draft';
         return $out;
     }
