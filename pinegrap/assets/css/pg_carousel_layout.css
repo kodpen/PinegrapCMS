@@ -115,10 +115,12 @@ a[data-fancybox] img,
     [data-bs-theme=dark] {
         --pg-price-now: var(--bs-success-text-emphasis, #75b798);
         --pg-price-was: var(--bs-danger-text-emphasis, #ea868f);
+        --pg-order-date: var(--bs-secondary-color, #adb5bd);
     }
     [data-bs-theme=light] {
         --pg-price-now: #198754;
         --pg-price-was: #dc3545;
+        --pg-order-date: #6c757d;
     }
 }
 
@@ -198,7 +200,7 @@ button.pg-civ-out-of-stock {
 .pg-ov-timeline-item:not(:last-child)::before{content:"";position:absolute;left:1.15rem;top:.5rem;bottom:-.5rem;width:2px;background:#dee2e6}
 .pg-ov-timeline-icon{position:absolute;left:0;top:0;width:2.3rem;height:2.3rem;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem}
 .pg-ov-timeline-label{font-weight:600;line-height:1.2}
-.pg-ov-timeline-ts{color:#6c757d;font-size:.875rem}
+.pg-ov-timeline-ts{color:var(--pg-order-date,#6c757d);font-size:.875rem}
 /* A delivery step's note (how many parcels arrived) stands on a line of its
    own, without the dash a cancellation's reason follows. */
 .pg-ov-timeline-item:has(.bi-box-seam) .pg-ov-timeline-label>span+span{display:none}

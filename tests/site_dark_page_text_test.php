@@ -70,6 +70,14 @@ function test_site_dark_page_reduced_price_reads()
 	pg_assert_contains('--pg-price-now: #198754; --pg-price-was: #dc3545;', site_dark_page_mode('light'), 'a light part keeps its colours');
 }
 
+function test_site_dark_page_order_dates_read()
+{
+	pg_assert_contains('.pg-ov-timeline-ts{color:var(--pg-order-date,#6c757d);', site_dark_page_css(), 'the date of a step');
+	pg_assert_contains('--pg-order-date: var(--bs-secondary-color, #adb5bd);', site_dark_page_mode('dark'), 'dark');
+	pg_assert_contains('--pg-order-date: #6c757d;', site_dark_page_mode('light'), 'a light part');
+	pg_assert_true(site_dark_page_ratio('#adb5bd', '#212529') >= 4.5, 'reads');
+}
+
 // Stripe draws its labels in a frame of its own, near black on nothing.
 // Skipped without Node.
 function test_site_dark_page_card_fields_take_the_mode()
