@@ -676,6 +676,12 @@ function pg_push_send_to_subscription($subscription, $badge = 0, $urgency = 'nor
 		'response_headers' => true
 	));
 
+	// A database restarted while the push service answered would leave the
+	// queue row in place, and the device would be woken again.
+	if (function_exists('pg_db_guard_wait_back')) {
+		pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+	}
+
 	$result['retry_after'] = 0;
 
 	$outcome = pg_push_outcome($result['status']);

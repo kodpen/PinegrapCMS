@@ -135,6 +135,12 @@ $confirmation_alternative_page_id = $row['confirmation_alternative_page_id'];
 // Read only once the 11.0.27 column is there; off until then.
 $double_opt_in = isset($row['double_opt_in']) ? (int) $row['double_opt_in'] : 0;
 
+// The same drawing of the form sent again with the same answers (Back, then
+// the button once more, or two requests at once, which PHP's session lock
+// runs one after the other) ends here, on the confirmation of the first.
+require_once(dirname(__FILE__) . '/includes/fn/form_sent_once.php');
+pg_form_sent_once_open((int) $_POST['page_id']);
+
 // If auto-registration is disabled, then check if we need to show an error
 // about the user not being logged in, if this form grants membership or private access.
 if ($auto_registration == 0) {
@@ -274,7 +280,7 @@ while ($row = mysqli_fetch_assoc($result)) {
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
 // (body) is left out: anything in it, an array too, marks the submitter a bot.
-$single_value_fields = array('folder_id', 'send_to', 'add_watcher', 'add_watcher_page_id', 'captcha_submitted_answer', 'captcha_validation', 'pg_form_issued');
+$single_value_fields = array('folder_id', 'send_to', 'add_watcher', 'add_watcher_page_id', 'captcha_submitted_answer', 'captcha_validation', 'pg_form_issued', 'pg_form_drawing');
 
 foreach ($fields as $field) {
     // A file control sends one file. One sent as name[] arrives with every key an
@@ -1092,6 +1098,7 @@ if ($liveform->check_form_errors() == false) {
 
         $liveform->remove();
 
+        pg_form_sent_once_remember($url, '', true);
         go($url);
 
     }
@@ -1831,8 +1838,10 @@ if ($liveform->check_form_errors() == false) {
     if (($quiz == 1) && $complete) {
         // if quiz score is less than the quiz pass percentage, then prepare notice and send user back to custom form
         if ($quiz_score < $quiz_pass_percentage) {
-            $liveform->add_notice(lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score)) );
-            
+            $quiz_notice = lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score));
+            $liveform->add_notice($quiz_notice);
+            pg_form_sent_once_remember(URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to), $quiz_notice);
+
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
             exit();
         }
@@ -1865,6 +1874,11 @@ if ($liveform->check_form_errors() == false) {
             'hostname' => HOSTNAME,
             'parameters' => array($_POST['page_id'] . '_confirmation' => 'true')));
 
+        // A form with a fee is recognised by its own check.
+        if ($form_fee === null) {
+            pg_form_sent_once_remember($url);
+        }
+
         header('Location: ' . $url);
 
     // Otherwise the confirmation type is page, so forward visitor to page.
@@ -1886,7 +1900,13 @@ if ($liveform->check_form_errors() == false) {
             $submitted_form_reference_code = '?r=' . urlencode($reference_code);
         }
         
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($confirmation_page_id) . $submitted_form_reference_code);
+        $url = URL_SCHEME . HOSTNAME . PATH . get_page_name($confirmation_page_id) . $submitted_form_reference_code;
+
+        if ($form_fee === null) {
+            pg_form_sent_once_remember($url);
+        }
+
+        header('Location: ' . $url);
     }
     //create Submit form notification.
     create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));

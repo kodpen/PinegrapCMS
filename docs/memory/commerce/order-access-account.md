@@ -1,6 +1,6 @@
 ---
 name: order-access-account
-description: An order that sells private folder access opens the buyer's account with auto-registration off too (#17809); the checkout's line, and the notice when no account could take it
+description: An order that sells private folder access opens the buyer's account with auto-registration off too (#17809); the checkout's line, the order screen's notice and the bell row when none took it
 module: order_access_account
 ---
 
@@ -20,12 +20,18 @@ module: order_access_account
 - It is printed directly, never added to the form's messages: those stay in the session and a Messages element prints them once, so a line removed from the cart would still be told.
 
 ## What does staff read?
-- `pg_order_access_waiting($order_id)` works out from the order as it stands which folders wait and why (`unproven`, else `none`); `pg_order_access_waiting_html()` is the notice View Order draws above the order's head. No column keeps it, and the bell does not tell it yet (#17809).
+- `pg_order_access_waiting($order_id)` works out from the order as it stands which folders wait and why (`unproven`, else `none`); `pg_order_access_waiting_html()` is the notice View Order draws above the order's head. No column keeps it.
 - Nothing waits for: an incomplete or cancelled order, a counter sale, a line refunded in full, a folder the account with the billing e-mail holds since (staff gave it).
+
+## When does the bell tell it?
+- Once an order: action `access_waits`, type warning, `title` = order number, `order_id`. `pg_order_complete()` writes it (`pg_order_access_notify()`) behind its lock, so both completions do and a repeated payment message does not.
+- Only when `pg_order_access_waits()` holds and the order screen shows its notice: an account not verified that already holds the folder gets no row. A subscription's renewal writes none.
+- "Folder access waits #<number>", text "Give the access by hand; the order says why."; opens View Order. Seen by whoever sees `oversold` (commerce on, `manage_ecommerce`, an API caller `orders:read`); module `shop`, no device push.
+- The row stays after staff gave the access, until deleted in the bell; deleting the order deletes it.
 
 ## What else is lost without an account?
 - Membership days go to the order's contact, reward points to the account. Neither opens one: owner decided folder access only.
 
-Tests: `tests/order_access_account_test.php`.
+Tests: `tests/order_access_account_test.php`, `tests/bell_row_test.php`.
 
 Related: commerce/order-completion-account.md, commerce/order-cancel-folder-access.md

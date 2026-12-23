@@ -355,7 +355,16 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
 
         foreach ((isset($part['rows']) && is_array($part['rows'])) ? $part['rows'] : array() as $row) {
             if (is_array($row)) {
-                $rows[] = pg_privacy_export_clean($row);
+                $row = pg_privacy_export_clean($row);
+
+                // The unit of the order's stored amounts, its lines', returns'
+                // and refunds' too: currency_code beside them may only be the
+                // currency the visitor was shown prices in.
+                if ($key === 'orders') {
+                    $row['currency'] = _pg_privacy_export_order_currency($row, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+                }
+
+                $rows[] = $row;
             }
         }
 
@@ -2120,10 +2129,11 @@ function _pg_privacy_export_consent_answer($status)
 }
 
 /**
- * The currency an order's stored total is in: the store's base currency, the
- * one every payment driver charges. orders.currency_code is only the currency
- * the visitor was shown prices in, except on a marketplace order, where it is
- * the marketplace's own currency and the unit of the stored amounts.
+ * The currency an order's stored amounts are in: the one it was charged in
+ * (pg_order_amount_currency()), else the store's base currency.
+ * orders.currency_code is only the currency the visitor was shown prices in,
+ * except on a marketplace order, where it is the unit of the stored amounts:
+ * it names them on an older one without a charged currency.
  *
  * @param array  $row  orders row
  * @param string $base base currency code
@@ -2131,6 +2141,12 @@ function _pg_privacy_export_consent_answer($status)
  */
 function _pg_privacy_export_order_currency($row, $base)
 {
+    $charged = pg_order_amount_currency($row, '');
+
+    if ($charged !== '') {
+        return $charged;
+    }
+
     $code = (string) ($row['currency_code'] ?? '');
 
     if ((($row['type'] ?? '') === 'marketplace') && ($code !== '')) {
@@ -2141,7 +2157,8 @@ function _pg_privacy_export_order_currency($row, $base)
 }
 
 /**
- * An amount kept in minor units, with its currency code.
+ * An amount kept in hundredths, with its currency code: without decimals in
+ * a currency that has none, unless the stored amount has a fraction.
  *
  * @param mixed  $amount
  * @param string $currency
@@ -2149,7 +2166,10 @@ function _pg_privacy_export_order_currency($row, $base)
  */
 function _pg_privacy_export_money($amount, $currency)
 {
-    return trim(pg_format_number(round((float) $amount) / 100, 2) . ' ' . $currency);
+    $amount = round((float) $amount);
+    $decimals = (fmod($amount, 100) == 0) ? pg_currency_decimals($currency) : 2;
+
+    return trim(pg_format_number($amount / 100, $decimals) . ' ' . $currency);
 }
 
 /**

@@ -2093,6 +2093,142 @@ function pg_payment_order_ship_to($order_id)
 }
 
 
+/**
+ * What the staff are told about a checkout payment whose answer does not say
+ * whether the money was taken: the driver's own log line, the last one, as
+ * lines about an earlier payment stand before it. A driver that wrote none
+ * (an exception inside it) gets a sentence with the service and the order;
+ * the exception's text is left out, as it can hold what was sent. Pure.
+ *
+ * @param string $key      driver key
+ * @param int    $order_id
+ * @param array  $answer   pg_payment_call() of authorize() or complete()
+ * @return string '' when the answer is clear
+ */
+function pg_payment_unclear_line($key, $order_id, $answer)
+{
+    if (!empty($answer['success']) || empty($answer['unclear'])) {
+        return '';
+    }
+
+    $log = (isset($answer['log']) && is_array($answer['log'])) ? $answer['log'] : array();
+    $line = trim((string) end($log));
+
+    if ($line !== '') {
+        return $line;
+    }
+
+    return pg_log_lang(array(
+        'string' => 'The payment of order #{var:1} got no clear answer from {var:2}: the money may have been taken. Look for the payment on {var:2}\'s own screen before the customer pays again.',
+        'vars'   => array((int) $order_id, pg_payment_log_name($key)),
+    ));
+}
+
+/**
+ * What a payment alert is about, for the once-a-day rule of pg_ops_alert():
+ * its order. The checkout and the payment callback both use it, so one order
+ * is told once between them and another order is not held back. Pure.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_payment_alert_subject($order_id)
+{
+    return 'order_' . (int) $order_id;
+}
+
+/**
+ * Whether one of these alert texts is about an order: it names the order as
+ * #<id>, as every line about a payment does. Pure.
+ *
+ * @param array $details
+ * @param int   $order_id
+ * @return bool
+ */
+function pg_payment_notice_names_order($details, $order_id)
+{
+    if ((int) $order_id <= 0) {
+        return false;
+    }
+
+    foreach ((array) $details as $detail) {
+        if (preg_match('/#' . (int) $order_id . '(?!\d)/', (string) $detail) === 1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the payment a visitor came back from is settled although its answer
+ * was lost: the service's own message completed the order meanwhile, with the
+ * payment the visitor went away with. An order completed by another payment
+ * does not settle this one. Pure.
+ *
+ * @param array      $order  the orders row before the call
+ * @param bool       $return the visitor's return from the service
+ * @param array|null $now    the order's status and transaction_id after it
+ * @return bool
+ */
+function pg_payment_unclear_settled($order, $return, $now)
+{
+    $payment = (string) ($order['transaction_id'] ?? '');
+
+    return $return && ($payment !== '') && is_array($now)
+        && in_array((string) ($now['status'] ?? ''), array('complete', 'exported'), true)
+        && ((string) ($now['transaction_id'] ?? '') === $payment);
+}
+
+/**
+ * Raises the operations alert of a checkout payment that got no clear answer
+ * (pg_payment_unclear_line()): once per order a day, and not when the
+ * service's own message about the order was told or completed it while the
+ * checkout waited.
+ *
+ * @param string $line   '' raises nothing
+ * @param array  $order  the orders row before the call
+ * @param bool   $return the visitor's return from the service
+ * @param array  $io     stand-ins for tests: order(id), told(), alert(code, detail, subject)
+ * @return bool whether an alert was sent
+ */
+function pg_payment_unclear_alert($line, $order, $return, $io = array())
+{
+    if ((string) $line === '') {
+        return false;
+    }
+
+    $order_id = (int) ($order['id'] ?? 0);
+
+    $io += array(
+        'order' => function ($id) {
+            return db_item("SELECT status, transaction_id FROM orders WHERE id = '" . (int) $id . "'");
+        },
+        'told'  => function () {
+            return db_values(
+                "SELECT title FROM notifications
+                WHERE (action = 'ops') AND (order_total = 'payment_notice')
+                    AND (timestamp > '" . (time() - pg_ops_alert_window('payment_notice')) . "')");
+        },
+        // Read by the staff, so in the software language, not the visitor's.
+        'alert' => function ($code, $detail, $subject) {
+            return pg_staff_lang(function () use ($code, $detail, $subject) {
+                return pg_ops_alert($code, $detail, $subject);
+            });
+        },
+    );
+
+    if (pg_payment_unclear_settled($order, $return, $io['order']($order_id))
+        || pg_payment_notice_names_order($io['told'](), $order_id)) {
+        return false;
+    }
+
+    $result = $io['alert']('payment_notice', (string) $line, pg_payment_alert_subject($order_id));
+
+    return !empty($result['sent']);
+}
+
+
 /* ---------------------------------------------------------------------------
    Money back on an order (view_order.php, process_order_cancellation())
    --------------------------------------------------------------------------- */

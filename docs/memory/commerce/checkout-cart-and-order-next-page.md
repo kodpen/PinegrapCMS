@@ -23,6 +23,7 @@ module: checkout_next_page, payments
 - `pg_checkout_classic_page_id()`: the first one outside the bin which the visitor may open, else the first one. The starter site keeps the receipt pages its e-mails are drawn from in a private folder.
 
 ## What still follows a stored page unchecked?
-- The up-sell button (`offers.upsell_action_page_id`, #17971) and `remove_item_from_cart.php`, which goes back to pages kept in the session.
+- `remove_item_from_cart.php`, which goes back to pages kept in the session.
+- An offer's up-sell message shows no button when its page is gone: `apply_offers_to_cart()` hands the pages `upsell_action_page_id` 0 (#17971).
 
 Tests: `tests/checkout_next_page_test.php`, `tests/checkout_cart_order_next_page_test.php`.

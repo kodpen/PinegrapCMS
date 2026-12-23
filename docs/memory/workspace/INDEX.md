@@ -120,6 +120,7 @@
 - approval-agents-asked-once.md: An agent asked to approve gets one request per approval: the title's or text's tags and an "all" wake rule skip the agents the approval asked (#9740)
 - approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show [decision: decisions-made-schema-21.md, decisions-made-workspace-30.md]
 - approval-assistants.md: Model assistants, Pinegrap AI (AE4b, #9608) and Claude (AE4c, #9622) asked to approve: offered and named, the site's run answering with the decide tool, Claude's routine over the API [decision: decisions-made-workspace-30.md]
+- approval-disabled-person.md: A disabled person is not asked to approve (ws_approval_eligible()), what a flow's approval box does with one, and who moves on a request that already waits for them
 - approval-guest-frozen-channel.md: An approval link sent outside the team opens as closed while the channel is gone or archived, or the request is in an earlier version of a cleared conversation
 - approval-guests-agents-hunt.md: Bug hunt of approval links for guests and agents (approval_guests.php, approval_agents.php, workspace_approval.php, #13578): the five faults fixed and what read clean
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
@@ -157,6 +158,7 @@
 - assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves [decision: here]
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
+- assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
@@ -333,6 +335,7 @@
 - claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos [decision: here]
 - claude-talk-tools.md: Claude's halves of the talk tools (PP18): POST …/document (write_document), POST …/work (the work list), the report link button, the brief's line, the register's talk family
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
+- conversation-of-gone-holder.md: A Workspace conversation still held by a disabled person or one out of the team goes back to nobody when the customer writes again or it is opened by hand; the channel line
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
 - daily-digest-sheet-counts.md: How the daily digest's sheet counts "N more" (#17639): the rule is in each query, six rows read and the rest counted, so 200 overdue tasks no longer hide the one due today; costs on 150,000 orders
 - daily-digest-sheet-hunt.md: Bug hunt of the daily digest's sheet with data in every row (2026-12-22, #17642): eight faults fixed, among them orders, late flow runs and two digests a day; what read clean, what was left
@@ -520,6 +523,7 @@
 - my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
+- my-tasks-over-limit.md: My Tasks of a person with more than 500 tasks - the List in batches with "Show more", whole counts of the Board's columns and the date groups, my_tasks_over_limit.php (#18073)
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
@@ -536,6 +540,7 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
+- panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
 - person-in-call.md: Showing In a call to colleagues: in_call on the person brief read from live calls, the marks beside a name, the card, the direct message head and row, the API, the agents' People line [decision: here]
 - person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question
@@ -578,6 +583,7 @@
 - poll-result-names-hunt.md: Bug hunt of a poll's result line (ws_poll_close()): # tags in the question now stay tags drawn per reader; what read clean and what is left open
 - poll-take-back.md: Take back and Ask again on a poll (poll_again.php): the asker (a person or the asking application), withdrawn_at, again_of, panel actions, API withdraw and again routes
 - polls-support-hunt.md: Bug hunt of polls in messages and support requests (2026-12-17): the guest page's poll box, taking a poll back in a race; what read clean
+- product-pictures-card.md: One card gives many products their pictures (AP5): bulk operation "pictures", add or replace, a row left out, match_product_pictures pairs a folder's files with products by SKU, what is refused
 - product-placeholder-picture.md: A product's placeholder picture (AP3): placeholder: true in a bulk row, the tile with the product's name drawn by the server, the public folder "Product placeholders", what is refused
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
 - quiet-hours-push-pending.md: Inside a person's quiet hours another push waking the device does not draw the held Workspace lines as banners (#13837): pg_panel_push_held() in the push pending list
@@ -592,7 +598,9 @@
 - result-disabled-asker.md: A poll's or an approval's result when the asker's account is disabled: a system line in place of a decision in their name, and no note on the approval's task
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
+- scheduled-dates-site-format.md: Scheduled actions' dates and times follow the site's format (rule text, next run, {{date}}, digest, summary, certificate check); a chain's kept line names the date (#17815)
 - scheduled-disabled-creator.md: A disabled creator's own scheduled action or message: left out of the timed run and event watcher, skipped on other starts, row kept for re-enabling [decision: decisions-made-product-291.md]
+- scheduled-message-cut-off.md: A scheduled message whose Send now (or posting) died: let go after 600 s so Edit, Delete and Send now work, looked for in the channel so it is never posted twice (#17815)
 - scheduled-start-once.md: Done once although its request died: a start waiting in ws_scheduled_queue (start key, #17816), a scheduled message or action at its own time or by hand (ws_scheduled_settle(), #17842)
 - server-drawn-canvas-hunt.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - share-links-api.md: Share links of agent channel items (SL1, SL2): ws_share_links (11.0.275), make, find, state, take back, sweep, the API routes and MCP tools, the workspace_share.php address [decision: decisions-made-schema-48.md]
@@ -643,6 +651,7 @@
 - workflow-table-channel.md: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): rights from the channel, made in or moved to a channel, lists, bin, screen card, API, webhooks [decision: here]
 - workflow-table-download-cells.md: Data table download: a looked-up checkbox with no linked row is empty, looked-up money names its currency, a date that is none stays as stored, ticks read in every panel language
 - workflow-table-gallery.md: Gallery view of a Data table (#15700): rows as the Board's cards in a wrapping grid, a cover from the file a record link column holds, three value lines; a card opens the row drawer
+- workflow-table-import-date-order.md: The line on the Data tables' import confirmation that names the date order with an example: when it shows, where its sentence lives, which ways in have no step before saving
 - workflow-table-import-hunt.md: Bug hunt of the workflow table file import (2026-12-17): files read, the four faults fixed (UTF-16 CSV, 16-digit figures, DOĞRU/YANLIŞ, money overflow), what read clean, what was left
 - workflow-table-import-notes.md: A note's table block into a workflow table (T6b, #3044): notes and tables offered, cells read (tags, marks, formulas), then the file import's confirmation and writes; the note never changes
 - workflow-table-import-values.md: What a file's values become in a workflow table import: Windows-1254 and UTF-16 CSVs, codes and long figures as text, Turkish ticks, money range, a written no, the CSV formula guard
@@ -801,6 +810,7 @@
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the pin and open items strips, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
+- workspace-change-card-names.md: How a change card, quick edit, bulk change and scheduled action name a record: ws_change_name_text() keeps a "<" ("Cable <5 m, red"), drops editor markup and message tags; what still uses strip_tags()
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
 - workspace-change-names.md: What a change card and its decision call their record and who reads the values: a booking's customer hidden, a channel, file or note named to its readers only
 - workspace-change-proposal-display.md: How an application's proposal is shown: its name on cards, bells, push, Site Log (every bulk slice) and decisions, the task drawer's "Proposed for" line, the agent GET /workspace/decisions gives
@@ -1138,6 +1148,7 @@
 - workspace-flows-template-adding.md: How a built-in flow template is added and tested (flow_templates.php, tests/workspace_flow_templates_test.php), which built-in templates exist and which memory file holds each
 - workspace-flows-template-events.md: The flow templates started by a site event that wait, ask for approval or follow up (T1-T5, T10-T13): their boxes, what each is offered with, how they are tested
 - workspace-flows-template-flow-only.md: The flow templates a scheduled action never had (G3): new_customer, quote_approval, text_review; their boxes, the one person setting, how they are tested
+- workspace-flows-template-form-rows.md: Ready flow form_rows "Form answers into a Data table" (FD5): its three boxes, the setup's form, table and answer-per-column questions, what the server refuses, when it is dimmed
 - workspace-flows-template-form-sort.md: Flow template form_sort (T14, PR #7505): a submitted form read, Pinegrap AI picks sales, support or spam, a task for each of the first two, spam ends, an unsorted form told
 - workspace-flows-template-format.md: Flow templates (G1 #2161, flow_templates.php): format, the scheduled templates that came over or wait, the gallery
 - workspace-flows-template-last-day.md: The forms, orders and chain flow templates (R1b, #2787): counts of the last day once a day, the orders webhook, chain a manual start a "Start a flow" box starts

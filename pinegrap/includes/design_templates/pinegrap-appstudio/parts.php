@@ -128,7 +128,7 @@ $portrait = function ($name, $size = 480) {
 // A date some days before the file is read (Y-m-d), so the sample release
 // notes always read as recent.
 $days_ago = function ($days) {
-    return date('Y-m-d', time() - (int)$days * 86400);
+    return date('Y-m-d', pg_design_template_now() - (int)$days * 86400);
 };
 
 // ── The developer: their apps, their releases and their services ───────

@@ -1413,12 +1413,12 @@
         var findNone = document.getElementById('pg_tr_find_none');
 
         findPage.addEventListener('input', function () {
-            var needle = findPage.value.trim().toLocaleLowerCase();
+            var needle = window.pgFoldTR(findPage.value.trim());
             var shown = 0;
 
             Array.prototype.forEach.call(app.querySelectorAll('[data-pg-tr-page]'), function (row) {
                 var name = row.querySelector('.pg-tr-rail-name');
-                var match = (needle === '') || ((name ? ((name.getAttribute('title') || '') + ' ' + name.textContent) : '').toLocaleLowerCase().indexOf(needle) !== -1);
+                var match = (needle === '') || (window.pgFoldTR(name ? ((name.getAttribute('title') || '') + ' ' + name.textContent) : '').indexOf(needle) !== -1);
 
                 row.hidden = !match;
                 shown += match ? 1 : 0;
@@ -1439,11 +1439,11 @@
         var termTable = app.querySelector('.pg-tr-terms');
 
         findTerm.addEventListener('input', function () {
-            var needle = findTerm.value.trim().toLocaleLowerCase();
+            var needle = window.pgFoldTR(findTerm.value.trim());
             var shown = 0;
 
             Array.prototype.forEach.call(app.querySelectorAll('.pg-tr-term'), function (row) {
-                var haystack = [row.getAttribute('data-term'), row.getAttribute('data-translation'), row.getAttribute('data-note')].join(' ').toLocaleLowerCase();
+                var haystack = window.pgFoldTR([row.getAttribute('data-term'), row.getAttribute('data-translation'), row.getAttribute('data-note')].join(' '));
                 var match = (needle === '') || (haystack.indexOf(needle) !== -1);
 
                 row.hidden = !match;

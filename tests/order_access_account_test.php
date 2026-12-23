@@ -4,8 +4,9 @@
  *
  * Tests for the account an order that sells private folder access needs
  * (includes/fn/order_access_account.php): when such an order opens one with
- * the checkout page's switch off, on both completions, why its access
- * waits, and what the checkout and the order screen say.
+ * the checkout page's switch off, on both completions, when and why its
+ * access waits, the bell row that tells it once, and what the checkout and
+ * the order screen say.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -80,6 +81,51 @@ function test_order_access_both_completions()
 
 	pg_assert_contains('if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost)) {', $checkout, 'the checkout');
 	pg_assert_contains("if ((\$user_id <= 0) && pg_order_access_opens_account(\$settings['auto_registration'], \$lines)) {", $completion, 'the payment message');
+}
+
+// An order waits only when it sold a folder and has no account.
+function test_order_access_waits()
+{
+	$sells = array(order_access_account_test_line('0', '0'), order_access_account_test_line('1', '7'));
+
+	pg_assert_same(true, pg_order_access_waits('', $sells), 'the checkout\'s guest order');
+	pg_assert_same(true, pg_order_access_waits(0, $sells), 'the payment message\'s guest order');
+	pg_assert_same(false, pg_order_access_waits('17', $sells), 'an account got it');
+	pg_assert_same(false, pg_order_access_waits('', array(order_access_account_test_line('0', '0'))), 'no folder sold');
+	pg_assert_same(false, pg_order_access_waits('', array(order_access_account_test_line('1', '0'))), 'only a start page');
+}
+
+// The bell row is written once: behind the completion's lock, from one place
+// that both completions pass, and never for a subscription's renewal.
+function test_order_access_bell_row_once()
+{
+	$completion = order_access_account_test_source('includes/fn/order_completion.php');
+	$start = (int) strpos($completion, 'function pg_order_complete(');
+	$lock = strpos($completion, 'if (mysqli_affected_rows(db::$con) < 1) {', $start);
+	$notice = strpos($completion, 'pg_order_access_notify($order_id, $order_number);');
+
+	pg_assert_true(($lock !== false) && ($notice !== false) && ($notice > $lock), 'after the lock');
+	pg_assert_same(1, substr_count($completion, 'pg_order_access_notify('), 'one place');
+	pg_assert_same(false, strpos(order_access_account_test_source('submit_order.php'), 'pg_order_access_notify('), 'not in the checkout itself');
+	pg_assert_contains("if (empty(\$context['renewal']) && pg_order_access_waits(\$user_id, \$context['lines'])) {", $completion, 'a renewal tells nothing');
+	pg_assert_same(1, preg_match("/'renewal'\\s*=> true,/", order_access_account_test_source('includes/fn/subscription_renewal.php')), 'the renewal says it is one');
+}
+
+// What the row says, where it leads, whom it reaches and what the API names.
+function test_order_access_bell_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	$row = array('action' => 'access_waits', 'title' => '10<b>', 'order_id' => '9', 'target_user_id' => 0);
+	$display = pg_notification_display($row);
+
+	pg_assert_same(lang(array('string' => 'Folder access waits #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
+	pg_assert_same(lang('Give the access by hand; the order says why.'), $display['brief']);
+	pg_assert_same('view_order.php?id=9', $display['url'], 'opens the order');
+	pg_assert_same('access_waits', $display['action']);
+
+	pg_assert_contains("'access_waits'  => array('order', 'order_id')", order_access_account_test_source('includes/api/resources/account.php'), 'the API names the order');
+	pg_assert_same(false, strpos(order_access_account_test_source('includes/fn/core.php'), "(\$action == 'access_waits')"), 'no device push');
 }
 
 // Every checkout draws the line: the classic express order page in both of

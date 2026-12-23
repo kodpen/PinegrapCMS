@@ -8,7 +8,7 @@ description: How update packages must be downloaded and extracted (pg_extract_ar
 
 ## What does `pg_extract_archive()` (`includes/fn/update.php`) prove, in order?
 1. Opens with `ZipArchive::CHECKCONS`: a corrupt/partial package is rejected before touching a single file, never half-applied.
-2. Free disk for the unpacked package, then `extractTo()` into a staging folder under `data/temp`, its return value checked and every staged entry proven by size and CRC-32. Nothing live is written yet.
+2. Free disk for the unpacked package, then `extractTo()` an entry at a time into a staging folder under `data/temp`, its return value checked and the staged entry proven by size and CRC-32. Nothing live is written yet.
 3. Only the files that differ from the disk are put in place, then each is looked up on disk with the archive's size and CRC-32. This catches the real partial write; `extractTo()` can return `true` on some platforms even when entries were skipped. Order and staging: `update-replace-window.md`.
 
 ## What happens to a file on disk that cannot be written?

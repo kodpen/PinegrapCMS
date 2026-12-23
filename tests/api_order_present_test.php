@@ -73,6 +73,7 @@ function test_api_order_present_with_the_state_columns()
 	$row['cancelled_at'] = '1793023380';
 	$row['cancellation_reason'] = 'Out of stock';
 	$row['refund_status'] = 'manual_required';
+	$row['refunded_amount'] = '2887';
 
 	$order = api_order_present($row);
 
@@ -80,6 +81,7 @@ function test_api_order_present_with_the_state_columns()
 	pg_assert_same(gmdate('Y-m-d\TH:i:s\Z', 1793023380), $order['cancelled_at'], 'cancelled_at as an ISO moment');
 	pg_assert_same('Out of stock', $order['cancellation_reason'], 'the reason as written');
 	pg_assert_same('manual_required', $order['refund_status'], 'refund_status as stored');
+	pg_assert_same(2887, $order['refunded_amount'], 'the payment money given back, in minor units');
 }
 
 function test_api_order_present_the_eu_vat_id()
@@ -125,7 +127,7 @@ function test_api_order_present_without_the_state_columns()
 {
 	$order = api_order_present(api_order_present_test_row());
 
-	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id') as $field) {
+	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id') as $field) {
 		pg_assert_true(array_key_exists($field, $order), $field . ' is always in the answer');
 		pg_assert_same(null, $order[$field], $field . ' is null on a site without its column');
 	}
@@ -135,13 +137,13 @@ function test_api_order_select_reads_only_the_columns_the_site_has()
 {
 	$all = api_order_select(api_order_state_columns());
 
-	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id') as $column) {
+	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id') as $column) {
 		pg_assert_true(strpos($all, 'orders.' . $column . ',') !== false, $column . ' is selected when the site has it');
 	}
 
 	$none = api_order_select(array());
 
-	foreach (array('orders.type', 'orders.cancelled_at', 'orders.cancellation_reason', 'orders.refund_status') as $column) {
+	foreach (array('orders.type', 'orders.cancelled_at', 'orders.cancellation_reason', 'orders.refund_status', 'orders.refunded_amount') as $column) {
 		pg_assert_true(strpos($none, $column) === false, $column . ' is not selected when the site lacks it');
 	}
 
@@ -155,7 +157,7 @@ function test_api_order_schema_declares_the_state_nullable()
 {
 	$schema = api_order_schema();
 
-	foreach (array('type' => 'string?', 'cancelled_at' => 'datetime?', 'cancellation_reason' => 'string?', 'refund_status' => 'string?') as $field => $word) {
+	foreach (array('type' => 'string?', 'cancelled_at' => 'datetime?', 'cancellation_reason' => 'string?', 'refund_status' => 'string?', 'refunded_amount' => 'integer?') as $field => $word) {
 		pg_assert_same($word, isset($schema[$field]) ? $schema[$field] : null, $field . ' is nullable');
 	}
 }

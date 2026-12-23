@@ -1034,8 +1034,8 @@ function pg_order_complete_customer_language(array $context)
  * book, the order_completed campaigns, each line's stage functions (stock,
  * spots, membership, access, gift cards, forms, comments, page, campaigns),
  * private access, reward points, contact groups, the abandoned campaigns
- * cancelled, the visit, the log line and notification. One call completes the
- * whole order.
+ * cancelled, the visit, the log line and notification, and the bell row of
+ * folder access no account could be given. One call completes the whole order.
  *
  * $context holds what the caller knows besides the columns; a missing key
  * means a request without a visitor:
@@ -1055,7 +1055,8 @@ function pg_order_complete_customer_language(array $context)
  *   (none: this request's own, now), language the checkout was served in,
  *   shown (false: the checkout showed no document, none is kept)
  * - renewal: true for a subscription renewal, which keeps no legal
- *   document copies (pg_order_complete_keeps_legal_documents())
+ *   document copies (pg_order_complete_keeps_legal_documents()) and tells
+ *   no waiting folder access
  *
  * @param int   $order_id
  * @param array $values    column => value (pg_order_complete_columns())
@@ -1328,6 +1329,15 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         $values['total'],
         array('first_name' => $order['billing_first_name'], 'last_name' => $order['billing_last_name'], 'email_address' => $billing_email_address),
         ($charged !== array()) ? pg_order_money_symbol($charged) : null);
+
+    // Folder access the order sold and could give to no account. Only the
+    // request that completed the order comes this far, so the bell tells it
+    // once; a subscription's renewal repeats what its first order told.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    if (empty($context['renewal']) && pg_order_access_waits($user_id, $context['lines'])) {
+        pg_order_access_notify($order_id, $order_number);
+    }
 
     return $order_number;
 }

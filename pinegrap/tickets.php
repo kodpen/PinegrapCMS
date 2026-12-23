@@ -16,6 +16,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
 
@@ -39,7 +40,7 @@ $tk_title = lang('Your tickets');
 if ($tk_order === null) {
     set_response_code(404);
     print output_header_secure(array('title' => $tk_title))
-        . pg_secure_card('bi-ticket-perforated', $tk_title, '<p>' . h(lang('This link cannot be used. Please open the link in your tickets e-mail again, or contact us.')) . '</p>')
+        . pg_secure_card('bi-ticket-perforated', $tk_title, '<p>' . h(lang('This link cannot be used. Please open the link in your tickets e-mail again, or contact us.')) . '</p>' . pg_mail_link_way_on_html())
         . output_footer_secure();
     exit;
 }

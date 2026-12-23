@@ -238,3 +238,58 @@ function pg_cart_link_record_visit($order_id)
             array($order_id, (int) $_SESSION['software']['visitor_id']));
     }
 }
+
+/**
+ * The reference code of a saved-cart link, '' when the address carries none
+ * that has the shape of one (_eo_restore_cart_from_reference_code()). Pure.
+ *
+ * @param array $get
+ * @return string
+ */
+function pg_cart_link_note_code(array $get)
+{
+    $code = (isset($get['r']) && is_string($get['r'])) ? trim($get['r']) : '';
+
+    return preg_match('/^[A-Za-z0-9]{1,50}$/D', $code) ? $code : '';
+}
+
+/**
+ * Why a saved-cart link opened no cart, '' when it opens one. A message
+ * about a left cart is often read after the cart was bought or removed; the
+ * page then shows the visitor's own cart, mostly an empty one. Pure.
+ *
+ * @param array|null $order status and order_number, null when it is gone
+ * @return string
+ */
+function pg_cart_link_note($order)
+{
+    if (!is_array($order)) {
+        return lang('The cart this link opened is no longer kept.');
+    }
+
+    return (((string) ($order['status'] ?? '') === 'incomplete') && empty($order['order_number']))
+        ? ''
+        : lang('The cart this link opened has already been ordered.');
+}
+
+/**
+ * Puts that sentence into the messages of a designed cart or express order
+ * page, as the classic pages show retrieve_order()'s refusal.
+ *
+ * @param liveform|null $form
+ * @return void
+ */
+function pg_cart_link_note_add($form)
+{
+    $code = pg_cart_link_note_code($_GET);
+
+    if (!$form || ($code === '')) {
+        return;
+    }
+
+    $note = pg_cart_link_note(db_item("SELECT status, order_number FROM orders WHERE reference_code = '" . e($code) . "' LIMIT 1") ?: null);
+
+    if ($note !== '') {
+        $form->add_notice(h($note));
+    }
+}

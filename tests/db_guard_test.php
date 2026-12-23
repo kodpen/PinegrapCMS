@@ -390,3 +390,121 @@ function test_db_guard_error_pages_ask_whether_the_connection_was_lost()
 	// Without a lost connection it returns.
 	pg_db_guard_stop_if_lost();
 }
+
+// Only a page a browser opened with GET tries again by itself: a form would
+// be sent twice, and an API client or a script cannot use it.
+function test_db_guard_only_an_opened_page_tries_again()
+{
+	$get = array('REQUEST_METHOD' => 'GET');
+
+	pg_assert_true(pg_db_guard_retries_itself('html', $get, array()));
+	pg_assert_true(pg_db_guard_retries_itself('html', $get + array('HTTP_SEC_FETCH_MODE' => 'navigate'), array()));
+	pg_assert_false(pg_db_guard_retries_itself('html', $get + array('HTTP_SEC_FETCH_MODE' => 'cors'), array()), 'a fetch of the page');
+	pg_assert_false(pg_db_guard_retries_itself('html', array('REQUEST_METHOD' => 'POST'), array()), 'a sent form');
+	pg_assert_false(pg_db_guard_retries_itself('html', array(), array()), 'an unknown method');
+
+	foreach (array('json', 'api', 'text') as $kind) {
+		pg_assert_false(pg_db_guard_retries_itself($kind, $get, array()), $kind);
+		pg_assert_false(strpos(pg_db_guard_unavailable_body($kind, 'AB12', 30, '', '', true), '<script'), $kind . ' never holds a script');
+	}
+
+	// What a POST gets is the page as it was.
+	$post = pg_db_guard_unavailable_body('html', 'AB12', 30);
+	pg_assert_false(strpos($post, '<script'));
+	pg_assert_false(strpos($post, 'by itself'));
+	pg_assert_contains('<script', pg_db_guard_unavailable_body('html', 'AB12', 30, '', '', true));
+}
+
+function test_db_guard_adds_no_script_a_policy_cuts()
+{
+	$cuts = function ($policy, $name = 'Content-Security-Policy') {
+		return pg_db_guard_policy_cuts_inline(array('Retry-After: 30', $name . ': ' . $policy));
+	};
+
+	pg_assert_false(pg_db_guard_policy_cuts_inline(array()));
+	pg_assert_false($cuts("default-src 'self'; script-src 'self' 'unsafe-inline'"));
+	pg_assert_false($cuts("frame-ancestors 'none'"), 'says nothing about scripts');
+	pg_assert_false($cuts("script-src 'self'", 'Content-Security-Policy-Report-Only'), 'only reports');
+	pg_assert_true($cuts("script-src 'self'"));
+	pg_assert_true($cuts("default-src 'self'", 'content-security-policy'));
+	pg_assert_true($cuts("script-src 'unsafe-inline'; script-src-elem 'self'"), 'the narrower directive decides');
+	pg_assert_true($cuts("script-src 'unsafe-inline' 'nonce-abc'"), 'a nonce switches unsafe-inline off');
+	pg_assert_true($cuts('sandbox'));
+	pg_assert_false($cuts('sandbox allow-scripts allow-same-origin'));
+	pg_assert_false(pg_db_guard_retries_itself('html', array('REQUEST_METHOD' => 'GET'), array("Content-Security-Policy: script-src 'self'")));
+}
+
+// The script itself, run in Node against a made-up browser.
+function test_db_guard_page_tries_twice_and_stops()
+{
+	if (trim((string) @shell_exec('command -v node 2>/dev/null')) === '') {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgr');
+	file_put_contents($file, 'var code = ' . json_encode(pg_db_guard_retry_script(30)) . ';' . <<<'JS'
+
+		var vm = require('vm'), out = {}, store = {}, clock = 1e12;
+		function open(o) {
+			o = o || {};
+			var b = { reloads: 0, wait: null, shown: {}, listeners: [] };
+			function el(id) { return { set hidden(v) { b.shown[id] = !v; } }; }
+			var win = {
+				Date: { now: function () { return clock; } },
+				Math: Object.assign(Object.create(Math), { floor: Math.floor, max: Math.max, random: function () { return o.random || 0; } }),
+				setTimeout: function (f, ms) { b.wait = ms / 1000; b.due = f; },
+				location: { pathname: o.path || '/a', search: '', reload: function () { b.reloads++; } },
+				document: {
+					hidden: !!o.hidden,
+					getElementById: el,
+					addEventListener: function (n, f) { b.listeners.push(f); },
+					removeEventListener: function (n, f) { b.listeners = b.listeners.filter(function (x) { return x !== f; }); }
+				}
+			};
+			Object.defineProperty(win, 'sessionStorage', { get: function () {
+				if (o.refused) { throw new Error('refused'); }
+				return {
+					getItem: function (k) { return k in store ? store[k] : null; },
+					setItem: function (k, v) { if (!o.deaf) { store[k] = String(v); } }
+				};
+			} });
+			win.window = win;
+			b.win = win;
+			vm.runInNewContext(code, win);
+			return b;
+		}
+		function brief(b) { return [b.wait, b.reloads, !!b.shown['pg-retry'], !!b.shown['pg-again']]; }
+
+		var a = open(); a.due(); out.first = brief(a);
+		clock += 31000; a = open({ random: 0.999 }); a.due(); out.second = brief(a);
+		clock += 41000; out.third = brief(open());
+		out.other = brief(open({ path: '/b' }));
+		clock += 11 * 60000; out.later = brief(open());
+		out.refused = brief(open({ refused: true, path: '/c' }));
+		out.deaf = brief(open({ deaf: true, path: '/d' }));
+
+		a = open({ hidden: true, path: '/e' }); a.due(); out.hidden = brief(a);
+		a.listeners.slice().forEach(function (f) { f(); }); out.stillHidden = brief(a);
+		a.win.document.hidden = false; a.listeners.slice().forEach(function (f) { f(); }); out.seen = brief(a);
+		out.left = a.listeners.length;
+		console.log(JSON.stringify(out));
+JS
+	);
+	$raw = (string) shell_exec('node ' . escapeshellarg($file) . ' 2>&1');
+	unlink($file);
+	$got = json_decode($raw, true);
+	pg_assert_true(is_array($got), $raw);
+
+	// Seconds to the next try, reloads, the sentence, the link.
+	pg_assert_same(array(30, 1, true, false), $got['first']);
+	pg_assert_same(array(40, 1, true, false), $got['second'], 'up to ten seconds more');
+	pg_assert_same(array(null, 0, false, true), $got['third'], 'then it stops and offers the link');
+	pg_assert_same(array(30, 0, true, false), $got['other'], 'each address counts for itself');
+	pg_assert_same(array(30, 0, true, false), $got['later'], 'a later outage starts again');
+	pg_assert_same(array(null, 0, false, false), $got['refused'], 'without storage it stays as it was');
+	pg_assert_same(array(null, 0, false, false), $got['deaf'], 'storage that keeps nothing would never stop');
+	pg_assert_same(0, $got['hidden'][1], 'a hidden tab waits');
+	pg_assert_same(0, $got['stillHidden'][1]);
+	pg_assert_same(1, $got['seen'][1], 'and tries when it is shown');
+	pg_assert_same(0, $got['left']);
+}

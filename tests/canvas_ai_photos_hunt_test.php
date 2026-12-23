@@ -54,7 +54,7 @@ function test_canvas_ai_photos_hunt_search_args_not_text()
 	});
 
 	pg_assert_same(array(), $raised, 'no PHP warning');
-	pg_assert_same('q is the words to search Openverse for.', $got['error']);
+	pg_assert_same('q is the words to search the free photos for.', $got['error']);
 	pg_assert_same('', $got['q']);
 
 	list($got, $raised) = canvas_ai_photos_hunt_quiet(function () {

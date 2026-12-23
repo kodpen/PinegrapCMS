@@ -1467,6 +1467,7 @@ function pg_submitted_form_list_kept_source($user)
     // "Was this helpful?" (includes/fn/kb_votes.php).
     // Narrowed to several pages (a form name), the list shows each row's page.
     $state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $list_tab = pg_list_tab_keep('view_submitted_forms', $state);
     $narrowed = pg_submitted_form_list_narrowed_forms($state);
     $page_column = ($narrowed && (count($narrowed) > 1) && (pg_submitted_form_list_page_pick($state) === ''));
     $columns = pg_submitted_form_list_columns($payment, true, $page_column);
@@ -1526,7 +1527,7 @@ function pg_submitted_form_list_kept_source($user)
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
         'search' => pg_submitted_form_list_search(),
         'levels' => $filter['sort_levels'],
-        'params_out' => array('list_tab' => pg_list_tab_keep('view_submitted_forms', $state)),
+        'params_out' => array('list_tab' => $list_tab),
         // A whole-list selection leaves out the forms submitted after it.
         'created' => 'forms.submitted_timestamp',
         'rows' => function ($records) use ($user, $quick_edit, $kb_votes) {
@@ -1539,7 +1540,7 @@ function pg_submitted_form_list_kept_source($user)
         },
         // The status and the form editor change in place, written by the
         // list's own screen as the submitted form screen writes them.
-        'edit' => array('url' => 'view_submitted_forms.php', 'columns' => $quick_edit),
+        'edit' => array('url' => 'view_submitted_forms.php?list_tab=' . rawurlencode($list_tab), 'columns' => $quick_edit),
     ));
 }
 
@@ -2133,52 +2134,6 @@ function pg_submitted_form_import_complete($cell)
     }
 
     return pg_submitted_form_import_status_words()[$status] ?? null;
-}
-
-/**
- * An imported cell of a date, date and time or time field as the add screen
- * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'. The export's ISO
- * form, the site's day and month order and the dotted Turkish date are read
- * (pg_date_input_iso()). An empty cell is ''; a value that is no real date
- * or time is null, so the caller leaves the field empty and names the line.
- * Other field types are returned as they are.
- *
- * @param mixed  $value
- * @param string $type the form field's type
- * @return string|null
- */
-function pg_submitted_form_import_value($value, $type)
-{
-    $value = (string) $value;
-
-    if (!in_array($type, array('date', 'date and time', 'time'), true)) {
-        return $value;
-    }
-
-    $value = trim($value);
-    if ($value === '') {
-        return '';
-    }
-
-    if ($type === 'date') {
-        $date = pg_date_input_iso($value);
-        return ($date !== '') ? $date : null;
-    }
-
-    if ($type === 'time') {
-        return validate_time($value) ? (string) prepare_form_data_for_input($value, 'time') : null;
-    }
-
-    if (!preg_match('/^(\S+?)(?:T|\s+)(\d.*)$/u', $value, $parts)) {
-        return null;
-    }
-
-    $date = pg_date_input_iso($parts[1]);
-    if (($date === '') || !validate_time($parts[2])) {
-        return null;
-    }
-
-    return $date . ' ' . prepare_form_data_for_input($parts[2], 'time');
 }
 
 /**

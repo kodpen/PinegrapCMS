@@ -4,6 +4,7 @@
 
 assets/js/workspace_editor.js
 assets/js/workspace_dates.js
+assets/js/workspace_send_key.js
 assets/js/workspace_recurrence.js
 assets/js/workspace_events.js
 assets/js/workspace_templates.js

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
 
 // The country codes the baseline's countries rows carry.
@@ -126,6 +127,49 @@ function test_install_region_default_is_the_united_states()
 	pg_assert_same(1, count($data['tax_zones']));
 	pg_assert_same('8.250', $data['tax_zones'][0]['tax_rate']);
 	pg_assert_same(array('US' => array('TX')), $data['tax_zones'][0]['states']);
+}
+
+// The date order and the clock are the language's, by the Unicode CLDR data;
+// every other value of the region stays as its file has it.
+function test_install_region_date_order_and_clock_follow_the_language()
+{
+	$expected = array(
+		'en' => array('month_day', 'twelve_hours'),
+		'tr' => array('day_month', 'twenty_four_hours'),
+		'de' => array('day_month', 'twenty_four_hours'),
+		'es' => array('day_month', 'twenty_four_hours'),
+		'fr' => array('day_month', 'twenty_four_hours'),
+	);
+
+	pg_assert_same(array(), array_values(array_diff(array_keys(pg_software_language_catalog()), array_keys($expected))), 'every shipped language is listed here');
+
+	foreach ($expected as $language => $formats) {
+		$data = pg_install_region_data(pg_install_region_for_language($language));
+		$statements = pg_install_region_statements($data, $language);
+		$config = end($statements);
+
+		pg_assert_contains("date_format = '" . $formats[0] . "'", $config, $language . ' date order');
+		pg_assert_contains("time_format = '" . $formats[1] . "'", $config, $language . ' clock');
+		pg_assert_contains("timezone = '" . $data['config']['timezone'] . "'", $config, $language . ' time zone');
+		pg_assert_contains("organization_country = '" . $data['config']['organization_country'] . "'", $config, $language . ' sample address');
+	}
+}
+
+// English and Turkish sites start with the values of their region file.
+function test_install_region_english_and_turkish_config_is_the_region_files()
+{
+	foreach (array('en' => 'default', 'tr' => 'tr') as $language => $region) {
+		$config = pg_install_region_data($region)['config'];
+		pg_assert_same($config, pg_install_region_config($config, $language), $language);
+	}
+}
+
+function test_install_region_language_outside_the_list_keeps_the_region_values()
+{
+	$config = pg_install_region_data('default')['config'];
+
+	pg_assert_same($config, pg_install_region_config($config, 'xx'));
+	pg_assert_same($config, pg_install_region_config($config, ''));
 }
 
 // The US territory MP is spelt as its name is (the starter dumps had

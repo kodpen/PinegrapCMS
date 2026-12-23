@@ -36,6 +36,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             order_date,
             discount,
             tax,
+            shipping,
             total,
             gift_card_discount,
             surcharge,
@@ -53,6 +54,9 @@ function get_order_receipt_in_plain_text_content($order_id)
 
     // The discount, tax and total the order was charged (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    // The shipping the order was charged stays after Shipping is switched off.
+    $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
 
     // Both are only accumulated by non-recurring items, but they are always read
     // when the totals are assembled below.
@@ -255,7 +259,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                     $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
                     
-                    $short_description .= ' - ' . $calendar_event['name'] . ' - ' . $calendar_event['date_and_time_range'];
+                    $short_description .= ' - ' . pg_tr_data_text((string) $calendar_event['name']) . ' - ' . $calendar_event['date_and_time_range'];
                 }
 
                 // "Pre-order, ships from <date>" when the line was sold on
@@ -481,7 +485,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             // if there is at least one product in non-recurring area for this ship to, then output header and product information
             if ($output_products) {
                 // if shipping is on and this ship to is a real ship to, then add header with ship to label
-                if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                if ($shipping_shown && ($ship_to_id != 0)) {
                     $output_ship_to_name = '';
 
                     // If multi-recipient shipping is enabled, then output ship to name.
@@ -584,7 +588,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                 }
 
                 // if shipping is on and this is a real ship to, output shipping row
-                if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                if ($shipping_shown && ($ship_to_id != 0)) {
                     // set shipping to true because we now know that this is a shipping order
                     $shipping = true;
 
@@ -648,7 +652,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             // if there is at least one product in recurring area for this ship to, then output header and product information
             if ($output_recurring_products) {
                 // if shipping is on and this ship to is a real ship to, then add header with ship to label
-                if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                if ($shipping_shown && ($ship_to_id != 0)) {
                     $output_ship_to_name = '';
 
                     // If multi-recipient shipping is enabled, then output ship to name.
@@ -921,8 +925,8 @@ function get_order_receipt_in_plain_text_content($order_id)
             if ($payment_period['exists'] == true) {
                 $output_payment_periods .= lang(array('string' => '{var:1} Subtotal', 'vars' => lang($payment_period_name))) . ': ' . prepare_price_for_output($payment_period['subtotal'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
                 
-                // if tax is on, prepare tax row
-                if (ECOMMERCE_TAX == true) {
+                // if tax is on or the order was charged tax, prepare tax row
+                if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, $payment_period['tax'])) {
 
                     // If the tax is negative then set it to zero.  The tax
                     // might be negative if there are negative price products.
@@ -935,7 +939,7 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                     $output_payment_periods .= lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name))) . ': ' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
                     
-                // else tax is off, so just update total
+                // else there is no tax to show, so just update total
                 } else {
                     $payment_period_total = $payment_period['subtotal'];
                 }

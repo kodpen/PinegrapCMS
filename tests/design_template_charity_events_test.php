@@ -65,7 +65,7 @@ function test_charity_events_pages_and_widgets()
 function test_charity_events_samples_are_to_come()
 {
 	$d = _test_charity_events_load();
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$samples = $d['pages']['event_new']['form']['sample_records'];
 	pg_assert_true(count($samples) >= 3, 'sample events');
 	foreach ($samples as $s) {

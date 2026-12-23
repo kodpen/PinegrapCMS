@@ -30,8 +30,8 @@ if (!defined('PG_ERP_ENTRY')) {
  *                                currency is shown but cannot be changed: the
  *                                own-currency balance is summed over movements
  *                                in that currency.
- * @param array|null $contact  The linked contact as erp_contact_summary()
- *                                reads it, or null for none
+ * @param array|null $connected  erp_connected_records() of the contact the
+ *                                form carries, or null for none
  * @param array|null $account  The stored account (edit screen), for the
  *                                e-Invoice state under the tax number
  * @param bool     $with_notes  Close with the Notes card. The create screen
@@ -39,7 +39,7 @@ if (!defined('PG_ERP_ENTRY')) {
  *                                (erp_account_form_notes_card()).
  * @return string  HTML
  */
-function erp_account_form_cards($liveform, $with_opening = false, $currency_locked = false, $contact = null, $account = null, $with_notes = true)
+function erp_account_form_cards($liveform, $with_opening = false, $currency_locked = false, $connected = null, $account = null, $with_notes = true)
 {
     $kind_options = array();
     $kind_options[lang('Customer')] = 'customer';
@@ -465,7 +465,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
     </div>';
     }
 
-    $output .= erp_account_form_contact_card($liveform, $contact);
+    $output .= erp_account_form_contact_card($liveform, $connected, $with_opening);
 
     if ($with_notes) {
         $output .= erp_account_form_notes_card($liveform);
@@ -579,109 +579,40 @@ function erp_account_form_einvoice_state($account)
 }
 
 /**
- * The contact behind the account, as one line of the summary column.
- *
- * @param array $contact  erp_contact_summary()
- * @return string  HTML
- */
-function erp_account_form_contact_summary($contact)
-{
-    $lines = array();
-
-    if ($contact['company'] !== '' && $contact['person'] !== '') {
-        $lines[] = h($contact['company']);
-    }
-    if ($contact['email'] !== '') {
-        $lines[] = '<a href="mailto:' . h($contact['email']) . '" class="pg-link-body-emphasis">' . h($contact['email']) . '</a>';
-    }
-    if ($contact['phone'] !== '') {
-        $lines[] = h($contact['phone']);
-    }
-    $place = trim(implode(' ', array_filter(array($contact['district'], $contact['city'], $contact['state'] ?? ''), 'strlen')));
-    if ($place !== '') {
-        $lines[] = h($place);
-    }
-
-    // Each button leads to a screen with its own door (contacts access and
-    // the contact's groups, or the user screen's role rule); an ERP clerk
-    // the door refuses reads the order count and the user as plain text.
-    $can_open_contact = pg_can_open_contact(null, (int) $contact['id']);
-    $viewer = array('role' => defined('USER_ROLE') ? (int) USER_ROLE : 3);
-
-    $links = array();
-    if ($can_open_contact) {
-        $links[] = '<a href="edit_contact.php?id=' . (int) $contact['id'] . '" class="btn btn-sm btn-outline theme-secondary"><i class="bi bi-person-vcard me-1"></i>' . lang('Contact') . '</a>';
-    }
-
-    if (defined('ECOMMERCE') && ECOMMERCE) {
-        $orders_label = '<i class="bi bi-bag me-1"></i>' . h(lang(array('string' => '{var:1} order(s)', 'vars' => (int) $contact['orders'])));
-        $links[] = $can_open_contact
-            ? '<a href="view_orders_for_contact.php?id=' . (int) $contact['id'] . '" class="btn btn-sm btn-outline theme-secondary">' . $orders_label . '</a>'
-            : '<span class="small fg-secondary align-self-center">' . $orders_label . '</span>';
-    }
-
-    if ($contact['user_id'] > 0) {
-        $user_label = '<i class="bi bi-person-badge me-1"></i>' . h(lang(array('string' => 'User: {var:1}', 'vars' => $contact['username'])));
-        $links[] = pg_can_open_user($viewer, $contact['user_role'] ?? 0)
-            ? '<a href="edit_user.php?id=' . (int) $contact['user_id'] . '" class="btn btn-sm btn-outline theme-secondary">' . $user_label . '</a>'
-            : '<span class="small fg-secondary align-self-center">' . $user_label . '</span>';
-    }
-
-    // The contact's own picture, at the size the rest of the panel uses for
-    // a person. No picture, no box: an empty grey square beside every name
-    // would be noise, and the name is doing the work anyway.
-    $photo = ((string) ($contact['picture'] ?? '') !== '')
-        ? '<img class="img-thumbnail lazy flex-shrink-0" style="width:56px;height:56px;object-fit:cover;" alt=""'
-            . ' src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif"'
-            . ' data-src="' . h((string) $contact['picture']) . '" />'
-        : '';
-
-    return '
-                    <div class="d-flex align-items-start gap-5">
-                        ' . $photo . '
-                        <div class="flex-grow-1 min-w-0">
-                            <div class="fw-bold">' . h($contact['name']) . '</div>
-                            ' . (($lines !== array()) ? '<div class="small fg-secondary">' . implode('<br>', $lines) . '</div>' : '') . '
-                            ' . (($links !== array()) ? '<div class="d-flex flex-wrap gap-3 mt-3">' . implode('', $links) . '</div>' : '') . '
-                        </div>
-                    </div>';
-}
-
-/**
  * The card that ties the account to a contact.
  *
  * The hidden contact_id is what is saved; the search box fills it, the
- * unlink button empties it. The summary column shows the contact that is
- * linked now, and on a pick the script draws what it knows from the search
- * result - the user behind the contact and the order count appear after the
- * save, when the row is read again.
+ * unlink button empties it. Beside them stand the connected records, and on
+ * a pick the script draws in their place what the search answered - the user
+ * behind the contact and the order count appear after the save, when the row
+ * is read again.
  *
  * @param liveform   $liveform
- * @param array|null $contact  erp_contact_summary() of the linked contact
+ * @param array|null $connected  erp_connected_records() of the form's contact
+ * @param bool       $creating   the account is new: what is left empty is
+ *                               filled from the contact when it is saved
  * @return string  HTML
  */
-function erp_account_form_contact_card($liveform, $contact)
+function erp_account_form_contact_card($liveform, $connected, $creating = false)
 {
-    $contact_id = (int) $liveform->get_field_value('contact_id');
-    $is_linked = is_array($contact) && ((int) $contact['id'] === $contact_id) && ($contact_id > 0);
+    $output_records = erp_connected_records_html($connected);
+    $has_contact = ($output_records !== '');
+    $contact_url = $has_contact ? $connected['records']['contact']['url'] : '';
 
-    $output_summary = $is_linked
-        ? erp_account_form_contact_summary($contact)
-        : '<div class="fg-secondary">' . lang('No contact is linked to this account.') . '</div>';
+    // Taken away by the script once another contact is picked.
+    $output_open = ($contact_url !== '')
+        ? '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($contact_url) . '" data-erp-contact-open>' . h(lang('Open contact')) . '</a>'
+        : '';
+
+    if (!$has_contact) {
+        $output_records = '<div class="fg-secondary">' . lang('No contact is linked to this account.') . '</div>';
+    }
 
     $scope = erp_contact_search_scope();
 
     // The read-only accountant reads who is linked: no search, no Unlink.
     if ($scope === 'none') {
-        return '
-    <div class="card my-7" data-erp-contact-card>
-        <h2 class="card-header bg-reset border-0 pg-title-section">
-            ' . lang('Linked Contact') . '
-        </h2>
-        <div class="card-body">
-            ' . $output_summary . '
-        </div>
-    </div>';
+        return pg_person_card_shell_html('my-7', $output_records, $output_open);
     }
 
     // The box and an empty answer say what can be typed.
@@ -689,12 +620,8 @@ function erp_account_form_contact_card($liveform, $contact)
     $placeholder = $search_all ? lang('Name, company or e-mail address') : lang('Name or company');
     $no_results = $search_all ? lang('No contacts found.') : lang('No contacts found. Only names and companies are searched.');
 
-    return '
-    <div class="card my-7" data-erp-contact-card data-erp-contacts-url="get_erp_contacts.php" data-erp-own-account="' . (int) $liveform->get_field_value('id') . '">
-        <h2 class="card-header bg-reset border-0 pg-title-section">
-            ' . lang('Linked Contact') . '
-        </h2>
-        <div class="card-body">
+    return pg_person_card_shell_html('my-7', '
+        <div data-erp-contact-card data-erp-contacts-url="get_erp_contacts.php" data-erp-own-account="' . (int) $liveform->get_field_value('id') . '">
             ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'contact_id', 'name' => 'contact_id')) . '
             <div class="row">
                 <div class="col-12 md:col-6 my-3 position-relative">
@@ -702,17 +629,14 @@ function erp_account_form_contact_card($liveform, $contact)
                     <input type="text" id="contact_search" class="form-control" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="erp_contact_results" aria-expanded="false" placeholder="' . h($placeholder) . '" data-erp-contact-search />
                     <div class="menu shadow-sm w-100" id="erp_contact_results" data-erp-contact-results></div>
                     <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-erp-contact-status></div>
-                    <div class="form-text">' . lang('Orders placed by the linked contact are billed to this account, and the contact screen shows the balance. One contact links to one account.') . '</div>
+                    <div class="form-text">' . lang('Orders placed by the linked contact are billed to this account, and the contact screen shows the balance. One contact links to one account.')
+                        . ($creating ? ' ' . lang('E-mail, phone and address left empty are filled in from the contact when the account is created; the tax number is not.') : '') . '</div>
                 </div>
                 <div class="col-12 md:col-6 my-3">
-                    <div class="form-label d-flex align-items-center">
-                        <span>' . lang('Contact') . '</span>
-                        <button type="button" class="btn btn-sm btn-link pg-link-danger ms-auto no-submit' . ($is_linked ? '' : ' d-none') . '" data-erp-contact-unlink><i class="bi bi-x-circle me-1"></i>' . lang('Unlink') . '</button>
-                    </div>
-                    <div data-erp-contact-summary>' . $output_summary . '</div>
+                    <div data-erp-contact-summary>' . $output_records . '</div>
+                    <button type="button" class="pg-button pg-button-ghost pg-button-sm fg-danger mt-3 no-submit" data-erp-contact-unlink' . ($has_contact ? '' : ' hidden') . '><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Unlink')) . '</button>
                 </div>
             </div>
-        </div>
         <script>
         (function () {
             var card = document.querySelector("[data-erp-contact-card]");
@@ -724,7 +648,9 @@ function erp_account_form_contact_card($liveform, $contact)
             var summary = card.querySelector("[data-erp-contact-summary]");
             var unlink = card.querySelector("[data-erp-contact-unlink]");
             var status = card.querySelector("[data-erp-contact-status]");
+            var open = document.querySelector("[data-erp-contact-open]");
             var texts = ' . json_encode(array(
+                'kind' => lang('Contact'),
                 'none' => lang('No contact is linked to this account.'),
                 'noResults' => $no_results,
                 'pending' => lang('Linked when the account is saved.'),
@@ -752,10 +678,14 @@ function erp_account_form_contact_card($liveform, $contact)
                 if (contact.company && contact.company !== contact.name) { lines.push(escapeHtml(contact.company)); }
                 if (contact.email) { lines.push(escapeHtml(contact.email)); }
                 if (contact.city) { lines.push(escapeHtml(contact.city)); }
-                summary.innerHTML = "<div class=\"fw-bold\">" + escapeHtml(contact.name) + "</div>"
-                    + (lines.length ? "<div class=\"small fg-secondary\">" + lines.join("<br>") + "</div>" : "")
-                    + "<div class=\"small fg-emphasis-warning mt-3\"><i class=\"bi bi-info-circle me-1\"></i>" + escapeHtml(texts.pending) + "</div>";
-                unlink.classList.remove("d-none");
+                // The look of a row of pg_person_rows_html().
+                summary.innerHTML = "<div class=\"d-flex flex-column gap-3\"><div class=\"pg-contact-card\">"
+                    + "<span class=\"pg-contact-pic d-inline-flex align-items-center justify-content-center bg-subtle-secondary fg-secondary fs-xl\" aria-hidden=\"true\"><i class=\"bi bi-person\"></i></span>"
+                    + "<span class=\"pg-contact-who text-break\"><b>" + escapeHtml(contact.name) + "</b><span>" + escapeHtml(texts.kind) + "</span>"
+                    + lines.map(function (line) { return "<span>" + line + "</span>"; }).join("") + "</span></div>"
+                    + "<div class=\"small fg-emphasis-warning\"><i class=\"bi bi-info-circle me-1\" aria-hidden=\"true\"></i>" + escapeHtml(texts.pending) + "</div></div>";
+                unlink.hidden = false;
+                if (open) { open.remove(); open = null; }
                 // The picked result goes with the list: focus returns to the
                 // box instead of falling to the page.
                 close();
@@ -834,11 +764,14 @@ function erp_account_form_contact_card($liveform, $contact)
                 hidden.value = "0";
                 summary.innerHTML = "<div class=\"fg-secondary\">" + escapeHtml(texts.none) + "</div>"
                     + "<div class=\"small fg-emphasis-warning mt-3\"><i class=\"bi bi-info-circle me-1\"></i>" + escapeHtml(texts.unlinkPending) + "</div>";
-                unlink.classList.add("d-none");
+                unlink.hidden = true;
+                if (open) { open.remove(); open = null; }
+                // The button that held the focus is gone.
+                input.focus();
             });
         })();
         </script>
-    </div>';
+        </div>', $output_open);
 }
 
 /**

@@ -255,7 +255,16 @@ function api_store_currency_prepare($params, $row) {
 
 	$values['exchange_rate'] = api_store_currency_rate_stored($values['exchange_rate'], $values['base']);
 
-	return array('id' => $id, 'values' => $values, 'kept' => api_store_currency_kept($row, $values));
+	$kept = api_store_currency_kept($row, $values);
+
+	// One change of the base at a time (includes/fn/base_move.php).
+	if (($message = pg_base_move_save_refusal($id, $values, $kept)) !== '') {
+
+		api_fail(409, 'base_move_open', $message, 'base');
+
+	}
+
+	return array('id' => $id, 'values' => $values, 'kept' => $kept);
 
 }
 

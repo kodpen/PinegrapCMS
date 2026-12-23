@@ -76,6 +76,7 @@ function get_order_receipt_content($properties) {
             orders.status,
             orders.discount,
             orders.tax,
+            orders.shipping,
             orders.total,
             orders.gift_card_discount,
             orders.surcharge,
@@ -148,6 +149,9 @@ function get_order_receipt_content($properties) {
     // The discount, tax and total the order was charged, not the ones of the
     // cart the visitor may have filled since (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    // The shipping the order was charged stays after Shipping is switched off.
+    $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
 
     if ($layout_type == 'system') {
 
@@ -745,7 +749,7 @@ function get_order_receipt_content($properties) {
                 // if there is at least one product in non-recurring folder for this ship to, then output header and product information
                 if ($output_products) {
                     // if shipping is on and this ship to is a real ship to, then add header with ship to label
-                    if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                    if ($shipping_shown && ($ship_to_id != 0)) {
                         $output_ship_to_name = '';
 
                         // If multi-recipient shipping is enabled, then output ship to name.
@@ -845,7 +849,7 @@ function get_order_receipt_content($properties) {
                     }
 
                     // if shipping is on and this is a real ship to, output shipping row
-                    if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                    if ($shipping_shown && ($ship_to_id != 0)) {
                         // set shipping to true because we now know that this is a shipping order
                         $shipping = true;
 
@@ -932,7 +936,7 @@ function get_order_receipt_content($properties) {
                 // if there is at least one product in recurring folder for this ship to, then output header and product information
                 if ($output_recurring_products) {
                     // if shipping is on and this ship to is a real ship to, then add header with ship to label
-                    if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                    if ($shipping_shown && ($ship_to_id != 0)) {
                         $output_ship_to_name = '';
 
                         // If multi-recipient shipping is enabled, then output ship to name.
@@ -1247,8 +1251,8 @@ function get_order_receipt_content($properties) {
                             <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['subtotal'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
                         </tr>';
                         
-                    // if tax is on, prepare tax row
-                    if (ECOMMERCE_TAX == true) {
+                    // if tax is on or the order was charged tax, prepare tax row
+                    if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, $payment_period['tax'])) {
 
                         // If the tax is negative then set it to zero.  The tax
                         // might be negative if there are negative price products.
@@ -1661,7 +1665,7 @@ function get_order_receipt_content($properties) {
         // then remember that there are arrival dates, so we can output
         // arrival date info for each recipient.
         if (
-            ECOMMERCE_SHIPPING
+            $shipping_shown
             and db_value(
                 "SELECT id
                 FROM arrival_dates
@@ -1722,7 +1726,7 @@ function get_order_receipt_content($properties) {
             // Named in the order's language.
             $recipient['country'] = pg_geo_country_label($recipient['country'] ?? '', $recipient['country_code'] ?? '');
 
-            if (ECOMMERCE_SHIPPING and $recipient['shipping']) {
+            if ($shipping_shown and $recipient['shipping']) {
 
                 $recipient['ship_to_heading'] = true;
 
@@ -2077,7 +2081,7 @@ function get_order_receipt_content($properties) {
                     $taxable_items = true;
                 }
                 
-                if (ECOMMERCE_SHIPPING and $item['shippable']) {
+                if ($shipping_shown and $item['shippable']) {
                     $shippable_items = true;
                 }
 
@@ -2166,7 +2170,8 @@ function get_order_receipt_content($properties) {
             $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
         }
 
-        if ($shippable_items) {
+        // The cost counts also when its product no longer ships or is gone.
+        if ($shippable_items or ($shipping > 0)) {
             $total += $shipping;
 
             $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html');
@@ -2269,7 +2274,7 @@ function get_order_receipt_content($properties) {
 
                     $payment_period['total'] = $payment_period['subtotal'];
 
-                    if (ECOMMERCE_TAX) {
+                    if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, $payment_period['tax'])) {
 
                         // If the tax is negative then set it to zero.  The tax
                         // might be negative if there are negative price products.

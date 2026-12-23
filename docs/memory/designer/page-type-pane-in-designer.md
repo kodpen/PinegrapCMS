@@ -4,7 +4,7 @@ description: Designer settings Page Type pane: a classic page's type fields, Lay
 ---
 
 ## Which page gets the pane?
-- A saved page of the design whose `page_type` is not `standard` (the server answers "no settings of its own" for a type without fields or layout, `pg_page_type_pane_has_fields()`): a classic page converted into a design keeps its type and draws its system region from it. `pg_designer_load_pages()` and the editor's page objects carry `page_type`; `_sdPageTypeSync(p)` (from `_pgLoadPageIntoFields()`) shows the pill (`tab-page-type-btn`, printed `d-none`) and drops another page's fields.
+- A saved page of the design whose `page_type` is not `standard` (the server answers "no settings of its own" for a type without fields or layout, `pg_page_type_pane_has_fields()`): a classic page converted into a design keeps its type and draws its system region from it. the pane shows by the page object's `page_type` ([[page-type-pane-shown]]); `_sdPageTypeSync(p)` (from `_pgLoadPageIntoFields()`) shows the pill (`tab-page-type-btn`, printed `d-none`) and drops another page's fields.
 - `edit_page.php` sends every visual-design page to the designer, so without the pane a converted page's type fields (product group, columns, next page…) and Layout Type were out of reach.
 
 ## How are the fields read and saved?

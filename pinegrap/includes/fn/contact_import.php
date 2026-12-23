@@ -69,8 +69,75 @@ function pg_contact_import_csv_escape($path, $uploaded = 'is_uploaded_file')
 }
 
 /**
- * One cell of the row as pg_import_contact_value() reads it, with the
- * contact form's limits on the commission rate: a negative one lost its
+ * The contacts columns that hold a number a spreadsheet can damage: long
+ * ones are shortened, first zeros dropped. Pure.
+ *
+ * @return array contacts column => true
+ */
+function pg_contact_import_number_columns()
+{
+    return array(
+        'business_phone' => true, 'business_fax' => true,
+        'home_phone' => true, 'home_fax' => true, 'mobile_phone' => true,
+        'business_zip_code' => true, 'home_zip_code' => true,
+        'member_id' => true, 'affiliate_code' => true,
+    );
+}
+
+/**
+ * The cell when it is a number the spreadsheet shortened (9,05321E+11) in
+ * one of those columns: its digits are lost, so it is no value. Pure.
+ *
+ * @param string $column contacts column
+ * @param mixed  $cell
+ * @return string the cell, '' when it is not such a number
+ */
+function pg_contact_import_shortened($column, $cell)
+{
+    $text = trim((string) $cell);
+
+    return (isset(pg_contact_import_number_columns()[$column]) && pg_sheet_shortened_number($text)) ? $text : '';
+}
+
+/**
+ * The problems of the row's shortened numbers, for a row that is not
+ * imported: pg_contact_import_value() names them in one that is.
+ *
+ * @param array $row          the cells by file column
+ * @param array $column_names file column index => contacts column
+ * @param array $columns      file column index => heading as written
+ * @return string[]
+ */
+function pg_contact_import_shortened_problems($row, $column_names, $columns)
+{
+    $problems = array();
+
+    foreach ($column_names as $key => $column) {
+        if (pg_contact_import_shortened($column, $row[$key] ?? '') !== '') {
+            $problems[] = pg_contact_import_value($column, $row[$key], 0, trim((string) ($columns[$key] ?? $column)))['problem'];
+        }
+    }
+
+    return $problems;
+}
+
+/**
+ * Whether a heading is a column the contacts export writes and the import
+ * leaves out on purpose, so it is not named as unknown: mail_status says
+ * whether e-mail to the address is stopped. Pure.
+ *
+ * @param mixed $heading the heading as written
+ * @return bool
+ */
+function pg_contact_import_export_only($heading)
+{
+    return strtolower(trim((string) $heading)) === 'mail_status';
+}
+
+/**
+ * One cell of the row as pg_import_contact_value() reads it. A number the
+ * spreadsheet shortened is left empty with a problem. The commission rate
+ * has the contact form's limits: a negative one lost its
  * minus and one above 100 would credit the affiliate more than the order is
  * worth. Such a rate, or a text that is no number, is left empty (the
  * default rate) with a problem.
@@ -83,6 +150,12 @@ function pg_contact_import_csv_escape($path, $uploaded = 'is_uploaded_file')
  */
 function pg_contact_import_value($column, $cell, $max_length, $heading)
 {
+    $shortened = pg_contact_import_shortened($column, $cell);
+
+    if ($shortened !== '') {
+        return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: the spreadsheet shortened the number to {var:2}, so it was left empty. Format the column as text and save the file again.', 'vars' => array($heading, $shortened))));
+    }
+
     $read = pg_import_contact_value($column, $cell, $max_length, $heading);
 
     if ($column !== 'affiliate_commission_rate') {
@@ -100,8 +173,8 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
 
 /**
  * Whether the row would make a contact with nothing in it: no value in any
- * column the import knows, a permission, a date or a commission rate alone
- * not counting. Asked after a refused address was emptied.
+ * column the import knows, a permission, a date, a commission rate or a
+ * number the spreadsheet shortened not counting. Asked after a refused address was emptied.
  *
  * @param array $row          the cells by file column
  * @param array $column_names file column index => contacts column
@@ -112,7 +185,9 @@ function pg_contact_import_row_empty($row, $column_names)
     $flags = pg_import_contact_yes_no_columns() + array('expiration_date' => true, 'affiliate_commission_rate' => true);
 
     foreach ($column_names as $key => $column) {
-        if (!isset($flags[$column]) && (trim((string) ($row[$key] ?? '')) !== '')) {
+        $cell = $row[$key] ?? '';
+
+        if (!isset($flags[$column]) && (trim((string) $cell) !== '') && (pg_contact_import_shortened($column, $cell) === '')) {
             return false;
         }
     }

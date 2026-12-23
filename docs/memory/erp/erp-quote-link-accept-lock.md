@@ -5,6 +5,7 @@ description: Guest link Sign and accept under the quote's row lock (#11860): one
 
 ## What happens when the customer presses Sign and accept? (#11860)
 - `erp_quote_link_accept()` (`includes/erp/quote_links.php`) opens a transaction (`erp_tx_begin()`), locks the quote row (`SELECT … FOR UPDATE`), then reads the link's state, the refusal and the shown hash.
+- The lock is the transaction's first statement; the quote's id comes from the link read before the transaction. A plain read between the two fixes the snapshot (REPEATABLE READ): a quote staff saved while the request waited was signed by its old lines and accepted with the new total. (#18420)
 - Under the lock: the link is claimed (`used_at`), the signature stored (`erp_signature_store()`), the quote moved with `erp_quote_set_status(…, 'accepted', 0)`. Its answer is checked.
 - A refused move (or any refused step, or a failed commit) rolls back and the customer reads "This quote can no longer be accepted through this link." The panel's own refusal text is not shown: it speaks to staff.
 - After the rollback the signature row, its `files` row, the drawing on disk and the claim are undone again by hand, for a table still MyISAM (data/table-engines-and-row-size.md).

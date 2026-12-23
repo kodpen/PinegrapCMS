@@ -25,11 +25,13 @@
  *   box.open({query}); box.close(after); box.isOpen(); box.query(typed)
  *
  * An answer is {query, note, empty, plain, groups: [{title, icon, count,
- * action: {label, run}, items: [{title, sub, icon, date, overdue, done,
- * …}]}]}: note stands above the groups, empty replaces the "nothing"
- * words, plain leaves the words unmarked, count false leaves a group's
- * number out. choose() gets the item as it came; the function it returns
- * runs once the window has closed, nothing returned keeps the window open.
+ * action: {label, run}, more: {label, load}, items: [{title, sub, icon,
+ * date, overdue, done, …}]}]}: note stands above the groups, empty replaces
+ * the "nothing" words, plain leaves the words unmarked, count false leaves a
+ * group's number out. more draws a last line under the group; load() gives a
+ * Promise of {items, more}, the lines that follow and the next such line, or
+ * none. choose() gets the item as it came; the function it returns runs once
+ * the window has closed, nothing returned keeps the window open.
  *
  * What the source sends is written with textContent, the found words marked
  * with <mark> nodes built here. A source that fails rejects with the
@@ -158,7 +160,11 @@
         var ui = null;
         var state = {
             open: false,
+            // The lines on the screen: {data, node}, or {more, node} for the
+            // line that reads further ones of the group it holds.
             items: [],
+            // The answer they were drawn from.
+            shown: null,
             active: -1,
             serial: 0,
             timer: null,
@@ -333,20 +339,67 @@
                 return;
             }
 
+            wait(asked, mine, function (data) {
+                draw(data || {}, false);
+            }, showFailed);
+        }
+
+        // Waits for the answer of the search numbered mine, under the
+        // waiting sign when it is slow; a newer search drops it.
+        function wait(asked, mine, done, failed) {
             state.waiting = mine;
             state.sign = setTimeout(showWaiting, SIGN_DELAY);
 
             asked.then(function (data) {
                 if (mine === state.serial) {
                     waitOver();
-                    draw(data || {}, false);
+                    done(data);
                 }
             }).catch(function (error) {
                 if (mine === state.serial) {
                     waitOver();
-                    showFailed(error);
+                    failed(error);
                 }
             });
+        }
+
+        // The lines that follow in a group, added under it: the first new
+        // one is active. When they do not come, the reason stands above the
+        // line that asks for them, which stays active to ask again.
+        function loadMore(group) {
+            // An answer on its way belongs to the words in the field.
+            if (state.waiting || state.timer) {
+                return;
+            }
+
+            var data = state.shown;
+
+            wait(group.more.load(), ++state.serial, function (answer) {
+                var next = lineOf(group);
+
+                group.items = group.items.concat((answer && answer.items) || []);
+                group.more = (answer && answer.more) || null;
+                group.failed = '';
+                redraw(data, next);
+            }, function (error) {
+                group.failed = failText(error);
+                redraw(data, lineOf(group));
+            });
+        }
+
+        // The place of a group's "more" line among the lines.
+        function lineOf(group) {
+            return state.items.findIndex(function (entry) { return entry.more === group; });
+        }
+
+        // The same answer drawn again with that line active, the list left
+        // where it was scrolled to.
+        function redraw(data, active) {
+            var top = ui.list.scrollTop;
+
+            draw(data, false);
+            ui.list.scrollTop = top;
+            setActive(Math.min(active, state.items.length - 1));
         }
 
         // The lines of the words before stay under the sign; where there is
@@ -391,11 +444,17 @@
         // The server's own reason, else the caller's words. A request that
         // never arrived rejects with a TypeError in the browser's words,
         // which are not the panel's.
-        function showFailed(error) {
-            var note = showNote(root.pgPanelSearchFailText((error instanceof TypeError) ? null : error, options.text('failed')));
+        function failText(error) {
+            return root.pgPanelSearchFailText((error instanceof TypeError) ? null : error, options.text('failed'));
+        }
 
+        function alarm(note) {
             note.classList.add('fg-danger');
             note.setAttribute('role', 'alert');
+        }
+
+        function showFailed(error) {
+            alarm(showNote(failText(error)));
         }
 
         // resting: the answer of the empty field, whose first line is not
@@ -404,6 +463,7 @@
             var count = 0;
 
             wipe();
+            state.shown = data;
 
             if (data.note) {
                 ui.list.appendChild(el('div', 'pg-search-window-note', data.note));
@@ -419,6 +479,14 @@
                     addRow(item, data.plain ? '' : data.query);
                     count++;
                 });
+
+                if (group.failed) {
+                    alarm(ui.list.appendChild(el('div', 'pg-search-window-note', group.failed)));
+                }
+
+                if (group.more) {
+                    addMore(group);
+                }
             });
 
             if (!count) {
@@ -460,14 +528,9 @@
         }
 
         function addRow(item, query) {
-            var index = state.items.length;
             var row = el('div', 'pg-search-window-item' + (item.done ? ' pg-search-window-done' : ''));
             var face = options.face ? options.face(item) : null;
             var side = options.side ? options.side(item) : null;
-
-            row.id = options.id + '-opt-' + index;
-            row.setAttribute('role', 'option');
-            row.setAttribute('aria-selected', 'false');
 
             if (!face) {
                 face = el('span', 'pg-search-window-icon');
@@ -497,6 +560,26 @@
                 row.appendChild(side);
             }
 
+            addLine(row, { data: item, node: row });
+        }
+
+        function addMore(group) {
+            var row = el('div', 'pg-search-window-item pg-search-window-more');
+            var sign = row.appendChild(el('span', 'pg-search-window-icon'));
+
+            sign.appendChild(icon('bi-chevron-down'));
+            row.appendChild(el('div', 'pg-search-window-main', group.more.label));
+            addLine(row, { more: group, node: row });
+        }
+
+        // A line the arrow keys, the pointer and Enter reach.
+        function addLine(row, entry) {
+            var index = state.items.length;
+
+            row.id = options.id + '-opt-' + index;
+            row.setAttribute('role', 'option');
+            row.setAttribute('aria-selected', 'false');
+
             row.addEventListener('mousemove', function () {
                 if (state.active !== index) {
                     setActive(index);
@@ -507,7 +590,7 @@
                 choose(index, false);
             });
 
-            state.items.push({ data: item, node: row });
+            state.items.push(entry);
             ui.list.appendChild(row);
         }
 
@@ -574,6 +657,12 @@
 
         function choose(index, shift) {
             var entry = state.items[index];
+
+            if (entry && entry.more) {
+                loadMore(entry.more);
+                return;
+            }
+
             var after = entry ? options.choose(entry.data, { shift: !!shift }) : null;
 
             if (after) {

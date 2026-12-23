@@ -374,19 +374,19 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
 
     if ($issued['card_id'] <= 0) {
-        db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "'
+        db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "', " . pg_order_touch_sql() . "
             WHERE (id = '" . (int) $order['id'] . "') AND (refund_status = 'refunded') AND (refunded_at = '" . $now . "')");
 
         return $fail(lang('The store credit could not be written.'));
     }
 
-    db("UPDATE orders SET refund_reference = '" . e(pg_credit_refund_reference($issued['card_id'])) . "'
+    db("UPDATE orders SET refund_reference = '" . e(pg_credit_refund_reference($issued['card_id'])) . "', " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order['id'] . "'");
 
     $payment = min($amount, (int) $owed['payment']);
 
     if ($payment > 0) {
-        db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . $payment . " WHERE id = '" . (int) $order['id'] . "'");
+        db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . $payment . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $order['id'] . "'");
     }
 
     $has_notes = pg_schema_has('order_refunds', 'notes');

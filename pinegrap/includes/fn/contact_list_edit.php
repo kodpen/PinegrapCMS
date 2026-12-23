@@ -411,9 +411,10 @@ function pg_contact_quick_stored($contact_id)
 /**
  * Write one quick edit from the contacts list by the contact screen's
  * rules: the editor reaches the contact (validate_contact_access()), an
- * e-mail address is valid, and a new address or opt-in status is given to
- * every contact with that address as the screen's save gives it
- * (pg_contact_form_sync_opt_in()). The row is stamped, the audit trail and
+ * e-mail address is valid, a new opt-in status is given to every contact
+ * with that address as the screen's save gives it
+ * (pg_contact_form_sync_opt_in()), and an address that opted out stays so
+ * when a contact is moved to it (pg_email_keep_opt_out()). The row is stamped, the audit trail and
  * the site log told. The answer draws the row as the list does, in the
  * view it shows: a name change redraws the picture's letters too.
  *
@@ -426,12 +427,14 @@ function pg_contact_quick_stored($contact_id)
  * @param string|null $was   the value the cell opened with (pg_list_edit_was());
  *                           the groups cell applies its change to the groups
  *                           stored now (pg_contact_quick_groups_merge())
+ * @param mixed  $list_tab   the key of the page's filters (includes/fn/list_tab.php)
  * @return array the answer for pg_list_edit_reply()
  */
-function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, array $groups = array(), $was = null)
+function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, array $groups = array(), $was = null, $list_tab = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
     $refuse = function ($message, $code = 'invalid') {
         return array('ok' => false, 'code' => $code, 'message' => $message);
@@ -459,7 +462,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
 
         $now = pg_contact_quick_group_value(pg_contact_quick_member_ids($contact_id), $groups);
 
-        return pg_contact_quick_answer($user, $contact_id, $field, $now, $filter);
+        return pg_contact_quick_answer($user, $contact_id, $field, $now, $filter, $list_tab);
     }
 
     $was = pg_contact_quick_edit_value($field, $stored, $filter);
@@ -489,9 +492,13 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
 
         $after = pg_contact_quick_stored($contact_id) ?: $stored;
 
-        // The other contacts with this address take its opt-in status.
-        if (($field === 'email') || ($field === 'opt_in')) {
+        // The other contacts with this address take a switched opt-in; a new
+        // address keeps an opt-out one of its contacts has.
+        if ($field === 'opt_in') {
             pg_contact_form_sync_opt_in($contact_id, (string) $after['email_address'], (string) $after['opt_in']);
+        } elseif ($field === 'email') {
+            pg_email_keep_opt_out($contact_id, (string) $after['email_address']);
+            pg_email_move_waiting_mail($stored['email_address'], $after['email_address']);
         }
 
         pg_audit_record('update', 'contacts', $contact_id, $audit_before);
@@ -501,7 +508,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
         $stored = $after;
     }
 
-    return pg_contact_quick_answer($user, $contact_id, $field, pg_contact_quick_edit_value($field, $stored, $filter), $filter);
+    return pg_contact_quick_answer($user, $contact_id, $field, pg_contact_quick_edit_value($field, $stored, $filter), $filter, $list_tab);
 }
 
 /**
@@ -513,12 +520,14 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
  * @param string $field
  * @param string $now    the value the field opens with next
  * @param string $filter
+ * @param mixed  $list_tab the key of the page's filters; without a known one
+ *                         the filters picked last count
  * @return array
  */
-function pg_contact_quick_answer($user, $contact_id, $field, $now, $filter)
+function pg_contact_quick_answer($user, $contact_id, $field, $now, $filter, $list_tab = '')
 {
-    // The row as the list draws it, in the view it shows.
-    $source = pg_contact_list_source($user, array('filter' => (string) $filter));
+    // The row as the list draws it, in the view and by the filters it shows.
+    $source = pg_contact_list_source($user, array('filter' => (string) $filter, 'list_tab' => $list_tab));
     $row = $source ? pg_list_table_record_row($source, $contact_id) : null;
     $answer = array('ok' => true, 'value' => $now)
         + pg_list_table_edit_answer($row, $field, ($row && isset($row['cells'])) ? array_keys($row['cells']) : array());

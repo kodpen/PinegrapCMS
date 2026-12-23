@@ -2417,6 +2417,14 @@ if (!$_POST) {
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
         ));
 
+        // The membership days its lines sold, by the plan the cancel follows.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+        $cancel_membership = pg_order_membership_back($cancel_order_id);
+        $cancel_effects = pg_order_membership_cancel_effects_with($cancel_effects, pg_order_membership_cancel_effect(
+            $cancel_membership['action'],
+            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['end'], 'date')) : '',
+            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['expiration_date'], 'date')) : ''));
+
         $cancel_payment_note = '';
         foreach ($cancel_effects as $cancel_effect) {
             $cancel_payment_note .= '<li class="pg-cancel-effect' . (($cancel_effect['tone'] === 'secondary') ? '' : ' fg-emphasis-' . $cancel_effect['tone']) . '"><i class="bi ' . h($cancel_effect['icon']) . '" aria-hidden="true"></i><span>' . lang($cancel_effect['text']) . '</span></li>';
@@ -3317,6 +3325,12 @@ if (!$_POST) {
         } elseif (pg_order_unmark_paid($order_id, (int) (isset($user['id']) ? $user['id'] : 0))) {
             pg_audit_record('update', 'orders', $order_id, $audit_before);
             $liveform->add_notice(lang('The payment was taken back. The order waits for its payment again.'));
+        } else {
+            // Somebody changed the order between the check and the write: the
+            // order as it stands now gives the reason.
+            $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
+            $undo_refusal = $paid_row ? pg_order_payment_undo_refusal($paid_row, pg_order_has_return($order_id)) : lang('Order not found.');
+            $liveform->mark_error('_error', ($undo_refusal !== '') ? $undo_refusal : lang('This order has no bank transfer recorded as received.'));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3375,7 +3389,14 @@ if (!$_POST) {
                 refunded_at      = '" . time() . "',
                 refund_reference = '" . escape($refund_reference) . "',
                 " . pg_order_touch_sql() . "
-             WHERE id = '" . e($order_id) . "'");
+             WHERE id = '" . e($order_id) . "' AND refund_status IN ('manual_required', 'failed', 'pending')");
+
+        // Somebody else recorded the refund since the read above: their
+        // reference and the time stay.
+        if (mysqli_affected_rows(db::$con) < 1) {
+            $liveform->mark_error('_error', lang('This order is not waiting for a refund.'));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
 
         // Says "marked", not "refunded": the log is an audit trail and must
         // not claim the software saw money move. log_activity() attaches the
@@ -3440,6 +3461,13 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
         require_once(dirname(__FILE__) . '/update_order.php');
 
+        // One mark of an order at a time: a second person's press waits here
+        // and then reads what the first one wrote.
+        if (!pg_order_ship_mark_lock($order_id)) {
+            $liveform->mark_error('_error', h(lang('The order could not be marked shipped.')));
+            go($back);
+        }
+
         // Read again: the screen may be older than a mark or a cancel made
         // elsewhere since.
         $ship_mark = pg_order_ship_mark_read($order_id, $ship_to_id);
@@ -3465,6 +3493,7 @@ if (!$_POST) {
         }
 
         $response = update_order(array('order' => array('id' => $order_id, 'recipients' => array($ship_mark_request))));
+        pg_order_ship_mark_unlock($order_id);
 
         if (!is_array($response) || (($response['status'] ?? '') !== 'success')) {
             $liveform->mark_error('_error', h(is_array($response) ? (string) ($response['message'] ?? '') : lang('The order could not be marked shipped.')));

@@ -82,6 +82,15 @@ echo json_encode(array(
 	'decide_by'   => implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $at)), $context)['detail']),
 	'record_time' => ws_assist_record_rows(array(array('t' => $at, 'kind' => 'waiting', 'values' => array('pending' => 1))), array(), 0, $context, array())[0]['time'],
 	'model_due'   => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => 'x', 'due_date' => '2026-12-24', 'days' => 0)))[0],
+	'at_once'     => ws_scheduled_rule_text(array(), array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'none')),
+	'at_daily'    => ws_scheduled_rule_text(array(), array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'daily', 'until' => '2026-12-25')),
+	'at_yearly'   => ws_scheduled_rule_text(array(), array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'yearly')),
+	'at_hours'    => ws_scheduled_rule_text(array(), array('type' => 'hours', 'from' => '16:05', 'to' => '17:05')),
+	'at_next'     => array(ws_scheduled_moment(strtotime('today 16:05')), ws_scheduled_moment(mktime(16, 5, 0, 12, 24, 2020)), ws_scheduled_moment(0)),
+	'chain_later' => array(ws_scheduled_start_text('Report', 60, strtotime('today 16:05')), ws_scheduled_start_text('Report', 1440, strtotime('tomorrow 16:05'))),
+	'chain_want'  => array(pg_short_time_text(strtotime('today 16:05')), pg_short_time_text(strtotime('tomorrow 16:05'))),
+	'chain_now'   => ws_scheduled_start_text('Report', 0, $at),
+	'word_date'   => array(ws_scheduled_fill('{{date}}|{{time}}', array()), pg_short_time_text(time(), 'date') . '|' . pg_short_time_text(time(), 'time')),
 	'model_none'  => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => '', 'due_date' => '', 'days' => 2)))[0],
 ));
 PHP;
@@ -144,6 +153,16 @@ function workspace_dates_site_format_check($date_format, $time_format, $date_tim
 	pg_assert_contains('last run ' . $date_time, $result['claude_older']);
 	pg_assert_contains('decide by ' . $day . ' ' . $time, $result['decide_by']);
 	pg_assert_same($clock, $result['record_time']);
+
+	// Scheduled actions: when one runs, as its card, list and preview say it.
+	pg_assert_same('On ' . $date . ' at ' . $time, $result['at_once']);
+	pg_assert_same('Every day at ' . $time . ', from ' . $date . ' until ' . $next_day, $result['at_daily']);
+	pg_assert_same('Every year on ' . $day . ' at ' . $time, $result['at_yearly']);
+	pg_assert_same('Only between ' . $time . ' and ' . $hour_later, $result['at_hours']);
+	pg_assert_same(array('Today ' . $time, str_replace('2026', '2020', $date_time), ''), $result['at_next']);
+	pg_assert_same(array('“Report” starts at ' . $result['chain_want'][0], '“Report” starts at ' . $result['chain_want'][1]), $result['chain_later'], 'a chain\'s line is kept: a date, never Today or Tomorrow');
+	pg_assert_same('“Report” started', $result['chain_now']);
+	pg_assert_same($result['word_date'][1], $result['word_date'][0], 'the words a text is filled with');
 
 	// What a model reads does not change with the site's format.
 	pg_assert_same(array('id' => 1, 'title' => 't', 'due' => '24.12.2026', 'days' => 0), $result['model_due']);
@@ -230,7 +249,6 @@ function test_workspace_dates_site_format_no_new_fixed_pattern()
 		'recurrence.php'      => 1,
 		'refs.php'            => 4,
 		'reminders.php'       => 3,
-		'scheduled.php'       => 12,
 	);
 	$files = glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php');
 	pg_assert_true(count($files) > 100, 'the files are found');

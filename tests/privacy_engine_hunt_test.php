@@ -101,8 +101,8 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 		'pg_course_forget_user'      => 'course_progress',
 	);
 
-	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted))\(/', $delete, $calls);
-	pg_assert_true(count(array_unique($calls[1])) >= 11, 'the calls are read');
+	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted|_close_queries))\(/', $delete, $calls);
+	pg_assert_true(count(array_unique($calls[1])) >= 12, 'the calls are read');
 
 	foreach (array_unique($calls[1]) as $call) {
 		if (isset($entries[$call])) {
@@ -120,6 +120,18 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 
 	// The line a channel gets says somebody left, never the erased name.
 	pg_assert_contains('ws_channels_user_deleted((int) $user_id, 0, $name)', $step, 'the replaced name');
+}
+
+// A back-in-stock request goes with the devices waiting for it, as
+// pg_stock_notify_forget_user() removes them, found before the requests go.
+function test_privacy_erase_stock_requests_take_their_device_waits()
+{
+	$step = pg_test_function_source('_pg_privacy_erase_apply_stock_notify');
+	$waits = strpos($step, 'DELETE FROM site_push_watch');
+	$requests = strpos($step, "_pg_privacy_erase_write('stock_notify'");
+
+	pg_assert_true(($waits !== false) && ($requests !== false) && ($waits < $requests), 'the waits first, then the requests');
+	pg_assert_contains('PG_SITE_PUSH_KIND_STOCK', $step, 'only the waits for stock requests');
 }
 
 // The person's picture goes with their contact: the photos their account

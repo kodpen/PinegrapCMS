@@ -220,7 +220,8 @@ window.pgFoldTR = function (s) {
         .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
 };
 
-// The line the panel search box shows when a request fails: the reason the
+// The line a search box shows when a request fails (assets/js/
+// pg_search_window.js): the reason the
 // server answered with (an ended session says how to sign in again), else
 // the fallback. An answer that is no object (an HTML page, null) has none.
 window.pgPanelSearchFailText = function (resp, fallback) {
@@ -3417,432 +3418,6 @@ $(document).ready(function () {
             software_backup_start();
         }
     });
-
-    // Backend Global Search
-    $('#EnableSearch, .pg-search-enable').removeClass('d-none');
-
-    (function () {
-        var $modal = $('#SearchBox');
-        var $input = $modal.find('input[name="query"]');
-        var $results = $modal.find('#search_results');
-        var $emptyBox = $modal.find('.search_results_empty_box');
-        var $clearBtn = $modal.find('.clear');
-        var timer, currentQuery = '', currentOffset = 0, loading = false;
-
-        // Each search request gets a number; an answer whose number is no
-        // longer the latest belongs to an older query and is dropped. A new
-        // first page also aborts the request still running.
-        var searchSeq = 0, searchXhr = null;
-
-        var cachedActions = null;
-
-        // The palette runs inside the toolbar too, and that is an iframe laid
-        // over the site being edited. An address opened without saying where
-        // loads a whole admin screen into a fifty-pixel strip, with its own
-        // toolbar inside it. The header and the menu drawer have always
-        // answered this with target="_parent"; the chips here get the same
-        // attribute, and the result rows, which navigate from script, walk the
-        // parent window instead. (The notification list reads the address for
-        // the same reason; the body class says it in one word.)
-        var inToolbar = document.body.classList.contains('toolbar');
-
-        function leave(url) {
-            (inToolbar ? window.parent : window).location.href = url;
-        }
-
-        // Settings is a dialog and the toolbar prints none on purpose: that
-        // header is a thin strip inside the frame of the site being edited,
-        // and a dialog the size of the viewport has nowhere to open there. So
-        // the parent is sent to the dashboard with the category named in the
-        // fragment, which is what pgSettingsModal.fromHash() answers to on
-        // arrival - the same shape pg_settings_return_url() writes for tools
-        // that finish on another screen.
-        function settingsElsewhere(href) {
-
-            href = String(href || '');
-
-            var hit = href.match(/(?:^|\/)settings_([a-z_]+)\.php(?:\?[^#]*)?(?:#([a-z0-9_-]+))?$/i);
-
-            if (!hit) {
-                return null;
-            }
-
-            var base = href.replace(/#.*$/, '').replace(/\/[^\/]*$/, '/');
-            var pane = hit[1].toLowerCase();
-            var card = hit[2] ? hit[2].toLowerCase() : '';
-
-            return base + 'welcome.php#settings/' + pane + (card ? '/' + card : '');
-        }
-
-        function t(key) {
-            var v = (typeof translate !== 'undefined') ? translate[key] : undefined;
-            return (v !== undefined && v !== null) ? v : key;
-        }
-
-        // pgFoldTR() reads String(s): one term that arrives as a number would
-        // otherwise stop the matcher, and with it every search typed into the box.
-        function normalizeTR(s) {
-            return window.pgFoldTR(s);
-        }
-
-        // A key that starts with the query matches. A query that starts with
-        // a key matches only when the key is a whole word of it or at least
-        // four letters long: the short abbreviation keys ('ad', 'ip', 'kis')
-        // would otherwise match every longer word that begins with them
-        // ('adres', 'ipek', 'kisayol').
-        function actionMatches(q, keys) {
-            if (q.length < 1) return false;
-            var qn = normalizeTR(q);
-            for (var i = 0; i < keys.length; i++) {
-                var k = normalizeTR(keys[i]);
-                if (k.indexOf(qn) === 0) return true;
-                if (qn.indexOf(k) === 0 && (k.length >= 4 || qn.length === k.length || qn.charAt(k.length) === ' ')) return true;
-            }
-            return false;
-        }
-
-        var PAGE_ICONS = {
-            'content': 'bi-file-earmark-text', 'catalog detail': 'bi-box-seam',
-            'search results': 'bi-search', 'blog': 'bi-journal-text',
-            'calendar': 'bi-calendar3', 'my account': 'bi-person',
-            'membership entrance': 'bi-door-open', 'shopping cart': 'bi-cart',
-            'checkout': 'bi-credit-card', 'order receipt': 'bi-receipt',
-            'email a friend': 'bi-envelope', 'forgot password': 'bi-key',
-            'custom form': 'bi-ui-checks', 'standard': 'bi-file-earmark-text',
-            'catalog': 'bi-grid', 'calendar view': 'bi-calendar3'
-        };
-        var FILE_ICONS = {
-            'css': 'bi-filetype-css', 'js': 'bi-filetype-js',
-            'jpg': 'bi-file-earmark-image', 'jpeg': 'bi-file-earmark-image',
-            'png': 'bi-file-earmark-image', 'gif': 'bi-file-earmark-image',
-            'svg': 'bi-file-earmark-image', 'webp': 'bi-file-earmark-image',
-            'pdf': 'bi-file-earmark-pdf', 'zip': 'bi-file-earmark-zip',
-            'mp4': 'bi-file-earmark-play', 'mp3': 'bi-file-earmark-music'
-        };
-
-        // imgSrc is the picture's whole address (pg_panel_search_picture()):
-        // a contact's may be another site's, so no path goes before it.
-        function makeThumb(icon, color, imgSrc) {
-            if (imgSrc) {
-                return $('<img class="srch-thumb flex-shrink-0" style="width:32px;height:32px;object-fit:cover;border-radius:6px;" alt="">')
-                    .attr('src', imgSrc)
-                    .on('error', function () { this.style.display = 'none'; });
-            }
-            return '<span class="bi ' + icon + ' ' + color + ' flex-shrink-0" style="font-size:1.15rem;width:32px;text-align:center;"></span>';
-        }
-
-        // The picture of each kind of result; the server sends its address.
-        var RESULT_ICONS = {
-            form: ['bi-ui-checks', 'fg-emphasis-primary'],
-            product: ['bi-box-seam', 'fg-emphasis-success'],
-            product_group: ['bi-boxes', 'fg-emphasis-info'],
-            offer: ['bi-percent', 'fg-emphasis-warning'],
-            menu: ['bi-menu-button', 'fg-secondary'],
-            calendar: ['bi-calendar3', 'fg-secondary'],
-            email_campaign: ['bi-megaphone', 'fg-emphasis-danger'],
-            style: ['bi-window', 'fg-emphasis-info'],
-            user: ['bi-person-circle', 'fg-secondary'],
-            contact: ['bi-person-vcard', 'fg-secondary'],
-            common_region: ['bi-columns-gap', 'fg-emphasis-primary'],
-            design_region: ['bi-code-square', 'fg-emphasis-warning'],
-            login_region: ['bi-shield-lock', 'fg-emphasis-info'],
-            short_link: ['bi-link-45deg', 'fg-emphasis-success'],
-            order: ['bi-receipt', 'fg-emphasis-success'],
-            booking: ['bi-calendar-check', 'fg-emphasis-info']
-        };
-
-        function resultThumb(r) {
-            if (r.type === 'page') {
-                return makeThumb(PAGE_ICONS[r.page_type] || 'bi-file-earmark', 'fg-emphasis-primary', null);
-            }
-            if (r.type === 'file') {
-                var ending = (r.name || '').split('.').pop().toLowerCase();
-                return makeThumb(FILE_ICONS[ending] || (r.design ? 'bi-filetype-css' : 'bi-file-earmark'), 'fg-emphasis-secondary', null);
-            }
-            var icon = RESULT_ICONS[r.type] || ['bi-file-earmark', 'fg-secondary'];
-            return makeThumb(icon[0], icon[1], r.image || null);
-        }
-
-        $(document).on('keydown', function (e) {
-            // Lower case: with Caps Lock or Shift the key reads 'K', and the
-            // browser's own Ctrl+K (address bar search) would run instead.
-            // AltGr (Ctrl+Alt) types a character and is no shortcut.
-            if ((window.pgCtrlShortcut(e) !== '') && (String(e.key).toLowerCase() === 'k')) {
-                e.preventDefault();
-                pgUI.dialog[pgUI.dialog.isOpen($modal) ? 'hide' : 'show']($modal);
-            }
-        });
-
-        // The box is a one-field form, so Enter would submit it to the
-        // current address (?query=…) and reload the screen. The results open
-        // from their own buttons; Enter does nothing here.
-        $modal.find('form.search_form').on('submit', function (e) {
-            e.preventDefault();
-        });
-
-        // The box keeps the last query and its results when it closes, so
-        // reopening repeats a search at once. The query comes back selected:
-        // the first key typed replaces it instead of being added to its end,
-        // which searched for the old and the new words run together.
-        pgUI.dialog.on($modal, 'shown', function () {
-            $input.focus();
-            $input.trigger('select');
-            // Pre-fetch actions silently to cache them — nothing rendered until user types
-            prefetchActions();
-        });
-
-        $input.on('input', function () {
-            clearTimeout(timer);
-            var val = $.trim($input.val());
-            if (!val) { resetUI(); return; }
-            $emptyBox.addClass('d-none');
-            timer = setTimeout(function () {
-                if (val !== currentQuery) { currentQuery = val; currentOffset = 0; runSearch(val, 0); }
-            }, 280);
-        });
-
-        $clearBtn.on('click', resetUI);
-
-        function resetUI() {
-            // An answer still on its way is for text that is gone.
-            searchSeq++;
-            if (searchXhr) { searchXhr.abort(); searchXhr = null; }
-            loading = false;
-            $input.val('');
-            currentQuery = '';
-            currentOffset = 0;
-            $results.empty().removeClass('show');
-            $clearBtn.addClass('d-none');
-            $emptyBox.removeClass('d-none');
-        }
-
-        function prefetchActions() {
-            if (cachedActions !== null) return;
-            $.ajax({
-                contentType: 'application/json',
-                url: 'api.php',
-                type: 'POST',
-                data: JSON.stringify({ action: 'backend_search', search: '', offset: 0 }),
-                success: function (resp) {
-                    if (resp.status === 'success' && resp.actions) {
-                        cachedActions = resp.actions;
-                    }
-                }
-            });
-        }
-
-        // Returns the first result button it added (empty when none).
-        function appendResults(results) {
-            var $first = $();
-            $.each(results, function (_i, r) {
-                if (!r.url) return;
-                var $btn = $('<button type="button" class="btn btn-link d-flex align-items-center w-100 pg-link-body-emphasis text-decoration-none py-1 ps-1 gap-3 text-start border-bottom"></button>');
-                $btn.append(resultThumb(r));
-                var $wrap = $('<span class="d-flex flex-column overflow-hidden"></span>');
-                $wrap.append($('<span class="text-truncate lh-sm fw-medium"></span>').text(r.name));
-                if (r.sub) { $wrap.append($('<span class="text-truncate small fg-secondary lh-sm"></span>').text(r.sub)); }
-                $btn.append($wrap);
-                $btn.on('click', function () { pgUI.dialog.hide($modal); leave(r.url); });
-                $results.append($btn);
-                if (!$first.length) { $first = $btn; }
-            });
-            return $first;
-        }
-
-        // The next 20 results of the same query.
-        function loadMoreButton() {
-            var $more = $('<button type="button" class="srch-load-more btn btn-sm btn-outline theme-secondary w-100 mt-3 mb-1"><span class="bi bi-chevron-down me-1"></span>' + t('Load More') + '</button>');
-            $more.on('click', function () {
-                if (loading) return;
-                currentOffset += 20;
-                runSearch(currentQuery, currentOffset);
-            });
-            return $more;
-        }
-
-        // A later page that failed: the same page can be asked again, with
-        // the reason above the button that takes the focus back.
-        function loadMoreFailed(resp) {
-            currentOffset -= 20;
-            var $more = loadMoreButton();
-            $results.append($('<p class="srch-more-error fg-danger my-3" role="alert"></p>').text(window.pgPanelSearchFailText(resp, t('An error occurred.'))), $more);
-            $more.trigger('focus');
-        }
-
-        // A first page that failed: the reason in place of the results, and
-        // the text is forgotten so typing it again sends it again.
-        function firstPageFailed(resp) {
-            currentQuery = '';
-            $results.empty().append($('<p class="fg-danger my-3" role="alert"></p>').text(window.pgPanelSearchFailText(resp, t('An error occurred.'))));
-        }
-
-        function runSearch(query, offset) {
-            // Load More waits for the request running; a first page is the
-            // latest text typed and replaces whatever is running.
-            if (loading && offset > 0) return;
-            var seq = ++searchSeq;
-            if (searchXhr) { searchXhr.abort(); searchXhr = null; }
-            loading = true;
-            $clearBtn.removeClass('d-none');
-            $emptyBox.addClass('d-none');
-            // Load More is about to go; the result above it holds the focus
-            // until the next page arrives, not <body>.
-            var $oldMore = $results.find('.srch-load-more');
-            if ($oldMore.is(':focus')) {
-                $oldMore.prevAll('button').first().trigger('focus');
-            }
-            $results.find('.srch-load-more, .srch-more-error').remove();
-
-            if (offset === 0) {
-                $results.empty().addClass('show').append(
-                    '<div class="text-center py-3 fg-secondary"><span class="spinner-border spinner-border-sm me-1"></span>' + t('Please Wait') + '</div>'
-                );
-            } else {
-                $results.append('<div class="srch-load-more text-center py-3 fg-secondary" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="visually-hidden">' + t('Loading...') + '</span></div>');
-            }
-
-            searchXhr = $.ajax({
-                contentType: 'application/json',
-                url: 'api.php',
-                type: 'POST',
-                data: JSON.stringify({ action: 'backend_search', search: query, offset: offset }),
-                success: function (resp) {
-                    if (seq !== searchSeq) return;
-                    searchXhr = null;
-                    loading = false;
-                    $results.find('.srch-load-more').remove();
-
-                    // Only the first page's branch below reads the status.
-                    if (offset > 0 && !(resp && resp.status === 'success')) {
-                        loadMoreFailed(resp);
-                        return;
-                    }
-
-                    if (offset === 0) {
-                        $results.empty();
-                        if (!resp || resp.status !== 'success') {
-                            firstPageFailed(resp);
-                            return;
-                        }
-                        if (resp.actions) cachedActions = resp.actions;
-                        var actions = cachedActions || [];
-                        var q = query;
-                        var matched = actions.filter(function (a) { return actionMatches(q, a.keys); });
-                        if (matched.length) {
-                            var $actRow = $('<div class="d-flex flex-wrap gap-1 mb-3 pb-3 border-bottom"></div>');
-                            $.each(matched, function (_i, a) {
-                                var $a = $('<a class="btn btn-sm btn-outline theme-secondary no-popover" href="' + a.url + '"><span class="bi ' + a.icon + ' me-1"></span>' + a.label + '</a>');
-
-                                if (inToolbar) {
-                                    $a.attr('target', '_parent');
-                                }
-                                // A settings chip opens the dialog instead of
-                                // walking to a screen, and one dialog gives way
-                                // to the other: showing the settings while the
-                                // search box is still fading out leaves
-                                // Bootstrap with a second backdrop and a body
-                                // that never gets its scrollbar back. The
-                                // delegated handler further down would do
-                                // exactly that, so it is not let through.
-                                $a.on('click', function (event) {
-
-                                    // The keyboard shortcuts are a dialog of
-                                    // this document, opened once the search
-                                    // box has gone, for the reason above.
-                                    if (this.getAttribute('href') === '#keyboard-shortcuts') {
-
-                                        event.preventDefault();
-                                        event.stopPropagation();
-
-                                        pgUI.dialog.on($modal, 'hidden', function () {
-                                            if (typeof window.pgShowShortcuts === 'function') {
-                                                window.pgShowShortcuts();
-                                            }
-                                        }, { once: true });
-
-                                        pgUI.dialog.hide($modal);
-
-                                        return;
-                                    }
-
-                                    var want = window.pgSettingsModal ? window.pgSettingsModal.asked(this) : null;
-
-                                    if (want) {
-
-                                        event.preventDefault();
-                                        event.stopPropagation();
-
-                                        pgUI.dialog.on($modal, 'hidden', function () {
-                                            window.pgSettingsModal.open(want.pane, want.section);
-                                        }, { once: true });
-
-                                        pgUI.dialog.hide($modal);
-
-                                        return;
-                                    }
-
-                                    // No dialog in this document - see
-                                    // settingsElsewhere(). The chip walks the
-                                    // parent to the dashboard, which has one.
-                                    var elsewhere = inToolbar ? settingsElsewhere(this.getAttribute('href')) : null;
-
-                                    if (elsewhere) {
-
-                                        event.preventDefault();
-                                        event.stopPropagation();
-
-                                        pgUI.dialog.hide($modal);
-                                        leave(elsewhere);
-
-                                        return;
-                                    }
-
-                                    pgUI.dialog.hide($modal);
-                                });
-                                $actRow.append($a);
-                            });
-                            $results.append($actRow);
-                        }
-                        if (!resp.results || resp.results.length === 0) {
-                            // Under shortcut buttons the empty record list is not an error.
-                            var noResultClass = matched.length ? 'fg-secondary' : 'fg-danger';
-                            $results.append('<p class="' + noResultClass + ' my-3">' + t('No Search Result') + '.</p>');
-                            return;
-                        }
-                    }
-
-                    if (resp.results && resp.results.length) {
-                        var $first = appendResults(resp.results);
-                        // The Load More button that held the focus is gone.
-                        if (offset > 0) {
-                            $first.trigger('focus');
-                        }
-                    }
-
-                    if (resp.has_more) {
-                        var $more = loadMoreButton();
-                        $results.append($more);
-                        if (offset > 0 && !(resp.results && resp.results.length)) {
-                            $more.trigger('focus');
-                        }
-                    }
-                },
-                error: function (xhr) {
-                    // An aborted or older request: a newer one owns the list.
-                    if (seq !== searchSeq) return;
-                    searchXhr = null;
-                    loading = false;
-                    $results.find('.srch-load-more').remove();
-                    if (offset > 0) { loadMoreFailed(xhr.responseJSON); } else { firstPageFailed(xhr.responseJSON); }
-                }
-            });
-        }
-    }());
-
-
-
-
-
 });
 
 
@@ -4508,14 +4083,14 @@ function pg_account_menu_init() {
 
 // The keyboard shortcuts (pg_shortcuts_dialog(), includes/fn/output.php).
 // ? opens them from anywhere outside a field, the key most web applications
-// use for the same sheet; the search box offers them as a chip and calls
+// use for the same sheet; the search box offers them as a line and calls
 // window.pgShowShortcuts().
 function pg_shortcuts_init() {
 
     var dialog = document.getElementById('pg_shortcuts');
 
     // The command key stands where Ctrl does on an Apple keyboard: in the
-    // sheet and in the Ctrl+K hints of the header and the search box.
+    // sheet and in the Ctrl+K hint of the header.
     var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '';
 
     if (/mac|iphone|ipad|ipod/i.test(platform)) {
@@ -4689,6 +4264,9 @@ function pg_quick_note_init() {
     var status = form.querySelector('[data-pg-quick-note-status]');
     var toggle = document.getElementById('pg_quick_note_toggle');
     var saving = false;
+    // The words whose save got no answer, and their key: sent again, they are
+    // the note the server may have made already (includes/panel/sent_once.php).
+    var lost = null;
 
     // Bootstrap fires its dropdown events at the toggle.
     if (toggle) {
@@ -4735,11 +4313,20 @@ function pg_quick_note_init() {
         button.disabled = true;
         status.textContent = '';
 
-        window.pgTokenFetch({ action: 'ws_note_save', title: '', body: body }).then(function (json) {
+        var key = (lost && (lost.body === body)) ? lost.key : !window.crypto ? '' : Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+            return ('0' + byte.toString(16)).slice(-2);
+        }).join('');
+
+        lost = { body: body, key: key };
+
+        window.pgTokenFetch({ action: 'ws_note_save', title: '', body: body, send_key: key }).then(function (json) {
             var note = (json && json.status === 'success' && json.data) ? json.data.note : null;
 
+            lost = null;
+
             if (note && note.id) {
-                text.value = '';
+                // Words typed while the note was being saved stay for the next.
+                text.value = (text.value.indexOf(body) === 0) ? text.value.slice(body.length).replace(/^\s+/, '') : text.value;
                 say(form.getAttribute('data-saved'), note.id);
             } else {
                 say((json && json.message) ? json.message : form.getAttribute('data-failed'), 0);

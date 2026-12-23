@@ -100,7 +100,7 @@ function test_zoo_events_form_and_samples()
 		return '';
 	})($d['widgets']['event_form']['tree']), 'the date is a date field');
 	$lists = array('kind' => $d['kind_titles'], 'featured' => array(lang('Yes'), lang('No')));
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	foreach ($form['sample_records'] as $sample) {
 		pg_assert_same($names, array_keys($sample), 'the sample fills every field');

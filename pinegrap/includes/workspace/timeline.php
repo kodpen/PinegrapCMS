@@ -297,11 +297,7 @@ function ws_timeline_hidden($viewer, $filters)
         );
     }
 
-    usort($out, function ($a, $b) {
-        return strcmp($a['name'], $b['name']);
-    });
-
-    return $out;
+    return pg_geo_sort_by_label($out, 'name');
 }
 
 /**

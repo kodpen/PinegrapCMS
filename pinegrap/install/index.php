@@ -315,6 +315,8 @@ require_once(dirname(__FILE__) . '/../includes/fn/site_copy.php');
 // A backup restored on another address.
 require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
 
+require_once(dirname(__FILE__) . '/../includes/fn/user_number.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -2014,13 +2016,13 @@ if ($install_demo == true) {
 
 // The step and backup requests of the upgrade screen expect JSON.  When the session behind
 // them has expired they get a short answer that says so, instead of the lock screen's HTML.
-if (($install_locked == true) && (isset($_POST['install_action'])) && (in_array($_POST['install_action'], array('upgrade_step', 'backup_database')))) {
+if (($install_locked == true) && (isset($_POST['install_action'])) && ((in_array($_POST['install_action'], array('upgrade_step', 'backup_database'))) || (isset($_POST['update_rollback_call'])))) {
 
 	set_response_code(403);
 
 	header('Content-Type: application/json; charset=utf-8');
 
-	print json_encode(array('ok' => false, 'session' => true, 'error' => lang('Sorry, we could not accept your request because it appears that your session expired.')));
+	print json_encode(array('ok' => false, 'session' => true, 'status' => 'error', 'error' => lang('Sorry, we could not accept your request because it appears that your session expired.'), 'message' => lang('Sorry, we could not accept your request because it appears that your session expired.')));
 
 	exit();
 
@@ -5763,30 +5765,12 @@ else {
 
 			// Add the administrator. No home page: the first sign-in opens the dashboard, not a
 			// page of the site.
-			$result = db_q(
-
-			"INSERT INTO user (
-
-					user_username,
-
-					user_email,
-
-					user_password,
-
-					user_role,
-
-					user_home,
-
-					user_timestamp)
-
-				VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())",
-
-			array(
-				(string) $liveform->get_field_value('admin_username'),
-				(string) $liveform->get_field_value('admin_email_address'),
-				md5($liveform->get_field_value('admin_password')))) or exit(mysqli_error(db::$con));
-
-			$user_id = mysqli_insert_id(db::$con);
+			$user_id = pg_user_insert(
+				"user_username, user_email, user_password, user_role, user_home, user_timestamp",
+				"'" . escape($liveform->get_field_value('admin_username')) . "',
+				'" . escape($liveform->get_field_value('admin_email_address')) . "',
+				'" . md5($liveform->get_field_value('admin_password')) . "',
+				'0', '0', UNIX_TIMESTAMP()");
 
 			$install_admin_created = true;
 
@@ -7239,12 +7223,14 @@ function output_install_upgrade_step($versions) {
 
 }
 
-// Writes a copy of the database into data/backups before the upgrade starts.  Prints a json
-// answer and never returns.
 // Puts back the files of an archive an update took before it replaced them
 // (pg_update_rollback()), while the code is ahead of the database: the panel sends
 // every screen here then, so this is the one place the rollback can be reached.
 // Only answered after the lock; only an archive this screen offers is accepted.
+// The work goes in calls like the replace step: the first one answers with a page whose
+// script calls again (update_rollback_call, a json answer) until it is done; without the
+// script its button does.  Everything a call needs is loaded before a file is replaced, and
+// the files are replaced within the last call.
 // This function never returns.
 function output_install_update_rollback() {
 
@@ -7259,6 +7245,40 @@ function output_install_update_rollback() {
 	}
 
 	$name = ((isset($_POST['update_rollback_name'])) && (is_string($_POST['update_rollback_name']))) ? $_POST['update_rollback_name'] : '';
+
+	$panel_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
+
+	$run = pg_update_backup_run_id(isset($_POST['update_rollback_run']) ? $_POST['update_rollback_run'] : '');
+
+	$key = pg_update_run_key();
+
+	// The answer to the page's script, or the way the form's own post goes on.
+	$answer = function ($response, $url) {
+
+		if (isset($_POST['update_rollback_call'])) {
+
+			header('Content-Type: application/json; charset=utf-8');
+
+			header('Cache-Control: no-store');
+
+			print json_encode($response);
+
+		} else {
+
+			header('Location: ' . $url);
+
+		}
+
+		exit();
+
+	};
+
+	// The last call finished although its answer was cut.
+	if (($run !== '') && (pg_extract_archive_finished('rollback_' . $run, $key) !== null)) {
+
+		$answer(array('status' => 'success', 'url' => $panel_url), $panel_url);
+
+	}
 
 	$offered = false;
 
@@ -7278,17 +7298,39 @@ function output_install_update_rollback() {
 
 	if ($offered == false) {
 
-		$liveform->mark_error('', lang('That backup cannot be used.'));
+		if (!isset($_POST['update_rollback_call'])) {
 
-		header('Location: ' . $install_url);
+			$liveform->mark_error('', lang('That backup cannot be used.'));
 
-		exit();
+		}
+
+		$answer(array('status' => 'error', 'message' => lang('That backup cannot be used.')), $install_url);
 
 	}
 
 	ini_set('max_execution_time', '9999');
 
-	$rollback = pg_update_rollback($name);
+	$rollback = pg_update_rollback($name, array('seconds' => pg_update_replace_step_seconds(), 'run' => $run, 'key' => $key));
+
+	if (($rollback['ok'] == true) && ($rollback['done'] == false)) {
+
+		if (isset($_POST['update_rollback_call'])) {
+
+			$answer(array('status' => 'success', 'done' => false, 'run' => $rollback['run'], 'wait' => $rollback['wait'], 'message' => $rollback['progress']), '');
+
+		}
+
+		print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_rollback_run(array(
+			'token' => $_SESSION['software']['token'],
+			'name' => $name,
+			'run' => $rollback['run'],
+			'progress' => $rollback['progress'],
+			'url' => $install_url
+		))) . get_footer();
+
+		exit();
+
+	}
 
 	log_activity(
 		$rollback['ok']
@@ -7298,23 +7340,25 @@ function output_install_update_rollback() {
 
 	if ($rollback['ok'] == false) {
 
-		$liveform->mark_error('', h($rollback['message']));
+		if (!isset($_POST['update_rollback_call'])) {
 
-		header('Location: ' . $install_url);
+			$liveform->mark_error('', h($rollback['message']));
 
-		exit();
+		}
+
+		$answer(array('status' => 'error', 'message' => $rollback['message']), $install_url);
 
 	}
 
 	// The old files are back and match the database, so the panel opens again.
 	$liveform->remove_form('install');
 
-	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/');
-
-	exit();
+	$answer(array('status' => 'success', 'message' => $rollback['message'], 'url' => $panel_url), $panel_url);
 
 }
 
+// Writes a copy of the database into data/backups before the upgrade starts.  Prints a json
+// answer and never returns.
 function output_install_database_backup($versions) {
 
 	header('Content-Type: application/json; charset=utf-8');

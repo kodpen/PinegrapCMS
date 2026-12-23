@@ -9,7 +9,7 @@ description: New dashboard Site chat card (DG9): offered while site chat is on, 
 - On the timed refresh list (`pg_dashboard_v2_card_timing()['refresh']`): asked for again at the session's refresh time, so waits move on their own.
 
 ## Who is offered it?
-- Gate `chats`, `pg_dashboard_v2_chats_gate(pg_chat_site_enabled())`: the chat on, its site switch on and an operator set. Site chat off: not offered.
+- Gate `chats`, `pg_dashboard_v2_chats_gate(pg_chat_site_enabled())`: the chat on, its site switch on and an operator who can answer (`site-chat-operator-gone.md`). Site chat off: not offered.
 - The chats are the person's own list, `pg_chat_conversation_list()` (its newest 50, the chats addressed to them; role 0 every site chat), so nobody sees a chat the Chat screen does not show them.
 
 ## Which chat waits?
