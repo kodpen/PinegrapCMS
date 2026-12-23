@@ -1622,6 +1622,20 @@
         toast((error && error.message) ? error.message : t('error_generic'), 'danger');
     }
 
+    // After the image editor wrote a picture into a channel or a note and
+    // closed: the screen's own line (said, none for a note), or why the
+    // canvas's layers were not kept with it (workspace_file_save.php: kept,
+    // why_text). That sentence is long, so it stays longer.
+    function canvasSaid(result, said) {
+        var file = (result && result.file) || {};
+
+        if ((file.kept === false) && file.why_text) {
+            toast(file.why_text, 'warning', { delay: 20000 });
+        } else if (said) {
+            toast(said, 'success');
+        }
+    }
+
     // Uploads on their way, for the guard against leaving the page. It
     // stands only while one runs: a standing listener keeps the page out of
     // the browser's back-forward cache.
@@ -20829,8 +20843,8 @@
                 var options = {
                     fileName: message.file.name,
                     save: { mode: 'url', url: url, label: mine ? t('file_edit_put') : t('file_edit_send'), short: mine ? t('file_edit_put_short') : t('file_edit_send') },
-                    onSave: function () {
-                        toast(mine ? t('file_replaced') : t('file_copy_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, mine ? t('file_replaced') : t('file_copy_sent'));
                         self.sync(!mine);
                     }
                 };
@@ -20885,8 +20899,8 @@
                     fileName: presentation ? '' : t('canvas_new'),
                     save: { mode: 'url', url: CFG.urls.file_save + '?channel=' + channel.id, label: t('canvas_send'), short: t('canvas_send_short') },
                     send: self.canvasSend(channel),
-                    onSave: function () {
-                        toast(t('canvas_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, t('canvas_sent'));
 
                         if (self.channel === channel) {
                             self.sync(true);
@@ -40788,6 +40802,8 @@
                         fileName: t('canvas_new'),
                         save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id, label: t('canvas_to_note') }
                     }).then(function (result) {
+                        canvasSaid(result);
+
                         if (current && (current.id === note.id) && field && result && result.file) {
                             field.rich.insertFile(result.file.name, result.file.url);
                         }
@@ -40849,6 +40865,8 @@
                     fileName: media.label,
                     save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id + '&file=' + encodeURIComponent(media.name), label: t('file_edit_put') }
                 }).then(function (result) {
+                    canvasSaid(result);
+
                     if (current && (current.id === note.id) && field && result && result.file) {
                         field.rich.replaceFile(media.url, result.file.name, result.file.url);
                     }

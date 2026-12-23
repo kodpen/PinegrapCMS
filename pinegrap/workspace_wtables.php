@@ -2606,8 +2606,15 @@ $shell . '
                     url: function (id) { chosen = id; return cfg.save + id; }
                 },
                 onSave: function (result) {
-                    var id = (result && result.file) ? Number(result.file.message_id || 0) : 0;
-                    window.location.href = cfg.open + (cfg.channel ? "" : chosen) + (id ? "&message=" + id : "");
+                    var file = (result && result.file) || {}, id = Number(file.message_id || 0);
+                    var open = cfg.open + (cfg.channel ? "" : chosen) + (id ? "&message=" + id : "");
+                    // Its layers were not kept: the reason is read here, with
+                    // the way to the channel, before anything moves on.
+                    if (file.kept === false && file.why_text && window.pgToast) {
+                        window.pgToast({ message: file.why_text, variant: "warning", link: { url: open, label: cfg.open_label } });
+                        return;
+                    }
+                    window.location.href = open;
                 }
             });
         });
