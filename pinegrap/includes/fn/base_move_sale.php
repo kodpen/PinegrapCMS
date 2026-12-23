@@ -218,7 +218,7 @@ function pg_base_move_sale_card($currency_id)
                         'string' => 'The shop takes no order: it is moving from {var:1} to {var:2} and its prices are not converted yet. The scheduled job does this; check that it runs, or convert them here.',
                         'vars' => array($move['old'], $move['new']),
                     ))) . '</p>
-                    <button type="submit" name="submit_base_move" value="1" class="pg-button">' . h(lang('Convert Prices Now')) . '</button>
+                    <button type="submit" name="submit_base_move" value="1" class="pg-button pg-button-quiet">' . h(lang('Convert Prices Now')) . '</button>
                 </form>';
 }
 
