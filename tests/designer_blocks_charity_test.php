@@ -64,7 +64,7 @@ function test_designer_blocks_charity_blocks_draw_sound_trees()
 		pg_assert_true(in_array($class, $appeal['classes'], true), 'the appeal carries ' . $class);
 	}
 	pg_assert_same(1, count(array_keys($appeal['classes'], 'pg-charity-progress', true)), 'one progress bar');
-	pg_assert_same(4, count(array_keys($appeal['classes'], 'btn-outline-primary', true)), 'four gift amounts');
+	pg_assert_same(4, count(array_keys($appeal['classes'], 'btn-secondary', true)), 'four gift amounts');
 	foreach (array('Ten Wells for the Dry Valley', '$43,200', 'of a goal of', '$60,000', '72% of the goal', '318 donors', '$25', '$250', 'Donate', 'Clean Water', 'The Dry Valley') as $text) {
 		pg_assert_true(in_array($text, $appeal['texts'], true), 'the appeal says ' . $text);
 	}

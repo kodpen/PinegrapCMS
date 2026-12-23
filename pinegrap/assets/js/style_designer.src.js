@@ -24494,7 +24494,7 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'paragraph', text: _sdT('Take your projects further with fast, modern and customizable design tools.'), cssClass: 'lead mb-4 text-body-secondary' }),
                                 createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 justify-content-center flex-wrap', customName: _sdT('Hero CTA Group') }, [
                                     createNode('component', { componentType: 'btn', text: _sdT('Get Started'),      variant: 'primary',           size: 'lg', href: '#' }),
-                                    createNode('component', { componentType: 'btn', text: _sdT('More Info'), variant: 'outline-secondary', size: 'lg', href: '#' })
+                                    createNode('component', { componentType: 'btn', text: _sdT('More Info'), variant: 'secondary', size: 'lg', href: '#' })
                                 ])
                             ])
                         ])
@@ -24517,7 +24517,7 @@ const StyleDesigner = (function () {
                                     createNode('content', { contentType: 'paragraph', text: _sdT('Build professional pages in minutes with our drag-and-drop editor — no code, unlimited customization.'), cssClass: 'lead mb-4 text-body-secondary' }),
                                     createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 flex-wrap', customName: _sdT('Hero CTA Group') }, [
                                         createNode('component', { componentType: 'btn', text: _sdT('Try It Free'), variant: 'primary',           size: 'lg', href: '#' }),
-                                        createNode('component', { componentType: 'btn', text: _sdT('Watch the Demo'),     variant: 'outline-secondary', size: 'lg', href: '#' })
+                                        createNode('component', { componentType: 'btn', text: _sdT('Watch the Demo'),     variant: 'secondary', size: 'lg', href: '#' })
                                     ])
                                 ]),
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '6', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '' }, [
@@ -25019,13 +25019,13 @@ const StyleDesigner = (function () {
                             createNode('row', { gutter: '4', justify: '', align: 'stretch', cssClass: '', customName: _sdT('Plans Row') }, [
                                 _ptPlan(1, false, _sdT('Starter'), _sdT('$199'), _sdT('The essentials for small teams.'),
                                     [_sdT('3 users'), _sdT('10 GB of storage'), _sdT('Email support'), _sdT('Basic reports')],
-                                    _sdT('Choose the Plan'), 'outline-primary'),
+                                    _sdT('Choose the Plan'), 'secondary'),
                                 _ptPlan(2, true,  _sdT('Pro'), _sdT('$499'), _sdT('Extended tools for growing teams.'),
                                     [_sdT('15 users'), _sdT('100 GB of storage'), _sdT('Priority support'), _sdT('Advanced reports'), _sdT('API access')],
                                     _sdT('Choose the Plan'), 'primary'),
                                 _ptPlan(3, false, _sdT('Enterprise'),  _sdT('$1,299'), _sdT('Full control for large organizations.'),
                                     [_sdT('Unlimited users'), _sdT('1 TB of storage'), _sdT('Dedicated support around the clock'), _sdT('Custom integrations'), _sdT('SLA guarantee'), _sdT('Account manager')],
-                                    _sdT('Call Us'), 'outline-primary')
+                                    _sdT('Call Us'), 'secondary')
                             ])
                         ])
                     ]);
@@ -25128,9 +25128,9 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'tfoot', cssClass: '', customName: _sdT('Table Foot') }, [
                                         createNode('semantic', { tag: 'tr', cssClass: '', customName: _sdT('CTA Row') }, [
                                             createNode('semantic', { tag: 'td', cssClass: '', customName: _sdT('Empty Cell') }),
-                                            _pcCellBtn(_sdT('Select'),         'outline-primary'),
+                                            _pcCellBtn(_sdT('Select'),         'secondary'),
                                             _pcCellBtn(_sdT('Select'),         'primary'),
-                                            _pcCellBtn(_sdT('Call Us'), 'outline-primary')
+                                            _pcCellBtn(_sdT('Call Us'), 'secondary')
                                         ])
                                     ])
                                 ])
@@ -25201,9 +25201,10 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'paragraph', text: _sdT('Billed monthly or yearly, with an extra discount on yearly.'), cssClass: 'lead text-body-secondary mb-0' })
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-center mb-5', customName: _sdT('Billing Toggle') }, [
-                                createNode('semantic', { tag: 'div', cssClass: 'btn-group', customName: _sdT('Toggle Group'),
+                                createNode('semantic', { tag: 'div', cssClass: 'btn-group bg-body rounded', customName: _sdT('Toggle Group'),
                                     _attrs: [
                                         { name: 'role',        value: 'group' },
+                                        { name: 'data-bs-theme', value: 'light' },
                                         { name: 'aria-label',  value: _sdT('Billing period') }
                                     ] }, [
                                     createNode('semantic', { tag: 'input', cssClass: 'btn-check', customName: _sdT('Monthly Radio'),
@@ -25236,13 +25237,13 @@ const StyleDesigner = (function () {
                             createNode('row', { gutter: '4', justify: '', align: 'stretch', cssClass: '', customName: _sdT('Plans Row') }, [
                                 _ptoPlan(1, false, _sdT('Starter'), _sdT('$199'), _sdT('$159'),   _sdT('The essentials for small teams.'),
                                     [_sdT('3 users'), _sdT('10 GB of storage'), _sdT('Email support')],
-                                    _sdT('Choose the Plan'), 'outline-primary'),
+                                    _sdT('Choose the Plan'), 'secondary'),
                                 _ptoPlan(2, true,  _sdT('Pro'), _sdT('$499'), _sdT('$399'),   _sdT('Extended tools for growing teams.'),
                                     [_sdT('15 users'), _sdT('100 GB of storage'), _sdT('Priority support'), _sdT('API access')],
                                     _sdT('Choose the Plan'), 'primary'),
                                 _ptoPlan(3, false, _sdT('Enterprise'),  _sdT('$1,299'), _sdT('$1,039'), _sdT('Full control for large organizations.'),
                                     [_sdT('Unlimited users'), _sdT('1 TB of storage'), _sdT('Dedicated support around the clock'), _sdT('SLA guarantee')],
-                                    _sdT('Call Us'), 'outline-primary')
+                                    _sdT('Call Us'), 'secondary')
                             ]),
                             createNode('content', { contentType: 'custom_html', html: '<script>' + _ptScript + '<\/script>' })
                         ])
@@ -25299,7 +25300,7 @@ const StyleDesigner = (function () {
                             createNode('semantic', { tag: 'div', cssClass: 'p-4 bg-body-tertiary rounded h-100', customName: _sdT('Progress Card') }, [
                                 createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between align-items-end mb-2', customName: _sdT('Progress Header') }, [
                                     createNode('content', { contentType: 'heading', tag: 'h3', text: title, cssClass: 'h6 mb-0' }),
-                                    createNode('content', { contentType: 'heading', tag: 'span', text: '%' + percent, cssClass: 'h4 fw-bold text-primary mb-0' })
+                                    createNode('content', { contentType: 'heading', tag: 'span', text: '%' + percent, cssClass: 'h4 fw-bold text-body-emphasis mb-0' })
                                 ]),
                                 createNode('semantic', { tag: 'div', cssClass: 'progress pg-progress-8', customName: _sdT('Progress Track')
  }, [
@@ -26072,7 +26073,7 @@ const StyleDesigner = (function () {
                                     _sdT('Advanced reports + export'),
                                     _sdT('Custom integrations'),
                                     _sdT('Support around the clock + SLA')
-                                ], _sdT('Call Us'), 'outline-primary')
+                                ], _sdT('Call Us'), 'secondary')
                             ])
                         ])
                     ]);
@@ -26433,12 +26434,12 @@ const StyleDesigner = (function () {
                                         ]),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-4', customName: _sdT('Divider') }),
                                         createNode('semantic', { tag: 'div', cssClass: 'd-grid gap-2', customName: _sdT('Social Logins') }, [
-                                            createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-secondary d-flex gap-2 justify-content-center align-items-center', customName: _sdT('Google Login'),
+                                            createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary d-flex gap-2 justify-content-center align-items-center', customName: _sdT('Google Login'),
                                                 _attrs: [{ name: 'href', value: '#' }] }, [
                                                 createNode('content', { contentType: 'icon', iconName: 'bi-google', cssClass: '', fontSize: '18' }),
                                                 createNode('content', { contentType: 'heading', tag: 'span', text: _sdT('Sign in with Google'), cssClass: 'mb-0 d-inline' })
                                             ]),
-                                            createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-secondary d-flex gap-2 justify-content-center align-items-center', customName: _sdT('Apple Login'),
+                                            createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary d-flex gap-2 justify-content-center align-items-center', customName: _sdT('Apple Login'),
                                                 _attrs: [{ name: 'href', value: '#' }] }, [
                                                 createNode('content', { contentType: 'icon', iconName: 'bi-apple', cssClass: '', fontSize: '18' }),
                                                 createNode('content', { contentType: 'heading', tag: 'span', text: _sdT('Sign in with Apple'), cssClass: 'mb-0 d-inline' })
@@ -26972,7 +26973,7 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The page you are looking for may have moved, been removed or never existed.'), cssClass: 'lead text-body-secondary mb-4' }),
                                 createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-center gap-2 flex-wrap', customName: _sdT('CTA Group') }, [
                                     createNode('component', { componentType: 'btn', text: _sdT('Back to the Home Page'), variant: 'primary',          size: 'lg', href: '#', cssClass: '' }),
-                                    createNode('component', { componentType: 'btn', text: _sdT('Contact Us'),    variant: 'outline-secondary', size: 'lg', href: '#', cssClass: '' })
+                                    createNode('component', { componentType: 'btn', text: _sdT('Contact Us'),    variant: 'secondary', size: 'lg', href: '#', cssClass: '' })
                                 ])
                             ])
                         ])
@@ -27243,7 +27244,7 @@ const StyleDesigner = (function () {
                 if (ctype === 'theme-switcher-toggle') {
                     return createNode('semantic', { tag: 'div', cssClass: 'd-inline-block', customName: _sdT('Theme Switcher (Toggle) Wrap'),
                         _attrs: [{ name: 'data-pg-theme-switcher', value: 'toggle' }] }, [
-                        createNode('semantic', { tag: 'button', cssClass: 'btn btn-outline-secondary btn-sm rounded-pill', customName: _sdT('Theme Toggle Button'),
+                        createNode('semantic', { tag: 'button', cssClass: 'btn btn-secondary btn-sm rounded-pill', customName: _sdT('Theme Toggle Button'),
                             _attrs: [{ name: 'type', value: 'button' }, { name: 'aria-label', value: _sdT('Switch the theme') }, { name: 'aria-pressed', value: 'false' }] }, [
                             createNode('content', { contentType: 'icon', iconName: 'bi-moon-stars-fill' })
                         ])
@@ -27367,7 +27368,7 @@ const StyleDesigner = (function () {
                                         _bkP(body, 'text-body-secondary mb-4'),
                                         _bkDiv('d-flex align-items-center justify-content-between gap-2 mt-auto', _sdT('Service Footer'), [
                                             _bkH('span', price, 'fw-semibold'),
-                                            _bkBtn(_sdT('Book now'), 'outline-primary', 'sm')
+                                            _bkBtn(_sdT('Book now'), 'secondary', 'sm')
                                         ])
                                     ])
                                 ])
@@ -27492,7 +27493,7 @@ const StyleDesigner = (function () {
                                     ]),
                                     _bkDiv('d-flex flex-wrap gap-2', _sdT('Action Group'), [
                                         _bkBtn(_sdT('Book an Appointment'), 'primary', 'lg'),
-                                        _bkBtn(_sdT('See Services'), 'outline-secondary', 'lg')
+                                        _bkBtn(_sdT('See Services'), 'secondary', 'lg')
                                     ])
                                 ], '6')
                             ], 'align-items-center g-lg-5')
@@ -27577,7 +27578,7 @@ const StyleDesigner = (function () {
                                             _lcLine('bi-clock',     hours,   _sdT('Opening Hours')),
                                             _lcLine('bi-telephone', phone,   _sdT('Phone'))
                                         ]),
-                                        _bkDiv('mt-auto', _sdT('Location Action'), [ _bkBtn(_sdT('Get Directions'), 'outline-primary', 'sm') ])
+                                        _bkDiv('mt-auto', _sdT('Location Action'), [ _bkBtn(_sdT('Get Directions'), 'secondary', 'sm') ])
                                     ])
                                 ])
                             ], '4', '6');
@@ -27800,7 +27801,7 @@ const StyleDesigner = (function () {
                                         _bkP(meta, 'small text-body-secondary mb-2'),
                                         _bkP(body, 'mb-0')
                                     ]),
-                                    _bkDiv('flex-shrink-0', _sdT('Event Action'), [ _bkBtn(_sdT('Reserve a seat'), 'outline-primary', 'sm') ])
+                                    _bkDiv('flex-shrink-0', _sdT('Event Action'), [ _bkBtn(_sdT('Reserve a seat'), 'secondary', 'sm') ])
                                 ])
                             ]);
                         };
@@ -27974,7 +27975,7 @@ const StyleDesigner = (function () {
                                 _bkTag('ul', 'list-unstyled small mb-4', _sdT('Package Items'), items.map(function (t) {
                                     return _bkTag('li', 'd-flex gap-2 mb-2', t, [ _bkIcon('bi-check2-circle', 'text-primary'), _bkH('span', t) ]);
                                 })),
-                                createNode('component', { componentType: 'btn', text: _sdT('Request a quote'), variant: featured ? 'primary' : 'outline-primary', size: '', href: '#', cssClass: 'mt-auto' })
+                                createNode('component', { componentType: 'btn', text: _sdT('Request a quote'), variant: featured ? 'primary' : 'secondary', size: '', href: '#', cssClass: 'mt-auto' })
                             ]));
                             return _bkCol(_sdT('Package {var}', n), [
                                 _bkDiv('card h-100 ' + (featured ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), _sdT('Package Card'), kids)
@@ -28053,7 +28054,7 @@ const StyleDesigner = (function () {
                                         _bkH('h3', title, 'h5 fw-bold mb-1'),
                                         _bkP(meta, 'small text-body-secondary mb-2'),
                                         _bkP(body, 'mb-4'),
-                                        createNode('component', { componentType: 'btn', text: _sdT('Reserve a seat'), variant: 'outline-primary', size: 'sm', href: '#', cssClass: 'mt-auto align-self-start' })
+                                        createNode('component', { componentType: 'btn', text: _sdT('Reserve a seat'), variant: 'secondary', size: 'sm', href: '#', cssClass: 'mt-auto align-self-start' })
                                     ])
                                 ])
                             ], '4', '6');
@@ -28490,7 +28491,7 @@ const StyleDesigner = (function () {
                             _bkDiv('pg-marquee-viewport flex-grow-1', _sdT('Marquee Viewport'), [
                                 _bkDiv('pg-marquee-track', _sdT('Marquee Track'), [_nbTkGroup(false), _nbTkGroup(true)])
                             ], _bkRegion(_sdT('Latest headlines'))),
-                            _bkMarqueePause('ticker_pause', _sdT('Pause the ticker'), 'btn-outline-secondary', 'flex-shrink-0')
+                            _bkMarqueePause('ticker_pause', _sdT('Pause the ticker'), 'btn-secondary', 'flex-shrink-0')
                         ]);
                     }
 
@@ -28506,7 +28507,7 @@ const StyleDesigner = (function () {
                             ]);
                         };
                         var _nbRtControl = function (dir, icon, label) {
-                            return _bkTag('button', 'btn btn-sm btn-outline-secondary', dir === 'prev' ? _sdT('Previous control') : _sdT('Next control'), [_bkIcon(icon)], [
+                            return _bkTag('button', 'btn btn-sm btn-secondary', dir === 'prev' ? _sdT('Previous control') : _sdT('Next control'), [_bkIcon(icon)], [
                                 { name: 'type',           value: 'button' },
                                 { name: 'data-bs-target', value: '#' + _nbRtId },
                                 { name: 'data-bs-slide',  value: dir },
@@ -28546,7 +28547,7 @@ const StyleDesigner = (function () {
                     // News: Trending Topics — a Trending label and topic pills that scroll sideways when they do not fit
                     if (ctype === 'news-trending') {
                         var _nbTrTopic = function (text) {
-                            return _bkLink(text, '#', 'btn btn-sm btn-outline-secondary rounded-pill text-nowrap', _sdT('Topic Link'));
+                            return _bkLink(text, '#', 'btn btn-sm btn-secondary rounded-pill text-nowrap', _sdT('Topic Link'));
                         };
                         return _nbBand('bg-body border-bottom', _sdT('News (Trending Topics)'), 'd-flex align-items-center gap-3 py-2', [
                             _bkDiv('d-flex align-items-center gap-1 flex-shrink-0 small fw-bold text-body-secondary', _sdT('Trending Label'), [
@@ -28817,7 +28818,7 @@ const StyleDesigner = (function () {
                         };
                         var _nsRead = function (n, title, last) {
                             return _bkTag('li', 'd-flex align-items-start gap-3 py-3 position-relative' + (last ? '' : ' border-bottom'), _sdT('Most Read Item'), [
-                                _bkH('span', String(n), 'display-6 fw-bold lh-1 text-primary flex-shrink-0'),
+                                _bkH('span', String(n), 'display-6 fw-bold lh-1 text-body-emphasis flex-shrink-0'),
                                 _nsHeadline('h3', 'h6 fw-semibold mb-0', title)
                             ]);
                         };
@@ -28963,7 +28964,7 @@ const StyleDesigner = (function () {
                             ]);
                         };
                         var _nsShare = function (icon, label) {
-                            return _bkIconLink(icon, label, 'btn btn-sm btn-outline-secondary rounded-circle');
+                            return _bkIconLink(icon, label, 'btn btn-sm btn-secondary rounded-circle');
                         };
                         return _bkSection('pt-5 pb-4', _sdT('News (Article Header)'), [
                             _bkRow(_sdT('Article Row'), [
@@ -29031,7 +29032,7 @@ const StyleDesigner = (function () {
                                                         _bkIconLink('bi-linkedin',  _sdT('{var} on LinkedIn', _sdT('Jane Cooper')), 'link-primary fs-5'),
                                                         _bkIconLink('bi-envelope',  _sdT('Email {var}', _sdT('Jane Cooper')), 'link-primary fs-5', 'mailto:jane@example.com')
                                                     ]),
-                                                    createNode('component', { componentType: 'btn', text: _sdT('More from {var}', _sdT('Jane Cooper')), variant: 'outline-primary', size: 'sm', href: '#', cssClass: '' })
+                                                    createNode('component', { componentType: 'btn', text: _sdT('More from {var}', _sdT('Jane Cooper')), variant: 'secondary', size: 'sm', href: '#', cssClass: '' })
                                                 ])
                                             ])
                                         ])
@@ -29062,7 +29063,7 @@ const StyleDesigner = (function () {
                                     _bkDiv('d-flex flex-column justify-content-between h-100 p-4 bg-body-tertiary rounded-4', _sdT('Tile Body'), [
                                         _bkH('span', _sdT('Teams on board'), 'mb-3 small fw-semibold text-uppercase text-body-secondary'),
                                         _bkDiv('', _sdT('Stat'), [
-                                            _bkH('span', _sdT('12,000+'), 'd-block mb-2 display-4 fw-bold lh-1 text-primary'),
+                                            _bkH('span', _sdT('12,000+'), 'd-block mb-2 display-4 fw-bold lh-1 text-body-emphasis'),
                                             _bkP(_sdT('From two-person studios to companies with offices in five cities.'), 'mb-0 text-body-secondary')
                                         ])
                                     ])
@@ -29154,7 +29155,7 @@ const StyleDesigner = (function () {
                         return _bkSection('pg-marquee py-5', _sdT('Marquee (Logos)'), [
                             _bkDiv('d-flex align-items-center justify-content-between gap-3 mb-4', _sdT('Section Header'), [
                                 _bkH('h2', _sdT('Trusted by teams at'), 'h6 mb-0 fw-semibold text-uppercase text-body-secondary'),
-                                _bkMarqueePause('mql', _sdT('Pause the animation'), 'btn-outline-secondary')
+                                _bkMarqueePause('mql', _sdT('Pause the animation'), 'btn-secondary')
                             ]),
                             _bkDiv('pg-marquee-viewport pg-marquee-fade', _sdT('Marquee Viewport'), [
                                 _bkDiv('pg-marquee-track', _sdT('Marquee Track'), [ _crMlGroup(false), _crMlGroup(true) ])
@@ -29191,7 +29192,7 @@ const StyleDesigner = (function () {
                                     ]),
                                     _bkDiv('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                                         _bkBtn(_sdT('Start free trial'), 'primary', 'lg'),
-                                        _bkBtn(_sdT('Book a demo'), 'outline-secondary', 'lg')
+                                        _bkBtn(_sdT('Book a demo'), 'secondary', 'lg')
                                     ])
                                 ], '6'),
                                 _bkCol(_sdT('Showcase Picture'), [
@@ -29342,7 +29343,7 @@ const StyleDesigner = (function () {
                         // The chevrons point the reading direction: on an RTL
                         // page pg-flip-rtl mirrors them, as the buttons swap sides.
                         var _crScBtn = function (step, icon, label, name) {
-                            return _bkTag('button', 'btn btn-outline-secondary rounded-circle', name, [
+                            return _bkTag('button', 'btn btn-secondary rounded-circle', name, [
                                 createNode('content', { contentType: 'icon', iconName: icon, cssClass: 'pg-flip-rtl', fontSize: '',
                                     _attrs: [{ name: 'aria-hidden', value: 'true' }] })
                             ], [
@@ -29465,7 +29466,7 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Nav Item') }, [createNode('content', { contentType: 'link', text: _sdT('Pricing'),  href: '#', cssClass: 'nav-link' })])
                                 ]),
                                 createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2', customName: _sdT('Nav CTA') }, [
-                                    createNode('component', { componentType: 'btn', text: _sdT('Login'),    variant: 'outline-primary', size: '' }),
+                                    createNode('component', { componentType: 'btn', text: _sdT('Login'),    variant: 'secondary', size: '' }),
                                     createNode('component', { componentType: 'btn', text: _sdT('Sign Up'),  variant: 'primary', size: '' })
                                 ])
                             ])
@@ -29695,9 +29696,9 @@ const StyleDesigner = (function () {
                     }
                     function plansRow(prices) {
                         return createNode('semantic', { tag: 'div', cssClass: 'row row-cols-1 row-cols-md-3 g-4 align-items-stretch', customName: _sdT('Plans') }, [
-                            plan('Starter',  prices[0], [_sdT('Up to 3 users'),_sdT('5 GB storage'),_sdT('Community support'),_sdT('Basic analytics')],                              false, _sdT('Get Started'),     'outline-primary'),
+                            plan('Starter',  prices[0], [_sdT('Up to 3 users'),_sdT('5 GB storage'),_sdT('Community support'),_sdT('Basic analytics')],                              false, _sdT('Get Started'),     'secondary'),
                             plan('Pro',      prices[1], [_sdT('Up to 15 users'),_sdT('50 GB storage'),_sdT('Priority email support'),_sdT('Advanced analytics'),_sdT('Custom domains')], true,  _sdT('Start Free Trial'), 'primary'),
-                            plan('Business', prices[2], [_sdT('Unlimited users'),_sdT('500 GB storage'),_sdT('24/7 phone support'),_sdT('Custom integrations'),_sdT('SLA guarantee')],    false, _sdT('Contact Sales'),   'outline-primary')
+                            plan('Business', prices[2], [_sdT('Unlimited users'),_sdT('500 GB storage'),_sdT('24/7 phone support'),_sdT('Custom integrations'),_sdT('SLA guarantee')],    false, _sdT('Contact Sales'),   'secondary')
                         ]);
                     }
 
@@ -30108,7 +30109,7 @@ const StyleDesigner = (function () {
                                 { name: 'aria-label', value: _sdT('Username') }
                             ]
                         }),
-                        createNode('semantic', { tag: 'button', cssClass: 'btn btn-outline-secondary', text: _sdT('Go'), customName: _sdT('Button'),
+                        createNode('semantic', { tag: 'button', cssClass: 'btn btn-secondary', text: _sdT('Go'), customName: _sdT('Button'),
                             _attrs: [{ name: 'type', value: 'button' }]
                         })
                     ]);

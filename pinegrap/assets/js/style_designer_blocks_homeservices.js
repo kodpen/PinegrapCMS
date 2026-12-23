@@ -106,7 +106,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Cleaning, plumbing, electrical work and repairs, with the price agreed before we start and a twelve-month guarantee on the work.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Book a Visit'), '#', 'btn btn-primary btn-lg px-4', _sdT('Booking Link')),
-                kit.link(_sdT('Get a Free Estimate'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Estimate Link'))
+                kit.link(_sdT('Get a Free Estimate'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Estimate Link'))
             ]),
             kit.div('d-flex flex-wrap align-items-center gap-2 small mt-4', _sdT('Emergency Line'), [
                 kit.icon('bi-telephone-fill', 'text-danger'),

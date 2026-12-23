@@ -7,7 +7,7 @@ description: Social Community block family (social-, own group): community hero 
 - `assets/js/style_designer_blocks_social.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `social-`, rule classes `pg-social-`, palette group "Social Community" (`bi-people`). Built in the template's polishing round (`plans/design-template-own-looks-order.md`, `social-1`); the template's pages place the blocks since `social-2` ([[design-template-social-pages]]). The template's own `psc-` classes stay in its User Styles.
 
 ## Which blocks does it hold?
-- `social-hero` (Social: Community Hero): eyebrow, `h1`, lead, Join the Community (`btn-primary`), Look around first (`btn-outline-primary`), four faces (`pg-social-faces`, ringed in `--bs-body-bg`) and the member count.
+- `social-hero` (Social: Community Hero): eyebrow, `h1`, lead, Join the Community (`btn-primary`), Look around first (`btn-secondary`), four faces (`pg-social-faces`, ringed in `--bs-body-bg`) and the member count.
 - Beside it `pg-social-mosaic`: six `pg-social-tile` photos, the first over two columns and two rows, three across. A post pinned over its lower left corner from 992 px (`pg-social-pin`, `h2`): member, place, topic badge, caption, comment count. Text rises on load; photos and pin fade in.
 - `social-feed` (Social: Feed Post): `h2` header; one post card: member and place, topic badge, 4:3 photo, `ul.pg-social-actions` (comments, Save, Share, Report link at the end), caption `h3`, tags, two comments (`pg-social-comments`), Read all comments.
 - Beside the post `pg-social-aside` (sticky from 992 px): `h3` Trending tags as a ranked `ol.pg-social-tags` with post counts, `h3` Topics as `btn-outline-secondary` links.

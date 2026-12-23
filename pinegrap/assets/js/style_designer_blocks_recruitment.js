@@ -115,7 +115,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     return kit.createNode('semantic', { tag: 'option', text: text, customName: _sdT('Option'), _attrs: [{ name: 'value', value: value }] });
                 };
                 var _rsPopular = function (text) {
-                    return kit.tag('li', '', text, [ kit.link(text, '#', 'btn btn-sm btn-outline-primary rounded-pill', text) ]);
+                    return kit.tag('li', '', text, [ kit.link(text, '#', 'btn btn-sm btn-secondary rounded-pill', text) ]);
                 };
                 var _rsJob = function (icon, title, city, mode, low, high) {
                     return kit.tag('li', '', title, [
@@ -233,7 +233,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             eyebrow(_sdT('Open jobs')),
                             kit.h('h2', _sdT('Jobs our consultants are filling now'), 'display-6 fw-bold mb-0')
                         ]),
-                        kit.btn(_sdT('All Jobs'), 'outline-primary', '')
+                        kit.btn(_sdT('All Jobs'), 'secondary', '')
                     ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                     kit.tag('nav', 'mb-4', _sdT('Contract Filter'), [
                         kit.tag('ul', 'nav nav-pills gap-2', _sdT('Contracts'), [

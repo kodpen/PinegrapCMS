@@ -140,7 +140,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.tag('li', 'd-inline-flex align-items-center gap-1', _sdT('Level'), [kit.icon('bi-person-check', 'text-primary'), kit.h('span', level)])
                     ]),
                     meter(intensity),
-                    kit.link(_sdT('Book this class'), '#', 'btn btn-outline-primary mt-auto', _sdT('Book Link'))
+                    kit.link(_sdT('Book this class'), '#', 'btn btn-primary mt-auto', _sdT('Book Link'))
                 ])
             ])
         ]);

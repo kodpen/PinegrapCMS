@@ -228,7 +228,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]), { effect: 'slide-up', trigger: 'view', stagger: 120 }),
             kit.div('d-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', _sdT('Year Foot'), [
                 kit.p(_sdT('In the long holiday, summer school is open to every child.'), 'small text-body-secondary mb-0'),
-                kit.link(_sdT('Summer School'), '#', 'btn btn-outline-primary rounded-pill px-4 text-nowrap', _sdT('Summer School Link'))
+                kit.link(_sdT('Summer School'), '#', 'btn btn-secondary rounded-pill px-4 text-nowrap', _sdT('Summer School Link'))
             ])
         ]);
     };

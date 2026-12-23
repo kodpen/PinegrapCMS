@@ -72,7 +72,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         fact(_sdT('Lessons'), lessons),
                         fact(_sdT('Gearbox'), gearbox)
                     ]),
-                    kit.link(_sdT('See the class'), '#', 'btn btn-outline-primary mt-auto', _sdT('Class Link'))
+                    kit.link(_sdT('See the class'), '#', 'btn btn-secondary mt-auto', _sdT('Class Link'))
                 ])
             ])
         ], '3', '6');

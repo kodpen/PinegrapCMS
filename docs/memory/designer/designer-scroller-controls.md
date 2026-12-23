@@ -5,7 +5,7 @@ description: Previous/next buttons of the scroller-cards block: the row marker, 
 
 ## What did the block show before, and what now?
 - The header of `scroller-cards` (Scroller: Snap Cards) first held "Scroll sideways" + `bi-arrow-left-right`: plain text that looked like a control and did nothing on canvas, preview or page. The row only scrolled by hand or with the arrow keys.
-- Now the header holds a `Scroller Controls` group with two `<button type="button" class="btn btn-outline-secondary rounded-circle">` (layer names `Prev` / `Next`, `aria-label` Previous / Next, `aria-controls` = the row's id, `data-pg-scroll="prev"|"next"`, chevron icons `aria-hidden`). The row (`Cards Row`, a semantic div) keeps `role="region"`, `aria-label`, `tabindex="0"` and gets `id` (`_bkUid('scroller')`) and `data-pg-scroller="item"`.
+- Now the header holds a `Scroller Controls` group with two `<button type="button" class="btn btn-secondary rounded-circle">` (layer names `Prev` / `Next`, `aria-label` Previous / Next, `aria-controls` = the row's id, `data-pg-scroll="prev"|"next"`, chevron icons `aria-hidden`). The row (`Cards Row`, a semantic div) keeps `role="region"`, `aria-label`, `tabindex="0"` and gets `id` (`_bkUid('scroller')`) and `data-pg-scroller="item"`.
 - Pages saved before keep the old hint until the block is dropped again; nothing rewrites them.
 
 ## Where does the script come from?

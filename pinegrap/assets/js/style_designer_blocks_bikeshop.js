@@ -236,7 +236,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     kit.div('d-flex flex-wrap align-items-center gap-3 mt-4', _sdT('Actions'), [
                         kit.p(_sdT('Between two sizes? A fitting settles it.'), 'mb-0'),
-                        kit.link(_sdT('Book a bike fit'), '#', 'btn btn-outline-primary', _sdT('Fit Link'))
+                        kit.link(_sdT('Book a bike fit'), '#', 'btn btn-secondary', _sdT('Fit Link'))
                     ])
                 ], '7')
             ], 'g-lg-5')

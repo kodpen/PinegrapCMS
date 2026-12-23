@@ -72,7 +72,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // ── Appeal hero ─────────────────────────────────────────────────────
     var buildAppeal = function () {
         var amounts = ['$25', '$50', '$100', '$250'].map(function (a) {
-            return kit.link(a, '#', 'btn btn-outline-primary pg-charity-figure', _sdT('Amount'));
+            return kit.link(a, '#', 'btn btn-secondary pg-charity-figure', _sdT('Amount'));
         });
         var card = fx(kit.tag('aside', 'card border shadow-sm p-4', _sdT('Gift Card'), [
             kit.h('h2', _sdT('Give to This Campaign'), 'h5 fw-semibold mb-3'),
@@ -143,7 +143,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('span', _sdT('{var}% of the goal', String(percent)), 'text-body-secondary pg-charity-figure')
                         ]),
                         kit.p(_sdT('of a goal of') + ' ' + goal, 'small text-body-secondary pg-charity-figure mb-3'),
-                        kit.link(_sdT('Give to This Campaign'), '#', 'btn btn-outline-primary w-100', _sdT('Link'))
+                        kit.link(_sdT('Give to This Campaign'), '#', 'btn btn-primary w-100', _sdT('Link'))
                     ])
                 ])
             ])
@@ -182,7 +182,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.div('d-flex align-items-start justify-content-between gap-2 mb-3', _sdT('Card Head'), head),
                 kit.h('h3', amount, 'display-6 fw-bold mb-2 pg-charity-figure'),
                 kit.p(text, 'text-body-secondary mb-4'),
-                kit.link(_sdT('Give {var}', amount), '#', 'btn btn-outline-primary mt-auto align-self-start', _sdT('Link'))
+                kit.link(_sdT('Give {var}', amount), '#', 'btn btn-primary mt-auto align-self-start', _sdT('Link'))
             ])
         ], '', '6');
     };

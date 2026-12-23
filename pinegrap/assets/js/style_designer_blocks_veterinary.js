@@ -320,7 +320,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 _vaCare('adult', _sdT('to seven years'), _sdT('A yearly check-up and booster, and the teeth and weight looked at.')),
                                 _vaCare('senior', _sdT('from seven years'), _sdT('Two check-ups a year and a blood test, for joints, kidneys and heart.'))
                             ]),
-                            kit.btn(_sdT('See the Health Plans'), 'outline-primary', '')
+                            kit.btn(_sdT('See the Health Plans'), 'secondary', '')
                         ], '4')
                     ], 'g-4 g-lg-5')
                 ]);

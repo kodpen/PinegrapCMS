@@ -112,7 +112,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             if (ctype === 'florist-hero') {
                 var _fhOccasion = function (icon, text) {
                     return kit.tag('li', '', text, [
-                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-primary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
+                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
                             kit.icon(icon),
                             kit.h('span', text)
                         ])
@@ -128,7 +128,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.p(_sdT('Hand-tied bouquets made the same morning, delivered across the city with a card written by hand.'), 'lead text-body-secondary mb-4'),
                                     kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                         kit.btn(_sdT('Send Flowers'), 'primary', 'lg'),
-                                        kit.btn(_sdT('See the Bouquets'), 'outline-primary', 'lg')
+                                        kit.btn(_sdT('See the Bouquets'), 'secondary', 'lg')
                                     ]),
                                     kit.div('d-inline-flex align-items-center gap-3 px-4 py-3 rounded-4 bg-body-tertiary', _sdT('Same-day Delivery'), [
                                         kit.icon('bi-truck', 'text-primary fs-2'),
@@ -233,7 +233,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     // The three buttons share their words; the label starts
                     // with them and names the plan, so a list of links
                     // tells them apart.
-                    var start = kit.btn(_sdT('Start this plan'), chosen ? 'primary' : 'outline-primary', '');
+                    var start = kit.btn(_sdT('Start this plan'), chosen ? 'primary' : 'secondary', '');
                     start.props._attrs = [{ name: 'aria-label', value: _sdT('Start this plan: {var}', name) }];
                     if (chosen) head.push(kit.h('span', _sdT('Most chosen'), 'badge rounded-pill text-bg-primary text-wrap'));
                     return kit.tag('li', 'col', _sdT('Plan {var}', n), [

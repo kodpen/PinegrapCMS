@@ -167,7 +167,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 kit.h('h2', _sdT('On the walls now'), 'display-6 mb-2'),
                                 kit.p(_sdT('Every work with its wall label, and whether it is still available.'), 'text-body-secondary mb-3 mb-md-0')
                             ]),
-                            kit.link(_sdT('Browse the Works'), '#', 'btn btn-outline-primary rounded-0 px-4 flex-shrink-0', _sdT('Works Link'))
+                            kit.link(_sdT('Browse the Works'), '#', 'btn btn-secondary rounded-0 px-4 flex-shrink-0', _sdT('Works Link'))
                         ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                         fx(kit.tag('ul', 'pg-ag-wall', _sdT('Works'), [
                             work('large', 'artgallery-table', 1200, 960, _sdT('A large painting of a café table after closing time'),
@@ -196,7 +196,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     eyebrow(_sdT('Represented artists')),
                                     kit.h('h2', _sdT('The artists'), 'display-6 mb-3'),
                                     kit.p(_sdT('The artists we work with for years, not for one season: each with a page of their own and their works.'), 'text-body-secondary mb-4'),
-                                    kit.link(_sdT('All artists'), '#', 'btn btn-outline-primary rounded-0 px-4', _sdT('Artists Link'))
+                                    kit.link(_sdT('All artists'), '#', 'btn btn-secondary rounded-0 px-4', _sdT('Artists Link'))
                                 ]), { effect: 'fade', trigger: 'view', duration: 700 })
                             ], '4'),
                             kit.col(_sdT('Artists'), [
@@ -231,7 +231,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             ]),
                             kit.div('d-flex flex-wrap justify-content-center gap-2 mb-4', _sdT('Buttons'), [
                                 kit.link(_sdT('Request a Private Viewing'), '#', 'btn btn-primary rounded-0 px-4', _sdT('Viewing Link')),
-                                kit.link(_sdT('Read the Press Release'), '#', 'btn btn-outline-primary rounded-0 px-4', _sdT('Press Release Link'))
+                                kit.link(_sdT('Read the Press Release'), '#', 'btn btn-secondary rounded-0 px-4', _sdT('Press Release Link'))
                             ]),
                             kit.p(_sdT('Entry is free and everyone is welcome; no need to book for the opening night.'), 'small text-body-secondary mb-0')
                         ]), { effect: 'scale', trigger: 'view', duration: 900 })

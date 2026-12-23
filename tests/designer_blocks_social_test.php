@@ -61,7 +61,7 @@ function test_designer_blocks_social_blocks_draw_sound_trees()
 	$hero = $got['blocks']['social-hero'];
 	pg_assert_same(array('h1', 'h2'), $hero['headings'], 'the hero\'s h1, then the pinned post\'s h2');
 	pg_assert_same(6, count(array_keys($hero['classes'], 'pg-social-tile', true)), 'six photos in the mosaic');
-	foreach (array('pg-social-mosaic', 'pg-social-pin', 'pg-social-faces', 'btn-primary', 'btn-outline-primary') as $class) {
+	foreach (array('pg-social-mosaic', 'pg-social-pin', 'pg-social-faces', 'btn-primary', 'btn-secondary') as $class) {
 		pg_assert_true(in_array($class, $hero['classes'], true), 'the hero carries ' . $class);
 	}
 	foreach (array('Join the Community', 'Look around first', '4,800 members share their photos here', '24 comments', 'Street') as $text) {
@@ -76,7 +76,7 @@ function test_designer_blocks_social_blocks_draw_sound_trees()
 	foreach (array('18 comments', 'Save', 'Share', 'Report', '#tram', 'Read all comments', '312 posts', 'Trending tags', 'Topics') as $text) {
 		pg_assert_true(in_array($text, $feed['texts'], true), 'the feed post says ' . $text);
 	}
-	pg_assert_same(5, count(array_keys($feed['classes'], 'btn-secondary', true)), 'a link a topic');
+	pg_assert_same(6, count(array_keys($feed['classes'], 'btn-secondary', true)), 'a link a topic, and all the comments');
 
 	$profile = $got['blocks']['social-profile'];
 	pg_assert_same(array('h2', 'h3'), $profile['headings'], 'the member\'s name, then their latest posts');
