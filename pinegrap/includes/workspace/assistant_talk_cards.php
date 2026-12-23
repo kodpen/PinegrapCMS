@@ -299,6 +299,10 @@ function ws_talk_work_label($tool)
         return lang('Prepared changes for the canvas');
     }
 
+    if ($tool === 'fill_screen') {
+        return lang('Prepared values for the screen');
+    }
+
     if ($tool === 'find_photos') {
         return lang('Looked for free photos');
     }
