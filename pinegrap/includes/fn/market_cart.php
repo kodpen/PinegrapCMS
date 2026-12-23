@@ -440,7 +440,9 @@ function pg_market_cart_follows($row)
  * request, from the cart's writers (add_order_item(),
  * update_order_item_prices(), a typed amount) and the cart's pages. When
  * the market or its currency changes, the lines, the recipients' shipping
- * and the offers are worked out again in the new currency. Nothing
+ * and the offers are worked out again in the new currency. So is a cart
+ * whose figures were written before the shop moved to another base currency
+ * (pg_base_move_cart_behind()), once. Nothing
  * on a site whose order rows have no market, and nothing for an order that
  * never had a market on a site without one.
  *
@@ -452,11 +454,48 @@ function pg_market_cart_sync()
 
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
-    if (($order_id < 1) || isset($done[$order_id]) || !pg_market_cart_ready()) {
+    if (($order_id < 1) || isset($done[$order_id])) {
         return false;
     }
 
     $done[$order_id] = true;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    $moved_at = pg_base_move_cart_behind($order_id);
+    $behind = ($moved_at !== null);
+    $changed = pg_market_cart_point($order_id);
+
+    if ($behind && !$changed) {
+        $row = db_item("SELECT status" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $order_id . "'");
+        $behind = pg_market_cart_follows($row);
+    }
+
+    if (!$behind && !$changed) {
+        return false;
+    }
+
+    pg_market_cart_rework($order_id);
+
+    if ($behind) {
+        pg_base_move_cart_note($order_id, $moved_at, true);
+    }
+
+    return $changed;
+}
+
+/**
+ * Writes the visitor's market, its currency and rate on an incomplete order
+ * that has another one (pg_market_cart_sync()).
+ *
+ * @param int $order_id
+ * @return bool  whether the order's market or currency changed
+ */
+function pg_market_cart_point($order_id)
+{
+    if (!pg_market_cart_ready()) {
+        return false;
+    }
 
     $row = db_item("SELECT market_id, charged_currency, status" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $order_id . "'");
 
@@ -480,8 +519,6 @@ function pg_market_cart_sync()
         array((string) $target['market_id'], $target['currency'], $target['rate'], (string) $order_id));
 
     pg_market_cart_forget($order_id);
-
-    pg_market_cart_rework($order_id);
 
     return true;
 }
@@ -733,7 +770,9 @@ function pg_market_cart_member_prices($member_prices)
  * Writes the rate a market's order is placed at: base units for one unit
  * of its currency, from the rate its lines were priced at in this request.
  * Run by submit_order.php before the payment, never later, so a payment's
- * return keeps the rate the buyer was charged at. Nothing for an order in
+ * return keeps the rate the buyer was charged at. The session notes the rate
+ * and the base it is for: the shop may move to another base before the order
+ * completes (base_move_in_flight.php). Nothing for an order in
  * no market or in the base currency.
  *
  * @param int $order_id
@@ -750,6 +789,18 @@ function pg_market_cart_seal($order_id)
     $pair = pg_order_charged_pair($state['code'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', 1 / $state['rate'], 0);
 
     db_q("UPDATE orders SET charged_rate = ? WHERE id = ? AND status = 'incomplete'", array($pair['rate'], (string) (int) $order_id));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    $stored = db_item("SELECT exchange_rate, (SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1) AS base
+        FROM currencies WHERE UPPER(code) = '" . e($state['code']) . "' ORDER BY id LIMIT 1");
+    $stored = is_array($stored) ? $stored : array();
+
+    $_SESSION['ecommerce']['sealed_rate'] = array(
+        'order_id' => (int) $order_id,
+        'base' => pg_base_move_sealed_base(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $stored['base'] ?? '', $state['rate'], $stored['exchange_rate'] ?? 0),
+        'rate' => $pair['rate'],
+    );
 }
 
 /**

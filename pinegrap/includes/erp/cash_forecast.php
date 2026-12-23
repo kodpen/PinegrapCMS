@@ -374,7 +374,7 @@ function erp_cash_forecast_items($today, $horizon)
             continue;
         }
 
-        $amount = erp_cash_forecast_to_base((int) $row['grand_total'], (string) $row['currency'], $today);
+        $amount = erp_cash_forecast_to_base((int) $row['next_total'], (string) $row['currency'], $today);
 
         foreach (erp_cash_forecast_repeats((string) $row['next_date'], (int) $row['every_months'], (int) $row['day_of_month'], (string) $row['end_date'], $today, $last) as $date) {
             if ($amount === null) {

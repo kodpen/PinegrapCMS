@@ -1172,7 +1172,7 @@ function erp_open_invoices($account_id, $limit = 200, $direction = 'sales')
     $direction = ($direction === 'purchase') ? 'purchase' : 'sales';
 
     $rows = (array) db_items("SELECT id, doc_type, full_number, issue_date, due_date, currency,
-            grand_total, paid_total, status, order_id
+            exchange_rate, grand_total, paid_total, status, order_id
         FROM erp_invoices
         WHERE account_id = '" . $account_id . "'
           AND direction = '" . $direction . "'
@@ -1450,7 +1450,7 @@ function erp_settlement_allocate($data)
         return $fail($refusal);
     }
 
-    $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, full_number, grand_total, grand_total_base, paid_total, status
+    $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, exchange_rate, full_number, grand_total, grand_total_base, paid_total, status
         FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
 
     if (!is_array($invoice)) {
@@ -1470,9 +1470,11 @@ function erp_settlement_allocate($data)
     }
 
     $base = erp_base_currency();
-    $currency = strtoupper(trim((string) $txn['currency']));
+    $currency = erp_fx_money_currency($txn);
 
-    if (erp_fx_enabled() && (strtoupper(trim((string) $invoice['currency'])) !== $currency)) {
+    // Asked whether or not foreign currencies are switched on: an order's
+    // invoice is in the order's currency either way.
+    if (erp_fx_money_currency($invoice) !== $currency) {
         return $fail(lang(array(
             'string' => $is_payment ? 'Invoice {var:1} is in {var:2}; record the payment in that currency.' : 'Invoice {var:1} is in {var:2}; record the receipt in that currency.',
             'vars' => array((string) $invoice['full_number'], strtoupper(trim((string) $invoice['currency']))),
@@ -1524,7 +1526,7 @@ function erp_settlement_allocate($data)
     }
 
     $locked_txn = db_item("SELECT id FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
-    $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, full_number, grand_total, grand_total_base, paid_total, status
+    $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, exchange_rate, full_number, grand_total, grand_total_base, paid_total, status
         FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
 
     if (!is_array($locked_txn) || !is_array($invoice)) {
@@ -1593,7 +1595,7 @@ function erp_settlement_allocate($data)
  */
 function erp_settlement_suggest($account_txn_id)
 {
-    $txn = db_item("SELECT account_id, doc_type, currency FROM erp_account_transactions
+    $txn = db_item("SELECT account_id, doc_type, currency, exchange_rate FROM erp_account_transactions
         WHERE id = '" . (int) $account_txn_id . "' LIMIT 1");
 
     if (!is_array($txn)) {
@@ -1601,11 +1603,11 @@ function erp_settlement_suggest($account_txn_id)
     }
 
     $left = erp_txn_unallocated((int) $account_txn_id);
-    $currency = strtoupper(trim((string) $txn['currency']));
+    $currency = erp_fx_money_currency($txn);
     $suggestion = array();
 
     foreach (erp_open_invoices((int) $txn['account_id'], 200, ((string) $txn['doc_type'] === 'collection') ? 'sales' : 'purchase') as $invoice) {
-        if (erp_fx_enabled() && (strtoupper(trim((string) $invoice['currency'])) !== $currency)) {
+        if (erp_fx_money_currency($invoice) !== $currency) {
             continue;
         }
 

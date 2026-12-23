@@ -72,7 +72,7 @@ function test_unread_segment_404_page_check()
 {
 	$source = unread_segment_404_source('get_page_content.php');
 	$clear = strpos($source, 'pg_sw_segment_read(false)');
-	$widgets = strpos($source, '_expand_system_widgets($content');
+	$widgets = strpos($source, 'pg_cart_link_expand_last($content');
 	$check = strpos($source, 'pg_sw_unread_segment_missing(');
 	pg_assert_true($clear !== false && $widgets !== false && $check !== false, 'all three present');
 	pg_assert_true($clear < $widgets && $widgets < $check, 'clear, widget pass, check');

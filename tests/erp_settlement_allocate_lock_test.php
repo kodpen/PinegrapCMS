@@ -58,6 +58,7 @@ function escape($value) { return addslashes((string) $value); }
 function erp_base_currency() { return 'TRY'; }
 function erp_fx_enabled() { return false; }
 function erp_fx_auto_diff() { return false; }
+function erp_fx_money_currency($row) { return strtoupper(trim((string) $row['currency'])); }
 function erp_to_base($amount, $rate) { return $amount; }
 function erp_invoice_returned_total($invoice_id) { return 0; }
 function erp_db_error() { return ''; }

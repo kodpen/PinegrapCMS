@@ -74,6 +74,15 @@ function test_log_screens_share_the_notices()
 	}
 
 	pg_assert_same(0, preg_match('/=== false\) \{\s*output_error\(/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php')), 'Site Log: no error page for its list');
+	pg_assert_same(0, preg_match('/or output_error\(/', strstr((string) file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php'), 'validate_token_field();', true)), 'Site Log: no error page for its oldest entry');
+
+	// The Audit trail: a missing table, a list or a filter's choices not read.
+	$audit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_audit_log.php');
+	pg_assert_contains('pg_log_missing_table_notice(', $audit);
+	pg_assert_contains('pg_log_unread_notice(', $audit);
+	pg_assert_contains('pg_log_unread_list(', $audit);
+	pg_assert_same(0, preg_match('/=== false\) \{\s*output_error\(/', $audit), 'Audit trail: no error page for its list');
+	pg_assert_same(0, preg_match('/\bdb_(values|items|item|value)\(/', $audit), 'a read that may fail uses db_q()');
 	pg_assert_same(0, preg_match('/=== false\) \{\s*output_error\(/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php')), 'Sends: no error page for its list');
 }
 

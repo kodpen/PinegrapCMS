@@ -778,7 +778,7 @@
 - log-screens-merge-census-twice.md: Census MC2, the comparison: what the Site Log, Performance Log, Firewall Log, Sends and Flow runs build twice, what differs for a recorded reason, what differs with no reason found
 - log-screens-merge-census.md: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sends (the mail queue), Automatic sends, Flow runs: who opens each, filter, period, sort, export, row buttons, failed states
 - log-screens-one-clear.md: Clearing a whole log (Performance, Firewall, 404): one "Clear Log" row in the toolbar's overflow menu, who may (pg_log_clear_allowed()), the refusal of a post, what stays with the screen
-- log-screens-one-notice.md: Log screens (Performance, Firewall, 404, Site Log, Sends) when a read fails or a table is missing: one notice each, a dash for a figure or list, never a zero or an error page
+- log-screens-one-notice.md: Log screens (Performance, Firewall, 404, Site Log, Sends, Audit trail) when a read fails or a table is missing: one notice each, a dash for a figure or list, never a zero or an error page
 - log-screens-one-search.md: The log screens' search: Site Log and Audit trail use pg_list_table_search_box(), the Firewall Log has one box (the address's, a !word leaves rows out), pg_log_search_term() repairs the text
 - log-screens-shared-filters.md: Performance Log, Firewall Log and Sends share periods, filter check and address (log_filters.php), pg_filter_select() and the report figure cards
 - login-region-shared-form.md: The login region create and edit screens share includes/forms/login_region_form.php: the columns, the Summary, the save bar, the default, what stays in the screens
@@ -1272,10 +1272,11 @@
 - site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused [decision: here]
 - site-features-off-hunt.md: Bug hunt of a site with its modules switched off (2026-12-22): a save that lost page type settings, sitemap, mails, API refusals, the designed product page; what read clean, what was left
 - site-log-action-lines.md: Which panel actions write a Site Log line on success: order exports, Cloudflare Tools, the Site Log's own Delete buttons
-- site-log-list-hunt.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only, the year selects holding the range; what was read clean
+- site-log-list-hunt.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only; what was read clean
 - site-log-merged-batches.md: Site Log (view_log.php) with Show Error Logs on: read in batches instead of a 52 MB page (#17464), the driver's page source, order, type filter, search, Excel export, figures before and after
 - site-log-paging.md: The Site Log (view_log.php) on the list table driver, read in batches: what the search finds, who a row without a user is, the language log lines are written in
 - site-log-performance-log-hunt.md: Bug hunt of the Site Log and the Performance Log after their rewrites for fewer queries (2026-12-22): six faults fixed, how each showed, what read clean, what was left
+- site-log-period.md: The Site Log's period: quick choices, Start and End date fields in Advanced Filters, the address (from, to), old addresses with six values, a date that cannot be read, View All
 - site-menus-hunt.md: Bug hunt of site menus (2026-12-13, #15326): menu and item screens, the classic menu and the Menu widget on the site; three faults fixed, one issue, what read clean, what was left
 - site-native-date-inputs.md: Native date, datetime-local and time inputs on site pages get the date-and-time control by type, ISO kept; the server reads the ISO they post (S4a)
 - site-page-toolbar-hunt.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
