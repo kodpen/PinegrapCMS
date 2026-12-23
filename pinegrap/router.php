@@ -648,6 +648,13 @@ if ($short_link) {
             // permanent move: the next visit has to ask again.
             $permanent = ((($short_link['link_mode'] ?? 'permanent') === 'permanent') && ((int) ($short_link['expires_at'] ?? 0) === 0));
 
+            // Nobody chose a permanent move here, and a browser keeps a 301
+            // for good: after the link's address was corrected it went on to
+            // the earlier one for everybody who had opened it before.
+            if ($permanent) {
+                header('Cache-Control: private, no-cache');
+            }
+
             header('Location: ' . $url, true, $permanent ? 301 : 302);
             exit();
             break;

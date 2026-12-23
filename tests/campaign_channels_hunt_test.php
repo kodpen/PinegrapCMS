@@ -93,3 +93,13 @@ function pg_strip_test_fragment($url)
 
 	return substr($url, 0, (int) strpos($url, '#'));
 }
+
+function test_campaign_channels_corrected_link_is_asked_again()
+{
+	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$send = strpos($router, "header('Location: ' . \$url, true, \$permanent ? 301 : 302)");
+
+	pg_assert_true($send !== false);
+	pg_assert_contains("header('Cache-Control: private, no-cache')", substr($router, (int) $send - 300, 300));
+	pg_assert_contains('pg_short_link_carried_query(', substr($router, (int) $send - 1200, 1200));
+}
