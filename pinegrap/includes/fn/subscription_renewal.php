@@ -967,9 +967,45 @@ function pg_subscription_renewal_schedule_columns($item, $now)
 }
 
 /**
+ * The query that copies the answers of the first order's line (its product
+ * form: the grind, a gift note) and of the line's recipient (the shipping
+ * form) to the renewal order, where the packer and the packing slip read
+ * them. An uploaded file is shared: deleting one keeps a file another answer
+ * holds. Placeholders: pg_subscription_renewal_answers_params(). Pure.
+ *
+ * @return string
+ */
+function pg_subscription_renewal_answers_sql()
+{
+    return "INSERT INTO form_data (order_id, order_item_id, ship_to_id, form_field_id, data, file_id, quantity_number, name, type)
+        SELECT ?, CASE WHEN order_item_id > 0 THEN ? ELSE 0 END, CASE WHEN ship_to_id > 0 THEN ? ELSE 0 END,
+            form_field_id, data, file_id, quantity_number, name, type
+        FROM form_data
+        WHERE (order_item_id = ?) OR ((order_item_id = 0) AND (ship_to_id > 0) AND (ship_to_id = ?))
+        ORDER BY id";
+}
+
+/**
+ * The values of pg_subscription_renewal_answers_sql()'s placeholders. Pure.
+ *
+ * @param array $item       the first order's line (id, ship_to_id)
+ * @param int   $order_id   the renewal order
+ * @param int   $ship_to_id its recipient, 0 for none
+ * @param int   $line_id    its line
+ * @return array
+ */
+function pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id)
+{
+    // The first line's recipient was not copied: its answers have no place.
+    $from = ((int) $ship_to_id > 0) ? (int) ($item['ship_to_id'] ?? 0) : 0;
+
+    return array((int) $order_id, (int) $line_id, (int) $ship_to_id, (int) $item['id'], $from);
+}
+
+/**
  * Writes and completes the renewal order: the first order's customer and
- * billing columns, its line's product at the stored price, and the
- * recipient's address when the line had one. Completed through
+ * billing columns, its line's product at the stored price with the answers
+ * given for it, and the recipient's address when the line had one. Completed through
  * pg_order_complete() as a payment service's message completes an order,
  * then invoiced when the store invoices paid orders.
  *
@@ -1047,6 +1083,9 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($line)) . ")
         VALUES (" . implode(', ', array_fill(0, count($line), '?')) . ")", array_values($line)) or output_error('Query failed.');
+    $line_id = (int) mysqli_insert_id(db::$con);
+
+    db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
     $result = db_q(pg_order_lines_sql(), array((string) $order_id)) or output_error('Query failed.');
     $lines = array();
