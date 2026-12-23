@@ -101750,6 +101750,30 @@ const StyleDesigner = (function () {
         }, Promise.resolve(0));
     }
 
+    // A kept photo or drawing ({url, alt}) in an image of the page. Its size
+    // is not written: a width and height hold the picture in another shape
+    // wherever a column, a maximum or a ratio gives it one of the two, and
+    // the published page keeps a picture's place without them
+    // (pg_img_place_html()). An image with no size of its own gets
+    // img-fluid, so a wide photo stays in its column there too.
+    function _sdAiPicturePut(node, res) {
+        var p = node.props;
+        // A bare <img> has its address, words and size in its attributes.
+        var bare = node.type === 'semantic';
+        if (bare) {
+            delete p.src;
+            setNodeAttr(node, 'src', res.url);
+            if (res.alt) { delete p.alt; setNodeAttr(node, 'alt', res.alt); }
+        } else {
+            p.src = res.url;
+            if (res.alt) p.alt = res.alt;
+        }
+        var sized = bare ? (getNodeAttr(node, 'width') || getNodeAttr(node, 'height')) : (String(p.width || '') + String(p.height || ''));
+        var cls = String(p.cssClass || '').split(/\s+/).filter(Boolean);
+        if (sized || !_sdUsesBootstrap() || (!bare && (p.fluid || _sdImgInRatio(p))) || cls.indexOf('img-fluid') !== -1) return;
+        p.cssClass = cls.concat('img-fluid').join(' ');
+    }
+
     // The photos and drawings of an applied Assistant proposal (places of
     // kind 'picture', pg_design_ai_photo_op()): each kept by the server as a
     // file (designer/ai_photo_keep), one after another, then put in its
@@ -101767,14 +101791,7 @@ const StyleDesigner = (function () {
                     }
                     var node = _sdAiBlockOf(it.node, page ? _pgTreeOf(page) : tree);
                     if (!node || !node.props) return missed + 1;
-                    node.props.src = res.url;
-                    if (res.alt) node.props.alt = res.alt;
-                    // Its size, so the page does not jump while it loads; a
-                    // size given already stays.
-                    if (node.type === 'content' && res.width > 0 && res.height > 0 && String(node.props.width || '') === '' && String(node.props.height || '') === '') {
-                        node.props.width = String(res.width);
-                        node.props.height = String(res.height);
-                    }
+                    _sdAiPicturePut(node, res);
                     return missed;
                 }, function () { return missed + 1; });
             });
