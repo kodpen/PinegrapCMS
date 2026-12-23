@@ -49,3 +49,21 @@ function test_help_centre_grows_search_leaves_gone_records_out()
 	$legacy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_search_results.php');
 	pg_assert_same(2, preg_match_all('/SELECT\s+(?:id,\s+)?page_id,\s+url,/', $legacy), 'the classic page reads the page of each row');
 }
+
+// The breadcrumbs of an article in a sub-category: Category leads to the
+// category, whose form has no Category but one field naming its parent.
+function test_help_centre_grows_path_climbs_through_the_parent()
+{
+	$field = function ($id, $to, $changes = array()) {
+		return array_merge(array('id' => $id, 'page_id' => 7, 'type' => 'pick list', 'multiple' => 0, 'collection_kind' => 'reference', 'reference_page_id' => $to), $changes);
+	};
+	$parent = array('id' => 3, 'page_id' => 7, 'reference_page_id' => 7);
+	pg_assert_same($parent, pg_sw_list_tree_own_field(array($field(2, 9), $field('3', '7'))), 'the field that points into its own form');
+	pg_assert_same($parent, pg_sw_list_tree_own_field(array($field(3, 7), $field(4, 7, array('multiple' => 1)), $field(5, 7, array('type' => 'check box')))), 'related records are no parent');
+	pg_assert_same(null, pg_sw_list_tree_own_field(array($field(3, 7), $field(4, 7))), 'two of them: nothing says which');
+	pg_assert_same(null, pg_sw_list_tree_own_field(array($field(3, 7, array('collection_kind' => '')))), 'no reference');
+	pg_assert_same(null, pg_sw_list_tree_own_field(array()), 'no field');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_tree.php');
+	pg_assert_contains('(($level > 0) ? _pg_sw_list_tree_own_field($form) : null)', $source, 'the shown record itself is read by the named field only');
+}
