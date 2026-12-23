@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A business with several branches: a branch open past midnight takes
- * bookings across it.
+ * A business with several branches: the map that lists them, and a branch
+ * open past midnight that takes bookings across it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -56,3 +56,36 @@ function test_booking_past_midnight_stops_where_the_next_day_is_closed()
 	$taken = array(array((new DateTime('2027-01-09 00:00:00', $zone))->getTimestamp(), (new DateTime('2027-01-09 01:30:00', $zone))->getTimestamp()));
 	pg_assert_same($until_midnight, three_branches_test_starts('2027-01-08', array('hours' => $hours), $taken), 'a booking after midnight');
 }
+
+// The script's pure functions, run under Node; null when Node is missing.
+function three_branches_test_map_script($expression)
+{
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgmap');
+	file_put_contents($file, 'var m = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js') . '); console.log(JSON.stringify(' . $expression . '));');
+	$lines = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+
+	return json_decode(implode("\n", $lines), true);
+}
+
+function test_place_map_samples_leave_the_published_page()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
+
+	$list = '<ul data-pg-map-list=""><li class="pg-map-card" data-pg-map-sample=""><h3>Old address</h3><ul><li>9 to 5</li></ul></li>' . "\n"
+		. '<li title="a > b" data-pg-map-sample><img src="x.png"></li><li>Kept</li></ul>';
+	$page = '<body><div data-pg-map="">' . $list . '</div></body>';
+	$out = pg_place_list_inject($page, 17, '/pinegrap/assets/js/pg_map.js?v=1', array('on' => false));
+
+	pg_assert_contains('<div data-pg-map=""><ul data-pg-map-list="">' . "\n" . '<li>Kept</li></ul></div>', $out, 'both samples are gone, the rest stays');
+	pg_assert_same('<li data-pg-map-sample>open', pg_place_list_drop_samples('<li data-pg-map-sample>open'), 'an element that is not closed is left');
+	pg_assert_same('<li data-pg-map-samples>x</li>', pg_place_list_drop_samples('<li data-pg-map-samples>x</li>'), 'another attribute is no mark');
+}
+
