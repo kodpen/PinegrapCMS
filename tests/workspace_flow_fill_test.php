@@ -37,7 +37,7 @@ function test_workspace_flow_fill_node_value_stays_literal()
 	$filled = ws_flow_fill_test_both('Said: {{node.form.text}}', $values, array('row' => array('name' => 'Flow')));
 
 	pg_assert_true(strpos($filled, 'hidden') === false, 'a node value does not pull in another node value');
-	pg_assert_true(strpos($filled, date('d.m.Y')) === false, 'a node value does not pull in the date');
+	pg_assert_true(strpos($filled, pg_short_time_text(time(), 'date')) === false, 'a node value does not pull in the date');
 	$j = "\u{2060}";
 	pg_assert_same("Said: Hi {{$j}{{$j}customer}} {{$j}{{$j}form_fields}} {{$j}{{$j}date}} {{$j}{{$j}node.form.secret}} {{$j}{{$j}count:tasks_open}}", $filled, 'each brace of a value is followed by a word joiner');
 
@@ -62,7 +62,7 @@ function test_workspace_flow_fill_normal_values_unchanged()
 	$values = array('say' => array('text' => 'written in #sales', 'message_id' => '42'));
 	$context = array('row' => array('name' => 'Daily', 'run_count' => 4), 'result' => 'ok');
 
-	pg_assert_same('written in #sales (42) Daily 5 ok ' . date('d.m.Y') . ' ', ws_flow_fill_test_both('{{node.say.text}} ({{node.say.message_id}}) {{name}} {{run}} {{result}} {{date}} {{count:tasks_open}}', $values, $context));
+	pg_assert_same('written in #sales (42) Daily 5 ok ' . pg_short_time_text(time(), 'date') . ' ', ws_flow_fill_test_both('{{node.say.text}} ({{node.say.message_id}}) {{name}} {{run}} {{result}} {{date}} {{count:tasks_open}}', $values, $context));
 	pg_assert_same('a } b { c', ws_step_fill_nodes('{{node.say.x}}a } b { c', $values));
 }
 
@@ -218,7 +218,7 @@ function test_workspace_flow_fill_empty_fallback()
 	$message = ws_step_fill_nodes(ws_step_value_token('a', 'text', '<@user:5> {{date}}'), array(), 'message');
 
 	pg_assert_true(strpos($message, '<@user:5>') === false, 'a tag in a fallback is no mention: ' . $message);
-	pg_assert_true(strpos(ws_flow_fill_test_both(ws_step_value_token('a', 'text', '{{date}}'), array(), array()), date('d.m.Y')) === false, 'a fallback does not pull in the date');
+	pg_assert_true(strpos(ws_flow_fill_test_both(ws_step_value_token('a', 'text', '{{date}}'), array(), array()), pg_short_time_text(time(), 'date')) === false, 'a fallback does not pull in the date');
 
 	// One line, cut to its length; an empty one is none.
 	pg_assert_same('{{trigger.count|a b}}', ws_step_value_token('', 'count', "a\nb"));

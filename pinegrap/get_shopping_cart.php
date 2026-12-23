@@ -839,7 +839,7 @@ function get_shopping_cart_content($properties) {
                     // else order item is a normal order item
                     } else {
                         // output quantity field
-                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" size="2" maxlength="9" value="' . $quantity . '" />';
+                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
                     }
                     
                     // if order item is a donation, do not display price
@@ -866,7 +866,7 @@ function get_shopping_cart_content($properties) {
                     // if order item is a donation
                     if ($selection_type == 'donation') {
                         $donation_currency = pg_visitor_currency_parts();
-                        $output_donation_amount_text_box = $donation_currency['symbol'] . '<input type="text" name="donations[' . $order_item_id . ']" value="' . pg_format_input_amount(pg_visitor_amount($total_price)) . '" size="5" class="software_input_text" style="text-align: right" />' . h($donation_currency['suffix']);
+                        $output_donation_amount_text_box = $donation_currency['symbol'] . '<input type="text" name="donations[' . $order_item_id . ']" value="' . pg_format_input_amount(pg_visitor_amount($total_price)) . '" size="5" class="software_input_text" style="text-align: right" aria-label="' . h(pg_sw_amount_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />' . h($donation_currency['suffix']);
                     }
                     
                     // nofollow on a destructive action link. The CSRF token

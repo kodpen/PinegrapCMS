@@ -221,8 +221,8 @@ function test_restaurant_data_hangs_together()
 	foreach ($d['events'] as $n => $e) {
 		$date = call_user_func($d['event_on'], $e['weekday'], $e['weeks']);
 		pg_assert_same($e['weekday'], (int)date('N', strtotime($date)), "event $n: on its weekday");
-		pg_assert_true($date > date('Y-m-d'), "event $n: still to come");
-		pg_assert_true(strtotime($date) <= strtotime('+4 weeks'), "event $n: within four weeks");
+		pg_assert_true($date > pg_design_template_today(), "event $n: still to come");
+		pg_assert_true(strtotime($date) <= strtotime('+4 weeks', pg_design_template_now()), "event $n: within four weeks");
 		pg_assert_true((bool)preg_match('/^\d{2}:\d{2}$/', $e['time']), "event $n: a time");
 	}
 	$skus = array();

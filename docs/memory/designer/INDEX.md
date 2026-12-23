@@ -148,6 +148,7 @@
 - comment-label-stored-and-mail-line.md: Empty or old default 'Comment' comment label shows the site's word; admin e-mail line starts with a capital; member's pending line in Turkish (#4791, #4872, #4877)
 - comment-likes-own-hunt.md: Bug hunt of comment likes and the writer's own edit and delete (2026-12-17, #16112): a deleted account's comments, the bell line after an edit, what read clean, what was left
 - comment-likes.md: A signed-in member's like of a comment on the server (2026.11.0, 11.0.330, PR #15834): who may like, the comment_like.php door, the widget's likes switch, like_count, deletes, export, erasure, API
+- comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
 - comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept [decision: here]
@@ -233,7 +234,7 @@
 - custom-form-open-slots.md: Custom form slots opened (CB4, #9806): the step buttons a designer builds (form_step_nav), the steps and CAPTCHA drawn on the canvas as the site prints them
 - custom-form-options-and-rules.md: custom_form options live on the element, page_type is not the form marker (pg_form_page_sql), validation, confirmation, email body, CAPTCHA, migration, legacy field screens read-only.
 - custom-form-other.md: The "Other" option of a designed form field (rules.other, board N6): the markup's marks, the Options panel switch, the site's draw and check, the answer stored as "Other: text"
-- custom-form-overview.md: Start file for the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
+- custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
@@ -248,6 +249,7 @@
 - custom-form-rule-conditions.md: "Shown when" / "Required when" rule shape: up to three conditions, all or any, is / is not / filled / greater / less; the first shape kept; JS twin PgFormRules and its vectors file
 - custom-form-rules-hunt.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - custom-form-scale.md: The "Scale question" form field (kind scale, board N2): what it stores, its markup and panel rows, how it wraps on a phone, where "7 / 10" is shown, and why its labels differ from the drawing's words
+- custom-form-sent-once.md: A site form sent again after Back (#18144): pg_form_drawing, the digests in the session, what counts as the same answers, the sentence on the confirmation, quiz, files, fee, save for later
 - custom-form-settings-shortcut.md: Designer custom_form: how a node inside reaches the form settings (the widget switch, the toolbar button), a new form's notification address, the silent-form warning
 - custom-form-shared-name.md: A form widget in "new form" mode standing on several pages gives them one form name; strangers are numbered; nothing renamed by an update. [decision: decisions-made-product-160.md]
 - custom-form-shown-when.md: "Shown when" rule of a designed form field (rules.shown_when): hidden row and disabled controls in the browser, value dropped and checks skipped on the server, cascade, designer row. [decision: decisions-made-product-161.md, decisions-made-product-19.md]
@@ -368,6 +370,7 @@
 - design-template-coworking-pages.md: Coworking template's pages: home, plans and amenities on the palette blocks, the plans and guest tickets listed from the shop, the map on Getting Here, builders, motion, tests
 - design-template-coworking-theme.md: Coworking template 2.1.1: its fonts only under its own look (modern-sharp) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
+- design-template-day.md: The shipped templates and their tests count sample dates from one moment per request (pg_design_template_now(), pg_design_template_today()), so a run across midnight agrees with itself
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
 - design-template-dealership-pages.md: Car Dealership 2.2.0 (dealership-2, #13939): stock lists, vehicle, service and finance pages on the Dealership and general blocks with motion; theme check; test
 - design-template-dealership-theme.md: Car Dealership template 2.2.3: its fonts only under its own look (corporate) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour

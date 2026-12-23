@@ -58,7 +58,7 @@ function test_rasterize_svg_runs_once()
 	pg_assert_true(substr_count($fn, 'settle();') >= 4, 'every outcome clears the flag');
 	pg_assert_contains('picture.onerror = function () { settle();', $fn, 'a picture that does not load ends the run');
 	pg_assert_contains('catch (e) { settle();', $fn, 'a canvas that cannot export ends the run');
-	pg_assert_contains('}, function () { settle();', $fn, 'a failed request ends the run');
+	pg_assert_contains("}, function (xhr) {\n                settle();", $fn, 'a failed request ends the run');
 }
 
 // The File Manager's two ZIP dialogs send once and say the import runs.

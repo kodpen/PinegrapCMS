@@ -752,6 +752,7 @@
     "valuation": "degerleme",
     "valuation, price, worth, appraisal": "değerleme, fiyat, değer, ekspertiz",
     "value": "değer",
+    "value is add (after the pictures a product has) or replace (in place of them).": "value, add (ürünün görsellerinin arkasına) ya da replace (onların yerine) olur.",
     "value is the amount added, a number that is not zero (minor units for money, as read_record gives it).": "value eklenecek miktardır, sıfır olmayan bir sayı (para için read_record'un verdiği gibi kuruş cinsinden).",
     "value is the percentage, such as 50 or -10 (more than -100, at most 1000).": "value yüzdedir; 50 ya da -10 gibi (-100'den büyük, en çok 1000).",
     "value(s) skipped: longer than the field allows.": "değer atlandı: alanın izin verdiğinden uzun.",

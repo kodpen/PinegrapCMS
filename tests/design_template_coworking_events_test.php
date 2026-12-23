@@ -119,7 +119,7 @@ function test_coworking_events_collection_and_samples()
 	pg_assert_same($d['topic_titles'], _test_cwe_options($fields['topic']), 'the topics are the answers');
 	pg_assert_same($d['space_names'], _test_cwe_options($fields['place']), 'the spaces are the places');
 	pg_assert_same(count($d['events']), count($form['sample_records']), 'one record per sample event');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($form['sample_records'] as $n => $r) {
 		foreach (array_keys($r) as $f) pg_assert_true(isset($fields[$f]), "sample $n: $f is a field");
 		pg_assert_true(in_array($r['title'], $d['event_titles'], true), "sample $n: a known title");

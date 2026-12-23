@@ -883,7 +883,7 @@ function test_magazine_sample_stories()
 		pg_assert_same(0, preg_match('/\b(says|said)\b/', $r['pull_quote']), 'sample ' . $i . ' pull quote stands alone');
 		pg_assert_same('', $r['reading_time'], 'sample ' . $i . ' claims no reading time');
 		pg_assert_same(1, preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $r['publish_date']), 'sample ' . $i . ' publish_date format');
-		pg_assert_true(strtotime($r['publish_date']) <= time(), 'sample ' . $i . ' is published');
+		pg_assert_true(strtotime($r['publish_date']) <= pg_design_template_now(), 'sample ' . $i . ' is published');
 		pg_assert_same(lang('Live on the site'), $r['status'], 'sample ' . $i . ' is live');
 		pg_assert_same(lang('Sample photo'), $r['image_credit'], 'sample ' . $i . ' credit');
 		$captions += (isset($r['image_caption']) && $r['image_caption'] !== '') ? 1 : 0;

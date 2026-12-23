@@ -25,9 +25,9 @@ module: widgets_attrs
 
 ## What do the older system layouts print?
 - `get_order_form.php`: "Quantity of <product>" and "Amount: <product>" in the list; with the drop-down, and in `get_catalog_detail.php`, the visible "Qty:" is the box's label (`quantity_<page id>`).
+- `get_shopping_cart.php` and `get_express_order.php` print table cells with no label tied to the box, so each box says "Quantity of <product>" or "Amount: <product>" itself (#18350).
 
 ## What is left?
-- The older `get_shopping_cart.php` and `get_express_order.php` print table cells with no label tied to the box.
 - A donation in the cart widget says only "Amount" (`widgets_cart.php`).
 - The Order Form starter's label says "Qty" in every row; it is the layout's own, so it wins.
 

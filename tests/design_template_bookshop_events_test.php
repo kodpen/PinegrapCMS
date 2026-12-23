@@ -110,8 +110,8 @@ function test_bookshop_events_form()
 
 	$records = $page['form']['sample_records'];
 	pg_assert_same(5, count($records), 'five first events');
-	$today = new DateTime('today');
-	$last = (new DateTime('today'))->modify('+21 days');
+	$today = new DateTime(pg_design_template_today());
+	$last = (new DateTime(pg_design_template_today()))->modify('+21 days');
 	foreach ($records as $r) {
 		$keys = array_keys($r);
 		sort($keys);
