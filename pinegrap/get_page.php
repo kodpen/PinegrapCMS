@@ -2891,6 +2891,17 @@ else
 				border-radius: 3px !important;
 				margin: 2px 3px 27px 2px !important;
 			}
+			/* While a dialog of the text editor is open (its backdrop is at
+			   10000) the editing buttons of the page go under it. */
+			body.cke_dialog_open .software_pinegrap_inline_edit_button,
+			body.cke_dialog_open #software_pinegrap_button_container,
+			body.cke_dialog_open #software_seo_panel {
+				z-index: 9998 !important;
+			}
+			/* The drop-downs of the editor stand above the buttons and its dialog. */
+			.cke_panel{
+				z-index: 100000000 !important;
+			}
 			.software_pinegrap_inline_edit_button .bi {
 				position: absolute;
     			left: 50%;
