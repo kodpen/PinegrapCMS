@@ -122,3 +122,34 @@ function test_base_move_in_flight_state_currency()
 	pg_assert_same($state, pg_payment_state_currency($state, null, ''), 'no base');
 	pg_assert_same(array(), pg_payment_return_currency(array('id' => 7, 'charged_currency' => ''), $state), 'a payment started before the state named one');
 }
+
+// Where the rule is asked, and who never asks it.
+function test_base_move_in_flight_callers()
+{
+	$source = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	};
+
+	$completion = $source('/includes/fn/order_completion.php');
+	$body = substr($completion, (int) strpos($completion, "\nfunction pg_order_complete("));
+	$added = strpos($body, 'pg_base_move_completion_values($order_id)');
+
+	pg_assert_true(($added !== false) && ($added < strpos($body, 'pg_order_complete_query(')), 'written by the statement that completes the order');
+	pg_assert_contains("if (empty(\$context['renewal'])) {", substr($body, 0, (int) $added), 'a renewal keeps the currency it was written with');
+	pg_assert_contains("'renewal'        => true", $source('/includes/fn/subscription_renewal.php'));
+
+	$query = pg_order_complete_query(7, array('total' => 100, 'charged_currency' => 'USD', 'charged_rate' => '0.80000000'));
+	pg_assert_same(array("UPDATE orders SET total = ?, charged_currency = ?, charged_rate = ?, status = 'complete' WHERE id = ? AND status = 'incomplete'", array('100', 'USD', '0.80000000', 7)), array($query['sql'], $query['params']));
+
+	$callback = $source('/includes/payments/callback.php');
+	$kept = strpos($callback, 'pg_base_move_message_order($answer, $order)');
+	pg_assert_true(($kept !== false) && ($kept < strpos($callback, '$outcome = pg_payment_notify_outcome(')), 'before the message is compared with the order');
+
+	// A counter sale and an API order (one function), and a marketplace
+	// order, complete by themselves.
+	foreach (array('/includes/fn/local_order.php', '/includes/api/outbound/orders.php') as $file) {
+		pg_assert_same(false, strpos($source($file), 'pg_order_complete($'), $file);
+		pg_assert_same(false, strpos($source($file), 'base_move_in_flight'), $file);
+	}
+	pg_assert_contains('pg_local_order_complete(', $source('/includes/api/resources/orders_create.php'));
+}
