@@ -534,6 +534,93 @@ function pg_explorer_restore_message($restored, $errors, $notes)
     return $message;
 }
 
+// The items of one restore in the order they go back: an item comes after
+// the folder it came from when that folder, or one above it, is in the same
+// restore, so it finds its own folder out of the bin whatever order the items
+// were sent in. The rest keep their order. $origins: kind => item id => the
+// folder its bin record names; $map: the folder map. Pure.
+function pg_explorer_restore_order($items, $origins, $map)
+{
+    $items = array_values((array) $items);
+    $folder_index = array();
+
+    foreach ($items as $index => $item) {
+        if (is_array($item) && (($item['kind'] ?? '') === 'folder')) {
+            $folder_id = (int) ($item['id'] ?? 0);
+
+            if (!isset($folder_index[$folder_id])) {
+                $folder_index[$folder_id] = $index;
+            }
+        }
+    }
+
+    $ordered = array();
+
+    foreach ($items as $index => $item) {
+
+        $kind = (is_array($item) && is_string($item['kind'] ?? null)) ? $item['kind'] : '';
+        $item_id = is_array($item) ? (int) ($item['id'] ?? 0) : 0;
+        $place = (int) ($origins[$kind][$item_id] ?? 0);
+
+        // From the item up; a folder met twice ends the climb.
+        $chain = array($index);
+        $seen = ($kind === 'folder') ? array($item_id => true) : array();
+
+        while (($place > 0) && !isset($seen[$place])) {
+            $seen[$place] = true;
+
+            if (isset($folder_index[$place])) {
+                $chain[] = $folder_index[$place];
+                $place = (int) ($origins['folder'][$place] ?? ($map[$place]['folder_parent'] ?? 0));
+            } else {
+                $place = (int) ($map[$place]['folder_parent'] ?? 0);
+            }
+        }
+
+        foreach (array_reverse($chain) as $chain_index) {
+            if (!isset($ordered[$chain_index])) {
+                $ordered[$chain_index] = $items[$chain_index];
+            }
+        }
+    }
+
+    return array_values($ordered);
+}
+
+// The folders the bin records of these items name, as
+// pg_explorer_restore_order() takes them.
+function pg_explorer_restore_origins($items)
+{
+    $ids = array('folder' => array(), 'page' => array(), 'file' => array());
+
+    foreach ((array) $items as $item) {
+        $kind = (is_array($item) && is_string($item['kind'] ?? null)) ? $item['kind'] : '';
+
+        if (isset($ids[$kind])) {
+            $ids[$kind][] = (int) ($item['id'] ?? 0);
+        }
+    }
+
+    $origins = array();
+
+    foreach ($ids as $kind => $kind_ids) {
+        if (!$kind_ids) {
+            continue;
+        }
+
+        $rows = (array) db_items(
+            "SELECT item_id, original_parent_id
+            FROM recycle_bin
+            WHERE (item_type = '" . e($kind) . "') AND (item_id IN (" . implode(',', array_unique($kind_ids)) . "))");
+
+        foreach ($rows as $row) {
+            $origins[$kind][(int) $row['item_id']] = (int) $row['original_parent_id'];
+        }
+    }
+
+    return $origins;
+}
+
 // Puts items back from the recycle bin: to the folder they came from, or to
 // the root when that one is gone or is in the bin itself.
 function pg_explorer_handle_recycle_restore($type, $request, $user)
@@ -588,6 +675,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
     // the same restore is where the pages after it go, not the root
     // (pg_explorer_folder_map() is read once a request).
     $folder_map = pg_explorer_folder_map();
+
+    $restore_items = pg_explorer_restore_order($restore_items, pg_explorer_restore_origins($restore_items), $folder_map);
 
     foreach ($restore_items as $item) {
 
@@ -796,6 +885,11 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             $released['to'] ?? ''));
 
         $notes = array_merge($notes, pg_explorer_restore_style_note($item_name, $page_style_left_name));
+
+        // The binned styles its pages were built on come back with a folder.
+        if ($item_kind === 'folder') {
+            $notes = array_merge($notes, pg_recycle_bring_styles('folder', $item_id, $user));
+        }
 
         // A folder given a "[1]" name: which folder holds its own name, so
         // the operator can find it (it may be archived or out of sight).

@@ -135,7 +135,7 @@
 - code-editor-escape-in-dialogs.md: Escape inside a code editor that sits in a dialog: an Escape the editor used (completion list, search panel, full window) stops at the editor; only a free one closes the dialog
 - code-field-keyboard-exit.md: Leaving a code field from the keyboard: Tab indents, Ctrl+M (Mac Shift+Alt+M) switches Tab to moving focus, the hint line under an editable field and its aria-describedby
 - combobox-native-size.md: Why the posted select behind a pg_fields.js combobox is pinned to 1px with !important, and the inline width:100% it overrides (#5558)
-- command-palette-chips.md: Which Ctrl+K search chips a viewer gets (the main-menu entry's gate), how typed text matches their keys, Enter, fast typing and reopening the box
+- command-palette-chips.md: Which screens and settings the panel's Ctrl+K box offers a viewer (the main-menu entry's gate), how typed text matches their keys, their order, Enter, fast typing and reopening
 - command-palette-full-name.md: Panel search box (Ctrl+K): a contact's first and last name typed together find the contact and their orders; word order, doubled spaces, a NULL half, what it costs
 - command-palette-hunt.md: Bug hunt of the panel search box (Ctrl+K), PR #17100: the four faults fixed, what read clean, what was left
 - command-palette-own-kinds.md: The record kinds only the panel's Ctrl+K box finds (menus, calendars, campaign profiles, styles, regions, short links): ws_panel_record_kinds(), who finds each, rows left out, how to add one
@@ -153,7 +153,7 @@
 - common-region-shared-form.md: The common region create and edit screens share includes/forms/common_region_form.php: what it holds, the label fixes, what stays in the screens
 - communication-settings-fold-hunt.md: Bug hunt of Site Settings › Communication's folded rows (2026-12-09): what was read, the WhatsApp and İYS rows' switched-off and unusable states fixed, what was left and why
 - confirm-button-panel-dialog.md: A control's data-confirm-content question asked in the panel's dialog via pgConfirmClick(): the three handlers, the button's label and look, the click resent after a yes, the fallback
-- connected-records-card.md: The "Connected records" card of Edit Contact and Edit User: pg_person_records_card_html(), the ledger line, a name without a link for a record that cannot be opened (direct_names)
+- connected-records-card.md: The "Connected records" card of Edit Contact, Edit User, the ERP account form and drawer: its functions, the ledger line, a name without a link for a record that cannot be opened (direct_names)
 - connections-accounting-page.md: Paraşüt and Logo İşbaşı on Connections (CX11h): Connect, Save, Save and try, Disconnect on their pages; the E-Invoice card picks only a connected provider
 - connections-accounting-provider-gate.md: Xero, QuickBooks and Paraşüt keep the gate of Site Settings › Accounting on Connections and connect.php (connections_accounting_may_manage()); today it passes every manager (#17020) [decision: here]
 - connections-accounts-signin-page.md: Accounts and sign-in on Connections (CX11f): Apple's sign-in application and the Turnstile and hCaptcha keys on their pages; the cards keep the switches and the choice
@@ -203,7 +203,7 @@
 - contact-list-two-tabs.md: Contacts list in two browser tabs: next rows, sort and Excel file keep their own tab's filters (list_tab in pg_contact_list_source()); which list sources read the session
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed, each total in its order's currency
 - contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
-- contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, ERP Linked Contact card, order view, header, chat, Workspace, account widget
+- contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, the ERP's card, order view, header, chat, Workspace, account widget
 - contact-shared-form.md: The contact create and edit screens share includes/forms/contact_form.php: what it holds, what stays in the screens
 - contact-user-list-view-kept.md: Contacts and Users lists keep their view (filter) through Export, Delete All, Merge, Advanced Filters, Create and Import
 - contact-user-role-groups.md: A User (role 3) keeps every contact in one of their groups on the contact card, the list's groups cell and Organize Selected; a rule-filled group of theirs counts
@@ -380,8 +380,10 @@
 - erp-line-editor-hints.md: ERP line editor and inbox e-invoice lines show their hints as text: barcode and withholding hints, column notes, the barcode "not found" message, the zone-rate source, the inbox mismatch figures
 - erp-link-rights.md: ERP order, receipt, contact and user links and the Record buttons show only when the target screen admits the clerk; plain text otherwise [decision: decisions-made-product-280.md]
 - erp-settings-intros-ease-round.md: Ease round ES9 of ERP Settings and Site Settings › Accounting (#15033): the ERP cards' intros and the providers' lines behind "How does this work?", Use Paraşüt, the screen's Save buttons in look A [decision: here]
+- event-form-without-calendar.md: Create and Edit Calendar Event when the person has no calendar to post to: the empty state in place of the form, who is offered Create Calendar, what a refused save keeps
 - experiments-screen.md: The Experiments results screen (experiments.php, PX5 #6255): list, per-variant figures, lift, the z-test as a sentence, the daily-rate SVG, buttons posted to the sheet
 - explorer-access-drawers.md: File Manager access drawers (folder and commerce) list only rights holders, add users by search, save changed rows, None deletes the row; end date layout, inherit note
+- explorer-answers-told.md: What the File Manager and Catalog Manager say about a refused Undo step, a request refused for a stale token and an upload whose answer was lost; Undo of a drag out of the Recycle Bin
 - explorer-bin-confirm-word.md: File Manager delete window: a files-only move to the Recycle Bin asks with the button alone; the typed word stays for the rest (needsWord()) [decision: decisions-made-product-149.md]
 - explorer-bin-keys.md: File Manager Recycle Bin: Ctrl+C, Ctrl+X, F2 and Enter do what the bin's menu offers; the server refuses to copy, rename or save a binned row; a drag out of the bin gives the row its name back
 - explorer-bin-records-and-names.md: File Manager bin count skips gone items, page deletes clear the record, Edit File deletes to the bin, status bar kinds; paste, Duplicate, rename, upload and save toasts name the name a file took
@@ -1118,7 +1120,7 @@
 - scroll-regions-keyboard.md: Text-only boxes that scroll on their own are named keyboard regions: Audit Trail JSON values, Workspace MCP answer, API documentation tables and Try it answer, Write with AI draft
 - scrolling-table-hidden-text.md: Every panel .table-responsive is position: relative, so a .visually-hidden heading or label and a combobox's posted select stay inside the scroll box instead of widening the page on a phone (#9079)
 - search-boxes-merge-census.md: Census (2026-12-22) of the two Ctrl+K searches, the panel's and the Workspace's: doors, finds, parts, access, what is built twice, what differs for a reason or none [decision: decisions-made-product-279.md]
-- search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, sizes, what needs the owner's word [decision: decisions-made-product-279.md]
+- search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, what the owner decided [decision: decisions-made-product-279.md]
 - search-window.md: The panel's search window (pg_search_window.js, pgSearchWindow()): what its caller hands in, the answer's shape, keys and states, how words are marked, its colour, who stands on it
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
@@ -1248,6 +1250,7 @@
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
+- site-chat-operator-gone.md: No chat bubble while the person chosen under "Who answers visitors" is deleted or disabled (#18268): the one check, what an open chat does, what Site Settings says
 - site-chat-text-size.md: The site chat window (#pg-chat-site, chat.php) follows the browser's text size with max(px, rem); which boxes grow, the message box's ceiling, how to try it on a sandbox
 - site-date-required-marks.md: A required or refused date, date-and-time or time field with a hidden store: the box takes its marks and its focus, is drawn refused, and a designed form's text goes after it
 - site-datetime-loader.md: The date-and-time control on site pages, loaded on demand (pg_site_datetime_inject()): the hooks that bring it, what it prints, site mode in pg_datetime.js and pg_fields.js, the library's own CSS

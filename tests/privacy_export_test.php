@@ -394,6 +394,46 @@ function test_privacy_export_order_total_currency()
 	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => ''), 'TRY'), 'marketplace order without a code');
 }
 
+// An order charged in another currency than the base keeps its amounts in it:
+// orders.charged_currency names it, whatever currency_code says.
+function test_privacy_export_order_charged_currency()
+{
+	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'online', 'currency_code' => 'TRY', 'charged_currency' => 'TRY'), 'USD'), 'market order');
+	pg_assert_same('TRY', _pg_privacy_export_order_currency(array('type' => 'online', 'currency_code' => 'EUR', 'charged_currency' => 'TRY'), 'USD'), 'market order browsed in EUR');
+	pg_assert_same('USD', _pg_privacy_export_order_currency(array('type' => 'online', 'currency_code' => 'EUR', 'charged_currency' => ''), 'USD'), 'base order browsed in EUR');
+	pg_assert_same('GBP', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => 'GBP', 'charged_currency' => 'GBP'), 'USD'), 'marketplace order');
+	pg_assert_same('GBP', _pg_privacy_export_order_currency(array('type' => 'marketplace', 'currency_code' => 'GBP', 'charged_currency' => ''), 'USD'), 'older marketplace order');
+}
+
+// Both outputs name the currency an order's amounts are in: the summary after
+// the total, the data file in the order's own "currency".
+function test_privacy_export_outputs_name_the_charged_currency()
+{
+	$document = pg_privacy_export_document(
+		array('emails' => array('ali@example.com')),
+		array('orders' => array('rows' => array(
+			array('id' => '1', 'type' => 'online', 'total' => '251600', 'currency_code' => 'XTS', 'charged_currency' => 'XTS'),
+			array('id' => '2', 'type' => 'online', 'total' => '4714', 'currency_code' => 'XTS', 'charged_currency' => ''),
+		))),
+		array('time' => 1760961600)
+	);
+	$base = defined('BASE_CURRENCY_CODE') ? pg_order_currency_code(BASE_CURRENCY_CODE) : '';
+
+	pg_assert_same(array('XTS', $base), array_column($document['sections']['orders']['rows'], 'currency'), 'data file');
+	pg_assert_contains(h(pg_format_number(2516, 2) . ' XTS'), pg_privacy_export_summary_html($document), 'summary');
+	pg_assert_false(strpos(pg_privacy_export_summary_html($document), h(pg_format_number(47.14, 2) . ' XTS')) !== false, 'base order not named in the shown currency');
+}
+
+// A currency without decimals is written without them; a stored fraction is
+// never hidden.
+function test_privacy_export_money_decimals()
+{
+	pg_assert_same(pg_format_number(2516, 0) . ' JPY', _pg_privacy_export_money('251600', 'JPY'), 'yen');
+	pg_assert_same(pg_format_number(2516.5, 2) . ' JPY', _pg_privacy_export_money('251650', 'JPY'), 'yen stored with a fraction');
+	pg_assert_same(pg_format_number(2516, 2) . ' TRY', _pg_privacy_export_money('251600', 'TRY'), 'lira');
+	pg_assert_same(pg_format_number(47.14, 2), _pg_privacy_export_money('4714', ''), 'no currency known');
+}
+
 // A support request carries the number the customer sees in a subject, the
 // box's name, its columns and its mails, in that order.
 function test_privacy_export_request_row()

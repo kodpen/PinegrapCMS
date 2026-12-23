@@ -14,7 +14,7 @@ description: Every file that seals or opens a value with the site's encryption k
 - `includes/erp/edoc/registry.php`: `erp_edoc_providers.credentials_enc`, `settings.session_enc`.
 - `includes/fn/parasut.php`: `config.parasut_credentials_enc`. `includes/fn/backup.php`: `config.backup_remote_settings`.
 - `includes/fn/product_feeds.php`: tokens inside `config.product_feeds`. `includes/fn/signin.php`: `config.oauth_google_client_secret`.
-- `includes/fn/mfa.php`: `user_mfa.totp_secret`, `user_mfa.pending_secret`. `includes/fn/subscriptions.php`: `subscriptions.card_ref`.
+- `includes/fn/mfa.php`: `user_mfa.totp_secret`, `user_mfa.pending_secret`. `includes/fn/subscriptions.php`: `subscriptions.card_ref` (`includes/fn/subscription_renewal.php` tries whether it opens).
 - `includes/translate/store.php`: `config.translation_google_key`. `includes/fn/event_tickets.php`: `config_text` `event_tickets_key`.
 - `includes/fn/supplier_feed_screen.php`: `supplier_feeds.secret`. `includes/fn/prototype_links.php`: `prototype_links.token_secret`.
 - `includes/workspace/mcp.php`: `ws_mcp_servers.secret`. `includes/workspace/calendar_feed.php`: `ws_calendar_feeds.token_secret`.

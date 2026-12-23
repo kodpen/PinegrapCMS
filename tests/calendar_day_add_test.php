@@ -103,7 +103,7 @@ function test_calendar_event_form_marks_the_calendar_list()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
-	pg_assert_contains("\$liveform->mark_error('calendars', lang('Please select at least one calendar.'));", $source);
+	pg_assert_contains("\$liveform->mark_error('calendars', pg_calendar_event_form_calendar_error(\$calendar_offered, USER_ROLE < 3));", $source);
 	pg_assert_contains("lang('Post to any of my Calendars') . '<span class=\"pg-required-marker fg-danger ms-1\" aria-hidden=\"true\">*</span></h3>", $source);
 	pg_assert_contains("\$liveform->field_feedback('calendars', 'calendars-feedback')", $source);
 }

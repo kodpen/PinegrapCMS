@@ -23,6 +23,9 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+// pg_dashboard_days_back() and pg_dashboard_year_back().
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
 
 /**
@@ -121,7 +124,8 @@ function pg_dashboard_v2_pipeline_window($per, $compare, $now)
     $now = (int) $now;
     $midnight = strtotime(date('Y-m-d', $now));
     $days = array(0 => 0, 1 => 6, 2 => 29);
-    $start = pg_dashboard_days_back($midnight, $days[min(2, max(0, (int) $per))]);
+    $back = $days[min(2, max(0, (int) $per))];
+    $start = pg_dashboard_days_back($midnight, $back);
 
     $edges = array();
     for ($i = 0; $i <= PG_DASHBOARD_V2_PIPELINE_POINTS; $i++) {
@@ -132,10 +136,10 @@ function pg_dashboard_v2_pipeline_window($per, $compare, $now)
     if ((int) $compare === 0) {
         $before = array($start - ($now - $start), $start);
     } elseif ((int) $compare === 1) {
-        $before = array(strtotime('-1 year', $start), strtotime('-1 year', $now));
+        $before = array(pg_dashboard_year_back_start($midnight, $back + 1), pg_dashboard_year_back($now));
     }
 
-    return array('start' => $start, 'stop' => $now, 'edges' => $edges, 'before' => $before, 'days' => $days[min(2, max(0, (int) $per))] + 1);
+    return array('start' => $start, 'stop' => $now, 'edges' => $edges, 'before' => $before, 'days' => $back + 1);
 }
 
 /**

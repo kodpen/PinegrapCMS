@@ -30,6 +30,7 @@ pg_payment_iyzico_sdk();
 
 if (!class_exists('PaymentIyzicoTestHttp', false)) {
 	// Stands in for iyzico: answers by the end of the address, records every post.
+	// A text answer is sent as it is (a gateway's page).
 	class PaymentIyzicoTestHttp implements \Iyzipay\HttpClient
 	{
 		public $answers = array();
@@ -65,7 +66,11 @@ if (!class_exists('PaymentIyzicoTestHttp', false)) {
 			$path = (string) parse_url($url, PHP_URL_PATH);
 			$this->posts[] = array('path' => $path, 'body' => json_decode($content, true));
 
-			return isset($this->answers[$path]) ? json_encode($this->answers[$path]) : '';
+			if (!isset($this->answers[$path])) {
+				return '';
+			}
+
+			return is_string($this->answers[$path]) ? $this->answers[$path] : json_encode($this->answers[$path]);
 		}
 	}
 }

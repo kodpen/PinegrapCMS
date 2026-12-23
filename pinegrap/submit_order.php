@@ -2087,9 +2087,19 @@ function submit_order($type) {
             unset($_SESSION['ecommerce']['payment_state'][$payment_driver]);
         }
 
+        // A payment nobody knows the result of: a driver that wrote no line
+        // of its own gets one, and the staff are told outside the log too.
+        $payment_unclear_line = pg_payment_unclear_line($payment_driver, (int) ($payment_order['id'] ?? 0), $payment_answer);
+
+        if (($payment_unclear_line !== '') && !$payment_answer['log']) {
+            $payment_answer['log'][] = $payment_unclear_line;
+        }
+
         foreach ($payment_answer['log'] as $payment_log_line) {
             log_activity($payment_log_line);
         }
+
+        pg_payment_unclear_alert($payment_unclear_line, $payment_order, $payment_return);
 
         if (!$payment_answer['success']) {
             $liveform->mark_error('payment_gateway', h($payment_answer['error']));

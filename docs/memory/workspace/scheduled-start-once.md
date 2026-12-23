@@ -20,7 +20,7 @@ description: Done once although its request died: a start waiting in ws_schedule
 - A context the TEXT column cannot hold with the run in it is left as it was; a flow still has its key.
 
 ## And what is carried out at its own time, or by hand?
-- It has no queue row: it was posted, sent or opened again after 600 s (#17842). Now a run is begun in the second the row is claimed, so `running_at` names it (`ws_scheduled_runs.started_at`); a scheduled message writes its run before it posts too.
+- It has no queue row: it was posted, sent or opened again after 600 s (#17842). Now a run is begun in the second the row is claimed, so `running_at` names it (`ws_scheduled_runs.started_at`; a message takes the claim's own second, not `time()` again); a scheduled message writes its run before it posts too.
 - `ws_scheduled_settle()` reads that before `ws_scheduled_execute()` or a conversion (`ws_scheduled_convert()`) claims the row again; `ws_scheduled_left_behind()` decides:
   - no run begun: runs.
   - run ended: only the row is closed (a posted message is deleted, an action gets its next state).
@@ -29,8 +29,8 @@ description: Done once although its request died: a start waiting in ws_schedule
 - The run is closed first, the row after it by a write that matches the old claim: of two requests one tells it.
 - Left out: a flow's anchor (its start key names the time) and a run another action's chain began (its queue row closes it).
 
-## What is not covered?
-- A message whose Send now died before its time is told as failed at that time, or when Send now is pressed again; until then Edit and Delete answer "It is being posted right now."
+## And a scheduled message whose Send now died?
+- See `scheduled-message-cut-off.md`: it is let go after 600 s, without waiting for its time.
 
 ## How is it tested?
 - `tests/workspace_scheduled_start_once_test.php`. To see it on a sandbox: a trigger that sleeps in the UPDATE of `ws_scheduled_runs` (`finished_at > 0`) or `ws_scheduled_queue` (`done`), `kill -9` the PHP process, KILL the held query, set `taken_at`, `running_at` and the run's `started_at` back by the same 700 s, run again. An action stays unconverted while `convert_refused_at` is now.

@@ -18,9 +18,10 @@ module: person_records
 - Contact: the contacts right, and for the user role a contact group given to them (`pg_person_contact_open()`, the rule of `pg_can_open_contact()` asked of the viewer passed in). User: the users right (roles 0-2). Account: the ERP right.
 - The viewer is `pg_person_viewer($user)` on a panel screen and `ws_viewer()` in the Workspace. The rights are read from the viewer, never from the role alone: an API key narrows them below the role of its owner.
 
-## How is a contact named to an ERP clerk without the contacts right?
-- Decided for the ERP side: a contact linked to an account is shown to that clerk by name. The caller adds `'linked_contact_name' => true` to the viewer and starts from the `erp_account`. The row is then `known` with a name, `id` 0 and no url, company or e-mail; a contact that has only an e-mail address is called "Contact".
-- Nobody sets it yet: Edit Account and the ERP drawer do in PN3. The Workspace never does, so nobody there sees more.
+## How is a contact shown on an ERP screen?
+- The caller starts from the `erp_account` and adds `'linked_contact' => erp_contact_search_scope($user, $contact_id)` to the viewer (`ui/erp-contact-search-rights.md`). `all`: the row holds everything, its users are named too; `names`: name and company, nothing else. For a viewer whose contacts right does not open it, `id` is 0 and `url` empty.
+- Only `erp_connected_records()` sets it. The Workspace never does, so nobody there sees more.
+- In `names` a contact that has only an e-mail address is called "Contact".
 
 ## When is pg_person_rows() used instead?
 - It is the same read before the viewer is asked, for code that goes on by the ids. `ws_customer_identity()` needs every tie, seen or not, to read a summary. Its rows are never shown or sent; pass them to `pg_person_records()` as the fourth argument to save the second read.
@@ -29,4 +30,4 @@ module: person_records
 - `ws_customer_links()`: the tags of the ties the reader may see, which `ws_refs_resolve()` turns into chips. `ws_customer_tie_tokens()`: every tie, for the summary's own reads. Compared on a sandbox before and after for ten viewers and 18 records, ERP on and off: the same answers.
 
 ## Who draws the rows as a card?
-- Edit Contact and Edit User, with `'direct_names' => true` in the viewer: [[connected-records-card]]. What the panel still builds twice: [[person-records-merge-proposal]], [[person-records-merge-census-links]].
+- Edit Contact and Edit User, with `'direct_names' => true` in the viewer; Edit Account, Create Account and the ERP drawer through `erp_connected_records()`: [[connected-records-card]]. What the panel still builds twice: [[person-records-merge-proposal]], [[person-records-merge-census-links]].

@@ -1489,9 +1489,35 @@ function _eo_control_fallback_name($name)
     return '';
 }
 
-// Gives the controls listed in _eo_control_fallback_name() an aria-label
-// when they have no name yet: no aria-label or aria-labelledby of their own
-// and no label in the tree pointing at their id.
+// The style a cart row's quantity box gets beside its own declarations $own:
+// '' when they already hold its width. Bootstrap lets a box between two
+// buttons shrink to nothing, and a narrow column then hides the number at a
+// large text size. The floor holds three digits beside the browser's own
+// arrows and is in em, so it grows with the text. A width in percent is a
+// share of the cell and shrinks with it.
+function _eo_quantity_box_floor($own = '')
+{
+    return preg_match('/(?:^|;)\s*(?:min-width\s*:|width\s*:(?!\s*[\d.]+%))/i', (string)$own) ? '' : 'min-width:4em';
+}
+
+// Writes that floor on a quantity box of the designer's tree.
+function _eo_quantity_box_keep_room(&$props)
+{
+    $floor = _eo_quantity_box_floor((isset($props['inlineStyle']) ? (string)$props['inlineStyle'] : '') . ';' . _user_attr_value($props, 'style'));
+    if ($floor === '') return;
+    foreach ($props['_attrs'] as $i => $a) {
+        if (!is_array($a) || strtolower((string)($a['name'] ?? '')) !== 'style') continue;
+        $own = rtrim((string)($a['value'] ?? ''), '; ');
+        $props['_attrs'][$i]['value'] = ($own === '' ? '' : $own . ';') . $floor;
+        return;
+    }
+    $props['_attrs'][] = array('name' => 'style', 'value' => $floor);
+}
+
+// Gives the quantity boxes room for their number, and gives the controls
+// listed in _eo_control_fallback_name() an aria-label when they have no name
+// yet: no aria-label or aria-labelledby of their own and no label in the tree
+// pointing at their id.
 function _eo_name_unlabelled_controls(&$tree)
 {
     $fors = array();
@@ -1541,6 +1567,7 @@ function _eo_name_unlabelled_walk(&$tree, array $fors)
             }));
             $tree['props']['_attrs'][] = array('name' => 'aria-label', 'value' => $fallback);
         }
+        if (strpos($name, 'quantity[') === 0) _eo_quantity_box_keep_room($tree['props']);
     }
     if (!empty($tree['children']) && is_array($tree['children'])) {
         foreach ($tree['children'] as $i => $_child) {
@@ -2631,7 +2658,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .     '<div class="input-group input-group-sm flex-nowrap pg-qty-stepper ms-0 ms-lg-auto" style="max-width:9rem;display:inline-flex">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="dec"'
           .              ' aria-label="' . h(lang('Decrease')) . '" tabindex="-1">&minus;</button>'
-          .       '<input type="number" min="0" step="1" class="form-control form-control-sm text-center"'
+          .       '<input type="number" min="0" step="1" class="form-control form-control-sm text-center" style="' . _eo_quantity_box_floor() . '"'
           .             ' name="quantity[' . $iid . ']" value="' . $qty . '" form="' . h($form_id) . '" aria-label="' . h(pg_sw_quantity_label($title)) . '">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="inc"'
           .              ' aria-label="' . h(lang('Increase')) . '" tabindex="-1">+</button>'

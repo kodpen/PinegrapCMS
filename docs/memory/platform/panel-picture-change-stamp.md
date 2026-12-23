@@ -15,7 +15,7 @@ module: contacts
 
 ## Where is it used?
 - Faces: the header (`output.php`, the signed-in person), the Workspace (`ws_avatar_url()`, `ws_people_select()` reads `image_file_timestamp`), chat (`pg_chat_avatar_src()` and its three queries), the dashboard's Who is online widget (`widget_4.php`), the site account widgets (`widgets_account.php`, `^^avatar_url^^` of the account widget in `widgets.php`).
-- Contact pictures: the contacts list (`pg_contact_list_rows()` reads the stamps with the names), Edit Contact, Edit User's identity photo, the order view, the "Linked Contact" card of an ERP account.
+- Contact pictures: the contacts list (`pg_contact_list_rows()` reads the stamps with the names), Edit Contact, Edit User's identity photo, the order view, the "Connected records" card.
 - Not yet: the panel search's contact thumbnails (`includes/panel/search.php`), and pictures outside a contact (product, design files): a new place that draws a file by its address adds the stamp the same way.
 
 Tests: `tests/file_stamped_address_test.php`, `tests/contact_picture_fallback_test.php`. Related: image-same-address.md, image-panel-thumbnails.md

@@ -1341,14 +1341,27 @@ function pg_order_to_ship_menu_count()
 }
 
 /**
+ * The part of a link that keeps the list on its own tab's filters
+ * (pg_list_tab_keep()), '' without a key. Pure.
+ *
+ * @param string $list_tab the page's key
+ * @return string for an href, escaped
+ */
+function pg_order_list_tab_query($list_tab)
+{
+    return ((string) $list_tab !== '') ? '&amp;list_tab=' . h(rawurlencode((string) $list_tab)) : '';
+}
+
+/**
  * The quick filters as a segmented control of links, each with its count.
  *
  * @param string $current a code of pg_order_list_quick_filters()
  * @param array  $counts  the row of pg_order_list_quick_counts_sql(); a
  *                        count that is missing is not shown
+ * @param string $list_tab the page's key (pg_list_tab_keep())
  * @return string HTML
  */
-function pg_order_list_quick_html($current, array $counts)
+function pg_order_list_quick_html($current, array $counts, $list_tab = '')
 {
     $current = pg_order_list_quick_value($current);
     $items = '';
@@ -1357,7 +1370,7 @@ function pg_order_list_quick_html($current, array $counts)
         $key = 'n_' . (($code === '') ? 'all' : $code);
         $count = isset($counts[$key]) ? ' <span class="pg-seg-count pg-tabular">' . pg_format_number((int) $counts[$key], 0) . '</span>' : '';
         $items .= '<a class="pg-seg-item' . (($code === $current) ? ' is-active" aria-current="true"' : '"')
-            . ' href="view_orders.php?quick=' . h($code) . '">' . h($label) . $count . '</a>';
+            . ' href="view_orders.php?quick=' . h($code) . pg_order_list_tab_query($list_tab) . '">' . h($label) . $count . '</a>';
     }
 
     return '<div class="pg-seg pg-seg-wrap pg-orders-quick" role="group" aria-label="' . h(lang('Quick filters')) . '">' . $items . '</div>';
@@ -1474,9 +1487,10 @@ function pg_order_list_product_sql($product_id, $active)
  * @param int    $product_id
  * @param string $name products.short_description ('' when none or deleted)
  * @param string $sku  products.name ('' when deleted)
+ * @param string $list_tab the page's key (pg_list_tab_keep())
  * @return string HTML
  */
-function pg_order_list_product_note_html($product_id, $name, $sku)
+function pg_order_list_product_note_html($product_id, $name, $sku, $list_tab = '')
 {
     $product_id = (int) $product_id;
 
@@ -1490,7 +1504,7 @@ function pg_order_list_product_note_html($product_id, $name, $sku)
 
     return '<p class="pg-text-meta pg-orders-hidden-note"><i class="bi bi-funnel" aria-hidden="true"></i> '
         . h(lang(array('string' => 'Orders of the product {var:1}', 'vars' => array($label))))
-        . ' <a class="pg-link-secondary" href="view_orders.php?product_id=">' . h(lang('Show every product')) . '</a></p>';
+        . ' <a class="pg-link-secondary" href="view_orders.php?product_id=' . pg_order_list_tab_query($list_tab) . '">' . h(lang('Show every product')) . '</a></p>';
 }
 
 /**
@@ -1590,22 +1604,24 @@ function pg_order_list_hidden_note($shown, $without_type, $without_status, $with
  *
  * @param array  $note  pg_order_list_hidden_note()'s answer
  * @param string $class the links' class
+ * @param string $list_tab the page's key (pg_list_tab_keep())
  * @return string[] HTML links
  */
-function pg_order_list_hidden_links(array $note, $class)
+function pg_order_list_hidden_links(array $note, $class, $list_tab = '')
 {
+    $tab = pg_order_list_tab_query($list_tab);
     $links = array();
 
     if (!empty($note['all_types'])) {
-        $links[] = '<a class="' . h($class) . '" href="view_orders.php?type=any">' . h(lang('Show all types')) . '</a>';
+        $links[] = '<a class="' . h($class) . '" href="view_orders.php?type=any' . $tab . '">' . h(lang('Show all types')) . '</a>';
     }
 
     if (!empty($note['every_status'])) {
-        $links[] = '<a class="' . h($class) . '" href="view_orders.php?status=any">' . h(lang('Show every status')) . '</a>';
+        $links[] = '<a class="' . h($class) . '" href="view_orders.php?status=any' . $tab . '">' . h(lang('Show every status')) . '</a>';
     }
 
     if (!empty($note['all'])) {
-        $links[] = '<a class="' . h($class) . '" href="view_orders.php?type=any&amp;status=any">' . h(lang('Show all types and statuses')) . '</a>';
+        $links[] = '<a class="' . h($class) . '" href="view_orders.php?type=any&amp;status=any' . $tab . '">' . h(lang('Show all types and statuses')) . '</a>';
     }
 
     return $links;
@@ -1636,9 +1652,10 @@ function pg_order_list_hidden_text($hidden)
  * @param array $note      pg_order_list_hidden_note()'s answer
  * @param bool  $can_add   whether the viewer may open the counter (add_order.php)
  * @param bool  $narrowed  whether a filter other than Type and Status is set
+ * @param string $list_tab the page's key (pg_list_tab_keep())
  * @return string HTML
  */
-function pg_order_list_hidden_html(array $note, $can_add, $narrowed = false)
+function pg_order_list_hidden_html(array $note, $can_add, $narrowed = false, $list_tab = '')
 {
     $empty = function ($tone, $icon, $title, $text, $actions) {
         return '<div class="pg-card pg-orders-empty"><div class="ws-empty-screen">'
@@ -1660,11 +1677,11 @@ function pg_order_list_hidden_html(array $note, $can_add, $narrowed = false)
 
         case 'empty':
             return $empty('gray', 'bi-funnel', lang('No order matches the filters'), pg_order_list_hidden_text($note['hidden']),
-                implode('', pg_order_list_hidden_links($note, 'pg-button pg-button-quiet pg-button-sm')));
+                implode('', pg_order_list_hidden_links($note, 'pg-button pg-button-quiet pg-button-sm', $list_tab)));
 
         case 'note':
             return '<p class="pg-text-meta pg-orders-hidden-note"><i class="bi bi-funnel" aria-hidden="true"></i> ' . h(pg_order_list_hidden_text($note['hidden']))
-                . ' ' . implode(' · ', pg_order_list_hidden_links($note, 'pg-link-secondary')) . '</p>';
+                . ' ' . implode(' · ', pg_order_list_hidden_links($note, 'pg-link-secondary', $list_tab)) . '</p>';
     }
 
     return '';

@@ -196,9 +196,12 @@ function pg_panel_backend_search($request, $action)
         );
     };
 
-    $add = function ($type, $id, $name, $sub, $score, $extra = array ()) use (&$results, $base_url) {
+    $kind_names = pg_panel_search_kind_names();
+
+    $add = function ($type, $id, $name, $sub, $score, $extra = array ()) use (&$results, $base_url, $kind_names) {
         $results[] = array_merge(array(
             'type' => $type,
+            'kind' => $kind_names[$type],
             'id' => $id,
             'name' => $name,
             'sub' => $sub,
@@ -213,7 +216,8 @@ function pg_panel_backend_search($request, $action)
     $rows = $find('page', 'page.page_name AS name, page.page_type AS type');
     foreach ($rows as $r) {
         // The type's name as the page list shows it; the stored code goes
-        // along for the result's icon (PAGE_ICONS, backend.src.js).
+        // along for the result's icon (PAGE_ICONS,
+        // assets/js/pg_panel_search.js).
         $page_type_name = get_page_type_name($r['type']);
         $add('page', $r['id'], $r['name'], ($page_type_name !== null) ? $page_type_name : $r['type'], $score_fn($r['name']), array('page_type' => $r['type']));
     }
@@ -428,6 +432,31 @@ function pg_panel_search_types()
         'product', 'product_group', 'offer', 'order', 'style', 'contact',
         'common_region', 'design_region', 'login_region', 'short_link',
         'booking'
+    );
+}
+
+// What a result's line calls its kind.
+function pg_panel_search_kind_names()
+{
+    return array(
+        'page' => lang('Page'),
+        'file' => lang('File'),
+        'menu' => lang('Menu'),
+        'calendar' => lang('Calendar'),
+        'email_campaign' => lang('Campaign Profile'),
+        'form' => lang('Form'),
+        'user' => lang('User'),
+        'product' => lang('Product'),
+        'product_group' => lang('Product Group'),
+        'offer' => lang('Offer'),
+        'order' => lang('Order'),
+        'style' => lang('Page Style'),
+        'contact' => lang('Contact'),
+        'common_region' => lang('Common Region'),
+        'design_region' => lang('Designer Region'),
+        'login_region' => lang('Login Region'),
+        'short_link' => lang('Short Link'),
+        'booking' => lang('Booking')
     );
 }
 
