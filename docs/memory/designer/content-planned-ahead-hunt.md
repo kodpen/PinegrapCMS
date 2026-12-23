@@ -22,6 +22,7 @@ module: page_schedule, record_live_time
 ## What was left?
 - #18886: "Put on the site" on the designs list still publishes a held draft.
 - #18887: a feed item is dated and ordered by the day the post was written.
+- #18892: on Edit Submitted Form a second save puts back an older publication date or status.
 - Not walked: two languages planned for two days (a page's languages share its times), the calendar's drag (no planned content on it).
 
 Related: docs/memory/designer/page-schedule.md, docs/memory/designer/page-revisions-schedule-hunt.md
