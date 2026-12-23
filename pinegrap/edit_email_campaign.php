@@ -549,13 +549,13 @@ if (!$_POST || $refusals) {
                 $output_entered_email_address = '[' . lang('None') . ']';
             }
 
-            // The groups are fixed once the campaign is created: the look's
+            // The recipients are fixed once the campaign is created: the look's
             // alert says so, and each list is a value row (Design examples ›
             // Value rows).
             $output_to_rows = pg_email_campaign_card(
                 lang('Recipients'),
                 '<div class="col-12 my-3">
-                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The groups were chosen when the campaign was created; a contact in an excluded group does not get it.')) . '</div>
+                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The recipients were picked when the campaign was created. A contact added to an included group since then does not get it, and one added to an excluded group since then still does.')) . '</div>
                     <div class="pg-card-inner">
                         ' . pg_email_campaign_value_row('teal', 'bi-people', lang('Include'), $output_included_contact_groups) . '
                         ' . pg_email_campaign_value_row('amber', 'bi-person-dash', lang('Exclude'), $output_excluded_contact_groups) . '

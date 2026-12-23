@@ -90,3 +90,13 @@ function test_email_campaign_report_test_links_not_counted()
 
 	pg_assert_same('<a href="https://site.test/shop?a=1">a</a><a href="https://site.test/b">b</a><a href="https://other.test/?t=5">c</a>', $body);
 }
+
+// Edit Campaign says who the recipients are: they are picked when the
+// campaign is made, so a later change of the groups changes nothing.
+function test_email_campaign_report_recipients_note_is_true()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+
+	pg_assert_same(false, strpos($source, 'a contact in an excluded group does not get it'), 'the old sentence');
+	pg_assert_contains('The recipients were picked when the campaign was created.', $source);
+}
