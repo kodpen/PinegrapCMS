@@ -1407,6 +1407,15 @@ function submit_order($type) {
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    // A page left open while the shop moved to another base currency: the cart is priced again
+    // and the customer sees the new amounts before a payment is asked. The server decides, from
+    // the base the cart was last priced in, never from the total the page posts.
+    if (!$payment_returned && pg_base_move_cart_confirm((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+        $liveform->add_notice(lang('The shop\'s currency has changed, so the amounts of your order were updated. Please review the new total and submit the order again.'));
+    }
+
     // Check min and max quantity requirements for products.
     if (!$payment_returned) {
         check_quantity($liveform);
@@ -2124,7 +2133,8 @@ function submit_order($type) {
                         // Written on every store: with the documents and the
                         // KVKK notice off it keeps only the language and
                         // marks that no document was shown.
-                        'legal_acceptance' => pg_order_legal_acceptance_json(
+                        // The rate a market's order was sealed at goes with it.
+                        'legal_acceptance' => pg_base_move_sealed_json(pg_order_legal_acceptance_json(
                             array_keys(array_filter(array(
                                 'preinfo'  => pg_legal_document_ticked($liveform->get_field_value('legal_preinfo')),
                                 'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
@@ -2135,6 +2145,8 @@ function submit_order($type) {
                             time(),
                             pg_tr_active() ? pg_tr_language() : '',
                             pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),
+                            $_SESSION['ecommerce']['sealed_rate'] ?? null,
+                            (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                     ),
                     array_values(array_filter(array('checkout_page_id', 'legal_acceptance'), function ($column) {
                         return pg_schema_has('orders', $column);

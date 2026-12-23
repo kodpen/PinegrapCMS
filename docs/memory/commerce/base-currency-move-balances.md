@@ -27,13 +27,12 @@ module: base_move_balances
 | Points, referral reward | settings still of the old base are converted when read, until a part named `settings` is through (`pg_base_move_settings_rate()`) |
 | Credit issued by a request begun before | converted right after it is written (`pg_base_move_request_card()`) |
 | Void, take-back, expiry, staff's balance | the card is converted first; a form opened before is refused with the new balance |
-| Commission set paid, daily commissions, renewals (`recurring_payment_job.php`) | the row or the profiles first |
+| Commission set paid, daily commissions, renewals (`recurring_payment_job.php`) | the row or the profiles first; a renewal the service confirms later waits (`base-currency-move-priced-before.md`) |
 
 ## A card falls short only by the rounding: is the order paid?
 - Yes, by `pg_base_move_card_short_rounded()` (pure), else it waits (`gift-card-short-awaiting-payment.md`): `base-currency-move-card-rounding.md`.
 
 ## What is left open?
-- The same for a renewal the payment service confirms later, when the profiles are not through in 10 s: its commission is the old amount (the daily job waits for its next run instead).
 - A card written between `pg_base_move_start()` and the base's write is missed: the door calls them one after the other.
 - A new card typed on a form opened before the change is taken in the new base.
 - MySQL before 5.7 holds one named lock a connection: a checkout under way is not waited for there.

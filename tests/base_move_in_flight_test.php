@@ -379,3 +379,16 @@ function test_base_move_in_flight_late_renewal_waits()
 	pg_assert_true(($asked !== false) && ($asked < strpos($body, "\$io['save']")), 'asked before the row moves');
 	pg_assert_contains("pg_payment_callback_answer((\$result === 'busy') ? 503 : 200", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php'), 'the service sends the message again');
 }
+
+// The preview and the express order ask before a payment, a payment's return never.
+function test_base_move_in_flight_submit_asks_before_the_payment()
+{
+	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$asked = strpos($submit, 'if (!$payment_returned && pg_base_move_cart_confirm(');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($submit, "pg_payment_call(\$payment_driver, 'authorize'")), 'before the payment');
+	pg_assert_true($asked < strpos($submit, 'pg_sms_code_verify('), 'before a texted code is used up');
+	pg_assert_contains("'legal_acceptance' => pg_base_move_sealed_json(", $submit, 'the note a message reads');
+	pg_assert_contains("\$_SESSION['ecommerce']['sealed_rate'] = array(", base_move_in_flight_test_body('/includes/fn/market_cart.php', 'pg_market_cart_seal'));
+	pg_assert_contains('pg_base_move_cart_behind($order_id)', base_move_in_flight_test_body('/includes/fn/market_cart.php', 'pg_market_cart_sync'), 'every page that prices the cart');
+}
