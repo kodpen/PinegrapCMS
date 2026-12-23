@@ -13,11 +13,11 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 ## What else is built twice?
 - .ics: three writers (site event, booking, subscription) over one pair of escape and fold functions (`core/ics-text-pair.md`).
 - The whole weeks of a month: one function for the Work Calendar, My calendar, Sends and Data tables (`pg_list_period_whole_weeks()`, `ui/list-period-week.md`); the task page's script keeps its own.
-- Look: `.ws-cal-*` is drawn by four screens; the panel's site calendar has its own table (`.monthly_calendar`).
+- Look: `.ws-cal-*` is drawn by five screens, the panel's Calendars among them (`ui/calendar-month-screen.md`); the dashboard's small card and the site keep their own table.
 
 ## What differs, and is there a reason?
 - With one: the stores (public and sold; the team's; private), who may see, rooms and reservations, floating times in the site's .ics.
-- With none: an event over several days, drawn on every day in the Workspace and the calendar widget, on its first day only in the panel, the classic page and the dashboard card (open since #14663); the grid's look and its phone form.
+- With none: an event over several days, drawn on every day in the Workspace, the calendar widget and the panel's Calendars, on its first day only on the classic page and the dashboard card (open since #14663); the grid's look and its phone form.
 
 ## Who else draws a calendar?
 - Sends › Calendar and a Data table's Calendar view: the Work Calendar's classes on one PHP grid (`ui/calendar-grid.md`).

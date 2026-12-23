@@ -675,10 +675,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     // from 768 px up.
                     $output_date_selection = '
                     <div class="pg-toolbar-head flex-wrap">
-                    <div class="btn-group md:my-3">
-                        <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary previous" aria-label="' . h(lang('Previous month')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
-                        <a href="?date" class="btn btn-outline theme-primary this_month">' . lang('This Month') . '</a>
-                        <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary next" aria-label="' . h(lang('Next month')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
+                    <div class="pg-cal-nav md:my-3">
+                        <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="pg-button pg-button-quiet pg-button-sm pg-button-icon previous" aria-label="' . h(lang('Previous month')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
+                        <a href="?date" class="pg-button pg-button-quiet pg-button-sm this_month">' . lang('This Month') . '</a>
+                        <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="pg-button pg-button-quiet pg-button-sm pg-button-icon next" aria-label="' . h(lang('Next month')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
                     </div>
                     <span class="fw-bolder text-nowrap">' . h(lang(date('F', $start_timestamp))) . ' ' . h(date('Y', $start_timestamp)) . '</span>
                     </div>';
@@ -745,10 +745,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             'size' => 'long'
                         )) . '
                     </span>
-                    <div class="btn-group">
-                        <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary" aria-label="' . h(lang('Previous week')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
-                        <a href="?date" class="btn btn-outline theme-primary this_week">' . lang('This Week') . '</a>
-                        <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary" aria-label="' . h(lang('Next week')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
+                    <div class="pg-cal-nav">
+                        <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="pg-button pg-button-quiet pg-button-sm pg-button-icon" aria-label="' . h(lang('Previous week')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
+                        <a href="?date" class="pg-button pg-button-quiet pg-button-sm this_week">' . lang('This Week') . '</a>
+                        <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="pg-button pg-button-quiet pg-button-sm pg-button-icon" aria-label="' . h(lang('Next week')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
                     </div>
                     <span class="md:d-none small fw-bold lh-sm">' . h(pg_list_period_heading($week, null, true)) . '</span>
                     </div> ';

@@ -237,5 +237,5 @@ function test_panel_text_size_calendars_grid_in_rem()
 	pg_assert_contains('width: 1.875rem;', $today);
 	pg_assert_contains('height: 1.875rem;', $today);
 	pg_assert_contains('line-height: 1.875rem;', $today);
-	pg_assert_contains('min-width: 46.5rem;', panel_text_size_test_rule($css, '.pg-calmonth'));
+	pg_assert_contains('min-width: 46.5rem;', panel_text_size_test_rule($css, '.ws-cal.pg-calmonth'));
 }

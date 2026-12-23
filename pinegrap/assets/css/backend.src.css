@@ -7892,21 +7892,34 @@ table.monthly_calendar td.today {
   color: var(--pg-secondary-ink);
 }
 
+/* What the star means, under the calendar. */
+.pg-cal-legend {
+  margin-top: .75rem;
+}
+
 /* The star before an unpublished event's name, inside its link. */
 .pg-cal-unpublished {
   margin-inline-end: .15em;
 }
 
+/* The arrows and "This Month" beside the period's name. */
+.pg-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-end: 8px;
+}
 /* The month of the Calendars screen (includes/fn/calendar_month.php): the
    Work Calendar's grid and chips inside the screen's card. A chip holds the
    event and, for a repeating one, the button that removes the date. */
-.pg-calmonth {
+.ws-cal.pg-calmonth {
   min-width: 46.5rem;
   border: 0;
-  border-radius: 0 0 var(--pg-radius-card) var(--pg-radius-card);
+  border-radius: 0;
   box-shadow: none;
 }
 .pg-calmonth .ws-cal-day {
+  min-height: 7.5rem;
   cursor: default;
 }
 .pg-calmonth-day-name {
@@ -7922,11 +7935,20 @@ table.monthly_calendar td.today {
 .pg-calmonth .ws-cal-day:not(.ws-cal-today) .pg-cal-day-add:is(:hover, :focus-visible) {
   background: var(--pg-hover);
 }
-/* The label for screen readers in a chip is positioned against the chip. */
-.pg-calmonth-chip {
+/* A chip keeps its words at every width, where the Work Calendar draws a
+   phone's as bare bars. The label for screen readers in it is positioned
+   against the chip. */
+.pg-calmonth .ws-cal-event.pg-calmonth-chip {
   position: relative;
+  height: auto;
+  padding: .12rem .35rem;
+  margin-bottom: .18rem;
+  background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
+  font-size: .72rem;
+  border-radius: var(--ws-radius-xs);
+  pointer-events: auto;
 }
-.pg-calmonth-chip:is(:hover, :focus-within) {
+.pg-calmonth .ws-cal-event.pg-calmonth-chip:is(:hover, :focus-within) {
   background: color-mix(in srgb, var(--pg-tone-teal) 26%, transparent);
 }
 .pg-calmonth-event {
