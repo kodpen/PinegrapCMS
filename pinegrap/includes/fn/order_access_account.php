@@ -98,7 +98,8 @@ function pg_order_access_waits($user_id, array $lines)
 /**
  * The line the checkout shows before payment, as an alert of the site's
  * page: to a visitor who is not signed in, while the cart holds a line that
- * grants a folder or sells membership days. '' otherwise.
+ * grants a folder or sells membership days; to a customer who is signed in,
+ * while it sells them what they already have without an end. '' otherwise.
  *
  * @param int  $order_id  the cart's order
  * @param bool $signed_in
@@ -108,8 +109,15 @@ function pg_order_access_checkout_line($order_id, $signed_in)
 {
     $order_id = (int) $order_id;
 
-    if ($signed_in || ($order_id <= 0)) {
+    if ($order_id <= 0) {
         return '';
+    }
+
+    if ($signed_in) {
+        // Staff order for somebody else, so what they hold says nothing.
+        return (defined('USER_ID') && defined('USER_ROLE') && (USER_ROLE == 3))
+            ? pg_order_access_held_line_html(pg_order_access_held_lines($order_id, (int) USER_ID))
+            : '';
     }
 
     $lines = pg_order_access_cart_lines($order_id);
@@ -148,6 +156,90 @@ function pg_order_access_cart_lines($order_id)
         ORDER BY order_items.id ASC");
 
     return is_array($lines) ? $lines : array();
+}
+
+/**
+ * The products in a cart that would give the account nothing new: access to
+ * a folder it already reaches, or membership days, both without an end.
+ *
+ * @param int $order_id
+ * @param int $user_id
+ * @return string[] product names, each once
+ */
+function pg_order_access_held_lines($order_id, $user_id)
+{
+    $lines = pg_order_access_cart_lines($order_id);
+
+    if ($lines === array()) {
+        return array();
+    }
+
+    $folders = pg_order_access_folders($lines);
+
+    $endless = ($folders === array()) ? array() : db_values(
+        "SELECT aclfolder_folder
+        FROM aclfolder
+        WHERE
+            (aclfolder_user = '" . (int) $user_id . "')
+            AND (aclfolder_folder IN (" . implode(', ', $folders) . "))
+            AND (
+                (aclfolder_rights = 2)
+                OR ((aclfolder_rights = 1) AND (expiration_date = '0000-00-00'))
+            )");
+
+    $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . pg_order_rights_contact_id($user_id, 0) . "'");
+
+    return pg_order_access_held_names(
+        $lines,
+        is_array($endless) ? $endless : array(),
+        is_array($contact) && pg_order_membership_lifetime($contact['member_id'], $contact['expiration_date']));
+}
+
+/**
+ * Which lines give nothing new, by name. A line that both grants a folder
+ * and sells membership days is named only when neither is new. Pure.
+ *
+ * @param array $lines    pg_order_access_cart_lines()
+ * @param array $endless  ids of the folders held without an end
+ * @param bool  $lifetime the account's membership never ends
+ * @return string[]
+ */
+function pg_order_access_held_names(array $lines, array $endless, $lifetime)
+{
+    $endless = array_map('intval', $endless);
+    $names = array();
+
+    foreach ($lines as $line) {
+        $folders = pg_order_access_folders(array($line));
+        $days = pg_order_access_membership_units(array($line)) > 0;
+
+        if ((($folders === array()) && !$days)
+            || (array_diff($folders, $endless) !== array())
+            || ($days && !$lifetime)) {
+            continue;
+        }
+
+        $names[(int) $line['product_id']] = (string) $line['short_description'];
+    }
+
+    return array_values($names);
+}
+
+/**
+ * The line a signed-in customer reads over such a cart.
+ *
+ * @param string[] $names
+ * @return string '' without a name
+ */
+function pg_order_access_held_line_html(array $names)
+{
+    if ($names === array()) {
+        return '';
+    }
+
+    return '<div class="alert alert-warning pg-order-access-held" role="status">'
+        . h(lang(array('string' => 'You already have access with no end date to: {var:1}. Buying it again does not add to that access.', 'vars' => array(implode(', ', $names)))))
+        . '</div>';
 }
 
 /**

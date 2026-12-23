@@ -144,7 +144,6 @@ function test_order_access_checkout_line_is_drawn()
 	pg_assert_same(2, substr_count($widget, ". \$_eo_access_line\n"), 'the widget, designed and plain');
 	pg_assert_contains("\$d['access_account_line']", order_access_account_test_source('includes/fn/widgets_order_preview.php'), 'the order preview widget');
 
-	pg_assert_same('', pg_order_access_checkout_line(5, true), 'signed in');
 	pg_assert_same('', pg_order_access_checkout_line(0, false), 'no cart');
 }
 
@@ -208,4 +207,22 @@ function test_order_access_membership_waiting_html()
 	pg_assert_contains(h(lang('Membership waits')), $membership);
 	pg_assert_same(false, strpos($membership, h(lang('Folder access waits'))), 'no folder');
 	pg_assert_same(2, substr_count($both, 'role="alert"'));
+}
+
+// A signed-in customer reads which products would give nothing new.
+function test_order_access_held()
+{
+	$line = function ($id, $folder, $days) {
+		return array('product_id' => $id, 'quantity' => '1', 'short_description' => 'P' . $id, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => $days);
+	};
+
+	pg_assert_same(array(), pg_order_access_held_names(array($line(1, 7, 0)), array(), false), 'not held, or held until a date');
+	pg_assert_same(array('P1'), pg_order_access_held_names(array($line(1, 7, 0), $line(1, 7, 0), $line(2, 8, 0)), array('7'), false), 'held without an end, named once');
+	pg_assert_same(array(), pg_order_access_held_names(array($line(3, 0, 365)), array('7'), false), 'a membership with an end');
+	pg_assert_same(array('P3'), pg_order_access_held_names(array($line(3, 0, 365)), array(), true), 'a lifetime member');
+	pg_assert_same(array(), pg_order_access_held_names(array($line(4, 7, 365)), array('7'), false), 'the days are new');
+	pg_assert_same(array(), pg_order_access_held_names(array($line(5, 0, 0)), array('7'), true), 'sells neither');
+
+	pg_assert_same('', pg_order_access_held_line_html(array()));
+	pg_assert_contains('A &lt;b&gt;, B', pg_order_access_held_line_html(array('A <b>', 'B')));
 }
