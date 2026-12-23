@@ -71,7 +71,7 @@ function test_order_completion_hunt_money_text()
 	pg_assert_true(strpos($announce, 'prepare_amount(') === false, 'nor the notification');
 
 	$complete = order_completion_hunt_test_function_text('pg_order_complete');
-	pg_assert_true(strpos($complete, 'pg_order_base_amount((int) round((float) $values[\'total\']), $charged)') !== false, 'the visit counts the base amount');
+	pg_assert_true(strpos($complete, 'pg_order_base_amount((int) round((float) $values[\'total\']), $charged, ') !== false, 'the visit counts the base amount');
 }
 
 // The order whose points first reach the goal, from the balance its own add

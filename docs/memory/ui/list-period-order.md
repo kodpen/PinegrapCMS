@@ -6,7 +6,8 @@ module: list_period
 
 ## What happens to a range entered the wrong way round?
 - `pg_list_period_ordered($range)` (`includes/fn/list_period.php`) swaps the six start_/stop_ parts when the start day is after the stop day; other keys stay.
-- Orders, commissions and submitted forms call it through `pg_list_period_state()`; contacts (`pg_contact_list_prepare()`) and the Site Log (after `$date_range` is read) call it directly, so the selects, heading, arrows and query agree.
+- Orders, commissions and submitted forms call it through `pg_list_period_state()`; contacts (`pg_contact_list_prepare()`) call it directly, so the selects, heading, arrows and query agree.
+- The Site Log turns its two days round itself, in `pg_site_log_list_period()` (`site-log-period.md`).
 - `erp_audit.php` swaps its `from` / `to` after building `$filters`, as the panel audit trail does (`audit_view.php`); ERP Profit swaps too.
 - Before, Start and End were two unlinked pickers and an End before the Start queried start <= t <= stop: an empty list without a word under a heading like "30 Ekim 2026 – 1 Ekim 2026".
 

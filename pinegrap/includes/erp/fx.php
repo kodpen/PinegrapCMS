@@ -11,9 +11,10 @@
  * which rate applies on a day, and how the base-currency gap between an
  * invoice and the money that closed it is settled.
  *
- * Everything here is behind the opt-in setting. With it off the module offers
- * no currency anywhere and every figure is in the base currency, which is what
- * the module did before this file existed.
+ * The choice of a currency is behind the opt-in setting: with it off the
+ * module offers none. A document that already is in another currency (an
+ * order's invoice, or one made while the setting was on) stays in it, and the
+ * money that closes it is counted in it either way.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -46,13 +47,46 @@ function erp_fx_enabled()
 }
 
 /**
- * Whether the base-currency difference is posted when a foreign invoice closes.
+ * Whether the base-currency difference is posted when a foreign invoice
+ * closes. A setting of its own: an order's invoice is foreign with foreign
+ * currencies switched off too, and its account has to end at zero.
  *
  * @return bool
  */
 function erp_fx_auto_diff()
 {
-    return erp_fx_enabled() && (!defined('ERP_FX_AUTO_DIFF') || ((int) ERP_FX_AUTO_DIFF === 1));
+    return (!defined('ERP_FX_AUTO_DIFF') || ((int) ERP_FX_AUTO_DIFF === 1));
+}
+
+/**
+ * The currency an invoice's or a ledger movement's figures are counted in,
+ * for comparing the money of one with the other.
+ *
+ * With foreign currencies on, the stored code. With them off a row booked one
+ * to one is in the base whatever its code says: before the feature every row
+ * was written with one fixed code, whatever the store's base was. A row read
+ * without its rate counts as foreign, so a missing column refuses instead of
+ * settling one currency's number with another's.
+ *
+ * @param array     $row    currency, exchange_rate
+ * @param bool|null $fx_on  null asks erp_fx_enabled()
+ * @return string
+ */
+function erp_fx_money_currency($row, $fx_on = null)
+{
+    $code = strtoupper(trim((string) ($row['currency'] ?? '')));
+
+    if (($fx_on === null) ? erp_fx_enabled() : $fx_on) {
+        return $code;
+    }
+
+    $base = erp_base_currency();
+
+    if (($code === '') || ($code === $base)) {
+        return $base;
+    }
+
+    return (isset($row['exchange_rate']) && erp_rate_same($row['exchange_rate'], 1)) ? $base : $code;
 }
 
 /**
@@ -435,10 +469,22 @@ function erp_fx_post_difference($invoice, $created_by = 0)
     }
 
     // The rate is read here, as not every caller holds it.
-    if (erp_document_in_base(array(
+    $booked = array(
         'currency' => $invoice['currency'] ?? '',
         'exchange_rate' => db_value("SELECT exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1"),
-    ))) {
+    );
+
+    if (erp_document_in_base($booked) || (!erp_fx_enabled() && (erp_fx_money_currency($booked) === erp_base_currency()))) {
+        return true;
+    }
+
+    // An invoice once closed with the same number of another currency is short
+    // of real money, not of a rate difference: posting the gap as one would
+    // write that money off.
+    if ((int) db_value("SELECT COUNT(*) FROM erp_settlements s
+        JOIN erp_account_transactions t ON t.id = s.account_txn_id
+        WHERE s.invoice_id = '" . $invoice_id . "'
+          AND t.currency <> '" . escape(strtoupper(trim((string) $booked['currency']))) . "'") > 0) {
         return true;
     }
 

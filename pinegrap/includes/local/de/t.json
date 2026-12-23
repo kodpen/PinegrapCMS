@@ -9552,7 +9552,6 @@
     "The topics you started, the most recently active first.": "Die Themen, die Sie begonnen haben, die zuletzt aktiven zuerst.",
     "The topics you started, the topics you follow and your latest replies.": "Die Themen, die Sie begonnen haben, die Themen, denen Sie folgen, und Ihre neuesten Antworten.",
     "The topics, guides and reports waiting for the moderators.": "Die Themen, Ratgeber und Meldungen, die auf die Moderatoren warten.",
-    "The total is the source invoice's; each new one is worked out again on its day. A day in a locked period is skipped; anything else that stands in the way is retried the next day.": "Die Summe ist die der Ausgangsrechnung; jede neue wird an ihrem Tag neu berechnet. Ein Tag in einem gesperrten Zeitraum wird übersprungen; alles andere, was im Weg steht, wird am nächsten Tag erneut versucht.",
     "The total is too large in the home currency.": "Die Summe ist in der Hauswährung zu groß.",
     "The totals differ from the invoice by {var:1} of rounding. Adjust a line in the draft before issuing it if the figure must match to the kuruş.": "Die Summen weichen von der Rechnung um {var:1} Rundung ab. Passen Sie im Entwurf vor dem Ausstellen eine Zeile an, wenn der Betrag auf den Kuruş stimmen muss.",
     "The tour": "Die Tour",

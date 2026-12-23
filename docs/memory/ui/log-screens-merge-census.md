@@ -9,7 +9,7 @@ description: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sen
 
 ## Site Log (`view_log.php`, `includes/fn/site_log_list.php`)?
 - Entered from System tools › Monitoring and the dashboard; role 0-2 (`validate_area_access()`, `'manager'`). Error log files: role 0 only.
-- Period: calendar days, Today / Last 7 Days / Last 30 Days / View All, and Advanced Filters (six selects); default 30 days.
+- Period: calendar days, Today / Last 7 Days / Last 30 Days / View All, and Advanced Filters (two date fields); default 30 days.
 - "Show Error Logs" (kept in the session) merges the error files in and adds type buttons (`pg_list_seg_filters()`). Search: the driver's.
 - Driver list, sort menu, export. Rows: Show More, Copy. Below: Panel JavaScript Errors (50 rows, role 0).
 - Empty: the driver's line. Failed: a notice and a dash ([[log-screens-one-notice]]).

@@ -1162,7 +1162,8 @@ function erp_bank_line_currency($till_currency)
  * (erp_invoice_open_amount()), and a receipt named after one is refused
  * (erp_post_receipt()). With foreign currencies on, only invoices in the
  * line's currency exactly, the same check erp_post_receipt() makes before it
- * posts; with them off no currency condition, as posting checks none. Open is
+ * posts; with them off the line is in the store's currency, and so has to be
+ * the invoice (erp_fx_money_currency()): one booked one to one. Open is
  * what erp_invoice_open_amount() counts - the total less what was paid and
  * less the returns that are not cancelled (erp_invoice_returned_total()) - so
  * a partly returned invoice is matched by what it still asks for.
@@ -1175,12 +1176,9 @@ function erp_bank_line_currency($till_currency)
  */
 function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
 {
-    $currency_rule = '';
-
-    if ($fx_on) {
-        $currency_rule = "
-          AND i.currency = '" . preg_replace('/[^A-Z]/', '', strtoupper((string) $currency)) . "'";
-    }
+    $code = preg_replace('/[^A-Z]/', '', strtoupper((string) $currency));
+    $currency_rule = "
+          AND " . ($fx_on ? "i.currency = '" . $code . "'" : "(i.currency IN ('', '" . $code . "') OR i.exchange_rate = 1)");
 
     // The returns are summed once per query rather than once per open
     // invoice; idx_parent_invoice holds every column the sum needs.
@@ -1321,7 +1319,7 @@ function erp_bank_line_suggestion($line)
     }
 
     $fx_on = erp_fx_enabled();
-    $currency = '';
+    $currency = erp_base_currency();
 
     // The till's currency matters only when foreign currencies are on.
     if ($fx_on) {

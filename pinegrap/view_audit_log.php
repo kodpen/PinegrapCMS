@@ -21,12 +21,25 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');
 
 if (!pg_audit_ready()) {
-    output_error(lang('The database has not been upgraded yet. Run the software update first.'));
+    echo pg_page_shell(array(
+        'title'               => lang('Audit trail'),
+        'extra classes'       => 'setting pg-measure-list',
+        'icon'                => 'setting',
+        'heading'             => lang('Audit trail'),
+        'heading_description' => lang('Who changed what in the panel, through the API or in a scheduled job, with each changed field before and after. Secrets are kept as changed, never with their value.'),
+        'cancel'              => true,
+    )) . '
+<main id="content" class="container-fluid">
+    ' . pg_log_missing_table_notice(lang('The database has not been upgraded yet. Run the software update first.')) . '
+</main>
+' . output_footer();
+    exit;
 }
 
 // The picker posts its own date text; the filters read ISO. The site's
@@ -114,15 +127,22 @@ if ($audit_view_source === null) {
 }
 
 $audit_view_page = pg_list_table_page($audit_view_source, array(), null);
-
-if ($audit_view_page === false) {
-    output_error(lang('Query failed.'));
-}
+$audit_view_unread = ($audit_view_page === false);
 
 // The choices of the type and action filters: what the trail holds, plus the
-// value already chosen, ordered by the name shown.
-$audit_view_select = function ($name, $kind, $column) use ($audit_view_filters) {
-    $words = (array) db_values("SELECT DISTINCT " . $column . " FROM audit_log WHERE " . $column . " <> ''");
+// value already chosen, ordered by the name shown. When they were not read,
+// All and the value already chosen are left.
+$audit_view_select = function ($name, $kind, $column) use ($audit_view_filters, &$audit_view_unread) {
+    $words = array();
+    $result = db_q("SELECT DISTINCT " . $column . " FROM audit_log WHERE " . $column . " <> ''");
+
+    if (!$result) {
+        $audit_view_unread = true;
+    }
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        $words[] = $row[0];
+    }
 
     $options = '<option value="">' . h(lang('All')) . '</option>';
 
@@ -224,16 +244,16 @@ $audit_view_toolbar = pg_screen_toolbar(array(
             </form>
             ' . get_date_picker_format() . pg_fields_script();
 
-echo
-pg_page_shell(array(
-        'title'               => lang('Audit trail'),
-        'extra classes'       => 'setting pg-measure-list',
-        'icon'                => 'setting',
-        'heading'             => lang('Audit trail'),
-        'heading_description' => lang('Who changed what in the panel, through the API or in a scheduled job, with each changed field before and after. Secrets are kept as changed, never with their value.'),
-        'cancel'              => true,
-    )) . '
+echo pg_page_shell(array(
+    'title'               => lang('Audit trail'),
+    'extra classes'       => 'setting pg-measure-list',
+    'icon'                => 'setting',
+    'heading'             => lang('Audit trail'),
+    'heading_description' => lang('Who changed what in the panel, through the API or in a scheduled job, with each changed field before and after. Secrets are kept as changed, never with their value.'),
+    'cancel'              => true,
+)) . '
 <main id="content" class="container-fluid">
+    ' . pg_log_unread_notice($audit_view_unread) . '
     ' . $audit_view_toolbar . '
     <div class="row">
         <div class="col-12">
@@ -241,7 +261,7 @@ pg_page_shell(array(
                 ' . pg_list_table_search_box('view_audit_log') . '
             </div>
             <div class="mb-5" data-pg-audit-failed="' . h(lang('Query failed.')) . '" data-pg-audit-loading="' . h(lang('Loading...')) . '">
-                ' . pg_list_table_html($audit_view_source, $audit_view_page, lang('Audit trail')) . '
+                ' . (($audit_view_page === false) ? pg_log_unread_list() : pg_list_table_html($audit_view_source, $audit_view_page, lang('Audit trail'))) . '
             </div>
             <p class="small fg-secondary mb-12">' . h(lang(array('string' => 'A CSV export holds at most {var:1} lines, newest first, and is recorded in the trail.', 'vars' => array(pg_format_number($audit_view_limits['export'], 0))))) . '</p>
         </div>

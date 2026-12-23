@@ -26,6 +26,7 @@ pg_shop_off_refuse();
 pg_upload_refuse_discarded_body();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
 
 validate_token_field();
 
@@ -282,6 +283,9 @@ foreach (array('quantity', 'donations') as $pg_post_field) {
         unset($_POST[$pg_post_field]);
     }
 }
+
+// The product form fields of all lines, read once.
+$pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($order_items, 'product_id'));
 
 // loop through all order items in order
 foreach ($order_items as $order_item) {
@@ -581,28 +585,13 @@ foreach ($order_items as $order_item) {
         
         // if the order item has a form, then save form data
         if ($order_item['form'] == 1) {
-            // get fields for this product form
-            $query =
-                "SELECT
-                    id,
-                    name,
-                    label,
-                    type,
-                    required,
-                    upload_folder_id,
-                    " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . ",
-                    wysiwyg,
-                    multiple
-                FROM form_fields
-                WHERE (product_id = ?) AND (form_type = 'product') AND (type != 'information')
-                ORDER BY sort_order";
-            $result = db_q($query, array((string) $order_item['product_id'])) or output_error('Query failed.');
-            
+            // get the fields of this product form that take an answer
             $form_fields = array();
             
-            // loop through all fields in order to add them to array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $form_fields[] = $row;
+            foreach (($pg_form_fields[$order_item['product_id']] ?? array()) as $form_field) {
+                if ($form_field['type'] != 'information') {
+                    $form_fields[] = $form_field;
+                }
             }
             
             // if there should be one form per quantity, then set the number of forms to the quantity of this order item
@@ -633,6 +622,9 @@ foreach ($order_items as $order_item) {
             }
 
             pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+
+            // The line's answers, stored together below.
+            $pg_form_answers = array();
             
             // create loop in order to loop through all forms for order item
             for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
@@ -746,55 +738,24 @@ foreach ($order_items as $order_item) {
                             $liveform->assign_field_value($html_field_name, prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($liveform->get_field_value($html_field_name))));
                         }
                         
-                        // if this field has multiple values (i.e. check box group or pick list)
-                        if (is_array($liveform->get_field_value($html_field_name)) == true) {
-                            foreach ($liveform->get_field_value($html_field_name) as $value) {
-                                // store form data
-                                $query =
-                                    "INSERT INTO form_data (
-                                        order_id,
-                                        order_item_id,
-                                        quantity_number,
-                                        form_field_id,
-                                        data,
-                                        name,
-                                        type)
-                                    VALUES (
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?)";
-                                $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($value, $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
-                            }
+                        // A field with several values (check box group or pick list) keeps one row
+                        // for each; any other field one row, also without a value.
+                        $pg_answer = $liveform->get_field_value($html_field_name);
 
-                        // else this field does not have multiple values
-                        } else {
-                            // store form data
-                            $query =
-                                "INSERT INTO form_data (
-                                    order_id,
-                                    order_item_id,
-                                    quantity_number,
-                                    form_field_id,
-                                    data,
-                                    name,
-                                    type)
-                                VALUES (
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?,
-                                    ?)";
-                            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($liveform->get_field_value($html_field_name), $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
+                        foreach ((is_array($pg_answer) ? $pg_answer : array($pg_answer)) as $value) {
+                            $pg_form_answers[] = array(
+                                'quantity_number' => $quantity_number,
+                                'form_field_id' => $form_field['id'],
+                                'data' => prepare_form_data_for_input($value, $form_field['type']),
+                                'name' => $form_field['name'],
+                                'type' => $form_data_type,
+                            );
                         }
                     }
                 }
             }
+
+            pg_cart_form_answers_store($_SESSION['ecommerce']['order_id'] ?? '', $order_item['id'], $pg_form_answers) or output_error('Query failed.');
         }
     }
 }

@@ -935,7 +935,15 @@ function pg_privacy_export_collect(array $found)
             $answers[(int) $row['order_id']][] = $row;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
         foreach ($sections['orders']['rows'] as $index => $row) {
+            // The acceptance as the person gave it, without the store's own
+            // note of the exchange rate.
+            if (isset($row['legal_acceptance'])) {
+                $sections['orders']['rows'][$index]['legal_acceptance'] = pg_base_move_sealed_strip($row['legal_acceptance']);
+            }
+
             if (isset($answers[(int) $row['id']])) {
                 $sections['orders']['rows'][$index]['form_answers'] = $answers[(int) $row['id']];
             }
