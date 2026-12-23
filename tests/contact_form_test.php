@@ -445,3 +445,18 @@ function test_contact_form_affiliate_code_with_commissions_stays()
 	$problem = substr($source, (int) strpos($source, 'function pg_contact_form_problem('), 2500);
 	pg_assert_contains('pg_contact_form_affiliate_code_change_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $problem, 'the save asks it');
 }
+
+// The code of an approved affiliate changed on Edit Contact got no key code:
+// the link with the new code gave its visitors no group offer.
+function test_contact_form_affiliate_key_code_follows_a_changed_code()
+{
+	$on = array('affiliate_approved' => '1');
+	$was = array('affiliate_approved' => '1', 'affiliate_code' => 'AYSE10');
+
+	pg_assert_true(pg_contact_form_affiliate_key_code_due($on, $was, 'AYSE27'), 'another code');
+	pg_assert_false(pg_contact_form_affiliate_key_code_due($on, $was, 'ayse10'), 'the same code: one the staff deleted does not come back');
+	pg_assert_true(pg_contact_form_affiliate_key_code_due($on, array('affiliate_approved' => '0', 'affiliate_code' => 'AYSE10'), 'AYSE10'), 'approved now');
+	pg_assert_false(pg_contact_form_affiliate_key_code_due(array(), $was, 'AYSE27'), 'not approved');
+
+	pg_assert_contains('pg_contact_form_affiliate_key_code_due($_POST, $original_affiliate, $affiliate_code)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php'), 'the save asks it');
+}

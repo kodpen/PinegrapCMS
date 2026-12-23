@@ -346,8 +346,9 @@ if (!$_POST) {
 
         if (AFFILIATE_PROGRAM == true) {
             // determine if affiliate was approved already (we will use this later)
-            $result = db_q("SELECT affiliate_approved FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed');
+            $result = db_q("SELECT affiliate_approved, affiliate_code FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
+            $original_affiliate = (array) $row;
             $original_affiliate_approved = $row['affiliate_approved'];
 
             $affiliate_code = pg_contact_form_affiliate_code($_POST, $contact_id);
@@ -394,10 +395,15 @@ if (!$_POST) {
             : '';
 
         // An affiliate approved just now gets a key code for the affiliate
-        // group offer, and the approval is announced as the approval link's
+        // group offer, as one whose code changed does: the link with the new
+        // code gave no offer.
+        if ((AFFILIATE_PROGRAM == TRUE) && pg_contact_form_affiliate_key_code_due($_POST, $original_affiliate, $affiliate_code)) {
+            pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
+        }
+
+        // The approval is announced as the approval link's
         // screen announces it (no welcome e-mail from here, as before).
         if ((AFFILIATE_PROGRAM == TRUE) && (($_POST['affiliate_approved'] ?? '') == 1) && ($original_affiliate_approved == 0)) {
-            pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
             pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, (string) ($columns['affiliate_name'] ?? '')));
         }
 

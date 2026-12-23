@@ -1800,6 +1800,26 @@ function pg_contact_form_save_groups($user, $contact_id, $contact_groups, $post)
 }
 
 /**
+ * Whether saving the contact owes its affiliate code a key code for the
+ * affiliate group offer: the contact is approved with this save, or was and
+ * its code changed. Pure.
+ *
+ * @param array  $post
+ * @param array  $stored         the contact before the save: affiliate_approved, affiliate_code
+ * @param string $affiliate_code the code saved
+ * @return bool
+ */
+function pg_contact_form_affiliate_key_code_due($post, $stored, $affiliate_code)
+{
+    if (pg_contact_form_number_posted($post, 'affiliate_approved') != 1) {
+        return false;
+    }
+
+    return ((int) ($stored['affiliate_approved'] ?? 0) !== 1)
+        || (mb_strtolower(trim((string) ($stored['affiliate_code'] ?? ''))) !== mb_strtolower((string) $affiliate_code));
+}
+
+/**
  * Gives an approved affiliate a key code for the affiliate group offer, when
  * the offer exists and the affiliate has none for it yet.
  *
