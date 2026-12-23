@@ -146,3 +146,29 @@ function test_offer_counts_read_a_grouped_figure_and_refuse_a_fraction()
 
 	pg_assert_same(array(1500, 2.5, 0, 7, '', 'whole', 'quantity', 'whole', '', 'whole', 'whole'), $answer);
 }
+
+// "7,5" in a rate box became 75 in a browser of another language.
+function test_tax_rate_boxes_keep_the_comma_typed()
+{
+	$box = pg_tax_rate_box_attributes();
+	pg_assert_contains('type="text" inputmode="decimal"', $box);
+	pg_assert_same(1, preg_match('/ pattern="([^"]+)"/', $box, $match), 'the box keeps its bounds');
+
+	foreach (array('0', '7,5', '7.5', '8,250', ' 20 ', '100', '100,00') as $typed) {
+		pg_assert_same(1, preg_match('/^(?:' . $match[1] . ')$/', $typed), $typed . ' is taken');
+		pg_assert_same('', pg_tax_rate_problem($typed), $typed . ' is read on save');
+	}
+
+	foreach (array('100,5', '150', '-1', 'abc', '1.234,5', '7,', '7,1234') as $typed) {
+		pg_assert_same(0, preg_match('/^(?:' . $match[1] . ')$/', $typed), $typed . ' is stopped at the box');
+	}
+
+	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rate', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut') as $file => $name) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(1, preg_match('/<input <?\??[^<>]*pg_tax_rate_box_attributes\(\)[^<]*name="' . $name . '"/', $source), $file . ' draws the shared box');
+	}
+
+	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
+		pg_assert_contains("(pg_tax_rate_problem(\$values['tax_rate']) !== '')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' refuses a rate over 100 rather than saving 100');
+	}
+}

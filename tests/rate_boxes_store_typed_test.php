@@ -34,7 +34,7 @@ function rate_boxes_store_typed_test_lacks($needle, $haystack, $label)
 function test_rate_boxes_tax_zone_box_is_a_bounded_number()
 {
 	$create = pg_tax_zone_form_cards(null, '', '');
-	pg_assert_contains('type="number" min="0" max="100" step="0.001" name="tax_rate" id="tax_rate" required class="form-control"', $create, 'the rate box takes 0 to 100 and cannot be left blank');
+	pg_assert_contains('<input ' . pg_tax_rate_box_attributes() . ' name="tax_rate" id="tax_rate" required class="form-control"', $create, 'the rate box takes 0 to 100 and cannot be left blank');
 	rate_boxes_store_typed_test_lacks('maxlength="10"', $create, 'no free text box');
 }
 
