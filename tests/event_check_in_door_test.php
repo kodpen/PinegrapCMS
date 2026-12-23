@@ -89,3 +89,57 @@ JS
 
 	pg_assert_same(array('checking', 'failed', 'Valid ticket'), $lost, 'the wait ends after ten seconds and the next ticket is sent');
 }
+
+// A ticket held in front of the camera for more than four seconds was read
+// again and its guest, just let in, was told "Already checked in". Undone
+// with the ticket still in view, it was checked in again at once.
+function test_event_door_ticket_held_in_view_is_read_once()
+{
+	$run = event_door_test_run(<<<'JS'
+const read = [];
+door.server(function (v) { if (v.request === 'undo') { return { ok: true, undone: true, message: 'undone now' }; } return (v.request === 'scan') ? door.valid(1) : { ok: true }; });
+const scans = function () { return door.sent.filter(function (v) { return v.request === 'scan'; }).length; };
+await door.camera();
+door.see(['AAAA-AAAA-AAAA']);
+await door.wait(9000);
+read.push(scans());
+door.see([]);
+await door.wait(500);
+door.see(['AAAA-AAAA-AAAA']);
+await door.wait(2000);
+read.push(scans());
+door.el('undo').fire('click');
+await door.wait(5000);
+read.push(scans(), door.says());
+door.see([]);
+await door.wait(2500);
+door.see(['AAAA-AAAA-AAAA']);
+await door.wait(500);
+read.push(scans());
+return read;
+JS
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(1, $run[0], 'nine seconds in view: read once');
+	pg_assert_same(1, $run[1], 'a frame or two without it is still the same showing');
+	pg_assert_same(array(1, 'undone now'), array($run[2], $run[3]), 'an undo holds while the ticket is in view');
+	pg_assert_same(2, $run[4], 'taken away and shown again: read again, so a second guest with the same ticket is refused');
+
+	$again = event_door_test_run(<<<'JS'
+let n = 0;
+door.server(function (v) { if (v.request !== 'scan') { return { ok: true }; } n++; return (n === 1) ? { ok: false, message: 'failed' } : door.valid(1); });
+await door.camera();
+door.see(['AAAA-AAAA-AAAA']);
+await door.wait(400);
+const first = [n, door.says()];
+await door.wait(1500);
+return [first, [n, door.says()]];
+JS
+	);
+
+	pg_assert_same(array(array(1, 'failed'), array(2, 'Valid ticket')), $again, 'after no answer it is read again while still in view');
+}

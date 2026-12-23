@@ -467,7 +467,7 @@ function test_check_in_scan_again_after_no_answer()
 	$show = substr($script, strpos($script, 'function showAnswer('), 1800);
 
 	pg_assert_contains("if (!data.text || (data.answer === 'failed')) {", $show, 'an answer that asks for another scan');
-	pg_assert_contains('lastCodeAt = Date.now() - 3000;', $show, 'reads it again after one second');
+	pg_assert_contains('readAgainAt = Date.now() + 1000;', $show, 'reads it again after one second');
 }
 
 // A date taken off the calendar stayed in the door's pick list, beside the

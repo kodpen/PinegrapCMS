@@ -47,7 +47,8 @@
     var reading = false;
     var busy = false;
     var lastCode = '';
-    var lastCodeAt = 0;
+    var lastSeenAt = 0;
+    var readAgainAt = 0;
     var lastTicketId = 0;
     var searchTimer = 0;
 
@@ -154,10 +155,10 @@
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
         // No answer, or a write that failed, asks for the ticket again: the
-        // camera reads it again after one second, not four, and not every
-        // frame while the connection is down.
+        // camera reads it after one second though it never left the view,
+        // and not every frame while the connection is down.
         if (!data.text || (data.answer === 'failed')) {
-            lastCodeAt = Date.now() - 3000;
+            readAgainAt = Date.now() + 1000;
         }
 
         if (undoButton) {
@@ -236,15 +237,23 @@
         detector.detect(video).then(function (codes) {
             var now = Date.now();
 
-            if (codes.length && !busy) {
-                var code = codeFrom(codes[0].rawValue);
+            if (!codes.length) {
+                return;
+            }
 
-                // The same ticket held in front of the camera is read once.
-                if ((code !== lastCode) || (now - lastCodeAt > 4000)) {
-                    lastCode = code;
-                    lastCodeAt = now;
-                    check('scan', { code: code });
-                }
+            var code = codeFrom(codes[0].rawValue);
+
+            // One showing of a ticket is read once, however long it is held;
+            // out of view for two seconds, it is shown again.
+            var held = (code === lastCode) && (now - lastSeenAt <= 2000) && !(readAgainAt && (now >= readAgainAt));
+
+            if (held) {
+                lastSeenAt = now;
+            } else if (!busy) {
+                lastCode = code;
+                lastSeenAt = now;
+                readAgainAt = 0;
+                check('scan', { code: code });
             }
         }).catch(function () {
             // A frame the reader cannot take yet (the video still starting) is skipped.
@@ -453,7 +462,6 @@
                 document.getElementById('check_in_answer_detail').textContent = '';
                 undoButton.classList.add('d-none');
                 lastTicketId = 0;
-                lastCode = '';
                 showCounts(data);
                 refreshSearch();
             }, function () {
