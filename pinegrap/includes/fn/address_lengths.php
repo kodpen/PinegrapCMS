@@ -235,7 +235,7 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
 /**
  * Gives the address boxes of a designed form the maxlength the classic
  * screens draw, found by the controls' names. A shorter one the design set
- * is kept. Pure but for pg_address_text_fields().
+ * is kept, but for the 50 the ready-made cards wrote on an address line. Pure but for pg_address_text_fields().
  *
  * @param  array $tree a designer tree
  * @return void
@@ -260,6 +260,12 @@ function pg_address_lengths_tree_stamp(&$tree)
             ? pg_address_text_field($attrs['name'] ?? '')
             : null;
         $own = (int) ($attrs['maxlength'] ?? 0);
+
+        // The ready-made cards wrote 50 on the address lines, the width their
+        // columns had: a saved design keeps it, and it is no choice of its own.
+        if (($own === 50) && (preg_match('/address_[12]$/', $attrs['name'] ?? '') === 1)) {
+            $own = 0;
+        }
 
         if (($field !== null) && (($own <= 0) || ($own > $field[0]))) {
             $tree['props']['_attrs'] = array_values(array_filter($tree['props']['_attrs'], function ($attr) {

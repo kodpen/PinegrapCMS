@@ -319,11 +319,11 @@ function get_my_account_profile($properties = array()) {
                                     </tr>
                                     <tr>
                                         <td>' . lang('Address') . '</td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_1', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td></td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'business_address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td><label for="business_city">' . lang('City') . '</label></td>
@@ -389,8 +389,8 @@ function get_my_account_profile($properties = array()) {
 
         $form->set('company', 'maxlength', 50);
 
-        $form->set('business_address_1', 'maxlength', 50);
-        $form->set('business_address_2', 'maxlength', 50);
+        $form->set('business_address_1', 'maxlength', pg_address_line_length());
+        $form->set('business_address_2', 'maxlength', pg_address_line_length());
 
         $form->set('business_city', 'maxlength', 50);
 

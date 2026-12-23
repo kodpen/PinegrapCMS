@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/wide_address_lines.php');
 
 if (!class_exists('liveform', false)) {
 	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
@@ -159,4 +160,48 @@ function test_address_lines_fit_a_services_limits()
 	pg_assert_same(array('şşşş', 'ş'), pg_address_lines_fit('şşşşş', '', 4, 4), 'a word longer than the line');
 	pg_assert_same(array('aa bbbb', 'bb cc'), pg_address_lines_fit('aa bbbbbb', 'cc', 7, 5), 'inside a word when that is the only way both hold it');
 	pg_assert_same(null, pg_address_lines_fit('aaaaa', 'bbbb', 5, 3), 'more than both lines hold');
+}
+
+// Every box of an address line asks the one function: 50 written in a screen
+// would stop a customer at the old width.
+function test_address_line_boxes_take_the_columns_width()
+{
+	foreach (array(50, 255) as $width) {
+		pg_assert_same($width, pg_test_with_address_lines($width, 'pg_address_line_length'));
+	}
+
+	$boxes = array(
+		'get_billing_information.php'                     => 4,
+		'get_update_address_book.php'                     => 4,
+		'get_my_account_profile.php'                      => 4,
+		'get_affiliate_sign_up_form_screen_content.php'   => 2,
+		'includes/forms/contact_form.php'                 => 2,
+	);
+
+	foreach ($boxes as $file => $count) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($count, preg_match_all('/address_[12]\'.*pg_address_line_length\(\)/', $source), $file);
+		pg_assert_same(0, preg_match('/address_[12]\'.*(?:maxlength\W+|, )50\b/', $source), $file . ' writes no width of its own');
+	}
+}
+
+// The ready-made cards wrote maxlength 50 into every design saved so far:
+// those boxes get the column's width too, a length the design chose stays.
+function test_address_line_stamp_lifts_the_width_the_cards_wrote()
+{
+	$stamped = function ($name, $length) {
+		$tree = array('type' => 'semantic', 'props' => array('tag' => 'form'), 'children' => array(_address_lengths_test_input($name, array('maxlength' => $length))));
+		pg_address_lengths_tree_stamp($tree);
+
+		return _address_lengths_test_max($tree['children'][0]);
+	};
+
+	pg_test_with_address_lines(255, function () use ($stamped) {
+		pg_assert_same('255', $stamped('billing_address_1', '50'));
+		pg_assert_same('255', $stamped('address_2', '50'));
+		pg_assert_same('35', $stamped('address_1', '35'), 'a length of the design');
+		pg_assert_same('50', $stamped('billing_email_address', '50'), 'another field');
+	});
+
+	pg_assert_same('50', $stamped('billing_address_1', '50'), 'before the upgrade');
 }
