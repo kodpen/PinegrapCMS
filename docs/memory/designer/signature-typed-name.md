@@ -19,7 +19,7 @@ module: signature
 - No new column and no new seal version: the seal already covered `strokes`, so older records verify as before.
 
 ## Which names are refused?
-- Empty or without a letter, over 100 characters (`PG_SIGNATURE_NAME_MAX`), or with a character the font lacks: `pg_signature_typed_name_problem()`. The reason is printed under the box when the form comes back.
+- Empty or without a letter, over 100 characters (`PG_SIGNATURE_NAME_MAX`), or with a character the font lacks: `pg_signature_typed_name_problem()`. The reason stands under the box and, the same sentence, in the alert at the top (`pg_signature_refusal_message()`).
 - Font: dompdf's `DejaVuSerif-Italic.ttf` (Latin with Turkish, Greek, Cyrillic, Armenian, Georgian). Arabic, Hebrew, Indic and East Asian names are refused with "Type it in Latin letters, or draw your signature" (chosen over drawing an unreadable picture; it names both ways out, and the pad is one press away with the typed text kept): GD neither joins letters nor writes right to left, and a missing glyph is an empty box.
 - `#` and `;` are refused because `imagettftext()` reads `&#65;` as the character it names.
 - GD built without FreeType: the field offers drawing only (`pg_signature_typing_ready()`).

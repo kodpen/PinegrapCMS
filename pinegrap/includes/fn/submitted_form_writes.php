@@ -150,7 +150,7 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
             && ($liveform->get_field_value($field['id']) != '')
             && (pg_signature_png_from_data_url($liveform->get_field_value($field['id'])) === false)
         ) {
-            $liveform->mark_error($field['id'], lang('The signature could not be read. Please clear the box and sign again.'));
+            $liveform->mark_error($field['id'], pg_signature_refusal_message($liveform->get_field_value($field['id'])));
         }
 
         pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls);

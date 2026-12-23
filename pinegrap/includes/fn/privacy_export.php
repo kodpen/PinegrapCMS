@@ -1110,15 +1110,16 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    // Signatures given in a form, without the pen strokes and the timestamp
-    // token, which are large and are kept to prove the image, not to read.
+    // Signatures given in a form, each with how it was given
+    // (pg_privacy_export_signature_row()).
     if (pg_schema_has('form_signatures', 'user_id')) {
         $signature_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('user_id', $user_ids),
             _pg_privacy_export_in('form_id', $submission_ids),
         ));
 
-        $sections['signatures'] = _pg_privacy_export_select("SELECT * FROM form_signatures WHERE " . $signature_where . " ORDER BY id", ($signature_where !== '') ? array(1) : array(), array(), array('strokes', 'stamp_token'));
+        $sections['signatures'] = _pg_privacy_export_select("SELECT * FROM form_signatures WHERE " . $signature_where . " ORDER BY id", ($signature_where !== '') ? array(1) : array(), array(), array('stamp_token'));
+        $sections['signatures']['rows'] = array_map('pg_privacy_export_signature_row', $sections['signatures']['rows']);
     }
 
     // Applications of the person's submissions (application review): the
@@ -1678,6 +1679,28 @@ function pg_privacy_export_orders_where(array $user_ids, array $contact_ids, arr
         _pg_privacy_export_in('contact_id', $contact_ids),
         _pg_privacy_export_in('billing_email_address', $emails),
     ));
+}
+
+/**
+ * A signature given in a form, as the export writes it: the record with how it
+ * was given (method: 'drawn' or 'typed') and the name of a typed one
+ * (typed_name, '' for a drawing). The strokes column holds a typed name too, but
+ * its pen strokes and the timestamp token are large and are kept to prove the
+ * picture, not to read, so both columns stay out. A record without strokes was
+ * drawn: a typed name is always recorded. Pure.
+ *
+ * @param array $row a form_signatures row
+ * @return array
+ */
+function pg_privacy_export_signature_row(array $row)
+{
+    $name = pg_signature_typed_name($row['strokes'] ?? '');
+
+    $row = pg_privacy_export_clean($row, array(), array('strokes', 'stamp_token'));
+    $row['method'] = ($name !== '') ? 'typed' : 'drawn';
+    $row['typed_name'] = $name;
+
+    return $row;
 }
 
 /**

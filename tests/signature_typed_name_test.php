@@ -227,3 +227,34 @@ function test_signature_screens_say_a_name_was_typed()
 		pg_assert_contains('pg_signature_method_note($record)', $body);
 	}
 }
+
+// The sentence a refused signature is marked with: for a typed name the reason
+// that also stands under the box, for anything else that it could not be read.
+function test_signature_refusal_names_the_reason()
+{
+	$unread = lang('The signature could not be read. Please clear the box and sign again.');
+
+	foreach (array('123' => 'empty', 'Ada <b' => 'letters', str_repeat('a', PG_SIGNATURE_NAME_MAX + 1) => 'long') as $name => $problem) {
+		pg_assert_same(
+			pg_signature_typed_name_message($problem),
+			pg_signature_refusal_message(PG_SIGNATURE_TYPED_PREFIX . $name),
+			'a typed name refused as ' . $problem
+		);
+	}
+
+	// A name that is fine could only fail in the drawing of it.
+	pg_assert_same($unread, pg_signature_refusal_message(PG_SIGNATURE_TYPED_PREFIX . 'Şükrü Iğdır'), 'a name the server could not draw');
+	pg_assert_same($unread, pg_signature_refusal_message('data:image/png;base64,AAAA'), 'a broken drawing');
+	pg_assert_same($unread, pg_signature_refusal_message(''), 'nothing');
+	pg_assert_same($unread, pg_signature_refusal_message(array('x')), 'a list');
+}
+
+// Both forms that take a signature mark a refused one with that sentence.
+function test_signature_refusal_is_used_by_both_forms()
+{
+	foreach (array('/custom_form.php', '/includes/fn/submitted_form_writes.php') as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+
+		pg_assert_contains("mark_error(\$field['id'], pg_signature_refusal_message(\$liveform->get_field_value(\$field['id'])))", $source, $file);
+	}
+}
