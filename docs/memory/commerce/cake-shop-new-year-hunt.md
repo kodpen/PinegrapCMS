@@ -21,7 +21,7 @@ module: stock_pickup, order_completion, store_lookups
 - The cart's Checkout button checks the chosen day again; the panel's order screen and the printed order show the date with its name, the pickup method and every answer of the product form.
 
 ## What was left?
-- `submit_order.php` does not check the day and the cut-off again: a cut-off that passes while the order preview is open still lets the order in (a `bug` issue).
+- `submit_order.php` does not check the day and the cut-off again: a cut-off that passes while the order preview is open still lets the order in (#19297).
 - A method's unticked shipping weekday does not close a pickup place on that weekday, and an own delivery may be asked for an excluded date.
 - The product has no limit of orders a day, no pickup hour, no "ready for pickup" status or mail and no kitchen list by the text on the cake.
 
