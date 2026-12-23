@@ -3892,7 +3892,7 @@ function pg_sw_route_record_address($page_id, $segment)
         // hidden. A visitor with access keeps the redirect. Registration and
         // guest folders pass (second argument): anyone gets in by signing up
         // or choosing guest, and the 301 lets the detail page ask for that.
-        $detail_page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . $detail_page_id . "' LIMIT 1");
+        $detail_page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . $detail_page_id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
         $detail_page_name = is_array($detail_page) ? (string)$detail_page['page_name'] : '';
         if ($detail_page_name === '') continue;
         if (!pg_preview_as_view_access($detail_page['page_folder'], true)) continue;
@@ -3939,10 +3939,24 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
     return pg_sw_record_url($page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
 }
 
+// The name of a page a widget's setting chose, for a link to it: '' when the
+// page is gone or in the Recycle Bin, where its parked name answers 410. Read
+// once per request, as pg_page_name_for_link().
+function pg_sw_live_page_name($page_id)
+{
+    static $names = array();
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return '';
+    if (!isset($names[$page_id])) {
+        $names[$page_id] = (string)db_value("SELECT page_name FROM page WHERE page_id = '" . $page_id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
+    }
+    return $names[$page_id];
+}
+
 // The address a list links each record to: the detail page's, resolved once
 // per render and kept for the request (several lists of a page often share
 // one). A detail page that shows another form gives no address (its
-// widget would not find the record). Returns array('page_name' => '' when
+// widget would not find the record), nor does one in the Recycle Bin. Returns array('page_name' => '' when
 // there is none, 'pretty' => bool).
 function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
 {
@@ -3962,7 +3976,7 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
                  ON form_item_view_pages.page_id = page.page_id
                 AND form_item_view_pages.collection = 'a'
                 AND form_item_view_pages.custom_form_page_id = '" . $custom_form_page_id . "'
-         WHERE page.page_id = '" . $detail_page_id . "'
+         WHERE page.page_id = '" . $detail_page_id . "'" . pg_designer_not_binned_sql('page.page_folder') . "
          LIMIT 1"
     );
     $classic = ($name !== '');
@@ -3971,7 +3985,7 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
     if (!$classic && pg_sw_page_widget($detail_page_id, 'form_item_view', function ($c) use ($custom_form_page_id) {
         return pg_sw_form_widget_form_page_id($c) === $custom_form_page_id;
     })) {
-        $name = pg_page_name_for_link($detail_page_id);
+        $name = pg_sw_live_page_name($detail_page_id);
     }
     $out['page_name'] = $name;
     // A classic detail page answers only ?r= under its own name; its pretty
@@ -4932,9 +4946,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         $detail_page_name = '';
         $detail_form_id   = 0;
         if ($detail_page_id > 0) {
-            $detail_page_name = (string)db_value(
-                "SELECT page_name FROM page WHERE page_id = '" . e($detail_page_id) . "' LIMIT 1"
-            );
+            $detail_page_name = pg_sw_live_page_name($detail_page_id);
             $detail_widget = pg_sw_page_widget($detail_page_id, 'form_item_view');
             if ($detail_widget) $detail_form_id = pg_sw_form_widget_form_page_id($detail_widget['cfg']);
         }
@@ -6017,7 +6029,8 @@ function pg_sw_auto_catalog_detail_page()
     return $picked;
 }
 
-// Name of the page product links open: the configured page, else the one
+// Name of the page product links open: the configured page unless it is gone
+// or in the Recycle Bin, else the one
 // pg_sw_auto_catalog_detail_page() picks. '' when the site has none. A bare
 // /<product-slug> does not resolve, so the lists, the cart and the checkout
 // all ask here instead of falling back to it.
@@ -6025,7 +6038,7 @@ function pg_sw_catalog_detail_page_name($page_id = 0)
 {
     $page_id = (int)$page_id;
     if ($page_id > 0) {
-        $name = pg_page_name_for_link($page_id);
+        $name = pg_sw_live_page_name($page_id);
         if ($name !== '') return $name;
     }
     $auto = pg_sw_auto_catalog_detail_page();
