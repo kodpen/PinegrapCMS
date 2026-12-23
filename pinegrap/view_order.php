@@ -3305,13 +3305,13 @@ if (!$_POST) {
         // The return invoice for the same lines comes next, filled in; the
         // operator checks it and saves. Nothing is issued without them.
         if (is_array($refund_by_lines) && ($refund_source['source'] === 'invoice')) {
-            $return_query = array('invoice_id' => (int) $refund_source['invoice_id'], 'back_order' => $order_id, 'qty' => array());
-            foreach ($refund_by_lines['quantities'] as $line_id => $count) {
-                $return_query['qty'][(int) $line_id] = $count;
-            }
             $liveform_return = new liveform('add_erp_return');
             $liveform_return->add_notice(lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_cents)))));
-            go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query($return_query));
+            go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
+                'invoice_id' => (int) $refund_source['invoice_id'],
+                'back_order' => $order_id,
+                'refund'     => erp_return_hand_off_keep((int) $refund_source['invoice_id'], $refund_by_lines['quantities']),
+            )));
         }
 
         $liveform->add_notice(lang('The refund has been processed.'));
