@@ -80,6 +80,7 @@
         foot: byId('pg_sale_product_foot'),
         results: byId('pg_sale_results'),
         customer: byId('pg_sale_customer'),
+        agreed: byId('pg_sale_agreed'),
         rows: byId('pg_sale_rows'),
         head: byId('pg_sale_head'),
         count: byId('pg_sale_count'),
@@ -462,6 +463,10 @@
         restoreFocus(el.rows, focus);
         el.count.textContent = cart.count_text || '';
         el.summary.innerHTML = cart.summary;
+        if (el.agreed) {
+            el.agreed.textContent = cart.agreed || '';
+            el.agreed.hidden = !cart.agreed;
+        }
         state.cartId = Number(cart.id) || 0;
         state.total = Number(cart.total_cents) || 0;
         state.count = Number(cart.count) || 0;

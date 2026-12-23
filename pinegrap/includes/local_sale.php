@@ -338,12 +338,15 @@ function local_sale_line_tax($item)
  * The cart's lines with their figures worked out.
  *
  * net / tax / gross are the line's; unit_gross is the price with VAT a shelf
- * label would carry, for display only.
+ * label would carry, for display only. agreed says the account's terms set
+ * the line's price; unit_list and unit_list_till are then what it costs
+ * everybody else, without and as the till view shows it.
  *
  * @param int $order_id
+ * @param int $account_id  local_sale_price_account(), 0 for the list prices
  * @return array
  */
-function local_sale_lines($order_id)
+function local_sale_lines($order_id, $account_id = 0)
 {
     $order_id = (int) $order_id;
 
@@ -351,51 +354,85 @@ function local_sale_lines($order_id)
         return array();
     }
 
-    local_sale_reprice($order_id);
+    $agreed = local_sale_reprice($order_id, $account_id);
 
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
                 p.name, p.short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
          ORDER BY oi.id"
     );
 
-    return pg_local_order_lines((array) $rows);
+    $lines = pg_local_order_lines((array) $rows);
+
+    foreach ($lines as $index => $line) {
+        $list = (int) $line['list_price'];
+
+        $lines[$index]['agreed'] = in_array((int) $line['id'], $agreed, true);
+        $lines[$index]['unit_list'] = $list;
+        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : ($list + pg_tax_apply_rate($list, $line['rate']));
+    }
+
+    return $lines;
 }
 
 /**
- * Bring the counter cart's lines to their product's price now. A line is
- * written with the price of the moment it was scanned, and a cart can stay
- * open a long time; the site's cart reprices its lines on every view
- * (update_order_item_prices()) and POST /orders writes the price of the
- * call, so the till charges the same. The price is the base one: a counter
- * sale is in the store's base currency. A donation keeps the amount given
- * and a line an offer wrote or changed keeps the offer's price. Only while
- * the order is still a cart.
+ * Bring the counter cart's lines to what they cost now: the product's price,
+ * or the agreed price of the account the sale is made to when it is lower
+ * (local_sale_line_price()). A line is written with the price of the moment
+ * it was scanned, and a cart can stay open a long time; the site's cart
+ * reprices its lines on every view (update_order_item_prices()) and POST
+ * /orders writes the price of the call, so the till charges the same. The
+ * price is the base one: a counter sale is in the store's base currency. A
+ * donation with a price is sold at it; one without keeps its amount. Only
+ * while the order is still a cart.
  *
  * @param int $order_id
+ * @param int $account_id  local_sale_price_account(), 0 for the list prices
+ * @return array  the ids of the lines at an agreed price
  */
-function local_sale_reprice($order_id)
+function local_sale_reprice($order_id, $account_id = 0)
 {
     $order_id = (int) $order_id;
+    $account_id = (int) $account_id;
+    $agreed = array();
 
     if ($order_id <= 0) {
-        return;
+        return $agreed;
     }
 
-    db("UPDATE order_items oi
-        INNER JOIN products p ON p.id = oi.product_id
-        INNER JOIN orders o ON o.id = oi.order_id
-        SET oi.price = p.price
-        WHERE oi.order_id = '" . $order_id . "'
-          AND o.status = 'incomplete'
-          AND oi.added_by_offer = '0'
-          AND oi.offer_id = '0'
-          AND p.selection_type <> 'donation'
-          AND oi.price <> p.price");
+    $rows = db_items(
+        "SELECT oi.id, oi.product_id, oi.price, oi.added_by_offer, oi.offer_id,
+                p.price AS list_price, p.selection_type, p.gift_card
+         FROM order_items oi
+         INNER JOIN products p ON p.id = oi.product_id
+         INNER JOIN orders o ON o.id = oi.order_id
+         WHERE oi.order_id = '" . $order_id . "'
+           AND o.status = 'incomplete'"
+    );
+
+    foreach ((array) $rows as $row) {
+        $terms = ($account_id > 0) ? erp_account_price_terms($account_id, (int) $row['product_id']) : null;
+        $pick = local_sale_line_price($row, $terms);
+
+        if ($pick['agreed']) {
+            $agreed[] = (int) $row['id'];
+        }
+
+        if ($pick['price'] !== (int) $row['price']) {
+            db("UPDATE order_items oi
+                INNER JOIN orders o ON o.id = oi.order_id
+                SET oi.price = '" . $pick['price'] . "'
+                WHERE oi.id = '" . (int) $row['id'] . "'
+                  AND oi.order_id = '" . $order_id . "'
+                  AND o.status = 'incomplete'");
+        }
+    }
+
+    return $agreed;
 }
 
 /**
@@ -532,15 +569,21 @@ function local_sale_stock_error($product, $wanted, $completing = false)
  * card is issued from the recipient form of the site's checkout (one per
  * unit, order_item_gift_cards), which the counter does not have: the scan,
  * the search, the cart and the external API's POST /orders refuse it before
- * any money is taken.
+ * any money is taken. A donation without a price has its amount typed by the
+ * giver, and the counter has no box for it: it was sold for 0.
  *
- * @param array $product  keys: gift_card
+ * @param array $product  keys: gift_card, selection_type, price (the
+ *                        product's, or the line's own for a cart line)
  * @return string
  */
 function local_sale_product_refusal($product)
 {
     if (!empty($product['gift_card'])) {
         return lang('Gift cards cannot be sold at the counter: each card needs the recipient form of the site\'s checkout.');
+    }
+
+    if ((($product['selection_type'] ?? '') === 'donation') && ((int) ($product['price'] ?? 0) <= 0)) {
+        return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
     return '';
@@ -565,7 +608,7 @@ function local_sale_product_refusal($product)
 function local_sale_find_product($code)
 {
     $code = trim((string) $code);
-    $columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card";
+    $columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price";
 
     if ($code === '') {
         return array('product' => null, 'matches' => 0, 'refusal' => '');
@@ -671,7 +714,7 @@ function local_sale_add_item($code, $product_id, $quantity)
     $product = null;
 
     if ((int) $product_id > 0) {
-        $product = db_item("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+        $product = db_item("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
     } elseif ($code !== '') {
         $found = local_sale_find_product($code);
         $product = $found['product'];
@@ -723,7 +766,8 @@ function local_sale_add_item($code, $product_id, $quantity)
         // local order in base currency.
         local_sale_mark_cart((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
-        return add_order_item($product['id'], $quantity, 0, 'myself', '');
+        // The amount of a donation is its price; other products ignore it.
+        return add_order_item($product['id'], $quantity, (int) $product['price'], 'myself', '');
     });
 
     if ($added === false) {
@@ -732,6 +776,13 @@ function local_sale_add_item($code, $product_id, $quantity)
 
     $order_id = local_sale_order_id();
     $line_id = (int) db_value("SELECT id FROM order_items WHERE order_id = '" . $order_id . "' AND product_id = '" . (int) $product['id'] . "' AND added_by_offer = '0' ORDER BY id DESC LIMIT 1");
+
+    // add_order_item() adds a second donation to the line's amount; at the
+    // counter it is one more unit at the product's price.
+    if (($product['selection_type'] === 'donation') && ($in_cart > 0)) {
+        db("UPDATE order_items SET quantity = '" . (int) ($in_cart + $quantity) . "', price = '" . (int) $product['price'] . "'
+            WHERE id = '" . $line_id . "' AND order_id = '" . (int) $order_id . "'");
+    }
 
     return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id));
 }
@@ -912,6 +963,49 @@ function local_sale_billing_account()
     $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
 
     return (($walkin > 0) && ((int) db_value("SELECT COUNT(*) FROM erp_accounts WHERE id = '" . $walkin . "'") > 0)) ? $walkin : 0;
+}
+
+/**
+ * The account whose agreed prices the cart's lines take: the picked
+ * customer's, when it is one that buys (local_sale_account_buys()). 0 for a
+ * walk-in sale. The store's own switch for agreed prices
+ * (config.erp_storefront_account_prices) is about the site and is not asked.
+ *
+ * @return int
+ */
+function local_sale_price_account()
+{
+    if (!local_sale_erp_on() || !local_sale_customer()) {
+        return 0;
+    }
+
+    $account_id = local_sale_billing_account();
+
+    if ($account_id <= 0) {
+        return 0;
+    }
+
+    $account = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
+
+    return local_sale_account_buys($account, defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0) ? $account_id : 0;
+}
+
+/**
+ * The line under the customer that says whose agreed prices the cart is at,
+ * '' when no line got one.
+ *
+ * @param array $lines  local_sale_lines()
+ * @return string plain text
+ */
+function local_sale_agreed_text($lines)
+{
+    if (!in_array(true, array_column($lines, 'agreed'), true)) {
+        return '';
+    }
+
+    $title = (string) db_value("SELECT title FROM erp_accounts WHERE id = '" . local_sale_price_account() . "' LIMIT 1");
+
+    return lang(array('string' => 'Agreed prices of {var:1} apply.', 'vars' => array($title)));
 }
 
 /**
@@ -1192,6 +1286,7 @@ function local_sale_tills()
  */
 function local_sale_complete($user, $input)
 {
+    $input['price_account_id'] = local_sale_price_account();
     $res = pg_local_order_complete($user, local_sale_order_id(), local_sale_customer(), $input);
 
     if (!$res['ok']) {
@@ -1387,19 +1482,24 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
             }
         }
 
+        // The list price struck through before an agreed one.
+        $list = !empty($line['agreed'])
+            ? '<del class="fg-secondary fw-normal me-1"><span class="pg-kasa-inline">' . local_sale_money($line['unit_list_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_list']) . '</span></del>'
+            : '';
+
         $classes = trim((($flash_id === $id) ? 'pg-sale-flash ' : '') . (($error !== '') ? 'pg-sale-line-error' : ''));
 
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
             . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>'
-                . '<span class="pg-sale-unit-inline"><span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span> / ' . lang('each') . '</span></td>'
+                . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
                 . '<input type="text" inputmode="numeric" value="' . (int) $line['quantity'] . '" data-sale-qty="' . $id . '" aria-label="' . h(lang(array('string' => 'Quantity of {var:1}', 'vars' => array($label)))) . '">'
                 . '<button type="button" class="no-submit" data-sale-inc="' . $id . '" aria-label="' . h(lang('Increase')) . '"' . ($at_limit ? ' disabled' : '') . '><i class="bi bi-plus-lg" aria-hidden="true"></i></button>'
                 . '</span>' . (($error !== '') ? '<span class="pg-sale-linemsg" role="alert">' . h($error) . '</span>' : '') . '</td>'
-            . '<td class="pg-sale-c-unit text-end"><span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span></td>'
+            . '<td class="pg-sale-c-unit text-end">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span></td>'
             . '<td class="pg-sale-c-rate text-end pg-belge">' . h(local_sale_percent($line['rate'])) . '</td>'
             . '<td class="pg-sale-c-tax text-end pg-belge">' . local_sale_money($line['tax']) . '</td>'
             . '<td class="pg-sale-c-amount text-end"><strong><span class="pg-kasa-inline">' . local_sale_money($line['amount_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['net']) . '</span></strong></td>'
@@ -1860,7 +1960,7 @@ function local_sale_render_recent($user)
 function local_sale_payload($user, $res, $with_customer)
 {
     $order_id = local_sale_order_id();
-    $lines = local_sale_lines($order_id);
+    $lines = local_sale_lines($order_id, local_sale_price_account());
     $totals = local_sale_totals($lines);
 
     $payload = array(
@@ -1880,6 +1980,7 @@ function local_sale_payload($user, $res, $with_customer)
             'count_text' => local_sale_count_text($totals),
             'rows' => local_sale_render_rows($lines, (array) $res['line_errors'], (int) $res['line_id']),
             'summary' => local_sale_render_summary($totals),
+            'agreed' => local_sale_agreed_text($lines),
         ),
     );
 

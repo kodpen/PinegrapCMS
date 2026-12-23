@@ -409,9 +409,27 @@ function pg_calendar_event_places_to_come(array $groups, $to_come)
 }
 
 /**
+ * How many units of an order line its refunded returns took, as SQL.
+ *
+ * @return string
+ */
+function pg_calendar_event_returned_sql()
+{
+    if (!pg_returns_ready()) {
+        return '0';
+    }
+
+    return "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
+            FROM order_return_items
+            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))";
+}
+
+/**
  * How many places placed orders hold on an event's dates that are still to
  * come, or on one of them. Shared places are held on date 0 for every date
- * of the series, so they count for any date of it.
+ * of the series, so they count for any date of it. Places given back by a
+ * refunded return are nobody's.
  *
  * @param int      $event_id
  * @param int|null $number one date only
@@ -435,7 +453,7 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
     }
 
     $groups = (array) db_items(
-        "SELECT order_items.recurrence_number, SUM(order_items.quantity) AS places
+        "SELECT order_items.recurrence_number, SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql() . ", 0)) AS places
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.calendar_event_id = '" . $event_id . "')
@@ -465,13 +483,6 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
  */
 function pg_calendar_event_places_sold($event_id)
 {
-    $returned = pg_returns_ready()
-        ? "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
-            FROM order_return_items
-            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))"
-        : "0";
-
     $result = db_q(
         "SELECT order_items.id
         FROM order_items
@@ -479,7 +490,7 @@ function pg_calendar_event_places_sold($event_id)
         WHERE
             (order_items.calendar_event_id = ?)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
-            AND (order_items.quantity > " . $returned . ")
+            AND (order_items.quantity > " . pg_calendar_event_returned_sql() . ")
         LIMIT 1",
         array((string) (int) $event_id));
 
@@ -490,13 +501,20 @@ function pg_calendar_event_places_sold($event_id)
  * What staff read when an event others have reserved is moved, removed or
  * deleted. Plain text.
  *
- * @param int $places
+ * @param int  $places
+ * @param bool $told   whether they are to be told by e-mail
  * @return string '' when nobody reserved
  */
-function pg_calendar_event_reserved_text($places)
+function pg_calendar_event_reserved_text($places, $told = false)
 {
     if ((int) $places <= 0) {
         return '';
+    }
+
+    if ($told) {
+        return lang(array(
+            'string' => 'Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.',
+            'vars'   => array((int) $places)));
     }
 
     return lang(array(
@@ -505,7 +523,7 @@ function pg_calendar_event_reserved_text($places)
 }
 
 /**
- * When and where an event takes place, as stored now: two of these that
+ * When and where an event takes place, its rooms among them, as stored now: two of these that
  * differ mean the event was moved.
  *
  * @param int $event_id
@@ -513,10 +531,17 @@ function pg_calendar_event_reserved_text($places)
  */
 function pg_calendar_event_when_and_where($event_id)
 {
-    return (string) json_encode(db_item(
+    $row = db_item(
         "SELECT start_time, end_time, all_day, location, recurrence, recurrence_number, recurrence_type,
             recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed,
             recurrence_day_thu, recurrence_day_fri, recurrence_day_sat, recurrence_month_type
         FROM calendar_events
-        WHERE id = '" . (int) $event_id . "'"));
+        WHERE id = '" . (int) $event_id . "'");
+    $rooms = array_column((array) db_items(
+        "SELECT calendar_event_location_id
+        FROM calendar_events_calendar_event_locations_xref
+        WHERE calendar_event_id = '" . (int) $event_id . "'
+        ORDER BY calendar_event_location_id"), 'calendar_event_location_id');
+
+    return (string) json_encode(array($row, $rooms));
 }

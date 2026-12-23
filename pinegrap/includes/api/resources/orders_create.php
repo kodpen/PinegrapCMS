@@ -172,7 +172,8 @@ function api_orders_create($params) {
 
 		$product = $found[$product_id];
 
-		// A gift card needs the recipient form of the site's checkout.
+		// A gift card needs the recipient form of the site's checkout, and a
+		// donation without a price the amount box of the site.
 		$refusal = local_sale_product_refusal($product);
 
 		if ($refusal !== '') {
@@ -181,8 +182,7 @@ function api_orders_create($params) {
 
 		}
 
-		// A donation enters the cart with the amount given, none at the counter.
-		$price = ($product['selection_type'] === 'donation') ? 0 : (int)$product['price'];
+		$price = (int)$product['price'];
 
 		$line_id = count($rows) + 1;
 
