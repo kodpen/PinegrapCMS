@@ -283,6 +283,12 @@ function pg_field_quick_update($id, $field, $value, array $context)
     db_q("UPDATE form_fields SET `" . $field . "` = ?, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?",
         array($value, (string) (int) $context['user_id'], (string) (int) $id)) or output_error('Query failed.');
 
+    // The e-mails, view layouts and programmes that name the field follow.
+    if (($field === 'name') && ($context['form_type'] === 'custom')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
+        pg_form_fields_renamed($context['page_id'], pg_form_field_renames(array($row['name']), array($value)));
+    }
+
     if (($field === 'rss_field') && ($value === 'title') && ($row['rss_field'] !== 'title') && check_if_pretty_urls_are_enabled($context['page_id'])) {
         update_multiple_submitted_form_address_names($context['page_id']);
     }

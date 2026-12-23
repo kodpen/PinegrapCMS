@@ -1821,7 +1821,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         }
         if ($id <= 0) continue;
 
-        $kept[$id] = true;
+        $kept[$id] = $name;
         $result['written']++;
         $written_list[] = array('name' => $name, 'label' => $label);
 
@@ -1853,6 +1853,13 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $was_pretty = check_if_pretty_urls_are_enabled($page_id) == true;
 
     pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
+
+    // After the settings: a mail body still the generated one is written new
+    // there, one the operator changed only has its variables renamed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
+    pg_form_fields_renamed($page_id, pg_form_field_renames(array_map(function ($row) {
+        return $row['name'];
+    }, $existing), $kept));
 
     $result['addresses'] = pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before);
 
