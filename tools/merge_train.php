@@ -20,7 +20,7 @@
  *             train. A PR from a fork is never listed. Green reads the
  *             newest run of each check name. A last section names each
  *             ready-labelled PR left out, with the reason.
- *         php tools/merge_train.php --build [<n> ...] [--no-push]
+ *         php tools/merge_train.php --build [<n> ...] [--over-limit] [--no-push]
  *             On the current merge-train/* branch: fetches refs/pull/<n>/head
  *             of each PR (the --list train when none is named; a PR from a
  *             fork is left out even when named), merges it
@@ -29,6 +29,11 @@
  *             list, .min.js bundles, .min.css stylesheets), writes the
  *             PR's changelog.txt lines from the Changelog section of its
  *             body and commits.
+ *             Refuses the whole call, before the first merge, when the train
+ *             with the PRs it already carries would pass its limits
+ *             (MERGE_TRAIN_TOTAL_LIMIT product lines, one PR over
+ *             MERGE_TRAIN_SIZE_LIMIT) and names the PRs that still fit;
+ *             --over-limit builds it all the same.
  *             A PR already in the branch is skipped, so after a stop the
  *             same command goes on. It stops, with the merge left open, on a
  *             conflict it cannot settle or a [SCHEME] item, which is worded
@@ -636,6 +641,112 @@ function merge_train_order(array $prs)
 	return array('alone' => $numbers($alone), 'train' => $numbers($train), 'later' => $numbers($later));
 }
 
+// Whether --build may add PRs to a train that carries others: the limits of
+// merge_train_order() for PRs that are named instead of chosen. Each PR is
+// array('number', 'product_lines', 'docs_only'); $named holds only those that
+// would really be merged. Taken in the given order, a PR fits when the train
+// with it stays within MERGE_TRAIN_TOTAL_LIMIT product lines, or it is the
+// only one that is not docs-only, and when it is not a second one over
+// MERGE_TRAIN_SIZE_LIMIT. A docs-only PR always fits. Returns 'allowed' (all
+// fit, or $over_limit), the lines 'carried' and in 'total', by how many
+// lines the total limit is passed ('over', 0 when it is kept), the numbers
+// of all 'oversized' PRs and of the named ones that 'fits' lists.
+function merge_train_build_limits(array $carried, array $named, $over_limit)
+{
+	$again = array();
+
+	foreach ($named as $pr) {
+		$again[$pr['number']] = true;
+	}
+
+	// The lines, PRs and oversized PRs with every named PR in, and with only
+	// those that fit.
+	$all = array('lines' => 0, 'prs' => 0, 'oversized' => array());
+	$add = function (array $train, array $pr) {
+		$train['lines'] += $pr['product_lines'];
+		$train['prs'] += $pr['docs_only'] ? 0 : 1;
+
+		if ($pr['product_lines'] > MERGE_TRAIN_SIZE_LIMIT) {
+			$train['oversized'][] = $pr['number'];
+		}
+
+		return $train;
+	};
+
+	foreach ($carried as $pr) {
+		// A carried PR that was pushed again and is named again counts once.
+		if (!isset($again[$pr['number']])) {
+			$all = $add($all, $pr);
+		}
+	}
+
+	$carried_lines = $all['lines'];
+	$fitting = $all;
+	$fits = array();
+
+	foreach ($named as $pr) {
+		$all = $add($all, $pr);
+		$with = $add($fitting, $pr);
+		$total_kept = ($with['lines'] <= MERGE_TRAIN_TOTAL_LIMIT) || ($with['prs'] === 1);
+		$size_kept = ($pr['product_lines'] <= MERGE_TRAIN_SIZE_LIMIT) || (count($with['oversized']) === 1);
+
+		if ($pr['docs_only'] || ($total_kept && $size_kept)) {
+			$fitting = $with;
+			$fits[] = $pr['number'];
+		}
+	}
+
+	return array(
+		'allowed' => $over_limit || (count($fits) === count($named)),
+		'carried' => $carried_lines,
+		'total' => $all['lines'],
+		'over' => ($all['prs'] > 1) ? max(0, $all['lines'] - MERGE_TRAIN_TOTAL_LIMIT) : 0,
+		'oversized' => $all['oversized'],
+		'fits' => $fits,
+	);
+}
+
+// A --build command ready to paste, with the options of the call that say
+// how to build.
+function merge_train_build_command(array $numbers, array $options)
+{
+	return 'php tools/merge_train.php --build ' . implode(' ', array_merge($numbers, array_values(array_intersect(array('--over-limit', '--no-push'), $options))));
+}
+
+// What --build prints when merge_train_build_limits() refuses the call.
+function merge_train_build_limits_lines(array $carried, array $named, array $limits, array $options)
+{
+	$in_train = array();
+	$numbers = array();
+
+	foreach ($carried as $pr) {
+		$in_train[] = '#' . $pr['number'] . ' ' . $pr['product_lines'];
+	}
+
+	$lines = array(
+		'The train would pass its limits; nothing was merged.',
+		'  In the train: ' . $limits['carried'] . ' product lines' . ($in_train ? ' (' . implode(', ', $in_train) . ')' : ''),
+	);
+
+	foreach ($named as $pr) {
+		$numbers[] = $pr['number'];
+		$lines[] = '  #' . $pr['number'] . ' adds ' . $pr['product_lines'];
+	}
+
+	if ($limits['over'] > 0) {
+		$lines[] = '  Total limit passed: ' . $limits['total'] . ' product lines, ' . $limits['over'] . ' over the ' . MERGE_TRAIN_TOTAL_LIMIT . ' a train holds.';
+	}
+
+	if (count($limits['oversized']) > 1) {
+		$lines[] = '  Size limit passed: ' . count($limits['oversized']) . ' PRs over ' . MERGE_TRAIN_SIZE_LIMIT . ' product lines (#' . implode(', #', $limits['oversized']) . '), a train holds one.';
+	}
+
+	$lines[] = $limits['fits'] ? 'Still fits, in this order: ' . merge_train_build_command($limits['fits'], $options) : 'None of the named PRs still fits.';
+	$lines[] = 'All of them all the same: ' . merge_train_build_command($numbers, array_merge($options, array('--over-limit')));
+
+	return $lines;
+}
+
 // The text under the "Changelog" heading of a PR body, up to the next
 // heading, trimmed; '' when the body has none.
 function merge_train_changelog_section($body)
@@ -1135,12 +1246,7 @@ function merge_train_candidates()
 			continue;
 		}
 
-		$files = array();
-
-		foreach (merge_train_gh_all('pulls/' . $pr['number'] . '/files') as $file) {
-			$files[$file['filename']] = (int) $file['additions'] + (int) $file['deletions'];
-		}
-
+		$files = merge_train_files($pr['number']);
 		$candidates[] = array(
 			'number' => (int) $pr['number'],
 			'sha' => $pr['head']['sha'],
@@ -1413,26 +1519,41 @@ function merge_train_carried($branch)
 	return $numbers;
 }
 
-function merge_train_build(array $numbers, array $options)
+// The changed lines of a PR's files, path => additions and deletions.
+function merge_train_files($number)
 {
-	merge_train_require_identity();
-	$branch = merge_train_require_train_branch();
+	$files = array();
 
-	if (!$numbers) {
-		$order = merge_train_order(merge_train_candidates());
-		$numbers = $order['train'];
-
-		if (!$numbers) {
-			fwrite(STDOUT, "No PR is ready for a train.\n");
-
-			return;
-		}
+	foreach (merge_train_gh_all('pulls/' . $number . '/files') as $file) {
+		$files[$file['filename']] = (int) $file['additions'] + (int) $file['deletions'];
 	}
 
-	foreach ($numbers as $index => $number) {
+	return $files;
+}
+
+// A PR as merge_train_build_limits() takes it.
+function merge_train_measured($number)
+{
+	$files = merge_train_files($number);
+
+	return array('number' => $number, 'product_lines' => merge_train_product_lines($files), 'docs_only' => merge_train_docs_only(array_keys($files)));
+}
+
+// Whether a commit is in the current branch already.
+function merge_train_has_commit($sha)
+{
+	return merge_train_run(array('git', 'merge-base', '--is-ancestor', $sha, 'HEAD')) === 0;
+}
+
+// The PRs of a --build call that would really be merged, as the pulls
+// endpoint describes them, their heads fetched; the others are named with
+// the reason. Nothing is merged here, so the whole call can still be refused.
+function merge_train_rideable(array $numbers)
+{
+	$rideable = array();
+
+	foreach (array_unique($numbers) as $number) {
 		$pr = merge_train_gh('GET', 'pulls/' . $number);
-		$message = $pr['title'] . ' (#' . $number . ')';
-		$left = implode(' ', array_slice($numbers, $index + 1));
 
 		if (($pr['state'] !== 'open') || !empty($pr['draft'])) {
 			fwrite(STDOUT, "#$number is not open and ready; left out.\n");
@@ -1461,7 +1582,75 @@ function merge_train_build(array $numbers, array $options)
 			merge_train_fail("#$number moved while it was read ($head, not {$pr['head']['sha']}); run the command again.");
 		}
 
-		if (merge_train_run(array('git', 'merge-base', '--is-ancestor', $head, 'HEAD')) === 0) {
+		if (merge_train_has_commit($head)) {
+			fwrite(STDOUT, "#$number is already in the train.\n");
+			continue;
+		}
+
+		$rideable[] = $pr;
+	}
+
+	return $rideable;
+}
+
+// Stops a --build call that would take the train past its limits, before its
+// first merge; with --over-limit it only says so.
+function merge_train_require_limits($branch, array $prs, array $options)
+{
+	if (!$prs) {
+		return;
+	}
+
+	$carried = array_map('merge_train_measured', array_values(array_unique(merge_train_carried($branch))));
+	$named = array();
+
+	foreach ($prs as $pr) {
+		$named[] = merge_train_measured((int) $pr['number']);
+	}
+
+	$limits = merge_train_build_limits($carried, $named, in_array('--over-limit', $options, true));
+
+	if (!$limits['allowed']) {
+		merge_train_fail(implode("\n", merge_train_build_limits_lines($carried, $named, $limits, $options)));
+	}
+
+	if (count($limits['fits']) < count($named)) {
+		fwrite(STDOUT, "Over the train's limits, as --over-limit allows: {$limits['total']} product lines, " . count($limits['oversized']) . " oversized.\n");
+	}
+}
+
+function merge_train_build(array $numbers, array $options)
+{
+	merge_train_require_identity();
+	$branch = merge_train_require_train_branch();
+
+	if (!$numbers) {
+		$order = merge_train_order(merge_train_candidates());
+		$numbers = $order['train'];
+
+		if (!$numbers) {
+			fwrite(STDOUT, "No PR is ready for a train.\n");
+
+			return;
+		}
+	}
+
+	$prs = merge_train_rideable($numbers);
+	merge_train_require_limits($branch, $prs, $options);
+	$numbers = array_column($prs, 'number');
+
+	foreach ($prs as $index => $pr) {
+		$number = (int) $pr['number'];
+		$head = $pr['head']['sha'];
+		$message = $pr['title'] . ' (#' . $number . ')';
+		// After the last PR a number the train carries, which is skipped:
+		// without one, --build would fill the train from the --list order.
+		$left = array_slice($numbers, $index + 1);
+		$left = $left ? $left : array_slice(merge_train_carried($branch), 0, 1);
+		$go_on = merge_train_build_command($left ? $left : array($number), $options);
+
+		// A PR merged just now may have brought it along.
+		if (merge_train_has_commit($head)) {
 			fwrite(STDOUT, "#$number is already in the train.\n");
 			continue;
 		}
@@ -1475,7 +1664,7 @@ function merge_train_build(array $numbers, array $options)
 				fwrite(STDOUT, "#$number conflicts in:\n  " . implode("\n  ", $open) . "\n"
 					. "Settle them and commit with: git commit -m " . escapeshellarg($message) . "\n"
 					. "or take the PR out with: git merge --abort\n"
-					. "then go on with: php tools/merge_train.php --build $left\n");
+					. "then go on with: $go_on\n");
 				exit(1);
 			}
 		}
@@ -1498,7 +1687,7 @@ function merge_train_build(array $numbers, array $options)
 			fwrite(STDOUT, "#$number names a [SCHEME] item: {$entry['scheme']}\n"
 				. "Widen the open version's [SCHEME] sentence in $changelog (release/upgrade-changelog-rules.md), then:\n"
 				. "  git add $changelog && git commit -m " . escapeshellarg($message) . "\n"
-				. "  php tools/merge_train.php --build $left\n");
+				. "  $go_on\n");
 			exit(1);
 		}
 
@@ -1668,12 +1857,12 @@ $mode = '';
 $options = array();
 $numbers = array();
 $wait_arguments = array();
-$usage = 'Usage: php tools/merge_train.php --start [--stack] | --list | --build [<n> ...] [--no-push] | --indexes | --land | --wait [--since=KEY] [--interval=SECONDS] [--timeout=SECONDS]';
+$usage = 'Usage: php tools/merge_train.php --start [--stack] | --list | --build [<n> ...] [--over-limit] [--no-push] | --indexes | --land | --wait [--since=KEY] [--interval=SECONDS] [--timeout=SECONDS]';
 
 foreach (array_slice($argv, 1) as $argument) {
 	if (in_array($argument, array('--start', '--list', '--build', '--indexes', '--land', '--wait'), true) && ($mode === '')) {
 		$mode = $argument;
-	} elseif (in_array($argument, array('--stack', '--no-push'), true)) {
+	} elseif (in_array($argument, array('--stack', '--no-push', '--over-limit'), true)) {
 		$options[] = $argument;
 	} elseif (ctype_digit(ltrim($argument, '#')) && ($mode === '--build')) {
 		$numbers[] = (int) ltrim($argument, '#');
