@@ -100,3 +100,14 @@ function test_shipworks_order_feed_sorted_by_modified_time()
 	pg_assert_true(strpos($source, 'ORDER BY orders.last_modified_timestamp ASC, orders.id ASC') !== false, 'oldest change first');
 	pg_assert_true(strpos($source, 'ORDER BY orders.order_number ASC') === false, 'not by order number');
 }
+
+// Pack and the waves hold an order whose money is not in; the feed sends it,
+// so it says so to whoever ships from the feed.
+function test_shipworks_order_feed_names_an_unpaid_order()
+{
+	$src = shipworks_order_feed_test_action('getorders');
+
+	pg_assert_contains('pg_pick_payment_ready_sql()', $src);
+	pg_assert_contains("if (empty(\$order['payment_ready'])) {", $src);
+	pg_assert_contains('<Note>Payment has not been received yet.</Note>', $src);
+}

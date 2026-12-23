@@ -222,6 +222,7 @@ switch ($_REQUEST['action'] ?? '') {
                 orders.billing_phone_number,
                 orders.billing_email_address,
                 orders.status,
+                (" . pg_pick_payment_ready_sql() . ") AS payment_ready,
                 contacts.member_id
             FROM orders
             LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -336,6 +337,12 @@ switch ($_REQUEST['action'] ?? '') {
 
                     $output_notes = '';
 
+                    // Pack and the waves hold an order until its money is in;
+                    // whoever ships from the feed has to be told.
+                    if (empty($order['payment_ready'])) {
+                        $output_notes .= '<Note>Payment has not been received yet.</Note>';
+                    }
+
                     // Loop through the form fields in order to output a note for each field.
                     foreach ($form_fields as $form_field) {
                         // If the label is not blank, then use it.
@@ -372,13 +379,6 @@ switch ($_REQUEST['action'] ?? '') {
                         WHERE order_items.ship_to_id = '" . $ship_to['id'] . "'
                         ORDER BY order_items.id ASC");
 
-                    $output_items = '';
-
-                    // Look through the order items in order to output them.
-                    foreach ($order_items as $order_item) {
-
-                        // Update weight to be zero instead of blank, so ShipWorks won't error.
-                        // The weight might be blank if the product was deleted.
                     // A bundle is one item here, as it was sold; what goes into
                     // the box for the whole line is a note, so its units and
                     // weight are not counted twice.
@@ -396,6 +396,13 @@ switch ($_REQUEST['action'] ?? '') {
                         }
                     }
 
+                    $output_items = '';
+
+                    // Look through the order items in order to output them.
+                    foreach ($order_items as $order_item) {
+
+                        // Update weight to be zero instead of blank, so ShipWorks won't error.
+                        // The weight might be blank if the product was deleted.
                         if ($order_item['weight'] == '') {
                             $order_item['weight'] = 0;
                         }
