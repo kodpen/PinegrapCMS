@@ -199,8 +199,8 @@ if (!$_POST) {
             }
         }
         
-        // if reservations are separated for each recurring instance then prepare to look for remaining spots for this recurrence number
-        if ($liveform->get_field_value('separate_reservations') == 1) {
+        // if the event repeats and reservations are separated for each recurring instance then prepare to look for remaining spots for this recurrence number
+        if (($liveform->get_field_value('recurrence') == 1) && ($liveform->get_field_value('separate_reservations') == 1)) {
             $recurrence_number = $requested_recurrence_number;
             
         // else reservations are not separated for each recurring instance so look for remaining spots for the 0 recurrence number
@@ -347,6 +347,8 @@ if (!$_POST) {
         $end_time = $checked['end_time'];
         $calendars = $checked['calendars'];
         $calendar_event_locations = $checked['calendar_event_locations'];
+
+        pg_calendar_event_form_separate_check($liveform, $liveform->get_field_value('id'));
 
         // Remaining Spots is written only when it was changed on this screen,
         // and only over the value the screen opened with: a reservation takes

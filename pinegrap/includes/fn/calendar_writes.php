@@ -273,3 +273,20 @@ function pg_calendar_reserved_date_gone(array $event, $recurrence_number, array 
 
     return !pg_calendar_reserve_occurrence_ok((string) (int) $recurrence_number, 1, $event['total_recurrence_number'] ?? 0, 1, $exceptions);
 }
+
+/**
+ * Whether an event's "Manage Reservations Separately" may be stored with the
+ * sent value. Separate places are counted on a row per date and shared places
+ * on one row, so a change while places are sold would leave them on rows
+ * nobody reads; the value already stored is always fine. Pure.
+ *
+ * @param mixed $stored the event's separate_reservations flag
+ * @param mixed $sent   the value to store ('' for an unticked box)
+ * @param bool  $sold   whether an order holds a place of the event
+ *                      (pg_calendar_event_places_sold())
+ * @return bool
+ */
+function pg_calendar_event_separate_change_ok($stored, $sent, $sold)
+{
+    return !$sold || (((int) $stored === 1) === ((int) $sent === 1));
+}

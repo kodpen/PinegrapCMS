@@ -23,6 +23,7 @@ module: calendar_writes
 ## What was left?
 - Events switched while places were sold, before this lock: their counts are not repaired. Remaining Spots on Edit Event corrects them by hand.
 - Tickets needed nothing: the setting stays, so a ticket keeps its meaning.
+- A refused switch drew liveform's inline red border as a square frame inside its rounded one; this field drops the inline border, other panel switches still have it (#18666).
 
 Test: `tests/calendar_separate_places_test.php`.
 
