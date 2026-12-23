@@ -106,6 +106,29 @@ function test_a_files_failed_query_is_logged_and_answered_with_the_plain_sentenc
 	pg_assert_same('', $run['logged'] ?? json_encode($run));
 }
 
+// The installer runs before there is a site to log for and says its own reason.
+function test_no_request_ends_by_printing_the_databases_own_text()
+{
+	$found = array();
+	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+		new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS),
+		function ($file) {
+			return $file->isDir() ? !in_array($file->getFilename(), array('install', 'vendor', 'data', 'local', 'assets'), true) : ($file->getExtension() === 'php');
+		}
+	));
+
+	foreach ($files as $file) {
+		if (preg_match('/\b(exit|die)\s*\(\s*mysqli_(connect_)?error\s*\(/', (string) file_get_contents($file->getPathname()))) {
+			$found[] = $file->getFilename();
+		}
+	}
+
+	pg_assert_same(array(), $found);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	pg_assert_contains('$result = mysqli_query(db::$con, $query) or pg_db_failed();', $source, 'the head of a panel screen');
+}
+
 // The two jobs handle a failed query as the other jobs do.
 function test_membership_and_recurring_payment_jobs_use_the_shared_answer()
 {

@@ -17,7 +17,7 @@ module: core, cron
 - The db helpers (`db()`, `db_items()` …) do it themselves. A query run with `db_q()` or `mysqli_query()` ends in `or pg_db_failed()` (`includes/fn/core.php`): the reason goes to the error log, the answer is `output_error()`'s plain sentence. `membership_job.php` and `recurring_payment_job.php` use it.
 
 ## Where does the database's own text go?
-- A database error is written to the log and never shown to the reader. `get_file.php` writes it in its own `output_error()`, as it does not load `functions.php`; other code uses `pg_db_failed()`. The exceptions are Verbose Database Errors (`DEBUG`) and the installer and update.
+- A database error is written to the log and never shown to the reader. `get_file.php` writes it in its own `output_error()`, as it does not load `functions.php`; other code uses `pg_db_failed()`. `output_error()` in `core.php` adds it only with Verbose Database Errors (`DEBUG`) or during an install or update.
 
 ## How is a connection lost at the Nth query tried on a sandbox?
 - A small TCP proxy before MariaDB that closes the connection at its Nth COM_QUERY packet, and a second PHP server started with `-d mysqli.default_port=<proxy port>` and `DB_HOST` 127.0.0.1. Asking each address with N from 1 to 30 finds every place that answers otherwise.
