@@ -116,7 +116,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE order_items.recurring_profile_enabled = '1'
             AND order_items.recurring_profile_id != ''";
-    $result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+    $result = mysqli_query(db::$con, $query) or pg_db_failed();
     
     $recurring_profiles = array();
     
@@ -186,7 +186,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
         // disables the recurring profile in the software.
         if (pg_paypal_recurring_profile_ended($response)) {
             $query = "UPDATE order_items SET recurring_profile_enabled = '0' WHERE id = ?";
-            $result = db_q($query, array((string) $recurring_profile['order_item_id'])) or exit(mysqli_error(db::$con));
+            $result = db_q($query, array((string) $recurring_profile['order_item_id'])) or pg_db_failed();
             
             // if actions should be performed
             if ($recurring_profile['recurring_profile_disabled_perform_actions'] == 1) {
@@ -207,7 +207,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                 ) {
                     $audit_before = pg_audit_fetch('contacts', (int) $recurring_profile['contact_id']);
                     $query = "UPDATE contacts SET expiration_date = ? WHERE id = ?";
-                    $result = db_q($query, array((string) $previous_date, (string) $recurring_profile['contact_id'])) or exit(mysqli_error(db::$con));
+                    $result = db_q($query, array((string) $previous_date, (string) $recurring_profile['contact_id'])) or pg_db_failed();
                     pg_audit_record('update', 'contacts', (int) $recurring_profile['contact_id'], $audit_before);
                     
                     // update number of expired memberships
@@ -240,7 +240,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                         && ($recurring_profile['user_send_to_page_id'] == $recurring_profile['product_send_to_page_id'])
                     ) {
                         $query = "UPDATE user SET user_home = '0' WHERE user_id = ?";
-                        $result = db_q($query, array((string) $recurring_profile['user_id'])) or exit(mysqli_error(db::$con));
+                        $result = db_q($query, array((string) $recurring_profile['user_id'])) or pg_db_failed();
                     }
                 }
                 

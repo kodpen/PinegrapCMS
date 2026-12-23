@@ -59,7 +59,7 @@ $current_date = date('Y-m-d');
 if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID != 0)) {
     // check if page exists
     $query = "SELECT page_id FROM page WHERE page_id = ?";
-    $result = db_q($query, array((string) MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID)) or exit(mysqli_error(db::$con));
+    $result = db_q($query, array((string) MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID)) or pg_db_failed();
     $warning_page_exists = (mysqli_num_rows($result) > 0);
 
     // A page in the Recycle Bin counts as no page: deleting a page in the
@@ -100,7 +100,7 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                 AND (expiration_date != warning_expiration_date)
                 AND (email_address != '')
                 AND (email_address IS NOT NULL)";
-        $result = db_q($query, array((string) $current_date, (string) $maximum_expiration_date)) or exit(mysqli_error(db::$con));
+        $result = db_q($query, array((string) $current_date, (string) $maximum_expiration_date)) or pg_db_failed();
         
         $contacts = array();
         
@@ -161,7 +161,7 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
             // set expiration date for warning e-mail, so that warning e-mail is not sent again for this same expiration date
             $audit_before = pg_audit_fetch('contacts', (int) $contact['id']);
             $query = "UPDATE contacts SET warning_expiration_date = ? WHERE id = ?";
-            $result = db_q($query, array((string) $contact['expiration_date'], (string) $contact['id'])) or exit(mysqli_error(db::$con));
+            $result = db_q($query, array((string) $contact['expiration_date'], (string) $contact['id'])) or pg_db_failed();
             pg_audit_record('update', 'contacts', (int) $contact['id'], $audit_before);
         }
         
@@ -199,7 +199,7 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
 
 // check if membership contact group exists
 $query = "SELECT id FROM contact_groups WHERE id = ?";
-$result = db_q($query, array((string) MEMBERSHIP_CONTACT_GROUP_ID)) or exit(mysqli_error(db::$con));
+$result = db_q($query, array((string) MEMBERSHIP_CONTACT_GROUP_ID)) or pg_db_failed();
 
 // if membership contact group exists
 if (mysqli_num_rows($result) > 0) {
@@ -227,7 +227,7 @@ if (mysqli_num_rows($result) > 0) {
                     AND (contacts.expiration_date IS NOT NULL)
                 )
             )";
-    $result = db_q($query, array((string) $current_date)) or exit(mysqli_error(db::$con));
+    $result = db_q($query, array((string) $current_date)) or pg_db_failed();
 
     $contacts = array();
 
@@ -243,7 +243,7 @@ if (mysqli_num_rows($result) > 0) {
             WHERE
                 (contact_id = ?)
                 AND (contact_group_id = '" . MEMBERSHIP_CONTACT_GROUP_ID . "')" . $membership_not_rule;
-        $result = db_q($query, array((string) $contact['id'])) or exit(mysqli_error(db::$con));
+        $result = db_q($query, array((string) $contact['id'])) or pg_db_failed();
     }
 
     // if membership job removed at least one contact, then log action

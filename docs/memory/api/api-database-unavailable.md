@@ -5,6 +5,7 @@ description: External API and MCP 503 database_unavailable (a lost database conn
 
 ## What does a lost database connection answer?
 - 503 `database_unavailable` with `Retry-After: 30`, on both entries: `api_run()` (`includes/api/bootstrap.php`, integration.php) and `pg_mcp_gate()` (`includes/mcp/protocol.php`, mcp.php), whenever `DB_CONNECTED` is not defined.
+- A connection lost after that answers the same through `api_fail_if_database_lost()` (`platform/failed-query-answer.md`).
 - Both call `api_fail_database_unavailable()` (bootstrap.php), which sends `api_database_unavailable_answer()` (`includes/api/schema.php`: status, code, headers). A new entry calls the same helper, never `api_fail()` with its own code.
 - `api_run()` changed in PR #3911 (issue #3412); the MCP gate kept `service_unavailable` without `Retry-After` until PR #4091 (issue #4027).
 
