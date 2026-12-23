@@ -3918,7 +3918,7 @@ function ws_handle_action($action, $request)
                 $form = ws_mail_answer_form($viewer, $conversation_id);
 
                 return $form['ok']
-                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
+                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'seen' => $form['seen'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
                         'box' => $form['box'], 'writer' => ws_person_name((int) $viewer['id']), 'own_signature' => ws_mail_own_signature((int) $viewer['id'])))
                     : ws_action_error(ws_mail_reply_error_text($form['error']));
             }
@@ -3944,6 +3944,16 @@ function ws_handle_action($action, $request)
 
             if ($claim === false) {
                 return ws_action_error(lang('This draft was already sent or deleted.'));
+            }
+
+            // The customer or a colleague wrote after this form's screen was
+            // drawn: said once, and sent when the person says so (seen).
+            $moved = ws_mail_reply_moved($viewer, $conversation_id, $request['seen'] ?? 0);
+
+            if ($moved) {
+                ws_mail_draft_release($claim);
+
+                return ws_action_error($moved['text']) + array('code' => 'moved', 'seen' => $moved['seen']);
             }
 
             $mail = ws_mail_markup_apply($viewer, ws_mail_compose_mail($request, array_merge($library['files'], $files['files'])), $request);
@@ -4218,10 +4228,13 @@ function ws_handle_action($action, $request)
                 'status' => is_scalar($request['status'] ?? '') ? (string) ($request['status'] ?? '') : '',
                 'assign' => is_scalar($request['assign'] ?? '') ? (string) ($request['assign'] ?? '') : '',
                 'priority' => is_scalar($request['priority'] ?? '') ? (string) ($request['priority'] ?? '') : '',
+                // What the screen showed (ws_mail_state_stale()).
+                'seen_in' => is_scalar($request['seen_in'] ?? '') ? (string) ($request['seen_in'] ?? '') : '',
+                'holder_was' => is_scalar($request['holder_was'] ?? '') ? (string) ($request['holder_was'] ?? '') : '',
             ));
 
             if (!$result['ok']) {
-                return ws_action_error(ws_mail_conversation_error_text($result['error']));
+                return ws_action_error(ws_mail_conversation_error_text($result['error'])) + array('code' => $result['error']);
             }
 
             return ws_action_ok();

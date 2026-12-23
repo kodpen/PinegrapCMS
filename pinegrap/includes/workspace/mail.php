@@ -923,7 +923,7 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
  * - held:      the sender passed WS_MAIL_SENDER_HOURLY this hour; nothing
  *              kept, so a reader leaves it in the mailbox for a later run.
  * - refused:   no sender, too large to read, or no channel to write in
- *              (missing or archived; reason); nothing kept.
+ *              (the box's own missing or archived; reason); nothing kept.
  *
  * @param string $raw
  * @param array  $box     ws_mail_boxes row
@@ -1005,10 +1005,14 @@ function ws_mail_ingest($raw, $box, $options = array())
     $auth = ws_mail_auth($parsed['headers'], is_array($settings) ? (string) ($settings['auth_server'] ?? '') : '');
     $conversation = ws_mail_find_conversation($box, $parsed, $from_email);
     // An answer stays where its conversation is; a new one follows the
-    // box's routes (mail_route.php).
-    $channel = $conversation ? ws_channel((int) $conversation['channel_id']) : ws_mail_route_channel($box, $parsed);
+    // box's routes (mail_route.php). One to a conversation left in an
+    // archived channel opens a new conversation there, as a phone message
+    // does: refused, it would stop the reading of the whole mailbox.
+    $place = ws_mail_phone_ingest_place($conversation, $conversation ? ws_channel((int) $conversation['channel_id']) : null, ws_mail_route_channel($box, $parsed));
+    $conversation = $place['conversation'];
+    $channel = $place['channel'];
 
-    if (!$channel || ((int) $channel['archived_at'] > 0)) {
+    if (!$channel) {
         return array_merge($result, array('reason' => 'no_channel'));
     }
 
@@ -1315,8 +1319,11 @@ function ws_mail_items_map($rows)
         $writers = array();
 
         if ($answered && function_exists('ws_person_name')) {
+            // A mail that did not leave answered nobody.
+            $left = ws_mail_send_ready() ? " AND send_state <> 'failed'" : '';
+
             foreach ((array) db_items("SELECT conversation_id, user_id FROM ws_mail_items
-                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0
+                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0" . $left . "
                     AND " . ws_mail_drafts_excluded_sql() . "
                 ORDER BY id DESC") as $writer) {
                 if (!isset($writers[(int) $writer['conversation_id']])) {

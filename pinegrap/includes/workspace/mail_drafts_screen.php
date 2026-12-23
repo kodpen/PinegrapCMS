@@ -483,7 +483,8 @@ function ws_mail_draft_send_claim($viewer, $request)
  * @param array $viewer
  * @param int   $id
  * @return array ok, error, draft (id, kind, conversation_id, channel_id,
- *               box_id, to, cc, bcc, subject, text)
+ *               box_id, to, cc, bcc, subject, text, seen (a reply's: the
+ *               newest mail when it was last saved))
  */
 function ws_mail_draft_open($viewer, $id)
 {
@@ -495,9 +496,12 @@ function ws_mail_draft_open($viewer, $id)
 
     $conversation_id = (int) $draft['conversation_id'];
     $channel_id = ($conversation_id > 0) ? (int) db_value("SELECT channel_id FROM ws_mail_conversations WHERE id = '" . $conversation_id . "'") : 0;
+    // What the draft's words were written after (ws_mail_reply_moved()).
+    $seen = ($conversation_id > 0) ? (int) db_value("SELECT MAX(id) FROM ws_mail_items WHERE conversation_id = '" . $conversation_id . "'
+        AND created_at <= '" . (int) $draft['created_at'] . "' AND " . ws_mail_drafts_excluded_sql()) : 0;
     $box_gone = !db_value("SELECT id FROM ws_mail_boxes WHERE id = '" . (int) $draft['box_id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'draft' => ws_mail_draft_form_fields($draft, $channel_id, ws_mail_draft_form_files($viewer, $draft), $box_gone));
+    return array('ok' => true, 'error' => '', 'draft' => ws_mail_draft_form_fields($draft, $channel_id, ws_mail_draft_form_files($viewer, $draft), $box_gone) + array('seen' => $seen));
 }
 
 /**
