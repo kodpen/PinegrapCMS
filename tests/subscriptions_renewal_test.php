@@ -501,6 +501,26 @@ function test_subscription_renewal_mails_once_per_event()
 	pg_assert_false(pg_subscription_mail_send(7, 0, 'renewed', 'active', 'active'), 'nothing is read for an event not written');
 }
 
+// While the affiliates' profiles still hold amounts of the shop's old base currency, nothing is charged, moved or written.
+function test_subscription_renewal_waits_for_the_profiles()
+{
+	$now = 1789000000;
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1', 'amount' => 17688);
+	$wait = array('settled' => function () {
+		return false;
+	});
+
+	$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'next_charge_at' => '0'));
+	$calls = array();
+	pg_assert_same('busy', pg_subscription_renewal_confirmed('stripe', 7, $paid, $now, $wait + subscriptions_renewal_test_io($store, $calls, $paid)), 'the service sends the message again');
+	pg_assert_same(array('lock', 'first_order', 'unlock'), $calls);
+
+	$store = subscriptions_renewal_test_row();
+	$calls = array();
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, $now, $wait + subscriptions_renewal_test_io($store, $calls, $paid)), 'the row stays due');
+	pg_assert_same(array('lock', 'unlock'), $calls);
+}
+
 function subscription_renewal_test_confirm_detail($now)
 {
 	$store = subscriptions_renewal_test_row();

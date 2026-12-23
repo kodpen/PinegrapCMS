@@ -434,9 +434,10 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  notice) when price changes are applied; commission (the
  *                  affiliate's commission of a written renewal order);
  *                  unreadable (whether the site's key does not open a
- *                  card_ref)
- * @return string the outcome, 'skipped' when another run holds the row or
- *                it is no longer due, 'waiting' when its card is sealed with
+ *                  card_ref); settled (whether the affiliates' profiles are
+ *                  in the shop's base currency)
+ * @return string the outcome, 'skipped' when another run holds the row, it
+ *                is no longer due or the profiles are not settled, 'waiting' when its card is sealed with
  *                another key, 'refused' when it cannot be charged,
  *                'ended' when the line's number of payments was reached
  */
@@ -453,6 +454,14 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     $row = call_user_func($io['read'], $id);
 
     if (!pg_subscription_renewal_is_due($row, $now)) {
+        call_user_func($io['unlock'], $id);
+
+        return 'skipped';
+    }
+
+    // While the shop moves to another base currency nothing is charged before
+    // the affiliates' profiles are converted: the row stays due.
+    if (isset($io['settled']) && !call_user_func($io['settled'])) {
         call_user_func($io['unlock'], $id);
 
         return 'skipped';
@@ -589,6 +598,16 @@ function pg_subscription_renewal_io()
         'seal' => 'pg_subscription_card_ref_seal',
         'write_order' => 'pg_subscription_renewal_order_write',
         'commission' => 'pg_subscription_renewal_commission_write',
+        // Asked of the database: the run may have begun before the move. A run
+        // that waited for the profiles in vain does not wait again at its
+        // next row.
+        'settled' => function () {
+            static $settled = true;
+
+            $settled = $settled && pg_base_move_settle('recurring_commission_profiles', null, true);
+
+            return $settled;
+        },
         'save' => 'pg_subscription_renewal_save',
         'log' => function ($message) {
             log_activity($message, 'UNKNOWN');
@@ -955,10 +974,8 @@ function pg_subscription_renewal_commission_write($row, $order_id)
         return false;
     }
 
-    // A payment the service confirms later comes here without the daily job,
-    // which converts the profiles of a shop that moves to another base
-    // currency before it charges.
-    pg_base_move_settle('recurring_commission_profiles');
+    // A move of the base may have been opened while the order was written.
+    pg_base_move_settle('recurring_commission_profiles', null, true);
 
     $result = db_q("SELECT id, affiliate_code, amount, enabled FROM recurring_commission_profiles
         WHERE (order_id = ?) AND (order_item_id = ?)
@@ -1043,8 +1060,9 @@ function pg_subscription_renewal_is_held($row, $driver)
  * @param int    $now
  * @param array  $io     pg_subscription_renewal_io(); null for the real one
  * @return string paid, nothing, refused (the amount or the first order
- *                does not match), busy (a run holds the row: try again),
- *                unrecorded (the row no longer waits and no renewal holds
+ *                does not match), busy (a run holds the row, or the
+ *                affiliates' profiles are not in the shop's new base
+ *                currency yet: try again), unrecorded (the row no longer waits and no renewal holds
  *                this payment: staff must look at it)
  */
 function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = null)
@@ -1079,6 +1097,15 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
         call_user_func($io['unlock'], $id);
 
         return 'refused';
+    }
+
+    // While the shop moves to another base currency the affiliate's profile
+    // may still hold its old amount. Nothing is written before it is
+    // converted: the service sends the message again.
+    if (isset($io['settled']) && !call_user_func($io['settled'])) {
+        call_user_func($io['unlock'], $id);
+
+        return 'busy';
     }
 
     $left = pg_subscription_renewal_payments_left($row, $first['item'], isset($io['paid_count']) ? (int) call_user_func($io['paid_count'], $id) : 0);
