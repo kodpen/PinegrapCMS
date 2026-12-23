@@ -406,8 +406,8 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
 
 /**
  * The label of where a booking was made (bookings.source): the site's
- * booking widget, the panel's agenda or the external API; an unknown value
- * shows as stored.
+ * booking widget, a staff member's meeting link, the panel's agenda or the
+ * external API; an unknown value shows as stored.
  *
  * @param string $source
  * @return string
@@ -417,6 +417,7 @@ function pg_booking_agenda_source_label($source)
     $source = (string) $source;
     $labels = array(
         'site'  => lang('Online booking'),
+        'link'  => lang('Meeting link'),
         'panel' => lang('Panel'),
         'api'   => lang('API'),
     );

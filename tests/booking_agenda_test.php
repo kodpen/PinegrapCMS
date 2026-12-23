@@ -207,6 +207,7 @@ function test_booking_agenda_source_label()
 {
 	pg_assert_same(lang('Online booking'), pg_booking_agenda_source_label('site'));
 	pg_assert_same(lang('Panel'), pg_booking_agenda_source_label('panel'));
+	pg_assert_same(lang('Meeting link'), pg_booking_agenda_source_label('link'));
 	pg_assert_same(lang('API'), pg_booking_agenda_source_label('api'));
 	pg_assert_same('import', pg_booking_agenda_source_label('import'), 'an unknown value as stored');
 }
