@@ -737,7 +737,8 @@ function api_products_create($params) {
 
 	$group_ids = api_products_create_group_ids($params);
 
-	$zone_ids = api_products_zone_ids($params);
+	// Left out, every zone; an empty list, none.
+	$zone_ids = pg_pb_new_product_zone_ids(api_products_zone_ids($params));
 
 	$attributes = api_products_create_attributes($params);
 
@@ -745,7 +746,6 @@ function api_products_create($params) {
 
 	$relations = array(
 		'group_ids'   => $group_ids,
-		// Null, the field left out, gives it every zone.
 		'zone_ids'    => $zone_ids,
 		'attributes'  => $attributes,
 		'images'      => ($images === null) ? array() : $images,
@@ -757,8 +757,8 @@ function api_products_create($params) {
 	);
 
 	// Everything above is a check on what arrived; the next line puts a product
-	// in the catalogue.
-	api_dry_run_stop('created', 'product', array('name' => $name));
+	// in the catalogue. A rehearsal says which zones it would ship to.
+	api_dry_run_stop('created', 'product', array('name' => $name, 'zone_ids' => $zone_ids));
 
 	$id = (int)pg_pb_create_product($product, $relations);
 

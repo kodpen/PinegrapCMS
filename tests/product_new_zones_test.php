@@ -82,6 +82,7 @@ function test_product_new_zones_the_api_answers_and_takes_the_field()
 		pg_assert_true(($check !== false) && ($check < strpos($source, 'api_dry_run_stop(')), $name . ' checks the zones before anything is written');
 	}
 
+	pg_assert_contains("api_dry_run_stop('created', 'product', array('name' => \$name, 'zone_ids' => \$zone_ids));", $create, 'a rehearsal says which zones');
 	pg_assert_contains('($zone_ids === null)', $update, 'zones alone are a writable field');
 	pg_assert_contains("if (\$zone_ids !== null) {\n\n\t\tif (!pg_pb_save_zones(\$id, \$zone_ids))", $update, 'left out, nothing changes');
 	pg_assert_same(null, api_products_zone_ids(array('name' => 'A')), 'the field left out');
