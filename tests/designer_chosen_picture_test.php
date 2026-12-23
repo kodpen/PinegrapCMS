@@ -36,7 +36,7 @@ function designer_chosen_picture_test_function($name)
  * Puts /new.jpg (or `$src`) into an image that showed /old.jpg, a file of
  * 1600 x 900 pixels, and answers its props; null when Node cannot run.
  *
- * @param array $cases label => array(props, parent's class, new address, whether the old file failed)
+ * @param array $cases label => array(props, parent's class, new address, whether the old file failed, whether the design has no Bootstrap)
  * @return array|null
  */
 function designer_chosen_picture_test_run($cases)
@@ -59,7 +59,8 @@ function designer_chosen_picture_test_run($cases)
 	}
 
 	$script = $functions . <<<'JS'
-var parent, failed;
+var parent, failed, bootstrap;
+function _sdUsesBootstrap() { return bootstrap; }
 function _sdAnyParent() { return parent ? { parent: parent, sid: 0 } : null; }
 function _sdCanvasInnerOf() {
 	return { tagName: 'IMG', naturalWidth: 1600, naturalHeight: 900, hasAttribute: function (n) { return n === 'data-sd-img-failed' && failed; } };
@@ -70,10 +71,11 @@ Object.keys(cases).forEach(function (k) {
 	var node = { type: 'content', props: Object.assign({ contentType: 'image', src: '/old.jpg', width: '', height: '', fluid: false }, c[0]) };
 	parent = c[1] ? { props: { cssClass: c[1] } } : null;
 	failed = !!c[3];
+	bootstrap = !c[4];
 	var was = _sdPictureHeld(node);
 	node.props.src = c[2] === undefined || c[2] === null ? '/new.jpg' : c[2];
 	_sdPictureFit(node, was);
-	out[k] = [node.props.width, node.props.height, node.props.fluid, (node.props._attrs || []).map(function (a) { return a.name; }).join(' ')];
+	out[k] = [node.props.width, node.props.height, node.props.cssClass || '', (node.props._attrs || []).map(function (a) { return a.name; }).join(' ')];
 });
 console.log(JSON.stringify(out));
 JS;
@@ -100,6 +102,9 @@ function test_designer_chosen_picture_keeps_its_shape()
 		'a size with a unit' => array(array('width' => '50%'), '', null, false),
 		'the size of a file that did not load' => array($file, '', null, true),
 		'img-fluid as a class' => array(array('cssClass' => 'rounded img-fluid'), '', null, false),
+		'the fluid prop' => array(array('fluid' => true), '', null, false),
+		'classes of its own' => array(array('cssClass' => ' w-100 rounded'), '', null, false),
+		'a design without Bootstrap' => array($file, '', null, false, true),
 		'its own ratio box' => array(array('aspectRatio' => '16x9'), '', null, false),
 		'its own ratio box with the last file\'s size' => array($file + array('aspectRatio' => '16x9'), '', null, false),
 		'a ratio box around it' => array(array(), 'ratio ratio-16x9', null, false),
@@ -114,20 +119,23 @@ function test_designer_chosen_picture_keeps_its_shape()
 	}
 
 	$want = array(
-		'no size' => array('', '', true, ''),
-		'the last file\'s size' => array('', '', true, ''),
-		'a typed width' => array('300', '', false, ''),
-		'the file\'s width alone' => array('1600', '', false, ''),
-		'a typed width and height' => array('300', '200', false, ''),
-		'a size with a unit' => array('50%', '', false, ''),
-		'the size of a file that did not load' => array('1600', '900', false, ''),
-		'img-fluid as a class' => array('', '', false, ''),
-		'its own ratio box' => array('', '', false, ''),
-		'its own ratio box with the last file\'s size' => array('', '', false, ''),
-		'a ratio box around it' => array('', '', false, ''),
-		'the same address' => array('1600', '900', false, ''),
-		'the address emptied' => array('', '', false, ''),
-		'a srcset' => array('300', '', false, 'title'),
+		'no size' => array('', '', 'img-fluid', ''),
+		'the last file\'s size' => array('', '', 'img-fluid', ''),
+		'a typed width' => array('300', '', '', ''),
+		'the file\'s width alone' => array('1600', '', '', ''),
+		'a typed width and height' => array('300', '200', '', ''),
+		'a size with a unit' => array('50%', '', '', ''),
+		'the size of a file that did not load' => array('1600', '900', '', ''),
+		'img-fluid as a class' => array('', '', 'rounded img-fluid', ''),
+		'the fluid prop' => array('', '', '', ''),
+		'classes of its own' => array('', '', 'w-100 rounded img-fluid', ''),
+		'a design without Bootstrap' => array('', '', '', ''),
+		'its own ratio box' => array('', '', '', ''),
+		'its own ratio box with the last file\'s size' => array('', '', '', ''),
+		'a ratio box around it' => array('', '', '', ''),
+		'the same address' => array('1600', '900', '', ''),
+		'the address emptied' => array('', '', '', ''),
+		'a srcset' => array('300', '', '', 'title'),
 	);
 
 	foreach ($want as $label => $props) {

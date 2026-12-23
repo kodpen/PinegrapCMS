@@ -22798,7 +22798,7 @@ const StyleDesigner = (function () {
         var el = _sdCanvasInnerOf(node);
         var img = el && el.tagName !== 'IMG' ? el.querySelector('img') : el;
         var ok = !!img && !img.hasAttribute('data-sd-img-failed');
-        return { src: p.src || '', width: p.width, height: p.height, fluid: p.fluid, fileW: ok ? img.naturalWidth : 0, fileH: ok ? img.naturalHeight : 0 };
+        return { src: p.src || '', width: p.width, height: p.height, cssClass: p.cssClass, fileW: ok ? img.naturalWidth : 0, fileH: ok ? img.naturalHeight : 0 };
     }
 
     // The element after its address became another picture's (`was`:
@@ -22807,8 +22807,8 @@ const StyleDesigner = (function () {
     // No size is written: the attributes would hold the height while the
     // column narrows the width, and the page keeps the picture's place
     // without them (pg_img_place_html()). An image left without a size gets
-    // img-fluid, except in a ratio box, its own or the one around it. A
-    // srcset is the last picture's and would be drawn instead of the new one.
+    // the class img-fluid, except in a ratio box, its own or the one around
+    // it, and in a design without Bootstrap. A srcset is the last picture's and would be drawn instead of the new one.
     function _sdPictureFit(node, was) {
         var p = node.props;
         if ((p.src || '') === was.src) return;
@@ -22820,10 +22820,10 @@ const StyleDesigner = (function () {
             p.width = '';
             p.height = '';
         }
-        if (!p.src || String(p.width || '') !== '' || String(p.height || '') !== '' || _sdImgInRatio(p)) return;
-        var up = (_sdAnyParent(node) || {}).parent;
-        var has = function (n, cls) { return (' ' + String((n && n.props && n.props.cssClass) || '') + ' ').indexOf(' ' + cls + ' ') !== -1; };
-        if (!has(node, 'img-fluid') && !has(up, 'ratio')) p.fluid = true;
+        if (!p.src || String(p.width || '') !== '' || String(p.height || '') !== '' || p.fluid || _sdImgInRatio(p) || !_sdUsesBootstrap()) return;
+        var classes = function (n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); };
+        if (classes((_sdAnyParent(node) || {}).parent).indexOf('ratio') !== -1 || classes(node).indexOf('img-fluid') !== -1) return;
+        p.cssClass = classes(node).concat('img-fluid').join(' ');
     }
 
     function setupInlineEditing(wrapper, innerEl, node) {
@@ -69363,20 +69363,17 @@ const StyleDesigner = (function () {
                 imgSrcInput.addEventListener('input', function() {
                     if (!imgWas || selectedNode !== imgNode) return;
                     var p = imgNode.props;
-                    var had = [p.width, p.height, p.fluid].join('|');
+                    var had = [p.width, p.height, p.cssClass].join('|');
                     p.width = imgWas.width;
                     p.height = imgWas.height;
-                    p.fluid = imgWas.fluid;
+                    p.cssClass = imgWas.cssClass;
                     _sdPictureFit(imgNode, imgWas);
-                    if ([p.width, p.height, p.fluid].join('|') === had) return;
+                    if ([p.width, p.height, p.cssClass].join('|') === had) return;
                     _sdRenderNode(imgNode, renderCanvas);
                     // The fields are written, not drawn again: the address
                     // keeps the focus and the caret.
-                    ['width', 'height', 'fluid'].forEach(function(k) {
-                        document.querySelectorAll('#sd-properties [data-prop="' + k + '"]').forEach(function(el) {
-                            if (el.type === 'checkbox') el.checked = !!p[k];
-                            else el.value = k === 'fluid' ? String(!!p[k]) : (p[k] || '');
-                        });
+                    ['width', 'height', 'cssClass'].forEach(function(k) {
+                        document.querySelectorAll('#sd-properties [data-prop="' + k + '"]').forEach(function(el) { el.value = p[k] || ''; });
                     });
                 });
                 imgSrcInput.addEventListener('change', function() { imgWas = null; });
