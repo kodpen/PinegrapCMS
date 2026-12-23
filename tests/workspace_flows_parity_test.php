@@ -2439,7 +2439,7 @@ function workspace_flows_parity_table()
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
-			array(array('product.images', 'product.options', 'product.market_prices'), 3, 'change box: a product\'s pictures, options and prices by market, sets of values written whole (no condition reads them)'),
+			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
 		),
 		'digest_filters' => array(
 			array(array('open', 'week', 'overdue', 'stale'), 3, 'task e-mail box: which tasks'),

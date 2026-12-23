@@ -4178,6 +4178,8 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON object of market id => minor units, only the markets to change; null takes a market\'s own price off)';
             case 'address':
                 return ' (the last part of its page\'s address, such as red-mug; no other product or product group may have it)';
+            case 'zones':
+                return ' (a JSON list of shipping zone ids: the whole list, [] ships nowhere)';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:

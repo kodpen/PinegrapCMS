@@ -237,7 +237,7 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
                 return $fail($where . ws_change_value_refusal($allowed[$name], $value, $name));
             }
 
-            if ((($to !== '') && ($to !== array())) || ($allowed[$name][0] === 'bool')) {
+            if ((($to !== '') && ($to !== array())) || in_array($allowed[$name][0], array('bool', 'zones'), true)) {
                 $values[$name] = $to;
             }
         }

@@ -2243,7 +2243,9 @@ Work through the queue:
           height (numbers), track_stock, backorder, out_of_stock_message,
           minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
-          file names, the main picture first), and on a product already made
+          file names, the main picture first), zone_ids (the whole list of
+          shipping zone ids; an empty list ships nowhere, and a new product
+          without it ships to every zone), and on a product already made
           options (the whole list of {attribute_id, option_id}, one per
           attribute), compare_at_price (minor units, the "was" price; 0 takes it
           off), market_prices (an object of market id => minor units, only the
