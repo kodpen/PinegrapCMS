@@ -251,7 +251,7 @@ function test_image_editor_text_labels_cover_the_tool()
 		pg_assert_true(isset($strings[$key]), 'the label ' . $key . ' is in pg_image_editor_strings_text()');
 	}
 
-	foreach (array(300, 400, 600, 700, 900) as $weight) {
+	foreach (array(300, 400, 500, 600, 700, 800, 900) as $weight) {
 		pg_assert_true(isset($strings['textWeight' . $weight]), 'weight ' . $weight . ' has a label');
 	}
 }

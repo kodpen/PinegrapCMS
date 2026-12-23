@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The looks' fields and ranges (canvas_look_fields.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
 
 /**
  * The guide's values. Pixel values are for the Card board (1200 x 675);
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
  * figure tile and the sparkline strip use them as they are. Series colours
  * are the panel's tones in a fixed order; the dark set is the same hues at
  * an even lightness that reads as a mark on a dark board. Weights are the
- * ones the image editor keeps (300, 400, 600, 700, 900). Pure.
+ * ones the image editor keeps (pg_image_text_weights()). Pure.
  *
  * @return array
  */
@@ -139,7 +140,7 @@ function ws_canvas_guide_text()
         . 'Follow it for every chart, report card, slide or post you draw, so your drawings look like the rest of the panel. Pixel values are for the card board; on another board multiply them by its scale, its shorter side / ' . $v['scale_base'] . ' (the figure tile and the sparkline strip use them as they are).' . "\n\n"
         . 'Boards (width x height):' . "\n" . implode("\n", $boards) . "\n\n"
         . 'Grid: ' . $g['columns'] . ' columns, margin ' . $g['margin'] . ', gutter ' . $g['gutter'] . ', base unit ' . $g['unit'] . '; a value axis takes ' . $g['axis_gutter'] . ' at the left of the plot. Everything is left aligned, never a centred title: the title at the top left, the subtitle under it, the legend under that, the plot in the space left, a source note at the bottom.' . "\n\n"
-        . 'Type: one family, font ' . $v['font']['font'] . ' (' . $v['font']['fallback'] . ' when it is not offered). Weights ' . implode(', ', array(300, 400, 600, 700, 900)) . ' only.' . "\n" . implode("\n", $type) . "\n"
+        . 'Type: one family, font ' . $v['font']['font'] . ' (' . $v['font']['fallback'] . ' when it is not offered). Weights ' . implode(', ', pg_image_text_weights()) . ' only.' . "\n" . implode("\n", $type) . "\n"
         . 'Nothing smaller than ' . $t['note']['size'] . ' on a card board: a channel shows it at half size.' . "\n\n"
         . 'Spacing: multiples of ' . $g['unit'] . ' only (' . implode(', ', $s['steps']) . '). Title to subtitle ' . $s['title_subtitle'] . ', subtitle to legend ' . $s['subtitle_legend'] . ', legend to plot ' . $s['legend_plot'] . ', plot to note ' . $s['plot_note'] . '.' . "\n\n"
         . 'Colours: choose a dark or a light board and keep to its set; give the board its background colour.' . "\n"

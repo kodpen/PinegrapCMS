@@ -12,7 +12,7 @@ description: An agent writes a canvas's layers one by one (canvas_layer_write.ph
 - icon `tabler:<name>`: a Tabler icon as an svg path layer, and text `preset` heading, subheading or body: `agent-canvas-ready-content.md`.
 
 ## What do style, order, name and lock change?
-- `style`: only the fields of the layer's type (`ws_canvas_write_style_fields()`): text font, size 2-4000, weight (snapped to 300, 400, 600, 700, 900), italic, align, color, bg, lineHeight, spacing; drawn kinds color, stroke, dash, fill (closed kinds), radius (rect, bubble); a glyph its color; any layer opacity. Another field is refused. A styled text is refitted, its aligned side kept (`M.textFit()`).
+- `style`: only the fields of the layer's type (`ws_canvas_write_style_fields()`): text font, size 2-4000, weight (snapped to 300, 400, 500, 600, 700, 800, 900), italic, align, color, bg, lineHeight, spacing; drawn kinds color, stroke, dash, fill (closed kinds), radius (rect, bubble); a glyph its color; any layer opacity. Another field is refused. A styled text is refitted, its aligned side kept (`M.textFit()`).
 - `style` also takes the looks of the layer's kind (`ws_canvas_look_fields()`, `ws_canvas_look_patch()`; refusal code `look`); `background` also gradient and texture (`workspace/canvas-look-fields.md`).
 - A line or arrow given a new `stroke` gets a box as thick as the stroke (an arrow as its head), around the same middle (`ws_canvas_write_line_refit()`, the editor's `refitLine()`).
 - `order`: `to` front, back, above or below a `target` layer.
