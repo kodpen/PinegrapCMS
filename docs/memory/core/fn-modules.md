@@ -552,6 +552,7 @@ description: Generated from the module field of the memory files: each includes/
 - `product_form_uploads`: [[cart-product-form-file-field]], [[product-form-upload-api-csv-completion]], [[product-form-upload-field]], [[product-form-upload-order-readers]], [[product-form-upload-sweep]], [[product-form-uploads]], [[product-form-uploads-hunt]]
 - `product_insights`: [[product-insights]], [[product-insights-card]], [[product-insights-hunt]], [[product-insights-module]]
 - `product_list`: [[list-icon-words-hidden]], [[main-menu-products-out-of-stock]], [[product-list-paging]], [[product-list-stock-views]], [[product-modify-dialog]], [[products-quick-edit-hunt]], [[screen-reader-user-hunt]]
+- `product_own_picture`: [[product-own-picture]]
 - `product_parts`: [[assistant-product-guide]], [[product-pictures-card]], [[workspace-product-reach-change]]
 - `product_placeholder`: [[product-placeholder-picture]]
 - `product_questions`: [[comments-widget-two-forms]], [[product-questions]], [[product-questions-hunt]], [[product-questions-output]]
