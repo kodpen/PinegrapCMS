@@ -213,3 +213,24 @@ echo json_encode(array($look("task_overdue", "doing", $past), $look("task_overdu
 	pg_assert_same(true, $run[5][1], 'one of a cancelled task does not');
 	pg_assert_same(false, $run[6][1], 'who gave the task is news still');
 }
+
+// A task's reminder or overdue notice was never read, the task was given a
+// new date, and its time comes again: the older line goes, or the new one
+// folds into it and neither the inbox nor the device says a word.
+function test_workspace_back_from_leave_a_second_notice_is_not_swallowed()
+{
+	$body = workspace_back_from_leave_source('includes/workspace/notify.php', 'ws_notify');
+	$gone = strpos($body, 'ws_inbox_delete("id = \'" . $existing . "\'")');
+
+	pg_assert_true($gone !== false, 'the unread one is taken away');
+	pg_assert_true(($gone !== false) && ($gone < strpos($body, 'INSERT INTO ws_inbox')), 'before the new one is written');
+	pg_assert_contains('if (($existing > 0) && ws_notice_replaces_unread($kind))', $body);
+
+	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
+require $pg_dir . "/includes/workspace/notify.php";
+echo json_encode(array_map("ws_notice_replaces_unread", array("task_reminder", "task_overdue", "mention", "assigned", "meeting_soon")));');
+
+	if ($run !== null) {
+		pg_assert_same(array(true, true, false, false, false), $run);
+	}
+}

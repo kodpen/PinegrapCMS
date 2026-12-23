@@ -111,6 +111,12 @@ function ws_notify($user_id, $kind, $data)
         . (($plan_id > 0) ? " AND plan_id = '" . $plan_id . "'" : '') . "
         LIMIT 1") : 0;
 
+    // A task's time that came again is news, whether the first was read or not.
+    if (($existing > 0) && ws_notice_replaces_unread($kind)) {
+        ws_inbox_delete("id = '" . $existing . "'");
+        $existing = 0;
+    }
+
     if ($existing > 0) {
         return $existing;
     }
@@ -153,6 +159,21 @@ function ws_notify($user_id, $kind, $data)
     }
 
     return $inbox_id;
+}
+
+/**
+ * Does a notice of this kind take the place of an unread one about the same
+ * thing? A task's reminder and its going overdue are each claimed once
+ * (reminders.php), so a second one means the task was given a new date and
+ * its time came again: folded into the unread line of the first, somebody
+ * away for weeks, or only busy, was not told. Pure.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function ws_notice_replaces_unread($kind)
+{
+    return in_array((string) $kind, array('task_reminder', 'task_overdue'), true);
 }
 
 /**
