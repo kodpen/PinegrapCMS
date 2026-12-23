@@ -6,7 +6,7 @@ module: image_editor, image_text_weights
 
 ## Where does a letter stand when a text has letter spacing?
 - At the width of the line up to and with the letter, less the letter's own width, plus the spacing of the letters before it (`textLayout()` in `pg_image_editor_model.js`). A pair's kerning so moves the pair's second letter, as the browser draws the word whole.
-- Before, it stood at the width of the text before it: the kerning of a pair fell on the letter after the pair. "Tarih" at 52 px, Inter 700: the "a" stood at 32.0 px in place of 26.5.
+- Before, it stood at the width of the text before it: the kerning of a pair fell on the letter after the pair. "Tarih" at 52 px, Inter 700: the "a" stood at 34.7 px in place of 30.9.
 - The edges a highlight and a By word / By letter entrance are cut at (`textStops()`) follow the same rule, else a mark would begin inside its letter.
 - An older document with letter spacing, or with a curved text, is drawn a little closer at such pairs when it is next painted. The document itself is not rewritten.
 - The server knows no kerning: `platform/image-server-draw-fidelity.md`.

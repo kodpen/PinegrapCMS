@@ -22,6 +22,6 @@ module: image_draw
 
 ## What may still differ?
 - A font in `data/fonts` that is not the face Google serves today (the bundled Roboto may be an older cut).
-- Kerning: the editor draws a pair closer, with letter spacing too (`ui/image-editor-text-kerning-weights.md`), the server as wide as its letters alone. Under a pixel in small text, but it grows with the size: "Ta" at 52 px, Inter 700, is 5.5 px wider on the server.
+- Kerning: the editor draws a pair closer, with letter spacing too (`ui/image-editor-text-kerning-weights.md`), the server as wide as its letters alone. Under a pixel in small text, but it grows with the size: "Ta" at 52 px, Inter 700, is 3.8 px wider on the server.
 - The half-pixel placement of very small text.
 - An svg layer that `use`s another layer's element is not drawn by either renderer.

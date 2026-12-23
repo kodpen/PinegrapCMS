@@ -48,7 +48,7 @@ function image_text_weights_node($script)
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
 }
 
-// "Tarih" at 52 px in Inter 700: the pair "Ta" is 5.5 px closer than its
+// "Tarih" with round letter widths, the pair "Ta" 5.5 px closer than its
 // letters alone.
 function test_image_text_spacing_keeps_kerning()
 {
