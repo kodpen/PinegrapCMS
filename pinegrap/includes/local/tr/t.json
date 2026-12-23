@@ -5430,6 +5430,7 @@
     "The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)": "Bir iadenin ürünleri mağazaya geri ulaştı (müşterinin paketin yola çıktığını bildirmesi bildirilmez)",
     "The goods of return request {var:1} of order {var:2} were received.": "{var:2} numaralı siparişin {var:1} numaralı iade talebindeki ürünler teslim alındı.",
     "The goods of this return will be marked as received.": "Bu iadedeki ürünler teslim alındı olarak işaretlenecek.",
+    "The goods on this note go to several addresses:": "Bu irsaliyedeki ürünler birden çok adrese gidiyor:",
     "The goods were marked as received.": "Ürünler teslim alındı olarak işaretlendi.",
     "The gorges and the valley of roses on the way back to Marrakech.": "Marakeş'e dönüş yolunda kanyonlar ve güller vadisi.",
     "The gradient fills the letters and takes the place of a background picture of the element.": "Gradyan harfleri doldurur ve öğenin arka plan resminin yerini alır.",
