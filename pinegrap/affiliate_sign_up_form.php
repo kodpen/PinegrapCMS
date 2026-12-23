@@ -218,10 +218,12 @@ if (!isset($_POST['submit'])) {
             $liveform->assign_field_value('affiliate_website', '');
         }
 
+        $approves_itself = pg_aff_approves_itself(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_code);
+
         // if a contact was found, update contact
         if ($contact_id != '') {
-            // if automatic approval is on or contact is already approved, set contact to be approved
-            if ((AFFILIATE_AUTOMATIC_APPROVAL == true) || ($existing_affiliate_approved == 1)) {
+            // if the program approves by itself or contact is already approved, set contact to be approved
+            if ($approves_itself || ($existing_affiliate_approved == 1)) {
                 $affiliate_approved = 1;
             } else {
                 $affiliate_approved = 0;
@@ -280,8 +282,8 @@ if (!isset($_POST['submit'])) {
 
         // else a contact was not found, so create contact
         } else {
-            // if automatic approval is on, then approve affiliate
-            if (AFFILIATE_AUTOMATIC_APPROVAL == true) {
+            // if the program approves by itself, then approve affiliate
+            if ($approves_itself) {
                 $affiliate_approved = 1;
             } else {
                 $affiliate_approved = 0;
@@ -461,7 +463,7 @@ if (!isset($_POST['submit'])) {
 
         // A new affiliate is welcomed (automatic approval) or put to the
         // staff; an approved one who sent the form again gets neither.
-        $second_mail = pg_aff_sign_up_mail(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_approved);
+        $second_mail = pg_aff_sign_up_mail($approves_itself, $existing_affiliate_approved);
 
         if ($second_mail === 'welcome') {
             // store values in session, so they are accessible on affiliate welcome screen

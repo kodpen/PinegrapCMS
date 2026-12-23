@@ -80,3 +80,17 @@ function test_affiliate_sign_up_switched_off_affiliate_keeps_earned_code()
 	pg_assert_contains('$existing_code_earned = pg_aff_code_earned($existing_affiliate_code);', _affiliate_sign_up_handler_source(), 'the handler looks');
 	pg_assert_contains("pg_aff_code_earned(\$row['affiliate_code'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_affiliate_sign_up_form_screen_content.php'), 'so does the classic screen');
 }
+
+// Automatic approval is for a new applicant: a contact that has a code and is
+// not approved waits for the staff.
+function test_affiliate_sign_up_automatic_approval_is_for_a_new_applicant()
+{
+	pg_assert_true(pg_aff_approves_itself(true, null), 'a new applicant');
+	pg_assert_true(pg_aff_approves_itself(true, ' '), 'no code yet');
+	pg_assert_false(pg_aff_approves_itself(true, 'AYSE10'), 'a contact with a code waits');
+	pg_assert_false(pg_aff_approves_itself(false, ''), 'the setting is off');
+
+	$source = _affiliate_sign_up_handler_source();
+	pg_assert_same(1, substr_count($source, 'AFFILIATE_AUTOMATIC_APPROVAL'), 'the handler asks one rule');
+	pg_assert_contains('pg_aff_sign_up_mail($approves_itself,', $source, 'the mail follows it');
+}

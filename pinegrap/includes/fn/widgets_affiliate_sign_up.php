@@ -121,13 +121,27 @@ function pg_aff_website_box($value)
 }
 
 /**
+ * Whether the program approves this application by itself: the setting is on
+ * and the contact holds no affiliate code yet. A contact that has a code and
+ * is not approved waits for the staff. Pure.
+ *
+ * @param bool  $automatic AFFILIATE_AUTOMATIC_APPROVAL
+ * @param mixed $stored    contacts.affiliate_code, null without a contact
+ * @return bool
+ */
+function pg_aff_approves_itself($automatic, $stored)
+{
+    return $automatic && (trim((string) $stored) === '');
+}
+
+/**
  * The mail the sign-up form sends after the applicant's confirmation:
  * 'welcome' when the program approves by itself, 'approval' (the staff's
  * request with the approval link) otherwise, '' for an affiliate approved
  * before the form was sent again: it is no new member and no request.
  * Pure.
  *
- * @param bool  $automatic    AFFILIATE_AUTOMATIC_APPROVAL
+ * @param bool  $automatic    pg_aff_approves_itself()
  * @param mixed $was_approved contacts.affiliate_approved before the save
  * @return string
  */
