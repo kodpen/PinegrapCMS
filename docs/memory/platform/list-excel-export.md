@@ -26,7 +26,7 @@ module: list_excel
 
 ## What passes through unchanged?
 - A response that is not `text/csv` (a refusal page, a redirect, the orders "Multiple files" zip) and a response whose headers were already sent: the held-back output is printed as it was. A failed write (no `data/temp`) sends the CSV.
-- A streaming export must not `flush()` while `pg_list_excel_capturing()`: it would send the CSV's headers (the visitor report skips its batch flush then).
+- A streaming export must not `flush()` while `pg_list_excel_capturing()`: it would send the CSV's headers.
 - The file name is the CSV's with `.xlsx` (`pg_list_excel_disposition()`, the `filename*` UTF-8 name too); the workbook is built in `data/temp` and deleted after sending.
 
 ## Which writer parts did OS1 add?

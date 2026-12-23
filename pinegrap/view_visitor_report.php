@@ -945,15 +945,18 @@ if (!$_POST) {
     // ── CSV export ───────────────────────────────────────────────────────
     //
     // The screen shows a page of detail rows at a time; this is how the whole
-    // set is obtained. Rows are written to the output stream as they arrive
-    // from MySQL and the buffer is flushed each time, so peak memory is one
-    // row regardless of whether the report covers a thousand visitors or ten
-    // million. Nothing is accumulated in an array — which is precisely the
-    // mistake that stopped this page loading.
+    // set is obtained. Rows are written to a temporary stream as they arrive
+    // from MySQL and the file is sent once the last one was read
+    // (includes/fn/export_hold.php), so memory stays flat regardless of
+    // whether the report covers a thousand visitors or ten million. Nothing is
+    // accumulated in an array — which is precisely the mistake that stopped
+    // this page loading.
     //
     // Uses the same $where the report does, so the export matches the report
     // filter for filter.
     if (isset($_GET['export']) && $_GET['export'] == 'csv') {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 
         $export_name = trim((string) $liveform->get_field_value('name'));
         if ($export_name == '') {
@@ -965,9 +968,7 @@ if (!$_POST) {
         $export_name = preg_replace('/[^A-Za-z0-9_-]+/', '-', $export_name);
 
         pg_list_excel_capture(array(lang('Visitor Number') => 'number', lang('Page Views') => 'number', lang('Order Total') => 'money'), lang('Visitor Report'));
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="' . $export_name . '-' . date('Y-m-d') . '.csv"');
-        header('Cache-Control: no-store');
+        pg_export_hold_start();
 
         $out = fopen('php://output', 'w');
 
@@ -1019,8 +1020,6 @@ if (!$_POST) {
         // before the first row could be written, defeating the whole point.
         $result = mysqli_query(db::$con, $query, MYSQLI_USE_RESULT) or output_error('Query failed.');
 
-        $written = 0;
-
         while ($row = mysqli_fetch_assoc($result)) {
 
             $line = array();
@@ -1047,20 +1046,25 @@ if (!$_POST) {
                 $row['order_completed'],
                 number_format($row['order_total'] / 100, 2, '.', ''),
             ), $output_order_cells))));
-
-            // Push each batch down the wire rather than letting it pile up in
-            // PHP's output buffer, which would recreate the memory problem in
-            // a different place.
-            // An Excel export holds the file back whole: a flush would send
-            // the CSV's headers.
-            if (((++$written % 1000) === 0) && !pg_list_excel_capturing()) {
-                if (ob_get_level() > 0) @ob_flush();
-                @flush();
-            }
         }
 
+        // An unbuffered read that breaks off (a time limit, a lost
+        // connection) ends the loop as the last row does; only the
+        // connection's error tells the two apart.
+        $read_error = (mysqli_errno(db::$con) !== 0) ? mysqli_error(db::$con) : '';
+
         mysqli_free_result($result);
+
+        if ($read_error !== '') {
+            pg_db_failed($read_error);
+        }
+
         fclose($out);
+        pg_export_hold_send(array(
+            'Content-Type: text/csv; charset=utf-8',
+            'Content-Disposition: attachment; filename="' . $export_name . '-' . date('Y-m-d') . '.csv"',
+            'Cache-Control: no-store',
+        ));
         exit();
     }
 

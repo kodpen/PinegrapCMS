@@ -78,12 +78,15 @@ function test_visitor_report_export_file_name_is_transliterated()
 	pg_assert_true($filter !== false && $transliterate < $filter, 'before the safe-set filter');
 }
 
-// The export still streams: unbuffered query and a flush every 1000 rows.
+// The export still streams: an unbuffered query into the held-back file
+// (includes/fn/export_hold.php), whose end is told from a broken-off read.
 function test_visitor_report_export_still_streams()
 {
 	$block = visitor_report_export_block();
 	pg_assert_contains('MYSQLI_USE_RESULT', $block);
-	pg_assert_contains('% 1000', $block);
+	pg_assert_contains('pg_export_hold_start();', $block);
+	pg_assert_true(strpos($block, 'mysqli_errno(db::$con)') > strpos($block, 'mysqli_fetch_assoc($result)'), 'the error is asked for after the loop');
+	pg_assert_true(strpos($block, 'pg_db_failed(') < strpos($block, 'pg_export_hold_send('), 'before the file is sent');
 	pg_assert_contains("number_format(\$row['order_total'] / 100, 2, '.', '')", $block);
 }
 

@@ -562,6 +562,8 @@ function erp_audit_people()
 
 /**
  * The trail as CSV, line by line, for the filters given; at most 50,000 lines.
+ * A slice that cannot be read ends in output_error(), so the caller holds the
+ * output back until this returns (includes/fn/export_hold.php).
  *
  * @param array $filters
  * @return void
