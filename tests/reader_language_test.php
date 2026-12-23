@@ -74,3 +74,9 @@ function test_reader_language_survey_follow_up()
 	reader_language_test_inside('pg_feedback_followup_start', '$input = pg_staff_lang(', 'pg_feedback_followup_input(', 'the task');
 	reader_language_test_inside('pg_feedback_followup_start', "(int) \$channel['id'], pg_staff_lang(", 'pg_feedback_followup_line(', 'the channel\'s line');
 }
+
+// A survey's message is sent by the job; its fixed words follow the question.
+function test_reader_language_survey_message()
+{
+	reader_language_test_inside('pg_feedback_message_send', 'pg_site_lang(', '_pg_feedback_message_send(', 'the site\'s language');
+}
