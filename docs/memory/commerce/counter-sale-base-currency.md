@@ -16,6 +16,7 @@ module: market_cart
 
 ## Which price does a cart line carry?
 - The product's base price now, not the price of the moment it was scanned: `local_sale_lines()` runs `local_sale_reprice()` first, so the screen, its total and the completion read the price `POST /orders` and the site's cart (`update_order_item_prices()`) charge.
+- The screen sends the total it shows (`shown_total`); when a price or tax rate moved since, `pg_local_order_check()` refuses once, redraws the cart with the new total, and the next press completes. `POST /orders` sends none.
 - A donation line keeps the amount given; a line an offer wrote or changed (`added_by_offer`, `offer_id`) keeps its price; a completed order is not touched.
 - Before PR #14254 a cart left open charged the old price after the product screen, a feed or a price rule changed it, while the product search showed the new one.
 

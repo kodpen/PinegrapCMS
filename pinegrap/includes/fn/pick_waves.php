@@ -117,8 +117,8 @@ function pg_pick_location_of($stored)
 
 /**
  * The condition that an order's money does not keep it from being picked and
- * packed: it is paid, or it is cash on delivery and paid at the door
- * (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
+ * packed: it is paid, it has nothing to pay, or it is cash on delivery and
+ * paid at the door (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
  * (orders.gift_card_short). The waves, Pack and the units Pack counts as
  * held all read it. Each argument is read from the site when null.
  *
@@ -133,14 +133,14 @@ function pg_pick_payment_ready_sql($cod_on = null, $on_account_known = null, $sh
     $on_account_known = ($on_account_known === null) ? pg_schema_has('orders', 'erp_on_account') : (bool) $on_account_known;
     $short_known = ($short_known === null) ? pg_order_gift_card_short_ready() : (bool) $short_known;
 
-    return ($cod_on ? 'NOT (' . pg_order_payment_waits_sql(true, $on_account_known) . ')' : 'orders.paid_at > 0')
+    return 'NOT (' . pg_order_payment_waits_sql($cod_on, $on_account_known) . ')'
         . pg_order_gift_card_short_none_sql('orders', $short_known);
 }
 
 /**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
- * is complete or exported and paid or cash on delivery
+ * is complete or exported and paid, free or cash on delivery
  * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
  * and in an open wave are flags the rule reads, not left out here.
  *
@@ -166,12 +166,11 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         ? "(SELECT MIN(map.account_id) FROM marketplace_order_map AS map WHERE map.order_id = orders.id)"
         : "0";
 
-    // An unpaid cash-on-delivery order counts its ship-by day from the day
-    // it was placed.
+    // An order with nothing to pay and an unpaid cash-on-delivery order count
+    // their ship-by day from the day they were placed.
     $cod_on = pg_cod_event_on();
     $on_account_known = pg_schema_has('orders', 'erp_on_account');
     $cod_columns = $cod_on ? "
-            orders.order_date,
             " . pg_order_is_cod_sql(true, $on_account_known) . " AS cod," : '';
 
     $rows = db_items(
@@ -180,7 +179,9 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             ship_tos.order_id,
             ship_tos.ship_date,
             orders.status,
-            orders.paid_at," . $cod_columns . "
+            orders.paid_at,
+            orders.order_date,
+            orders.total," . $cod_columns . "
             orders.stock_location_id,
             shipping_methods.handle_days,
             shipping_methods.carrier,
@@ -210,7 +211,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             continue;
         }
 
-        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'] ?? 0, !empty($row['cod']));
+        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'], !empty($row['cod']), $row['total']);
         $ship_date = ((string) $row['ship_date'] !== '' && (string) $row['ship_date'] !== '0000-00-00') ? (int) strtotime((string) $row['ship_date']) : 0;
 
         $out[] = array(

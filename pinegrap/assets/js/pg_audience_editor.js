@@ -101,14 +101,29 @@
         return node;
     }
 
-    function number(value, min, step) {
+    function number(value, min) {
         return el('input', {
             type: 'number',
             'class': 'form-control form-control-sm',
             min: String(min),
-            step: step || '1',
-            inputmode: step ? 'decimal' : 'numeric',
+            step: '1',
+            inputmode: 'numeric',
             value: (value === undefined || value === null) ? '' : String(value)
+        });
+    }
+
+    // A money box is a text box: a number box drops the comma of "12,50" in
+    // a browser of another language and hands over 1250.
+    function money(cents) {
+        var shown = (typeof cents === 'number') ? (cents / 100).toFixed(2).replace(/\.00$/, '').replace('.', config.separators.decimal) : '';
+
+        return el('input', {
+            type: 'text',
+            'class': 'form-control form-control-sm',
+            inputmode: 'decimal',
+            autocomplete: 'off',
+            'data-money': true,
+            value: shown
         });
     }
 
@@ -144,8 +159,7 @@
         } else if (NUMBERS[entry.value]) {
             // Money is entered in whole units with cents and kept in minor
             // units, as orders.total.
-            var shown = (entry.value === 'money' && condition.value !== undefined) ? condition.value / 100 : condition.value;
-            parts.push(labelled(entry.value === 'days' ? text.days : text.value, number(shown, entry.value === 'days' ? 1 : 0, entry.value === 'money' ? '0.01' : null)));
+            parts.push(labelled(entry.value === 'days' ? text.days : text.value, entry.value === 'money' ? money(condition.value) : number(condition.value, entry.value === 'days' ? 1 : 0)));
         } else if (PICKERS[entry.value]) {
             parts.push(labelled(entry.label, picker(entry.value, condition.value)));
         } else if (entry.value === 'form_field') {
@@ -290,7 +304,8 @@
 
         if (value !== undefined) {
             if (entry.value === 'money') {
-                condition.value = Math.round(parseFloat(String(value).replace(',', '.')) * 100);
+                var amount = window.pgTypedAmount(value, config.separators);
+                condition.value = (amount === null) ? NaN : Math.round(amount * 100);
             } else if (NUMBERS[entry.value] || PICKERS[entry.value] || entry.key === 'membership') {
                 condition.value = parseInt(value, 10);
             } else {
@@ -320,7 +335,21 @@
         return level;
     }
 
+    // The server leaves out a condition whose amount it cannot read, which
+    // would widen the group: such text stops the save at its box. With the
+    // rules switched off the boxes are hidden and stop nothing.
+    function checkMoney() {
+        var kind = document.getElementById('kind');
+
+        root.querySelectorAll('[data-money]').forEach(function (box) {
+            var amount = window.pgTypedAmount(box.value, config.separators);
+            var wrong = box.value.trim() !== '' && (amount === null || amount < 0);
+            box.setCustomValidity((wrong && (!kind || kind.checked)) ? text.amount : '');
+        });
+    }
+
     function sync() {
+        checkMoney();
         state = readLevel(root.firstChild);
         store.value = JSON.stringify(state);
         root.querySelectorAll('[data-action="add"]').forEach(function (button) {
@@ -509,6 +538,12 @@
         }
 
         root.addEventListener('click', onClick);
+
+        var kind = document.getElementById('kind');
+
+        if (kind) {
+            kind.addEventListener('change', checkMoney);
+        }
 
         var button = document.getElementById('pg_audience_refresh');
 

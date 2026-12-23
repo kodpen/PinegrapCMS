@@ -46981,18 +46981,13 @@ const StyleDesigner = (function () {
 
                     // ── Price filter ─────────────────────────────────────
                     var _priceOn = !!_cfg.price_filter_enabled;
-                    var _priceStep = (_cfg.price_filter_step != null) ? parseInt(_cfg.price_filter_step, 10) : 1;
-                    if (!(_priceStep >= 1)) _priceStep = 1;
                     var _priceSection =
                         row(_sdT('Price filter'),
                             '<label class="sd-prop-switch">' +
                                 '<input type="checkbox" class="sd-sw-inp" id="sd-sw-price-enabled" data-sw-id="' + sid + '"' + (_priceOn ? ' checked' : '') + '>' +
                                 '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                             '</label>'
-                        ) +
-                        (_priceOn ? row(_sdT('Price step'),
-                            '<input type="number" class="form-control form-control-sm" id="sd-sw-price-step" data-sw-id="' + sid + '" value="' + _priceStep + '" min="1" max="10000">'
-                        ) : '');
+                        );
 
                     // ── Stock filter ─────────────────────────────────────
                     var _stockOn = !!_cfg.stock_filter_enabled;
@@ -49914,18 +49909,6 @@ const StyleDesigner = (function () {
                 var on = !!this.checked;
                 _patchSysCfg(sid, function (cfg) { cfg.price_filter_enabled = on; },
                     { afterSave: function () { render(); renderProperties(); } });
-            });
-        }
-        var priceStepEl = document.getElementById('sd-sw-price-step');
-        if (priceStepEl) {
-            priceStepEl.addEventListener('change', function () {
-                var sid = parseInt(this.dataset.swId, 10);
-                if (!sid) return;
-                var v = parseInt(this.value, 10);
-                if (!(v >= 1)) v = 1;
-                if (v > 10000) v = 10000;
-                this.value = v;
-                _patchSysCfg(sid, function (cfg) { cfg.price_filter_step = v; });
             });
         }
 
@@ -55225,13 +55208,12 @@ const StyleDesigner = (function () {
 
     // The price filter form (pg_catalog_price_filter_html()).
     /* @pg-site-output */
-    function _sdCatalogPriceFilterHtml(hidden, min, max, step) {
-        var st = parseInt(step, 10) || 0;
+    function _sdCatalogPriceFilterHtml(hidden, min, max) {
         return '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' + hidden
             + '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>'
-            + '<input type="number" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" min="0" step="' + st + '" style="max-width:100px">'
+            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" style="max-width:100px">'
             + '<span class="text-muted" aria-hidden="true">–</span>'
-            + '<input type="number" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" min="0" step="' + st + '" style="max-width:100px">'
+            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" style="max-width:100px">'
             + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>'
             + '</form>';
     }
@@ -55315,7 +55297,7 @@ const StyleDesigner = (function () {
         if (section === 'filters_offcanvas') {
             if (!c.price_filter_enabled && !c.stock_filter_enabled && !c.show_attribute_filters) return '';
             return _sdCatalogFiltersInnerHtml('pgFilters0', '',
-                c.price_filter_enabled ? _sdCatalogPriceFilterHtml('', '', '', Math.max(1, parseInt(c.price_filter_step, 10) || 1)) : '',
+                c.price_filter_enabled ? _sdCatalogPriceFilterHtml('', '', '') : '',
                 c.stock_filter_enabled ? _sdCatalogStockFilterHtml(0, !!c.stock_filter_default, c.stock_filter_default ? '' : 'stock=1') : '',
                 attrs());
         }

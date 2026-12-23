@@ -76,7 +76,7 @@ function test_list_widgets_use_the_named_controls()
 	pg_assert_contains('for="\' . $sort_id . \'"', $catalog);
 	pg_assert_contains('<select name="sort" id="\' . $sort_id . \'"', $catalog);
 	// The price form is built by its own builder.
-	pg_assert_contains('pg_catalog_price_filter_html($hidden_for_price, $cur_min, $cur_max, $price_filter_step)', $catalog);
+	pg_assert_contains('pg_catalog_price_filter_html($hidden_for_price, $cur_min, $cur_max)', $catalog);
 	$price = _list_search_controls_fn('widgets_catalog.php', 'pg_catalog_price_filter_html');
 	pg_assert_contains("aria-label=\"' . h(lang('Minimum price')) . '\"", $price);
 	pg_assert_contains("aria-label=\"' . h(lang('Maximum price')) . '\"", $price);

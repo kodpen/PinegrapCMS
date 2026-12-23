@@ -26,7 +26,7 @@ description: Price and VAT rate sent to Trendyol and n11 - the checkout's tax-in
 ## What does the operator do after updating?
 - "Send prices" accounts keep the old net price on mapped products until something changes: press "Send all now" once.
 - A shop that raised prices by hand to cover VAT now gets VAT twice: lower them first.
-- A zone rate or tax switch change does not requeue price accounts (separate work).
+- A changed zone rate or Tax switch queues price accounts again (`tax-rate-changed-hunt.md`).
 
 ## What was not verified?
 - No live Trendyol or n11 account: bodies are checked by the connector tests against the documented shapes; Trendyol's TSF being tax-inclusive comes from their docs.
