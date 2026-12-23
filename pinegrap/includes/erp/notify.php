@@ -725,6 +725,13 @@ function erp_overdue_notify_customers($rows, $now)
             'queue'              => true,
         ));
 
+        // With no mail job running the mail leaves here, not in the queue. A
+        // database restarted while the mail server answered would leave the
+        // documents unstamped, and the customer would be reminded again.
+        if (function_exists('pg_db_guard_wait_back')) {
+            pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        }
+
         if ($sent) {
             db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', $ids) . ")");
             $result['sent']++;
@@ -1371,6 +1378,12 @@ function erp_overdue_send($result, $now)
                 'type'               => 'system',
                 'queue'              => true,
             ));
+
+            // As for the customers' mails: the stamps that keep the digest
+            // from going out again are written below.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
         } else {
             $result['email'] = false;
         }
