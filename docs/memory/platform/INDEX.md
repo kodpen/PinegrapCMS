@@ -155,6 +155,7 @@
 - file-object-storage.md: Uploaded files in the object store: storage columns (11.0.152), the switch, the move job, get_file.php redirect, replace and delete handling, how readers and in-place doors get a path
 - file-record-every-door.md: Which places that make a new file take it back when its files row cannot be written, which ones still write the row themselves and why, and the order of writes a new door keeps
 - file-record-or-no-file.md: An upload, a paste or an SVG conversion that fails leaves no file: pg_file_copy_new() removes a cut-off copy, pg_file_record_new() removes the file when its files row cannot be written
+- file-replaced-same-name-hunt.md: Bug hunt of a file or picture replaced under its name (2026-12-23): documents, CSS backgrounds, posters, panel thumbnails, turned pictures; read clean, left
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
 - folder-access-readers-hunt.md: Bug hunt of folder access types in the site readers other than get_page.php (2026-12-15): classic gallery albums, search page message, if tag; what read clean
@@ -170,7 +171,7 @@
 - get-file-attachment-cache.md: get_file.php sends a submitted-form or comment attachment Cache-Control private in any folder (#7667); a list view whose item view page is gone grants nothing through it (#7668)
 - get-file-byte-ranges.md: Range/206 in get_file.php and the external API from one copy (includes/http_range.php): what is answered 206, 416 or 200, If-Range by Last-Modified, which send paths take no range
 - get-file-error-page-language.md: get_file.php's Secure Mode loop guard 500 page speaks one language, chosen without the database (config file's language, else the browser's), title and "Error:" label included [decision: here]
-- get-file-script-revalidate.md: get_file.php answers a .css or .js file at its bare address no-cache (pg_file_cache_lifetime()), so a file saved in Edit JS or Edit CSS reaches browsers and CDNs at once (#14861)
+- get-file-script-revalidate.md: get_file.php answers a .css, .js or document at its bare address no-cache, so a script saved again or a PDF replaced under its name reaches browsers at once (#14861)
 - get-file-served-types.md: Which content type get_file.php sends a stored file with, inline or as a download; .json and .webmanifest are shown in place since #13082
 - get-file-user-once.md: get_file.php's initialize_user() returns when the visitor is already read; a private channel's file reached it twice and the PHP warnings broke its picture (#7724)
 - guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
