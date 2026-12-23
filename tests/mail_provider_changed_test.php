@@ -1,0 +1,44 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A business that moves its e-mail to another provider and changes its own
+ * address: what the mailbox reads on the new server, what waits to be sent,
+ * and what E-mail sending says about the new set-up.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/imap_client.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
+
+// Old mail copied into the new account carries the day of the copy on the
+// server: only its own Date tells it from new mail.
+function test_mail_provider_changed_imported_mail_is_not_new()
+{
+	$now = 1798000000;
+	$box = array('ok_at' => $now - 3600, 'created_at' => $now - 900 * 86400);
+	$import = ws_mail_fetch_import_of($box, 500, array(3, 700));
+
+	pg_assert_same(700, $import['until'], 'every mail that was there at the first read');
+	pg_assert_true(ws_mail_fetch_imported(12, $now - 300 * 86400, $import), 'a mail of last year');
+	pg_assert_false(ws_mail_fetch_imported(12, $now - 2 * 86400, $import), 'a mail that came late');
+	pg_assert_false(ws_mail_fetch_imported(12, 0, $import), 'a mail without a date is read');
+	pg_assert_false(ws_mail_fetch_imported(701, $now - 300 * 86400, $import), 'an old mail put in the folder later is read');
+	pg_assert_false(ws_mail_fetch_imported(12, $now - 300 * 86400, array()), 'a box that was never moved');
+
+	$head = ws_mail_fetch_head("Message-ID: <a@example.com>\r\nFrom: a@example.com\r\nDate: Fri, 01 Mar 2024 10:00:00 +0000\r\n");
+
+	pg_assert_same(gmmktime(10, 0, 0, 3, 1, 2024), $head['date'], 'the header names the date');
+	pg_assert_same('imported', ws_mail_fetch_step(array('RFC822.SIZE' => 10), false, 'a@example.com', array(), 0, null, true), 'passed over without a download');
+	pg_assert_same('known', ws_mail_fetch_step(array('RFC822.SIZE' => 10), true, 'a@example.com', array(), 0, null, true), 'one the box has is marked as before');
+}
