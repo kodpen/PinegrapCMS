@@ -792,6 +792,7 @@
     "A custom form whose e-mail field makes a contact.": "E-posta alanı bir kişi oluşturan özel bir form.",
     "A custom style is not available inside a shared component.": "Ortak bileşenin içinde özel stil kullanılamaz.",
     "A custom style is not available inside a system widget.": "Sistem widget'ının içinde özel stil kullanılamaz.",
+    "A customer": "Bir müşteri",
     "A customer asked to return goods.": "Bir müşteri ürün iadesi istedi.",
     "A customer came back when they ordered within 14 days of a reorder reminder; counted in the reminder's month, so the last two weeks are still open.": "Müşteri, yeniden sipariş hatırlatmasından sonraki 14 gün içinde sipariş verdiyse geri dönmüş sayılır; hatırlatmanın ayında sayılır, bu yüzden son iki hafta henüz açıktır.",
     "A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS (not imports or cookie answers); GET /customers/{id}/consents lists them": "Bir müşteri bir izin verdi ya da geri aldı: bir kayıt, hesap ya da abonelikten çıkma sayfasında, ödeme sırasında, bir formda ya da İYS'den çekilen bir ret olarak (içe aktarımlar ya da çerez yanıtları değil); GET /customers/{id}/consents bunları listeler",
