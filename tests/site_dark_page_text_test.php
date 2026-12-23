@@ -169,8 +169,8 @@ function test_site_dark_page_inks_are_on_the_canvas_and_in_the_preview()
 	pg_assert_contains("'darkText'       => pg_design_theme_url('dark_text.css'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php'), 'the designer is told the address');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains("if (!want.length && th && th.darkText && _sdUsesBootstrap()) want.push({ id: 'pg-dark-text', url: th.darkText });", $js, 'the canvas, on a Bootstrap design without the bridge');
-	pg_assert_contains('if (!_pvTheme && _pvThemes && _pvThemes.darkText && _sdUsesBootstrap()) {', $js, 'the Preview, on the same designs');
+	pg_assert_true(strpos($js, "if (!want.length && th && th.darkText && _sdUsesBootstrap()) want.push({ id: 'pg-dark-text', url: th.darkText });") !== false, 'the canvas, on a Bootstrap design without the bridge');
+	pg_assert_true(strpos($js, 'if (!_pvTheme && _pvThemes && _pvThemes.darkText && _sdUsesBootstrap()) {') !== false, 'the Preview, on the same designs');
 }
 
 // Stripe draws its labels in a frame of its own, near black on nothing.
