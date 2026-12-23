@@ -17,6 +17,9 @@ module: site_log_list
 - A date that cannot be read bounds nothing, stays in its field and gets "Enter a valid date." under it.
 - An End before the Start is turned round (`list-period-order.md`).
 
+- A day outside 1970-01-02 to 5000-12-31 is moved to the nearest of the two. Before, a year such as 1900 in the address ended in "Access denied".
+- Opening or closing Advanced Filters keeps the period; before, it fell back to Last 30 Days.
+
 ## What if the oldest entry could not be read?
 - The screen stands with the notice of `log-screens-one-notice.md`; View All then has no first day: a dash in its place, never 1970 or today.
 

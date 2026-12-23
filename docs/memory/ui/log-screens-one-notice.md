@@ -1,6 +1,6 @@
 ---
 name: log-screens-one-notice
-description: Log screens (Performance, Firewall, 404, Site Log, Sends) when a read fails or a table is missing: one notice each, a dash for a figure or list, never a zero or an error page
+description: Log screens (Performance, Firewall, 404, Site Log, Sends, Audit trail) when a read fails or a table is missing: one notice each, a dash for a figure or list, never a zero or an error page
 module: log_notices, messages_sends
 ---
 
@@ -10,17 +10,18 @@ module: log_notices, messages_sends
 - What changed (PR title "one notice for a log that could not be read to the end"): a failed list on the Site Log and on Sends, and any failed read on the 404 Log, was an error page; the Firewall Log's list said "Query failed." in its card without the notice.
 
 ## Which helpers draw it?
-- `includes/fn/log_notices.php`, pure, loaded with `require_once` by the five screens (`tests/log_notices_test.php`):
+- `includes/fn/log_notices.php`, pure, loaded with `require_once` by the six screens (`tests/log_notices_test.php`):
 - `pg_log_unread_notice($unread, $has_period = true)`: '' when all was read. Make it after the last read it speaks of.
-- `pg_log_missing_table_notice($text)`: Performance, Firewall and 404 logs, each with its own sentence. The 404 Log keeps its Short Links / 404 Log switcher above it.
+- `pg_log_missing_table_notice($text)`: Performance, Firewall and 404 logs and the Audit trail, each with its own sentence. The 404 Log keeps its Short Links / 404 Log switcher above it.
 - `pg_log_unread_list($card = true)`: the dash in place of a list, with a card of its own or inside the screen's card.
-- A read that may fail uses `db_q()`: `db_item()` and `db_items()` end the request in an error page.
+- A read that may fail uses `db_q()`: `db_item()`, `db_items()` and `db_values()` end the request in an error page.
 
 ## What about the figures on Sends?
 - `pg_messages_sends_tiles()` gives null, drawn as a dash, for a figure of which one read failed. Symptom fixed: when the waiting recipients of campaigns could not be read, "Queued" silently showed the queues' count alone.
-- `pg_messages_sends_queue_counts()` reads each of the three queues, `pg_messages_sends_counts_total()` adds them up. `pg_sms_queue_counts()` (`includes/fn/sms.php`) has no caller left.
+- `pg_messages_sends_queue_counts()` reads each of the three queues, `pg_messages_sends_counts_total()` adds them up.
 
-## What still ends in an error page?
-- The Site Log's read of its oldest entry: its period links are built from it. The Audit trail, for a failed list and for a missing table.
+## What if the Site Log's oldest entry or the Audit trail is not read?
+- Site Log: the screen stands with the notice, View All has a dash as its first day (`site-log-period.md`) and Delete All Site Logs is left out, as nothing says there is a log. It was an error page.
+- Audit trail: a failed list is a dash. When the choices of Type or Action were not read, the notice stands and the select offers All and the value already chosen. A missing table shows the update sentence. All three were an error page.
 
 Related: docs/memory/ui/waf-log-unread.md, docs/memory/ui/performance-log-screen.md, docs/memory/ui/log-screens-one-clear.md, docs/memory/ui/log-screens-shared-filters.md
