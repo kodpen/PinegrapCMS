@@ -307,7 +307,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_mails`: [[custom-form-mails]]
 - `form_payment_step`: [[custom-form-payment-step]], [[form-payment-step-hunt]]
 - `form_payments`: [[custom-form-payment]], [[custom-form-payment-staff]], [[form-payments-hunt]]
-- `form_reply`: [[api-form-reply]], [[custom-form-awaits-reply]], [[form-awaits-reply-switch]], [[form-reply-helpers]], [[form-reply-rules]], [[forms-counted-hunt]], [[submitted-form-reply-card]], [[submitted-forms-answered-filter]], [[visitor-enquiry-hunt]]
+- `form_reply`: [[api-form-reply]], [[custom-form-awaits-reply]], [[form-awaits-reply-switch]], [[form-reply-helpers]], [[form-reply-mail-quote]], [[form-reply-rules]], [[forms-counted-hunt]], [[submitted-form-reply-card]], [[submitted-forms-answered-filter]], [[visitor-enquiry-hunt]]
 - `form_saved_once`: [[form-saved-again-after-back]], [[pressed-twice-hunt]]
 - `form_sent_once`: [[custom-form-sent-once]]
 - `form_subscription`: [[form-single-opt-in-resubscribe]]
