@@ -186,3 +186,23 @@ console.log(JSON.stringify([said.length, stood]));');
 
 	pg_assert_same(array(3, array(5, 9)), json_decode(implode("\n", $out), true), 'deleted, not there and before the first one are said; a drawn-inside one is not');
 }
+
+// The Decisions screen's Person filter holds who has left the team: their
+// decisions are the ones looked for a year later.
+function test_workspace_find_old_decisions_of_who_left()
+{
+	$got = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$asked = array();
+function db_values($sql) { global $asked; $asked[] = $sql; return (strpos($sql, "marked_by >") !== false) ? array("4", "9") : array("4", "7", "8"); }
+function ws_marks_kind_ready() { return true; }
+function ws_team_members() { return array(array("id" => 4, "name" => "In")); }
+function ws_people($ids) { $all = array(7 => array("id" => 7, "name" => "Zoe"), 8 => array("id" => 8, "name" => "Former member", "gone" => true), 9 => array("id" => 9, "name" => "Ali")); return array_intersect_key($all, array_flip($ids)); }
+function pg_geo_sort_by_label($rows, $key) { usort($rows, function ($a, $b) use ($key) { return strcmp($a[$key], $b[$key]); }); return $rows; }
+require $pg_dir . "/includes/workspace/timeline.php";
+echo json_encode(array(ws_timeline_left_people(array(3, "5")), ws_timeline_left_people(array()), substr_count($asked[0], "channel_id IN (3,5)"), count($asked)));');
+
+	pg_assert_same(array(array(array('id' => 9, 'name' => 'Ali'), array('id' => 7, 'name' => 'Zoe')), array(), 1, 2), $got, 'by name, without a deleted account and without the team');
+	pg_assert_contains("ws_timeline_left_people(array_keys(\$result['channels']))", pg_test_function_source('ws_timeline_page'), 'of the channels the reader may read');
+	pg_assert_contains('drawLeftPeople(data.left_people || []);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+}

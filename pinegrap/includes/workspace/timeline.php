@@ -512,6 +512,40 @@ function ws_timeline_items($viewer, $rows, $channels)
 }
 
 /**
+ * The people who wrote or marked a decision or a note in these channels and
+ * are in the team no more, for the Person filter: the team's own list holds
+ * only those who are in it. A deleted account has no name to be picked by
+ * and is left out.
+ *
+ * @param int[] $channel_ids channels the reader may read
+ * @return array[] id, name
+ */
+function ws_timeline_left_people($channel_ids)
+{
+    $channel_ids = array_filter(array_map('intval', (array) $channel_ids));
+
+    if (empty($channel_ids)) {
+        return array();
+    }
+
+    $from = " FROM ws_messages WHERE channel_id IN (" . implode(',', $channel_ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0";
+    $ids = array_merge(
+        (array) db_values("SELECT DISTINCT sender_id" . $from . " AND sender_kind = 'user'"),
+        (array) db_values("SELECT DISTINCT marked_by" . $from . " AND marked_by > 0" . (ws_marks_kind_ready() ? " AND marked_by_kind = 'user'" : ''))
+    );
+    $left = array_diff(array_unique(array_map('intval', $ids)), array_map('intval', array_column(ws_team_members(), 'id')));
+    $out = array();
+
+    foreach (ws_people($left) as $person) {
+        if (empty($person['gone'])) {
+            $out[] = array('id' => (int) $person['id'], 'name' => (string) $person['name']);
+        }
+    }
+
+    return pg_geo_sort_by_label($out, 'name');
+}
+
+/**
  * The screen's answer for one request: a page of decisions, and on the first
  * page the channels, the counts and the private channels left out.
  *
@@ -552,6 +586,7 @@ function ws_timeline_page($viewer, $request)
         $page['total'] = array_sum($result['counts']);
         $page['hidden'] = ws_timeline_hidden($viewer, $filters);
         $page['agent_channels'] = (int) $result['agent_channels'];
+        $page['left_people'] = ws_timeline_left_people(array_keys($result['channels']));
     }
 
     return $page;
@@ -576,6 +611,7 @@ function ws_timeline_js_strings()
         'tl_agents'         => lang('Agent channels'),
         'tl_agents_help'    => lang('Only the decisions of agent channels; they are left out of the list otherwise.'),
         'tl_search'         => lang('Search the decisions'),
+        'tl_left_group'     => lang('No longer in the team'),
         'tl_empty'          => lang('No decision matches these filters.'),
         'tl_empty_all'      => lang('No decision has been taken yet. A message marked as a decision in a channel shows here.'),
         'tl_more'           => lang('Older decisions'),

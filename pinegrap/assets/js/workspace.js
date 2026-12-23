@@ -37132,6 +37132,30 @@
 
         // ── the first page's extras: channels, counts, closed channels ──
 
+        // Those who decided something and have left the team since, under
+        // the team in the Person filter.
+        function drawLeftPeople(people) {
+            var group = personSelect.querySelector('optgroup');
+
+            if (group) {
+                group.remove();
+            }
+
+            if (people.length) {
+                group = el('optgroup');
+                group.label = t('tl_left_group');
+                people.forEach(function (person) {
+                    var option = el('option', '', person.name);
+
+                    option.value = person.id;
+                    group.appendChild(option);
+                });
+                personSelect.appendChild(group);
+            }
+
+            personSelect.value = String(state.person_id);
+        }
+
         function drawChannels(channels) {
             clear(channelSelect);
             channelSelect.appendChild(el('option', '', t('tl_all_channels')));
@@ -37459,6 +37483,7 @@
                     clear(list);
                     day = { key: '', list: null };
                     drawChannels(data.channels || []);
+                    drawLeftPeople(data.left_people || []);
                     drawSide(data.channels || []);
                     drawSummary(data);
                     drawHidden(data.hidden || []);
