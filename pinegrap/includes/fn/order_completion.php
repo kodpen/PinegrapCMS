@@ -4921,6 +4921,14 @@ function pg_order_complete_key_code($key_code, $actor)
  */
 function pg_order_complete_gift_cards($order_id, $order_number, $required_amount, $actor, $log_user)
 {
+    // A card's balance is in the base currency, the order's amounts in the
+    // order's: each card pays at the order's rate (pg_order_card_take()) and
+    // gives up the base amount that part is worth. Without a known rate the
+    // submit refused the cards already; here they would pay nothing.
+    // Asked before the cards are read: while the shop moves to another base
+    // currency it converts them and the balance the order remembers of each.
+    $card_rate = pg_order_card_rate_for($order_id);
+
     $result = db_q(
         "SELECT
             id,
@@ -4940,12 +4948,6 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
     }
 
     $current_redemption_amount = 0;
-
-    // A card's balance is in the base currency, the order's amounts in the
-    // order's: each card pays at the order's rate (pg_order_card_take()) and
-    // gives up the base amount that part is worth. Without a known rate the
-    // submit refused the cards already; here they would pay nothing.
-    $card_rate = pg_order_card_rate_for($order_id);
 
     // Errors are rare (the balances were checked earlier in the checkout),
     // but a network failure or a concurrent order is possible.
@@ -5406,7 +5408,12 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
         : null;
     $charged = is_array($charged) ? $charged : array();
 
-    $commission = pg_order_commission_base($commission, $charged);
+    // A request that began before the shop moved to another base currency
+    // still counts in the old one; the commission is kept in the new.
+    $old = pg_base_move_old_request();
+    $base = ($old === null) ? null : $old['new'];
+
+    $commission = pg_order_commission_base($commission, $charged, $base);
 
     if ($commission > 0) {
         db_q(
@@ -5441,7 +5448,7 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
             continue;
         }
 
-        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged);
+        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged, $base);
 
         db_q(
             "INSERT INTO recurring_commission_profiles (
