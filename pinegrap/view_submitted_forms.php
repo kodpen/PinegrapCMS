@@ -800,6 +800,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     if (!pg_submitted_form_live_forms($custom_forms)) {
         $list_source['empty'] = pg_submitted_form_list_no_form_empty($may_design);
+    } else {
+        $list_source['empty'] = pg_submitted_form_list_older_empty(
+            pg_submitted_form_list_oldest($user, $date_type_column),
+            $list_filter['start_timestamp'],
+            time(),
+            $list_tab);
     }
 
     $output_delete_forms_button = '';

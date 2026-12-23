@@ -514,3 +514,15 @@ function test_submitted_form_list_search_reads_the_answers()
 
 // An empty list whose dates leave older submissions out says so and offers
 // them all.
+function test_submitted_form_list_older_empty()
+{
+	$start = mktime(0, 0, 0, 11, 22, 2026);
+	$now = mktime(12, 0, 0, 12, 23, 2026);
+
+	pg_assert_same('', pg_submitted_form_list_older_empty(0, $start, $now, 'T1'), 'no submission at all');
+	pg_assert_same('', pg_submitted_form_list_older_empty($start, $start, $now, 'T1'), 'nothing before the dates');
+
+	$html = pg_submitted_form_list_older_empty(mktime(9, 0, 0, 3, 5, 2026), $start, $now, 'T1');
+	pg_assert_contains('start_month=3&amp;start_day=5&amp;start_year=2026&amp;stop_month=12&amp;stop_day=23&amp;stop_year=2026', $html);
+	pg_assert_contains('list_tab=T1', $html);
+}
