@@ -4531,6 +4531,7 @@
     "Converted": "Dönüştürüldü",
     "Converted amount": "Çevrilen tutar",
     "Converted at 1 EUR = {var:1} {var:2}, the rate of {var:3}.": "1 EUR = {var:1} {var:2} kuruyla çevrildi, {var:3} tarihli kur.",
+    "Converted figures": "Çevrilen tutarlar",
     "Converted from scheduled actions · {var:1}": "Zamanlanmış eylemlerden dönüştürülenler · {var:1}",
     "Converted from {var:1} to {var:2} on {var:3} at the rate 1 {var:1} = {var:4} {var:2}. Before: balance {var:5}, amount {var:6}.": "{var:3} tarihinde {var:1} para biriminden {var:2} para birimine 1 {var:1} = {var:4} {var:2} kuruyla çevrildi. Önce: bakiye {var:5}, tutar {var:6}.",
     "Converting": "Dönüştürülüyor",

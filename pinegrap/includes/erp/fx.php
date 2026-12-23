@@ -120,6 +120,32 @@ function erp_fx_currency_allowed($code)
 }
 
 /**
+ * Whether a document's own figures are its base figures: drawn in the base
+ * and booked one to one. When the shop's records were carried over to
+ * another base, a document already drawn in it keeps the value it was booked
+ * at: its stored rate is not 1 and its base figures are read at that rate.
+ * On any other shop the rate of a document in the base says nothing.
+ *
+ * @param array     $document  currency, exchange_rate
+ * @param bool|null $carried   null asks pg_base_move_erp_carried()
+ * @return bool
+ */
+function erp_document_in_base($document, $carried = null)
+{
+    if (strtoupper(trim((string) ($document['currency'] ?? ''))) !== erp_base_currency()) {
+        return false;
+    }
+
+    $rate = (float) ($document['exchange_rate'] ?? 1);
+
+    if (($rate <= 0) || (erp_rate_text($rate) === erp_rate_text(1))) {
+        return true;
+    }
+
+    return !(($carried === null) ? pg_base_move_erp_carried(erp_base_currency()) : $carried);
+}
+
+/**
  * Options for a currency select: the base first, then the allowed currencies.
  *
  * @return array  label => code, shaped for liveform
@@ -408,7 +434,11 @@ function erp_fx_post_difference($invoice, $created_by = 0)
         return true;
     }
 
-    if (strtoupper((string) ($invoice['currency'] ?? '')) === erp_base_currency()) {
+    // The rate is read here, as not every caller holds it.
+    if (erp_document_in_base(array(
+        'currency' => $invoice['currency'] ?? '',
+        'exchange_rate' => db_value("SELECT exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1"),
+    ))) {
         return true;
     }
 

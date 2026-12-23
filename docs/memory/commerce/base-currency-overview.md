@@ -6,7 +6,7 @@ module: base_move, store_currencies
 
 ## What is it?
 - The base currency is the one prices, orders, balances and the ERP's figures are kept in. Making another currency the base (Edit Currency, the currency list's quick edit, the API) rebases the rates and converts no stored amount (`currency-form-rules.md`).
-- The move (#18273) is the job that carries the recorded amounts of a shop that has sold over to the new base. No screen, quick edit or API starts it yet; balances and orders are built.
+- The move (#18273) is the job that carries the recorded amounts of a shop that has sold over to the new base. No screen, quick edit or API starts it yet; balances, orders and the ERP are built.
 
 ## Which decisions bind it?
 - `workflow/decisions-made-product-290.md` (owner, 2026-12-23): the save asks whether the currency was wrong all along or the shop moves to a new one, what each answer does, one rate for every record, no column and no table.
@@ -24,7 +24,8 @@ module: base_move, store_currencies
 - Balances (`includes/fn/base_move_balances.php`): gift cards, store credit, commissions, and every way of spending them meanwhile: `base-currency-move-balances.md`.
 - A card short only by the move's rounding: `base-currency-move-card-rounding.md`. An order priced before the move and completed after it, its currency and its commission (`includes/fn/base_move_in_flight.php`): `base-currency-move-in-flight.md`.
 - Orders (`includes/fn/base_move_orders.php`): the old code and rate on an order, a third currency's rate, carts with a payment under way: `base-currency-move-orders.md`.
-- What each part still to come writes: catalogue `base-currency-move-catalogue.md`, settings `base-currency-move-settings.md`, the ERP `erp/erp-base-currency-move.md`.
+- The ERP (`includes/fn/base_move_erp.php`): base figures and rates of documents, ledger and tills, who is refused meanwhile: `base-currency-move-erp.md`, by the rules of `erp/erp-base-currency-move.md`.
+- What each part still to come writes: catalogue `base-currency-move-catalogue.md`, settings `base-currency-move-settings.md`.
 
 ## How is a new part added?
 - By `base-currency-move-parts.md`: a name in `pg_base_move_parts()` and a module `base_move_<name>.php` that plans its writes and makes none itself. Its rows are looked up in the count's files above; its own memory file `base-currency-move-<name>.md` is added to this one.

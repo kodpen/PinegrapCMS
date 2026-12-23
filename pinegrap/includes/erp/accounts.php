@@ -658,7 +658,7 @@ function erp_account_open($data)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     $posted = erp_account_post(array(

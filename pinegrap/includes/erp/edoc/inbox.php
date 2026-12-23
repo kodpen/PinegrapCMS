@@ -973,7 +973,7 @@ function erp_edoc_inbox_import($id, $user_id = 0)
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $locked = db_item("SELECT status, invoice_id FROM erp_edoc_inbox WHERE id = '" . (int) $id . "' LIMIT 1 FOR UPDATE");
@@ -1089,7 +1089,7 @@ function erp_edoc_inbox_link($id, $invoice_id, $user_id = 0)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $locked = db_item("SELECT id FROM erp_edoc_inbox WHERE id = '" . (int) $id . "' LIMIT 1 FOR UPDATE");
@@ -1152,7 +1152,7 @@ function erp_edoc_inbox_set_aside($id, $aside, $user_id = 0)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The state is read under the row's lock: a document being taken in at

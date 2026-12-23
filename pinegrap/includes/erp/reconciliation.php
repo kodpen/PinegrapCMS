@@ -602,6 +602,10 @@ function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
         return array('success' => false, 'error' => lang('The PDF library is not installed.'), 'field' => '_error');
     }
 
+    if (($refusal = pg_base_move_erp_refusal()) !== '') {
+        return array('success' => false, 'error' => $refusal, 'field' => '_error');
+    }
+
     $options = erp_reconciliation_options($options);
 
     $sent = email(array(

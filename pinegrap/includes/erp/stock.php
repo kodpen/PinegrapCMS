@@ -512,7 +512,7 @@ function erp_stock_post_invoice($invoice_id, $created_by = 0)
 
     $purchase = ((string) $invoice['direction'] === 'purchase');
     $from_order = ((int) $invoice['order_id'] > 0);
-    $foreign = (strtoupper((string) $invoice['currency']) !== erp_base_currency());
+    $foreign = !erp_document_in_base($invoice);
     $bundles = erp_stock_bundles_ready();
     $snapshots = $bundles ? erp_stock_invoice_components((int) $invoice['id']) : array();
 

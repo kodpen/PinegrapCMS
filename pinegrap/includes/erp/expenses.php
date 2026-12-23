@@ -425,7 +425,7 @@ function erp_expense_categories_save($rows, $new = array())
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => erp_db_error(), 'added' => 0);
+        return array('success' => false, 'error' => erp_tx_error(), 'added' => 0);
     }
 
     // The names are compared on the rows as they stand, locked, so a save
@@ -1247,7 +1247,7 @@ function erp_expense_save($data, $user_id = 0, $id = 0)
     $pay = $checked['pay'];
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Read again under the lock: an expense paid or cancelled since the check
@@ -1369,7 +1369,7 @@ function erp_expense_pay($id, $payment, $user_id = 0)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     // Read again under the lock: another payment may have come in since.
@@ -1470,7 +1470,7 @@ function erp_expense_cancel($id, $reason, $user_id = 0, $may_refund = true)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     $fail = function ($message) {
