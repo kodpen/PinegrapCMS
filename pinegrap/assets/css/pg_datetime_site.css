@@ -14,8 +14,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-/* The posted field behind a typed box: out of sight, still posted. */
-.pg-field-native {
+/* The posted field behind a typed box: out of sight, still posted. The class
+   twice, so it beats the field's own .form-control width of 100 %: the
+   stretched field made a phone scroll sideways. */
+.pg-field-native.pg-field-native {
   position: absolute;
   width: 1px;
   height: 1px;
