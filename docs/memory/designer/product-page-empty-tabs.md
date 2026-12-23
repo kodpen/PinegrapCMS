@@ -16,7 +16,7 @@ module: widgets_catalog, widgets_finish
 - `pg_civ_variants.js` (`settleTabs()`) shows the tab once a variant has details and hides it again after; the tab the visitor has open stays open unless it is the one that goes.
 
 ## What is left when every tab goes?
-- Nothing: the menu, the frame and the element around them that held only the two (its margin stayed before). Both paths do it: the tree (`_pg_civ_drop_frames()`) and the markup (`pg_sw_finish_drop_tabs()`). A set whose variants may still fill a tab waits hidden as a whole.
+- Nothing: the menu, the frame and the element around them that held only the two (its margin stayed before). Both paths do it: the tree (`_pg_civ_drop_frames()`) and the markup (`pg_sw_finish_drop_tabs()`). While a variant may still fill a tab, the menu and the frame wait hidden instead.
 
 ## What does the page say when the product is gone or switched off?
 - The widget's own message, then "Continue Shopping" to the shop page, or "Visit the site" without one: `pg_catalog_item_gone_link_html()`, the classic page's link ([[mail-link-thing-gone]]).
