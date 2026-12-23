@@ -3446,7 +3446,7 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
 
     $path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    if (file_exists($path) || (@file_put_contents($path, $binary) === false)) {
+    if (file_exists($path) || !pg_photo_write_new($path, $binary)) {
         return $fail(lang('The file could not be saved.'));
     }
 

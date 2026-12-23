@@ -582,6 +582,7 @@ function pg_label_sendcloud_recipient_address($recipient)
 
     return array_filter(array(
         'name'                => mb_substr($text($recipient, 'name'), 0, 75, 'UTF-8'),
+        'company_name'        => mb_substr($text($recipient, 'company'), 0, 75, 'UTF-8'),
         'address_line_1'      => $text($recipient, 'address_1'),
         'address_line_2'      => $text($recipient, 'address_2'),
         'postal_code'         => $text($recipient, 'zip'),

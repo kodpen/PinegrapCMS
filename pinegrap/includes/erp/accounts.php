@@ -447,7 +447,32 @@ function erp_account_tax_number_changed($old, $new)
 }
 
 /**
- * Create or update an account.
+ * How many characters an account's Address holds (erp_accounts.address); an
+ * invoice's copy of it (erp_invoices.account_address) holds as many.
+ *
+ * @return int
+ */
+function erp_account_address_max()
+{
+    return 255;
+}
+
+/**
+ * Whether an address is longer than an account holds. Two address lines
+ * joined can be: cut to fit, the account, its invoices and their e-documents
+ * would lose the end of the address without a word. Pure.
+ *
+ * @param mixed $address
+ * @return bool
+ */
+function erp_account_address_too_long($address)
+{
+    return mb_strlen(trim((string) $address), 'UTF-8') > erp_account_address_max();
+}
+
+/**
+ * Create or update an account. An address longer than the account holds is
+ * refused, never cut.
  *
  * @param array $data  id (0 to create), title, kind, is_person, tax_number, ...
  * @return array ['success' => bool, 'id' => int, 'error' => string]
@@ -459,6 +484,13 @@ function erp_account_save($data)
 
     if ($title === '') {
         return array('success' => false, 'id' => 0, 'error' => lang('Enter a name.'));
+    }
+
+    if (erp_account_address_too_long($data['address'] ?? '')) {
+        return array('success' => false, 'id' => 0, 'error' => lang(array(
+            'string' => 'The account "{var:1}" was not saved: its address is longer than {var:2} characters. Shorten the address.',
+            'vars' => array($title, erp_account_address_max()),
+        )));
     }
 
     $columns = array(
@@ -706,10 +738,14 @@ function erp_account_open($data)
  * @param int        $created_by
  * @param array|null $order  The order being billed, whose billing block fills
  *                           what a bare card leaves empty on a new account
- * @return int  Account id, 0 when the contact does not exist
+ * @param string     $long_address  Set to the name the account would have had
+ *                                  when it was not opened because the address
+ *                                  is longer than an account holds, else ''
+ * @return int  Account id, 0 when the contact does not exist or its account could not be opened
  */
-function erp_account_for_contact($contact_id, $created_by = 0, $order = null)
+function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$long_address = '')
 {
+    $long_address = '';
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
@@ -725,6 +761,12 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null)
     $data = erp_account_data_for_contact($contact_id, $order);
 
     if ($data === null) {
+        return 0;
+    }
+
+    if (erp_account_address_too_long($data['address'])) {
+        $long_address = (string) $data['title'];
+
         return 0;
     }
 
@@ -952,8 +994,9 @@ function erp_account_keep_taxpayer_answer($account_id, $lookup)
  * The same reading whether the account is opened by the order bridge or by an
  * operator who asked for the form filled in: the company name when there is
  * one, because that is who the invoice is made out to, the person's name
- * otherwise. The checkout's city and state fields are read by the contact's
- * country (erp_address_from_checkout()).
+ * otherwise. The two address lines are one address, joined as the order's
+ * are (erp_account_data_with_order()). The checkout's city and state fields
+ * are read by the contact's country (erp_address_from_checkout()).
  *
  * @param int $contact_id
  * @return array|null  Fields for erp_account_save(), or null when the contact does not exist
@@ -963,7 +1006,7 @@ function erp_account_data_from_contact($contact_id)
     $contact_id = (int) $contact_id;
 
     $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone,
-            business_address_1, business_city, business_state, business_zip_code, business_country,
+            business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country,
             tax_number, tax_office
         FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
 
@@ -984,7 +1027,7 @@ function erp_account_data_from_contact($contact_id)
         'tax_office' => (string) $contact['tax_office'],
         'email' => (string) $contact['email_address'],
         'phone' => (trim((string) $contact['business_phone']) !== '') ? (string) $contact['business_phone'] : (string) $contact['mobile_phone'],
-        'address' => (string) $contact['business_address_1'],
+        'address' => trim(trim((string) $contact['business_address_1']) . ' ' . trim((string) $contact['business_address_2'])),
         'city' => $place['city'],
         'district' => $place['district'],
         'state' => $place['state'],
@@ -1020,7 +1063,8 @@ function erp_account_data_names_only($data)
  * A contact's value is held to what the form asks of a typed one. The viewer
  * may not have been shown it, so one that is refused stays out instead of
  * stopping the save; for the tax number $left_out says why, without the
- * number or the account that has it.
+ * number or the account that has it, and for an address longer than the
+ * account holds that it is.
  *
  * The address moves as a whole and is taken only when every part was left
  * empty. Address and tax number belong to a country: the contact's country
@@ -1031,7 +1075,7 @@ function erp_account_data_names_only($data)
  * @param array  $data        Fields for erp_account_save()
  * @param int    $contact_id  0 for none
  * @param string $left_out    Set to the sentence for the next screen when the
- *                            contact's tax number was not taken, else ''
+ *                            contact's address or tax number was not taken, else ''
  * @return array
  */
 function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '')
@@ -1068,7 +1112,12 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
 
     $same_country = ($country === $card['country_code']);
 
-    if ($same_country && $no_address) {
+    if ($same_country && $no_address && erp_account_address_too_long($card['address'])) {
+        $left_out = lang(array(
+            'string' => 'The contact\'s address was not filled in: it is longer than {var:1} characters. Enter a shorter address on the account.',
+            'vars' => array(erp_account_address_max()),
+        ));
+    } elseif ($same_country && $no_address) {
         foreach ($address as $field) {
             $data[$field] = trim((string) $card[$field]);
         }
@@ -1079,16 +1128,19 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
     }
 
     $tax = erp_tax_number_check($card['tax_number'], $country);
+    $number_left_out = '';
 
     if ($empty('tax_number') && ($tax['value'] !== '')) {
         if (!$same_country || ($tax['error'] !== '')) {
-            $left_out = lang('The contact\'s tax number was not filled in: it is not a valid number for the account\'s country. Enter the number on the account.');
+            $number_left_out = lang('The contact\'s tax number was not filled in: it is not a valid number for the account\'s country. Enter the number on the account.');
         } elseif (is_array(erp_account_by_tax_number($tax['value'], 0, true))) {
-            $left_out = lang('The contact\'s tax number was not filled in: another account already has it.');
+            $number_left_out = lang('The contact\'s tax number was not filled in: another account already has it.');
         } else {
             $data['tax_number'] = $tax['value'];
         }
     }
+
+    $left_out = trim($left_out . ' ' . $number_left_out);
 
     if ($same_country && $empty('tax_office') && ($empty('tax_number') || !erp_account_tax_number_changed($card['tax_number'], $data['tax_number']))) {
         $data['tax_office'] = trim((string) $card['tax_office']);
@@ -1307,23 +1359,28 @@ function erp_accounts_unlinked_contacts_sql($select)
  * Orders whose contact row is gone are not candidates: there is no card to
  * read. A contact that exists but names nobody (no name, no company) is
  * counted as skipped, so the screen can say why the button still shows it.
+ * One whose address is longer than an account holds is named instead, as its
+ * account has to be opened by hand.
  *
  * @param int $created_by
- * @return array ['created' => int, 'skipped' => int]
+ * @return array ['created' => int, 'skipped' => int, 'long_address' => string[]]
  */
 function erp_accounts_sync_contacts($created_by = 0)
 {
     $rows = (array) db_items(erp_accounts_unlinked_contacts_sql('DISTINCT orders.contact_id'));
 
     $created = 0;
+    $long_address = array();
 
     foreach ($rows as $row) {
-        if (erp_account_for_contact((int) $row['contact_id'], $created_by) > 0) {
+        if (erp_account_for_contact((int) $row['contact_id'], $created_by, null, $name) > 0) {
             $created++;
+        } elseif ($name !== '') {
+            $long_address[] = $name;
         }
     }
 
-    return array('created' => $created, 'skipped' => count($rows) - $created);
+    return array('created' => $created, 'skipped' => count($rows) - $created - count($long_address), 'long_address' => $long_address);
 }
 
 /**

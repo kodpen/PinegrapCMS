@@ -2817,6 +2817,12 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     </div>';
     };
 
+    // The filtered total keeps what was refunded on its orders.
+    $filter_refunded_minor = (int) db_value(
+        "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . "), 0)
+        FROM orders
+        WHERE orders.id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)");
+
     // The two filtered figures over the period before, of the same length.
     $previous_figures = db_item("SELECT COUNT(*) AS n, COALESCE(SUM(f.total), 0) AS t FROM ($orders_previous_sql) AS f");
     $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['t'] ?? 0));
@@ -2829,9 +2835,12 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // best sellers and the payment methods under it, read when it opens
     // (view_orders.php?summary=1). Open or closed is the person's, kept in
     // the browser as the list's columns are.
+    // Paper leaves the button bar out, and the period with it: a line only
+    // paper shows names it above the figures.
     $output_order_stats = '
+                <p class="d-none pg-print-block mb-3">' . h(lang('Period')) . ': ' . $output_date_range_time . '</p>
                 <section class="pg-card pg-figure-strip" aria-label="' . h(lang('Figures')) . '">'
-                    . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online')) . ')', '')
+                    . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')
                     . $strip_cell($filter_totals, h(lang('Total Sales Amount')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_total', '', $change_total)
                     . $strip_cell(h(pg_format_number((int) $number_of_results, 0)), h(lang('Orders')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_count', '', $change_count)
                     . $strip_cell($refund_pending_total_all, h(lang('Refund Pending')), '', ($refund_pending_total > 0) ? ' is-bad' : '') . '
@@ -2839,7 +2848,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_orders_summary_toggle" aria-expanded="false" aria-controls="pg_orders_summary" data-pg-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"><i class="bi bi-bar-chart" aria-hidden="true"></i>' . h(lang('Summary')) . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=' . h($list_tab) . '" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
-                </section>';
+                </section>
+                ' . pg_order_list_refunded_note_html($filter_totals_minor, $filter_refunded_minor);
 
     // The list named to the assistant: the heading, the period and the
     // toolbar's filters by their labels; the advanced filters' free text

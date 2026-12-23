@@ -33,12 +33,13 @@ function test_erp_receipt_refuses_a_document_that_is_not_an_invoice()
 
 	$post = substr($cash, strpos($cash, 'function erp_post_receipt($data)'));
 	$post = substr($post, 0, strpos($post, 'erp_invoice_open_amount($invoice)'));
-	pg_assert_contains('SELECT id, account_id, direction, doc_type,', $post, 'erp_post_receipt() reads the doc_type');
+	pg_assert_contains('erp_receipt_invoice_row($invoice_id, true)', $post, 'erp_post_receipt() reads the invoice');
 	pg_assert_contains('erp_receipt_invoice_refusal($invoice,', $post, 'and asks erp_receipt_invoice_refusal()');
 
 	$check = substr($cash, strpos($cash, 'function erp_post_receipt_check('));
 	$check = substr($check, 0, strpos($check, 'function erp_receipt_invoice_refusal('));
-	pg_assert_contains('SELECT id, account_id, direction, doc_type,', $check, 'erp_post_receipt_check() reads the doc_type');
+	pg_assert_contains('erp_receipt_invoice_row($invoice_id)', $check, 'erp_post_receipt_check() reads the same');
+	pg_assert_contains('SELECT id, account_id, direction, doc_type,', $cash, 'with its doc_type');
 	pg_assert_contains('erp_receipt_invoice_refusal($invoice,', $check, 'and asks the same');
 
 	$refusal = substr($cash, strpos($cash, 'function erp_receipt_invoice_refusal('));

@@ -60,14 +60,13 @@ function site_mails_as_read_calls()
 }
 
 // Without from_name a list of mails shows the bare address as the sender.
-// The two of application_jurors.php are known and still to be named.
 function test_site_mails_name_their_sender()
 {
 	$calls = site_mails_as_read_calls();
 	$nameless = array();
 
 	foreach ($calls as $place => $call) {
-		if ((strpos($call, "'from_name'") === false) && (strpos($place, 'application_jurors.php:') === false)) {
+		if (strpos($call, "'from_name'") === false) {
 			$nameless[] = $place;
 		}
 	}

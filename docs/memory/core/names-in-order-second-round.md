@@ -13,6 +13,6 @@ description: Which lists of names were moved from byte order (strcmp, asort, nat
 - Keys, codes, dates, signatures, file names, page addresses, lock names, @handles and carrier services: no reader looks for a letter there, or the order must be the same in every language.
 - `pg_catalog_browse_sort()` without intl, `ws_palette_people_order()`, `pg_rec_content_fold()`, `ws_wtable_sort_key()` and `pg_sw_list_sort_key()` place the Turkish letters themselves.
 - `pg_image_draw_data_compare()` is the twin of the script's `dataCompare()`: both change together or neither.
-- `pg_application_ranking()` orders categories as `edit_application_program.php` does again after it; the two change together.
+- An application programme's categories followed later, with other lists: `names-in-order-third-round.md`.
 
 Related: docs/memory/core/names-in-alphabet-order.md, docs/memory/ui/list-label-sort.md

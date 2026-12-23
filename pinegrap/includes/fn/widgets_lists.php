@@ -801,6 +801,8 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
     $open = '<!--pg-list:' . $nonce . ':';
     $sid  = (is_array($scope) && isset($scope['sid'])) ? (int)$scope['sid'] : 0;
     $templates = &_pg_sw_list_templates();
+    // An order's long code or answer breaks inside its place.
+    $breaks = is_array($scope) && isset($scope['kind']) && $scope['kind'] === 'order_view';
 
     for ($level = 0; $level < 4 && strpos($html, $open) !== false; $level++) {
         $spans = _pg_sw_lists_find($html, $nonce);
@@ -869,6 +871,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     if ($url !== '') $map[$text] = $url;
                 }
                 $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($t['html'], $map), $map));
+                if ($breaks) $filled = pg_sw_order_long_words($filled);
                 $out   .= pg_sw_uniquify_row_ids(pg_sw_uniquify_row_ids($filled, $t['n'], $i + 1), $sid, $copy + 1);
             }
         }

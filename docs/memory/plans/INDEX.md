@@ -115,6 +115,7 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- subscription-card-without-payment.md: Plan (owner 2026-12-23): a subscription whose order charges nothing today still saves the card on iyzico and Stripe, opens and renews; steps CS1-CS5
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each

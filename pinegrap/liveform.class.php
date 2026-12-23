@@ -1650,10 +1650,16 @@ class liveform {
 
         }
 
-        preg_match_all('/<input\s.*?>/is', $content, $input_matches, PREG_SET_ORDER);
+        // Each tag is replaced where it was found and the content is put together
+        // once per kind of field: a search of the whole content for every tag made
+        // the time grow with the fields times the size of the page.
+        preg_match_all('/<input\s.*?>/is', $content, $input_matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $filled = '';
+        $filled_to = 0;
 
         foreach ($input_matches as $input_match) {
-            $old_tag = $input_match[0];
+            list($old_tag, $old_offset) = $input_match[0];
 
             $new_tag = $old_tag;
 
@@ -1768,14 +1774,20 @@ class liveform {
 
             $new_tag = $this->add_error_style_to_tag($name, $new_tag);
 
-            $content = str_replace($old_tag, $new_tag, $content);
+            $filled .= substr($content, $filled_to, $old_offset - $filled_to) . $new_tag;
+            $filled_to = $old_offset + strlen($old_tag);
         }
 
-        preg_match_all('/(<select\s.*?>).*?<\/select>/is', $content, $select_matches, PREG_SET_ORDER);
+        $content = $filled . substr($content, $filled_to);
+
+        preg_match_all('/(<select\s.*?>).*?<\/select>/is', $content, $select_matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $filled = '';
+        $filled_to = 0;
 
         foreach ($select_matches as $select_match) {
-            $old_tag = $select_match[0];
-            $old_start_tag = $select_match[1];
+            list($old_tag, $old_offset) = $select_match[0];
+            $old_start_tag = $select_match[1][0];
 
             $new_tag = $old_start_tag;
 
@@ -1912,15 +1924,21 @@ class liveform {
 
             $new_tag = $this->add_error_style_to_tag($name, $new_tag);
 
-            $content = str_replace($old_tag, $new_tag . $options_html . '</select>', $content);
+            $filled .= substr($content, $filled_to, $old_offset - $filled_to) . $new_tag . $options_html . '</select>';
+            $filled_to = $old_offset + strlen($old_tag);
         }
 
-        preg_match_all('/(<textarea\s.*?>)(.*?)<\/textarea>/is', $content, $textarea_matches, PREG_SET_ORDER);
+        $content = $filled . substr($content, $filled_to);
+
+        preg_match_all('/(<textarea\s.*?>)(.*?)<\/textarea>/is', $content, $textarea_matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $filled = '';
+        $filled_to = 0;
 
         foreach ($textarea_matches as $textarea_match) {
-            $old_tag = $textarea_match[0];
-            $old_start_tag = $textarea_match[1];
-            $old_content = $textarea_match[2];
+            list($old_tag, $old_offset) = $textarea_match[0];
+            $old_start_tag = $textarea_match[1][0];
+            $old_content = $textarea_match[2][0];
 
             $new_tag = $old_start_tag;
 
@@ -1990,8 +2008,11 @@ class liveform {
                 $new_content = $old_content;
             }
 
-            $content = str_replace($old_tag, $new_tag . $new_content . '</textarea>', $content);
+            $filled .= substr($content, $filled_to, $old_offset - $filled_to) . $new_tag . $new_content . '</textarea>';
+            $filled_to = $old_offset + strlen($old_tag);
         }
+
+        $content = $filled . substr($content, $filled_to);
 
         // If a form id was passed, then inject the update content for just that one form
         // into the original full content.

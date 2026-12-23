@@ -45,12 +45,12 @@ function test_file_store_doors_copy_and_record_through_the_helpers()
 	$window = substr($window, (int) strpos($window, 'function pg_explorer_handle_file_save('));
 
 	foreach (array(
-		'an upload'               => array('pg_file_copy_new(', pg_test_function_source('pg_file_store_upload')),
+		'an upload'               => array('pg_photo_copy_new(', pg_test_function_source('pg_file_store_upload')),
 		'a paste'                 => array('pg_file_copy_new(', substr($paste, $start, (int) strpos($paste, "\n}\n", $start) - $start)),
 		'a folder paste'          => array('pg_file_copy_new(', pg_test_function_source('pg_explorer_copy_folder')),
 		'the File Manager upload' => array('pg_explorer_write_base64(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php')),
 		'an SVG conversion'       => array('pg_file_write_whole($copy_path', $window),
-		'the API upload'          => array('pg_file_copy_new(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php')),
+		'the API upload'          => array('pg_photo_copy_new(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php')),
 	) as $door => $parts) {
 		list($writer, $source) = $parts;
 		$copy = strpos($source, $writer);
@@ -67,7 +67,7 @@ function test_file_store_doors_copy_and_record_through_the_helpers()
 function test_file_store_no_query_that_ends_the_request_in_between()
 {
 	$api = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
-	$start = (int) strpos($api, 'pg_file_copy_new(');
+	$start = (int) strpos($api, 'pg_photo_copy_new(');
 	$between = substr($api, $start, (int) strpos($api, 'pg_file_record_new(') - $start);
 
 	foreach (array('api_form_picture_folder(', 'api_files_upload_folder(', 'api_files_dimensions_ready(') as $asks) {

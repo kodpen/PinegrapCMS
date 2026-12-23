@@ -6,7 +6,7 @@ module: email_address_moved
 
 ## Who does an e-mail's preferences link open the whole page for?
 - Only the person it was sent to (`pg_email_link_contact()`, visitor not signed in, right signature). The signature carries the contact's number: `sig=<contact id>-<mac>`, the mac over the contact and the address with `ENCRYPTION_KEY` (`pg_email_preferences_signature()`, `includes/fn/mail.php`).
-- That contact still has the address: the page, with that contact's lists. It moved, was deleted or merged away, or another contact has the address: the card below.
+- That contact still has the address: the page, with the lists of every contact of the address. It moved, was deleted or merged away, or another contact has the address: the card below.
 - A signature without a contact (the bare mac: a mail without a contact, a link sent before links carried one): the page of the address's contact, unless `audit_log` shows that a contact left the address (moved, emptied, deleted), whoever did it (`pg_email_left()`); then the card.
 - The page, its save, the system layout and the designed page all ask this function; `sig` is passed on as it is.
 

@@ -19,7 +19,7 @@ module: marketplace_pricing_settings, local_order
 - A payment page open while the rate changes: Stripe, PayPal and iyzico compare what was started with the order's total on the return and give the payment back when it moved. Read in the code, no service at hand.
 
 ## What stays as it is, asked and open?
-- A repeating ERP invoice writes the rate of its source for ever, and a subscription renewal splits its fixed charge at the first order's rate. Neither note settles whether they should follow the new rate; nothing was changed.
+- A repeating ERP invoice writes the rate of its source for ever; no note settles whether it should follow the new rate. A subscription renewal follows it, told beforehand (`subscriptions-renewal-tax-rate.md`).
 - A repeating expense copies the rate of its source; correcting the expense reaches the repeat (`erp/erp-expense-change-reaches-repeat.md`).
 
 ## What was found and left as an issue?

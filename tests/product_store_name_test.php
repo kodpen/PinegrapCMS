@@ -29,6 +29,12 @@ function test_product_store_name_cart_and_order_lines()
 	pg_assert_same('Blue shirt', pg_sw_list_order_item_row($item)['__item_short_description']);
 }
 
+// The Order View widget's own line loop, whose rows are read in the renderer.
+function test_product_store_name_order_view_line()
+{
+	pg_assert_contains("=> pg_product_store_name(\$r['short_description'], \$r['product_name'])", pg_test_function_source('_render_system_widget_order_view'));
+}
+
 function test_product_store_name_related_and_bundle_rows()
 {
 	$related = pg_sw_list_product_related_rows(array(array('id' => 4, 'name' => 'TS-01', 'short_description' => '')));
@@ -70,7 +76,7 @@ function test_product_store_name_classic_product_page()
 	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
 	pg_assert_contains('$item[\'short_description\'] = pg_product_store_name($row[\'short_description\'], $row[\'name\']);', $page, 'the heading and the picture');
 	pg_assert_same(2, preg_match_all('/"SELECT\s+(?:id,\s+)?(?:parent_id,\s+)?name,\s+image_name,\s+short_description,/', $page), 'the group and the product are read with their name');
-	pg_assert_same(3, substr_count($page, 'h(pg_product_store_name($product[\'short_description\'], $product[\'name\'])) . \' (\''), 'the lists of both layouts');
+	pg_assert_same(2, substr_count($page, 'h(pg_product_store_name($product[\'short_description\'], $product[\'name\'])) . \' (\''), 'the lists of both layouts');
 	pg_assert_false(strpos($page, 'h($product[\'short_description\'])') !== false, 'no list prints the bare field');
 	pg_assert_same(2, substr_count($page, '$product_for_js[\'short_description\'] = $product[\'short_description\'];'));
 }

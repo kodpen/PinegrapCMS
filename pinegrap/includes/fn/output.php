@@ -7555,6 +7555,12 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
     $page_type = $row['page_type'];
     $access_control_type = get_access_control_type($page_folder);
 
+    // Whether visitors have the page at all comes before who may open it.
+    $draft = pg_page_is_draft($page_folder);
+    $times = pg_page_schedule_times(array($page_id));
+    $times = isset($times[(int) $page_id]) ? $times[(int) $page_id] : array('publish_at' => 0, 'unpublish_at' => 0);
+    $facts = pg_page_schedule_facts($draft, $times['publish_at'], $times['unpublish_at'], 'pg_page_schedule_label');
+
     $facts[] = array('label' => lang('Access'), 'text' => get_access_control_type_name($access_control_type));
 
     if ($page_type != '') {
@@ -7686,7 +7692,8 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
         $facts[] = $fact;
     }
 
-    if ($row['sitemap'] == 1) {
+    // A draft is out of the sitemap for being one, which its status says.
+    if (($row['sitemap'] == 1) && !$draft) {
 
         if (($access_control_type == 'public') && ($row['folder_archived'] == 0)) {
             $sitemap = lang('Included');

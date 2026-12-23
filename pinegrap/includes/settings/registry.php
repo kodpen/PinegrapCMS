@@ -420,7 +420,7 @@ function pg_settings_categories()
                 'pgset-booking-staff'    => pg_settings_keywords(lang('booking, appointment, staff, working hours, opening hours, time off, holiday, day off, schedule')),
                 'pgset-booking-policy'   => pg_settings_keywords(lang('booking, appointment, lead time, horizon, cancellation, reschedule, hold, reminder, confirmation')),
                 'pgset-booking-messages' => pg_settings_keywords(lang('booking, appointment, reminder, mail, e-mail, text message, SMS, campaign profile, notification')),
-                'pgset-booking-texts'    => pg_settings_keywords(lang('booking, appointment, widget, text, heading, message')),
+                'pgset-booking-texts'    => pg_settings_keywords(lang('booking, appointment, widget, text, message')),
             ),
             'lists' => array(
                 'booking_service' => 2,

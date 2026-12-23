@@ -444,8 +444,12 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
 
     $name = trim($text($ship_to, 'first_name') . ' ' . $text($ship_to, 'last_name'));
 
+    $company = $text($ship_to, 'company');
+
+    // A company with nobody named is the name itself, not written twice.
     if ($name === '') {
-        $name = $text($ship_to, 'company');
+        $name = $company;
+        $company = '';
     }
 
     $lines = array();
@@ -478,6 +482,7 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
         'order_number' => $text($order, 'order_number'),
         'recipient'    => array(
             'name'       => $name,
+            'company'    => $company,
             'email'      => $text($order, 'billing_email_address'),
             'phone'      => $text($ship_to, 'phone_number'),
             'address_1'  => $text($ship_to, 'address_1'),

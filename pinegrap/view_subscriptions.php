@@ -218,7 +218,7 @@ if ($subscription_id > 0) {
             </div>
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Renewal orders')) . '</h2>
-                <div class="card-body p-0">' . (($output_orders !== '') ? '
+                <div class="card-body p-0 table-responsive">' . (($output_orders !== '') ? '
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
@@ -236,7 +236,7 @@ if ($subscription_id > 0) {
             </div>
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('History')) . '</h2>
-                <div class="card-body p-0">
+                <div class="card-body p-0 table-responsive">
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>

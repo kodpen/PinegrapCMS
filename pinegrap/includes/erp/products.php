@@ -598,6 +598,51 @@ function erp_product_line_data($product_id)
 }
 
 /**
+ * The tax rate a line starts with when its product is picked: the product's
+ * own, or the zone rate of the account's address (the store's, without an
+ * account) when the product leaves it to the zone.
+ *
+ * @param array $row         products row: tax_rate
+ * @param int   $account_id
+ * @return array ['rate' => float, 'source' => 'product' | 'zone']
+ */
+function erp_product_line_rate($row, $account_id = 0)
+{
+    if (isset($row['tax_rate']) && ($row['tax_rate'] !== '')) {
+        return array('rate' => (float) $row['tax_rate'], 'source' => 'product');
+    }
+
+    return array(
+        'rate' => ((int) $account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate(),
+        'source' => 'zone',
+    );
+}
+
+/**
+ * What erp_product_line_rate() reads of several products. A product deleted
+ * or in the Recycle Bin is left out.
+ *
+ * @param int[] $ids
+ * @return array  product id => row
+ */
+function erp_product_rate_rows(array $ids)
+{
+    $out = array();
+    $ids = array_filter(array_unique(array_map('intval', $ids)));
+
+    if (!$ids) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT p.id, p.tax_rate FROM products p
+        WHERE p.id IN ('" . implode("','", $ids) . "')" . pg_catalog_bin_live_sql('p')) as $row) {
+        $out[(int) $row['id']] = $row;
+    }
+
+    return $out;
+}
+
+/**
  * A products row as the editor wants it.
  *
  * price is kurus, the way the editor works with money. tax_rate is the rate
@@ -614,7 +659,7 @@ function erp_product_for_line($row, $account_id = 0)
     $price = (int) $row['price'];
     $tracked = ((int) ($row['inventory'] ?? 0) === 1);
 
-    $own_rate = (isset($row['tax_rate']) && ($row['tax_rate'] !== null) && ($row['tax_rate'] !== ''));
+    $line_rate = erp_product_line_rate($row, $account_id);
 
     // What the product has cost the store (includes/erp/stock.php): the line
     // editor prices a purchase at the last purchase and shows the average on
@@ -626,8 +671,8 @@ function erp_product_for_line($row, $account_id = 0)
         'name' => (trim((string) ($row['short_description'] ?? '')) !== '') ? trim((string) $row['short_description']) : (string) $row['name'],
         'sku' => (string) $row['name'],
         'price' => $price,
-        'tax_rate' => $own_rate ? (float) $row['tax_rate'] : (((int) $account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate()),
-        'tax_rate_source' => $own_rate ? 'product' : 'zone',
+        'tax_rate' => $line_rate['rate'],
+        'tax_rate_source' => $line_rate['source'],
         'enabled' => ((int) ($row['enabled'] ?? 1) === 1),
         'stock' => $tracked ? (int) $row['inventory_quantity'] : null,
         'out_of_stock' => $tracked ? (((int) ($row['out_of_stock'] ?? 0) === 1) || ((int) $row['inventory_quantity'] <= 0)) : false,

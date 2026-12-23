@@ -75,7 +75,7 @@ function erp_invoice_returned_total($invoice_id)
  */
 function erp_receipt_open_invoices_sql()
 {
-    return "SELECT i.id, i.account_id, i.full_number, i.issue_date, i.currency,
+    return "SELECT i.id, i.account_id, i.full_number, i.issue_date, i.currency, i.exchange_rate,
             (i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) AS open_amount
         FROM erp_invoices i
         LEFT JOIN (SELECT r.parent_invoice_id, SUM(r.grand_total) AS returned

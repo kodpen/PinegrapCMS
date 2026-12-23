@@ -989,10 +989,13 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
 
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php';
+
     $signed_in  = _pg_acct_signed_in();
     $contact_id = 0;
     $email      = '';
     $opt_in     = 0;
+    $proven     = false;
     $link_id    = (isset($_GET['id']) && is_scalar($_GET['id'])) ? trim((string)$_GET['id']) : '';
     $link_sig   = (isset($_GET['sig']) && is_scalar($_GET['sig'])) ? trim((string)$_GET['sig']) : '';
 
@@ -1005,6 +1008,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         if (is_array($user)) {
             $email      = (string)$user['user_email'];
             $contact_id = (int)$user['user_contact'];
+            $proven     = pg_email_account_proven($viewer['id']);
         }
     } elseif ($link_id !== '' && $link_sig !== '') {
         $linked = str_rot13((string)base64_decode($link_id));
@@ -1012,7 +1016,8 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
             $contact_id = pg_email_link_contact($linked, $link_sig);
             if ($contact_id > 0) {
-                $email = $linked;
+                $email  = $linked;
+                $proven = true;
             }
         }
     }
@@ -1021,25 +1026,19 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             array('show_form' => false, 'is_signed_in' => false, 'is_signed_out' => true, 'has_contact_groups' => false, 'no_contact_groups' => true),
             array('__my_account_url'), 'email_preferences');
     }
-    if ($contact_id > 0) {
-        $opt_in = (int)db_value("SELECT opt_in FROM contacts WHERE id = '" . $contact_id . "'");
+    $lists = array();
+    if (!$viewer['sample'] || !$signed_in) {
+        $opt_in = (int)pg_email_opt_in_shown($contact_id, $email, $proven);
+        $lists  = pg_email_lists_shown($contact_id, $email, $proven);
     }
 
-    // The lists the contact may see, and whether they are on each.
+    // The lists the person may see, and whether they are on each.
     $groups = array();
     foreach ((array)db_items(
         "SELECT id, name, description, email_subscription_type FROM contact_groups
          WHERE email_subscription = '1' ORDER BY name") as $g) {
-        $member = $contact_id > 0 && db_value(
-            "SELECT contact_id FROM contacts_contact_groups_xref
-             WHERE contact_id = '" . $contact_id . "' AND contact_group_id = '" . (int)$g['id'] . "' LIMIT 1");
-        if ($g['email_subscription_type'] !== 'open' && !$member) continue;
-        $on = false;
-        if ($member) {
-            $o = db_item("SELECT opt_in FROM opt_in WHERE contact_id = '" . $contact_id . "' AND contact_group_id = '" . (int)$g['id'] . "' LIMIT 1");
-            $on = !is_array($o) || (int)$o['opt_in'] === 1;
-        }
-        $g['on'] = $on;
+        if ($g['email_subscription_type'] !== 'open' && !isset($lists[(int)$g['id']])) continue;
+        $g['on'] = !empty($lists[(int)$g['id']]);
         $groups[] = $g;
     }
 
