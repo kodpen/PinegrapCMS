@@ -5,7 +5,7 @@ description: Plan task-fields-on-cards, what each step TC1-TC6 changes: the limi
 
 ## TC1: what changes in the limits and the reads?
 - `WS_TASK_FIELDS_ON_CARD_MAX`, the refusal `card_full`, its sentence and `tf_card_max` go: `ws_task_field_rules()`, `ws_task_fields_for_card()`, `ws_task_field_window()`, `ws_task_field_error_text()`, `ws_task_field_js_strings()`. `WS_TASK_FIELDS_MAX` becomes 50.
-- A field made without `on_card` starts on the card, at every door (screen, API, MCP); a field a site holds keeps its switch.
+- A field made without `on_card` starts on the card, at every door (screen, API, MCP); an older field keeps its switch.
 - The window "Task fields" loses its foot sentence about two fields (`workspace_task_fields.js`); a third switch saves.
 - One function gives the card parts for tasks of mixed channels: one read of a channel's fields and one of the people a request, however many tasks. `ws_task_field_board_lines()` calls it. A part gains `type`, and a person's user id.
 - `field_line` on `ws_tasks_status_board()` (My Tasks' Board), on the list reads behind `taskRows()` and My Tasks' List, and in the task card message's data. The shared board page gets none.
@@ -33,7 +33,7 @@ description: Plan task-fields-on-cards, what each step TC1-TC6 changes: the limi
 - Filtered in the read itself, for Board and List (`workspace/workspace-channel-board-list-read.md`); the API's board and task list reads take the same filter; schema and MCP in the same PR.
 
 ## TC6: what does a Trello import keep of custom fields?
-- `customFields` become the new channel's task fields: checkbox, date, number and text as they are, a list as a status with its choices in the nearest tones. `customFieldItems` become the tasks' values.
+- `customFields` become the new channel's task fields: checkbox, date, number and text as they are, a list as a status with its choices. `customFieldItems` become the tasks' values.
 - A field Trello shows on the card's front (`display.cardFront`) is marked "On the card". The preview counts the fields in its summary; the warning `custom_fields` goes (`board_import_trello.php`).
 - Corrects `workspace/workspace-board-import-trello.md` and the "Not kept" line of `workspace-board-trello-compare.md`.
 
