@@ -84,22 +84,14 @@ if ($order_lookup_refused) {
 // orders.tracking_code, which is the campaign code the visitor arrived with
 // (?t=, stored beside the utm_* fields) and reads on an invoice as the number
 // the customer is supposed to hand to the courier.
-$tracking_numbers = array();
-
-$tracking_rows = db_items("SELECT number FROM shipping_tracking_numbers
+$tracking_rows = db_items("SELECT ship_to_id, number FROM shipping_tracking_numbers
     WHERE (order_id = '" . e($order_id) . "') AND (TRIM(number) != '')
     ORDER BY id ASC");
-
-if (is_array($tracking_rows)) {
-    foreach ($tracking_rows as $tracking_row) {
-        $tracking_numbers[] = trim((string)$tracking_row['number']);
-    }
-}
 
 // Items: the display name is the short description (falling back to the
 // Product ID), the SKU column is the Product ID (order_items.product_name).
 $items = db_items(
-    "SELECT oi.id AS item_id, oi.product_name,
+    "SELECT oi.id AS item_id, oi.ship_to_id, oi.product_name,
             oi.quantity, oi.price, oi.recurring_start_date,
             p.short_description, p.recurring, p.start
      FROM order_items oi
@@ -117,16 +109,25 @@ $print_lines = pg_order_print_lines(
     (ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce')
 );
 
-// Shipping address (first complete ship_to row).
-$ship_to = db_item(
-    "SELECT first_name, last_name, company, phone_number,
+// The shipping addresses, each with its own parcels when there are several.
+$ship_tos = db_items(
+    "SELECT id, first_name, last_name, company, phone_number,
             address_1, address_2, " . (pg_ship_to_district_ready() ? "district, " : "") . "city, state, zip_code, country
      FROM ship_tos
      WHERE order_id = '" . e($order_id) . "' AND complete = 1
-     ORDER BY id ASC
-     LIMIT 1"
+     ORDER BY id ASC"
 );
-if (!is_array($ship_to)) $ship_to = array();
+$shipping = pg_order_print_addresses(
+    is_array($ship_tos) ? $ship_tos : array(),
+    is_array($tracking_rows) ? $tracking_rows : array()
+);
+
+// Under a line of an order sent to several addresses: the one it goes to.
+$line_address = function ($item) use ($shipping) {
+    $address = $shipping['addresses'][(int)$item['ship_to_id']] ?? null;
+    return (($address !== null) && ($address['line_label'] !== ''))
+        ? '<div class="to">' . h($address['line_label']) . '</div>' : '';
+};
 
 // Site name from the boot-time config constants (init.php), hostname as a last resort.
 $site_name = '';
@@ -166,20 +167,6 @@ $billing_lines = array_filter(array(
     (string)$order['billing_email_address'],
 ));
 
-$shipping_name = trim((string)($ship_to['first_name'] ?? '') . ' ' . (string)($ship_to['last_name'] ?? ''));
-$shipping_lines = array();
-if (!empty($ship_to)) {
-    $shipping_lines = array_filter(array(
-        $shipping_name,
-        (string)($ship_to['company'] ?? ''),
-        (string)($ship_to['address_1'] ?? ''),
-        (string)($ship_to['address_2'] ?? ''),
-        implode(' ', pg_legal_document_city_line($ship_to['zip_code'] ?? '', $ship_to['district'] ?? '', $ship_to['city'] ?? '', $ship_to['state'] ?? '')),
-        pg_order_view_country($ship_to['country'] ?? ''),
-        (string)($ship_to['phone_number'] ?? ''),
-    ));
-}
-
 // The status as the panel names it, not its stored code.
 $order_status_labels = array(
     'incomplete' => lang('Incomplete'),
@@ -216,8 +203,9 @@ header('Content-Type: text/html; charset=utf-8');
     .hdr h1{margin:0;font-size:1.75rem}
     .hdr .meta{text-align:right;font-size:.9rem;color:#6c757d}
     .hdr .meta strong{color:#212529;display:block;font-size:1.1rem}
-    .addrs{display:flex;gap:2rem;margin-bottom:1.5rem}
-    .addrs .col{flex:1}
+    .addrs{display:flex;flex-wrap:wrap;gap:1.25rem 2rem;margin-bottom:1.5rem}
+    .addrs .col{flex:1 1 13rem;min-width:0}
+    .to{font-size:.85rem;color:#6c757d}
     .addrs h3{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:0 0 .5rem}
     .addrs .lines{font-size:.95rem}
     table{width:100%;border-collapse:collapse;margin-bottom:1rem}
@@ -233,13 +221,22 @@ header('Content-Type: text/html; charset=utf-8');
     .actions{max-width:820px;margin:0 auto 1rem;text-align:right}
     .actions button{background:#0d6efd;color:#fff;border:0;padding:.55rem 1.25rem;border-radius:.35rem;font-size:.95rem;cursor:pointer}
     .actions button:hover{background:#0b5ed7}
+    /* On a phone the item name keeps room beside the figures. */
+    @media screen and (max-width:600px){
+        body{padding:.5rem}
+        .invoice{padding:1rem}
+        th{font-size:.7rem}
+        td{font-size:.85rem}
+        th:first-child,td:first-child{min-width:7.5rem}
+        .totals{width:100%}
+    }
     @media print{
         body{padding:0;background:#fff}
         .invoice{box-shadow:none;padding:1rem;max-width:none}
         .actions{display:none}
-        /* A line, the totals and the address block never split between two
+        /* A line, the totals and an address never split between two
            sheets; the item heading (a <thead>) repeats on each. */
-        tr,.totals,.addrs{break-inside:avoid}
+        tr,.totals,.addrs .col{break-inside:avoid}
     }
 </style>
 </head>
@@ -276,16 +273,21 @@ header('Content-Type: text/html; charset=utf-8');
                 <?php endforeach; ?>
             </div>
         </div>
-        <?php if (!empty($shipping_lines)): ?>
-            <div class="col">
-                <h3><?= h(lang('Shipping Address')) ?></h3>
-                <div class="lines">
-                    <?php foreach ($shipping_lines as $ln): ?>
-                        <div><?= h($ln) ?></div>
-                    <?php endforeach; ?>
+        <?php foreach ($shipping['addresses'] as $address): ?>
+            <?php if (!empty($address['lines'])): ?>
+                <div class="col">
+                    <h3><?= h($address['heading']) ?></h3>
+                    <div class="lines">
+                        <?php foreach ($address['lines'] as $ln): ?>
+                            <div><?= h($ln) ?></div>
+                        <?php endforeach; ?>
+                        <?php if (!empty($address['parcels'])): ?>
+                            <div class="to"><?= h(lang('Tracking Numbers')) ?>: <?= h(implode(', ', $address['parcels'])) ?></div>
+                        <?php endif; ?>
+                    </div>
                 </div>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
+        <?php endforeach; ?>
     </div>
 
     <table>
@@ -305,7 +307,7 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?></td>
+                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
                     <td><?= h((string)$it['product_name']) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
                     <td class="num"><?= h($fmt($unit)) ?></td>
@@ -342,7 +344,7 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?></td>
+                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
                         <td><?= h(date('d.m.Y', strtotime((string)$it['starts']))) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= h($fmt((int)$it['price'])) ?></td>
@@ -360,8 +362,8 @@ header('Content-Type: text/html; charset=utf-8');
         <?php if (!empty($order['transaction_id'])): ?>
             <div><?= h(lang('Transaction ID')) ?>: <?= h((string)$order['transaction_id']) ?></div>
         <?php endif; ?>
-        <?php if (!empty($tracking_numbers)): ?>
-            <div><?= h(lang('Tracking Numbers')) ?>: <?= h(implode(', ', $tracking_numbers)) ?></div>
+        <?php if (!empty($shipping['parcels'])): ?>
+            <div><?= h(lang('Tracking Numbers')) ?>: <?= h(implode(', ', $shipping['parcels'])) ?></div>
         <?php endif; ?>
         <?php if (!empty($order['special_offer_code'])): ?>
             <div><?= h(lang('Special Offer Code')) ?>: <?= h((string)$order['special_offer_code']) ?></div>
