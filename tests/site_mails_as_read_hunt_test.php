@@ -113,3 +113,11 @@ function test_site_mails_survey_buttons_wrap()
 	pg_assert_false(strpos($html, '<td') !== false, 'no single row of cells');
 	pg_assert_same(10, substr_count($html, '</a> <a '), 'a space to break the row at');
 }
+
+function test_site_mails_long_request_address_wraps()
+{
+	$html = pg_waf_ban_notice_email_html(array('subject' => '192.0.2.1', 'ip' => '192.0.2.1', 'minutes' => 60, 'rule' => 'sqli'),
+		array(array('when' => 0, 'method' => 'GET', 'url' => '/' . str_repeat('a', 200), 'hits' => 1, 'rule' => 'sqli')), 'https://example.com/');
+
+	pg_assert_contains('word-break: break-all;">/aaa', $html, 'the request\'s address breaks');
+}
