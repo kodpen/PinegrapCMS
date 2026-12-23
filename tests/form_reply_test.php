@@ -31,8 +31,8 @@ function test_form_reply_mark_sql()
 	pg_assert_same(pg_form_reply_sql(), pg_form_reply_sql(array('c')), 'a non-string alias falls back');
 }
 
-// Answered: a published comment in the thread on any page or none, by a
-// signed-in person other than the submitter.
+// Answered: the newest published comment of the thread, on any page or
+// none, is by a signed-in person other than the submitter.
 function test_form_reply_answered_sql()
 {
 	$sql = pg_form_answered_sql();
@@ -44,6 +44,23 @@ function test_form_reply_answered_sql()
 	pg_assert_contains('answer_comment.created_user_id <> forms.user_id', $sql, 'not the submitter');
 	pg_assert_false(strpos($sql, 'page_id') !== false, 'any page or none');
 	pg_assert_contains('answer_comment.item_id = f.id', pg_form_answered_sql('f'), 'forms alias');
+	pg_assert_contains('answer_comment.created_user_id <> f.user_id', pg_form_answered_sql('f'), 'forms alias, the submitter');
+}
+
+// The last word decides: the author is asked of the newest published comment
+// alone, so a visitor who writes after a reply opens the record again. Who
+// wrote it is no condition of the search, else an older reply would be found
+// behind the visitor's words.
+function test_form_reply_answered_by_the_newest_comment()
+{
+	$sql = pg_form_answered_sql();
+
+	pg_assert_contains('ORDER BY answer_comment.created_timestamp DESC, answer_comment.id DESC LIMIT 1', $sql, 'the newest; of one second the later row');
+
+	$where = (string) strstr($sql, ' WHERE ');
+	pg_assert_true($where !== '', 'the search');
+	pg_assert_false(strpos($where, 'created_user_id') !== false, 'the author does not narrow the search');
+	pg_assert_true((strpos($sql, '(COALESCE(') === 0) && (substr($sql, -9) === ', 0) = 1)'), 'a thread without a comment is 0, never NULL, under NOT');
 }
 
 // The text is trimmed and its line breaks made "\n"; nothing else changes.

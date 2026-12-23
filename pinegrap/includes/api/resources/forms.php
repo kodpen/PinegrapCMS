@@ -738,8 +738,9 @@ function api_form_submission_present($row, $values) {
 		// panel's record screen otherwise (api_form_submission_preview()).
 		'preview_url'       => $preview['url'],
 		'preview_kind'      => $preview['kind'],
-		// Someone of the staff wrote to the person who sent it: a reply from
-		// the panel or the API, or a comment in its conversation on the site
+		// The staff had the last word with the person who sent it: a reply
+		// from the panel or the API, or a comment in its conversation on the
+		// site, with nothing from that person after it
 		// (pg_form_answered_sql(), the Submitted Forms screen's "Answered").
 		'answered'          => !empty($row['answered']),
 		// A public record's own SEO score (includes/fn/seo_record.php), set

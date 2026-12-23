@@ -13,10 +13,11 @@
  * (pg_form_reply_out_sql()): the panel's lists of comments, its dashboard
  * figures, Edit Comment and the external API never show a reply.
  *
- * "Answered" (pg_form_answered_sql()) is a published comment in the
- * submission's thread, on any page or none, written by a signed-in person
- * other than the submitter: a panel reply or a staff comment in the
- * conversation on the site.
+ * "Answered" (pg_form_answered_sql()) follows the last word: the newest
+ * published comment in the submission's thread, on any page or none, is by a
+ * signed-in person other than the submitter, a panel reply or a staff
+ * comment in the conversation on the site. When the submitter writes after
+ * it, the submission waits again.
  *
  * A content form (pg_form_is_content()) is one whose records are published
  * pages: the blog form and every collection. Its records wait for no reply,
@@ -74,11 +75,13 @@ function pg_form_reply_out_sql($alias = 'comments')
 }
 
 /**
- * The condition true for a submission that was answered: a published
- * comment in its thread, on any page or none, written by a signed-in person
- * other than the submitter. A guest comment (created_user_id 0) is never an
- * answer: in a conversation on the site only the submitter writes as a
- * guest.
+ * The condition true for a submission that was answered: the newest
+ * published comment in its thread, on any page or none, is by a signed-in
+ * person other than the submitter. A guest comment (created_user_id 0) is
+ * never an answer: in a conversation on the site only the submitter writes
+ * as a guest. A comment waiting for approval does not count until it is
+ * published. The answer is 0 or 1, never NULL, so a caller may put NOT
+ * before it.
  *
  * @param string $forms_alias the forms table's name or alias in the query
  * @return string a parenthesised SQL condition
@@ -87,12 +90,13 @@ function pg_form_answered_sql($forms_alias = 'forms')
 {
     $f = pg_form_reply_alias($forms_alias, 'forms');
 
-    return "(EXISTS (SELECT 1 FROM comments AS answer_comment"
+    return "(COALESCE((SELECT ((answer_comment.created_user_id > 0)"
+        . " AND (answer_comment.created_user_id <> $f.user_id))"
+        . " FROM comments AS answer_comment"
         . " WHERE (answer_comment.item_type = 'submitted_form')"
         . " AND (answer_comment.item_id = $f.id)"
         . " AND (answer_comment.published = '1')"
-        . " AND (answer_comment.created_user_id > 0)"
-        . " AND (answer_comment.created_user_id <> $f.user_id)))";
+        . " ORDER BY answer_comment.created_timestamp DESC, answer_comment.id DESC LIMIT 1), 0) = 1)";
 }
 
 /**
