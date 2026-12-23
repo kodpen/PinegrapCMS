@@ -111,7 +111,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.div('d-flex flex-wrap align-items-center gap-2 small mt-4', _sdT('Emergency Line'), [
                 kit.icon('bi-telephone-fill', 'text-danger'),
                 kit.h('span', _sdT('Burst pipe or no power? Our emergency line:'), 'text-body-secondary'),
-                kit.link(phone, phoneHref, 'fw-semibold link-primary text-nowrap', _sdT('Emergency Link'))
+                kit.link(phone, phoneHref, 'fw-semibold link-body-emphasis text-nowrap', _sdT('Emergency Link'))
             ])
         ]), { effect: 'slide-up', trigger: 'load', duration: 800 });
         var top = kit.div('d-flex align-items-start justify-content-between gap-3 mb-3', _sdT('Job'), [

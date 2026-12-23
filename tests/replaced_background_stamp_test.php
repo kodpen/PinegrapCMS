@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A picture replaced under its name shows at once wherever a page draws it:
- * pg_version_assets() (includes/fn/output.php) also stamps a CSS background
+ * pg_version_assets() (includes/fn/asset_version.php) also stamps a CSS background
  * (a style attribute, a <style> block), a video's poster and an address with
  * a #fragment, beside src, href and srcset.
  *

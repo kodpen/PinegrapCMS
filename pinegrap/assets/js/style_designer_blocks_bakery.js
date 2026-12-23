@@ -71,7 +71,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // ── Fresh from the oven hero ────────────────────────────────────────

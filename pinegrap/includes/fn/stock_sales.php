@@ -695,7 +695,7 @@ function pg_order_stock_take_again($order_id, $source)
             create_notification(array(
                 'action'     => 'out_stock',
                 'type'       => 'warning',
-                'title'      => $row['name'] . ' - ' . $row['short_description'],
+                'title'      => pg_product_pair_name($row['name'], $row['short_description']),
                 'product_id' => $product_id));
         }
 

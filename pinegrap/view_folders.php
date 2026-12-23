@@ -5585,7 +5585,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // corner keeps it readable as a group rather than a product.
             if (item.image_name && withPicture) {
                 return '<span class="thumb-wrap">' +
-                    lazyThumb(thumbUrl(path + item.image_name)) +
+                    lazyThumb(thumbUrl(item.image_url)) +
                     '<span class="access-badge bi ' + groupIcon + ' fg-primary"></span></span>';
             }
 
@@ -5599,7 +5599,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // the two are told apart at a glance.
             if (item.image_name && withPicture) {
                 return '<span class="thumb-wrap">' +
-                    lazyThumb(thumbUrl(path + item.image_name)) +
+                    lazyThumb(thumbUrl(item.image_url)) +
                     '<span class="access-badge bi bi-box2-heart fg-secondary"></span></span>';
             }
 
@@ -7352,7 +7352,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             ' pg-display-4 fg-primary"></span></div>';
 
         if ((item.kind === 'product') && item.image_name) {
-            head = '<img class="preview-media" draggable="false" src="' + esc(path + item.image_name) + '" alt="" />';
+            head = '<img class="preview-media" draggable="false" src="' + esc(item.image_url) + '" alt="" />';
         }
 
         // First, because on the site this is the row's name.
@@ -7477,7 +7477,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if ((item.kind === 'product') || (item.kind === 'group')) {
 
             return item.image_name
-                ? ('<img draggable="false" src="' + esc(path + item.image_name) + '" alt="" />')
+                ? ('<img draggable="false" src="' + esc(item.image_url) + '" alt="" />')
                 : ('<div class="text-center empty-note"><i class="bi ' + ((item.kind === 'group') ? 'bi-boxes' : 'bi-box2-heart') + ' pg-display-1 d-block mb-3"></i>' + esc(L.no_preview) + '</div>');
         }
 

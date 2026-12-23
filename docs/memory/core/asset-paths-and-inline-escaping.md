@@ -5,7 +5,7 @@ description: Local asset paths decoded before the parent-folder check, design as
 
 ## How does pg_asset_path() keep to its roots?
 - Symptom (#7673): the `..` check ran before `rawurldecode()`, so `/%2e%2e/%2e%2e/etc/x.css` passed and `is_file()`/`filemtime()` ran outside the asset roots; the `?v=` version leaked whether a file existed and its time.
-- Now `pg_asset_decoded_path()` (`includes/fn/output.php`, pure) decodes first, then refuses an empty path, a `..`, a backslash or a NUL byte. `pg_asset_path()` also takes a file only when its `realpath()` lies under the `realpath()` of its root (`FILE_DIRECTORY_PATH`, then the web root `dirname(PG_FUNCTIONS_DIR)`), so a symbolic link out of the root gets no version either. Test: `tests/asset_paths_test.php`.
+- Now `pg_asset_decoded_path()` (`includes/fn/asset_version.php`, pure) decodes first, then refuses an empty path, a `..`, a backslash or a NUL byte. `pg_asset_path()` also takes a file only when its `realpath()` lies under the `realpath()` of its root (`FILE_DIRECTORY_PATH`, then the web root `dirname(PG_FUNCTIONS_DIR)`), so a symbolic link out of the root gets no version either. Test: `tests/asset_paths_test.php`.
 
 ## Which design asset names are written to disk?
 - Symptom (#7705): `pg_designer_sync_asset_files()` wrote `FILE_DIRECTORY_PATH . '/' . name` for every `css`/`js`/`json` entry of a design save's `style_custom_css` / `style_custom_js`, so a name like `../../assets/js/backend.min.js` (any user with design write) overwrote files outside `data/files/` and added a `files` row with that name.

@@ -946,6 +946,19 @@ function pg_sheet_shortened_number($cell)
 }
 
 /**
+ * What an import's result says about a cell it left empty because the
+ * spreadsheet shortened it (pg_sheet_shortened_number()).
+ *
+ * @param string $heading the file's heading
+ * @param string $cell
+ * @return string plain text
+ */
+function pg_sheet_shortened_number_problem($heading, $cell)
+{
+    return lang(array('string' => 'Column {var:1}: the spreadsheet shortened the number to {var:2}, so it was left empty. Format the column as text and save the file again.', 'vars' => array($heading, trim((string) $cell))));
+}
+
+/**
  * Whether a cell is what a spreadsheet leaves of a stored number when it
  * opens an exported file and saves it: the leading zeros or the plus sign
  * dropped (06100 comes back as 6100), or a long number shortened to

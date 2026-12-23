@@ -300,9 +300,9 @@ $show_facts = function ($sample_key = 'solar_tour', $class = 'list-unstyled smal
 // The state of a telescope night as a pill, bound to its Status field: the
 // staff's word (On, Called Off, Moved), never a weather feed.
 $night_status_badge = function ($text) use ($el, $icon, $span, $bind) {
-    return $el('span', 'badge text-bg-primary d-inline-flex align-items-center gap-1', lang('Night Status'), array(
+    return $el('span', 'pg-hide-if-empty badge text-bg-primary d-inline-flex align-items-center gap-1', lang('Night Status'), array(
         $icon('bi-moon-stars'),
-        $span($text, '', lang('Status'), $bind('status')),
+        $span($text, 'pg-field-value', lang('Status'), $bind('status')),
     ));
 };
 
@@ -354,9 +354,9 @@ $night_card = function ($sample_key = 'saturn') use ($el, $para, $span, $link, $
 $night_facts = function ($sample_key = 'saturn', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $bind_date, $nights, $night_place, $night_status, $show_on) {
     $n = $nights[$sample_key];
     $row = function ($label, $text, $token, $class = 'fw-semibold text-end') use ($el, $span, $bind) {
-        return $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
+        return $el('li', 'pg-hide-if-empty d-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
             $span($label, 'text-body-secondary', lang('Label')),
-            $span($text, $class, $label, $bind($token)),
+            $span($text, 'pg-field-value ' . $class, $label, $bind($token)),
         ));
     };
     return $el('ul', $class, lang('Night Facts'), array(

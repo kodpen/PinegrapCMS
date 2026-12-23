@@ -53,10 +53,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on the grey
-    // band the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // A campaign's progress: a <progress> whose value is the percent
@@ -162,7 +162,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return kit.section('py-5 bg-body-tertiary', _sdT('Charity (Campaigns)'), [
             kit.div('d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', _sdT('Section Header'), [
                 kit.div('', _sdT('Section Title'), [
-                    eyebrow(_sdT('Campaigns'), 'text-body-secondary'),
+                    eyebrow(_sdT('Campaigns')),
                     kit.h('h2', _sdT('Campaigns that need you now'), 'h2 fw-bold mb-0')
                 ]),
                 kit.link(_sdT('All Campaigns'), '#', 'btn btn-secondary px-4', _sdT('Link'))

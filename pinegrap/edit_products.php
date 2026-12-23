@@ -185,6 +185,7 @@ if (!$_POST) {
                     $number_of_too_large_price_products = 0;
                     $number_of_too_large_quantity_products = 0;
                     $number_of_price_changed_products = 0;
+                    $price_changed_ids = array();
                     $number_of_quantity_changed_products = 0;
                     $number_of_binned_products = 0;
                     $change_besides_price = pg_products_mass_change_besides_price($_POST, $quantity_value);
@@ -312,6 +313,7 @@ if (!$_POST) {
 							} else {
 								$sql_new_prices = "price = '" . e($price) . "',";
 								$number_of_price_changed_products++;
+								$price_changed_ids[] = (int) $product_id;
 							}
 						}
                     
@@ -574,7 +576,7 @@ if (!$_POST) {
                         // Only when a price really moved: a refused cut
                         // keeps the old price and has its own error.
                         if ($number_of_price_changed_products > 0) {
-                            $changes[] = lang('price changed');
+                            $changes[] = pg_products_mass_price_note($edit_change_price_method, $price_value);
                         }
 
                         if ($sql_tax_rate != '') {
@@ -602,6 +604,13 @@ if (!$_POST) {
 
                             log_activity($message, $_SESSION['sessionusername']);
                             $liveform->add_notice(h($message));
+
+                            // A fixed market price is not moved by the change.
+                            $market_price_text = pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids));
+
+                            if ($market_price_text !== '') {
+                                $liveform->add_warning(h($market_price_text));
+                            }
                         }
 
                         // Put on sale: how many of them have no picture of

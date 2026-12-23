@@ -227,6 +227,7 @@ if (!$_POST) {
                             ' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'size'=>'60', 'id'=>'file', 'class'=>'form-control', 'required'=>'required')) . '
                             <div class="form-text">' . lang('The first row holds the column names: email_address (or email) is required, username is optional, and the other columns fill the contact, such as first_name, last_name and company.') . '</div>
                             ' . (pg_user_permission_assistants_available() ? '<div class="form-text">' . h(lang('A use_assistants column sets "May use assistants" for each row with yes or no; an empty cell follows the switch on this screen.')) . '</div>' : '') . pg_sheet_import_hint() . pg_upload_limit_hint() . '
+                            ' . pg_import_dates_line() . '
                             ' . pg_contact_import_opt_in_switch() . '
                         </div>
                     </div>
@@ -288,6 +289,7 @@ if (!$_POST) {
                     ' . $permission_ui['panels'] . '
                 </form>
                 ' . pg_contact_import_opt_in_script('import_users.php') . '
+                ' . pg_import_dates_script('import_users.php') . '
             </div>
         </div>
     
@@ -300,6 +302,12 @@ if (!$_POST) {
     // The form asks about the chosen file before the import, in JSON.
     if (isset($_POST['read_headings'])) {
         pg_contact_import_answer_headings('convert_column_name');
+    }
+
+    if (isset($_POST['read_dates'])) {
+        pg_import_dates_answer(function ($headings) {
+            return pg_contact_import_date_readers($headings, 'convert_column_name');
+        });
     }
 
     validate_token_field();

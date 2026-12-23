@@ -19,4 +19,4 @@ description: Heading levels and inline content in ready-made designer blocks: no
 - It reads a set, not the order: two items of which one loses its tag, a block that starts below `h2`, or a dropped h-class (the size) pass. The editor's audit and a render of the block's HTML check those.
 
 ## Why does a block rule with a ratio say `height: auto` for its picture?
-- A picture with a height of its own prints it as its `height` attribute, and that height wins over `aspect-ratio`: the Theatre stage picture was 900 px tall at every width (#18585). A rule with `aspect-ratio` on such an `img` also sets `height: auto`; `tests/designer_block_picture_ratio_test.php` holds it for the stage.
+- A picture with a height of its own prints it as its `height` attribute, and that height wins over `aspect-ratio`: the Theatre stage picture was 900 px tall at every width (#18585). A rule with `aspect-ratio` on such an `img` also sets `height: auto`; a picture with a ratio class (`pg-ratio-16x9`) takes `h-auto`. `tests/designer_block_picture_ratio_test.php` checks every template picture that prints a height.

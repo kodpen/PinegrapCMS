@@ -410,7 +410,7 @@ $rg_child_name = function () use ($rg_name) {
 
 // A bound value in a list item or a mail line.
 $rg_value = function ($sample, $name, $field) use ($span, $bind) {
-    return array($span($sample, '', $name, $bind($field)));
+    return array($span($sample, 'pg-field-value', $name, $bind($field)));
 };
 // A list item with its icon.
 $rg_item = function ($icon_name, $name, $children) use ($el, $icon) {
@@ -489,8 +489,10 @@ $rg_list = function ($page_key, $form_key, $view_key, $staff, $search, $search_l
 // A detail of the record's card: the label, then the value's nodes.
 $rg_detail = function ($label, $children, $class = '') use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        )),
     );
 };
 

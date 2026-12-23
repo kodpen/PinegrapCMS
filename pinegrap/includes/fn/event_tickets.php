@@ -810,30 +810,56 @@ function pg_event_tickets_lines_refunded($order_id, array $quantities, $query = 
 
 /**
  * The reservation lines a refunded return gives places back for: each
- * returned line with its quantity set to the units returned, never more
- * than the line holds. Pure.
+ * returned line with its quantity set to the places the units returned open
+ * (pg_reservation_places_to_open()), never more than the line got. Pure.
  *
  * @param array $lines      rows as pg_order_event_places() reads them, with
- *                          order_item_id
+ *                          order_item_id and places_taken
  * @param array $quantities order item id => units returned
+ * @param array $before     order item id => units refunded before this return
  * @return array the returned lines
  */
-function pg_event_tickets_return_place_lines(array $lines, array $quantities)
+function pg_event_tickets_return_place_lines(array $lines, array $quantities, array $before = array())
 {
     $returned = array();
 
     foreach ($lines as $line) {
-        $units = (int) ($quantities[(int) ($line['order_item_id'] ?? 0)] ?? 0);
+        $id = (int) ($line['order_item_id'] ?? 0);
+        $units = (int) ($quantities[$id] ?? 0);
 
         if ($units <= 0) {
             continue;
         }
 
-        $line['quantity'] = min($units, (int) ($line['quantity'] ?? 0));
+        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units);
         $returned[] = $line;
     }
 
     return $returned;
+}
+
+/**
+ * The units of each line refunded before a return, from the units refunded
+ * in all, which count the return's own (its refund date is set before its
+ * places move). Lines with none are left out. Pure.
+ *
+ * @param array $refunded   order item id => units (pg_event_tickets_refunded_units())
+ * @param array $quantities order item id => units of this return
+ * @return array order item id => units
+ */
+function pg_event_tickets_refunded_units_before(array $refunded, array $quantities)
+{
+    $before = array();
+
+    foreach ($refunded as $order_item_id => $units) {
+        $units = (int) $units - (int) ($quantities[$order_item_id] ?? 0);
+
+        if ($units > 0) {
+            $before[(int) $order_item_id] = $units;
+        }
+    }
+
+    return $before;
 }
 
 /**
@@ -868,6 +894,7 @@ function pg_event_tickets_return_places($order_id, array $quantities)
             order_items.calendar_event_id,
             order_items.recurrence_number,
             order_items.quantity,
+            " . pg_order_places_taken_column() . ",
             calendar_events.reservations,
             calendar_events.limit_reservations,
             calendar_events.recurrence,
@@ -878,8 +905,9 @@ function pg_event_tickets_return_places($order_id, array $quantities)
             AND (order_items.id IN (" . implode(', ', $ids) . "))");
 
     $freed = array();
+    $before = pg_event_tickets_refunded_units_before(pg_event_tickets_refunded_units($order_id), $quantities);
 
-    foreach (pg_order_event_places(pg_event_tickets_return_place_lines((array) $lines, $quantities), true) as $place) {
+    foreach (pg_order_event_places(pg_event_tickets_return_place_lines((array) $lines, $quantities, $before), true) as $place) {
         if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
             $freed[] = array($place[0], $place[1]);
         }

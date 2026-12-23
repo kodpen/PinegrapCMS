@@ -49,8 +49,10 @@ $first_course = reset($courses);
 // nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 // The student's name, from the record's two fields.
@@ -654,10 +656,12 @@ $study_widgets = array(
                 $detail(lang('Student'), '', lang('Student'), $student_name(), true),
                 $detail(lang('Sent'), '', lang('Sent'), array_merge(array('text' => lang('Date')), $bind('submitted_date_and_time'))),
                 $detail(lang('Link to the project'), 'text-break', lang('Link'), array(
+                    $span('https://example.com/my-project', 'pg-field-value d-none', lang('Value'), $bind('project_link')),
                     $link('https://example.com/my-project', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'project_link', 'text' => 'project_link'))),
                 ), true),
                 $detail(lang('File'), 'mb-0', lang('File'), array(
+                    $span('project.pdf', 'pg-field-value d-none', lang('Value'), $bind('project_file')),
                     $link('project.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'project_file', 'text' => 'project_file'))),
                 ), true)

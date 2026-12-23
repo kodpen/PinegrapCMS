@@ -743,6 +743,7 @@
     "Your access to this page ended on {var:1}.": "Bu sayfaya erişiminiz {var:1} tarihinde sona erdi.",
     "Your access to this page has ended.": "Bu sayfaya erişiminiz sona erdi.",
     "Your account": "Hesabınız",
+    "Your account already has an active membership.": "Hesabınızın zaten geçerli bir üyeliği var.",
     "Your account can read the ERP but not change anything in it.": "Hesabınız ERP'yi okuyabilir ama içinde hiçbir şeyi değiştiremez.",
     "Your account has no e-mail address to send a code to.": "Hesabınızda kod gönderilecek bir e-posta adresi yok.",
     "Your account has no e-mail address. Add one to your profile first.": "Hesabınızda e-posta adresi yok. Önce profilinize bir adres ekleyin.",
