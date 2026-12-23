@@ -2168,6 +2168,7 @@ function get_order_preview_content($properties) {
         $pay_with_iyzico = false;
         $pay_with_iyzico_image_url = '';
         $offline_payment = false;
+        $on_account = null;
         $payment_driver_methods = array();
         $terms_url = '';
         $purchase_now_button = false;
@@ -3075,6 +3076,18 @@ function get_order_preview_content($properties) {
                     $number_of_payment_methods++;
                 }
 
+                // "Put it on my account" (ERP), when the layout that draws the page prints it.
+                // The order preview widget, which reads these values, adds it itself.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+                $on_account = $layout_data_only ? null : pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+                // Read before a method is selected by default below.
+                $on_account_chosen = ($on_account !== null) && ($form->get('payment_method') === $on_account['value']);
+
+                if ($on_account !== null) {
+                    $number_of_payment_methods++;
+                }
+
                 // if the credit/debit card payment method is on and there is at least one accepted card, then remember that the payment method should be shown
                 if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)) && pg_payment_method_takes_order('Credit/Debit Card')) {
 
@@ -3199,7 +3212,7 @@ function get_order_preview_content($properties) {
                         // If there are multiple payment methods, then output surcharge warning,
                         // because the surcharge might not have been included in the totals
                         // above until the customer selected the credit card payment method.
-                        if ($paypal_express_checkout or $pay_with_iyzico or $payment_driver_methods or $offline_payment) {
+                        if ($paypal_express_checkout or $pay_with_iyzico or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
                             $surcharge_message = true;
                         }
 
@@ -3310,6 +3323,13 @@ function get_order_preview_content($properties) {
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
                     $_SESSION['ecommerce']['offline_payment_label'] = $offline_payment_label;
+                }
+
+                // The account is selected when it is the only payment method or the customer
+                // had chosen it. A card that is the only other method stays selected by default,
+                // as with the system layout.
+                if (($on_account !== null) and ($on_account_chosen or ($number_of_payment_methods == 1))) {
+                    $form->set('payment_method', $on_account['value']);
                 }
 
                 // If there is only one payment method, then add a hidden field for it so that
@@ -3514,6 +3534,7 @@ function get_order_preview_content($properties) {
             'pay_with_iyzico' => $pay_with_iyzico,
             'pay_with_iyzico_image_url' => $pay_with_iyzico_image_url,
             'offline_payment' => $offline_payment,
+            'on_account' => $on_account,
             'payment_driver_methods' => $payment_driver_methods,
             'offline_payment_label' => $offline_payment_label,
             'terms_url' => $terms_url,
