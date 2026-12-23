@@ -9017,6 +9017,7 @@
     "The smallest piece of every maker.": "Her üreticinin en küçük parçası.",
     "The smallest value": "En küçük değer",
     "The smtp settings have been saved.": "SMTP ayarları kaydedildi.",
+    "The snapshot was not kept: this browser's storage for this site may be full. Delete older snapshots and try again.": "Anlık görüntü saklanamadı: bu tarayıcının bu site için depolama alanı dolmuş olabilir. Eski anlık görüntüleri silip yeniden deneyin.",
     "The snapshot “Before clean-up” could not be kept in this browser, so nothing was removed.": "“Temizlikten önce” anlık görüntüsü bu tarayıcıda saklanamadı, bu yüzden hiçbir şey kaldırılmadı.",
     "The snippet length of {var:1} must be a whole number: -1 for no limit, 0 for no text snippet, or at most {var:2} characters.": "{var:1} sayfasının özet uzunluğu bir tam sayı olmalı: sınırsız için -1, metin özeti olmaması için 0 ya da en çok {var:2} karakter.",
     "The snow news and the next events, once a week in winter.": "Kar haberleri ve sıradaki etkinlikler, kışın haftada bir.",

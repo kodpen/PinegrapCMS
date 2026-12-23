@@ -82,3 +82,22 @@ function test_designer_older_version_snapshot_names_the_components()
 	pg_assert_contains('"Shop"', $r['other'], 'a snapshot of another design says so');
 	pg_assert_same('This will replace your current work. Are you sure?', $r['same'], 'nothing more to say');
 }
+
+// A snapshot the browser had no room for was not kept, and nothing said so.
+function test_designer_older_version_snapshot_not_kept_is_said()
+{
+	$r = _designer_older_version_run(array('_sdSnapshotTake'),
+		'var said = [], keeps = true; function esc(s) { return s; } function sdToast(t, k) { said.push(k); }'
+		. 'function saveSnapshot() { return keeps; }',
+		'var a = _sdSnapshotTake("x"); keeps = false; var b = _sdSnapshotTake("x");'
+		. 'console.log(JSON.stringify({ a: a, b: b, said: said }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('a' => true, 'b' => false, 'said' => array('error')), $r);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_same(2, preg_match_all('~_sdSnapshotTake\(n(?:ame)?\.trim~', $source), 'the panel\'s button and the command palette');
+}

@@ -95969,6 +95969,13 @@ const StyleDesigner = (function () {
         return lines.join('\n\n');
     }
 
+    // A snapshot the person asked for, said when the browser did not keep it.
+    function _sdSnapshotTake(name) {
+        if (saveSnapshot(name)) return true;
+        sdToast(esc(_sdT('The snapshot was not kept: this browser\'s storage for this site may be full. Delete older snapshots and try again.')), 'error', 0);
+        return false;
+    }
+
     // The Variables tab's input set to a whole model: the next save writes it.
     function _sdVarsInputSet(model) {
         var input = document.getElementById('sd-style-variables');
@@ -96365,7 +96372,7 @@ const StyleDesigner = (function () {
             if (newBtn) newBtn.addEventListener('click', function() {
                 var name = window.prompt(_sdT('Snapshot name:'));
                 if (!name || !name.trim()) return;
-                saveSnapshot(name.trim());
+                _sdSnapshotTake(name.trim());
                 renderList();
             });
 
@@ -104380,7 +104387,7 @@ const StyleDesigner = (function () {
             (_sdStyleGuideReady() ? { id: 'act_style_guide', label: _sdT('Style guide'), icon: 'bi-journal-richtext', hint: _sdT('Preview'), action: function() { _sdStyleGuideOpen(); } } : null),
             { id: 'act_pages', label: _sdT('Pages'), icon: 'bi-files', hint: 'Ctrl+P', action: function() { _pgPagesOpen(); } },
             (_pgPagesHost().canAdd() ? { id: 'act_new_collection', label: _sdT('New collection with pages'), icon: 'bi-collection', meta: _sdT('Pages'), action: function() { _pgPagesOpen('collection'); } } : null),
-            { id: 'act_snapshot', label: _sdT('Take a Snapshot'), icon: 'bi-camera', action: function() { var n = window.prompt(_sdT('Snapshot name:')); if (n && n.trim()) saveSnapshot(n.trim()); } },
+            { id: 'act_snapshot', label: _sdT('Take a Snapshot'), icon: 'bi-camera', action: function() { var n = window.prompt(_sdT('Snapshot name:')); if (n && n.trim()) _sdSnapshotTake(n.trim()); } },
             // ── Selection ───────────────────────────────────────────
             { id: 'act_select_body', label: _sdT('Select the Body'), icon: 'bi-filetype-html', action: function() {
                 if (!tree) return;
