@@ -282,17 +282,14 @@ function test_stock_holds_submit_places_before_payment()
 	pg_assert_contains("!pg_payment_is_return_mode(\$_GET['mode'] ?? '')", $guard, 'not on a payment\'s return');
 }
 
-// A payment's return checks the cart without other orders' holds: the
+// A payment's return checks neither the stock nor other orders' holds: the
 // payment may already be taken, and a return that outlived its own hold
-// completes as before instead of losing a line to another checkout's hold.
-function test_stock_holds_return_check_counts_no_holds()
+// completes as it was submitted.
+function test_stock_holds_return_checks_no_stock()
 {
-	pg_assert_contains('function check_inventory($liveform, $count_holds = true)', stock_holds_test_source('includes/fn/ecommerce.php'), 'the cart check can leave holds out');
-	pg_assert_contains('function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids, $count_holds = true)', stock_holds_test_source('includes/fn/bundles.php'), 'the bundle check can leave holds out');
-
 	$submit = stock_holds_test_source('submit_order.php');
 	$checks = stock_holds_test_between($submit, '// Check min and max quantity requirements for products.', 'check_reservations($liveform);');
-	pg_assert_contains("check_inventory(\$liveform, !pg_payment_is_return_mode(\$_GET['mode'] ?? ''));", $checks, 'a return counts no holds');
+	pg_assert_same(1, preg_match('/if \(!\$payment_returned\) \{\s*check_inventory\(\$liveform\);\s*$/', $checks), 'the stock is checked on a submit only');
 }
 
 // Every way back to the checkout after the hold, a failed or refused payment
