@@ -146,7 +146,22 @@ function test_order_access_checkout_line_is_drawn()
 
 	pg_assert_same('', pg_order_access_checkout_line(5, true), 'signed in');
 	pg_assert_same('', pg_order_access_checkout_line(0, false), 'no cart');
-	pg_assert_contains('role="status"', pg_order_access_checkout_line_html());
+}
+
+// Before paying, a visitor with an account is asked to sign in: an order made
+// signed out joins only an account whose address was verified.
+function test_order_access_checkout_line_asks_to_sign_in()
+{
+	$opened = h(lang('An account will be opened for the e-mail address you enter, so that you can reach what you buy.'));
+	$folder = pg_order_access_checkout_line_html(true, false, '/login?send_to=%2Fcheckout&a=1');
+	$membership = pg_order_access_checkout_line_html(false, true, '/login');
+
+	pg_assert_contains('role="status"', $folder);
+	pg_assert_contains($opened, $folder);
+	pg_assert_contains('<a href="/login?send_to=%2Fcheckout&amp;a=1">', $folder, 'the way to sign in, back to the checkout');
+	pg_assert_contains('<a href="/login">', $membership, 'a renewal too');
+	pg_assert_same(false, strpos($membership, $opened), 'membership days alone open no account');
+	pg_assert_same('', pg_order_access_checkout_line_html(false, false, '/login'), 'nothing of the kind in the cart');
 }
 
 // The order screen names the folders, escaped, and the reason.

@@ -98,7 +98,7 @@ function pg_order_access_waits($user_id, array $lines)
 /**
  * The line the checkout shows before payment, as an alert of the site's
  * page: to a visitor who is not signed in, while the cart holds a line that
- * grants a folder. '' otherwise.
+ * grants a folder or sells membership days. '' otherwise.
  *
  * @param int  $order_id  the cart's order
  * @param bool $signed_in
@@ -112,27 +112,84 @@ function pg_order_access_checkout_line($order_id, $signed_in)
         return '';
     }
 
-    $granting = (int) db_value(
-        "SELECT COUNT(*)
-        FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE
-            (order_items.order_id = '$order_id')
-            AND (products.grant_private_access = '1')
-            AND (products.private_folder > 0)" . pg_order_item_active_sql());
+    $lines = pg_order_access_cart_lines($order_id);
 
-    return ($granting > 0) ? pg_order_access_checkout_line_html() : '';
+    return pg_order_access_checkout_line_html(
+        pg_order_access_folders($lines) !== array(),
+        pg_order_access_membership_units($lines) > 0,
+        ($lines !== array()) ? pg_order_access_sign_in_url() : '');
 }
 
 /**
- * The checkout line's markup.
+ * The cart's lines that grant a folder or sell membership days.
+ *
+ * @param int $order_id
+ * @return array rows: product_id, quantity, short_description,
+ *               grant_private_access, private_folder, membership_renewal
+ */
+function pg_order_access_cart_lines($order_id)
+{
+    $lines = db_items(
+        "SELECT
+            order_items.product_id,
+            order_items.quantity,
+            products.short_description,
+            products.grant_private_access,
+            products.private_folder,
+            products.membership_renewal
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (
+                ((products.grant_private_access = '1') AND (products.private_folder > 0))
+                OR (products.membership_renewal > 0)
+            )" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id ASC");
+
+    return is_array($lines) ? $lines : array();
+}
+
+/**
+ * The sign-in page that brings the buyer back to the checkout page being
+ * drawn, in the page's own language and design.
  *
  * @return string
  */
-function pg_order_access_checkout_line_html()
+function pg_order_access_sign_in_url()
 {
+    $back = pg_visitor_return_url();
+
+    return pg_sw_sign_in_url($back, pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/index.php', $back)));
+}
+
+/**
+ * The checkout line's markup. A folder needs an account, so the order opens
+ * one; whoever has an account is asked to sign in first, since an order made
+ * signed out joins only an account whose address was verified. Pure but for
+ * lang().
+ *
+ * @param bool   $folder      the cart grants a folder
+ * @param bool   $membership  the cart sells membership days
+ * @param string $sign_in_url
+ * @return string '' when the cart does neither
+ */
+function pg_order_access_checkout_line_html($folder, $membership, $sign_in_url)
+{
+    if (!$folder && !$membership) {
+        return '';
+    }
+
+    $text = $folder
+        ? h(lang('An account will be opened for the e-mail address you enter, so that you can reach what you buy.')) . ' '
+        : '';
+
     return '<div class="alert alert-info pg-order-access-account" role="status">'
-        . h(lang('An account will be opened for the e-mail address you enter, so that you can reach what you buy.'))
+        . $text
+        . h($membership
+            ? lang('Already have an account or a membership? Sign in before you pay, so that what you buy is added to it.')
+            : lang('Already have an account? Sign in before you pay, so that what you buy goes to it.'))
+        . ' <a href="' . h($sign_in_url) . '">' . h(lang('Sign In')) . '</a>'
         . '</div>';
 }
 
