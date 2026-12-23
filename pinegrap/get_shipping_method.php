@@ -576,8 +576,9 @@ function get_shipping_method_content($properties) {
             }
         }
 
-        // A pickup method is offered only while its location holds the cart.
-        $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+        // A pickup method is offered only while its location holds the cart, a delivery
+        // not when only a pickup place does.
+        $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $_GET['ship_to_id']);
 
         /* end: find all valid shipping methods for this recipient's shipping address and requested arrival date */
 
@@ -1298,8 +1299,9 @@ function get_shipping_method_content($properties) {
             }
         }
 
-        // A pickup method is offered only while its location holds the cart.
-        $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+        // A pickup method is offered only while its location holds the cart, a delivery
+        // not when only a pickup place does.
+        $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $_GET['ship_to_id']);
 
         /* end: find all valid shipping methods for this recipient's shipping address and requested arrival date */
 

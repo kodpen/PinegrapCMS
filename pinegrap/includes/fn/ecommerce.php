@@ -11250,9 +11250,11 @@ function check_inventory($liveform)
     // With stock per location the cart is checked against the location the
     // order will take its units from: what that location cannot cover is
     // refused as the total's shortfall is, and nothing counts from another
-    // location. Without locations the total is counted as before.
+    // location. While no shipping method is chosen that may be a pickup place
+    // that covers the cart alone (includes/fn/stock_pickup.php). Without
+    // locations the total is counted as before.
     $cart_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-    $stock_location_id = pg_stock_order_location($cart_order_id);
+    $stock_location_id = pg_stock_pickup_cart_location($cart_order_id);
     // Units other checkouts hold for their payment are not free for this
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.

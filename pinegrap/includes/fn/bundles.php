@@ -1008,8 +1008,9 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
     // The checkout takes a bundle's components from the order's location, so
     // the cart check counts what that location holds; without locations the
     // total, as before. A product that is a component and a line of its own
-    // shares one stock entry, so its units are read once.
-    $location_id = pg_stock_order_location((int) $order_id);
+    // shares one stock entry, so its units are read once. While no shipping
+    // method is chosen it may be a pickup place, as in check_inventory().
+    $location_id = pg_stock_pickup_cart_location((int) $order_id);
     $at_location = array();
 
     if ($location_id > 0) {
