@@ -354,3 +354,47 @@ function test_import_cell_is_the_one_reader()
 	pg_assert_contains('pg_import_cell_number($text, ', $form);
 	pg_assert_false(strpos($table . $form, 'checkdate('), 'a date is checked in the one reader');
 }
+
+// The sentence an import says before saving, and the example read as a cell,
+// on a site of $order, in a fresh PHP; null when none can be started.
+function import_cell_test_order_text($order, $language)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '') || (($file = @tempnam(sys_get_temp_dir(), 'pgcell')) === false)) {
+		return null;
+	}
+
+	file_put_contents($file, "<?php\n"
+		. "define('PG_TEST_RUNNER', true);\ndefine('SOFTWARE_LANGUAGE', '" . $language . "');\ndefine('TIME_FORMAT', 'twenty_four_hours');\n"
+		. "define('DATE_FORMAT', '" . $order . "');\n"
+		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php', true) . ";\n"
+		. "echo json_encode(array(pg_import_cell_date_order_text(), pg_import_cell_date('05/04/2026')['date']));\n");
+
+	$lines = array();
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines);
+	@unlink($file);
+	$result = json_decode(implode("\n", $lines), true);
+
+	return is_array($result) ? $result : array(implode("\n", $lines), '');
+}
+
+function test_import_cell_says_the_date_order()
+{
+	$expected = array(
+		array('day_month', 'en', 'Dates are read day first: 05/04/2026 is 5 April 2026.', '2026-04-05'),
+		array('month_day', 'en', 'Dates are read month first: 05/04/2026 is 4 May 2026.', '2026-05-04'),
+		array('day_month', 'tr', 'Tarihler önce gün olarak okunur: 05/04/2026, 5 Nisan 2026 demektir.', '2026-04-05'),
+		array('month_day', 'tr', 'Tarihler önce ay olarak okunur: 05/04/2026, 4 Mayıs 2026 demektir.', '2026-05-04'),
+	);
+
+	foreach ($expected as $case) {
+		$said = import_cell_test_order_text($case[0], $case[1]);
+
+		if ($said === null) {
+			pg_assert_true(true, 'PHP cannot be started again');
+			return;
+		}
+
+		pg_assert_same(array($case[2], $case[3]), $said, $case[0] . ', ' . $case[1]);
+	}
+}
