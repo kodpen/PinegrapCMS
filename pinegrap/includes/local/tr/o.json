@@ -1450,6 +1450,7 @@
     "Only staff who may manage this channel can share it.": "Bu kanalı yalnız onu yönetebilen yöneticiler paylaşabilir.",
     "Only staff who read its channel can join a discussion.": "Tartışmaya yalnız kanalını okuyabilen personel katılabilir.",
     "Only tables whose View is open to the site are offered, and only the columns they open.": "Yalnızca Görüntüleme izni siteye açık tablolar ve yalnızca açtıkları sütunlar sunulur.",
+    "Only tables with a record link column that takes submitted forms are listed: each row keeps the link to its submission there.": "Yalnızca gönderilen formları kabul eden kayıt bağlantısı sütunu olan tablolar listelenir: her satır gönderisinin bağlantısını orada saklar.",
     "Only team members have a status.": "Durumu yalnızca ekip üyeleri belirleyebilir.",
     "Only team members have e-mail settings.": "E-posta ayarları yalnızca ekip üyelerine açıktır.",
     "Only team members have quiet hours.": "Sessiz saatler yalnızca ekip üyeleri içindir.",

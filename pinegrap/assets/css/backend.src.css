@@ -38756,7 +38756,8 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   font-size: .8125rem;
   color: var(--pg-danger);
 }
-.wsf-setup .wsf-people-list.is-invalid {
+.wsf-setup .wsf-people-list.is-invalid,
+.wsf-setup .wsf-setup-cells.is-invalid {
   outline: 1px solid var(--pg-danger);
 }
 .wsf-setup-actions {
@@ -39427,6 +39428,14 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   }
   .pgc-stage { height: 60vh; }
   .wsf-outline { height: auto; overflow: visible; }
+  /* A placed template's setup stands above the list or the canvas, as tall
+     as its questions: over the list it would be cut to the list's height. */
+  .wsf-setup {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-bottom: var(--ws-space-3);
+  }
   .wsf-bar .wsf-name { flex: 1 1 8rem; min-width: 0; }
   .wsf-bar .wsf-unpublished { display: none; }
   /* The flow list on a phone: each flow a block of stacked rows, each

@@ -3739,6 +3739,7 @@
     "The column was saved.": "Sütun kaydedildi.",
     "The column “{var:1}” cannot be compared that way.": "“{var:1}” sütunu bu şekilde karşılaştırılamaz.",
     "The column “{var:1}” cannot be compared with “{var:2}”.": "“{var:1}” sütunu “{var:2}” ile karşılaştırılamaz.",
+    "The column “{var:1}” does not take an answer of a form.": "“{var:1}” sütunu form yanıtı almaz.",
     "The column “{var:1}” does not take that value: {var:2}": "“{var:1}” sütunu bu değeri almıyor: {var:2}",
     "The column “{var:1}” has no status with the key “{var:2}”.": "“{var:1}” sütununda “{var:2}” anahtarlı bir durum yok.",
     "The column “{var:1}” holds dates, written as 2026-11-09 or 2026-11-09 14:30: “{var:2}” is not one.": "“{var:1}” sütunu 2026-11-09 ya da 2026-11-09 14:30 gibi yazılan tarihler tutar: “{var:2}” bir tarih değil.",
