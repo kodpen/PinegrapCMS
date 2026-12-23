@@ -11,8 +11,8 @@ module: picture_server_draw
 ## Which rows does it draw?
 - The queue's query (`pg_picture_tr_queue_sql()`, 200 rows) over every folder: no user, so no edit right is asked; a folder in the Recycle Bin and an ERP document are left out, as `pg_image_editor_file()` leaves them for a browser.
 - Canvas documents only (`pg_picture_tr_live_doc()` kind `canvas`): a photo is a browser's work. An animation is made over runs (`picture-text-animation-server.md`, video `picture-text-animation-video.md`).
-- The font files a row's document lacks are fetched first, in a time of their own (`platform/image-server-draw-font-fetch.md`).
-- One row after another (`pg_picture_tr_draw_due_with()`): a row starts only while one drawing's time (`pg_image_draw_limits()['seconds']`, 8) is left in the 20 seconds, as its budget.
+- The font files a row's document lacks are fetched first, in their own time (`platform/image-server-draw-font-fetch.md`).
+- One row after another (`pg_picture_tr_draw_due_with()`): a row starts only while one drawing's time (8 s, `pg_image_draw_limits()`) is left of the 20.
 
 ## How is a language's picture made?
 - `pg_picture_tr_language_doc()`, `_fit()` and `_floor()` twin `M.languageDoc()`, `M.languageFit()` and `M.languageFloor()`: the floor by the source's size on the artboard's shorter side (`picture-text-translation-fit-letters.md`), `fit` 1 below it. Both run the fixtures `fit.json` and `doc.json`; a change to one changes the other and the fixtures.
