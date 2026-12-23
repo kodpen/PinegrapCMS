@@ -56,3 +56,39 @@ function pg_bulk_result_errors($liveform, array $errors, $max = 10)
         $liveform->add_error(h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number(count($errors) - (int) $max, 0))))));
     }
 }
+
+/**
+ * How many of the rows picked one by one the list no longer held when the
+ * action read them back: deleted, or moved out of the view, by somebody else
+ * since the list was drawn. 0 for a whole-list selection, which names no
+ * rows. Pure.
+ *
+ * @param mixed $selection the posted selection, JSON
+ * @param array $ids       the ids read back with the list's own query
+ * @return int
+ */
+function pg_bulk_result_gone_count($selection, array $ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+
+    $selection = pg_list_table_selection_parse(is_string($selection) ? json_decode($selection, true) : null, time());
+
+    return (($selection !== null) && ($selection['mode'] === 'ids')) ? count(array_diff($selection['ids'], array_map('intval', $ids))) : 0;
+}
+
+/**
+ * The sentence about such rows, '' for none, so the action never comes back
+ * without a word or with a smaller number than was picked and no reason.
+ *
+ * @param mixed $selection the posted selection, JSON
+ * @param array $ids       the ids read back
+ * @return string plain text
+ */
+function pg_bulk_result_gone_text($selection, array $ids)
+{
+    $count = pg_bulk_result_gone_count($selection, $ids);
+
+    return ($count > 0)
+        ? lang(array('string' => '{var:1} of the selected rows were no longer in this list, so nothing was done to them.', 'vars' => array(pg_format_number($count, 0))))
+        : '';
+}

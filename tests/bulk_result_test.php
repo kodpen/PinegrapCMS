@@ -65,3 +65,17 @@ function test_bulk_result_label_run_keeps_the_addresses_of_a_refusal()
 
 	pg_assert_same(array('not paid' => array(1, 2), 'service said no' => array(3)), $run['refused']);
 }
+
+function test_bulk_result_rows_gone_since_the_list_was_drawn()
+{
+	pg_assert_same(2, pg_bulk_result_gone_count('{"ids":["4","5","6"]}', array('5')));
+	pg_assert_same(0, pg_bulk_result_gone_count('{"ids":["4","5"]}', array(4, 5)));
+	pg_assert_same(0, pg_bulk_result_gone_count('{"condition":{"search":"","params":{}},"except":[],"as_of":9}', array()), 'a whole list names no rows');
+	pg_assert_same(0, pg_bulk_result_gone_count('', array()));
+	pg_assert_same('', pg_bulk_result_gone_text('{"ids":["4"]}', array(4)));
+	pg_assert_contains('3', pg_bulk_result_gone_text('{"ids":["4","5","6"]}', array()));
+
+	foreach (array('edit_contacts.php', 'edit_products.php', 'edit_pages.php', 'delete_users.php', 'delete_submitted_forms.php', 'content_review_action.php') as $file) {
+		pg_assert_contains("pg_bulk_result_gone_text(\$_POST['selection'] ?? ''", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
