@@ -645,14 +645,20 @@
     // A layer as an SVG picture of all it paints: its own box grown by its
     // stroke, shadow and ends, one picture however the layer moves (the
     // document's definitions and root id with it, so gradients and scoped
-    // rules draw), for the canvas a save paints on.
-    function svgPictureSrc(doc, l) {
-        var f = svgFrame(doc, l), vb = f.vb, text = '<svg xmlns="' + SVGNS + '" xmlns:xlink="http://www.w3.org/1999/xlink"' + (doc.svgRootId ? ' id="' + M.svgEscape(doc.svgRootId) + '"' : '')
-            + ' width="' + Math.max(1, Math.round(f.w)) + '" height="' + Math.max(1, Math.round(f.h)) + '" viewBox="' + [vb.x, vb.y, vb.w, vb.h].join(' ') + '" preserveAspectRatio="none">'
-            + (doc.svgDefs || '') + l.markup + '</svg>';
+    // rules draw), for the canvas a save paints on. own: the same drawing
+    // with its words named by their faces ({ rules, defs, markup },
+    // pg_image_editor_svg_fonts.js), the rules' base64 left unescaped.
+    function svgPictureSrc(doc, l, own) {
+        var f = svgFrame(doc, l), vb = f.vb, head = '<svg xmlns="' + SVGNS + '" xmlns:xlink="http://www.w3.org/1999/xlink"' + (doc.svgRootId ? ' id="' + M.svgEscape(doc.svgRootId) + '"' : '')
+            + ' width="' + Math.max(1, Math.round(f.w)) + '" height="' + Math.max(1, Math.round(f.h)) + '" viewBox="' + [vb.x, vb.y, vb.w, vb.h].join(' ') + '" preserveAspectRatio="none">';
+        var body = (own ? own.defs + own.markup : (doc.svgDefs || '') + l.markup) + '</svg>';
 
-        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+        return 'data:image/svg+xml;charset=utf-8,' + (own ? encodeURIComponent(head + '<style>') + own.rules.replace(/["{}]/g, encodeURIComponent) + encodeURIComponent('</style>' + body) : encodeURIComponent(head + body));
     }
+
+    // For the part that puts the words' fonts into that picture.
+    X.svgPictureSrc = svgPictureSrc;
+    X.svgMarkupNode = markupNode;
 
     function svgPaint(g, l) {
         var img = this.pictures[svgPictureSrc(this.doc, l)], m = M.svgMatrix(l), vb = svgFrame(this.doc, l).vb;
