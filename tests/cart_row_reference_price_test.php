@@ -38,4 +38,7 @@ function test_cart_rows_use_reference_cents()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_true(strpos($src, '$orig_cents = _pg_cart_row_reference_cents(') !== false, 'shopping cart rows');
+	// A market's cart: the product's price as the cart charges it. The base
+	// figure stood struck through as a discount nobody gave.
+	pg_assert_true(strpos($src, "pg_market_cart_line_list(\$r['product_orig_price'], \$r['product_id'], \$unit_cents, true)") !== false, 'in the cart\'s currency');
 }
