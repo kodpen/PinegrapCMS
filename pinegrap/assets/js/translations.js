@@ -406,18 +406,25 @@
     // is told in a toast.
     function saveRow(row, button, status, next) {
         var box = row.querySelector('.pg-tr-target');
+        var sent = box.value;
         button.disabled = true;
         call({
             action: 'save',
             string_id: parseInt(row.getAttribute('data-string-id'), 10),
-            text: box.value,
+            text: sent,
             drawn: box.defaultValue,
             status: status
         }).then(function (data) {
+            // Words typed while the save was on its way stay, to be saved.
+            var typed = (box.value !== sent) ? box.value : null;
             setBox(row, data.text);
             rowState(row, data.state, data.engine, data.suspicious === 1);
+            if (typed !== null) {
+                box.value = typed;
+                row.classList.add('pg-tr-dirty');
+            }
             toast(text('saved'), 'success');
-            var following = next ? nearBox(row, 1) : null;
+            var following = (next && (typed === null)) ? nearBox(row, 1) : null;
             if (following) {
                 following.focus();
             }

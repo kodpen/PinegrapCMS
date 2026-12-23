@@ -120,3 +120,24 @@ function test_outside_translator_the_screen_asks_before_it_writes()
 	pg_assert_same('changed', $result['why'], 'the row says why');
 	pg_assert_true($result['dirty'], 'still not saved');
 }
+
+// The answer put the text that was sent back into the box, over the words
+// typed while it was on its way, and called the row saved.
+function test_outside_translator_words_typed_during_a_save_stay()
+{
+	$saved = array('status' => 'success', 'text' => 'Erste Fassung', 'state' => 'reviewed', 'engine' => 'manual', 'suspicious' => 0);
+	$typing = outside_translator_test_save('Erste Fassung', 'Erste Fassung und mehr', $saved);
+
+	if ($typing === null) {
+		return;
+	}
+
+	pg_assert_same('Erste Fassung und mehr', $typing['value'], 'the later words stay');
+	pg_assert_same('Erste Fassung', $typing['known'], 'the stored wording is known');
+	pg_assert_true($typing['dirty'], 'the row is still to be saved');
+
+	$done = outside_translator_test_save(' Erste  Fassung', null, $saved);
+
+	pg_assert_same('Erste Fassung', $done['value'], 'nothing typed since: the box shows what was stored');
+	pg_assert_false($done['dirty'], 'the row is saved');
+}
