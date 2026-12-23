@@ -4759,6 +4759,12 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $logged_in = $viewer['signed_in'];
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
+    // Before the sections: an order history without rows leaves the tree.
+    // The sample account of a Preview (id 0) bought nothing.
+    if ($logged_in && $viewer['id'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+        pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
+    }
     pg_cf_apply_section_bindings($tree_decoded, $extras['sections']);
     _eo_apply_visibility_bindings($tree_decoded, $extras['flags']);
     $link_values = array();
