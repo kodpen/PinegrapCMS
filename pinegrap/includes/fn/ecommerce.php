@@ -6600,20 +6600,110 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
     ));
 }
 
+/**
+ * The SQL condition on the orders table for the earlier orders of one
+ * customer, as the offers' "new customer" and "per customer" conditions
+ * count them. A member's are the account's orders and the guest orders
+ * given with the account's e-mail address; a guest's are the guest orders
+ * given with the same address. '' for nobody in particular. Pure.
+ *
+ * Addresses are compared folded as pg_referral_fold_email() folds them: the
+ * column's collation ignores letter case, the +tag and the Gmail dots are
+ * taken off here. The LIKE prefixes in front only narrow the search, so that
+ * the index on billing_email_address is read and not the whole table; for
+ * Gmail they cover one dot between any of the first four characters.
+ *
+ * @param int    $user_id the account, 0 for a guest
+ * @param string $email   the account's address, or the guest's billing address
+ * @return string
+ */
+function pg_offer_customer_orders_sql($user_id, $email)
+{
+    $user_id = (int) $user_id;
+    $email = trim((string) $email);
+    $who = ($user_id > 0) ? "(orders.user_id = '" . $user_id . "')" : '';
+    if ($email === '') {
+        return $who;
+    }
+    $folded = (strpos($email, '@') === false) ? '' : pg_referral_fold_email($email);
+    if ($folded === '') {
+        // Nothing to fold: compared as it is written.
+        $address = "(orders.billing_email_address = '" . e($email) . "')";
+    } else {
+        $at = strrpos($folded, '@');
+        $local = substr($folded, 0, $at);
+        $domain = substr($folded, $at + 1);
+        $gmail = ($domain === 'gmail.com');
+        if ($gmail) {
+            $starts = array(mb_substr($local, 0, 1, 'UTF-8'));
+            for ($i = 1; $i < min(4, mb_strlen($local, 'UTF-8')); $i++) {
+                $char = mb_substr($local, $i, 1, 'UTF-8');
+                $longer = array();
+                foreach ($starts as $start) {
+                    $longer[] = $start . $char;
+                    $longer[] = $start . '.' . $char;
+                }
+                $starts = $longer;
+            }
+        } else {
+            $starts = array($local . '@' . $domain, $local . '+');
+        }
+        $likes = array();
+        foreach ($starts as $start) {
+            $likes[] = "(orders.billing_email_address LIKE '" . e(escape_like($start)) . "%')";
+        }
+        $local_sql = "SUBSTRING_INDEX(SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', 1), '+', 1)";
+        if ($gmail) {
+            $local_sql = "REPLACE(" . $local_sql . ", '.', '')";
+        }
+        $address = "(" . implode(' OR ', $likes) . ")"
+            . " AND (" . $local_sql . " = '" . e($local) . "')"
+            . " AND (SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', -1) IN (" . ($gmail ? "'gmail.com', 'googlemail.com'" : "'" . e($domain) . "'") . "))";
+    }
+    $guest_orders = "((orders.user_id = '0') AND " . $address . ")";
+    return ($who === '') ? $guest_orders : "(" . $who . " OR " . $guest_orders . ")";
+}
+
+// pg_offer_customer_orders_sql() for the shopper in front of us: the signed-in
+// account, or the billing address on the cart. The address is read on every
+// call, because a request can write it to the cart between two checks. The
+// guest view (pg_offer_guest_view()) has no account and no cart, so it is
+// nobody in particular.
+function pg_offer_current_customer_orders_sql()
+{
+    static $account_emails = array();
+    if (pg_offer_guest_view()) {
+        return '';
+    }
+    $user_id = (defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
+    if ($user_id) {
+        if (!isset($account_emails[$user_id])) {
+            $account_emails[$user_id] = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . e($user_id) . "'");
+        }
+        return pg_offer_customer_orders_sql($user_id, $account_emails[$user_id]);
+    }
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    if ($order_id <= 0) {
+        return '';
+    }
+    return pg_offer_customer_orders_sql(0, (string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . e($order_id) . "'"));
+}
+
 function pg_offer_customer_conditions_met($offer_id)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
-    // The guest view (pg_offer_guest_view()) has its own answers: the same
-    // request can ask for the visitor in front of it as well.
-    $key = $offer_id . (pg_offer_guest_view() ? ':guest' : '');
-    if (isset($answers[$key])) {
-        return $answers[$key];
-    }
     $conditions = pg_offer_conditions($offer_id);
     if (!$conditions) {
-        $answers[$key] = true;
         return true;
+    }
+    // An answer belongs to the customer it was worked out for: the same
+    // request can ask for the guest view (pg_offer_guest_view()) and for the
+    // visitor in front of it, before and after the cart has an address.
+    $customer_orders = pg_offer_current_customer_orders_sql();
+    $key = $offer_id . ':' . $customer_orders;
+    if (isset($answers[$key])) {
+        return $answers[$key];
     }
     $user_id = (!pg_offer_guest_view() && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
     $met = true;
@@ -6621,20 +6711,19 @@ function pg_offer_customer_conditions_met($offer_id)
         switch ($condition['type']) {
             case 'new customer':
                 $mode = ($condition['text_value'] != '') ? $condition['text_value'] : 'no_orders';
-                $no_orders = true;
+                // A cancelled or unfinished order is not a purchase, so it
+                // does not spend the customer's "new" status.
+                $no_orders = ($customer_orders === '') || !db_value("SELECT orders.id FROM orders
+
+                    WHERE
+
+                        " . $customer_orders . "
+
+                        AND (orders.status IN ('complete', 'exported'))
+
+                    LIMIT 1");
                 $registered_recently = false;
                 if ($user_id) {
-                    // A cancelled or unfinished order is not a purchase, so it
-                    // does not spend the customer's "new" status.
-                    $no_orders = !db_value("SELECT id FROM orders
-
-                        WHERE
-
-                            (user_id = '" . e($user_id) . "')
-
-                            AND (status IN ('complete', 'exported'))
-
-                        LIMIT 1");
                     $created = (int) db_value("SELECT user_created FROM user WHERE user_id = '" . e($user_id) . "'");
                     $days = ((int) $condition['int_value'] > 0) ? (int) $condition['int_value'] : 30;
                     $registered_recently = ($created > 0) && ($created >= (time() - ($days * 86400)));
@@ -6693,15 +6782,16 @@ function pg_offer_customer_conditions_met($offer_id)
 // written whether the offer came from a typed code, a key code or by itself -
 // which is what the limit is meant to catch.
 //
-// The shopper is the account when there is one, and the billing address on the
-// order otherwise; a visitor who is neither signed in nor has given an address
-// yet cannot be recognised, and the per-customer limit does not hold them back.
+// The shopper's orders are pg_offer_current_customer_orders_sql(); a visitor
+// who is neither signed in nor has given an address yet cannot be recognised,
+// and the per-customer limit does not hold them back.
 // Finished orders do not change while a request runs, so this is read once.
 function pg_offer_usage_counts($offer_id)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
-    $key = $offer_id . (pg_offer_guest_view() ? ':guest' : '');
+    $who = pg_offer_current_customer_orders_sql();
+    $key = $offer_id . ':' . $who;
     if (isset($answers[$key])) {
         return $answers[$key];
     }
@@ -6718,24 +6808,6 @@ function pg_offer_usage_counts($offer_id)
     $counts = array('total' => 0, 'customer' => 0);
     $counts['total'] = (int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . $used);
 
-    $who = '';
-    // The guest view (pg_offer_guest_view()) has no account and no cart, so
-    // it is nobody in particular.
-    $guest = pg_offer_guest_view();
-    $user_id = (!$guest && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
-    if ($user_id) {
-        $who = "(orders.user_id = '" . e($user_id) . "')";
-    } else {
-        // No account: the billing address of the cart in hand is the only
-        // thing that ties this visitor to an earlier order.
-        $order_id = $guest ? 0 : (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-        if ($order_id > 0) {
-            $email = trim((string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . e($order_id) . "'"));
-            if ($email != '') {
-                $who = "(orders.user_id = '0') AND (orders.billing_email_address = '" . e($email) . "')";
-            }
-        }
-    }
     if ($who != '') {
         $counts['customer'] = (int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . $used . " AND " . $who);
     }
