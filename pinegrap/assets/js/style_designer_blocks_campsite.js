@@ -59,7 +59,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small coloured line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // The kinds of stay of the sample park, from the wildest to the
@@ -150,7 +150,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.p(k.sleeps, 'small text-body-secondary mb-3'),
                 list(_sdT('You bring'), 'bi-backpack', k.bring, _sdT('You bring')),
                 list(_sdT('Ready for you'), 'bi-check-lg', k.ready, _sdT('Ready for you')),
-                kit.link(_sdT('See the {var}', k.title), '#', 'link-primary fw-semibold small mt-auto', _sdT('Stay Link'))
+                kit.link(_sdT('See the {var}', k.title), '#', 'link-body-emphasis fw-semibold small mt-auto', _sdT('Stay Link'))
             ])
         ]);
     };

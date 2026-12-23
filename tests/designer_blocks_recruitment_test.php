@@ -121,7 +121,7 @@ function test_designer_blocks_recruitment_markup_from_the_file()
 	pg_assert_true(strpos($js, "kit.region(_sdT('Monthly salary ranges'))") !== false, 'its scrolling wrap is a named region a keyboard reaches');
 	// Small primary text measured under 4.5:1 on a tinted surface: the
 	// salary guide's eyebrow takes the body's secondary colour.
-	pg_assert_true(strpos($js, "eyebrow(_sdT('Salary guide'), 'text-body-secondary')") !== false, 'the guide\'s eyebrow is not primary text on a tinted surface');
+	pg_assert_true(strpos($js, "eyebrow(_sdT('Salary guide'))") !== false && preg_match('/var eyebrow = function \(text\) \{[^}]*text-body-secondary/', $js) === 1, 'the guide\'s eyebrow is not primary text on a tinted surface');
 	pg_assert_same(0, preg_match('/autoplay|<script|setInterval|data-bs-ride/i', $js), 'nothing plays by itself');
 }
 

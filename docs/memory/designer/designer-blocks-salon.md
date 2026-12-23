@@ -20,7 +20,7 @@ description: The Salon block family (salon- prefix): in today hero, treatment ti
 
 ## What do its rules and texts follow?
 - Rules: `pg-salon-tall` (`--bs-aspect-ratio: 125%`), `pg-salon-float`, `pg-salon-avatar` (3rem), `pg-salon-seg` (0.5rem bar), `pg-salon-figure` (tabular figures, no break). No colour, transition or child selector of their own.
-- No status colour; small primary text sits on `bg-body` only. Stylist names (Selin, Deniz, Leyla) are plain strings, not translation keys; the Turkish follows "hizmet" and "randevu" ([[design-template-salon-words]]).
+- No status colour. Stylist names (Selin, Deniz, Leyla) are plain strings, not translation keys; the Turkish follows "hizmet" and "randevu" ([[design-template-salon-words]]).
 
 ## How is it tested?
 - `tests/designer_blocks_salon_test.php` (Node run): headings, no fixed or status colour, no `psl-` class, no year or month, interactions kept; three stylists; five time bars with one primary; the aftercare table's head cells and five row heads. Read from the file: the stage columns add up to twelve, ten minutes each; one caption, the named region. Rules through `_pg_designer_block_css_parse()`.

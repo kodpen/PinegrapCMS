@@ -53,9 +53,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         node.props._fx = effect;
         return node;
     };
-    // Small primary text keeps its contrast on bg-body only.
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
     var eyebrow = function (text) {
-        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-primary');
+        return kit.h('span', text, 'd-block mb-3 small fw-semibold text-uppercase text-body-secondary');
     };
     // A line with an icon in front.
     var fact = function (icon, text) {
@@ -95,7 +96,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('h3', name, 'h6 fw-bold mb-0'),
                             kit.p(craft, 'small text-body-secondary mb-0')
                         ]),
-                        kit.link(time, '#', 'pg-salon-figure small link-primary fw-semibold', _sdT('Booking Link'))
+                        kit.link(time, '#', 'pg-salon-figure small link-body-emphasis fw-semibold', _sdT('Booking Link'))
                     ]);
                 };
                 return kit.tag('section', 'py-5 overflow-hidden', _sdT('Salon Hero'), [
