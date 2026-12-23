@@ -112,6 +112,25 @@ function test_erp_quote_link_accept_under_the_quote_lock()
 	pg_assert_true(($commit !== false) && ($move < $commit) && ($commit < $signed), 'signed is announced after the commit');
 }
 
+// The first plain read of a transaction fixes what every later plain read
+// sees: with the link read before the quote's lock, a quote changed while
+// the customer's request waited for that lock was compared, signed and
+// accepted by its old lines. The lock is the transaction's first statement.
+function test_erp_quote_link_accept_reads_nothing_before_the_lock()
+{
+	$source = pg_test_function_source('erp_quote_link_accept');
+	$begin = strpos($source, 'if (!erp_tx_begin())');
+	$lock = strpos($source, 'FOR UPDATE');
+
+	pg_assert_true(($begin !== false) && ($lock !== false) && ($begin < $lock), 'the lock is in the transaction');
+
+	$between = substr($source, $begin, $lock - $begin);
+
+	pg_assert_false(strpos($between, 'erp_quote_link_for_token(') !== false, 'the link is not read between the transaction\'s start and the lock');
+	pg_assert_same(1, preg_match_all('/SELECT/', $between), 'the locking read is the first read');
+	pg_assert_true(strpos($source, 'erp_quote_link_for_token(', $lock) !== false, 'the link is read again under the lock');
+}
+
 function test_erp_quote_link_token_parts_and_shape()
 {
 	$token = pg_short_link_new_token();
