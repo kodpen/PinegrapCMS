@@ -36,3 +36,17 @@ function test_proven_email_address_needs_account_and_address()
 	pg_assert_same('', pg_proven_email_address(5, '   '), 'whitespace only');
 	pg_assert_same('', pg_proven_email_address(5, null), 'null address');
 }
+
+// A record filter on the viewer's e-mail address compares with the proven
+// one. An address that is not proven matches no record, whichever way the
+// filter asks for a match.
+function test_proven_email_viewer_filter()
+{
+	pg_assert_same('a@example.com', pg_filter_viewer_email('a@example.com', 'a@example.com'), 'proven');
+	pg_assert_same('', pg_filter_viewer_email('', ''), 'nobody signed in, as before');
+
+	$value = pg_filter_viewer_email('a@example.com', '');
+
+	pg_assert_true(($value !== '') && (strpos('a@example.com', $value) === false), 'not proven: neither empty nor part of an address');
+	pg_assert_same("IFNULL(x, '') LIKE '%" . $value . "%'", prepare_sql_operation('contains', 'x', $value), 'contains compares with that text');
+}

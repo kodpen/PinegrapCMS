@@ -4524,6 +4524,30 @@ function prepare_sql_operation($operator, $operand_1, $operand_2)
             break;
     }
 }
+// The signed-in account a dynamic filter value reads: its id and stored
+// e-mail address, 0 and '' with nobody signed in.
+function pg_filter_viewer_account()
+{
+    $account = array('id' => 0, 'email_address' => '');
+    if (isset($_SESSION['sessionusername']) == true) {
+        $result = db_q("SELECT user_id, user_email FROM user WHERE user_username = ?", array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $row = mysqli_fetch_assoc($result);
+        if (is_array($row)) {
+            $account = array('id' => (int) $row['user_id'], 'email_address' => (string) $row['user_email']);
+        }
+    }
+    return $account;
+}
+// The value a record filter compares with for "viewer's e-mail address": the
+// proven address. An address that is not proven gives a text no address
+// holds, so that no operator finds a match with it. Pure.
+function pg_filter_viewer_email($stored, $proven)
+{
+    if ((trim((string) $stored) !== '') && ((string) $proven === '')) {
+        return '@unproven@';
+    }
+    return (string) $proven;
+}
 // this function is used by form list view to convert a dynamic value to a static value
 function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
 {
@@ -4544,15 +4568,8 @@ function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
             return isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '';
             break;
         case 'viewers email address':
-            $viewers_email_address = '';
-            // if there is a user logged in then get the user's e-mail address
-            if (isset($_SESSION['sessionusername']) == true) {
-                $query = "SELECT user_email FROM user WHERE user_username = ?";
-                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
-                $row = mysqli_fetch_assoc($result);
-                $viewers_email_address = $row['user_email'];
-            }
-            return $viewers_email_address;
+            $viewer = pg_filter_viewer_account();
+            return pg_filter_viewer_email($viewer['email_address'], pg_proven_email_address($viewer['id'], $viewer['email_address']));
             break;
     }
 }
@@ -4568,6 +4585,11 @@ function pg_report_dynamic_value($dynamic_value, $dynamic_value_attribute, $fiel
             $now = time();
         }
         return date('Y-m-d', strtotime('-' . (int) $dynamic_value_attribute . ' days', $now));
+    }
+    // A report lists orders and visits for staff, not a form's records: the
+    // stored address, proven or not.
+    if ($dynamic_value === 'viewers email address') {
+        return pg_filter_viewer_account()['email_address'];
     }
     return get_dynamic_value($dynamic_value, $dynamic_value_attribute);
 }
