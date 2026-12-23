@@ -94,81 +94,6 @@ function pg_page_copy_designed_form($from_page_id, $to_page_id, $page_type, $use
 }
 
 /**
- * The texts of a page's regions.
- *
- * @param int          $from_page_id
- * @param int          $to_page_id
- * @param int          $user_id
- * @param array|string $keywords find_replace() keywords, '' for none
- */
-function pg_page_copy_region_texts($from_page_id, $to_page_id, $user_id, $keywords = '')
-{
-    foreach ((array) db_items("SELECT pregion_content, pregion_order, collection FROM pregion WHERE pregion_page = '" . (int) $from_page_id . "' ORDER BY pregion_order") as $region) {
-        if ($keywords) {
-            $region['pregion_content'] = find_replace(array(
-                'content' => $region['pregion_content'],
-                'keywords' => $keywords));
-        }
-
-        db_q("INSERT INTO pregion (pregion_name, pregion_content, pregion_page, pregion_order, collection, pregion_user, pregion_timestamp) VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(time() . '_' . $region['pregion_order'], (string) $region['pregion_content'], (string) $to_page_id, (string) $region['pregion_order'], (string) $region['collection'], (string) $user_id)) or output_error('Query failed');
-    }
-}
-
-/**
- * The fields, lists and settings a page has by its type.
- */
-function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $user_id)
-{
-    $from = (int) $from_page_id;
-    $to = (int) $to_page_id;
-
-    if (in_array($page_type, array('custom form', 'shipping address and arrival', 'billing information', 'express order'), true)) {
-        // Every column of the fields, their choices and pick list targets;
-        // fields a designed form widget on the copy already wrote are kept.
-        pg_cf_copy_page_fields($from, $to, $user_id);
-    }
-
-    foreach (pg_page_copy_list_tables($page_type) as $table => $column) {
-        foreach ((array) db_items("SELECT * FROM " . $table . " WHERE " . $column . " = '" . $from . "'") as $row) {
-            pg_cf_insert_copied_row($table, pg_cf_copy_row($row, array($column => $to)));
-        }
-    }
-
-    // The tag cloud of a search results page.
-    if ($page_type == 'search results') {
-        $search = db_item("SELECT search_catalog_items, product_group_id FROM search_results_pages WHERE page_id = '" . $from . "'");
-
-        if ($search) {
-            update_tag_cloud_keywords_for_search_results_page_type($to, $search['search_catalog_items'], $search['product_group_id']);
-        }
-    }
-
-    if (!check_for_page_type_properties($page_type)) {
-        return;
-    }
-
-    // A form list or item view keeps a second set for collection B.
-    $collections = (($page_type == 'form list view') || ($page_type == 'form item view')) ? array('a', 'b') : array('');
-
-    foreach ($collections as $collection) {
-        $properties = get_page_type_properties($from, $page_type, $collection);
-
-        if (!$properties) {
-            continue;
-        }
-
-        unset($properties['id']);
-        $properties['page_id'] = $to;
-
-        if ($page_type == 'custom form') {
-            $properties['form_name'] = pg_page_copy_form_name($properties['form_name']);
-        }
-
-        create_or_update_page_type_record($page_type, $properties);
-    }
-}
-
-/**
  * A design's list of stylesheets or scripts (style_custom_css,
  * style_custom_js) with a second page named wherever the first one is: a
  * file limited to some pages of the design (its `pages`) loads on $to_page_id
@@ -394,4 +319,79 @@ function pg_page_copy_onto_live($draft_page_id, $live_page_id, $user_id)
 {
     pg_page_copy_design_files($draft_page_id, $live_page_id);
     pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id);
+}
+
+/**
+ * The texts of a page's regions.
+ *
+ * @param int          $from_page_id
+ * @param int          $to_page_id
+ * @param int          $user_id
+ * @param array|string $keywords find_replace() keywords, '' for none
+ */
+function pg_page_copy_region_texts($from_page_id, $to_page_id, $user_id, $keywords = '')
+{
+    foreach ((array) db_items("SELECT pregion_content, pregion_order, collection FROM pregion WHERE pregion_page = '" . (int) $from_page_id . "' ORDER BY pregion_order") as $region) {
+        if ($keywords) {
+            $region['pregion_content'] = find_replace(array(
+                'content' => $region['pregion_content'],
+                'keywords' => $keywords));
+        }
+
+        db_q("INSERT INTO pregion (pregion_name, pregion_content, pregion_page, pregion_order, collection, pregion_user, pregion_timestamp) VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(time() . '_' . $region['pregion_order'], (string) $region['pregion_content'], (string) $to_page_id, (string) $region['pregion_order'], (string) $region['collection'], (string) $user_id)) or output_error('Query failed');
+    }
+}
+
+/**
+ * The fields, lists and settings a page has by its type.
+ */
+function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $user_id)
+{
+    $from = (int) $from_page_id;
+    $to = (int) $to_page_id;
+
+    if (in_array($page_type, array('custom form', 'shipping address and arrival', 'billing information', 'express order'), true)) {
+        // Every column of the fields, their choices and pick list targets;
+        // fields a designed form widget on the copy already wrote are kept.
+        pg_cf_copy_page_fields($from, $to, $user_id);
+    }
+
+    foreach (pg_page_copy_list_tables($page_type) as $table => $column) {
+        foreach ((array) db_items("SELECT * FROM " . $table . " WHERE " . $column . " = '" . $from . "'") as $row) {
+            pg_cf_insert_copied_row($table, pg_cf_copy_row($row, array($column => $to)));
+        }
+    }
+
+    // The tag cloud of a search results page.
+    if ($page_type == 'search results') {
+        $search = db_item("SELECT search_catalog_items, product_group_id FROM search_results_pages WHERE page_id = '" . $from . "'");
+
+        if ($search) {
+            update_tag_cloud_keywords_for_search_results_page_type($to, $search['search_catalog_items'], $search['product_group_id']);
+        }
+    }
+
+    if (!check_for_page_type_properties($page_type)) {
+        return;
+    }
+
+    // A form list or item view keeps a second set for collection B.
+    $collections = (($page_type == 'form list view') || ($page_type == 'form item view')) ? array('a', 'b') : array('');
+
+    foreach ($collections as $collection) {
+        $properties = get_page_type_properties($from, $page_type, $collection);
+
+        if (!$properties) {
+            continue;
+        }
+
+        unset($properties['id']);
+        $properties['page_id'] = $to;
+
+        if ($page_type == 'custom form') {
+            $properties['form_name'] = pg_page_copy_form_name($properties['form_name']);
+        }
+
+        create_or_update_page_type_record($page_type, $properties);
+    }
 }
