@@ -3,10 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the pure parts of tools/merge_train.php: which PRs may ride a
- * train and in what order, an approval the owner has not given yet, when the
- * merging session's waiter wakes it, the product-line count, reading the Changelog
- * section of a PR body and writing it into changelog.txt, quoting a
- * command's arguments on Windows.
+ * train and in what order, the limits a --build call keeps, an approval the
+ * owner has not given yet, when the merging session's waiter wakes it, the
+ * product-line count, reading the Changelog section of a PR body and writing
+ * it into changelog.txt, quoting a command's arguments on Windows.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -593,6 +593,129 @@ function test_merge_train_order_over_the_total_alone()
 	);
 
 	pg_assert_same(array('alone' => array(), 'train' => array(1921), 'later' => array(1920)), merge_train_order($prs));
+}
+
+// The rows merge_train_build_limits() takes, from number => product lines;
+// null lines stand for a docs-only PR.
+function merge_train_test_rows(array $lines)
+{
+	$rows = array();
+
+	foreach ($lines as $number => $count) {
+		$rows[] = array('number' => $number, 'product_lines' => (int) $count, 'docs_only' => $count === null);
+	}
+
+	return $rows;
+}
+
+// --build with named PRs keeps the limits of merge_train_order(), the PRs the
+// train already carries counted.
+function test_merge_train_build_limits_total()
+{
+	$limits = merge_train_build_limits(array(), merge_train_test_rows(array(1 => 1000, 2 => 1000, 3 => 1000)), false);
+	pg_assert_same(array('allowed' => true, 'carried' => 0, 'total' => 3000, 'over' => 0, 'oversized' => array(), 'fits' => array(1, 2, 3)), $limits, 'exactly the total');
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 900, 2 => 800)), merge_train_test_rows(array(3 => 900, 4 => 600, 5 => 400)), false);
+	pg_assert_same(array('allowed' => false, 'carried' => 1700, 'total' => 3600, 'over' => 600, 'oversized' => array(), 'fits' => array(3, 5)), $limits, 'a smaller PR behind one that does not fit still fits');
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 1000, 2 => 1000, 3 => 990)), merge_train_test_rows(array(4 => 11)), false);
+	pg_assert_same(1, $limits['over']);
+	pg_assert_same(array(), $limits['fits']);
+	pg_assert_false($limits['allowed']);
+}
+
+function test_merge_train_build_limits_second_oversized()
+{
+	$limits = merge_train_build_limits(array(), merge_train_test_rows(array(1 => 1001, 2 => 1100, 3 => 50)), false);
+	pg_assert_same(array('allowed' => false, 'carried' => 0, 'total' => 2151, 'over' => 0, 'oversized' => array(1, 2), 'fits' => array(1, 3)), $limits);
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 1200)), merge_train_test_rows(array(2 => 1300)), false);
+	pg_assert_false($limits['allowed'], 'the first one is in the train already');
+	pg_assert_same(array(1, 2), $limits['oversized']);
+
+	pg_assert_true(merge_train_build_limits(merge_train_test_rows(array(1 => 40)), merge_train_test_rows(array(2 => 1300)), false)['allowed'], 'one oversized PR rides with small ones');
+	pg_assert_true(merge_train_build_limits(array(), merge_train_test_rows(array(1 => 1000, 2 => 1000)), false)['allowed'], 'the size limit itself is not oversized');
+}
+
+// One PR above the total itself rides alone; a docs-only PR adds nothing.
+function test_merge_train_build_limits_over_the_total_alone()
+{
+	$limits = merge_train_build_limits(array(), merge_train_test_rows(array(1 => 3200)), false);
+	pg_assert_same(array('allowed' => true, 'carried' => 0, 'total' => 3200, 'over' => 0, 'oversized' => array(1), 'fits' => array(1)), $limits);
+	pg_assert_true(merge_train_build_limits(merge_train_test_rows(array(2 => null)), merge_train_test_rows(array(1 => 3200, 3 => null)), false)['allowed'], 'docs-only PRs beside it');
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 3200)), merge_train_test_rows(array(2 => 40, 3 => null)), false);
+	pg_assert_false($limits['allowed']);
+	pg_assert_same(240, $limits['over']);
+	pg_assert_same(array(3), $limits['fits']);
+
+	pg_assert_same(array(1), merge_train_build_limits(array(), merge_train_test_rows(array(1 => 40, 2 => 3200)), false)['fits']);
+}
+
+// The flag allows the call and keeps the facts; a train over the limits
+// already is not a reason to stop a call that adds nothing to it.
+function test_merge_train_build_limits_flag_and_nothing_to_add()
+{
+	$carried = merge_train_test_rows(array(1 => 1500, 2 => 1400));
+	$limits = merge_train_build_limits($carried, merge_train_test_rows(array(3 => 826)), true);
+	pg_assert_true($limits['allowed']);
+	pg_assert_same(726, $limits['over']);
+	pg_assert_same(array(1, 2), $limits['oversized']);
+
+	pg_assert_true(merge_train_build_limits(merge_train_test_rows(array(1 => 1500, 2 => 1400, 3 => 826)), array(), false)['allowed']);
+}
+
+// After a stop the PRs left pass again: with the merged ones they are the set
+// already judged. A carried PR named again after a new push counts once.
+function test_merge_train_build_limits_go_on_after_a_stop()
+{
+	$all = array(1 => 1400, 2 => 700, 3 => null, 4 => 500, 5 => 400);
+
+	for ($done = 0; $done <= 5; $done++) {
+		$limits = merge_train_build_limits(merge_train_test_rows(array_slice($all, 0, $done, true)), merge_train_test_rows(array_slice($all, $done, null, true)), false);
+		pg_assert_true($limits['allowed'], "$done merged");
+		pg_assert_same(3000, $limits['total']);
+	}
+
+	$limits = merge_train_build_limits(merge_train_test_rows(array(1 => 1400, 2 => 900)), merge_train_test_rows(array(1 => 1500)), false);
+	pg_assert_same(2400, $limits['total']);
+	pg_assert_true($limits['allowed']);
+}
+
+function test_merge_train_build_command()
+{
+	pg_assert_same('php tools/merge_train.php --build 12 15', merge_train_build_command(array(12, 15), array()));
+	pg_assert_same('php tools/merge_train.php --build 12 --over-limit --no-push', merge_train_build_command(array(12), array('--no-push', '--stack', '--over-limit')));
+}
+
+function test_merge_train_build_limits_lines()
+{
+	$carried = merge_train_test_rows(array(1 => 1200, 2 => 900));
+	$named = merge_train_test_rows(array(3 => 1100, 4 => 500, 5 => null));
+	$limits = merge_train_build_limits($carried, $named, false);
+
+	pg_assert_same(array(
+		'The train would pass its limits; nothing was merged.',
+		'  In the train: 2100 product lines (#1 1200, #2 900)',
+		'  #3 adds 1100',
+		'  #4 adds 500',
+		'  #5 adds 0',
+		'  Total limit passed: 3700 product lines, 700 over the 3000 a train holds.',
+		'  Size limit passed: 2 PRs over 1000 product lines (#1, #3), a train holds one.',
+		'Still fits, in this order: php tools/merge_train.php --build 4 5 --no-push',
+		'All of them all the same: php tools/merge_train.php --build 3 4 5 --over-limit --no-push',
+	), merge_train_build_limits_lines($carried, $named, $limits, array('--no-push')));
+
+	$carried = array();
+	$named = merge_train_test_rows(array(1 => 2990, 2 => 20));
+	$lines = merge_train_build_limits_lines($carried, $named, merge_train_build_limits($carried, $named, false), array());
+	pg_assert_same('  In the train: 0 product lines', $lines[1]);
+	pg_assert_same(7, count($lines), 'only the limit that is passed');
+
+	$carried = merge_train_test_rows(array(1 => 2990));
+	$named = merge_train_test_rows(array(2 => 20));
+	$lines = merge_train_build_limits_lines($carried, $named, merge_train_build_limits($carried, $named, false), array());
+	pg_assert_same('None of the named PRs still fits.', $lines[4]);
 }
 
 // A ready PR is eligible from its last green check run, a quiet one from an

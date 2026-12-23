@@ -14,7 +14,7 @@ module: image_draw
 - The character map (format 4) is read by the OpenType rules: a glyph taken from the glyph array gets its segment's delta too, a 0 there is no glyph (PR #12518; before it a font built that way got wrong widths).
 - A text's weight must be a number from 100 to 900, else the text waits for a browser: the editor's font string reads "700" as bold, the server drew it at 400 (PR #12518).
 - A blank text (spaces, empty lines) with a background is drawn as its box, as the editor draws it; without a background it is left out (PR #12518).
-- Chromium's line box uses the font's ascent and descent rounded to whole pixels; widths are the sum of advances, without pair kerning (below).
+- Chromium's line box uses the font's ascent and descent rounded to whole pixels; widths are the sum of the letters' advances and of their pairs' kerning (`image-server-pair-kerning.md`).
 - A text whose stored width is not the font's own (an agent's estimate, half its size a letter) keeps its aligned side: `pg_image_draw_plan()` moves the box as `M.textFit()` does, and an animation's tile follows it (PR #18798; before it a centred or right-aligned word stood up to 8 px off).
 - Outlines: ImageMagick places polygons by pixel middles. Half a pixel is taken off, fills are inset a quarter pixel and a stroke is drawn `max(s - 0.5, 0.75 s)` wide, which matches the canvas's coverage.
 - Dashes follow the editor's own path order (`pg_image_draw_shape_points()`: a rectangle from its top edge clockwise, an ellipse from its left end down); a dotted line is drawn as circles, as near-zero dashes lose their caps on curves.
@@ -23,6 +23,8 @@ module: image_draw
 
 ## What may still differ?
 - A font in `data/fonts` that is not the face Google serves today (the bundled Roboto may be an older cut).
-- Pair kerning: the server adds up single letters. In Inter a word that starts with such a pair stands off as a whole: "Tarih yeni," at 52 px by 3.6 px, "Yedek parça" at 23 px by 2.2 px, measured between the middles of the two pictures' ink. The other 12 words of the plan's `scene-plain.svg` are within 0.8 px (PR #18798).
+- Ligatures and glyphs a font swaps by their neighbours: the server draws each letter's own glyph. In Inter a colon, hyphen or bracket beside a capital has a raised form in the browser, in Roboto and Lato "fl" is one glyph, Lobster joins its letters so (`image-server-pair-kerning.md`).
+- The letters of a chart or table layer: they are placed by their own widths alone (`pg_image_draw_data_item()`).
+- A turned text half way through "type": the server turns it around the letters typed so far. "Yedek parça" at 23 px, 3 degrees, stood 2.3 px off; at rest it is right.
 - The half-pixel placement of very small text.
 - An svg layer that `use`s another layer's element is not drawn by either renderer.

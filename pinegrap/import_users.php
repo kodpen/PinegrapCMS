@@ -28,6 +28,7 @@ include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 $liveform = new liveform('import_users');
 $liveform_view_users = new liveform('view_users');
 $user = validate_user();
@@ -1057,6 +1058,10 @@ if (!$_POST) {
         $contact_id = mysqli_insert_id(db::$con);
         $opted_in = ($contact_opt_in['values']['opt_in'] === '1');
 
+        if (isset($contact_opt_in['values']['affiliate_approved'])) {
+            pg_affiliate_codes_open_for($contact_id, $user['id']);
+        }
+
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
         if (db_value("SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
@@ -1110,54 +1115,12 @@ if (!$_POST) {
 
         // If the user checked to notify the user, then send email to user.
         if (($_POST['notify_user'] ?? '') == 1) {
-            $login = '';
-            
-            // if user's role is administrator, designer, or manager
-            // or user has edit rights
-            // or user has access to control panel
-            // then set link to PATH/SOFTWARE_DIRECTORY/
-            if (
-                ($_POST['role'] < 3)
-                || (no_acl_check($user_id) == true)
-                || (($_POST['manage_calendars'] ?? '') == 'yes')
-                || (($_POST['manage_forms'] ?? '') == 'yes')
-                || (($_POST['manage_visitors'] ?? '') == 'yes')
-                || (($_POST['manage_contacts'] ?? '') == 'yes')
-                || (($_POST['manage_emails'] ?? '') == 'yes')
-                || (($_POST['manage_ecommerce'] ?? '') == 'yes')
-                || ($_POST['manage_ecommerce_reports'] ?? '')
-                || ($_POST['manage_erp'] ?? '')
-                || ($_POST['manage_workspace'] ?? '')
-                || ($_POST['manage_packing'] ?? '')
-                || (count(get_items_user_can_edit('ad_regions', $user_id)) > 0)
-            ) {
-                $login = 
-                    lang('Login') . ':' . "\n" .
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . "\n";
+            // The one builder of this e-mail (Create User's too): in the
+            // language of its reader, with a set password link and never a
+            // password.
+            $mail = pg_user_new_account_mail($user_id, array('email' => $email_address) + $_POST);
 
-            // else if there was a send to page selected for this user        
-            } elseif ($_POST['home_page']) {
-                $login =
-                    lang('Login') . ':' . "\n" .
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($_POST['home_page'])) . "\n";
-            }
-            
-            // The e-mail never carries the password: the user sets their own
-            // through a single-use set password link (pg_set_password_link()).
-            // The link works for whoever reads it, so the e-mail is 'secret':
-            // a failed delivery keeps its body out of the activity log and the
-            // delivery-failed notice.
-            $set_password_url = pg_set_password_link_issue($user_id) ? pg_set_password_link($user_id) : '';
-
-            $sent = (bool) email(array(
-                'to' => $email_address,
-                'from_name' => ORGANIZATION_NAME,
-                'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('New Account'),
-                'body' => pg_new_user_email_body($email_address, $set_password_url, $login),
-                'secret' => true));
-
-            if (!$sent) {
+            if (!$mail['sent']) {
                 $unsent_users[] = $username;
             }
 

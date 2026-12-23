@@ -1593,7 +1593,7 @@ function pg_comment_record_view_state($page_id, $form_id)
         return null;
     }
 
-    return pg_sw_record_filter_state(pg_sw_record_view_form_page_id($widget['cfg']), pg_sw_record_view_filters($widget['cfg']), $form_id, $page_id);
+    return pg_sw_record_filter_state(pg_sw_record_view_form_page_id($widget['cfg']), pg_sw_record_view_filters($widget['cfg']), $form_id, $page_id, pg_sw_record_view_complete_only($widget['cfg']));
 }
 
 /**

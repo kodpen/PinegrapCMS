@@ -147,6 +147,12 @@ function pg_tr_activity_scope_label($scope, $groups, $page_names)
         }
     }
 
+    // The names of one menu, opened by the save of one of its items. The
+    // menus have no group of their own on the screen.
+    if (preg_match('/^menu:\d+$/', $scope)) {
+        return lang('Menus');
+    }
+
     // A page no longer among the translatable ones, or a scope not known.
     return lang('One page');
 }

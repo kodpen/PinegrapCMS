@@ -1016,12 +1016,14 @@ function pg_image_draw_data_item($item, $data, $read)
 /**
  * The line layout of a text layer, as the editor lays it out
  * (M.textLayout()): lines break only at a new line; letter spacing goes
- * after each letter but the last. Every letter gets its x on the line (the
- * widths of the letters before it and the spacing), as this renderer places
- * letters one by one. It reads no kerning, so a pair the editor draws closer
- * (textLetterX() in the model) stands as wide as its letters alone. Pure but for the widths it is given.
+ * after each letter but the last. Every letter gets its x on the line, as
+ * this renderer places letters one by one: the widths of the letters before
+ * it, the kerning of the pairs up to it and the spacing, so a pair's kerning
+ * moves its second letter (textLetterX() in the model). Pure but for the
+ * widths it is given and the font file it reads the pairs from.
  *
- * @param array    $l       text, size, lineHeight, spacing, pad, align, bg
+ * @param array    $l       text, size, lineHeight, spacing, pad, align, bg,
+ *                          file (the face's font file; no kerning without)
  * @param callable $advance a letter => its width in pixels
  * @param float    $ascent  the font's, in pixels
  * @param float    $descent
@@ -1030,6 +1032,9 @@ function pg_image_draw_data_item($item, $data, $read)
  */
 function pg_image_draw_text_layout($l, $advance, $ascent, $descent)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_pairs.php');
+
+    $file = (string) ($l['file'] ?? '');
     $size = max(0.5, $l['size']);
     $lh = $size * $l['lineHeight'];
     $spacing = $l['spacing'] * $size;
@@ -1042,8 +1047,11 @@ function pg_image_draw_text_layout($l, $advance, $ascent, $descent)
     foreach (explode("\n", $l['text']) as $i => $text) {
         $chars = array();
         $at = 0.0;
+        $before = '';
 
         foreach ((array) preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) as $j => $letter) {
+            $at += (($file !== '') && ($before !== '')) ? pg_image_font_pair($file, $before, $letter) * $size : 0;
+            $before = $letter;
             $chars[] = array($letter, round($at + $j * $spacing, 2));
             $at += (float) call_user_func($advance, $letter);
         }

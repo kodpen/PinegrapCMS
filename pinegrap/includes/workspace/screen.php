@@ -797,6 +797,8 @@ function ws_js_strings()
         'unpin'                  => lang('Unpin'),
         'unpinned_done'          => lang('Unpinned.'),
         'uploading_count'        => ws_js_template('Uploading {var:1} of {var:2}…', 2),
+        // A message whose file was deleted for good.
+        'file_gone'              => lang('This file was deleted.'),
         // Files sent together (ws_file_groups.php).
         'group_files'            => ws_js_template('{var:1} files', 1),
         'group_more_files'       => ws_js_template('{var:1} more files', 1),

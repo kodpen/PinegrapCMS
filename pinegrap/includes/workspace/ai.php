@@ -2427,7 +2427,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
-    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
+    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
         && ws_ai_claims_done($text) && ($steps < WS_AI_MAX_STEPS - 2)) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
@@ -5836,6 +5836,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'look_at_screen') {
         return ws_ai_screen_tool_run($row, $asker, $state);
+    }
+
+    // The open form's fields, written by the column (ai_screen_fill.php).
+    if ($name === 'fill_screen') {
+        return ws_ai_fill_tool_run($row, $asker, (array) $args, $state);
     }
 
     if ($name === 'read_my_plans') {

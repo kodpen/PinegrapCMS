@@ -7,7 +7,7 @@ description: Real Estate block family (realestate-, own group): search hero with
 - `assets/js/style_designer_blocks_realestate.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `realestate-`, rule classes `pg-realestate-`, palette group "Real Estate Agency" (`bi-house-door`). Built in `realestate-1` (PR #14087); the template's pages place them since `realestate-2` ([[design-template-realestate-pages]]).
 
 ## Which blocks does it hold?
-- `realestate-search` (Real Estate: Search Hero): `h1`, lead, a search card (Homes to Buy `btn-primary`, Homes to Rent `btn-secondary`, All Listings, five kinds of home as small `btn-outline-secondary` links, four neighbourhoods).
+- `realestate-search` (Real Estate: Search Hero): `h1`, lead, a search card (Homes to Buy `btn-primary`, Homes to Rent `btn-secondary`, All Listings, five kinds of home as small `btn-secondary` links, four neighbourhoods).
 - Beside it a 4:3 picture with the newest listing pinned (`pg-realestate-pin`, `h2`): "Newly listed" `text-bg-primary` badge, title, price (`pg-realestate-price`), bedrooms, bathrooms, m² (`pg-realestate-specs`). Text rises on load, the pin fades in after; under 992 px it sits under the picture.
 - `realestate-facts` (Real Estate: Key Facts): `h2`, address line, `dl.pg-realestate-facts` of eight facts (two across, four from 768 px).
 - Its energy rating `h3` and `ol.pg-realestate-energy` A to G as growing bars on `--bs-secondary-bg`, the home's class `pg-realestate-here text-bg-primary`, the list one `role="img"` named "Energy rating: B".

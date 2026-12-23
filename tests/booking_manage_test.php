@@ -182,3 +182,13 @@ function test_booking_manage_posted_cancel_refused_while_refund_owed()
 	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)", $source, 'the write refuses it too');
 }
+
+// "With" is the flow box's second value in Turkish: the page names the
+// staff member by the label the mails and the link page use.
+function test_booking_manage_page_labels_the_staff_member()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("lang('Staff member') => (string) \$bm_row['staff_name']", $page);
+	pg_assert_false(strpos($page, "lang('With')") !== false);
+}

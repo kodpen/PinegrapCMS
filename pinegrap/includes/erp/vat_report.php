@@ -205,7 +205,8 @@ function erp_vat_left_of_invoice($invoice, $returns, $lines, $in_base)
  * @param array $invoice  erp_invoices row (id, currency, exchange_rate, withholding_total, grand_total)
  * @param array $returns  Its returns, cancelled ones left out, in the order of their ids
  * @param array $lines    document id => erp_accountant_lines() rows
- * @return array  Empty, or ['id' => the return, 'vat' => rows, 'withholding' => rows,
+ * @return array  Empty, or ['id' => the return, 'documents' => the ids the rest was worked out from
+ *                (the invoice, then its returns up to this one), 'vat' => rows, 'withholding' => rows,
  *                'figures' => net_base, vat_base, tax2_base, withholding_base], the figures to add to its own
  */
 function erp_vat_return_rest($invoice, $returns, $lines)
@@ -256,7 +257,10 @@ function erp_vat_return_rest($invoice, $returns, $lines)
             }
         }
 
-        return array('id' => (int) $return['id']) + $rest;
+        return array(
+            'id' => (int) $return['id'],
+            'documents' => array_map('intval', array_merge(array($invoice['id']), array_column($taken, 'id'))),
+        ) + $rest;
     }
 
     return array();

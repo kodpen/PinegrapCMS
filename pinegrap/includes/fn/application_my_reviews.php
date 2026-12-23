@@ -532,7 +532,8 @@ function pg_application_reminder_subject($name, $days_left)
  * The general job's pass: three days and one day before a round's end, each
  * reviewer with open reviews in it gets one e-mail with how many are left
  * and their link: "My reviews" for a panel user, their own page for an
- * outside juror. Each reviewer's open reviews are claimed by one
+ * outside juror, each in their reader's language: the panel's for a panel
+ * user, the site's for a juror. Each reviewer's open reviews are claimed by one
  * conditional UPDATE of reminded_at before the mail, so two runs at once
  * never both send.
  *
@@ -584,8 +585,13 @@ function pg_application_reminders_run($now = null)
                 continue;
             }
 
-            $subject = pg_application_reminder_subject($program['name'], pg_application_days_left($ends_at, $now));
-            $body = lang(array('string' => 'You have {var:1} entries left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text')))));
+            $build = function () use ($program, $reviewer, $ends_at, $now) {
+                return array(
+                    pg_application_reminder_subject($program['name'], pg_application_days_left($ends_at, $now)),
+                    lang(array('string' => 'You have {var:1} entries left to review in "{var:2}". The round ends on {var:3}.', 'vars' => array((int) $reviewer['open_reviews'], $program['name'], get_absolute_time(array('timestamp' => $ends_at, 'format' => 'plain_text'))))),
+                );
+            };
+            list($subject, $body) = ((int) $reviewer['user_id'] > 0) ? pg_staff_lang($build) : pg_site_lang($build);
 
             email(array(
                 'to'                 => $recipient['to'],

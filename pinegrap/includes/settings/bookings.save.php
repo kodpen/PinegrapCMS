@@ -94,7 +94,7 @@ foreach ($booking_posted as $user_id => $row) {
         }
 
         if (pg_booking_settings_upcoming_bookings((int) $member['id'], $booking_now) > 0) {
-            $liveform->mark_error('booking_staff[' . (int) $user_id . '][enabled]', lang('This staff member still has bookings ahead: cancel or move them in Bookings, then remove the member.'));
+            $liveform->mark_error('booking_staff[' . (int) $user_id . '][enabled]', lang('This staff member still has bookings ahead: cancel them in Bookings, then remove the member.'));
             pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff', (int) $user_id, 'enabled'));
         } else {
             $booking_staff_remove = (int) $user_id;
@@ -241,6 +241,11 @@ $booking_written = pg_booking_settings_save_staff($booking_staff_rows, $booking_
 
 if ($booking_staff_remove > 0) {
     $booking_written = pg_booking_settings_remove_staff($booking_staff_remove) && $booking_written;
+}
+
+// A day off keeps new bookings away only: what is booked already is named.
+foreach (pg_booking_settings_time_off_warnings($booking_staff, $booking_written ? $booking_staff_rows : array(), $booking_now) as $booking_warning) {
+    $liveform->add_warning(h($booking_warning));
 }
 
 if (!$booking_written) {

@@ -107,7 +107,7 @@ if ($bookings_scope === null) {
     $bookings_options = '<option value="">' . h(lang('All staff')) . '</option>';
 
     foreach ($bookings_staff as $bookings_member) {
-        $bookings_options .= '<option value="' . (int) $bookings_member['id'] . '"' . (($bookings_member['id'] === $bookings_staff_id) ? ' selected' : '') . '>' . h($bookings_member['name']) . '</option>';
+        $bookings_options .= '<option value="' . (int) $bookings_member['id'] . '"' . (($bookings_member['id'] === $bookings_staff_id) ? ' selected' : '') . '>' . h(pg_booking_agenda_staff_label($bookings_staff, $bookings_member['id'])) . '</option>';
     }
 
     $bookings_staff_select = '
@@ -190,7 +190,7 @@ if ($bookings_view === 'list') {
         $bookings_items = '';
 
         foreach ($bookings_list as $bookings_row) {
-            $bookings_who = isset($bookings_staff[(int) $bookings_row['staff_id']]) ? $bookings_staff[(int) $bookings_row['staff_id']]['name'] : '';
+            $bookings_who = pg_booking_agenda_staff_label($bookings_staff, (int) $bookings_row['staff_id']);
 
             $bookings_items .= '
                         <li class="list-group-item">
@@ -200,7 +200,7 @@ if ($bookings_view === 'list') {
                                     <span class="text-nowrap">' . pg_booking_agenda_badge($bookings_row['status']) . pg_booking_deposit_badge($bookings_row) . '</span>
                                 </span>
                                 <span class="d-block text-break">' . h($bookings_row['name']) . '</span>
-                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) && ($bookings_who !== '') ? ' · ' . h($bookings_who) : '') . '</span>
+                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) ? ' · ' . h($bookings_who) : '') . '</span>
                             </a>
                         </li>';
         }
@@ -229,7 +229,7 @@ if ($bookings_view === 'list') {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Bookings'), array(
     lang('Period') => $bookings_heading,
-    lang('Staff')  => ($bookings_staff_id > 0) ? (string) ($bookings_staff[$bookings_staff_id]['name'] ?? '') : '',
+    lang('Staff')  => ($bookings_staff_id > 0) ? pg_booking_agenda_staff_label($bookings_staff, $bookings_staff_id) : '',
 ));
 
 echo

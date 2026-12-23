@@ -177,3 +177,35 @@ function test_pack_notes_screen_draws_through_the_rule()
 	pg_assert_contains('$sees_orders = pg_pick_user_sees_orders($user)', $source);
 	pg_assert_same(2, substr_count(pg_test_pack_notes_source('includes/fn/recipient_answers.php'), "COALESCE(form_fields.type, '') AS field_type"), 'both readers');
 }
+
+function pack_notes_test_packer_reads($data, $more = array())
+{
+	return pack_notes_test_drawn(array(pack_notes_test_row(1, 1, $data, $more)), false);
+}
+
+// An answer that is an address and nothing else is left out whatever its
+// field's type is, a field deleted since (its type is not known) included.
+function test_pack_notes_packing_right_alone_an_answer_that_is_an_address()
+{
+	pg_assert_same('', pack_notes_test_packer_reads('buyer@example.test', array('label' => '', 'field_type' => '')), 'a deleted field');
+	pg_assert_same('', pack_notes_test_packer_reads('buyer@example.test', array('field_type' => 'text box')), 'a text field');
+	pg_assert_same('', pack_notes_test_packer_reads(" \nBuyer.Name+gift@mail.example.test\xC2\xA0\r\n", array('field_type' => 'text area')), 'spaces around it');
+	pg_assert_same('', pack_notes_test_packer_reads('<p>buyer&#64;example.test&nbsp;</p>', array('type' => 'html', 'field_type' => 'text area')), 'an answer stored as markup');
+	pg_assert_same('', pack_notes_test_packer_reads('<buyer@example.test>', array('field_type' => 'text box')), 'in angle brackets');
+	pg_assert_same('', pack_notes_test_packer_reads('çağrı@örnek.test', array('field_type' => 'text box')), 'letters beyond ASCII');
+	pg_assert_contains('buyer@example.test', pack_notes_test_drawn(array(pack_notes_test_row(1, 1, 'buyer@example.test', array('field_type' => ''))), true), 'the orders right reads it');
+}
+
+// The note is what the packer acts on: it stays whole.
+function test_pack_notes_packing_right_alone_a_note_that_names_an_address()
+{
+	$note = 'Write "Love, Can" on the card and send the photo to can@example.test please';
+
+	pg_assert_contains('can@example.test please', pack_notes_test_packer_reads($note, array('field_type' => 'text area')));
+	pg_assert_contains('can@example.test please', pack_notes_test_packer_reads('<p>' . $note . '</p>', array('type' => 'html', 'field_type' => 'text area')));
+	pg_assert_contains('can@example.test', pack_notes_test_packer_reads("Can\ncan@example.test", array('field_type' => '')), 'a name on the line above it');
+
+	foreach (array('Can', '@can', 'gift @ home', 'can@home', '0') as $text) {
+		pg_assert_contains($text, pack_notes_test_packer_reads($text, array('field_type' => 'text box')), $text);
+	}
+}

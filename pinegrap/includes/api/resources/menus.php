@@ -112,7 +112,8 @@ function api_menu_item_present($row) {
 
 	} elseif ((string)$row['link_url'] !== '') {
 
-		$url = (string)$row['link_url'];
+		// Where the site leads it: a row stored without its start is whole here.
+		$url = pg_menu_item_url_whole($row['link_url'], PATH);
 
 	}
 
@@ -711,6 +712,9 @@ function api_menu_items_create($params) {
 		'vars'   => array($name, $menu['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	// The menu's names in the languages that translate on save.
+	pg_tr_owner_auto_saved('menu', $menu_id, $owner_id);
+
 	api_menu_item_answer($menu_id, $item_id, 201);
 
 }
@@ -851,6 +855,8 @@ function api_menu_items_update($params) {
 		'string' => 'Menu item ({var:1}) on menu ({var:2}) was changed through the API by the application {var:3} (key {var:4}).',
 		'vars'   => array(isset($set['name']) ? $set['name'] : $item['name'], $menu['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
+
+	pg_tr_owner_auto_saved('menu', $menu_id, (int)$app['owner']['id']);
 
 	api_menu_item_answer($menu_id, $item_id);
 

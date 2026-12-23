@@ -9,7 +9,6 @@ module: support_requests, widgets_support_requests
 - Rows: conversations with `user_id` = the member, of a support box answered by e-mail (`pg_support_request_box_shown()`: not WhatsApp or SMS, `support` not false; a switched-off box keeps showing them), last written first, 50 at most; WhatsApp and SMS boxes and plain boxes (`ws_mail_plain_box_ids()`) are left out in SQL (`pg_support_request_account_where()`) so they cannot crowd the 100 rows read (`support-requests-hunt.md`).
 - Each row: subject, number `#T<id>`, "Last answer <date>" from `last_out_at` or "Not answered yet", a badge of the state, linking to the signed page. Site output in `includes/fn/widgets_support_requests.php` (Bootstrap 5.3.8); designer twin `_sdAccountRequestsHtml()` with two sample rows, section option "My requests". Opened: [[account-tickets-requests-open-blocks]].
 - `user_id` is set only when the intake vouched for the sender or a form tied it (`support-form-request.md`); a request typed for someone else's address reaches no account.
-- The read by `user_id` has no index of its own; a first `LIMIT 1` read skips the rest for members who never wrote.
 
 ## What is the signed link?
 - `support_request.php?c=<conversation id>&t=<token>`: HMAC-SHA256 of `support-request:<id>:<created_at>` under `ENCRYPTION_KEY` (`pg_support_request_token()`), nothing stored, never expires. The creation time keeps a link off a later row that reused an id.
@@ -20,6 +19,7 @@ module: support_requests, widgets_support_requests
 
 ## Which mails does the page show?
 - `pg_support_request_item_visible()` (pure): a mail in whose From is the customer's address; a mail out whose To or Cc holds that address and whose `send_state` is '', `queued`, `sent` or `external`. Drafts, `later` (Send later and Undo send), `failed`, mails of other people and answers only to others stay with the team; channel notes are never read. Newest 200 of those (`pg_support_request_items_where()` in SQL), drawn oldest first.
+- The team's answers keep their links and lines (`pg_support_request_text_html()`, from `body_html`); a customer's mail has no link: its sender can be forged.
 - State words: Open (teal), "Waiting for your answer" (amber, status `waiting`), Closed (gray).
 
 ## What does the Reply box do?
@@ -29,6 +29,6 @@ module: support_requests, widgets_support_requests
 - A refusal of the intake writes an activity-log line and the page says the answer could not be sent.
 
 ## Tests?
-- `tests/support_requests_test.php` and `support_requests_hunt_test.php`; no database, mailbox or browser run.
+- `tests/support_requests_test.php` and `support_requests_hunt_test.php`.
 
 Related: docs/memory/workspace/support-form-request.md, docs/memory/workspace/mail-status.md, docs/memory/workspace/mail-support-box.md

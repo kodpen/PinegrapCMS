@@ -586,6 +586,75 @@ function pg_subscription_driver_row($row)
     return $row;
 }
 
+/**
+ * The query of a subscription's neighbours: the customer's other running
+ * subscriptions with a stored card on the same driver. A guest has no account,
+ * so only the lines of the same order. Pure.
+ *
+ * @param array $row the subscriptions row
+ * @return string
+ */
+function pg_subscription_cards_elsewhere_sql($row)
+{
+    $user_id = (int) ($row['user_id'] ?? 0);
+
+    return "SELECT id, order_id, card_ref FROM subscriptions
+        WHERE ((order_id = '" . e((int) ($row['order_id'] ?? 0)) . "')" . (($user_id > 0) ? " OR (user_id = '" . e($user_id) . "')" : '') . ")
+            AND (driver = '" . e((string) ($row['driver'] ?? '')) . "') AND (card_ref <> '')
+            AND (id <> '" . e((int) ($row['id'] ?? 0)) . "') AND status IN ('active', 'past_due', 'paused')";
+}
+
+/**
+ * The customer's other running subscriptions with the cards they are charged
+ * to, opened. Kept in memory for the one call.
+ *
+ * @param array $row the subscriptions row
+ * @return array of id, order_id and card_ref, '' for a card that cannot be opened
+ */
+function pg_subscription_cards_elsewhere($row)
+{
+    $others = array();
+
+    foreach ((array) db_items(pg_subscription_cards_elsewhere_sql($row)) as $other) {
+        $others[] = array(
+            'id'       => (int) $other['id'],
+            'order_id' => (int) $other['order_id'],
+            'card_ref' => pg_subscription_card_ref_open($other['card_ref']),
+        );
+    }
+
+    return $others;
+}
+
+/**
+ * Whether letting go of a subscription's card at the service would take it
+ * from another running one. iyzico deletes that one card; any other driver
+ * may let go of every card of its customer (Stripe does), so there the same
+ * order or the same customer is enough. A card that cannot be read may be
+ * this one. Pure.
+ *
+ * @param string $driver
+ * @param int    $order_id
+ * @param string $card_ref "<customer>|<card>", opened
+ * @param array  $others   pg_subscription_cards_elsewhere()
+ * @return bool
+ */
+function pg_subscription_card_is_shared($driver, $order_id, $card_ref, $others)
+{
+    foreach ($others as $other) {
+        if (($other['card_ref'] === '') || ($other['card_ref'] === (string) $card_ref)) {
+            return true;
+        }
+
+        if (((string) $driver !== 'iyzico')
+            && (((int) $other['order_id'] === (int) $order_id) || (explode('|', $other['card_ref'])[0] === explode('|', (string) $card_ref)[0]))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /* ---------------------------------------------------------------------------
    Writes
    --------------------------------------------------------------------------- */

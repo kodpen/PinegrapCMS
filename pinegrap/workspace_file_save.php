@@ -41,6 +41,9 @@
  *   A canvas's pictures from this computer (pictures [{id, data, name}])
  *   are kept as files in its file's folder, their layers pointed at them,
  *   and answered as pictures (layer id => {id, url}).
+ *   Every save of a canvas answers kept, why and why_text too: whether its
+ *   layers were kept beside the picture, and the reason when not, which the
+ *   screen that opened the editor shows.
  *   workspace_file_save.php?message=<id>   { token, action: 'canvas' }
  *     -> { status, doc }: the canvas document the message's picture was
  *     drawn from, or null
@@ -189,7 +192,7 @@ if (isset($_GET['note'])) {
 
     $kept = ws_canvas_keep($result['id'], $doc_object, $viewer['id'], $request['pictures'] ?? null);
 
-    echo encode_json(array('status' => 'success', 'mode' => $edited ? 'replace' : 'new', 'id' => (int) $result['id'], 'name' => $result['name'], 'url' => $result['url'], 'pictures' => $kept['pictures']));
+    echo encode_json(array('status' => 'success', 'mode' => $edited ? 'replace' : 'new', 'id' => (int) $result['id'], 'name' => $result['name'], 'url' => $result['url']) + $kept);
     exit();
 }
 
@@ -233,7 +236,7 @@ if (isset($_GET['channel'])) {
     }
 
     $saved = ws_message((int) $result['message_id']);
-    $kept = $saved ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $request['pictures'] ?? null) : array('pictures' => (object) array());
+    $kept = $saved ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $request['pictures'] ?? null) : ws_canvas_kept_answer(array(), '');
 
     if ($saved && ($shown > 0) && pg_image_editor_data_doc_shows($request['doc'] ?? null, $shown)) {
         pg_image_editor_data_show_bind((int) $result['message_id'], $shown, (int) $viewer['id']);
@@ -247,8 +250,7 @@ if (isset($_GET['channel'])) {
         'name'       => $saved ? (string) $saved['file_name'] : '',
         'url'        => ($stored !== '') ? PATH . encode_url_path($stored) : '',
         'message_id' => (int) $result['message_id'],
-        'pictures'   => $kept['pictures'],
-    ));
+    ) + $kept);
     exit();
 }
 
@@ -332,7 +334,7 @@ if (!$result['ok']) {
 $saved = ws_message($message_id);
 $stored = $saved ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $saved['file_id'] . "'") : '';
 
-$kept = ($canvas && $saved) ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $pictures) : array('pictures' => (object) array());
+$kept = ($canvas && $saved) ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $pictures) : ws_canvas_kept_answer(array(), '');
 
 echo encode_json(array(
     'status'     => 'success',
@@ -340,5 +342,4 @@ echo encode_json(array(
     'name'       => $saved ? (string) $saved['file_name'] : $name,
     'url'        => ($stored !== '') ? PATH . encode_url_path($stored) : '',
     'message_id' => $message_id,
-    'pictures'   => $kept['pictures'],
-));
+) + $kept);

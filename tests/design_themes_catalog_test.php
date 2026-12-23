@@ -339,7 +339,8 @@ function test_design_themes_catalog_bridge_reads_the_shade_of_a_soft_band()
 		pg_assert_contains('--pg-' . $role . '-band-rgb: var(--pg-' . $role . '-soft-rgb);', $band, 'the band and the alert of ' . $role . ' take it');
 		pg_assert_true(strpos($bridge, ':where(.bg-' . $role . '-subtle, ') > $reset, 'the band of ' . $role . ' comes after the surfaces that take it back');
 		$usual = 'var(--pg-' . $role . '-band-rgb, var(--pg-' . $role . '-fg-rgb, var(--bs-' . $role . '-rgb)))';
-		pg_assert_contains('color: RGBA(' . $usual . ', var(--bs-text-opacity, 1)) !important;', $bridge, '.text-' . $role . ' reads it first');
+		$text = ($role === 'primary') ? str_replace('var(--bs-primary-rgb)', 'var(--pg-primary-ink-rgb, var(--bs-primary-rgb))', $usual) : $usual;
+		pg_assert_contains('color: RGBA(' . $text . ', var(--bs-text-opacity, 1)) !important;', $bridge, '.text-' . $role . ' reads it first');
 		pg_assert_contains('color: RGBA(' . $usual . ', var(--bs-link-opacity, 1)) !important;', $bridge, '.link-' . $role . ' reads it first');
 	}
 	pg_assert_contains('color: rgba(var(--pg-primary-band-rgb, var(--bs-link-color-rgb)), var(--bs-link-opacity, 1));', design_themes_catalog_test_rule($bridge, 'a'), 'a link reads it first');
@@ -395,7 +396,7 @@ function test_design_themes_catalog_bridge_reads_what_a_pale_colour_sets()
 {
 	$bridge = (string)@file_get_contents(pg_design_theme_dir() . '/bridge.css');
 	foreach (array('primary', 'secondary') as $role) {
-		pg_assert_contains('--bs-btn-border-color: var(--pg-' . $role . '-line, var(--bs-' . $role . '));', $bridge, 'the outline button of ' . $role . ' takes the line colour');
+		pg_assert_contains('--bs-btn-border-color: var(--pg-' . $role . '-line, var(--pg-' . $role . '-ink, var(--bs-' . $role . ')));', $bridge, 'the outline button of ' . $role . ' takes the line colour');
 		pg_assert_contains('--bs-btn-focus-shadow-rgb: var(--pg-' . $role . '-line-rgb, var(--bs-' . $role . '-rgb));', $bridge, 'the focus ring of a ' . $role . ' button takes the line colour');
 	}
 	foreach (array('--pg-check-mark', '--pg-radio-mark', '--pg-dash-mark', '--pg-switch-mark') as $mark) {
@@ -462,6 +463,32 @@ function test_design_themes_catalog_bridge_outlines_the_other_filled_parts_in_th
 	pg_assert_same('inset 0 0 0 max(0px, 1px - var(--bs-pagination-border-width)) var(--pg-primary-edge)', design_themes_catalog_test_raw($bridge, '.page-link:where(.active, .active > *)', 'box-shadow'), 'the active page number is outlined in a look without borders');
 	// A ring with a fallback would put a shadow on the parts of a light page.
 	pg_assert_false((bool)preg_match('/box-shadow:[^;]*var\(--pg-(primary|secondary)-edge,/', $bridge), 'no ring falls back to a colour');
+}
+
+// Success text reads 4.5:1 in dark mode, where Bootstrap keeps its light green
+// (3.4:1), and so do the primary and secondary of a look without a palette.
+function test_design_themes_catalog_bridge_gives_dark_mode_the_other_inks()
+{
+	$bridge = preg_replace('/\s+/', ' ', (string)@file_get_contents(pg_design_theme_dir() . '/bridge.css'));
+	pg_assert_true(preg_match('/@media screen \{ :where\(\[data-bs-theme=dark\]\) \{([^}]*)\}/', $bridge, $dark) === 1, 'the inks of dark mode, for the screen, weigh nothing');
+	foreach (array('--pg-success-ink-rgb: 117, 183, 152;', '--pg-primary-ink: #6ea8fe;', '--pg-primary-ink-rgb: 110, 168, 254;', '--pg-secondary-ink: #adb5bd;') as $ink) {
+		pg_assert_contains($ink, $dark[1], $ink);
+	}
+	foreach (array(array(117, 183, 152), array(110, 168, 254), array(173, 181, 189)) as $shade) {
+		foreach (array(array(33, 37, 41), array(43, 48, 53)) as $ground) {
+			pg_assert_true(_pg_theme_contrast($shade, $ground) >= 4.5, implode(', ', $shade) . ' reads on ' . implode(', ', $ground));
+		}
+	}
+
+	// The shade of a palette or of the variables is asked first.
+	pg_assert_contains('.text-success { color: rgba(var(--pg-success-fg-rgb, var(--pg-success-ink-rgb, var(--bs-success-rgb))), var(--bs-text-opacity)) !important;', $bridge, '.text-success');
+	pg_assert_contains('var(--pg-primary-fg-rgb, var(--pg-primary-ink-rgb, var(--bs-primary-rgb)))', $bridge, '.text-primary');
+	foreach (array('primary', 'secondary') as $role) {
+		pg_assert_contains('--bs-btn-color: var(--pg-' . $role . '-fg, var(--pg-' . $role . '-ink, var(--bs-' . $role . ')));', $bridge, 'the outline ' . $role . ' button');
+	}
+	pg_assert_true(strpos($bridge, '--bs-success-rgb: 1') === false, 'the success fill itself is left alone');
+	list(, $chosen) = _pg_design_variable_color_tokens('success', '#0a7d3c', '#0a7d3c');
+	pg_assert_true(isset($chosen['--pg-success-fg-rgb']), 'a chosen success colour writes its own shade');
 }
 
 // Danger text and the outline danger button read 4.5:1 in dark mode (#9097):

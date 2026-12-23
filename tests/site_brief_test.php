@@ -199,6 +199,20 @@ function test_site_brief_pane()
 	pg_assert_true(preg_match('/<option value="other" selected>/', $none) === 1, 'no purpose: other');
 }
 
+// The language line names the language in the panel's language ("Türkçe"),
+// not by the English name the model is asked with.
+function test_site_brief_language_in_the_panels_words()
+{
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	preg_match('/function pg_designer_describe_pane\(.*?\n}/s', $src, $body);
+	pg_assert_contains("lang(\$language['name'])", $body[0]);
+
+	$tr = json_decode((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local/tr/t.json'), true);
+	pg_assert_same('Türkçe', $tr['Turkish']);
+	$tr = json_decode((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local/tr/f.json'), true);
+	pg_assert_contains('sipariş üzerine pasta', $tr['For example: a family bakery, sourdough bread and cakes to order, open since 1998.']);
+}
+
 // A chip's name is the page's name the plan is asked with, so its key must
 // read as a page in Turkish: the shared "Home" is "Ev" (a house) and
 // "Contact" is "Kişi" (a person) there.

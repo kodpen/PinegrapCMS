@@ -110,7 +110,77 @@ function pg_cart_ended_notices($order_id)
 }
 
 /**
- * Keeps the names of the offers on a cart that ended. An offer is kept once
+ * The lines an offer lowers whose product's list price is another than when
+ * the cart was last looked at. A line no offer touches is told where it is
+ * priced (pg_cart_line_price_moved()). Pure.
+ *
+ * @param array $seen  order item id => list price, in the cart's money
+ * @param array $lines id, list_price, discounted_by_offer, added_by_offer
+ * @return array order item id => from, to
+ */
+function pg_cart_list_price_moves(array $seen, array $lines)
+{
+    $moves = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['id'];
+
+        if (isset($seen[$id]) && ((int) $line['discounted_by_offer'] === 1) && ((int) $line['added_by_offer'] === 0)
+            && ((int) $seen[$id] !== (int) $line['list_price'])) {
+            $moves[$id] = array('from' => (int) $seen[$id], 'to' => (int) $line['list_price']);
+        }
+    }
+
+    return $moves;
+}
+
+/**
+ * Keeps the list prices the shop changed under a running offer until a page
+ * tells the shopper (pg_cart_price_change_notices()): the offer lowers the
+ * new price in silence. The list prices are remembered in the session and
+ * compared only while the market, the currency, its rate and the account
+ * stay as they were. A line at a member's agreed price is left out.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_cart_list_prices_look($order_id)
+{
+    $priced_as = md5(serialize(array(pg_market_cart($order_id), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', defined('USER_ID') ? (int) USER_ID : 0)));
+    $member_prices = pg_erp_member_prices();
+    $lines = array();
+    $prices = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.discounted_by_offer,
+            order_items.added_by_offer, products.price, products.short_description
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (products.selection_type != 'donation')" . pg_order_item_active_sql()) as $line) {
+        if (isset($member_prices[(int) $line['product_id']])) {
+            continue;
+        }
+
+        $line['list_price'] = (int) pg_market_cart_price($line['price'], (int) $line['product_id']);
+        $lines[(int) $line['id']] = $line;
+        $prices[(int) $line['id']] = $line['list_price'];
+    }
+
+    $before = $_SESSION['ecommerce']['list_prices'][(int) $order_id] ?? null;
+    $_SESSION['ecommerce']['list_prices'] = array((int) $order_id => array('as' => $priced_as, 'prices' => $prices));
+
+    if (!is_array($before) || ($before['as'] !== $priced_as)) {
+        return;
+    }
+
+    foreach (pg_cart_list_price_moves($before['prices'], $lines) as $id => $move) {
+        pg_cart_price_change_keep($order_id, $id, $lines[$id], $move['from'], $move['to']);
+    }
+}
+
+/**
+ * Keeps the names of the offers on a cart that ended, and the prices that
+ * moved under a running one (pg_cart_list_prices_look()). An offer is kept once
  * in a request: a page looks before apply_offers_to_cart() takes it off, and
  * that looks again.
  *
@@ -126,6 +196,8 @@ function pg_cart_ended_offers_keep($order_id, $tell = true)
     if (($order_id <= 0) || pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''))) {
         return;
     }
+
+    pg_cart_list_prices_look($order_id);
 
     $offers = pg_order_used_offers($order_id);
 

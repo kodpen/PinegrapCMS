@@ -405,6 +405,23 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
     }
 
     pg_data_view_load();
+
+    // A filter on a column that was deleted, closed or given a type its
+    // comparison or value does not fit keeps no row: said to staff rather
+    // than drawn as a table with nothing in it.
+    foreach ($d['where'] as $condition) {
+        $id = (string) $condition['column'];
+
+        if (!isset($columns[$id])) {
+            return $state(isset($all[$id]) ? 'closed' : 'description');
+        }
+
+        // An empty value is no fault here: it keeps the empty cells.
+        if (!in_array(ws_wtable_where_value_fault($columns[$id], $condition['op'], (string) $condition['value']), array('', 'empty_value'), true)) {
+            return $state('description');
+        }
+    }
+
     $rows = ws_wtable_rows_where($columns, array_slice((array) $reader['rows']((int) $table['id'], $all), 0, PG_DATA_SITE_ROWS_MAX), $d['where'], 'all');
     $cut = 0;
 
