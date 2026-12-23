@@ -814,15 +814,16 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS, $only = '')
     }
 
     // One run at a time: two would take the rows' locks from each other. Ends
-    // with the connection when the process dies.
-    if ((int) db_value("SELECT GET_LOCK('pg_base_move_run', 1)") !== 1) {
+    // with the connection when the process dies. Lock names belong to the
+    // whole server, so the database is part of it.
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_base_move_run_', MD5(DATABASE())), 1)") !== 1) {
         return 'open';
     }
 
     try {
         $state = pg_base_move_work((string) pg_base_move_read(), $started + (float) $seconds, $only);
     } finally {
-        db_value("SELECT RELEASE_LOCK('pg_base_move_run')");
+        db_value("SELECT RELEASE_LOCK(CONCAT('pg_base_move_run_', MD5(DATABASE())))");
     }
 
     if (pg_base_move_failure() !== '') {

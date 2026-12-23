@@ -21,7 +21,7 @@ module: base_move
 ## How is every row written once?
 - `orders` may still be MyISAM on a shop over 250,000 orders (`data/table-engines-and-row-size.md`), so a transaction alone does not do it.
 - A part only plans: writes with the old values (`was`) and the new ones (`set`), absolute, never `x = x * rate`. The frame first keeps the batch in the record, then makes the writes, each only to a row that still has the old values, then moves the place on (in one transaction where the engine has them). A run that finds a `batch` in the record makes what is missing.
-- The record is replaced only while it holds what the run read (`pg_config_text_claim()`): of two runs at once one stops. One run works at a time (named lock `pg_base_move_run`): two kept each other's card locks and never ended.
+- The record is replaced only while it holds what the run read (`pg_config_text_claim()`): of two runs at once one stops. One run works at a time (a named lock): two kept each other's card locks and never ended.
 - A row another request changed between plan and write, or whose lock it holds, comes back to the part's next plan as `$again`; the part does not end before.
 
 ## When is a change of the base refused?
