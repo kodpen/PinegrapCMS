@@ -482,7 +482,7 @@ if ($signature !== null) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
     };
 
-    $output_signature_icon = ' <i class="bi bi-pen fg-success fs-md align-middle" title="' . h(lang('Signed')) . '" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Signed')) . '</span>';
+    $output_signature_icon = erp_quote_signed_mark($document_matches === false);
     $output_signature = '
             <div class="card my-7" id="erp-signature">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Customer signature') . '</h2>

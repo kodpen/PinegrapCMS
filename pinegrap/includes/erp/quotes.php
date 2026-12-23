@@ -947,7 +947,7 @@ function erp_quote_rows($filters = array())
     // quote (uniq_doc), so the join adds no rows.
     $signed = (function_exists('erp_signatures_ready') && erp_signatures_ready());
 
-    return (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
+    $rows = (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
             q.status, q.invoice_id, a.title AS account_title,
             i.status AS invoice_status, i.full_number AS invoice_number,
             " . ($signed ? "(s.id IS NOT NULL)" : "0") . " AS signed
@@ -959,6 +959,42 @@ function erp_quote_rows($filters = array())
         WHERE " . implode(' AND ', $where) . "
         ORDER BY q.id DESC
         LIMIT " . max(1, min(1000, (int) ($filters['limit'] ?? 300))));
+
+    // signed_changed: 1 when the quote was changed after it was signed, so
+    // the total beside the mark is not the one the customer signed.
+    $signed_ids = array();
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['signed_changed'] = 0;
+
+        if (!empty($row['signed'])) {
+            $signed_ids[(int) $row['id']] = $index;
+        }
+    }
+
+    if (!empty($signed_ids)) {
+        foreach ((array) db_items("SELECT q.*, s.document_hash FROM erp_quotes q
+            INNER JOIN erp_signatures s ON s.doc_type = 'quote' AND s.doc_id = q.id
+            WHERE q.id IN (" . implode(', ', array_keys($signed_ids)) . ")") as $quote) {
+            $rows[$signed_ids[(int) $quote['id']]]['signed_changed'] = (erp_signature_document_matches($quote, $quote) === false) ? 1 : 0;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The pen beside a signed quote's status; a quote changed after it was
+ * signed says so.
+ *
+ * @param bool $changed
+ * @return string HTML
+ */
+function erp_quote_signed_mark($changed)
+{
+    $label = h($changed ? lang('Changed after it was signed') : lang('Signed'));
+
+    return ' <i class="bi bi-pen ' . ($changed ? 'fg-warning' : 'fg-success') . ' fs-md align-middle" title="' . $label . '" aria-hidden="true"></i><span class="visually-hidden">' . $label . '</span>';
 }
 
 /**
