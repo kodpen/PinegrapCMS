@@ -24,5 +24,5 @@ module: image_editor
 - In the panel of one unlocked imported layer: the inner group's children as a stand-alone SVG through `svgLayers()`, a layer per element, each placed by the import's matrix times its own (`M.svgPlace()`); one that would skew keeps its own matrix in a `g` as large as the import. The definitions join `doc.svgDefs`; their scope is renamed to `doc.svgRootId`, or the import's scope becomes it. One undo step.
 
 ## How does an svg layer reach a PNG?
-- The `svg` type has `paint()` and `ready()`: the layer's markup with the document's definitions and root id as an SVG picture of its box (a data URL, loaded by `picture()`), drawn through `M.svgMatrix()`. An opened SVG file still saves as SVG (`svgText()`).
+- The `svg` type has `paint()` and `ready()`: its markup with the document's definitions and root id as an SVG picture (a data URL) of all it draws (`image-editor-svg-picture-frame.md`), drawn through `M.svgMatrix()`. An opened SVG file still saves as SVG (`svgText()`).
 - Tests: `tests/image_editor_import_test.php`.

@@ -7,7 +7,7 @@ module: translate
 ## What happens when one is saved?
 - `pg_tr_owner_auto_saved($type, $id, $user_id)` (`includes/fn/translate.php`): for the languages with "Translate on save" and a ready Pinegrap AI, Claude or Google engine (`pg_tr_auto_languages()`, served languages only), `pg_tr_auto_update()` opens one job per language, with the same lock and open-job guard as a page save and no engine call during the save.
 - The scope is `product:<id>`, `product_group:<id>`, `offer:<id>`, `form:<page id>`, `booking_service:<id>`, `shipping_method:<id>`, `contact_group:<id>` or `calendar_event:<id>` (`pg_tr_saved_owner_types()`).
-- With no engine ready the item is not read again.
+- With no engine ready the item is not read again, but for a product's or group's pictures ([[picture-text-record-rows]]).
 
 ## What is read again?
 - `pg_tr_extract_owner()` (`includes/translate/content.php`) reads only that item and replaces only its uses (`pg_tr_store_owner_type()` with `$only`): a product or group by `pg_tr_catalog_owner_segments()`, an offer by its messages, a form by `pg_tr_form_owner_segments()` (title, confirmation message, sender's e-mail subject, field labels, help texts, options). A disabled product, group or offer keeps no uses and opens nothing.

@@ -20,7 +20,7 @@ module: widgets_cart
 - A quantity or donation amount changed after the checkout kept the old stored tax (twice the quantity, the same tax) until the checkout ran again (PR #3920).
 
 ## How does the order discount come off the cart's tax? (#9045)
-- The estimated line taxes (stored or preview) are of the lines before the discount. `pg_cart_estimate_tax()` puts them through `pg_order_charged_today_totals()`, the step `pg_express_order_charged_totals()` starts from: the discount, at most today's subtotal, is spread over the lines charged today and the tax taken again per rate (`pg_order_charged_tax()`). A recurring line that starts later takes no share and keeps its own tax, which the cart still shows.
+- The estimated line taxes (stored or preview) are of the lines before the discount. `pg_cart_estimate_tax()` puts them through `pg_order_charged_today_totals()`, the step `pg_express_order_charged_totals()` starts from: the discount is spread over the lines that are not donations charged today and the tax taken again per rate (`pg_order_charged_tax()`). A recurring line that starts later takes no share and keeps its own tax, which the cart still shows.
 - Rates handed on: the charged rate of a stored tax, the preview rate, 0 for a line with no tax, null for a stored tax with no kept rate (then the tax is lowered by the discount's share, as the checkout does).
 - `test_cart_tax_estimate_matches_checkout` pins the cart's tax to the express order widget's on the same stored lines.
 - Symptom: ₺4.999,00 at 20% with a 10% code showed Vergi ₺999,80 and Toplam ₺5.498,90 in the cart while the checkout charged ₺899,82 / ₺5.398,92; it stayed so after the checkout, as stored taxes are pre-discount.

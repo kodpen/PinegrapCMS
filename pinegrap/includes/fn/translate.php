@@ -757,6 +757,9 @@ function pg_tr_saved_owner_types()
  * engine is called here, an open job of the same scope is not opened
  * twice). A disabled product or offer, a closed service, a contact group
  * that is no mailing list or an event that is over has nothing to translate.
+ * The pictures in a product's or group's rich texts wait to be drawn in the
+ * other languages from then on (pg_picture_tr_item_saved()), whether a
+ * language translates on save or not.
  *
  * Callers come here only from a save by a signed-in user who may edit the
  * record, or by the external API's key: never from what a visitor does (a
@@ -776,8 +779,9 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+    $pictures = pg_picture_tr_item_type($owner_type) && pg_picture_tr_item_ready($user_id);
 
-    if (!$auto) {
+    if (!$auto && !$pictures) {
         return 0;
     }
 
@@ -792,7 +796,13 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
         }
     }
 
-    return $auto ? pg_tr_auto_update($auto, $owner_type . ':' . $owner_id, $user_id) : 0;
+    $opened = $auto ? pg_tr_auto_update($auto, $owner_type . ':' . $owner_id, $user_id) : 0;
+
+    if ($pictures) {
+        pg_picture_tr_item_saved($owner_type, $owner_id, $user_id);
+    }
+
+    return $opened;
 }
 
 /**
@@ -820,7 +830,10 @@ function pg_tr_auto_languages()
  * them in the translation), each language set to translate on save whose
  * engine is ready gets a job for the records' pending texts, opened the way
  * pg_tr_auto_update_page() opens one (pg_tr_auto_update(): no engine is
- * called here, and an open job of the same scope is not opened twice).
+ * called here, and an open job of the same scope is not opened twice). The
+ * pictures in the saved record's rich texts wait to be drawn in the other
+ * languages from then on (pg_picture_tr_texts_saved()), whether a language
+ * translates on save or not.
  *
  * Callers come here only for a record saved by someone who may edit the
  * form's records (pg_tr_records_editor()): the submitted form screens, a
@@ -841,18 +854,20 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+    $pictures = pg_picture_tr_item_ready($user_id);
 
-    if (!$auto) {
+    if (!$auto && !$pictures) {
         return 0;
     }
 
     pg_tr_load();
 
     // Only records a page draws translated: the uses of the form's records,
-    // or a page that names them (pg_tr_extract_page()).
-    if (!db_value("SELECT 1 FROM translation_uses
-                   WHERE (owner_type = 'form_records' AND owner_id = '$form_page_id')
-                      OR (owner_type = 'page_ref' AND node_id = 'form_records' AND field = '$form_page_id') LIMIT 1")) {
+    // or a page that names them (pg_tr_extract_page()). The same read brings
+    // the rich texts of the record just saved, for their pictures.
+    $rows = db_items(pg_tr_records_saved_sql($form_page_id, $pictures ? (int) $user_id : 0, pg_schema_has('form_fields', 'translate_values')));
+
+    if (!is_array($rows) || !$rows) {
         return 0;
     }
 
@@ -865,7 +880,53 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
         }
     }
 
-    return $auto ? pg_tr_auto_update($auto, 'records:' . $form_page_id, $user_id) : 0;
+    $opened = $auto ? pg_tr_auto_update($auto, 'records:' . $form_page_id, $user_id) : 0;
+
+    if ($pictures) {
+        pg_picture_tr_texts_saved(array_column($rows, 'data'), $user_id);
+    }
+
+    return $opened;
+}
+
+/**
+ * The read of a record's save: a row when a page draws the form's records
+ * translated, none otherwise. With a user, one row for each rich text of
+ * the complete record of the form that user saved last (data, null when it
+ * has none), out of the fields translated: a caller hands over the form
+ * only, and every save stamps its record with who saved it. Pure.
+ *
+ * @param int  $form_page_id
+ * @param int  $user_id      0 leaves the record's texts out
+ * @param bool $switch       whether form_fields.translate_values exists
+ * @return string SQL
+ */
+function pg_tr_records_saved_sql($form_page_id, $user_id, $switch = true)
+{
+    $form_page_id = (int) $form_page_id;
+    $user_id = (int) $user_id;
+    $shown = "SELECT 1 AS used FROM translation_uses
+              WHERE (owner_type = 'form_records' AND owner_id = '$form_page_id')
+                 OR (owner_type = 'page_ref' AND node_id = 'form_records' AND field = '$form_page_id') LIMIT 1";
+
+    if ($user_id <= 0) {
+        return $shown;
+    }
+
+    return "SELECT shown.used, texts.data
+            FROM ($shown) shown
+            LEFT JOIN (
+                SELECT form_data.data
+                FROM form_data
+                INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                WHERE form_data.form_id = (
+                        SELECT id FROM forms
+                        WHERE page_id = '$form_page_id' AND complete = '1' AND last_modified_user_id = '$user_id'
+                        ORDER BY last_modified_timestamp DESC, id DESC LIMIT 1)
+                  AND form_fields.type = 'text area'
+                  AND form_fields.wysiwyg = '1'" . ($switch ? "
+                  AND form_fields.translate_values = '1'" : '') . "
+            ) texts ON 1 = 1";
 }
 
 /**

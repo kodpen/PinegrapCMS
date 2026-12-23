@@ -4360,7 +4360,9 @@ function pg_image_editor_pptx_open($file_id, $user)
  * (kind pptx) a .pptx of a slide per scene (slides). A replace keeps its
  * file's kind. The pictures from this computer become files and the
  * document is kept as the file's newest version, so the canvas opens again
- * with its layers.
+ * with its layers. The answer says whether it was: kept, else why (a code
+ * of pg_image_editor_canvas_unkept_why()) and why_text, its sentence; the
+ * picture is written either way.
  *
  * @param array $board width and height of pg_image_edit_validate()
  * @return array array(payload, HTTP status)
@@ -4494,10 +4496,16 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
         $record[0]['kind'] = $kind;
 
         // After the pictures: the kept document points at their files.
-        if (pg_image_editor_canvas_keep((int) $record[0]['id'], isset($request['doc_object']) ? $request['doc_object'] : null, $user['id'], ($mode === 'replace') ? 'saved' : 'new', true)
-            && ($mode === 'replace')) {
+        $why = '';
+        $kept = pg_image_editor_canvas_keep((int) $record[0]['id'], isset($request['doc_object']) ? $request['doc_object'] : null, $user['id'], ($mode === 'replace') ? 'saved' : 'new', true, 0, $why);
+
+        if ($kept && ($mode === 'replace')) {
             pg_file_versions_prune((int) $record[0]['id']);
         }
+
+        $record[0]['kept'] = $kept;
+        $record[0]['why'] = $why;
+        $record[0]['why_text'] = pg_image_editor_canvas_why_text($why);
 
         // The written file's newest version: the editor's next Save sends it.
         $record[0]['version'] = pg_file_versions_newest_no((int) $record[0]['id']);
@@ -4904,9 +4912,13 @@ function pg_image_editor_canvas_doc_json($doc)
  * @param int    $after   the version the change was made against: nothing
  *                        is kept when another version came since (0 for
  *                        any, pg_file_versions_add())
+ * @param string $why     set to '' when kept, else to no_versions (no
+ *                        versions table here), a code of
+ *                        pg_image_editor_canvas_unkept_why(), or failed (the
+ *                        version was not written)
  * @return bool kept (a .pptx too, under its own format)
  */
-function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0)
+function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0, &$why = null)
 {
     $json = pg_image_editor_canvas_doc_json($doc);
     $stored = ($json !== '') ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
@@ -4914,6 +4926,11 @@ function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', 
     $format = (pg_image_editor_canvas_kind_of($stored) === 'pptx') ? 'pptx' : '';
     $kept = ($stored !== '') && pg_file_versions_ready()
         && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format, (int) $after);
+    $why = '';
+
+    if (!$kept) {
+        $why = !pg_file_versions_ready() ? 'no_versions' : (($json === '') ? pg_image_editor_canvas_unkept_why($doc) : 'failed');
+    }
 
     // The texts of the canvas are the kept document's (none when it was not
     // kept: the file holds flat pixels now).

@@ -158,6 +158,28 @@ function test_image_draw_svg_document()
 	pg_assert_true(pg_image_draw_svg_plain($svg, 4000), 'plain');
 }
 
+/**
+ * An svg layer is painted in the frame of all it draws, in a still picture
+ * and in an animation's tile; an imported one stays cut to its own box.
+ */
+function test_image_draw_svg_layer_whole()
+{
+	$layer = array('type' => 'svg', 'kind' => 'rect', 'x' => 20, 'y' => 10, 'w' => 40, 'h' => 20, 'vb' => array('x' => 0, 'y' => 0, 'w' => 40, 'h' => 20),
+		'markup' => '<rect width="40" height="20" fill="#fff" stroke="#000" stroke-width="10"/>');
+	$plan = pg_image_draw_plan(image_draw_test_doc($layer), image_draw_test_can());
+
+	pg_assert_same('', $plan['error'], 'a stroked box is drawn');
+	pg_assert_same(array(15, 5), array($plan['items'][0]['x'], $plan['items'][0]['y']), 'half the stroke stands out on the left and at the top');
+	pg_assert_contains('viewBox="15 5 50 30"', $plan['items'][0]['svg'], 'and on the right and at the bottom');
+
+	$tile = pg_image_draw_film_layer($layer, 100, 60, image_draw_test_can(), '', '');
+	pg_assert_same(array('', 13, 3), array($tile['error'], $tile['x'], $tile['y']), 'the tile of an animation holds the stroke');
+	pg_assert_same(array(2, 2), array($tile['plan']['items'][0]['x'], $tile['plan']['items'][0]['y']), 'and draws it whole');
+
+	$plan = pg_image_draw_plan(image_draw_test_doc(array('imported' => true) + $layer), image_draw_test_can());
+	pg_assert_same(array(20, 10), array($plan['items'][0]['x'], $plan['items'][0]['y']), 'an imported drawing keeps its box');
+}
+
 function test_image_draw_font_file()
 {
 	pg_assert_contains('/assets/fonts/roboto/Roboto-Regular.ttf', pg_image_draw_font_file('g:Roboto', 400, false), 'bundled regular');

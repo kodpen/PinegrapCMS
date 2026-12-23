@@ -17,6 +17,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_discount_donation.php');
+
 // The Featured Order box of Edit Featured & New Items: '' when it is empty
 // (the item is not featured), the order as an int when it is a whole number
 // from 0 to 65535 (featured_sort_order is smallint unsigned), false
@@ -2877,42 +2879,11 @@ function pg_order_line_charged_today($recurring, $start_date, $start_days, $toda
     return ($start_date <= (string) $today);
 }
 
-// The subtotal of the cart's lines charged today (pg_order_line_charged_today()),
-// in minor units.
-function pg_order_subtotal_charged_today()
-{
-    $clearcommerce = (ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
-    $today = date('Y-m-d');
-    $subtotal = 0;
-    foreach ((array) db_items("SELECT
-
-            order_items.price,
-
-            order_items.quantity,
-
-            order_items.recurring_start_date,
-
-            products.recurring,
-
-            products.start
-
-        FROM order_items
-
-        LEFT JOIN products ON order_items.product_id = products.id
-
-        WHERE order_items.order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'" . pg_order_item_active_sql()) as $row) {
-        if (pg_order_line_charged_today($row['recurring'], $row['recurring_start_date'], $row['start'], $today, $clearcommerce)) {
-            $subtotal += $row['price'] * $row['quantity'];
-        }
-    }
-    return $subtotal;
-}
-
 // The part of the order discount that today's charge takes off, in minor
 // units. The cart works the discount out over every line (get_order_subtotal()),
 // but a recurring line that starts later, or any recurring line on the
-// ClearCommerce gateway, is not charged today; $subtotal is what is. The
-// discount is never more than that subtotal and never below zero, so the
+// ClearCommerce gateway, is not charged today; $subtotal is what is, less the
+// donations. The discount is never more than that subtotal and never below zero, so the
 // order total does not drop below its tax and shipping.
 function pg_order_charged_discount($discount, $subtotal)
 {
@@ -5420,10 +5391,12 @@ function pg_tax_spread($total, $weights)
  * Without a discount it is the lines' own tax, which update_order_item_taxes()
  * took per rate already. A line whose rate was not kept (one placed before
  * order_items.tax_rate, or with tax switched off) cannot be taxed again; the
- * tax is then lowered by the discount's share of the subtotal. Never below
- * zero; the discount counts up to the subtotal.
+ * tax is then lowered by the discount's share of the subtotal. A line marked
+ * 'donation' takes no share and keeps its tax (pg_order_discount_shares()).
+ * Never below zero; the discount counts up to the other lines' subtotal.
  *
- * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'tax' => int],
+ * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'tax' => int,
+ *                         'donation' => bool],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param int   $step      the order currency's smallest unit in hundredths (pg_tax_by_rate())
@@ -5432,14 +5405,18 @@ function pg_tax_spread($total, $weights)
 function pg_order_charged_tax($lines, $discount, $step = 1)
 {
     $amounts = array();
-    $subtotal = 0;
+    $subtotal = array_sum(pg_order_discount_amounts($lines));
     $tax = 0;
+    $donation_tax = 0;
     $rated = true;
 
     foreach ((array) $lines as $key => $line) {
         $amounts[$key] = (int) ($line['amount'] ?? 0);
-        $subtotal += $amounts[$key];
         $tax += (int) ($line['tax'] ?? 0);
+
+        if (!empty($line['donation'])) {
+            $donation_tax += (int) ($line['tax'] ?? 0);
+        }
 
         if (!isset($line['rate']) || ($line['rate'] === '')) {
             $rated = false;
@@ -5454,12 +5431,12 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
     }
 
     if (!$rated) {
-        $less = (int) round($tax * ($discount / $subtotal));
+        $less = (int) round(max(0, $tax - $donation_tax) * ($discount / $subtotal));
 
         return max(0, $tax - (((int) $step > 1) ? pg_round_to_step($less, $step) : $less));
     }
 
-    $shares = pg_tax_spread($discount, $amounts);
+    $shares = pg_order_discount_shares($discount, $lines);
     $taxed = array();
 
     foreach ($lines as $key => $line) {
@@ -5477,13 +5454,15 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
  * (pg_tax_spread()) and the tax taken again per rate on what is left
  * (pg_tax_by_rate()); lines without a kept rate share the lowered tax out by
  * their own tax. A line marked 'alone' (a recurring line not charged with the
- * order) keeps its own tax and takes no share. Without a discount the lines
+ * order) keeps its own tax and takes no share, nor does one marked
+ * 'donation' (pg_order_discount_shares()). Without a discount the lines
  * keep their tax. When $order_tax is given and the lines end a rounding step
  * away from it (a minor unit per taxed line, as the ERP's order bridge
  * allows), the difference goes to the lines holding tax; a wider gap is left
  * as it is, as the order's own figures then disagree.
  *
- * @param array    $lines      key => ['amount' => int, 'rate' => float|string|null, 'tax' => int, 'alone' => bool]
+ * @param array    $lines      key => ['amount' => int, 'rate' => float|string|null, 'tax' => int, 'alone' => bool,
+ *                             'donation' => bool]
  * @param int      $discount   the order discount, minor units
  * @param int|null $order_tax  orders.tax, minor units
  * @return array  key => int, in the order given
@@ -5502,13 +5481,17 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null)
 
     $amounts = array();
     $own = array();
-    $subtotal = 0;
+    $donation_tax = 0;
+    $subtotal = array_sum(pg_order_discount_amounts($charged));
     $rated = true;
 
     foreach ($charged as $key => $line) {
         $amounts[$key] = (int) ($line['amount'] ?? 0);
-        $own[$key] = max(0, (int) ($line['tax'] ?? 0));
-        $subtotal += $amounts[$key];
+        if (empty($line['donation'])) {
+            $own[$key] = max(0, (int) ($line['tax'] ?? 0));
+        } else {
+            $donation_tax += (int) ($line['tax'] ?? 0);
+        }
         if (!isset($line['rate']) || ($line['rate'] === '')) {
             $rated = false;
         }
@@ -5518,7 +5501,7 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null)
 
     if ($charged && ($discount > 0) && ($subtotal > 0)) {
         if ($rated) {
-            $shares = pg_tax_spread($discount, $amounts);
+            $shares = pg_order_discount_shares($discount, $charged);
             $taxed = array();
             foreach ($charged as $key => $line) {
                 $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
@@ -5527,7 +5510,7 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null)
                 $taxes[$key] = $tax;
             }
         } else {
-            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount), $own) as $key => $tax) {
+            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount) - $donation_tax, $own) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         }
@@ -5571,19 +5554,22 @@ function pg_order_items_charged_tax($item_ids, $discount)
     $lines = array();
     $order_id = 0;
 
-    foreach ((array) db_items("SELECT id, order_id, price, quantity, tax_total" . ($with_rate ? ", tax_rate" : "") . "
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.price, order_items.quantity, order_items.tax_total"
+        . ($with_rate ? ", order_items.tax_rate" : "") . ", products.selection_type
         FROM order_items
-        WHERE id IN (" . implode(', ', $ids) . ")
-        ORDER BY id") as $item) {
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.id IN (" . implode(', ', $ids) . ")
+        ORDER BY order_items.id") as $item) {
         $order_id = (int) $item['order_id'];
         $lines[(int) $item['id']] = array(
             'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
             'rate' => $with_rate ? $item['tax_rate'] : null,
             'tax' => (int) $item['tax_total'],
+            'donation' => ($item['selection_type'] === 'donation'),
         );
     }
 
-    return pg_order_charged_tax($lines, $discount, pg_order_money_step($order_id));
+    return pg_order_charged_tax(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id));
 }
 
 /**
@@ -5831,7 +5817,7 @@ function pg_order_charge_shares($gross, $groups)
  * practice; the first of ten that serves is taken, else the charge stays as
  * it is. Lines without a kept rate leave the charges alone.
  *
- * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null],
+ * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -5848,7 +5834,6 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
         return $charged;
     }
     $amounts = array();
-    $subtotal = 0;
 
     foreach ((array) $lines as $key => $line) {
         if (!isset($line['rate']) || ($line['rate'] === '')) {
@@ -5856,11 +5841,9 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
         }
 
         $amounts[$key] = (int) ($line['amount'] ?? 0);
-        $subtotal += $amounts[$key];
     }
 
-    $discount = max(0, min((int) $discount, $subtotal));
-    $shares = ($discount > 0) ? pg_tax_spread($discount, $amounts) : array();
+    $shares = pg_order_discount_shares($discount, $lines);
 
     // What the lines of each rate come to after the discount with their tax
     // as the checkout takes it (pg_tax_by_rate(): once on the sum of a rate's
@@ -5954,18 +5937,21 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
     $lines = array();
     $order_id = 0;
 
-    foreach ((array) db_items("SELECT id, order_id, price, quantity, tax_rate
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.price, order_items.quantity,
+            order_items.tax_rate, products.selection_type
         FROM order_items
-        WHERE id IN (" . implode(', ', $ids) . ")
-        ORDER BY id") as $item) {
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.id IN (" . implode(', ', $ids) . ")
+        ORDER BY order_items.id") as $item) {
         $order_id = (int) $item['order_id'];
         $lines[(int) $item['id']] = array(
             'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
             'rate' => $item['tax_rate'],
+            'donation' => ($item['selection_type'] === 'donation'),
         );
     }
 
-    return pg_order_charges_reachable($lines, $discount, $charges, pg_order_money_step($order_id));
+    return pg_order_charges_reachable(pg_order_discount_order_lines($lines, $order_id), $discount, $charges, pg_order_money_step($order_id));
 }
 
 /**
@@ -6603,9 +6589,12 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
 /**
  * The SQL condition on the orders table for the earlier orders of one
  * customer, as the offers' "new customer" and "per customer" conditions
- * count them. A member's are the account's orders and the guest orders
- * given with the account's e-mail address; a guest's are the guest orders
- * given with the same address. '' for nobody in particular. Pure.
+ * count them. A member's are the account's orders, the counter sales made to
+ * the account's contact and the guest orders given with the account's e-mail
+ * address; a guest's are the guest orders given with the same address. A
+ * counter sale (type 'local') keeps the operator who rang it up in user_id
+ * and its buyer in contact_id, so it is never the operator's own order. ''
+ * for nobody in particular. Pure.
  *
  * Addresses are compared folded as pg_referral_fold_email() folds them: the
  * column's collation ignores letter case, the +tag and the Gmail dots are
@@ -6613,15 +6602,22 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
  * the index on billing_email_address is read and not the whole table; for
  * Gmail they cover one dot between any of the first four characters.
  *
- * @param int    $user_id the account, 0 for a guest
- * @param string $email   the account's address, or the guest's billing address
+ * @param int    $user_id    the account, 0 for a guest
+ * @param string $email      the account's address, or the guest's billing address
+ * @param int    $contact_id the account's contact, 0 for none
  * @return string
  */
-function pg_offer_customer_orders_sql($user_id, $email)
+function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
 {
     $user_id = (int) $user_id;
     $email = trim((string) $email);
-    $who = ($user_id > 0) ? "(orders.user_id = '" . $user_id . "')" : '';
+    $who = '';
+    if ($user_id > 0) {
+        $who = "((orders.user_id = '" . $user_id . "') AND (orders.type <> 'local'))";
+        if ((int) $contact_id > 0) {
+            $who = "(" . $who . " OR ((orders.type = 'local') AND (orders.contact_id = '" . (int) $contact_id . "')))";
+        }
+    }
     if ($email === '') {
         return $who;
     }
@@ -6671,16 +6667,19 @@ function pg_offer_customer_orders_sql($user_id, $email)
 // nobody in particular.
 function pg_offer_current_customer_orders_sql()
 {
-    static $account_emails = array();
+    static $accounts = array();
     if (pg_offer_guest_view()) {
         return '';
     }
     $user_id = (defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
     if ($user_id) {
-        if (!isset($account_emails[$user_id])) {
-            $account_emails[$user_id] = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . e($user_id) . "'");
+        if (!isset($accounts[$user_id])) {
+            $accounts[$user_id] = array(
+                (string) db_value("SELECT user_email FROM user WHERE user_id = '" . e($user_id) . "'"),
+                (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . e($user_id) . "'"),
+            );
         }
-        return pg_offer_customer_orders_sql($user_id, $account_emails[$user_id]);
+        return pg_offer_customer_orders_sql($user_id, $accounts[$user_id][0], $accounts[$user_id][1]);
     }
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
     if ($order_id <= 0) {
@@ -8556,8 +8555,8 @@ function apply_offers_to_cart()
     // gift taken from a paid line - so the candidates are judged against the
     // cart as it now stands: each one's required subtotal with the subtotal
     // that is left (one answer whatever the order the offers came in), then
-    // the best one, a percentage of what is left, a ladder's rung for what
-    // is left, and never more than what is left.
+    // the best one, a ladder's rung for what is left, a percentage of what is
+    // left beside the donations, and never more than that.
     $best_order_discount_offer_id = 0;
     $best_order_discount = 0;
     if ($order_discount_candidates) {
@@ -8568,7 +8567,7 @@ function apply_offers_to_cart()
                 $qualified_candidates[] = $candidate;
             }
         }
-        list($best_order_discount_offer_id, $best_order_discount) = pg_offer_best_order_discount($qualified_candidates, $final_subtotal, pg_market_cart_step());
+        list($best_order_discount_offer_id, $best_order_discount) = pg_order_discount_pick($qualified_candidates, $final_subtotal, pg_cart_discount_base()['all'], pg_market_cart_step());
     }
     // The order keeps the winning offer, or none. A stored offer is cleared
     // also when the session holds no amount for it: a cart retrieved in a new
@@ -8602,9 +8601,10 @@ function apply_offers_to_cart()
     // holds only the lines charged today: a recurring line that starts later
     // is not. It is never more than that charge, so the cart, the order pages
     // and submit_order() agree on a total that does not drop below its tax
-    // and shipping. A discount that comes to nothing uses up no offer.
+    // and shipping, nor below a donation in it. A discount that comes to
+    // nothing uses up no offer.
     if (!empty($_SESSION['ecommerce']['order_discount'])) {
-        $charged_discount = pg_order_charged_discount($_SESSION['ecommerce']['order_discount'], pg_order_subtotal_charged_today());
+        $charged_discount = pg_order_charged_discount($_SESSION['ecommerce']['order_discount'], pg_cart_discount_base()['today']);
         if ($charged_discount > 0) {
             $_SESSION['ecommerce']['order_discount'] = $charged_discount;
         } else {
@@ -8821,6 +8821,9 @@ function get_best_offer_id($offer_code, $scope = '')
         }
         $ship_tos[$row['ship_to_id']]['order_items'][] = $row;
     }
+    // An order discount leaves the cart's donations alone; no item discount
+    // lowers them either.
+    $donations = get_order_subtotal() - pg_cart_discount_base()['all'];
     $largest_discount_amount = 0;
     $largest_number_of_added_products = 0;
     $best_offer_id = 0;
@@ -8981,7 +8984,12 @@ function get_best_offer_id($offer_code, $scope = '')
                         if (validate_offer($offer['id'], 0, $subtotal) == true) {
                             // The same value the cart is charged: below a
                             // ladder's first rung this offer takes nothing off.
-                            $order_discount = pg_offer_order_discount_value($offer_action['discount_order_amount'], $offer_action['discount_order_percentage'], pg_offer_tiers($offer['id']), $subtotal, pg_market_cart_step());
+                            $order_discount = pg_order_discount_pick(array(array(
+                                'offer_id' => $offer['id'],
+                                'amount' => $offer_action['discount_order_amount'],
+                                'percentage' => $offer_action['discount_order_percentage'],
+                                'tiers' => pg_offer_tiers($offer['id']),
+                            )), $subtotal, $subtotal - $donations, pg_market_cart_step())[1];
                             // if this is the best order discount, then remember that
                             if ($order_discount > $best_order_discount) {
                                 $best_order_discount = $order_discount;

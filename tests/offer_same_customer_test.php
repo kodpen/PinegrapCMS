@@ -54,6 +54,7 @@ function pg_schema_has($table, $column = null) { return true; }
 function fake_orders($sql)
 {
 	preg_match("/user_id = '([1-9]\d*)'/", $sql, $account);
+	preg_match("/orders\.type = 'local'\) AND \(orders\.contact_id = '(\d+)'/", $sql, $buyer);
 	$guest = (strpos($sql, "orders.user_id = '0'") !== false);
 	preg_match_all("/billing_email_address LIKE '([^']*)%'/", $sql, $starts);
 	preg_match("/'\+', 1\)(, '\.', ''\))? = '([^']*)'/", $sql, $local);
@@ -62,12 +63,18 @@ function fake_orders($sql)
 
 	foreach ($GLOBALS['orders'] as $order) {
 		list($order_user, $email) = $order;
+		$type = $order[2] ?? 'online';
+		$contact = $order[3] ?? 0;
 
 		if (!$account && !$guest) {
 			$found++;
 			continue;
 		}
-		if ($account && ($order_user === (int) $account[1])) {
+		if ($account && ($order_user === (int) $account[1]) && (($type !== 'local') || (strpos($sql, "orders.type <> 'local'") === false))) {
+			$found++;
+			continue;
+		}
+		if ($buyer && ($type === 'local') && ($contact === (int) $buyer[1])) {
 			$found++;
 			continue;
 		}
@@ -99,6 +106,9 @@ function db_value($sql)
 	}
 	if (preg_match("/SELECT user_email FROM user WHERE user_id = '(\d+)'/", $sql, $m)) {
 		return ($m[1] === '5') ? 'Cem.Kaya+shop@gmail.com' : 'new@example.test';
+	}
+	if (preg_match("/SELECT user_contact FROM user WHERE user_id = '(\d+)'/", $sql, $m)) {
+		return (int) $m[1] * 10;
 	}
 	if (preg_match('/^SELECT (COUNT\(DISTINCT orders\.id\)|(orders\.)?id) FROM orders/', trim($sql))) {
 		return fake_orders($sql);
@@ -158,6 +168,16 @@ function test_offer_member_counts_the_account_and_its_guest_orders()
 	offer_same_customer_assert(true, 6, '', array(), 'no order at all');
 }
 
+// A counter sale keeps the cashier in user_id and its buyer in contact_id:
+// account 5 has contact 50, account 6 contact 60.
+function test_offer_counter_sale_is_the_buyers_order()
+{
+	offer_same_customer_assert(true, 5, '', array(array(5, '', 'local', 0)), 'a walk-in sale the account rang up');
+	offer_same_customer_assert(true, 5, '', array(array(5, 'new@example.test', 'local', 60)), 'a sale the account rang up for another customer');
+	offer_same_customer_assert(false, 6, '', array(array(5, 'new@example.test', 'local', 60)), 'the buyer has bought');
+	offer_same_customer_assert(false, 5, '', array(array(5, '', 'online', 0)), 'an online order of the account still counts');
+}
+
 function test_offer_guest_counts_guest_orders_with_the_same_address()
 {
 	offer_same_customer_assert(false, 0, ' Ayse@Example.test ', array(array(0, 'ayse+list@example.test')), 'a guest order with the address');
@@ -183,13 +203,15 @@ function test_offer_customer_is_asked_again_once_the_address_is_there()
 function test_offer_customer_orders_sql()
 {
 	pg_assert_same('', pg_offer_customer_orders_sql(0, ' '), 'nobody');
-	pg_assert_same("(orders.user_id = '5')", pg_offer_customer_orders_sql(5, ''), 'an account without an address');
+	$account = "((orders.user_id = '5') AND (orders.type <> 'local'))";
+	pg_assert_same($account, pg_offer_customer_orders_sql(5, ''), 'an account without an address');
+	pg_assert_same("(" . $account . " OR ((orders.type = 'local') AND (orders.contact_id = '50')))", pg_offer_customer_orders_sql(5, '', 50), 'and the counter sales to its contact');
 
 	$guest = pg_offer_customer_orders_sql(0, 'O_Neil+x@Example.test');
 	pg_assert_contains("(orders.user_id = '0') AND", $guest, 'guest orders only');
 	pg_assert_contains("LIKE '" . e(escape_like('o_neil@example.test')) . "%'", $guest, 'the address itself, its underscore literal');
 	pg_assert_contains("LIKE '" . e(escape_like('o_neil+')) . "%'", $guest, 'and with a tag');
-	pg_assert_same("((orders.user_id = '5') OR " . $guest . ")", pg_offer_customer_orders_sql(5, 'o_neil@example.test'), 'a member: the account or the same guest orders');
+	pg_assert_same("(" . $account . " OR " . $guest . ")", pg_offer_customer_orders_sql(5, 'o_neil@example.test'), 'a member: the account or the same guest orders');
 
 	// Every search starts with written characters, so the index is read.
 	$gmail = pg_offer_customer_orders_sql(0, 'c.e.m.kaya@googlemail.com');

@@ -197,7 +197,7 @@
     // (options.onCreated: the File Manager shows them).
     Editor.prototype.resizeMake = function () {
         var self = this, s = this.resizeState, where = this.resizeTarget(), sizes = M.resizeSizes(s.ticks, s.custom), base = this.resizeBaseName();
-        var made = [], small = [];
+        var made = [], small = [], unkept = '';
 
         if (!where || !sizes.length || s.busy || this.saving || !this.doc.artboard) {
             return;
@@ -221,6 +221,8 @@
 
                 if (e) {
                     self.showMessage((e && e.message) || t('saveError'), true);
+                } else if (unkept) {
+                    self.showUnkept(unkept);
                 }
             }
         };
@@ -263,6 +265,11 @@
                 }).then(function (a) {
                     if (!a || (a.status !== 'success')) {
                         throw new Error((a && a.message) || t('saveError'));
+                    }
+
+                    // A size whose layers could not be kept: said at the end.
+                    if (a.kept === false) {
+                        unkept = a.why_text;
                     }
 
                     made.push({ id: a.id, name: a.name || name, url: a.url || '' });
