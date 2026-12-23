@@ -633,9 +633,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         $unpublished_shown = false;
         // The Calendars screen draws an event on each of its days, its month
         // in whole weeks; the dashboard's Calendars card reads the same rows
-        // as an array. Every other reader gets an event on its first day.
+        // as an array, and the classic dashboard's small table marks each of
+        // the days. Every other reader gets an event on its first day.
         $by_day = $user && !$output_minimal_calendar && ($view != 'upcoming');
-        if ($by_day) {
+        if ($by_day || $output_minimal_calendar) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
         }
         switch ($view) {
@@ -1108,7 +1109,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             }
                         }
                         if ($halt_on_exception == '0') {
-                            $event_end_date = $by_day ? pg_calendar_occurrence_last_day($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $all_day) : $event_start_date;
+                            $event_end_date = ($by_day || $output_minimal_calendar) ? pg_calendar_occurrence_last_day($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $all_day) : $event_start_date;
                             // The upcoming list keeps an occurrence until it ends; the
                             // other views take one with a day in the selected date range.
                             $in_view = ($view == 'upcoming')
@@ -1283,6 +1284,9 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     settype($event_start_day, "integer");
                     // add event to days array
                     $days[$event_start_day][] = $event;
+                }
+                if ($output_minimal_calendar) {
+                    $days = pg_calendar_small_month_days($events, $start_year, $start_month);
                 }
                 $output_calendar_data = '';
                 // Rows start on the language's first day of the week (Monday
