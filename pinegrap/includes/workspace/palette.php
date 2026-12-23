@@ -961,6 +961,7 @@ function ws_palette_js_strings()
         'pal_profile'     => lang('Open the account'),
         'pal_more'        => lang('Show more'),
         'pal_more_end'    => ws_js_template('The first {var:1} are listed. Add a word to find the rest.', 1),
+        'pal_message_gone' => lang('The message this link points at is no longer here. The conversation opens at its place.'),
         'pal_count'       => ws_js_template('{var:1} found', 1),
     );
 

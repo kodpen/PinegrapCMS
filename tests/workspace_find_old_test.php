@@ -150,3 +150,39 @@ function test_workspace_find_old_tasks_read_past_hidden_ones()
 	pg_assert_contains("'after'      => \$after,", $source);
 	pg_assert_contains('while (!empty($after) && (count($tasks) < $limit));', $source);
 }
+
+// An address whose message is gone: the conversation stands where the message
+// was and says so. A file drawn inside its group's message is not gone.
+function test_workspace_find_old_gone_message_says_so()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("} else {\n                        self.messageGone(messageId);", $source, 'the channel opened at it asks');
+
+	if (!function_exists('exec') || !preg_match('/\n        messageGone: function (\([^)]*\) \{\n.*?\n        \}),\n/s', $source, $match)) {
+		pg_assert_true(!function_exists('exec'), 'messageGone() is found');
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pggone');
+	file_put_contents($file, 'var said = [], stood = [];
+function t(key) { return key; }
+function toast(text) { said.push(text); }
+var gone = function ' . $match[1] . ';
+var screen = { messages: [{ id: 3 }, { id: 5 }, { id: 7, deleted: true }, { id: 9 }, { id: 11 }], leaveEnd: function () {},
+	findMessage: function (id) { return this.messages.filter(function (m) { return m.id === id; })[0] || null; },
+	center: { querySelector: function (path) { var id = parseInt(path.replace(/\D/g, ""), 10); return ([3, 5, 9].indexOf(id) !== -1) ? { scrollIntoView: function () { stood.push(id); } } : null; } } };
+gone.call(screen, 7); gone.call(screen, 11); gone.call(screen, 10); gone.call(screen, 1);
+console.log(JSON.stringify([said.length, stood]));');
+
+	$out = array();
+	$code = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	if ($code === 127) {
+		return;
+	}
+
+	pg_assert_same(array(3, array(5, 9)), json_decode(implode("\n", $out), true), 'deleted, not there and before the first one are said; a drawn-inside one is not');
+}

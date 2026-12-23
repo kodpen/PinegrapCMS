@@ -16302,6 +16302,8 @@
 
                         self.leaveEnd();
                         target.scrollIntoView({ block: 'center' });
+                    } else {
+                        self.messageGone(messageId);
                     }
                 } else {
                     self.scrollToEnd();
@@ -16366,6 +16368,31 @@
 
                 self.drawEmptyCenter();
             });
+        },
+
+        // The channel was opened at a message it does not draw: an address
+        // kept in an e-mail or a note, its message deleted since. It says so
+        // and stands at the place the message had. A message that is there
+        // but drawn inside another (a file of a group) says nothing.
+        messageGone: function (messageId) {
+            var message = this.findMessage(messageId);
+
+            if (message && !message.deleted) {
+                return;
+            }
+
+            toast(t('pal_message_gone'), 'warning');
+
+            for (var i = this.messages.length - 1; i >= 0; i--) {
+                var node = (this.messages[i].id < messageId)
+                    ? this.center.querySelector('[data-ws-message="' + this.messages[i].id + '"]') : null;
+
+                if (node) {
+                    this.leaveEnd();
+                    node.scrollIntoView({ block: 'center' });
+                    return;
+                }
+            }
         },
 
         guestBar: function (channel) {
