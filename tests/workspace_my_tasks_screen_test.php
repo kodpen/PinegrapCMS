@@ -49,9 +49,9 @@ function test_workspace_my_tasks_screen_hands_the_count_to_the_side_list()
 	// Each reading of ws_tasks, from its own start to the next one's: the
 	// list, a task that left "Deleted tasks", the board.
 	$starts = array(
-		'the list' => "api('ws_tasks', state).then(function (data) {",
+		'the list' => "api('ws_tasks', Object.assign({}, state, { after: after })).then(function (data) {",
 		'Deleted tasks' => "api('ws_tasks', Object.assign({}, state, { scope: 'mine' })).then(function (data) {",
-		'the board' => "api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {",
+		'the board' => "api('ws_tasks', Object.assign({}, state, { layout: 'board', rows: boardOpen.rows })).then(function (data) {",
 	);
 
 	pg_assert_same(count($starts), substr_count($body, "api('ws_tasks',"), 'every reading is named here');
