@@ -248,7 +248,7 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  *
  * @param array      $row   ws_ai_changes
  * @param array|null $types
- * @return array|null action (update | delete), fields (name, from, to: the
+ * @return array|null action (update | delete | bulk), fields (name, from, to: the
  *                    value the record should hold now, the one it gets back;
  *                    to_engines: the engines a translation's texts are
  *                    written back with, when the change kept them)
@@ -259,6 +259,11 @@ function ws_agent_undo_reverse($row, $types = null)
     $type = (string) ($row['record_type'] ?? '');
     $action = (string) ($row['action'] ?? 'update');
     $kind = $types[$type] ?? null;
+
+    // Many e-mail conversations: what each had is kept with the change.
+    if ($kind && ($action === 'bulk') && ($type === 'mail_state')) {
+        return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
+    }
 
     if (!$kind || ((int) ($row['record_id'] ?? 0) <= 0) || (ws_change_row_tier($row, $types) !== WS_TIER_REVERSIBLE)) {
         return null;
@@ -316,8 +321,20 @@ function ws_agent_undo_kinds()
 }
 
 /**
+ * The kinds an applied change of which is undone whoever applied it, the
+ * person who pressed Apply included. Pure.
+ *
+ * @return string[]
+ */
+function ws_agent_undo_always()
+{
+    return array('mail_state');
+}
+
+/**
  * Whether an applied change can still be undone: an agent's tier or an
- * assistant's job applied it, it is applied and not undone, and it is less
+ * assistant's job applied it, or its kind is always undone
+ * (ws_agent_undo_always()), it is applied and not undone, and it is less
  * than 7 days old. Pure.
  *
  * @param array $row ws_ai_changes
@@ -326,7 +343,8 @@ function ws_agent_undo_kinds()
  */
 function ws_agent_undo_open($row, $now)
 {
-    return in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
+    return (in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
+            || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true))
         && ((string) ($row['status'] ?? '') === 'applied')
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
@@ -490,7 +508,9 @@ function ws_agent_change_undo_check($viewer, $change_id)
         return $refuse(lang('This change can no longer be undone.'), 422);
     }
 
-    if (!ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) {
+    $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']);
+
+    if (!$may) {
         return $refuse(lang('You may not change a record of this kind.'), 403);
     }
 
@@ -529,7 +549,8 @@ function ws_agent_change_undo($viewer, $change_id)
 
     // Taken first, so two clicks cannot both write the record back.
     db("UPDATE ws_ai_changes SET status = 'undone', undone_by = '" . (int) $viewer['id'] . "', undone_at = '" . time() . "'
-        WHERE id = '" . (int) $change['id'] . "' AND status = 'applied' AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "')");
+        WHERE id = '" . (int) $change['id'] . "' AND status = 'applied'
+            AND (applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') OR record_type IN ('" . implode("','", ws_agent_undo_always()) . "'))");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return $fail(lang('This change can no longer be undone.'));
@@ -538,6 +559,19 @@ function ws_agent_change_undo($viewer, $change_id)
     $release = function () use ($change) {
         db("UPDATE ws_ai_changes SET status = 'applied', undone_by = 0, undone_at = 0 WHERE id = '" . (int) $change['id'] . "' AND status = 'undone'");
     };
+
+    // E-mail conversations, one or many: each by what was kept of it.
+    if ($type === 'mail_state') {
+        $undone = ws_ai_mk_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => ws_ai_mk_undone_text($undone['done'], $undone['left']))));
+    }
 
     $back = $change;
     $back['action'] = $reverse['action'];
@@ -602,6 +636,21 @@ function ws_agent_change_undo($viewer, $change_id)
             : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
+    return ws_agent_undo_said($viewer, $change, $channel, $body);
+}
+
+/**
+ * Says that a change was undone: a locked decision under it, its card drawn
+ * again, and a line in the log of the job it came from.
+ *
+ * @param array  $viewer
+ * @param array  $change  ws_ai_changes
+ * @param array  $channel
+ * @param string $body
+ * @return array ok, error, decision_id
+ */
+function ws_agent_undo_said($viewer, $change, $channel, $body)
+{
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
@@ -616,7 +665,7 @@ function ws_agent_change_undo($viewer, $change_id)
     ws_message_touch($change['message_id']);
 
     if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_log')) {
-        ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => $type,
+        ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
             'record_id' => (int) $change['record_id'], 'by' => (int) $viewer['id']));
     }
 

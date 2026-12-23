@@ -125,7 +125,7 @@ function ws_bulk_delete_allowed()
  */
 function ws_bulk_types()
 {
-    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account');
+    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state');
 }
 
 /**
@@ -423,6 +423,11 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     $action = (string) ($bulk['action'] ?? 'update');
     $action = in_array($action, array('delete', 'create'), true) ? $action : 'update';
+
+    // E-mail conversations: a list, its status or holder (ai_mail_kinds.php).
+    if ($type === 'mail_state') {
+        return ws_ai_mk_bulk_input($asker, $bulk);
+    }
 
     // New records (products only): the rows are checked as a single create.
     if ($action === 'create') {
@@ -907,6 +912,10 @@ function ws_bulk_summary($spec, $count)
 
     $what = implode(', ', $labels);
 
+    if (ws_ai_mk_is($spec)) {
+        return ws_ai_mk_summary($spec, $count);
+    }
+
     if (ws_bulk_pictures_is($spec)) {
         return ws_bulk_pictures_summary((string) $spec['value'], $count);
     }
@@ -968,7 +977,7 @@ function ws_bulk_summary($spec, $count)
  * The card's part of a bulk change (ws_changes_map()).
  *
  * @param array $row the ws_ai_changes row
- * @return array summary, total, sample, progress
+ * @return array summary, total, sample, progress, undone (how an Undo went)
  */
 function ws_bulk_present($row)
 {
@@ -987,8 +996,10 @@ function ws_bulk_present($row)
             'skipped' => (int) ($state['skipped'] ?? 0),
             'failed'  => (int) ($state['failed'] ?? 0),
             'total'   => count((array) $state['ids']),
-            'errors'  => array_slice((array) ($state['errors'] ?? array()), 0, 5),
+            'errors'  => array_slice(array_merge(array_filter(array(ws_ai_mk_moved_text($state)), 'strlen'), (array) ($state['errors'] ?? array())), 0, 5),
         ) : null,
+        // How an Undo went (ai_mail_kinds.php).
+        'undone'   => is_array($state['undone'] ?? null) ? ws_ai_mk_undone_text((int) $state['undone']['done'], (int) $state['undone']['left']) : '',
     );
 }
 
@@ -1150,6 +1161,11 @@ function ws_bulk_step($change_id)
 
         if (ws_bulk_pictures_is($spec)) {
             ws_bulk_pictures_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+            continue;
+        }
+
+        if (ws_ai_mk_is($spec)) {
+            ws_ai_mk_bulk_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
             continue;
         }
 
@@ -1390,6 +1406,9 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         ? lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} records made, {var:4} left out, {var:5} could not be made.', 'vars' => $vars))
         : lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} records changed, {var:4} left as they were, {var:5} could not be changed.', 'vars' => $vars)));
 
+    $moved = ws_ai_mk_moved_text($state);
+    $body .= ($moved !== '') ? ' ' . $moved : '';
+
     if (!empty($state['lines'])) {
         $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
     }
@@ -1569,6 +1588,7 @@ function ws_bulk_guide($asker)
         . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
         . (in_array('product', $kinds, true) ? ws_bulk_pictures_guide() : '')
+        . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
         . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')

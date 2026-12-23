@@ -233,7 +233,9 @@ function workspace_record_kinds_test_lists()
 				'form'         => 'left out of bulk changes; each submitted form holds answers of its own',
 				'erp_quote'    => 'a sales quote is added one at a time, with lines of its own',
 			),
-			'others' => array(),
+			// An e-mail conversation is no record kind and has no tag of its own:
+			// ws_ai_mk_kinds() adds its change kind (ai_mail_kinds.php).
+			'others' => array('?mail_state'),
 		),
 		'events' => array(
 			'where'  => 'an event of ws_events_catalog() in includes/workspace/watch.php',

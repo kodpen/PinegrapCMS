@@ -6256,6 +6256,7 @@
     "The mailbox that waited for its last step was discarded.": "Son adımını bekleyen posta kutusu bırakıldı.",
     "The mailbox was removed. Its conversations stay where they are.": "Posta kutusu kaldırıldı. Konuşmaları oldukları yerde kalır.",
     "The mailbox was saved.": "E-posta kutusu kaydedildi.",
+    "The mailbox “{var:1}” is not a support box, so its conversations have no status and nobody holds them. Switch on “Support box” in the mailbox's settings first.": "“{var:1}” posta kutusu bir destek kutusu değil; bu yüzden yazışmalarının durumu ve üstleneni yok. Önce posta kutusunun ayarlarında “Destek kutusu” anahtarını açın.",
     "The mailbox's Google account": "Posta kutusunun Google hesabı",
     "The mailbox's Microsoft account": "Posta kutusunun Microsoft hesabı",
     "The mailbox's channel is missing or in the archive.": "E-posta kutusunun kanalı yok ya da arşivde.",
