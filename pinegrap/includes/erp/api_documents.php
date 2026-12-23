@@ -1193,7 +1193,7 @@ function erp_api_invoice_recurrences_ready()
 function erp_api_invoice_recurrence_select()
 {
     return "SELECT r.id, r.source_invoice_id, r.account_id, r.every_months, r.day_of_month, r.next_date, r.end_date,
-            r.mode, r.grand_total, r.currency, r.occurrences, IFNULL(l.id, 0) AS last_invoice_id, r.last_error, r.status,
+            r.mode, r.form_data, r.grand_total, r.currency, r.occurrences, IFNULL(l.id, 0) AS last_invoice_id, r.last_error, r.status,
             r.stopped_at, r.created_at, r.updated_at,
             a.title AS account_title, s.full_number AS source_number, l.full_number AS last_number
         FROM erp_invoice_recurrences r
@@ -1202,6 +1202,7 @@ function erp_api_invoice_recurrence_select()
         LEFT JOIN erp_invoices l ON l.id = r.last_invoice_id";
 }
 
+// The rows as erp_invoice_recurrences_today() completes them.
 function erp_api_invoice_recurrence_present($row)
 {
     return array(
@@ -1216,7 +1217,7 @@ function erp_api_invoice_recurrence_present($row)
         'end_date' => erp_api_date($row['end_date']),
         'mode' => (string) $row['mode'],
         'currency' => (string) $row['currency'],
-        'grand_total' => api_money($row['grand_total']),
+        'grand_total' => api_money($row['next_total']),
         'occurrences' => (int) $row['occurrences'],
         'last_invoice_id' => (int) $row['last_invoice_id'],
         'last_number' => (string) ($row['last_number'] ?? ''),
@@ -1263,7 +1264,7 @@ function erp_api_invoice_recurrence_answer($id, $status = 200)
         api_fail_not_found(lang('Repeating invoice'));
     }
 
-    api_ok(erp_api_invoice_recurrence_present($row), $status);
+    api_ok(erp_api_invoice_recurrence_present(erp_invoice_recurrences_today(array($row))[0]), $status);
 }
 
 function erp_api_invoice_recurrences_list($params)
@@ -1284,7 +1285,7 @@ function erp_api_invoice_recurrences_list($params)
 
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (erp_invoice_recurrences_today($page['rows']) as $row) {
         $out[] = erp_api_invoice_recurrence_present($row);
     }
 

@@ -337,3 +337,52 @@ function test_erp_invoice_repeats_run_next_run_clears_the_notice()
 
 	pg_assert_same('', $run['row']['last_error'], 'a later run that writes clears it');
 }
+
+// A repeat of three lines: one following product 4, one of product 4 at a
+// rate typed by hand, one without a product; $rate is product 4's rate on
+// the day, null when it is gone.
+function erp_invoice_repeats_tax_run($rate, $mode)
+{
+	$line = array('product_id' => 4, 'description' => 'Hosting', 'quantity' => 1, 'unit_price' => 10000, 'tax_rate' => 18, 'withholding_code' => '601', 'withholding_rate' => 40);
+
+	return erp_invoice_repeats_run(array('next_date' => '2026-12-05', 'mode' => $mode, 'form_data' => json_encode(array('direction' => 'sales',
+		'account_id' => 3, 'currency' => 'TRY', 'series' => 'PGF', 'notes' => '', 'lines' => array(
+			array('tax_rate_follows' => true) + $line,
+			array('tax_rate' => 1) + $line,
+			array('product_id' => 0, 'description' => 'Visit') + $line,
+		)))), '2026-12-22', 'function erp_product_rate_rows(array $ids) { return ' . var_export(($rate === null) ? array() : array(4 => array('id' => 4, 'tax_rate' => $rate)), true) . '; }
+		function erp_product_line_rate($row, $account_id = 0) { return array("rate" => (float) $row["tax_rate"], "source" => "product"); }
+		$GLOBALS["on_save"] = function ($data) { $GLOBALS["log"][] = json_encode($data["lines"]); return ""; };');
+}
+
+// A following line takes the product's rate of the day at the same net
+// price; the others are copied.
+function test_erp_invoice_repeats_run_takes_the_products_rate_of_the_day()
+{
+	if (($run = erp_invoice_repeats_tax_run('20.000', 'draft')) === null) {
+		return;
+	}
+
+	$lines = json_decode($run['log'][0], true);
+	pg_assert_same(array(20, 1, 18), array_map('intval', array_column($lines, 'tax_rate')), 'the rates written');
+	pg_assert_same(array(10000, 10000, 10000), array_column($lines, 'unit_price'), 'net prices stay');
+	pg_assert_same(array('601', '601', '601'), array_column($lines, 'withholding_code'), 'withholding stays');
+	pg_assert_same(array(), array_column($lines, 'tax_rate_follows'), 'the mark stays on the repeat');
+	pg_assert_same('', $run['row']['last_error'], 'nothing to say');
+}
+
+// The product is gone: the stored rate, one sentence, and the invoice is
+// issued all the same.
+function test_erp_invoice_repeats_run_issues_without_the_product()
+{
+	if (($run = erp_invoice_repeats_tax_run(null, 'issue')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(18, 1, 18), array_map('intval', array_column(json_decode($run['log'][0], true), 'tax_rate')), 'the stored rates');
+	pg_assert_same(true, $run['invoices'][0]['issued'], 'issued');
+	pg_assert_same('active', $run['row']['status'], 'goes on');
+	pg_assert_same('2027-01-05', $run['row']['next_date'], 'moved on');
+	pg_assert_contains('Hosting', $run['row']['last_error'], 'the line is named');
+	pg_assert_contains('stored rate', $run['row']['last_error'], 'what was done');
+}

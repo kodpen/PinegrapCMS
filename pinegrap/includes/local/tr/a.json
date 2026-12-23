@@ -1808,6 +1808,7 @@
     "A line to set apart": "Öne çıkarılacak cümle",
     "A line to set apart (optional)": "Öne çıkarılacak bir cümle (isteğe bağlı)",
     "A line under the option": "Seçeneğin altında bir satır",
+    "A line's tax rate differs from the product's rate today. To follow it, stop this repeat and repeat an invoice that has today's rate.": "Bir satırın vergi oranı ürünün bugünkü oranından farklı. Ürünü izlemesi için bu tekrarı durdurun ve bugünkü oranı taşıyan bir faturayı tekrarlatın.",
     "A link": "Bir bağlantı",
     "A link bound to the address name opens the record on its detail page, by its name when the form has pretty URLs on.": "Adres adına bağlı bir link kaydı detay sayfasında açar; formda güzel URL'ler açıksa kaydın adıyla.",
     "A link drawn as a button, centred; mail programs show no real buttons.": "Düğme gibi çizilmiş, ortalanmış bir bağlantı; e-posta programları gerçek düğme göstermez.",

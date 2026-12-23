@@ -711,7 +711,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoice_recurrences_list',
             'returns' => array('list' => 'ErpInvoiceRecurrence'),
             'summary' => 'List repeating invoices',
-            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. last_error says why the last date could not be written, when it could not. Cursor paged by id.',
+            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. grand_total is what the next invoice comes to at today\'s tax rates (the source invoice\'s total once stopped). last_error says why the last date could not be written, when it could not, or that a line kept its stored tax rate because its product is gone. Cursor paged by id.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('active', 'stopped')),
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
@@ -728,7 +728,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoiceRecurrence',
             'status' => 201,
             'summary' => 'Repeat an issued invoice',
-            'description' => 'Writes the same invoice again on a schedule, with the lines and prices it has now: as a draft to check, or issued straight away (then whatever the store does after an invoice is issued happens too). Only an issued sales invoice typed in the ERP repeats; an order\'s invoice does not. An invoice that already repeats answers 409 invoice_already_repeats: stop it first.',
+            'description' => 'Writes the same invoice again on a schedule, with the lines and prices it has now; a line at its product\'s tax rate takes the rate the product has on each day: as a draft to check, or issued straight away (then whatever the store does after an invoice is issued happens too). Only an issued sales invoice typed in the ERP repeats; an order\'s invoice does not. An invoice that already repeats answers 409 invoice_already_repeats: stop it first.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'every_months', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 12, 'required' => true, 'description' => '1, 3, 6 or 12.'),
