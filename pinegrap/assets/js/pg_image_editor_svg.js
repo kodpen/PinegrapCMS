@@ -57,6 +57,32 @@
 
     // ---- opening ----
 
+    // The blend mode a top element (in the page) mixes with the drawing in,
+    // taken off it as the layer's own where the canvas has that mode ('' and
+    // left on it otherwise): a layer is painted as a picture, which mixes
+    // with what lies under it only by the layer's blend.
+    function takeBlend(node) {
+        var mode = window.getComputedStyle(node).mixBlendMode;
+
+        if (M.BLEND_MODES.indexOf(mode) < 0) {
+            return '';
+        }
+
+        node.removeAttribute('mix-blend-mode');
+        node.style.removeProperty('mix-blend-mode');
+
+        // Still given by a style rule.
+        if (window.getComputedStyle(node).mixBlendMode !== 'normal') {
+            node.style.setProperty('mix-blend-mode', 'normal');
+        }
+
+        if (!node.getAttribute('style')) {
+            node.removeAttribute('style');
+        }
+
+        return mode;
+    }
+
     // The layers of an SVG's text: its artboard size, its definitions as one
     // <defs> string, and a layer per drawing element; null when it does not
     // parse as an SVG.
@@ -124,9 +150,10 @@
         probe.appendChild(markupNode(out.defs || '<defs/>'));
 
         items.forEach(function (item) {
-            var node = item.node, m = M.mul(size.m, item.own), vb = null, box = null, wrap = null;
+            var node = item.node, m = M.mul(size.m, item.own), vb = null, box = null, wrap = null, blend;
 
             probe.appendChild(node);
+            blend = takeBlend(node);
 
             try {
                 var b = node.getBBox();
@@ -157,6 +184,10 @@
             }
 
             var l = Object.assign({ id: 'l' + layers.length, type: 'svg', kind: item.editable ? item.name : 'kept', markup: serialize(wrap || node), vb: vb }, box);
+
+            if (blend) {
+                l.blend = blend;
+            }
 
             if (!item.editable) {
                 l.locked = true;
@@ -356,6 +387,10 @@
             var own = M.svgMatrix(s), box = M.svgPlace(s.vb, M.mul(place, own));
             var out = { type: 'svg', kind: s.kind, markup: s.markup, vb: s.vb, opacity: opacity };
 
+            if (s.blend) {
+                out.blend = s.blend;
+            }
+
             // Turned and stretched at once the element skews: it keeps its
             // place inside a group as large as the import.
             if (!box) {
@@ -416,6 +451,31 @@
 
     // ---- the layer type ----
 
+    // What an imported drawing's element n holds, cut to the drawing's own
+    // frame vb, as a browser cuts an SVG file and as its picture is cut.
+    function frameClip(n, vb, id) {
+        var cp = document.createElementNS(SVGNS, 'clipPath'), rect = document.createElementNS(SVGNS, 'rect'), g = document.createElementNS(SVGNS, 'g');
+
+        cp.setAttribute('id', id);
+        rect.setAttribute('x', vb.x);
+        rect.setAttribute('y', vb.y);
+        rect.setAttribute('width', vb.w);
+        rect.setAttribute('height', vb.h);
+        cp.appendChild(rect);
+        g.setAttribute('clip-path', 'url(#' + id + ')');
+
+        while (n.firstChild) {
+            g.appendChild(n.firstChild);
+        }
+
+        n.appendChild(cp);
+        n.appendChild(g);
+    }
+
+    var clipIds = 0;
+
+    // A blend inside a drawing mixes within the drawing only, as in its
+    // picture, which does not know what lies under it.
     function svgNode(l) {
         var g = document.createElementNS(SVGNS, 'g'), child = markupNode(l.markup);
 
@@ -425,7 +485,15 @@
             g.setAttribute('opacity', l.opacity);
         }
 
+        if (/mix-blend-mode/.test(l.markup + (this.doc.svgDefs || ''))) {
+            g.style.isolation = 'isolate';
+        }
+
         if (child) {
+            if (l.imported) {
+                frameClip(child, l.vb, 'pgie-sf-' + (++clipIds));
+            }
+
             g.appendChild(child);
         }
 
@@ -554,23 +622,44 @@
         }
     };
 
-    // A layer as an SVG picture of its own box (the document's definitions
-    // and root id with it, so gradients and scoped rules draw), for the
-    // canvas a save paints on.
+    // The frame of a layer's picture (M.svgFrame()), kept for the drawings
+    // last painted: a moving layer asks for it on every frame.
+    var frames = new Map();
+
+    function svgFrame(doc, l) {
+        var key = [l.vb.x, l.vb.y, l.vb.w, l.vb.h, l.x, l.y, l.w, l.h, !!l.imported, doc.svgRootId || '', doc.svgDefs || '', l.markup].join('\n'), f = frames.get(key);
+
+        if (!f) {
+            f = M.svgFrame(l, doc.svgDefs || '', doc.svgRootId || '');
+
+            if (frames.size >= 300) {
+                frames.clear();
+            }
+
+            frames.set(key, f);
+        }
+
+        return f;
+    }
+
+    // A layer as an SVG picture of all it paints: its own box grown by its
+    // stroke, shadow and ends, one picture however the layer moves (the
+    // document's definitions and root id with it, so gradients and scoped
+    // rules draw), for the canvas a save paints on.
     function svgPictureSrc(doc, l) {
-        var vb = l.vb, text = '<svg xmlns="' + SVGNS + '" xmlns:xlink="http://www.w3.org/1999/xlink"' + (doc.svgRootId ? ' id="' + M.svgEscape(doc.svgRootId) + '"' : '')
-            + ' width="' + Math.max(1, Math.round(l.w)) + '" height="' + Math.max(1, Math.round(l.h)) + '" viewBox="' + [vb.x, vb.y, vb.w, vb.h].join(' ') + '" preserveAspectRatio="none">'
+        var f = svgFrame(doc, l), vb = f.vb, text = '<svg xmlns="' + SVGNS + '" xmlns:xlink="http://www.w3.org/1999/xlink"' + (doc.svgRootId ? ' id="' + M.svgEscape(doc.svgRootId) + '"' : '')
+            + ' width="' + Math.max(1, Math.round(f.w)) + '" height="' + Math.max(1, Math.round(f.h)) + '" viewBox="' + [vb.x, vb.y, vb.w, vb.h].join(' ') + '" preserveAspectRatio="none">'
             + (doc.svgDefs || '') + l.markup + '</svg>';
 
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
     }
 
     function svgPaint(g, l) {
-        var img = this.pictures[svgPictureSrc(this.doc, l)], m = M.svgMatrix(l);
+        var img = this.pictures[svgPictureSrc(this.doc, l)], m = M.svgMatrix(l), vb = svgFrame(this.doc, l).vb;
 
         if (img && img.complete) {
             g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
-            g.drawImage(img, l.vb.x, l.vb.y, l.vb.w, l.vb.h);
+            g.drawImage(img, vb.x, vb.y, vb.w, vb.h);
         }
     }
 
@@ -624,6 +713,10 @@
         }
 
         n.setAttribute('transform', M.svgMatrixText(M.svgMatrix(l)));
+
+        if (l.imported && n.getAttribute('id')) {
+            frameClip(n, l.vb, n.getAttribute('id') + '-frame');
+        }
 
         var cls = M.svgMotionClass(n.getAttribute('class'));
 
