@@ -279,6 +279,34 @@ function test_subscription_customer_cancel_keeps_a_shared_card()
 	pg_assert_same(array('log'), end($calls));
 }
 
+// A cancel leaves the card at the service while any live subscription is
+// charged to it, from whichever order.
+function test_subscription_card_is_shared()
+{
+	$other = function ($order_id, $card_ref) {
+		return array(array('id' => 8, 'order_id' => $order_id, 'card_ref' => $card_ref));
+	};
+
+	pg_assert_false(pg_subscription_card_is_shared('iyzico', 501, 'u|a', array()));
+	pg_assert_true(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(501, 'u|a')), 'a line of the same order');
+	pg_assert_true(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(777, 'u|a')), 'another order on the same card');
+	pg_assert_false(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(777, 'u|b')), 'another card of the wallet');
+	pg_assert_false(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(501, 'u|b')), 'the same order, moved to another card');
+	pg_assert_true(pg_subscription_card_is_shared('iyzico', 501, 'u|a', $other(777, '')), 'a card that cannot be read may be this one');
+
+	// Stripe lets go of every card of the Customer.
+	pg_assert_true(pg_subscription_card_is_shared('stripe', 501, 'cus_1|pm_a', $other(777, 'cus_1|pm_b')));
+	pg_assert_true(pg_subscription_card_is_shared('stripe', 501, 'cus_1|pm_a', $other(501, 'cus_2|pm_b')));
+	pg_assert_false(pg_subscription_card_is_shared('stripe', 501, 'cus_1|pm_a', $other(777, 'cus_2|pm_b')));
+
+	// Only live rows of the same driver, by the account or, for a guest, the order.
+	$sql = pg_subscription_cards_elsewhere_sql(array('id' => '7', 'user_id' => '17', 'order_id' => '501', 'driver' => 'iyzico'));
+	pg_assert_contains("(order_id = '501') OR (user_id = '17')", $sql);
+	pg_assert_contains("status IN ('active', 'past_due', 'paused')", $sql);
+	pg_assert_contains("id <> '7'", $sql);
+	pg_assert_false(strpos(pg_subscription_cards_elsewhere_sql(array('id' => '7', 'user_id' => '0', 'order_id' => '501', 'driver' => 'iyzico')), 'user_id') !== false, 'guests are not one customer');
+}
+
 function test_subscription_customer_update_card()
 {
 	$store = subscriptions_account_test_row(array('status' => 'past_due'));
