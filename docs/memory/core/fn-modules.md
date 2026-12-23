@@ -184,7 +184,7 @@ description: Generated from the module field of the memory files: each includes/
 - `course_blocks`: [[course-blocks]], [[visitor-keyboard-reader-hunt]]
 - `course_certificate`: [[course-certificate]]
 - `courses`: [[course-enrolment-day]], [[course-gate]], [[course-progress]], [[course-student-hunt]], [[course-student-hunt-2]], [[course-tables]]
-- `courses_admin`: [[course-learners]], [[course-screen]], [[courses-admin-hunt]]
+- `courses_admin`: [[course-changed-half-way-hunt]], [[course-learners]], [[course-screen]], [[courses-admin-hunt]]
 - `cron`: [[failed-query-answer]], [[job-abandoned-orders-lock]], [[job-script-claims]], [[job-scripts-hunt]], [[maintenance-mode-jobs-wait]], [[maintenance-mode-jobs-wait-parts]], [[outage-catch-up-hunt]], [[scheduled-job-light-budgets]], [[scheduled-job-resume]], [[site-features-off-hunt]]
 - `currency_list_edit`: [[list-table-quick-edit-currencies]]
 - `currency_rates`: [[exchange-rates-update]], [[visitor-currency-zero-rate]]
