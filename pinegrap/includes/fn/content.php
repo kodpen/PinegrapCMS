@@ -4322,6 +4322,15 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         while ($row = mysqli_fetch_assoc($result)) {
             $custom_fields[] = $row;
         }
+        // A form's own order_number or paid field is read before the payment
+        // column of that name, whose value then stays out of the [[...]]
+        // check below as well.
+        $content_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields);
+        foreach ($standard_fields as $standard_field) {
+            if (!in_array($standard_field, $content_standard_fields, true)) {
+                unset($submitted_form[$standard_field['value']]);
+            }
+        }
         // get all conditionals
         preg_match_all('/\[\[(.*?\^\^(.*?)\^\^.*?)(\|\|(.*?))?\]\]/si', $content, $conditionals, PREG_SET_ORDER);
         // loop through all conditionals
@@ -4339,7 +4348,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             // we don't want to replace the conditional if the field name is not valid, so that a ^^name^^ conditional will be left alone if used with an e-mail campaign
             $field_name_valid = false;
             // loop through the standard fields in order to determine if the field name is a valid standard field name
-            foreach ($standard_fields as $standard_field) {
+            foreach ($content_standard_fields as $standard_field) {
                 // if this standard field value matches the field name, then the field name is valid, so remember that and break out of the loop
                 if ($standard_field['value'] == $field_name) {
                     $field_name_valid = true;
@@ -4396,7 +4405,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             $field_wysiwyg = '';
             // loop through the standard fields in order to determine
             // if the field name is valid and to get field info
-            foreach ($standard_fields as $standard_field) {
+            foreach ($content_standard_fields as $standard_field) {
                 // if this standard field value matches the field name, then the field name is valid,
                 // so remember that, store field info, and break out of the loop
                 if ($standard_field['value'] == $field_name) {

@@ -110,6 +110,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'cancelled_at'        => array_key_exists('cancelled_at', $row) ? api_time($row['cancelled_at']) : null,
 		'cancellation_reason' => array_key_exists('cancellation_reason', $row) ? (string)$row['cancellation_reason'] : null,
 		'refund_status'       => array_key_exists('refund_status', $row) ? (string)$row['refund_status'] : null,
+		// The payment money given back so far, in minor units. What gift cards
+		// or store credit paid is not part of it, as it is not of totals.total.
+		'refunded_amount'     => array_key_exists('refunded_amount', $row) ? api_money(round((float)$row['refunded_amount'])) : null,
 		// An EU VAT id VIES confirmed at checkout ('' for none), the time of
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
@@ -285,13 +288,13 @@ function api_order_shipments($order_id) {
 
 // The order's kind, cancellation state, EU VAT id, payment time and the part
 // its gift cards left unpaid, each added by a later migration (type 2026.1.4,
-// the cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the
-// VAT id and gift_card_short 2026.11.0): a site that missed one still
-// answers, with that field null (gift_card_short only feeds
-// awaiting_payment).
+// refunded_amount 2026.1.14, the cancellation 2026.1.26, refund_status
+// 2026.1.27, paid_at 2026.4.4, the VAT id and gift_card_short 2026.11.0): a
+// site that missed one still answers, with that field null (gift_card_short
+// only feeds awaiting_payment).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short');
 
 }
 
@@ -2157,6 +2160,7 @@ function api_order_schema() {
 		'cancelled_at'        => 'datetime?',
 		'cancellation_reason' => 'string?',
 		'refund_status'       => 'string?',
+		'refunded_amount'     => 'integer?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',

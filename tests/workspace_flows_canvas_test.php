@@ -3824,7 +3824,7 @@ function test_workspace_flows_canvas_template_table_picker()
 	pg_assert_true(isset($strings['fl_tpl_set_table']), 'the label is handed over');
 
 	$result = ws_flows_canvas_test_node(
-		array('stepLists', 'setupTables'),
+		array('stepLists', 'setupTables', 'asksAnswers'),
 		<<<'JS'
 var FL = { steps: { tables: [{ id: 4, name: 'Deals', edit: true, columns: [] }, { id: 5, name: 'Read only', edit: false, columns: [] }] } };
 var graph = { nodes: [{ id: 'start', kind: 'row' }, { id: 'add', kind: 'row_add' }] };

@@ -278,3 +278,47 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
         'offered'   => pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items),
     );
 }
+
+/** Seconds a mark waits for another mark of the same order to end. */
+const PG_ORDER_SHIP_MARK_LOCK_WAIT = 30;
+
+/**
+ * The name of an order's ship mark lock. GET_LOCK names belong to the whole
+ * database server, so the name carries the database. Pure.
+ *
+ * @param  string $database
+ * @param  int    $order_id
+ * @return string at most 64 characters
+ */
+function pg_order_ship_mark_lock_name($database, $order_id)
+{
+    return 'pg_ship_mark_' . md5((string) $database . ':' . (int) $order_id);
+}
+
+/**
+ * Waits for the order's ship mark lock. Whether a shipment is still to be
+ * marked is read, written and mailed under it: update_order() mails the
+ * customer whenever it is told "shipped", so of two marks in the same second
+ * only the first may reach it. Let go with pg_order_ship_mark_unlock(); a
+ * request that ends lets it go as well.
+ *
+ * @param  int $order_id
+ * @return bool false when another mark still held it after the wait
+ */
+function pg_order_ship_mark_lock($order_id)
+{
+    $name = pg_order_ship_mark_lock_name(DB_DATABASE, $order_id);
+
+    return (int) db_value("SELECT GET_LOCK('" . e($name) . "', " . PG_ORDER_SHIP_MARK_LOCK_WAIT . ")") === 1;
+}
+
+/**
+ * Lets the order's ship mark lock go.
+ *
+ * @param  int $order_id
+ * @return void
+ */
+function pg_order_ship_mark_unlock($order_id)
+{
+    db_value("SELECT RELEASE_LOCK('" . e(pg_order_ship_mark_lock_name(DB_DATABASE, $order_id)) . "')");
+}

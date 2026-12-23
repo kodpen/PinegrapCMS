@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 
@@ -282,9 +284,8 @@ function pg_user_create($fields, $editor_id)
     $sql_assistants_column = pg_user_permission_assistants_sql('columns', $fields);
     $sql_assistants_value = pg_user_permission_assistants_sql('values', $fields);
 
-    $query =
-        "INSERT INTO user (
-            user_username,
+    $user_id = pg_user_insert(
+        "user_username,
             user_email,
             user_password,
             {$sql_password['algo_column']}
@@ -316,9 +317,8 @@ function pg_user_create($fields, $editor_id)
             selected_appmenu_items_array,
             user_contact,
             user_timestamp,
-            user_user)
-        VALUES (
-            '" . escape($fields['username'] ?? '') . "',
+            user_user",
+        "'" . escape($fields['username'] ?? '') . "',
             '" . escape($fields['email'] ?? '') . "',
             " . $sql_password['password'] . ",
             {$sql_password['algo_value']}
@@ -350,9 +350,7 @@ function pg_user_create($fields, $editor_id)
             'default',
             " . pg_user_contact_sql($fields['contact_id'] ?? '') . ",
             UNIX_TIMESTAMP(),
-            '" . (int) $editor_id . "')";
-    mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $user_id = (int) mysqli_insert_id(db::$con);
+            '" . (int) $editor_id . "'");
 
     // Offers that ask for a new customer read the creation date; user_timestamp
     // is rewritten on every save and cannot answer that.

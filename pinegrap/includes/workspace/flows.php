@@ -4093,6 +4093,7 @@ function ws_flow_js_strings()
         'fl_rows_json_bad'    => lang('The cells are not a JSON object of column ids and values.'),
         'fl_rows_no_columns'  => lang('This table has no column a box may write.'),
         'fl_rows_unset'       => lang('Not written'),
+        'fl_rows_cell_money_help' => lang('An amount such as 12.50. A form\'s answer goes in as written; any other value from a box before is taken in minor units, such as 1250.'),
         'fl_rows_money_help'  => lang('An amount such as 12.50; a value from a box before is taken in minor units, such as 1250.'),
         'fl_rows_date_help'   => lang('As YYYY-MM-DD.'),
         'fl_rows_time_help'   => lang('As YYYY-MM-DD, or YYYY-MM-DD HH:MM.'),
@@ -4465,6 +4466,13 @@ function ws_flow_js_strings()
         'fl_tpl_set_text'     => lang('Message'),
         'fl_tpl_set_group'    => lang('Contact group'),
         'fl_tpl_set_day'      => lang('Day of the week'),
+        'fl_tpl_set_form'     => lang('Form'),
+        'fl_tpl_form_pick'    => lang('Choose a form'),
+        'fl_tpl_set_cells'    => lang('Which answer goes into which column'),
+        'fl_tpl_cells_first'  => lang('Choose the form and the table first.'),
+        'fl_tpl_cells_none'   => lang('Leave empty'),
+        'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
+        'fl_tpl_table_link_help' => lang('Only tables with a record link column that takes submitted forms are listed: each row keeps the link to its submission there.'),
         'fl_tpl_save'         => lang('Save as template'),
         'fl_tpl_save_help'    => lang('The boxes and arrows of the draft are kept, without a webhook\'s address. Everyone who builds flows on this site finds it among the templates.'),
         'fl_tpl_save_do'      => lang('Save template'),
@@ -5116,7 +5124,7 @@ function ws_flow_js_config($viewer, $mode)
     $templates = array();
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
-        $templates = ws_flow_templates_for($viewer, $scheduled);
+        $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables']));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3
@@ -5137,6 +5145,8 @@ function ws_flow_js_config($viewer, $mode)
         'build'    => $build,
         'templates' => $templates,
         'quick'    => $quick,
+        // The columns a template's setup asks an answer of a form for.
+        'template_cell_types' => function_exists('ws_flow_template_cell_types') ? ws_flow_template_cell_types() : array(),
         'template_categories' => function_exists('ws_flow_template_categories') ? ws_flow_template_categories() : array(),
         // "Save as template" in the editor: builders, once the table of
         // saved templates is there (flow_templates_saved.php).

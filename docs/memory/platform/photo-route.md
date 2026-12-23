@@ -23,6 +23,10 @@ module: photo_route
 - `away` alone lets the server ask Openverse itself, keyless. `busy` never does: the wait asked for would be passed by.
 - The wait is kept (`photos_busy_until`, `photos_away_until`), at most an hour whatever Retry-After says, five minutes when there is none to read; until it ends no call is made. A wait of five seconds or less is waited out once.
 
+## What is told when no photo can be searched for?
+- `busy` and `down` are the `error` of `ws_canvas_photo_search()`, a wait still held included. A "Describe it" run gets it as `stopped` (`designer/site-photos-refused.md`), the assistants a sentence of its own: "Photos cannot be searched for now: … Tell the person so, not that none was found" (`ws_canvas_ai_photo_search_refusal()`). Words that find nothing have no `error`.
+- The assistants' tools name the sources of the last answer (`sources`, kept as `photos_sources` in the state file), only those the site keeps photos of; before the first answer "Openverse and Pixabay" (`pg_photo_route_source_names()`: a new source gets its name there with its host). The API's descriptions are fixed texts that name both.
+
 ## Which photos of an answer are used?
 - Those with `keep` `copy`, whatever their source (`ws_canvas_photo_api_record()`); a `link` photo is left out. Their ids, hosts and credit: `photo-route-copied-photos.md`.
 - An answer without photos never offers a next page: the phrase is searched by fewer words (`designer/site-photos-search.md`). The last page is 25; a page past it is empty.

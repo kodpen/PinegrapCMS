@@ -246,6 +246,19 @@ function erp_signature_image_matches($record)
 }
 
 /**
+ * Whether a picture can sign a document. A quote's signature is a drawing:
+ * the reader also accepts a typed name, whose picture it writes itself, and
+ * the record here has no place to say that a signature was typed.
+ *
+ * @param mixed $png  From pg_signature_png_from_data_url()
+ * @return bool
+ */
+function erp_signature_is_drawing($png)
+{
+    return is_string($png) && ($png !== '') && (pg_signature_typed_drawn($png) === '');
+}
+
+/**
  * Keep a signature: the drawing as an ERP document file, the evidence as a
  * row. The file is written first; a row pointing at no file would describe
  * a signature nobody can see.
@@ -270,7 +283,7 @@ function erp_signature_store($doc_type, $doc_id, $png, $context = array())
         return $fail(lang('Signing documents comes with the software update; run the update to use it.'));
     }
 
-    if (!is_string($png) || ($png === '')) {
+    if (!erp_signature_is_drawing($png)) {
         return $fail(lang('The signature could not be read. Sign again.'));
     }
 

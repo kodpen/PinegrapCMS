@@ -125,7 +125,7 @@ function pg_sa_recipient_problem_message($problem)
  * Whether the "my billing address is the same" box is offered, as the
  * classic page decides it: not once the order has billing details, and in
  * the multi-recipient mode not for a recipient other than "myself" when the
- * order has a "myself" recipient.
+ * order has a "myself" recipient (by the word of any language).
  *
  * @param bool   $multi_recipient ECOMMERCE_RECIPIENT_MODE is 'multi-recipient'
  * @param array  $recipient_names ship_to_name of every recipient of the order
@@ -136,7 +136,8 @@ function pg_sa_recipient_problem_message($problem)
 function pg_sa_offers_same_as_billing($multi_recipient, $recipient_names, $ship_to_name, $has_billing)
 {
     if ($has_billing) return false;
-    if ($multi_recipient && in_array('myself', (array)$recipient_names, true) && (string)$ship_to_name !== 'myself') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+    if ($multi_recipient && !pg_own_recipient_is($ship_to_name) && array_filter((array)$recipient_names, 'pg_own_recipient_is')) {
         return false;
     }
     return true;

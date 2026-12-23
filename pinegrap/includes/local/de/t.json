@@ -8643,7 +8643,6 @@
     "The signature could not be read. Sign again.": "Die Unterschrift konnte nicht gelesen werden. Unterschreiben Sie erneut.",
     "The signature could not be saved.": "Die Unterschrift konnte nicht gespeichert werden.",
     "The signature embedded in the document, for the img src": "Die im Dokument eingebettete Unterschrift, für img src",
-    "The signature file was replaced or removed after it was signed, so the drawing shown is not the one that was signed.": "Die Unterschriftsdatei wurde nach dem Unterschreiben ersetzt oder entfernt, daher ist die angezeigte Zeichnung nicht die unterschriebene.",
     "The signature of the update could not be verified, so nothing was installed.": "Die Signatur des Updates konnte nicht verifiziert werden, daher wurde nichts installiert.",
     "The signature record is intact.": "Der Unterschriftsdatensatz ist unversehrt.",
     "The signature record or its drawing was changed after it was written.": "Der Unterschriftsdatensatz oder seine Zeichnung wurde nach dem Schreiben geändert.",

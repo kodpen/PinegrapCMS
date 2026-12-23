@@ -35,6 +35,8 @@
  *        - Update product_id hidden input on the wrapping form.
  *        - Dispatch `pg-civ-product-change` on the form (detail.productId),
  *          which the favourite heart follows (pg_wishlist.js).
+ *        - Say the product now shown in a role="status" region (its name,
+ *          the price to pay, "Out of stock").
  *        - Enable the Add to Cart button.
  *        - Fire a background API call to refresh stock + computed fields.
  *
@@ -97,6 +99,33 @@
         // We look up by walking ancestors so the controls can sit anywhere
         // inside the widget tree without needing a known parent.
         var form = anchor.closest('form[data-pg-civ-form]') || anchor.closest('form');
+
+        // The region that says the variant picked: it stands empty before
+        // the first pick, since a region added with its words in it is not
+        // read out by every screen reader.
+        var said = null;
+        var status = null;
+        if (form) {
+            status = document.createElement('div');
+            status.className = 'visually-hidden';
+            status.setAttribute('role', 'status');
+            form.appendChild(status);
+        }
+
+        // Says product `p`: the name the store shows, the price to pay and,
+        // when it cannot be bought for want of stock, that. Null empties
+        // the region.
+        function sayVariant(p, soldOut) {
+            said = p;
+            if (!status) return;
+            var words = p ? [
+                p.short_description || p.name,
+                p.price_text,
+                soldOut ? label('out_of_stock', 'Out of stock') : ''
+            ].filter(Boolean).join(', ') : '';
+            // The same words are not written again: that would repeat them.
+            if (status.textContent !== words) status.textContent = words;
+        }
 
         // Disable Add to Cart until a complete variant is picked. We mark
         // EVERY add_to_cart-bound submit button (the designer may have
@@ -186,18 +215,15 @@
             r.addEventListener('change', function () {
                 var aid = r.getAttribute('data-pg-civ-attr-mirror');
                 if (!aid) return;
-                // Single-pick checkboxes — uncheck siblings.
-                if (r.type === 'checkbox') {
-                    var grp = scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]');
-                    grp.forEach(function (other) {
-                        if (other !== r) other.checked = false;
-                        // Also clear .active on labels (Bootstrap btn-check styling).
-                        var lbl = scopeForm.querySelector('label[for="' + other.id + '"]');
-                        if (lbl) lbl.classList.toggle('active', other.checked);
-                    });
-                    var ownLbl = scopeForm.querySelector('label[for="' + r.id + '"]');
-                    if (ownLbl) ownLbl.classList.toggle('active', r.checked);
-                }
+                // One option at a time: the others of the attribute are
+                // unchecked, and only the label of the one picked keeps
+                // .active, which the server put on the option drawn first
+                // (a button stays lit by it, checked or not).
+                scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (other) {
+                    if (other !== r) other.checked = false;
+                    var lbl = scopeForm.querySelector('label[for="' + other.id + '"]');
+                    if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', other.checked);
+                });
                 // Mirror value to the hidden select.
                 var mirror = scopeForm.querySelector('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]');
                 if (mirror) {
@@ -251,14 +277,16 @@
             if (!complete) {
                 // Partial — disable Add to Cart (revert any half-applied).
                 addBtns.forEach(function (b) { b.disabled = true; b.classList.add('pg-civ-awaiting-variant'); });
+                clearPickerNotice(anchor);
+                sayVariant(null);
                 return;
             }
             var match = findVariant(selection);
             if (!match) {
                 // No product satisfies the chosen combination — surface
                 // the situation near the controls rather than silently
-                // failing. Anchor (picker OR first variant_attr select)
-                // is the cheapest "near the user's interaction" target.
+                // failing.
+                sayVariant(null);
                 showPickerNotice(anchor, label('no_match', 'No products match this selection.'));
                 addBtns.forEach(function (b) { b.disabled = true; });
                 return;
@@ -267,6 +295,7 @@
             applyVariant(match);
             addBtns.forEach(function (b) { b.classList.remove('pg-civ-awaiting-variant'); });
             setStockState(match);
+            sayVariant(match, String(match.out_of_stock) === '1');
 
             // Background API refresh for stock accuracy + any field not
             // preloaded. Failure is tolerated — the preloaded data is
@@ -636,6 +665,7 @@
                     // A variant back in stock since the page was drawn is
                     // enabled again.
                     setStockState(p);
+                    if (said) sayVariant(said, String(p.out_of_stock) === '1');
                 })
                 .catch(function () { /* ignore — preloaded data is the floor */ });
         }
@@ -853,17 +883,26 @@
         return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function showPickerNotice(picker, msg) {
-        var n = picker.querySelector('.pg-civ-picker-notice');
+    // Where the notice stands: the picker, or the block of the attribute
+    // whose <select> is the anchor. A <select> draws nothing put inside it,
+    // and the one behind radios or buttons is hidden.
+    function noticeHolder(anchor) {
+        return anchor.closest('[data-pg-civ-attr-wrap]') || (anchor.tagName === 'SELECT' ? anchor.parentNode : anchor);
+    }
+
+    function showPickerNotice(anchor, msg) {
+        var holder = noticeHolder(anchor);
+        var n = holder.querySelector('.pg-civ-picker-notice');
         if (!n) {
             n = document.createElement('div');
             n.className = 'pg-civ-picker-notice alert alert-warning py-1 mt-2 mb-0';
-            picker.appendChild(n);
+            n.setAttribute('role', 'alert');
+            holder.appendChild(n);
         }
         n.textContent = msg;
     }
-    function clearPickerNotice(picker) {
-        var n = picker.querySelector('.pg-civ-picker-notice');
+    function clearPickerNotice(anchor) {
+        var n = noticeHolder(anchor).querySelector('.pg-civ-picker-notice');
         if (n) n.remove();
     }
 

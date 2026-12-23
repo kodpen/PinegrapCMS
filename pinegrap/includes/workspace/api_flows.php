@@ -681,6 +681,8 @@ function ws_api_flows_create($params)
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
             return $table ? ws_wtable_access($viewer, $table) : '';
+        }, function ($values) use ($viewer) {
+            return ws_flow_template_form_refusal($viewer, $values);
         });
 
         if (!$made['ok']) {
@@ -1100,9 +1102,11 @@ function ws_api_flow_variables_update($params)
  * sent beside a template are refused: one or the other draws the flow.
  * A table answered must be one the person reaches as far as the template's
  * boxes need (ws_flow_template_table_refusal()), as the panel's setup
- * refuses it; a template kept without answers keeps its own table. A
+ * refuses it, and a form answered one whose submissions they read, with
+ * the fields and columns answered (ws_flow_template_form_refusal()); a
+ * template kept without answers keeps its own table. A
  * template this site cannot run (usable false) is refused with its
- * unusable_reason. Pure apart from $reach.
+ * unusable_reason. Pure apart from $reach and $form.
  *
  * @param array[]       $templates ws_flow_templates_for() of the owner of
  *                                 the application
@@ -1110,9 +1114,10 @@ function ws_api_flow_variables_update($params)
  * @param array         $data      ws_api_flow_input() of the same call
  * @param callable|null $reach     table id => the person's access to it
  *                                 (ws_wtable_access()), '' for none
+ * @param callable|null $form      the answers' values => error, status, field
  * @return array ok, error, status, field, data
  */
-function ws_api_flow_from_template($templates, $params, $data, $reach = null)
+function ws_api_flow_from_template($templates, $params, $data, $reach = null, $form = null)
 {
     $refused = function ($error, $status, $field) {
         return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'data' => array());
@@ -1156,6 +1161,12 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null)
             if ($refusal !== '') {
                 return $refused($refusal, 403, 'answers.table');
             }
+        }
+
+        $refusal = is_callable($form) ? $form($values) : array('error' => '');
+
+        if ($refusal['error'] !== '') {
+            return $refused($refusal['error'], $refusal['status'], 'answers.' . $refusal['field']);
         }
     }
 

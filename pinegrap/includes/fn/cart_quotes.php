@@ -660,6 +660,20 @@ function pg_cart_quote_view($token)
 }
 
 /**
+ * What the link's page says of a quote that ran out or was cancelled. Pure.
+ *
+ * @param array  $view pg_cart_quote_view() (state, valid_until)
+ * @param string $date the last day as the page writes it
+ * @return string
+ */
+function pg_cart_quote_ended_text(array $view, $date)
+{
+    return ((($view['state'] ?? '') === 'expired') && ((int) ($view['valid_until'] ?? 0) > 0))
+        ? lang(array('string' => 'This link worked until {var:1}. Ask for a new one, or choose the products in the shop.', 'vars' => (string) $date))
+        : lang('This cart quote can no longer be used.');
+}
+
+/**
  * Whether the link's page shows a refused press as a warning: only while the
  * card lists products to add. A quote no longer open, a link not valid and a
  * quote of which nothing can be ordered say why in the card already, so the

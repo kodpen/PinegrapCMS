@@ -174,6 +174,9 @@ function get_view_order_screen_content($properties)
     // cart's discount while it is not placed (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
+    // The shipping the order was charged stays after Shipping is switched off.
+    $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
+
     // get user id for user
     $query = "SELECT user_id FROM user WHERE user_username = ?";
     $result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
@@ -839,7 +842,7 @@ function get_view_order_screen_content($properties)
                 // if there is at least one product in non-recurring folder for this ship to, then output header and product information
                 if ($output_products) {
                     // if shipping is on and this ship to is a real ship to, then add header with ship to label
-                    if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                    if ($shipping_shown && ($ship_to_id != 0)) {
                         $output_ship_to_name = '';
 
                         // If multi-recipient shipping is enabled, then output ship to name.
@@ -984,7 +987,7 @@ function get_view_order_screen_content($properties)
                     }
 
                     // if shipping is on and this is a real ship to, output shipping row
-                    if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                    if ($shipping_shown && ($ship_to_id != 0)) {
                         // set shipping to true because we now know that this is a shipping order
                         $shipping = true;
 
@@ -1071,7 +1074,7 @@ function get_view_order_screen_content($properties)
                 // if there is at least one product in recurring folder for this ship to, then output header and product information
                 if ($output_recurring_products) {
                     // if shipping is on and this ship to is a real ship to, then add header with ship to label
-                    if ((ECOMMERCE_SHIPPING == true) && ($ship_to_id != 0)) {
+                    if ($shipping_shown && ($ship_to_id != 0)) {
                         $output_ship_to_name = '';
 
                         // If multi-recipient shipping is enabled, then output ship to name.
@@ -1810,7 +1813,7 @@ function get_view_order_screen_content($properties)
         // then remember that there are arrival dates, so we can output
         // arrival date info for each recipient.
         if (
-            ECOMMERCE_SHIPPING
+            $shipping_shown
             and db_value(
                 "SELECT id
                 FROM arrival_dates
@@ -1883,7 +1886,7 @@ function get_view_order_screen_content($properties)
 
             $recipient['ship_to_heading'] = false;
 
-            if (ECOMMERCE_SHIPPING and $recipient['shipping']) {
+            if ($shipping_shown and $recipient['shipping']) {
 
                 $recipient['ship_to_heading'] = true;
 
@@ -2243,7 +2246,7 @@ function get_view_order_screen_content($properties)
                     $taxable_items = true;
                 }
                 
-                if (ECOMMERCE_SHIPPING and $item['shippable']) {
+                if ($shipping_shown and $item['shippable']) {
                     $shippable_items = true;
                 }
 
@@ -2333,7 +2336,8 @@ function get_view_order_screen_content($properties)
             $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
         }
 
-        if ($shippable_items) {
+        // The cost counts also when its product no longer ships or is gone.
+        if ($shippable_items or ($shipping > 0)) {
             $total += $shipping;
 
             $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html');
