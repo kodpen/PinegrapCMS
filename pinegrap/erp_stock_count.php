@@ -68,6 +68,13 @@ if ($_POST) {
             go($self);
         }
 
+        $refusal = erp_stock_count_code_refusal((string) ($_POST['code'] ?? ''));
+
+        if ($refusal !== '') {
+            $liveform->mark_error('code', h($refusal));
+            go($self);
+        }
+
         $scanned = erp_stock_count_scan($count_id, (string) ($_POST['code'] ?? ''), $quantity, !empty($_POST['set']));
 
         if ($scanned['success']) {

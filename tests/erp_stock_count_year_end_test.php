@@ -122,3 +122,16 @@ function test_erp_stock_count_says_who_applied_it_and_a_late_cancel()
 	$cancel = substr($screen, (int) strpos($screen, "if (\$action === 'cancel')"), 900);
 	pg_assert_contains("lang('Only an open count can be changed.')", $cancel, 'a refused cancel answers');
 }
+
+// A code that is a barcode of one product and the product code of another is
+// refused as on the barcode screens, not counted for the first of the two.
+function test_erp_stock_count_refuses_a_code_of_two_products()
+{
+	$screen = erp_stock_count_year_end_screen();
+	$at = strpos($screen, 'erp_stock_count_code_refusal(');
+	pg_assert_true($at !== false && $at < strpos($screen, 'erp_stock_count_scan($count_id'), 'asked before the read is added');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
+	pg_assert_contains('pg_barcode_scan_product(', $source, 'by the rule of the barcode screens');
+	pg_assert_contains('BARCODE_ENABLED', $source, 'where barcodes are in use');
+}

@@ -193,3 +193,23 @@ function erp_stock_count_gone_row($item, $status, $moved)
 
     return $row;
 }
+
+/**
+ * Why a code read on the count is refused before it is looked up, or '': a
+ * barcode of one product that is also the product code of another would be
+ * counted for the first without a word. The barcode screens' rule
+ * (pg_barcode_scan_product()).
+ *
+ * @param string $code
+ * @return string
+ */
+function erp_stock_count_code_refusal($code)
+{
+    if ((trim((string) $code) === '') || !defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+        return '';
+    }
+
+    $found = pg_barcode_scan_product($code);
+
+    return (string) $found['refusal'];
+}
