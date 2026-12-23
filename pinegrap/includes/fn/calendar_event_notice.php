@@ -377,23 +377,27 @@ function pg_calendar_event_notice_side($event_id)
 
 /**
  * The orders that hold a place of an event: those
- * pg_calendar_event_places_reserved() counts, on any date.
+ * pg_calendar_event_places_reserved() counts, on any date. An order without
+ * a billing address is told at its account's, a counter sale at its
+ * contact's: its user_id is the cashier.
  *
  * @param int $event_id
  * @return array rows of order_id, recurrence_number, email, language
  */
 function pg_calendar_event_notice_holders($event_id)
 {
+    $counter = pg_schema_has('orders', 'type');
     $rows = (array) db_items(
         "SELECT
             orders.id AS order_id,
             order_items.recurrence_number,
             orders.billing_email_address,
             orders.legal_acceptance,
-            user.user_email
+            " . ($counter ? "IF(orders.type <=> 'local', contacts.email_address, user.user_email)" : "user.user_email") . " AS owner_email
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN user ON (orders.user_id > 0) AND (user.user_id = orders.user_id)
+        " . ($counter ? "LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)" : "") . "
         WHERE (order_items.calendar_event_id = '" . (int) $event_id . "')
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
             AND (order_items.quantity > " . pg_calendar_event_returned_sql() . ")
@@ -407,7 +411,7 @@ function pg_calendar_event_notice_holders($event_id)
         $holders[] = array(
             'order_id'          => (int) $row['order_id'],
             'recurrence_number' => (int) $row['recurrence_number'],
-            'email'             => ($email !== '') ? $email : pg_stock_notify_email((string) $row['user_email']),
+            'email'             => ($email !== '') ? $email : pg_stock_notify_email((string) $row['owner_email']),
             'language'          => pg_order_legal_acceptance_read((string) $row['legal_acceptance'], '', 0, $served)['language'],
         );
     }
