@@ -1027,8 +1027,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // allowed to do, and every anonymous request would leave a session file
     // behind. Those entry points set $_SESSION to an empty array first, so the
     // shared code that reads it finds nothing rather than warning.
+    //
+    // The cookie's name and path are set for those entry points too: they may
+    // ask for its name.
+    pg_session_install_cookie();
+
     if (!defined('PG_NO_SESSION')) {
-        session_start();
+        pg_session_install_open();
 
         // While the page cache is on, the pg_nc cookie follows the session
         // (includes/fn/page_cache.php).
@@ -1140,6 +1145,14 @@ define('BASE_CURRENCY_EXCHANGE_RATE', 1);
 
 $visitor_currency = array();
 $visitor_market = array();
+
+// The visitor is back from a payment service with a payment started before this
+// install had a session of its own. Before the order in the session is checked
+// below, as it brings that order.
+if (isset($_GET['mode']) && !defined('PG_NO_SESSION') && (session_status() === PHP_SESSION_ACTIVE)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_payment_bridge.php');
+    pg_session_payment_carry();
+}
 
 // If ecommerce is enabled, then check order and find the visitor's currency.
 if (ECOMMERCE == true) {

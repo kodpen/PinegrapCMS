@@ -414,7 +414,7 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 
 	}
 
-	session_start();
+	pg_session_install_open();
 
 }
 
@@ -1953,6 +1953,14 @@ if ($automated_upgrade == false) {
 			$automated_upgrade_via = 'session';
 
 			$install_autostart = ($_SERVER['REQUEST_METHOD'] != 'POST');
+
+		} elseif (($install_site_exists == true) && pg_session_install_upgrade_plain(
+			$_SERVER['REQUEST_METHOD'], $_REQUEST, $_COOKIE, session_name(), pg_session_install_server_name(), install_bridge_open())) {
+
+			// Relative, so the browser keeps the scheme it came with.
+			header('Location: index.php');
+
+			exit();
 
 		} else {
 
@@ -5192,7 +5200,7 @@ else {
 
 			session_write_close();
 
-			@session_start();
+			@pg_session_install_open();
 
 		}
 

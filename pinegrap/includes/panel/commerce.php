@@ -1068,7 +1068,7 @@ function pg_panel_product_insights($request, $action)
         respond(array('status' => 'error', 'message' => lang('The figures could not be read. Try again.')));
     }
 
-    if ($session_open && !headers_sent() && @session_start()) {
+    if ($session_open && !headers_sent() && @pg_session_install_open()) {
         $_SESSION['software']['product_insights'] = pg_product_insights_keep(
             $_SESSION['software']['product_insights'] ?? array(), $key, $data, $now);
         session_write_close();

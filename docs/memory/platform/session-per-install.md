@@ -1,6 +1,7 @@
 ---
 name: session-per-install
 description: An install in a subfolder keeps a session of its own: the cookie name and path, the install mark in the session, and the function every session opener calls
+module: session_install, session_payment_bridge
 ---
 
 ## Which session does an install use when several share a host?
@@ -21,6 +22,14 @@ description: An install in a subfolder keeps a session of its own: the cookie na
 
 ## What does the update to it cost?
 - In a subfolder, the sessions open at the update end once: people sign in again. At the root nobody notices.
+
+## What about a payment that was under way at the update?
+- A payment started before the update is completed after it: for 24 hours after an install's update, `includes/fn/session_payment_bridge.php` takes the keys of that one payment over when the payment service sends the visitor back. The file's header lists them; the order discount and the ticks of the legal documents are among them, the sign-in is not, so the order completes as a guest's.
+- The payment must be the one this database knows, its order still incomplete: Stripe and PayPal by payment id and total, an iyzico card by its own `iyzipay_3ds_state` row, Pay With iyzico by the order and the token its `complete()` compares.
+- `init.php` calls it for the four scripts a service returns to: `order_preview.php`, `express_order.php`, `custom_form.php`, `booking_slots.php`. No gateway was run with it.
+
+## Where does an older release's updater lead?
+- To the plain upgrade screen: docs/memory/release/upgrade-automation-and-testing.md
 
 ## Which cookies are still the host's?
 - The other cookies keep their path and name; only the session's changed.
