@@ -6,7 +6,7 @@ module: cloudflare_tools
 
 ## Does Turkish say "sen" or "siz" to the reader?
 - "Siz", in the panel and on the site alike. Owner (2026-12-23, poll 411): "Her yerde 'siz'". A sentence that speaks to the reader is "seçin", "Kaydettiğinizde …", "sizi bekleyen"; a button's own word stays short ("Kaydet", "Sil", "Ekle").
-- Before, about 145 values said "sen" (the dashboard, the designer's hints, the tips) beside "siz" on one screen.
+- Before, about 180 values said "sen" (the dashboard, the designer's hints, the tips) beside "siz" on one screen.
 - `tools/check_lang.php` refuses a Turkish value with "sen", "seni", "sana", "senin", "sende" or "senden" as a whole word (`TONE`); a quote or a greeting between friends is let through by its key in `pg_lang_tone_allowed()`. Verb endings ("istersen", "sayfan") are not checked: read them.
 
 ## Which word does the panel use? (continued from [[panel-turkish-terms]])
