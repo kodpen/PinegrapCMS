@@ -17,6 +17,7 @@
  */
 
 require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
+require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
 
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
@@ -127,6 +128,11 @@ function update_order($request) {
         if ($recipient['order_id'] != $order['id']) {
             return error_response('The recipient does not belong to that order.');
         }
+
+        // A parcel sent on an address whose goods all left long ago (a repaired
+        // piece going back, a spare part) is not the shipment of the sale: it
+        // starts nothing the sale's shipment starts once.
+        $recipient['sent_later'] = pg_shipment_later_read($recipient['id']);
 
         // What the address held before this save, to tell a correction by.
         $stored_ship_date = (string) $recipient['ship_date'];
@@ -447,10 +453,12 @@ function update_order($request) {
     // A store that invoices orders on their own once they ship (ERP settings)
     // gets this one's invoice now: a recipient was just shipped, or gained a
     // tracking number even where the caller keeps the customer's e-mail back.
-    $just_shipped = !empty($order['shipped']);
+    // A parcel sent later is no reason: the sale was invoiced in its day, here
+    // or before the store kept its books here.
+    $just_shipped = false;
 
     foreach ($order['recipients'] as $shipped_recipient) {
-        if (!empty($shipped_recipient['new_tracking_number'])) {
+        if (empty($shipped_recipient['sent_later']) && (!empty($shipped_recipient['shipped']) || !empty($shipped_recipient['new_tracking_number']))) {
             $just_shipped = true;
         }
     }
