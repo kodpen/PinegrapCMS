@@ -20,7 +20,10 @@ module: site_photos
 - From then on the run asks for no more photos, also after Stop and "Go on"; the photos found before stay and the banner is still drawn. A page that got all its photos is not named.
 - A request that failed (`status: error`) does not end the asking: the next page asks again.
 
+## What when photos are found but none can be downloaded?
+- Each photo whose download fails is read again through `/photos/use`. While that is held back (`busy`, `down`) and a band kept no photo, `stopped` carries that reason, so the line does not say "none was found". A kept photo, or a photo missing at its source, leaves it ''.
+
 ## Tests?
-- `site_run_test.php` (`test_site_run_photo_search_stopped`, `test_site_run_photo_reasons`), `site_photos_test.php` (`test_site_photos_find_failed`), `photo_route_test.php` (`test_photo_route_reason_reaches_the_run`).
+- `site_run_test.php` (`test_site_run_photo_search_stopped`, `test_site_run_photo_reasons`), `site_photos_test.php` (`test_site_photos_find_failed`, `test_site_photos_downloads_refused`), `photo_route_test.php` (`test_photo_route_reason_reaches_the_run`).
 
 Related: docs/memory/designer/site-photos.md, docs/memory/designer/site-photos-search.md, docs/memory/designer/site-photos-limits.md

@@ -21,8 +21,9 @@ module: photo_route
 - Openverse under CC0 or the Public Domain Mark keeps its own line ("Photo by … via Openverse · CC0 (no rights reserved)"). Any other source or licence is shown by the answer's `source_name` and `license_name`: "Photo by … on Pixabay · Pixabay Content License". The layer keeps them as `sourceName`, `licenseName`; without them there is no line. Server and editor alike (`ws_canvas_photo_credit_line()`, `M.openverseCredit()`).
 - `credit_required`: a canvas takes the photo, its layer keeps the credit. A page has no place for a credit beside a picture, so a "Describe it" run leaves the photo out (`pg_site_photos_shown()`) and `place_photo` refuses it.
 
-## Why does an open canvas refuse a Pixabay photo?
-- The browser reads the pixels there, and the panel's connect-src lists only `api.openverse.org` of the photo hosts; whether Pixabay's hosts answer CORS was not tried. The assistant is told to take a photo whose id begins with `openverse:` (`ws_canvas_ai_photo_unread()`). Where the server keeps the file (a page, a talk's design, `POST …/canvas/photo`) every source works.
+## How does an open canvas read the pixels?
+- From the site: the browser sends the photo's id (action `free_photo`), the server downloads `full` and answers its bytes. No address goes either way, and the panel's connect-src needs no photo host. The assistant's photo goes the same way.
+- A `link` photo is the exception (a person's search only): shown from `full` on `images.unsplash.com`, `/photos/use` asked once at the pick, nothing kept as a file.
 
 ## Which alternative text does it get?
 - Its title. The search words stand in where the title says nothing, and where it is a list of tags ("blossom, bloom, flower"): four short parts between commas, or three in small letters (`pg_site_photos_alt()`). A title that shares no word with the search stays.
