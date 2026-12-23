@@ -4988,6 +4988,7 @@
     "The file may be at most {var:1} MB.": "Dosya en çok {var:1} MB olabilir.",
     "The file must be a CSS file.": "Dosya bir CSS dosyası olmalıdır.",
     "The file must be a CSV file.": "Dosya bir CSV dosyası olmalıdır.",
+    "The file says no to marketing e-mail, so the contact was opted out.": "Dosyada pazarlama e-postasına hayır denmiş, bu yüzden kişinin izni kapatıldı.",
     "The file sent for {var:1} already belongs to another answer.": "{var:1} için gönderilen dosya zaten başka bir yanıta ait.",
     "The file sent for {var:1} is not one uploaded for that field: upload it with POST /files with form_id and field first.": "{var:1} için gönderilen dosya o alan için yüklenmiş değil: önce POST /files ile form_id ve field vererek yükleyin.",
     "The file sent for {var:1} was uploaded by someone else.": "{var:1} için gönderilen dosyayı başka biri yükledi.",
