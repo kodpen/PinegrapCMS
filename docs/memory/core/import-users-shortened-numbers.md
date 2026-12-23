@@ -5,7 +5,7 @@ module: ecommerce
 ---
 
 ## What does Import Users do with 9,05321E+11?
-- In a phone, fax, zip code, member ID or affiliate code column the cell is left empty and named on View Users: "Line n: Column mobile_phone: the spreadsheet shortened the number to …". The user and the rest of the contact are imported. Before, the text itself was stored without a word.
+- In a phone, fax, zip code, member ID or affiliate code column the cell is left empty and named on View Users: "Line n: Column mobile_phone: the spreadsheet shortened the number to …". The user and the rest of the contact are imported. Before, the text itself was stored without a word (PR #18636).
 - `pg_user_import_contact_row()` reads each cell through `pg_contact_import_value()` (`core/contact-import-shortened-numbers.md`), no reader of its own. `import_users.php` loads `includes/fn/contact_import.php`; a test calling the function loads it too.
 - First zeros and a plus sign stay as the file has them.
 

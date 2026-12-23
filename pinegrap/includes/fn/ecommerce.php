@@ -4863,7 +4863,8 @@ function pg_import_affiliate_code_taken($code)
 
 /**
  * The contact of one Import Users row, read as Import Contacts reads its
- * cells: each column through pg_import_contact_value() with its length and
+ * cells: each column through pg_contact_import_value()
+ * (includes/fn/contact_import.php, loaded by the screen) with its length and
  * heading, the affiliate code through pg_import_affiliate_code(). The
  * username column belongs to the account and is left out. Before, the
  * importer kept only the values, so a cut cell, an unknown yes/no, an
@@ -4887,7 +4888,7 @@ function pg_user_import_contact_row($row, $column_names, $columns, $column_lengt
         }
 
         $heading = trim((string) ($columns[$key] ?? $column));
-        $read = pg_import_contact_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, $heading);
+        $read = pg_contact_import_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, $heading);
 
         if ($read['problem'] !== '') {
             $problems[] = $read['problem'];
