@@ -23,6 +23,7 @@ validate_ecommerce_access($user);
 validate_token_field();
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_bulk.php');
 
 // if at least one order was selected
 if (!empty($_POST['orders'])) {
@@ -419,26 +420,24 @@ if (!empty($_POST['orders'])) {
 
             require_once(dirname(__FILE__) . '/delete_order.php');
 
-            foreach ($_POST['orders'] as $order_id) {
+            // An order somebody else deleted meanwhile does not keep the
+            // others from being deleted; the list says how many there were.
+            $bulk_deleted = pg_order_bulk_delete($_POST['orders'], 'delete_order');
+            $number_of_orders = $bulk_deleted['deleted'];
 
-                $order['id'] = $order_id;
-
-                $response = delete_order(array('order' => $order));
-
-                if ($response['status'] == 'error') {
-                    output_error(h($response['message']));
-                }
-
-                $number_of_orders++;
-            }
-            
             // if at least one order was deleted, then log activity
             if ($number_of_orders > 0) {
                 log_activity(lang(array('string'=>'{var:1} order(s) were deleted','vars'=>array(pg_format_number($number_of_orders, 0)) )) , $_SESSION['sessionusername']);
             }
             
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(lang(array('string'=>'{var:1} order(s) were deleted','vars'=>array(pg_format_number($number_of_orders, 0)) )) );
+            if ($number_of_orders > 0) {
+                $liveform_view_orders->add_notice(lang(array('string'=>'{var:1} order(s) were deleted','vars'=>array(pg_format_number($number_of_orders, 0)) )) );
+            }
+
+            if ($bulk_deleted['gone'] > 0) {
+                $liveform_view_orders->add_warning(pg_order_bulk_gone_text($bulk_deleted['gone']));
+            }
 
             break;
 

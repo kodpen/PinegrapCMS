@@ -2090,6 +2090,7 @@
     "{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.": "Ödemenin {var:1} tutarı zaten iade edildi. Kalan {var:2} otomatik olarak iade EDİLMEYECEK. İadeyi ödeme sağlayıcınızın panelinden yapın.",
     "{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Send it back to the customer by bank transfer.": "Ödemenin {var:1} tutarı zaten iade edildi. Kalan {var:2} otomatik olarak iade EDİLMEYECEK. Bu tutarı müşteriye havaleyle geri gönderin.",
     "{var:1} of the selected files are images that can be optimized.": "Seçilenlerin {var:1} tanesi optimize edilebilecek görsel.",
+    "{var:1} of the selected orders had already been deleted by somebody else.": "Seçilen siparişlerden {var:1} tanesi başkası tarafından zaten silinmişti.",
     "{var:1} of the selected pages no longer exist, so they were skipped.": "Seçilen sayfalardan {var:1} tanesi artık yok, bu yüzden atlandı.",
     "{var:1} of the ticked products are not matched, or their match was refused, and were not queued.": "İşaretlenen ürünlerden {var:1} tanesi eşleşmemiş ya da eşleşmesi reddedilmiş; bunlar kuyruğa alınmadı.",
     "{var:1} of the {var:2} matching cheques and notes are shown: the open ones first, then the latest. Pick a status or search to see the others.": "Eşleşen {var:2} çek ve senetten {var:1} tanesi gösteriliyor: önce açık olanlar, sonra en yeniler. Diğerlerini görmek için bir durum seçin veya arayın.",
