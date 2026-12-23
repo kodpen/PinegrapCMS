@@ -1,0 +1,68 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A text somebody else reads is written in the reader's language, not in the
+ * language of the request that sends it: pg_site_lang() for people outside
+ * the panel, pg_order_mail_lang() for an order's customer, pg_staff_lang()
+ * for staff.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/**
+ * Whether $inside stands after $around in a function's source.
+ *
+ * @param string $function
+ * @param string $around
+ * @param string $inside
+ * @param string $message
+ * @return void
+ */
+function reader_language_test_inside($function, $around, $inside, $message)
+{
+	$source = pg_test_function_source($function);
+	$start = strpos($source, $around);
+	$at = strpos($source, $inside);
+
+	pg_assert_true(($start !== false) && ($at !== false) && ($start < $at), $message);
+}
+
+// The site's language is held whatever the request speaks, and given back.
+function test_reader_language_site_lang()
+{
+	$site = pg_tr_source_language();
+	$other = ($site === 'tr') ? 'en' : 'tr';
+
+	$seen = pg_tr_hold_language($other, function () {
+		return array(
+			'other' => pg_site_lang('pg_tr_language'),
+			'own'   => pg_site_lang('pg_tr_language', true),
+			'after' => pg_tr_language(),
+		);
+	});
+
+	pg_assert_same($site, $seen['other'], 'somebody else\'s request');
+	pg_assert_same($other, $seen['own'], 'the reader\'s own request on a translated page');
+	pg_assert_same($other, $seen['after'], 'the request gets its language back');
+	pg_assert_same($site, pg_site_lang('pg_tr_language', true), 'staff and the job have no language of the reader');
+}
+
+// The comment e-mails: the subject's record data, the comment's block, the page.
+function test_reader_language_comment_mails()
+{
+	foreach (array('send_comment_email_to_custom_form_submitter', 'send_comment_email_to_watchers') as $function) {
+		reader_language_test_inside($function, '= pg_site_lang(function () use ($page_id, $item_id,', 'get_variable_submitted_form_data_for_content(', $function . ': the subject');
+		reader_language_test_inside($function, '$extra_system_content = pg_site_lang(', "lang('Added by')", $function . ': the comment');
+		reader_language_test_inside($function, '$body = pg_staff_lang(', ' = get_page_content(', $function . ': the page');
+	}
+}
