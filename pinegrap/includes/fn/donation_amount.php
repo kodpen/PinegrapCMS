@@ -20,8 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The most one donation line may hold, in minor units: order_items.price and
  * the order's totals are signed INT columns, which cut a larger figure to
- * 21,474,836.47 without an error. A round ten million (in a currency of two decimals) leaves the total room for the
- * rest of the order.
+ * 21,474,836.47 without an error. Ten million (in a currency of two
+ * decimals) leaves the total room for the rest of the order.
  *
  * @return int
  */
