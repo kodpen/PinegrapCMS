@@ -427,8 +427,14 @@ function update_order($request) {
 
         // Ask the customer to review what was bought, once per order. The
         // helper keeps the review form's own rule: an order placed with an
-        // account and bought (paid, or put on the account).
-        pg_review_request_start((int) $order['id']);
+        // account and bought (paid, or put on the account). Not for a parcel
+        // sent long after the goods: the customer has had them all along.
+        foreach ($order['recipients'] as $shipped_recipient) {
+            if (!empty($shipped_recipient['shipped']) && empty($shipped_recipient['sent_later'])) {
+                pg_review_request_start((int) $order['id']);
+                break;
+            }
+        }
     }
 
     // The deliveries this save recorded, after the shipment so a save that

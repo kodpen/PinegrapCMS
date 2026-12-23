@@ -86,3 +86,12 @@ function test_shipment_later_starts_no_invoice()
 	pg_assert_contains("if (empty(\$shipped_recipient['sent_later']) && (!empty(\$shipped_recipient['shipped']) || !empty(\$shipped_recipient['new_tracking_number']))) {\n            \$just_shipped = true;", $update);
 	pg_assert_true(strpos($update, '$just_shipped = !empty($order[\'shipped\']);') === false, 'the order\'s own flag counts a later parcel too');
 }
+
+// The review request asks about a purchase just made, not a repaired piece.
+function test_shipment_later_asks_for_no_review()
+{
+	$update = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php');
+
+	pg_assert_contains("if (!empty(\$shipped_recipient['shipped']) && empty(\$shipped_recipient['sent_later'])) {\n                pg_review_request_start((int) \$order['id']);\n                break;", $update);
+	pg_assert_same(1, substr_count($update, 'pg_review_request_start('));
+}
