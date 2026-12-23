@@ -2706,6 +2706,7 @@
     "{var:1} sign-in removed the password, the pending password link, the passkeys, the two-step sign-in, the links to other sign-in providers and the other sessions of the account with the e-mail address {var:2}": "{var:1} girişi, {var:2} e-posta adresli hesabın parolasını, bekleyen parola bağlantısını, geçiş anahtarlarını, iki adımlı girişini, diğer giriş sağlayıcılarıyla bağlantılarını ve diğer oturumlarını kaldırdı",
     "{var:1} sign-in token exchange failed ({var:2})": "{var:1} ile giriş: belirteç değişimi başarısız ({var:2})",
     "{var:1} sign-in was tied to the account with the same verified e-mail address ({var:2})": "{var:1} girişi aynı doğrulanmış e-posta adresli hesaba bağlandı ({var:2})",
+    "{var:1} signed and accepted quote {var:2} ({var:3}) through its link.": "{var:1}, {var:2} numaralı teklifi ({var:3}) bağlantısından imzalayıp kabul etti.",
     "{var:1} signs in only on its provider's own servers: choose Gmail or Microsoft 365 as the mail service, or sign in with a password.": "{var:1} yalnızca kendi sağlayıcısının sunucularında oturum açar: posta hizmeti olarak Gmail'i ya da Microsoft 365'i seçin veya parolayla oturum açın.",
     "{var:1} signs in only on its provider's own servers: the IMAP server must be {var:2}.": "{var:1} yalnızca kendi sağlayıcısının sunucularında oturum açar: IMAP sunucusu {var:2} olmalı.",
     "{var:1} similar elements selected: {var:2}, {var:3}.": "{var:1} benzer öğe seçildi: {var:2}, {var:3}.",

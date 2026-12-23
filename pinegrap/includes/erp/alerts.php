@@ -1021,3 +1021,32 @@ function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
         'user' => 'system',
     ), false);
 }
+
+/**
+ * The notice of a sales quote its customer signed through the guest link,
+ * with nobody of the store there to see it. A quote signed or accepted on the
+ * panel tells nobody: whoever pressed it knows.
+ *
+ * @param int $quote_id
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_quote_signed($quote_id)
+{
+    $quote = db_item("SELECT q.full_number, q.grand_total, q.currency, a.title
+        FROM erp_quotes q
+        LEFT JOIN erp_accounts a ON a.id = q.account_id
+        WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
+
+    if (!is_array($quote)) {
+        return 0;
+    }
+
+    return erp_alert_create(array(
+        'action' => 'erp_quote_signed',
+        'type' => 'success',
+        'title' => mb_substr(((string) $quote['title'] !== '') ? (string) $quote['title'] : (string) $quote['full_number'], 0, 200),
+        'form_id' => (int) $quote_id,
+        'order_total' => erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']),
+        'user' => 'system',
+    ), false);
+}

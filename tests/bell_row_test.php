@@ -70,6 +70,7 @@ function test_bell_row_module_of_every_known_action()
 		'erp_auto_invoice' => 'erp',
 		'erp_profit_loss'  => 'erp',
 		'erp_invoice_repeat' => 'erp',
+		'erp_quote_signed' => 'erp',
 		'form_submited'    => 'content',
 		'new_comment'      => 'content',
 		'content_change'    => 'content',

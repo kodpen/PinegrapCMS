@@ -449,9 +449,9 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// A repeating invoice that ended or was not written: for whoever may use
-	// the ERP.
-	if ($action == 'erp_invoice_repeat') {
+	// A repeating invoice that ended or was not written, and a sales quote
+	// signed through its link: for whoever may use the ERP.
+	if (($action == 'erp_invoice_repeat') || ($action == 'erp_quote_signed')) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
@@ -1370,6 +1370,21 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-arrow-repeat';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_quote_signed') {
+
+		// title is the account, form_id the quote and order_total its total
+		// (erp_alert_quote_signed(), includes/erp/alerts.php).
+		$quote_id = (int) ($notification['form_id'] ?? 0);
+		$number   = (string) db_value("SELECT full_number FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1");
+
+		$display['title']       = lang('A sales quote was signed');
+		$display['description'] = lang(array('string' => '{var:1} signed and accepted quote {var:2} ({var:3}) through its link.', 'vars' => array(h($notification['title']), h($number), h($notification['order_total'] ?? ''))));
+		$display['url']         = 'edit_erp_quote.php?id=' . $quote_id;
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-pen';
 		$display['action']      = $action;
 
 	} elseif ($action == 'mail_failed') {
