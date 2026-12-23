@@ -89,7 +89,9 @@ function translations_require_unchanged($string_id, $language, $request, $typed 
     }
 
     if ($typed !== null) {
-        $message = lang(array('string' => 'This translation was changed after this screen was opened. It now reads: “{var:1}”. Your text is not saved; save again to put it in its place.', 'vars' => array((string) $stored['text'])));
+        // Isolated, so that a right-to-left wording keeps its own punctuation
+        // inside the sentence.
+        $message = lang(array('string' => 'This translation was changed after this screen was opened. It now reads: “{var:1}”. Your text is not saved; save again to put it in its place.', 'vars' => array("\u{2068}" . (string) $stored['text'] . "\u{2069}")));
     } elseif ($stored) {
         $message = lang('This translation was changed after this screen was opened. The box now shows the new wording: read it, then press again.');
     } else {

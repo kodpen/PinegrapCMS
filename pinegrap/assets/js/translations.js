@@ -515,11 +515,13 @@
             var pair = el('span');
             var was = el('span', '', data.earlier.source);
             was.lang = config.source;
+            was.dir = row.querySelector('.pg-tr-source').dir;
             pair.appendChild(was);
             if (data.earlier.translation) {
                 pair.appendChild(el('span', 'pg-tr-details-arrow', '→'));
                 var wasTranslated = el('span', '', data.earlier.translation);
                 wasTranslated.lang = config.language;
+                wasTranslated.dir = row.querySelector('.pg-tr-target').dir;
                 pair.appendChild(wasTranslated);
             }
             earlier.appendChild(pair);

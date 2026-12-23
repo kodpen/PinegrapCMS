@@ -201,3 +201,13 @@ function test_outside_translator_details_prefer_a_translated_earlier_wording()
 	pg_assert_same(array('source' => 'Two', 'translation' => ''), pg_tr_screen_earlier(array(5), $rows), 'none translated: the first');
 	pg_assert_same(null, pg_tr_screen_earlier(array(), $rows), 'nothing replaced');
 }
+
+// The Arabic of an earlier wording was drawn left to right, its full stop on
+// the wrong side.
+function test_outside_translator_the_earlier_wording_reads_in_its_direction()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
+
+	pg_assert_contains("was.dir = row.querySelector('.pg-tr-source').dir;", $source, 'the source as the row draws its source');
+	pg_assert_contains("wasTranslated.dir = row.querySelector('.pg-tr-target').dir;", $source, 'the translation as its box');
+}
