@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_address.php');
 
 function test_help_centre_grows_search_item_record()
 {
@@ -66,4 +67,25 @@ function test_help_centre_grows_path_climbs_through_the_parent()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_tree.php');
 	pg_assert_contains('(($level > 0) ? _pg_sw_list_tree_own_field($form) : null)', $source, 'the shown record itself is read by the named field only');
+}
+
+// An article taken off the site, given a new title and brought back: the
+// address in customers' e-mails is the one it left the site with.
+function test_help_centre_grows_name_kept_as_a_record_leaves()
+{
+	$on = array('address_name' => 'iade', 'complete' => 1);
+	$off = array('address_name' => 'iade', 'complete' => 0);
+	pg_assert_true(pg_record_old_address_leaves($on, $off), 'taken off the site');
+	pg_assert_true(pg_record_old_address_leaves($on, array('address_name' => 'geri-gonderme', 'complete' => 0)), 'renamed in the same save');
+	pg_assert_false(pg_record_old_address_leaves($off, $off), 'a draft stays a draft');
+	pg_assert_false(pg_record_old_address_leaves($off, $on), 'published');
+	pg_assert_false(pg_record_old_address_leaves($on, $on), 'still on the site');
+	pg_assert_false(pg_record_old_address_leaves(array('address_name' => ' ', 'complete' => 1), $off), 'no name to keep');
+	pg_assert_false(pg_record_old_address_leaves(null, $off), 'no state before');
+
+	$revisions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_revisions.php');
+	$after = substr($revisions, strpos($revisions, 'function pg_record_revision_after('));
+	pg_assert_true(strpos($after, 'pg_record_old_address_taken_off(') < strpos($after, "if (!\$plan['write'])"), 'kept also by a save that only changes the status');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+	pg_assert_contains('pg_record_old_address_taken_off(', $list, 'the list keeps it for a form that is no collection');
 }
