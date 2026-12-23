@@ -223,7 +223,7 @@ function pg_local_order_items_input($raw)
 /**
  * Open an incomplete local order holding the given lines, the order the
  * counter's cart writers (initialize_order(), add_order_item()) build up one
- * scan at a time: the product's price on each line, no recipient (a counter
+ * scan at a time: the price the caller gives on each line, no recipient (a counter
  * sale is handed over at the till), the store's base currency.
  *
  * @param int   $user_id

@@ -19,5 +19,5 @@ description: ERP account prices (4.94) in the line editor and, with erp_storefro
 - Only while `config.erp_storefront_account_prices` is on (`ERP_STOREFRONT_ACCOUNT_PRICES`), for the signed-in member's own active customer account, not in a staff ghost session, never for a gift card or a donation.
 - `pg_erp_member_prices()` (`includes/fn/ecommerce.php`) lists the products the terms make cheaper, read once per request. The catalogue price map (`get_discounted_product_prices()`) and the cart (`update_order_item_prices()`, `apply_offers_to_cart()`, `get_best_offer_id()`) weigh them.
 - One rule: `erp_storefront_price($list, $terms, $offer_price)` (`includes/erp/storefront.php`): the lower of the account price and the campaign price wins, a tie leaves the campaign; with no terms the answer is exactly the list or campaign price, so a store with the setting off prices as before.
-- At the counter (Create Order) the picked customer's agreed prices always apply, with the setting off too: `commerce/counter-sale-base-currency.md`.
+- At the counter (Create Order) and in `POST /orders` the customer's agreed prices always apply, with the setting off too: `commerce/counter-sale-base-currency.md`.
 - A new path to a shop price goes through this function. Feeds and other listings that must not show one member's prices call `get_discounted_product_prices(false)`.
