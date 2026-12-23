@@ -306,6 +306,7 @@
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
 - php85-log-warnings-already-fixed.md: Four files of the owner's PHP 8.5 error log (duplicate_products, get_file, view_order, designer_ai) whose warnings were already fixed on development between 4 and 13 November 2026, with the PR of each
 - phpmailer-embedding.md: Which PHPMailer the product loads (6.12.0 from includes/phpmailer/src), the unloaded 5.2.22 files beside it, and why both are quiet on PHP 8.5 (#9470)
+- picture-drawing-waiting.md: A drawing of POST /files/drawings the server could not draw: its mark, the rows of the panel's footer tag, actions drawing and drawing_take, a photo's overlay
 - picture-motion-twin.md: The server's PHP twin of the Artifact Canvas motion (#14678): presets, keyframes, a group's keys, Attach to, scenes and transitions at one moment; shared fixtures; what it does not hold
 - picture-server-frames-hunt.md: Bug hunt of the server-made translated animations and the host's ffmpeg (picture_server_frames.php, ffmpeg.php): what was fixed, what read clean, what was left
 - picture-text-animation-clips.md: A clip layer in a translated animation the server makes (PS5, #14719): frames read by the host's ffmpeg from the animation's own folder, effects, frame, transition and sound as the browser's
@@ -317,7 +318,7 @@
 - picture-text-animation-store.md: Animations' picture text store rules (PA1, #14677): off-artboard words left out, words over scenes and their node ids, animation.save, kind animation [decision: here]
 - picture-text-animation-video.md: A translated MP4 or WebM made by the translation job through the host's ffmpeg (PS4, #14715): PNG frames over runs, the encoding run, the sound and its files, what waits [decision: here]
 - picture-text-auto-draw.md: Translated Artifact Canvas pictures drawn by themselves (#10409 to #10448): how rows, text jobs, the waiting mark, the panel's and the server's draw fit; the architect's rules; what is left out [decision: decisions-made-product-75.md]
-- picture-text-auto-panel.md: Pictures drawn by an open panel page in the background (picture_auto.js): the footer's tag, the lock, the order, the stop, a failed row, the draw after a Save, the shared drawing
+- picture-text-auto-panel.md: Pictures drawn by an open panel page in the background (picture_auto.js): the footer's tag, the lock, the order, a failed row, a drawing into Files, the draw after a Save
 - picture-text-auto-rows.md: A translated picture's waiting rows written at a page save, its texts' translate-on-save job (scope file:<id>), the waiting mark in data/temp, the keep shared by every draw
 - picture-text-auto-server.md: Translated canvas pictures drawn by the server with nobody there: the job's draw, PHP twins of the language document and fit, what waits for a panel, budget and mark
 - picture-text-fit-correct.md: A picture text corrected by hand for one language (#11888): the layer's corrections field, the save's check, both draws taking it in place of the fit, the mark, the count, what is left out [decision: decisions-made-product-113.md]

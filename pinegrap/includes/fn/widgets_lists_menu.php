@@ -50,6 +50,51 @@ function pg_sw_list_menu_sources()
     );
 }
 
+/**
+ * The item of the page shown: the first by id, among the items the visitor
+ * sees, that links to page $page_id. An item left out for its page's access
+ * (pg_menu_item_shown()), one under it and one under a parent that is gone
+ * are not drawn, so none of them is the current item. 0: none. Shared by the
+ * classic menu and the Menu widget.
+ *
+ * @param mixed         $items    the menu's rows as pg_menu_tree() reads them
+ * @param int           $page_id
+ * @param callable|null $can_view folder id => bool (null: every page may be viewed)
+ * @param callable|null $offline  folder id => bool (null: no page is offline)
+ * @return int
+ */
+function pg_menu_shown_current_id($items, $page_id, $can_view = null, $offline = null)
+{
+    $page_id  = (int)$page_id;
+    $children = array();
+    $linked   = false;
+    foreach (is_array($items) ? $items : array() as $item) {
+        if (!is_array($item) || empty($item['id'])) continue;
+        $children[isset($item['parent_id']) ? (int)$item['parent_id'] : 0][] = $item;
+        if (isset($item['link_page_id']) && (int)$item['link_page_id'] === $page_id) $linked = true;
+    }
+    if ($page_id <= 0 || !$linked) return 0;
+
+    $current = 0;
+    $seen    = array();
+    $parents = array(0);
+    while ($parents) {
+        $parent = array_shift($parents);
+        foreach (isset($children[$parent]) ? $children[$parent] : array() as $item) {
+            $id = (int)$item['id'];
+            if (isset($seen[$id])) continue;
+            $seen[$id] = true;
+            if (!pg_menu_item_shown($item, $can_view, $offline)) continue;
+            $parents[] = $id;
+            if (isset($item['link_page_id']) && (int)$item['link_page_id'] === $page_id
+                && ($current === 0 || $id < $current)) {
+                $current = $id;
+            }
+        }
+    }
+    return $current;
+}
+
 // The rows of a menu, by the id of the item they sit under (0: the top
 // level), in the menu's order: what the menu widget's main loop and its
 // lists draw. $items: the menu's rows as pg_menu_tree() reads them (id,
@@ -62,25 +107,20 @@ function pg_sw_list_menu_sources()
 // encoded as a path: it may hold ?, # or %), else the
 // URL, else '#'; a new window, with rel noopener, only for an item that
 // links somewhere. The
-// item of the page shown is the first by id that links to $page_id; the
+// item of the page shown is pg_menu_shown_current_id()'s; the
 // items above it hold it. $name_of translates a name (null: as stored).
 // Raw values: the renderer and the list pass escape them once.
 function pg_sw_list_menu_rows($items, $page_id, $can_view = null, $name_of = null, $offline = null)
 {
     $base      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    $page_id   = (int)$page_id;
     $children  = array();
     $parent_of = array();
-    $current   = 0;
+    $current   = pg_menu_shown_current_id($items, $page_id, $can_view, $offline);
     foreach (is_array($items) ? $items : array() as $item) {
         if (!is_array($item) || empty($item['id'])) continue;
         $id = (int)$item['id'];
         $parent_of[$id] = isset($item['parent_id']) ? (int)$item['parent_id'] : 0;
         $children[$parent_of[$id]][] = $item;
-        if ($page_id > 0 && isset($item['link_page_id']) && (int)$item['link_page_id'] === $page_id
-            && ($current === 0 || $id < $current)) {
-            $current = $id;
-        }
     }
 
     // The items above the current one; a loop in the stored parents ends

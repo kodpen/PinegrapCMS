@@ -120,6 +120,11 @@ function ws_change_sees($viewer, $type, $right, $row)
         return false;
     }
 
+    // An e-mail conversation: whoever reads the channel it is kept in.
+    if ((string) $type === 'mail_state') {
+        return ws_ai_mk_sees($viewer, (int) $row['record_id']);
+    }
+
     if ((string) $type !== 'booking') {
         return (!function_exists('ws_ai_tk_sees') || ws_ai_tk_sees($viewer, (string) $type, $row))
             && (!function_exists('ws_ai_bk_sees') || ws_ai_bk_sees($viewer, (string) $type, $row));
@@ -160,8 +165,9 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
         return '“' . $name . '” (' . $kind['label'] . ')';
     }
 
-    // The person's own status and quiet hours are one of each, not numbered.
-    $numbered = ((int) $record_id > 0) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+    // The person's own status and quiet hours are one of each, not numbered;
+    // an e-mail conversation's number means nothing to a person.
+    $numbered = ((int) $record_id > 0) && ((string) $type !== 'mail_state') && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
 
     return $kind['label'] . ($numbered ? ' #' . (int) $record_id : '');
 }
@@ -170,7 +176,8 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
  * Whether a decision may name a record by the name it holds. A note, a
  * group of notes, a table's row, a flow and a message's file open to some
  * people only, and the decision is read by the whole channel: they are named
- * in the person's own talk, a file also in the channel its message is in. A
+ * in the person's own talk, a file also in the channel its message is in, an
+ * e-mail conversation in the channel it is kept in. A
  * board's column or field is named where its board is read too
  * (ws_ai_bk_named()).
  *
@@ -186,11 +193,11 @@ function ws_change_decision_named($viewer, $type, $record, $channel)
         return ws_ai_bk_named($viewer, $type, $record, $channel);
     }
 
-    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file'), true)) {
+    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'mail_state'), true)) {
         return true;
     }
 
-    if (((string) $type === 'message_file') && ((int) ($record['channel_id'] ?? 0) > 0) && ((int) $record['channel_id'] === (int) ($channel['id'] ?? 0))) {
+    if (in_array((string) $type, array('message_file', 'mail_state'), true) && ((int) ($record['channel_id'] ?? 0) > 0) && ((int) $record['channel_id'] === (int) ($channel['id'] ?? 0))) {
         return true;
     }
 
@@ -226,6 +233,39 @@ function ws_change_name_after($kind, $type, $values, $record, $named)
     }
 
     return ws_change_record_name($type, $row, $kind);
+}
+
+/**
+ * How the message of an undo names its record, as the decision of the change
+ * does: a record put back by ws_change_decision_name(), one taken away, whose
+ * tag cannot stand in any more, by its name and number. Without $named, and
+ * for a private kind taken away, by its kind and number alone. Pure, but for
+ * a setting's heading.
+ *
+ * @param array      $kind      the kind (ws_change_types())
+ * @param string     $type
+ * @param string     $action    of the way back: update | delete
+ * @param array      $values    field => the value put back
+ * @param array|null $record    the record before the undo
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @return string
+ */
+function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id, $label, $named)
+{
+    if ((string) $type === 'setting') {
+        return ws_change_setting_heading(array_keys((array) $values));
+    }
+
+    if ((string) $action !== 'delete') {
+        return ws_change_decision_name($kind, $type, $named ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $label);
+    }
+
+    $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
+    $tag = $kind['label'] . ' #' . (int) $record_id;
+
+    return ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
 }
 
 /**
@@ -338,6 +378,10 @@ function ws_change_reader_name($viewer, $type, $id)
 
         case 'flow_state':
             $record = ws_flow_for($viewer, $id, 'view');
+            break;
+
+        case 'mail_state':
+            $record = ws_ai_mk_sees($viewer, $id) ? ws_change_record($type, $id) : null;
             break;
 
         case 'table_row':

@@ -270,6 +270,31 @@ function pg_menu_item_url_problem($url)
 }
 
 /**
+ * A menu item's URL as it is stored, whole: an address typed without its
+ * start ("about-us#team") is one of this site's and gets the site's path,
+ * since a browser reads it against the page shown and "about-us" on
+ * /blog/post opened /blog/about-us; one that starts with "www." is another
+ * site's and gets https://. An anchor, a query, {path}, ./ and ../ stay, and
+ * so does one the column could not hold. Pure.
+ *
+ * @param string $url
+ * @param string $path  the site's path, ending with /
+ * @return string
+ */
+function pg_menu_item_url_stored($url, $path)
+{
+    $url = trim((string) $url);
+
+    if (($url === '') || preg_match('~^(?:[/#?.{]|[a-z][a-z0-9+.-]*:)~i', $url)) {
+        return $url;
+    }
+
+    $whole = ((stripos($url, 'www.') === 0) ? 'https://' : (string) $path) . $url;
+
+    return (mb_strlen($whole, 'UTF-8') > 255) ? $url : $whole;
+}
+
+/**
  * The sort order that puts an item last on its level.
  *
  * @param int|string $menu_id
@@ -601,4 +626,206 @@ function pg_menu_item_subtree_ids($item_id, array $parent_of)
     }
 
     return $ids;
+}
+
+/**
+ * Every item of a menu with its parent, read in one query.
+ *
+ * @param int|string $menu_id
+ * @return array  item id => parent id
+ */
+function pg_menu_item_parents($menu_id)
+{
+    $parent_of = array();
+    $result = db_q("SELECT id, parent_id FROM menu_items WHERE menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $parent_of[(int) $row['id']] = (int) $row['parent_id'];
+    }
+
+    return $parent_of;
+}
+
+/**
+ * The items a Delete would remove that the edit screen was not drawn with:
+ * another editor moved or created them under the item meanwhile. A form
+ * without the list (null) asks nothing. Pure.
+ *
+ * @param mixed $drawn       the posted ids under the item, comma separated
+ * @param array $delete_ids  pg_menu_item_subtree_ids(), as the menu is now
+ * @param int|string $item_id
+ * @return array  item ids
+ */
+function pg_menu_item_unseen_ids($drawn, array $delete_ids, $item_id)
+{
+    if (!is_string($drawn)) {
+        return array();
+    }
+
+    return array_values(array_diff($delete_ids, array_map('intval', explode(',', $drawn)), array((int) $item_id)));
+}
+
+/**
+ * A menu item as its edit form holds it, read now: the form's fields as
+ * stored, with the position (the item printed just above it) in the site's
+ * order: items sharing a sort order print by id, and a sort order comparison
+ * would skip them and move the item on Save.
+ *
+ * @param int|string $menu_id
+ * @param int|string $item_id
+ * @return array
+ */
+function pg_menu_item_form_stored($menu_id, $item_id)
+{
+    $result = db_q("SELECT name, parent_id, link_page_id, link_url, link_target, security, class FROM menu_items WHERE id = ?", array((string) (int) $item_id)) or output_error('Query failed.');
+    $item = mysqli_fetch_assoc($result);
+
+    if (!$item) {
+        return array();
+    }
+
+    $level_ids = array();
+    $result = db_q("SELECT id FROM menu_items WHERE (menu_id = ?) AND (parent_id = ?) ORDER BY sort_order, id", array((string) (int) $menu_id, (string) $item['parent_id'])) or output_error('Query failed.');
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $level_ids[] = $row['id'];
+    }
+
+    $item['sort_order'] = pg_menu_item_form_id_above($level_ids, $item_id);
+
+    return $item;
+}
+
+/**
+ * An item's fields in one spelling, so a drawn, a posted and a stored value
+ * compare: no page and page 0 are '', the first position is 'top', the
+ * security switch '1' or '0'. Pure.
+ *
+ * @param array $values
+ * @return array
+ */
+function pg_menu_item_form_values(array $values)
+{
+    $text = function ($key) use ($values) {
+        return (isset($values[$key]) && is_scalar($values[$key])) ? trim((string) $values[$key]) : '';
+    };
+
+    $page_id = (int) $text('link_page_id');
+    $position = $text('sort_order');
+
+    return array(
+        'name'         => $text('name'),
+        'parent_id'    => (string) (int) $text('parent_id'),
+        'sort_order'   => ($position === '') ? 'top' : $position,
+        'link_page_id' => ($page_id > 0) ? (string) $page_id : '',
+        'link_url'     => ($page_id > 0) ? '' : $text('link_url'),
+        'link_target'  => pg_menu_item_form_link_target($text('link_target')),
+        'security'     => ($text('security') === '1') ? '1' : '0',
+        'class'        => (string) preg_replace('/\s+/', ' ', $text('class')),
+    );
+}
+
+/**
+ * The posted fields of the edit form with every field nobody moved on it put
+ * back to what is stored now, so a form opened before another editor's save
+ * writes only its own changes. The page and the URL are one link. A position
+ * belongs to its level: on an item another editor moved to another parent it
+ * stays theirs. Without the drawn values the fields come back as posted.
+ * Pure.
+ *
+ * @param array $post
+ * @param mixed $was     the values the form was drawn with, as JSON
+ * @param array $stored  pg_menu_item_form_stored()
+ * @return array
+ */
+function pg_menu_item_form_keep_unmoved(array $post, $was, array $stored)
+{
+    $was = is_string($was) ? json_decode($was, true) : null;
+
+    if (!is_array($was) || !$stored) {
+        return $post;
+    }
+
+    $was = pg_menu_item_form_values($was);
+    $now = pg_menu_item_form_values($stored);
+    $posted = pg_menu_item_form_values($post);
+
+    foreach (array('name', 'link_target', 'security', 'class') as $field) {
+        if ($posted[$field] === $was[$field]) {
+            $post[$field] = $now[$field];
+        }
+    }
+
+    if (($posted['link_page_id'] === $was['link_page_id']) && ($posted['link_url'] === $was['link_url'])) {
+        $post['link_page_id'] = $now['link_page_id'];
+        $post['link_url'] = $now['link_url'];
+    }
+
+    if ($posted['parent_id'] === $was['parent_id']) {
+        $post['parent_id'] = $now['parent_id'];
+
+        if (($posted['sort_order'] === $was['sort_order']) || ($now['parent_id'] !== $was['parent_id'])) {
+            $post['sort_order'] = $now['sort_order'];
+        }
+    }
+
+    return $post;
+}
+
+/**
+ * Whether the menu still has the order Sort Items was drawn with: every item
+ * both know stands under the same parent and in the same order among the
+ * others. A new item and a deleted one change nothing the save would undo.
+ * Pure.
+ *
+ * @param mixed $base  the drawn tree, posted like pg_menu_item_sort_plan()'s
+ *                     groups; null from a screen that sends none
+ * @param array $rows  the menu's items now (id, parent_id), in the site's order
+ * @return bool
+ */
+function pg_menu_item_sort_base_unchanged($base, array $rows)
+{
+    if (!is_array($base)) {
+        return true;
+    }
+
+    $drawn = array();
+    $drawn_ids = array();
+
+    foreach ($base as $group) {
+        if (!is_array($group) || !isset($group['order']) || !is_array($group['order'])) {
+            continue;
+        }
+
+        $parent = (isset($group['parent_id']) && is_scalar($group['parent_id'])) ? (int) $group['parent_id'] : 0;
+
+        foreach ($group['order'] as $item_id) {
+            $item_id = is_scalar($item_id) ? (int) $item_id : 0;
+            $drawn[$parent][] = $item_id;
+            $drawn_ids[$item_id] = true;
+        }
+    }
+
+    $now = array();
+    $now_ids = array();
+
+    foreach ($rows as $row) {
+        $now_ids[(int) $row['id']] = true;
+
+        if (isset($drawn_ids[(int) $row['id']])) {
+            $now[(int) $row['parent_id']][] = (int) $row['id'];
+        }
+    }
+
+    foreach ($drawn as $parent => $ids) {
+        $drawn[$parent] = array_values(array_filter($ids, function ($id) use ($now_ids) {
+            return isset($now_ids[$id]);
+        }));
+    }
+
+    $drawn = array_filter($drawn);
+    ksort($drawn);
+    ksort($now);
+
+    return $drawn === $now;
 }
