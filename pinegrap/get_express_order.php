@@ -419,10 +419,10 @@ function get_express_order_content($properties) {
 
         $form->set($prefix . 'company', 'maxlength', 50);
         
-        $form->set($prefix . 'address_1', 'maxlength', 50);
+        $form->set($prefix . 'address_1', 'maxlength', pg_address_line_length());
         $form->set($prefix . 'address_1', 'required', true);
 
-        $form->set($prefix . 'address_2', 'maxlength', 50);
+        $form->set($prefix . 'address_2', 'maxlength', pg_address_line_length());
 
         $form->set($prefix . 'city', 'maxlength', 50);
         $form->set($prefix . 'city', 'required', true);
@@ -2079,7 +2079,7 @@ function get_express_order_content($properties) {
                                                         'id' => $prefix . 'address_1',
                                                         'name' => $prefix . 'address_1',
                                                         'size' => '40',
-                                                        'maxlength' => '50',
+                                                        'maxlength' => pg_address_line_length(),
                                                         'class' => 'software_input_text',
                                                         'required' => 'true',
                                                         'autocomplete' => 'section-shipping-' . $ship_to_id . ' shipping address-line1',
@@ -2094,7 +2094,7 @@ function get_express_order_content($properties) {
                                                         'id' => $prefix . 'address_2',
                                                         'name' => $prefix . 'address_2',
                                                         'size' => '40',
-                                                        'maxlength' => '50',
+                                                        'maxlength' => pg_address_line_length(),
                                                         'class' => 'software_input_text',
                                                         'autocomplete' => 'section-shipping-' . $ship_to_id . ' shipping address-line2',
                                                         'spellcheck' => 'false')) . '
@@ -3650,7 +3650,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_first_name',
                                         'name' => 'billing_first_name',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing given-name',
@@ -3664,7 +3664,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_last_name',
                                         'name' => 'billing_last_name',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing family-name',
@@ -3678,7 +3678,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_company',
                                         'name' => 'billing_company',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing organization',
                                         'spellcheck' => 'false')) . '
@@ -3691,7 +3691,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_address_1',
                                         'name' => 'billing_address_1',
-                                        'maxlength' => '30',
+                                        'maxlength' => pg_address_line_length(),
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing address-line1',
@@ -3705,7 +3705,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_address_2',
                                         'name' => 'billing_address_2',
-                                        'maxlength' => '30',
+                                        'maxlength' => pg_address_line_length(),
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing address-line2',
                                         'spellcheck' => 'false')) . '
@@ -3718,7 +3718,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_city',
                                         'name' => 'billing_city',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing address-level2',
@@ -3786,7 +3786,7 @@ function get_express_order_content($properties) {
                                         'type' => 'tel',
                                         'id' => 'billing_phone_number',
                                         'name' => 'billing_phone_number',
-                                        'maxlength' => '20',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing tel',
@@ -3800,6 +3800,7 @@ function get_express_order_content($properties) {
                                         'type' => 'email',
                                         'id' => 'billing_email_address',
                                         'name' => 'billing_email_address',
+                                        'maxlength' => '100',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing email',
@@ -5649,10 +5650,10 @@ function get_express_order_content($properties) {
 
             $form->set('billing_company', 'maxlength', 50);
             
-            $form->set('billing_address_1', 'maxlength', 50);
+            $form->set('billing_address_1', 'maxlength', pg_address_line_length());
             $form->set('billing_address_1', 'required', true);
 
-            $form->set('billing_address_2', 'maxlength', 50);
+            $form->set('billing_address_2', 'maxlength', pg_address_line_length());
 
             $form->set('billing_city', 'maxlength', 50);
             $form->set('billing_city', 'required', true);
