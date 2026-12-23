@@ -1,6 +1,7 @@
 ---
 name: classic-product-page-set
 description: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410
+module: classic_catalog
 ---
 
 ## Two products of a group show the same name and price: what does the drop-down say?
@@ -15,6 +16,9 @@ description: Classic product page of a group: products with one name and price t
 - Only a group with Display Type select: an empty browse group is still a page. On the shop page a set that holds child groups on sale is still opened, and a set the page is itself set to show (no group in the address) is not asked, as the link would lead back to the same page.
 - The shop page's lists (browse, featured, new) and `sitemap.xml` leave such a set out, for designed pages' sitemap entries too: `pg_catalog_set_on_sale_sql()`, `get_catalog_items_for_sitemap()`.
 - A group switched off keeps the shop page's older sentence, "Sorry, the item is not currently available." (410).
+
+## What is left?
+- #18682: the shop search and the Search Results page still list such a set.
 
 Tests: `tests/classic_catalog_test.php`.
 

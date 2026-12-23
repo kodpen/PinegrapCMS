@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
 function get_order_form($properties) {
 
     // Nothing of the shop is drawn while it is switched off.
@@ -413,6 +415,8 @@ function get_order_form($properties) {
             // if product layout is drop-down selection
             case 'drop-down selection':
                 $product_options = array();
+                $product_labels = array();
+                $product_skus = array();
                 
                 // loop through all products
                 foreach ($products as $product) {
@@ -479,6 +483,11 @@ function get_order_form($properties) {
                         $label .= ' - ' . h($message);
                     }
 
+                    $product_labels[$product['id']] = $label;
+                    $product_skus[$product['id']] = h($product['name']);
+                }
+
+                foreach (pg_catalog_distinct_labels($product_labels, $product_skus) as $product_id => $label) {
                     // If the device type is mobile then prepare radio button for product,
                     // because we will output a set of radio buttons for mobile instead of a pick list.
                     if ($device_type == 'mobile') {
@@ -489,11 +498,11 @@ function get_order_form($properties) {
                             $checked = 'checked';
                         }
 
-                        $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>$product['id'], 'value'=>$product['id'], 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="'. $product['id'] . '"> ' . $label . '</label><br />';
+                        $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>$product_id, 'value'=>$product_id, 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="'. $product_id . '"> ' . $label . '</label><br />';
 
                     // Otherwise the device type is desktop so prepare option for pick list.
                     } else {
-                        $product_options[$label] = $product['id'];
+                        $product_options[$label] = $product_id;
                     }
                 }
 
@@ -855,7 +864,8 @@ function get_order_form($properties) {
         // Otherwise the product layout is drop-down selection.
         } else {
 
-            $product_options = array();
+            $product_labels = array();
+            $product_skus = array();
             
             // loop through all products
             foreach ($products as $key => $product) {
@@ -924,7 +934,8 @@ function get_order_form($properties) {
                     $label .= ' - ' . h($message);
                 }
 
-                $product_options[$label] = $product['id'];
+                $product_labels[$product['id']] = $label;
+                $product_skus[$product['id']] = h($product['name']);
 
                 $product['image_url'] = '';
 
@@ -945,7 +956,7 @@ function get_order_form($properties) {
 
             }
 
-            $form->set('product_id', 'options', $product_options);
+            $form->set('product_id', 'options', array_flip(pg_catalog_distinct_labels($product_labels, $product_skus)));
 
             // If there are available products that are not donations,
             // then show quantity row.
