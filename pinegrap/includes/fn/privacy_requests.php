@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Who a request is about when several people share its address.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
 // The download link an information answer carries.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_link.php');
 
@@ -485,9 +488,7 @@ function pg_privacy_request_add(array $input, array $operator, $source = 'staff'
     if ($source === 'marketplace') {
         $row['source'] = 'marketplace';
     }
-    $found = pg_privacy_export_find(array('email' => $row['email']));
-    $row['contact_id'] = (int) (reset($found['person']['contact_ids']) ?: 0);
-    $row['user_id'] = (int) (reset($found['person']['user_ids']) ?: 0);
+    $row = pg_privacy_request_person($row['email'], $row['name'] ?? '') + $row;
 
     $columns = array_keys($row);
 
@@ -564,14 +565,18 @@ function pg_privacy_request_save(array $request, array $input)
  * @param string $text      the answer, plain text
  * @param array  $operator  role, id
  * @param bool   $refuse
- * @return string  ok | open | unverified | empty | mail | refused (the
+ * @param array  $choice    who is meant when several people share the
+ *                          address: people, address_only
+ * @return string  ok | open | unverified | empty | mail | choose (nobody is
+ *                 ticked) | refused (the
  *                 erasure or the export was refused) | request (the person
  *                 has another open request that is not an erasure request:
  *                 it is answered first) | file
  *                 (the export could not be written)
  */
-function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false)
+function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array())
 {
+    $input = pg_privacy_request_input($request, $choice);
     $text = trim((string) $text);
 
     if (($request['status'] ?? '') !== 'open') {
@@ -590,12 +595,16 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
 
     // The kinds without an export or an erasure of their own check here who
     // this operator may see, as the drawer's disabled Send does.
-    if (pg_privacy_request_send_gathers((string) $request['kind'], $refuse) && !pg_privacy_request_answer_steps($request, pg_privacy_request_gather($request, $operator))['can_send']) {
-        return 'refused';
+    if (pg_privacy_request_send_gathers((string) $request['kind'], $refuse)) {
+        $gathered = pg_privacy_request_gather($request, $operator, $choice);
+
+        if (!pg_privacy_request_answer_steps($request, $gathered)['can_send']) {
+            return ($gathered['status'] === 'choose') ? 'choose' : 'refused';
+        }
     }
 
     if ($erase) {
-        $dry = pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, false, (int) $request['id']);
+        $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
         if ($dry['status'] === 'request') {
             return 'request';
@@ -603,6 +612,10 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
 
         if ($dry['status'] === 'link') {
             return 'link';
+        }
+
+        if ($dry['status'] === 'choose') {
+            return 'choose';
         }
 
         if (!in_array($dry['status'], array('ok', 'not_found', 'empty'), true)) {
@@ -615,9 +628,9 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     $link = null;
 
     if (!$refuse && ($request['kind'] === 'information')) {
-        $link = pg_privacy_link_prepare($request, $operator);
+        $link = pg_privacy_link_prepare($request, $operator, $choice);
 
-        if (in_array($link['status'], array('refused', 'file'), true)) {
+        if (in_array($link['status'], array('refused', 'choose', 'file'), true)) {
             return $link['status'];
         }
 
@@ -650,7 +663,7 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     $siblings = $erase ? pg_privacy_erase_sibling_erasures(pg_privacy_erase_scope($dry['found']), (int) $request['id']) : array();
 
     if ($erase && ($dry['status'] === 'ok')) {
-        pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, true, (int) $request['id']);
+        pg_privacy_erase($input, $operator, true, (int) $request['id']);
     }
 
     // The answer to an erasure is kept without the person it greets.
@@ -832,40 +845,60 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 }
 
 /**
+ * What a request looks its person up by, with who staff ticked. Pure.
+ *
+ * @param array $request
+ * @param array $choice   people, address_only
+ * @return array  see pg_privacy_export_find()
+ */
+function pg_privacy_request_input(array $request, array $choice = array())
+{
+    return array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id'],
+        'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']));
+}
+
+/**
  * Run the gather step: the erase dry run (nothing is written) or the
  * export's counts, under the export's rule of who may see whom.
  *
  * @param array $request
  * @param array $operator  role, id
+ * @param array $choice    who is meant when several people share the
+ *                         address: people, address_only
  * @return array  mode, status (ok | not_found | empty | refused | self |
- *                request | link), lists (pg_privacy_request_gather_lists()),
+ *                choose | request | link), people (pg_privacy_people(), none
+ *                when the address is not shared), choice, left (records left
+ *                out as they name nobody), lists (pg_privacy_request_gather_lists()),
  *                requests (the other open requests, for an erasure), links
  *                (the requests whose live link holds it)
  */
-function pg_privacy_request_gather(array $request, array $operator)
+function pg_privacy_request_gather(array $request, array $operator, array $choice = array())
 {
     $mode = pg_privacy_request_gather_mode((string) $request['kind']);
-    $input = array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']);
+    $input = pg_privacy_request_input($request, $choice);
 
     // The request being answered is let through; another open request of
     // the person holds the erasure ('request', with those found).
     if ($mode === 'erase') {
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
-        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
+        return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
     }
 
     $found = pg_privacy_export_find($input);
-    $out = array('mode' => $mode, 'status' => 'ok', 'lists' => pg_privacy_request_gather_lists($mode, array()));
+    $out = array('people' => $found['people'] ?? array(), 'choice' => $choice, 'left' => 0, 'mode' => $mode, 'status' => 'ok', 'lists' => pg_privacy_request_gather_lists($mode, array()));
 
     if (pg_privacy_export_is_empty($found['person'])) {
         $out['status'] = 'empty';
     } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, pg_privacy_export_check_users($found))) {
         $out['status'] = 'refused';
+    } elseif (!empty($found['choose'])) {
+        $out['status'] = 'choose';
     } else {
         $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found), array());
         $out['lists'] = pg_privacy_request_gather_lists($mode, array('counts' => pg_privacy_export_counts($document)));
         $out['status'] = $out['lists']['found'] ? 'ok' : 'not_found';
+        $out['left'] = pg_privacy_address_left();
     }
 
     return $out;
@@ -1140,8 +1173,22 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         'self'    => lang('This request is about your own account: another manager answers it.'),
     );
 
+    // Several people share the address: the ticks, and again beside what
+    // was gathered for them, so that they can be changed.
+    $people = '';
+
+    if (is_array($gathered) && !empty($gathered['people']) && !isset($problems[$gathered['status']])) {
+        $people = '<div class="mb-5">' . pg_privacy_people_fields($gathered['people'], $gathered['choice']['people'] ?? null, !empty($gathered['choice']['address_only']), 'privacy_request')
+            . '<button type="submit" name="action" value="people" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Show their records')) . '</button></div>';
+    }
+
+    $left = pg_privacy_address_left_text(is_array($gathered) ? (int) ($gathered['left'] ?? 0) : 0);
+    $left = ($left !== '') ? '<div class="alert theme-warning small py-3">' . h($left) . '</div>' : '';
+
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
+    } elseif ($gathered['status'] === 'choose') {
+        $gather = '';
     } elseif ($gathered['status'] === 'request') {
         // Another open request of the person holds the erasure: it is
         // answered first; this one can still be refused.
@@ -1165,12 +1212,14 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
 
+    $gather = $people . $gather;
+
     // Done and folded, the gather says on its line what it found.
     $found = pg_privacy_request_gather_line($gathered);
 
     // 3. The answer, from the kind's text.
     $write = $state['can_send']
-        ? '<label class="visually-hidden" for="privacy_request_answer">' . h(lang('The answer')) . '</label><textarea class="pg-input" id="privacy_request_answer" name="answer" rows="12">'
+        ? $left . '<label class="visually-hidden" for="privacy_request_answer">' . h(lang('The answer')) . '</label><textarea class="pg-input" id="privacy_request_answer" name="answer" rows="12">'
             . h(((string) $draft !== '') ? (string) $draft : pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists)) . '</textarea>'
         : '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
 
@@ -1556,7 +1605,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
 
     $panes = array(
         'request' => array(lang('The request'), $facts),
-        'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered, (string) $draft['answer']) . ($open ? '' : pg_privacy_link_card($request, $lines, $now))),
+        'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered, (string) $draft['answer']) . ($open ? '' : pg_privacy_link_card($request, $lines, $now, pg_privacy_link_applies($request) ? (pg_privacy_export_find(pg_privacy_request_input($request))['people'] ?? array()) : array()))),
         'history' => array(lang('History'), ($history !== '') ? '<div class="pg-look-rows">' . $history . '</div>' : '<p class="pg-text-2">' . h(lang('No step yet.')) . '</p>'),
     );
     $tab = isset($panes[$tab]) ? $tab : 'request';

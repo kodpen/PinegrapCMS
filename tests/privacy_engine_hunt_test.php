@@ -36,7 +36,7 @@ function test_privacy_export_reads_only_the_persons_orders_and_forms()
 
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
-	pg_assert_contains("pg_privacy_export_orders_where(\$user_ids, \$contact_ids, \$emails, pg_schema_has('orders', 'type'))", $collect, 'the orders section');
+	pg_assert_contains("pg_privacy_export_orders_where(\$user_ids, \$contact_ids, \$emails, pg_schema_has('orders', 'type'), \$meant)", $collect, 'the orders section');
 	pg_assert_contains("pg_privacy_export_forms_where(\$user_ids, \$contact_ids, \$form_ids, 'f.')", $collect, 'the submissions section');
 	pg_assert_contains("(id <> '\" . \$walkin . \"')", $collect, 'never the shared walk-in account, whose documents are everybody\'s');
 }

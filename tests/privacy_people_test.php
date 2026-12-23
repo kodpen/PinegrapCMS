@@ -105,12 +105,28 @@ function test_privacy_row_is_meant()
 	pg_assert_false(pg_privacy_row_is_meant(0, 4, '', $with, $live), 'another account');
 	pg_assert_true(pg_privacy_row_is_meant(77, 0, 'ayşe yılmaz', $ayse, $live), 'a contact that is gone: by name');
 	pg_assert_false(pg_privacy_row_is_meant(0, 0, 'Zeynep Yılmaz', $with, $live), 'another name, also with the address ticked');
-	pg_assert_false(pg_privacy_row_is_meant(0, 0, '', $ayse, $live), 'no name: not without its tick');
+	pg_assert_same(null, pg_privacy_row_is_meant(0, 0, '', $ayse, $live), 'no name: left out without its tick');
 	pg_assert_true(pg_privacy_row_is_meant(0, 0, '', $with, $live), 'no name: with its tick');
 }
 
-function test_privacy_phones_of_the_meant()
+function test_privacy_people_own()
 {
-	pg_assert_same(array('1'), pg_privacy_people_phones(array('1', '2'), array('2', '3'), false), 'a number somebody else has too');
-	pg_assert_same(array('1', '2'), pg_privacy_people_phones(array('1', '2'), array('2', '3'), true), 'with the tick');
+	pg_assert_same(array('1'), pg_privacy_people_own(array('1', '2'), array('2', '3')), 'what somebody else has too is not their own');
+}
+
+function test_privacy_people_input()
+{
+	pg_assert_same(array('people' => null, 'address_only' => false), pg_privacy_people_input(array()), 'not sent');
+	pg_assert_same(array('people' => null, 'address_only' => false), pg_privacy_people_input(array('people' => 'n1', 'address_only' => 'x')), 'no list, no tick');
+	pg_assert_same(array('people' => array('n1'), 'address_only' => true), pg_privacy_people_input(array('people' => array('n1', array('n2')), 'address_only' => '1')), 'the ticks');
+}
+
+function test_privacy_address_left_counts_a_record_once()
+{
+	pg_assert_same(0, pg_privacy_address_left(null, array(), true), 'none');
+	pg_privacy_address_left('orders', array(4, 5));
+	pg_privacy_address_left('orders', array(5));
+	pg_assert_same(3, pg_privacy_address_left('bookings', array(5)), 'two orders and a booking');
+	pg_privacy_address_left(null, array(), true);
+	pg_assert_same('', pg_privacy_address_left_text(0), 'nothing to say');
 }

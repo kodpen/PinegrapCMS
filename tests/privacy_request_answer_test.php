@@ -182,7 +182,8 @@ function test_privacy_request_send_checks_the_gather()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 	$start = strpos($source, 'function pg_privacy_request_send(');
 	$send = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
-	pg_assert_contains("pg_privacy_request_answer_steps(\$request, pg_privacy_request_gather(\$request, \$operator))['can_send']", $send, 'the steps decide');
+	pg_assert_contains("\$gathered = pg_privacy_request_gather(\$request, \$operator, \$choice);", $send, 'the gather of the people ticked');
+	pg_assert_contains("pg_privacy_request_answer_steps(\$request, \$gathered)['can_send']", $send, 'the steps decide');
 	pg_assert_true(strpos($send, 'pg_privacy_request_send_gathers(') < strpos($send, 'email('), 'before the e-mail');
 }
 
