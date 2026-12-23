@@ -37,7 +37,7 @@ function test_mail_link_way_on_leads_to_the_site()
 
 function test_mail_link_pages_end_with_a_way_on()
 {
-	foreach (array('tickets.php', 'booking_manage.php') as $file) {
+	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php') as $file) {
 		pg_assert_contains('pg_mail_link_', mail_link_landing_test_source($file), $file);
 	}
 }
@@ -53,4 +53,13 @@ function test_mail_link_booking_whose_time_has_passed()
 	pg_assert_false(pg_booking_manage_token_ended(str_repeat('a', 64), $stored, $end, $end + 1), 'a wrong link learns nothing');
 	pg_assert_false(pg_booking_manage_token_ended($token, '', $end, $end + 1), 'no link kept');
 	pg_assert_false(pg_booking_manage_token_valid($token, $stored, $end, $end + 1), 'and the link still opens nothing');
+}
+
+function test_mail_link_invoice_refusal_is_a_page_and_one_answer()
+{
+	$page = mail_link_landing_test_source('erp_invoice.php');
+
+	pg_assert_false(strpos($page, "echo 'Not found'") !== false, 'no bare English words');
+	pg_assert_contains('pg_secure_card(', $page, 'a card in the page\'s language');
+	pg_assert_same(1, substr_count($page, 'http_response_code(404)'), 'the same answer whatever the reason');
 }
