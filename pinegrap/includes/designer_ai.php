@@ -4498,7 +4498,7 @@ function pg_design_ai_proposal_create($args)
         'bound' => $result['bound'], 'moved' => $result['moved'], 'site' => $result['site'],
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
-        'check' => pg_design_ai_check($base, $result['tree']));
+        'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
 
     // The findings it names, for the card's lines.
     if ($fix) {
@@ -6248,7 +6248,7 @@ function pg_design_ai_tools_guide()
     return array(
         '- Change the page with the page tools; the calls add up to one proposal. page_set for words, classes and style of one element; page_css for effects classes cannot do; page_replace to rework one element; page_insert for new parts; page_remove; page_rewrite only to design the whole page again.',
         '- A request for what the site lacks (a members area, a blog, a shop, sign-in pages, a contact page with a form, a page of its own) is done, never refused: add_site_part for the pages the site needs to work, add_page, add_form with its fields, add_folder with who may open it, add_capability for what a site does beyond its pages (' . implode(', ', array_keys(pg_site_capability_items())) . ': "a page where members post recipes" is a forum or add_form with access registration). They are added as draft tabs when applied.',
-        '- A photo for the page: find_photos, then place_photo with its id into a picture element; a drawing of your own: draw_illustration. Both are saved only when applied.',
+        '- A photo for the page: find_photos, then place_photo with its id; a drawing of your own: draw_illustration. Each fills a picture element (node; also one of new_pictures) or adds a new picture beside or inside an element (node and where), in one call; a picture you write in html takes class img-fluid. Both are saved only when applied. When neither can be had, propose no image in its place and say why.',
         '- Prefer page_set and page_css: they are the smallest changes. When a tool answers with an error or a warning, fix that call and call it again.',
         '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css replaces the page CSS, so send every rule the page needs in one call. A class nobody defines does nothing.',
         '- In html: keep data-pg="ID" on every element you keep, leave it off new ones, and put each <pg-keep data-pg="ID"></pg-keep> you keep where it belongs; a <pg-keep> left out is removed. No <script>, event handlers, <iframe>, <form> or <style> (use page_css).',
@@ -6894,7 +6894,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     if (in_array($name, array('page_insert', 'page_replace'), true) && pg_design_ai_photo_sample_alone(is_scalar($args['html'] ?? null) ? (string) $args['html'] : '')) {
-        return array('error' => 'A sample picture on its own reads as the picture that was asked for. Add a real one with place_photo or draw_illustration on an image of the page; when neither can, propose no image and say why in the answer. Nothing was changed.', 'nothing_changed' => true);
+        return array('error' => 'A sample picture on its own reads as the picture that was asked for. Add a real one with place_photo or draw_illustration (node and where, on a page); when neither can, propose no image and say why in the answer. Nothing was changed.', 'nothing_changed' => true);
     }
 
     $drawn = null;
@@ -6964,6 +6964,15 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     if ($drawn) {
         $out['picture'] = array('file' => $drawn['name'], 'folder' => $drawn['folder'], 'width' => $drawn['width'], 'height' => $drawn['height'], 'texts' => $drawn['texts']);
         $out['note'] = 'The picture was saved in the design\'s folder; the proposal puts it in ' . $drawn['node'] . '. To change it, call draw_picture again.';
+    }
+
+    // The pictures added and not filled yet: places for a photo or a drawing.
+    if (($component_id === 0) && in_array($name, array('page_insert', 'page_replace', 'page_rewrite'), true)) {
+        $new_pictures = array_values(array_diff(pg_design_ai_photo_new($tree, $result['tree']), array_column($result['place'], 'node')));
+
+        if ($new_pictures) {
+            $out['new_pictures'] = $new_pictures;
+        }
     }
 
     // Another page somebody has open is proposed all the same: it is

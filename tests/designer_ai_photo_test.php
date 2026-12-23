@@ -192,6 +192,7 @@ function test_designer_ai_photo_cannot_draw_said_first()
 	$places = array(
 		'a heading'        => array('node' => 'sd_3'),
 		'no such element'  => array('node' => 'sd_9'),
+		'beside a heading' => array('after' => 'sd_3'),
 		'a picture'        => array('node' => 'sd_2'),
 	);
 
@@ -207,6 +208,56 @@ function test_designer_ai_photo_cannot_draw_said_first()
 	pg_assert_contains('propose nothing', $line);
 	pg_assert_same('', pg_design_ai_photo_start_line(array(), _designer_ai_photo_state()), 'a server that draws has nothing to say');
 	pg_assert_same(2, substr_count(pg_test_function_source('pg_design_ai_start'), '$page) . $drawing'), 'both first messages carry it');
+}
+
+/**
+ * One call adds the picture and fills it: the new image stands in the tree
+ * empty, and the Studio is given its id.
+ */
+function test_designer_ai_photo_adds_its_own_place()
+{
+	$tree = _designer_ai_photo_tree();
+	$op = pg_design_ai_tool_op('draw_illustration', array('page_id' => 4, 'node' => 'sd_3', 'where' => 'after', 'svg' => _designer_ai_photo_svg(), 'alt' => 'A <b>bike</b> & "bell"'));
+
+	pg_assert_same('sd_3', $op['after'] ?? '', 'the element it goes beside');
+	pg_assert_false(isset($op['node']), 'not the element it fills');
+
+	$result = pg_design_ai_apply_ops($tree, array($op));
+	pg_assert_true($result['ok'], $result['error']);
+	pg_assert_same(4, count($result['tree']['children']));
+	$new = $result['tree']['children'][2];
+	pg_assert_same(array('image', '', 'A bike & "bell"'), array($new['props']['contentType'], $new['props']['src'], $new['props']['alt']));
+	pg_assert_same((string) $new['_id'], $result['place'][0]['node'], 'the Studio fills the new image');
+	pg_assert_same('sd_3', $result['tree']['children'][1]['_id'], 'right under the heading');
+
+	$checked = pg_design_ai_photo_filled_tree($result['tree'], $result['place']);
+	pg_assert_true($checked['children'][2]['props']['src'] !== '', 'the check sees no picture without a file');
+	pg_assert_same('/a.jpg', $checked['children'][0]['props']['src'], 'the others as they are');
+	pg_assert_same($tree, pg_design_ai_photo_filled_tree($tree, array(array('kind' => 'site'))), 'nothing to fill');
+
+	$photo = pg_design_ai_tool_op('place_photo', array('node' => 'sd_1', 'where' => 'last_inside', 'id' => DESIGNER_AI_PHOTO_TEST_ID));
+	$inside = pg_design_ai_apply_ops($tree, array($photo, $op));
+	pg_assert_true($inside['ok'], $inside['error']);
+	pg_assert_true($inside['place'][0]['node'] !== $inside['place'][1]['node'], 'two pictures, two places');
+	pg_assert_same(5, count($inside['tree']['children']));
+
+	pg_assert_same('design_node_unknown', pg_design_ai_apply_ops($tree, array(array('after' => 'sd_9') + $op))['code']);
+	pg_assert_same('sd_2', pg_design_ai_tool_op('place_photo', array('node' => 'sd_2', 'id' => 'x', 'where' => ''))['node'], 'without where the picture named is filled');
+}
+
+/** A picture an earlier call of the proposal added is a place too. */
+function test_designer_ai_photo_fills_what_the_proposal_added()
+{
+	$tree = _designer_ai_photo_tree();
+	$earlier = array(array('op' => 'insert', 'after' => 'sd_3', 'html' => '<section><h2>Bikes</h2><img alt="Bike"></section>'));
+	$result = pg_design_ai_apply_ops($tree, $earlier);
+	$new = pg_design_ai_photo_new($tree, $result['tree']);
+
+	pg_assert_same(1, count($new));
+	$op = array('op' => 'draw_illustration', 'node' => $new[0], 'svg' => _designer_ai_photo_svg());
+	pg_assert_same($op, pg_design_ai_photo_call($tree, $op, $earlier, array(), _designer_ai_photo_state()));
+	pg_assert_contains('no node ' . $new[0], pg_design_ai_photo_call($tree, $op, array(), array(), _designer_ai_photo_state())['error'], 'only with the call that added it');
+	pg_assert_same(array(), pg_design_ai_photo_new($tree, $tree));
 }
 
 /** A sample picture on its own is no answer; a section's stays. */
