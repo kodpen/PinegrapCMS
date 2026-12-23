@@ -3336,7 +3336,6 @@
     "The canvas changed since. Look at it again.": "Le canevas a changé depuis. Regardez-le à nouveau.",
     "The canvas changed since: its newest version is {var:1}. Read it again.": "Le canevas a changé depuis : sa dernière version est {var:1}. Relisez-le.",
     "The canvas changed since: read it again.": "Le canevas a changé depuis : relisez-le.",
-    "The canvas could not be kept: a picture inside the SVG has to be a file of the site, not data.": "Le canevas n’a pas pu être conservé : une image dans le SVG doit être un fichier du site, pas des données.",
     "The canvas could not be read for the assistant. Please try again.": "Impossible de lire le canevas pour l’assistant. Réessayez.",
     "The canvas could not be sent.": "Impossible d’envoyer le canevas.",
     "The canvas has a drawing now: read it again.": "Le canevas a maintenant un dessin : relisez-le.",

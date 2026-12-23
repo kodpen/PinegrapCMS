@@ -751,6 +751,8 @@
     "{n} pages to publish, {b} held back by a blocking finding": "Yayınlanacak {n} sayfa, {b} sayfa engelleyen bir bulgu yüzünden bekletiliyor",
     "{n} pages unchanged, on the site": "{n} sayfa değişmedi, sitede",
     "{n} pages, one a scene": "{n} sayfa, her sahneye bir",
+    "{n} pictures of the drawing are layers now.": "Çizimdeki {n} resim artık katman.",
+    "{n} pictures stayed in the drawing, so the canvas can only be saved as a flat picture.": "{n} resim çizimde kaldı, bu yüzden tuval yalnızca düz resim olarak kaydedilebilir.",
     "{n} posts": "{n} yazı",
     "{n} records": "{n} kayıt",
     "{n} results": "{n} sonuç",

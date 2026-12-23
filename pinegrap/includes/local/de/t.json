@@ -3320,7 +3320,6 @@
     "The canvas changed since. Look at it again.": "Die Leinwand hat sich seitdem geändert. Sehen Sie sie sich noch einmal an.",
     "The canvas changed since: its newest version is {var:1}. Read it again.": "Die Leinwand hat sich seitdem geändert: Ihre neueste Version ist {var:1}. Lesen Sie sie erneut.",
     "The canvas changed since: read it again.": "Die Leinwand hat sich seitdem geändert: Lesen Sie sie erneut.",
-    "The canvas could not be kept: a picture inside the SVG has to be a file of the site, not data.": "Die Leinwand konnte nicht gespeichert werden: Ein Bild im SVG muss eine Datei der Website sein, keine Daten.",
     "The canvas could not be read for the assistant. Please try again.": "Die Leinwand konnte für den Assistenten nicht gelesen werden. Bitte versuchen Sie es erneut.",
     "The canvas could not be sent.": "Die Leinwand konnte nicht gesendet werden.",
     "The canvas has a drawing now: read it again.": "Die Leinwand hat jetzt eine Zeichnung: Lesen Sie sie erneut.",

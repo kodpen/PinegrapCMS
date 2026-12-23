@@ -344,3 +344,34 @@ function test_photo_location_write_new_stores_the_photo_without_it()
 
 	pg_assert_false(pg_photo_write_new($path . '.none/a.png', $photo), 'a folder that is not there');
 }
+
+// A picture two layers show is one file, both layers pointing at it.
+function test_photo_location_new_files_same_picture_once()
+{
+	photo_location_new_files_load();
+
+	$run = 'PgTestPhotoFilesRun\\';
+	$png = 'data:image/png;base64,' . base64_encode(photo_location_drawn('png'));
+	$pictures = array(array('id' => 'l1', 'name' => 'a', 'data' => $png), array('id' => 'l2', 'name' => 'a', 'data' => $png));
+	PgTestPhotoFiles::$clean = true;
+	PgTestPhotoFiles::$sizes = array();
+	$request = array('pictures' => $pictures);
+	$record = call_user_func_array($run . 'pg_image_editor_pictures_saved', array(array(array('status' => 'success')), &$request, 5, array('id' => 7, 'role' => 1)));
+
+	pg_assert_same(1, count(PgTestPhotoFiles::$sizes), 'one file of a saved picture');
+	pg_assert_same(array('l1', 'l2'), array_keys((array) ($record[0]['pictures'] ?? array())), 'both layers named');
+
+	foreach (glob(constant($run . 'FILE_DIRECTORY_PATH') . '/*') as $file) {
+		unlink($file);
+	}
+
+	PgTestPhotoFiles::$sizes = array();
+	$saved = call_user_func($run . 'ws_canvas_pictures_keep', 3, new stdClass(), $pictures, 7);
+
+	pg_assert_same(1, count(PgTestPhotoFiles::$sizes), 'one file of a canvas\'s picture');
+	pg_assert_same($saved['l1'] ?? 1, $saved['l2'] ?? 2, 'both layers point at it');
+
+	foreach (glob(constant($run . 'FILE_DIRECTORY_PATH') . '/*') as $file) {
+		unlink($file);
+	}
+}

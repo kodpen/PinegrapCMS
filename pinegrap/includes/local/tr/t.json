@@ -3394,7 +3394,7 @@
     "The canvas changed since. Look at it again.": "Tuval o zamandan beri değişti. Yeniden bakın.",
     "The canvas changed since: its newest version is {var:1}. Read it again.": "Tuval bu arada değişti: en yeni sürümü {var:1}. Yeniden okuyun.",
     "The canvas changed since: read it again.": "Tuval bu arada değişti: yeniden okuyun.",
-    "The canvas could not be kept: a picture inside the SVG has to be a file of the site, not data.": "Tuval saklanamadı: SVG içindeki resim veri değil, sitenin bir dosyası olmalıdır.",
+    "The canvas could not be kept: a picture is written inside the SVG as data. Send the picture with POST /files and name its address in the image element.": "Tuval saklanamadı: SVG'nin içinde veri olarak yazılmış bir resim var. Resmi POST /files ile gönderin ve adresini image öğesine yazın.",
     "The canvas could not be read for the assistant. Please try again.": "Tuval asistan için okunamadı. Lütfen yeniden deneyin.",
     "The canvas could not be sent.": "Tuval gönderilemedi.",
     "The canvas has a drawing now: read it again.": "Tuvalin artık bir çizimi var: yeniden okuyun.",

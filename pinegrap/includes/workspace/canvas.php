@@ -192,8 +192,17 @@ function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
 
     $settings = pg_image_settings();
     $saved = array();
+    $kept = array();
 
     foreach ($list as $picture) {
+        // The same picture in two layers is one file.
+        $same = sha1($picture['data']);
+
+        if (isset($kept[$same])) {
+            $saved[$picture['id']] = $kept[$same];
+            continue;
+        }
+
         $type = (strncmp($picture['data'], 'data:image/png', 14) === 0) ? 'png' : 'jpg';
         $name = get_unique_name(array('name' => prepare_file_name(ws_canvas_picture_name($picture['name'], $type)), 'type' => 'file'));
 
@@ -233,7 +242,7 @@ function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
             continue;
         }
 
-        $saved[$picture['id']] = array('id' => $id, 'url' => PATH . encode_url_path($name));
+        $saved[$picture['id']] = $kept[$same] = array('id' => $id, 'url' => PATH . encode_url_path($name));
     }
 
     ws_canvas_pictures_point($doc, $saved);

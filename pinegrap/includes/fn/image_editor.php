@@ -4048,8 +4048,17 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
     }
 
     $saved = array();
+    $kept = array();
 
     foreach ($list as $picture) {
+        // The same picture in two layers is one file.
+        $same = sha1($picture['data']);
+
+        if (isset($kept[$same])) {
+            $saved[$picture['id']] = $kept[$same];
+            continue;
+        }
+
         $type = (strncmp($picture['data'], 'data:image/png', 14) === 0) ? 'png' : 'jpg';
         $base = preg_replace('/\.[a-z0-9]{2,5}$/i', '', trim(pg_basename(str_replace('\\', '/', $picture['name']))));
         $name = get_unique_name(array('name' => prepare_file_name((($base !== '') ? $base : lang('Picture')) . '.' . $type), 'type' => 'file'));
@@ -4080,7 +4089,7 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
         $row = pg_image_editor_record('new', $name, $folder, $type, null, $user);
 
         if ($row[0]['status'] === 'success') {
-            $saved[$picture['id']] = array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name));
+            $saved[$picture['id']] = $kept[$same] = array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name));
         }
     }
 
@@ -5597,6 +5606,13 @@ function pg_image_editor_strings_svg()
         'svgWord_long'      => lang('It is too long for one text layer.'),
         'svgWord_covered'   => lang('A part of the drawing that cannot be split lies over it.'),
         'svgWord_reused'    => lang('The drawing uses it more than once.'),
+        'svgPicsOut'        => lang('{n} pictures of the drawing are layers now.'),
+        'svgPicsOutOne'     => lang('1 picture of the drawing is a layer now.'),
+        'svgPicsStayed'     => lang('{n} pictures stayed in the drawing, so the canvas can only be saved as a flat picture.'),
+        'svgPicsStayedOne'  => lang('1 picture stayed in the drawing, so the canvas can only be saved as a flat picture.'),
+        'svgPicsLeft'       => lang('Left out: {types}. A picture inside an SVG is a PNG, JPEG, WebP or GIF.'),
+        'svgPic_filter'     => lang('It has an effect a picture layer does not have.'),
+        'svgPic_slant'      => lang('It is slanted, stretched, mirrored or cut to its frame.'),
     );
 }
 
@@ -5685,7 +5701,10 @@ function pg_image_editor_svg_open($file_id, $user)
  * pg_svg_sanitize(), from the user's computer (svg, its text) or from Files
  * (file_id, with the gates of pg_image_editor_svg_file()). Writes nothing.
  *
- *   { svg?: string, file_id?: int } -> { status, svg, name }
+ *   { svg?: string, file_id?: int, taken?: string[] } -> { status, svg, name }
+ *
+ * With taken, the ids the document holds, an SVG with pictures written in it
+ * is answered as pg_image_editor_svg_pictures() says.
  *
  * @return array array(payload, HTTP status)
  */
@@ -5715,6 +5734,12 @@ function pg_image_editor_action_svg_import($request, $user)
 
     if ($svg === '') {
         return pg_image_editor_refusal(lang('This SVG file cannot be imported.'));
+    }
+
+    $apart = isset($request['taken']) ? pg_image_editor_svg_pictures($text, pg_image_editor_svg_taken($request['taken'])) : null;
+
+    if ($apart && !(isset($apart['svg']) && ($apart['svg'] === ''))) {
+        return array(array('status' => 'success', 'name' => $name) + $apart, 200);
     }
 
     return array(array('status' => 'success', 'svg' => $svg, 'name' => $name), 200);
