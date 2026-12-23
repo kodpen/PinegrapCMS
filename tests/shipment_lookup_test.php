@@ -239,3 +239,16 @@ function test_shipment_lookup_turkish_title_is_formal()
 
 	pg_assert_same('Kargonuzu Takip Edin', $texts['Track Your Shipment'] ?? null);
 }
+
+function test_shipment_lookup_recorded_parcel_reads_shipped()
+{
+	$parcel = array('number' => '1234567890123', 'carrier_name' => '', 'url' => '', 'status' => 'created', 'shipped_at' => 1700000000, 'delivered_at' => 0);
+	$state = function ($parcel) {
+		preg_match('#<span class="pg-track-status">(.*?)</span>#', pg_shipment_lookup_result_html(array($parcel)), $m);
+		return $m[1];
+	};
+
+	pg_assert_same(h(lang('Shipped')), $state($parcel), 'sent, no news from the carrier yet');
+	pg_assert_same(h(lang('Recorded')), $state(array('shipped_at' => 0) + $parcel), 'no shipping date: not said to be sent');
+	pg_assert_same(h(lang('In transit')), $state(array('status' => 'in_transit') + $parcel), 'the carrier\'s news as it is');
+}

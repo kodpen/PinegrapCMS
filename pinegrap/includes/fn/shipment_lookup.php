@@ -435,6 +435,9 @@ function pg_shipment_lookup_result_html($parcels)
         $lines = array();
         $shipped = pg_shipment_lookup_date_text($parcel['shipped_at']);
         $delivered = pg_shipment_lookup_date_text($parcel['delivered_at']);
+        // "Recorded" is the panel's word for a parcel the carrier has not
+        // reported on yet; to the buyer it was shipped.
+        $status = (($parcel['status'] === 'created') && ($shipped !== '')) ? lang('Shipped') : pg_shipment_status_label($parcel['status']);
 
         if ($shipped !== '') {
             $lines[] = h(lang('Shipped')) . ': ' . h($shipped);
@@ -446,7 +449,7 @@ function pg_shipment_lookup_result_html($parcels)
 
         $html .= '<li>'
             . '<div class="pg-track-head"><strong>' . h(($parcel['carrier_name'] !== '') ? $parcel['carrier_name'] : lang('Carrier unknown')) . '</strong>'
-            . '<span class="pg-track-status">' . h(pg_shipment_status_label($parcel['status'])) . '</span></div>'
+            . '<span class="pg-track-status">' . h($status) . '</span></div>'
             . '<div>' . h(lang('Tracking number')) . ': ' . $number . '</div>'
             . ($lines ? '<div class="pg-track-dates">' . implode(' · ', $lines) . '</div>' : '')
             . '</li>';
