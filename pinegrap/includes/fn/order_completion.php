@@ -319,14 +319,23 @@ function pg_order_lines_charged(array $lines, $today, $clearcommerce)
  * message reports, when it names one, else the id the order kept from the
  * redirect. PayPal's capture message matches the PayPal order id the order
  * kept; the order then keeps the capture id, which its refund and
- * cancellation name. Pure.
+ * cancellation name. A card saved without a payment (saved) leaves none: the
+ * id the order kept only matched the message to it, and an order with no
+ * transaction gets no payment date (pg_order_checkout_paid_at()). Pure.
  *
  * @param array $order the orders row
- * @param array $paid  pg_order_complete_from_payment()'s $paid
+ * @param array $paid  pg_order_complete_from_payment()'s $paid; saved (bool)
+ *                     when nothing was paid and only the card was kept
  * @return array
  */
 function pg_order_payment_completion_transaction(array $order, array $paid)
 {
+    if (!empty($paid['saved'])) {
+        $order['transaction_id'] = '';
+
+        return $order;
+    }
+
     $transaction_id = (isset($paid['transaction_id']) && is_scalar($paid['transaction_id'])) ? trim((string) $paid['transaction_id']) : '';
 
     if ($transaction_id !== '') {

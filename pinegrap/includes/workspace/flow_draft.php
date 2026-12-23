@@ -2761,6 +2761,9 @@ function ws_flow_ai_marks($viewer, $flow, $version, $draft)
 /** The most characters of the sentence a new flow is drafted from. */
 define('WS_FLOW_AI_SKETCH_MAX', 600);
 
+/** The most parts of that sentence named as left out of the flow. */
+define('WS_FLOW_AI_SKETCH_LEFT_OUT', 5);
+
 /**
  * May this person have a new flow drafted from a sentence: staff who build
  * flows, on a site where Pinegrap AI can be asked now (its licence included,
@@ -2799,7 +2802,8 @@ function ws_flow_ai_sketch_sentence($sentence)
 /**
  * The messages that ask Pinegrap AI for a new flow: one JSON object in the
  * shape of propose_flow's arguments for a new flow (name, boxes, arrows,
- * reason), its words the kinds of the catalogue (pure).
+ * reason), its words the kinds of the catalogue, and beside them the parts
+ * of the request no kind of the catalogue does (left_out) (pure).
  *
  * @param string  $sentence  ws_flow_ai_sketch_sentence()
  * @param array[] $catalogue ws_flow_kind_catalogue()
@@ -2814,7 +2818,9 @@ function ws_flow_ai_sketch_messages($sentence, $catalogue, $language)
     // A new flow only: no flow to change.
     unset($properties['flow_id'], $properties['changes']);
 
-    $schema = json_encode(array('type' => 'object', 'properties' => (object) $properties, 'required' => array('name', 'boxes', 'arrows')), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $properties['left_out'] = array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Each part of the request that no kind of box listed does, in a few words; an empty list when the boxes do all of it.');
+
+    $schema = json_encode(array('type' => 'object', 'properties' => (object) $properties, 'required' => array('name', 'boxes', 'arrows', 'left_out')), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $lines = array(
         'Turn the request below into a new flow of the Pinegrap Workspace: boxes joined by arrows, run one after another, exactly one box that starts it.',
         'Answer with one JSON object and nothing else, in this shape (a JSON schema):',
@@ -2827,8 +2833,10 @@ function ws_flow_ai_sketch_messages($sentence, $catalogue, $language)
         '- Use only the kinds of box listed, and for each box only the settings its kind lists.',
         '- A text setting may take {{node.ID.VALUE}} (a value of an earlier box) or {{trigger.FIELD}} (what started the run).',
         '- Where the request names no channel or person, leave that setting out; never make up an id or an e-mail address.',
+        '- Go through the request part by part: a part that no kind of box listed does goes into left_out, and no other box is drawn as if it did it. reason says only what the boxes do.',
+        '- Telling people or a channel that something is done is a short notice, not the whole text an earlier box wrote; send the text itself only where the request asks for that.',
         '- Places on the canvas are set for you; send none.',
-        '- Write name, labels, texts and reason in ' . $language . '.',
+        '- Write name, labels, texts, reason and left_out in ' . $language . '.',
         '',
         'Request: <request>' . str_replace(array('<request>', '</request>'), '', (string) $sentence) . '</request>',
     );
@@ -2879,12 +2887,12 @@ function ws_flow_ai_sketch_parse($content)
  * @param string   $fallback the name when the model gave none
  * @param callable $problems graph => texts, ws_flow_ai_problem_texts()
  * @param array    $context  asker, channel (ws_flow_ai_graph())
- * @return array ok, error (for the model), name, graph, problems, reason
+ * @return array ok, error (for the model), name, graph, problems, reason, left_out
  */
 function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow_ai_problem_texts', $context = array())
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'name' => '', 'graph' => null, 'problems' => array(), 'reason' => '');
+        return array('ok' => false, 'error' => $error, 'name' => '', 'graph' => null, 'problems' => array(), 'reason' => '', 'left_out' => array());
     };
     $args = ws_flow_ai_sketch_parse($content);
 
@@ -2906,6 +2914,9 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
         return trim(mb_substr(trim(preg_replace('/\s+/u', ' ', is_scalar($value) ? (string) $value : '')), 0, $max));
     };
     $name = $line($args['name'] ?? '', 160);
+    $left = array_map(function ($part) use ($line) {
+        return rtrim($line($part, 200), ' .;');
+    }, array_values((array) ($args['left_out'] ?? array())));
 
     return array(
         'ok'       => true,
@@ -2914,7 +2925,30 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
         'graph'    => $made['graph'],
         'problems' => call_user_func($problems, $made['graph']),
         'reason'   => $line($args['reason'] ?? '', 500),
+        'left_out' => array_slice(array_values(array_unique(array_filter($left, 'strlen'))), 0, WS_FLOW_AI_SKETCH_LEFT_OUT),
     );
+}
+
+/**
+ * What the strip under a drafted flow says: first the parts of the request
+ * that are not in it, then what it does. Pure but for lang().
+ *
+ * @param array $draft ws_flow_ai_sketch_draft()
+ * @return string[]
+ */
+function ws_flow_ai_sketch_notes($draft)
+{
+    $notes = array();
+
+    if (!empty($draft['left_out'])) {
+        $notes[] = lang(array('string' => 'Not in this flow, as no box does it: {var:1}.', 'vars' => implode('; ', $draft['left_out'])));
+    }
+
+    if ((string) $draft['reason'] !== '') {
+        $notes[] = (string) $draft['reason'];
+    }
+
+    return $notes;
 }
 
 /**
@@ -2930,7 +2964,7 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
  *                            an unreadable cut answer is refused at once
  * @param callable $problems  graph => texts, ws_flow_ai_problem_texts()
  * @param array    $context   asker, channel (ws_flow_ai_graph())
- * @return array ok, error (for the person), name, graph, problems, reason, tries
+ * @return array ok, error (for the person), name, graph, problems, reason, left_out, tries
  */
 function ws_flow_ai_sketch_draft($sentence, $catalogue, $language, $ask, $problems = 'ws_flow_ai_problem_texts', $context = array())
 {
@@ -3045,6 +3079,6 @@ function ws_flow_ai_sketch($viewer, $sentence, $channel_id = 0, $ask = null)
         'error'    => '',
         'flow_id'  => (int) $saved['flow_id'],
         'problems' => $draft['problems'],
-        'notes'    => ($draft['reason'] !== '') ? array($draft['reason']) : array(),
+        'notes'    => ws_flow_ai_sketch_notes($draft),
     );
 }

@@ -2122,7 +2122,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             keyword,
                             COUNT(keyword) AS count
                        FROM tag_cloud_keywords
-                       WHERE ($where)
+                       WHERE ($where)" . pg_tcw_binned_item_sql(pg_catalog_bin_ready()) . "
                         GROUP BY keyword
                         ORDER BY
                            count DESC,

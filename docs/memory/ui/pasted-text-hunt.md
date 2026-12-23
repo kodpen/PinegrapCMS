@@ -20,14 +20,14 @@ module: editor
 ## What else does the clean-up change?
 - Word's comments and tracked deletions do not come in; a struck-out price from a web page stays.
 - A paste brings no code of the page it was copied from.
-- Near-black and near-white text and a white background are dropped, so the text takes the page's colours; a chosen colour stays. On a kept light background without a text colour, black is written, or a dark page's white text would stand on it.
+- Near-black and near-white text and a white background are dropped, so the text takes the page's colours; a chosen colour stays. On a kept light background without a text colour, black is written, or a dark page's white text would stand on it. Black table lines and Word's heading blue: docs/memory/ui/pasted-borders-and-headings.md.
 - A table wider than 320 px becomes `width:100%`, its columns the same shares in percent; a picture wider than that gets `max-width:100%`. Smaller ones keep their size.
 
 ## What was tried and is clean?
 - Lists, headings, Turkish letters, emoji, curly quotes; plain text (line ends become `<br />`, an empty line a new paragraph); the plain text part of an e-mail (`convert_html_to_text()`); a product group's address name made from a name with a tab, U+00A0 or U+200B.
 
 ## What is left?
-- Fonts, sizes and Word's blue heading colour (#2f5496) stay as copied, and a black table border stays black on a dark page (#18737).
+- Fonts and sizes stay as copied.
 - An editor without upload rights keeps a pasted picture inside the text as `data:`.
 - In the plain text part a table cell holding a paragraph takes a line of its own.
 - Not tried: a real Word, Google Docs or mail program (the clipboard HTML was written by hand), Safari and Firefox, the share card, price, SKU and phone fields.

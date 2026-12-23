@@ -71,7 +71,8 @@ function pg_reservation_spots_merged(array $rows, $recount)
  *                           return), retake (a restore), set (Edit Event)
  * @param int      $quantity the places moved, or the value set
  * @param int      $initial  the event's initial places
- * @param int|null $recount  pg_reservation_spots_recount(), for several rows
+ * @param int|null $recount  for several rows: the places the orders leave after
+ *                           the write (pg_reservation_spots_recount_sides())
  * @return array sql (statements in order), changed (whether the places move)
  */
 function pg_reservation_spots_plan($event_id, $date, array $rows, $mode, $quantity, $initial, $recount)
@@ -90,7 +91,7 @@ function pg_reservation_spots_plan($event_id, $date, array $rows, $mode, $quanti
 
     if (count($rows) > 1) {
         $plan['sql'][] = "DELETE FROM remaining_reservation_spots" . $where;
-        $current = pg_reservation_spots_merged($rows, $recount);
+        $current = pg_reservation_spots_merged($rows, null);
     } elseif (count($rows) === 1) {
         $current = (int) reset($rows);
 
@@ -127,6 +128,11 @@ function pg_reservation_spots_plan($event_id, $date, array $rows, $mode, $quanti
         $value = max(0, $current - $quantity);
     }
 
+    // The recount has the places moved in it, so it bounds the new value.
+    if (($current !== null) && ($mode !== 'set')) {
+        $value = pg_reservation_spots_merged(array($value), $recount);
+    }
+
     $plan['sql'][] = "INSERT INTO remaining_reservation_spots (calendar_event_id, recurrence_number, number_of_remaining_spots)"
         . " VALUES ('" . $event_id . "', '" . $date . "', '" . $value . "')";
     $plan['changed'] = true;
@@ -140,7 +146,8 @@ function pg_reservation_spots_plan($event_id, $date, array $rows, $mode, $quanti
  *
  * @param array    $rows    the date's number_of_remaining_spots, one a row
  * @param int      $initial the event's initial places
- * @param int|null $recount pg_reservation_spots_recount(), for several rows
+ * @param int|null $recount for several rows: the places the orders left before
+ *                          the write (pg_reservation_spots_recount_sides())
  * @return int
  */
 function pg_reservation_spots_had(array $rows, $initial, $recount)
@@ -286,34 +293,100 @@ function pg_order_places_taken_record($order_item_id, $taken)
 }
 
 /**
+ * The places order lines hold: what each got (every place asked when that is
+ * not recorded) less what its refunds opened
+ * (pg_reservation_places_to_open()). Pure.
+ *
+ * @param array $lines rows with quantity, places_taken and refunded (units)
+ * @return int
+ */
+function pg_reservation_spots_held(array $lines)
+{
+    $held = 0;
+
+    foreach ($lines as $line) {
+        $asked = max(0, (int) $line['quantity']);
+        $refunded = max(0, (int) $line['refunded']);
+        $held += pg_reservation_places_to_open($line['places_taken'], $asked, $refunded, $asked - $refunded);
+    }
+
+    return $held;
+}
+
+/**
  * A date's places recounted from its orders: the initial places less the
- * places of the date's lines in placed orders that are not cancelled. A
- * refunded return is not taken off, so the count leans to fewer places.
+ * places the date's lines in placed orders that are not cancelled hold.
  *
  * @param int $event_id
  * @param int $date
  * @param int $initial
+ * @param int $order_item_id a line whose order is left out: its places are
+ *                           about to be taken, 0 for none
  * @return int|null null when the lines could not be read
  */
-function pg_reservation_spots_recount($event_id, $date, $initial)
+function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id = 0)
 {
+    $refunded = (function_exists('pg_returns_ready') && pg_returns_ready())
+        ? "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
+            FROM order_return_items
+            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))"
+        : "0";
+
     $result = db_q(
-        "SELECT COALESCE(SUM(order_items.quantity), 0) AS places
+        "SELECT order_items.quantity, " . pg_order_places_taken_column() . ", " . $refunded . " AS refunded
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE
             (order_items.calendar_event_id = ?)
             AND (order_items.recurrence_number = ?)
+            AND (order_items.order_id <> COALESCE((SELECT taking.order_id FROM order_items AS taking WHERE taking.id = ?), 0))
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql(),
-        array((string) (int) $event_id, (string) max(0, (int) $date)));
+        array((string) (int) $event_id, (string) max(0, (int) $date), (string) (int) $order_item_id));
 
     if (!$result) {
         return null;
     }
 
-    $row = mysqli_fetch_assoc($result);
+    $lines = array();
 
-    return max(0, (int) $initial - (int) $row['places']);
+    while ($row = mysqli_fetch_assoc($result)) {
+        $lines[] = $row;
+    }
+
+    return max(0, (int) $initial - pg_reservation_spots_held($lines));
+}
+
+/**
+ * The places the orders leave before and after a write, from one recount.
+ * An order's status, a refund and an event's new size are stored before the
+ * places move, so the recount is the count after the write; only an order
+ * taking its places is left out of it, which makes it the count before. Pure.
+ *
+ * @param int|null $recount  pg_reservation_spots_recount()
+ * @param string   $mode     take, give, retake or set
+ * @param int      $quantity the places moved
+ * @param bool     $left_out whether the taking order was left out
+ * @return array before, after; null and null without a recount
+ */
+function pg_reservation_spots_recount_sides($recount, $mode, $quantity, $left_out)
+{
+    if ($recount === null) {
+        return array(null, null);
+    }
+
+    $recount = (int) $recount;
+    $quantity = max(0, (int) $quantity);
+
+    if ($mode === 'set') {
+        return array($recount, $recount);
+    }
+
+    if ($left_out) {
+        return array($recount, max(0, $recount - $quantity));
+    }
+
+    return array(max(0, ($mode === 'give') ? $recount - $quantity : $recount + $quantity), $recount);
 }
 
 /**
@@ -325,7 +398,8 @@ function pg_reservation_spots_recount($event_id, $date, $initial)
  * @param int    $date     the recurrence number the places are counted on
  * @param string $mode     take, give, retake or set
  * @param int    $quantity the places moved, or the value set
- * @param int    $initial  the event's initial places (take and a merge)
+ * @param int    $initial  the event's initial places, for a take of a
+ *                         date with no row; several rows read them anew
  * @param int|null $had    set to the places the date had before the write
  *                         (pg_reservation_spots_had()), null when the write
  *                         failed
@@ -369,8 +443,19 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
         $rows[] = (int) $row['number_of_remaining_spots'];
     }
 
-    $recount = (count($rows) > 1) ? pg_reservation_spots_recount($event_id, $date, $initial) : null;
-    $plan = pg_reservation_spots_plan($event_id, $date, $rows, $mode, $quantity, $initial, $recount);
+    $before = null;
+    $after = null;
+
+    if (count($rows) > 1) {
+        // Not every caller knows the initial places. An event that is gone
+        // has none to count from: the smallest row counts then.
+        $event = db_item("SELECT number_of_initial_spots FROM calendar_events WHERE id = '" . $event_id . "'");
+        $taking = in_array($mode, array('take', 'retake'), true) ? (int) $order_item_id : 0;
+        $recount = is_array($event) ? pg_reservation_spots_recount($event_id, $date, $event['number_of_initial_spots'], $taking) : null;
+        list($before, $after) = pg_reservation_spots_recount_sides($recount, $mode, $quantity, $taking > 0);
+    }
+
+    $plan = pg_reservation_spots_plan($event_id, $date, $rows, $mode, $quantity, $initial, $after);
     $ok = (bool) $result;
 
     foreach ($plan['sql'] as $sql) {
@@ -381,7 +466,7 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
     }
 
     if ($ok) {
-        $had = pg_reservation_spots_had($rows, $initial, $recount);
+        $had = pg_reservation_spots_had($rows, $initial, $before);
 
         // A restore of a date with no row takes nothing from its count, so
         // the line keeps the figure it had.

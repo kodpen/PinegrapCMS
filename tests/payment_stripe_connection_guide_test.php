@@ -96,11 +96,11 @@ function test_payment_stripe_connection_guide_portals_follow_the_mode()
 function test_payment_stripe_connection_guide_webhook_link_carries_the_events()
 {
 	$events = pg_payment_stripe_webhook_events();
-	pg_assert_same(array('payment_intent.succeeded', 'payment_intent.payment_failed', 'charge.refunded', 'charge.dispute.created'), $events);
+	pg_assert_same(array('payment_intent.succeeded', 'payment_intent.payment_failed', 'setup_intent.succeeded', 'charge.refunded', 'charge.dispute.created'), $events);
 
 	$test = pg_payment_stripe_guide(payment_stripe_connection_guide_test_settings('pk_test_1', ''));
 	pg_assert_same($events, $test['webhook']['events']);
-	pg_assert_same('https://dashboard.stripe.com/test/workbench/webhooks/create?events=payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,charge.dispute.created', $test['webhook']['link']['url']);
+	pg_assert_same('https://dashboard.stripe.com/test/workbench/webhooks/create?events=payment_intent.succeeded,payment_intent.payment_failed,setup_intent.succeeded,charge.refunded,charge.dispute.created', $test['webhook']['link']['url']);
 	pg_assert_contains('Add destination', $test['webhook']['steps']);
 
 	$live = pg_payment_stripe_guide(payment_stripe_connection_guide_test_settings('pk_live_1', ''));
@@ -136,7 +136,7 @@ function test_payment_stripe_connection_guide_driver_hook()
 {
 	$stripe = pg_payment_driver_guide('stripe', payment_stripe_connection_guide_test_settings('pk_live_1', ''));
 	pg_assert_same(2, count($stripe['portals']));
-	pg_assert_same(4, count($stripe['webhook']['events']));
+	pg_assert_same(5, count($stripe['webhook']['events']));
 
 	// A driver without the function keeps its one portal link.
 	$paypal = pg_payment_driver_guide('paypal', payment_stripe_connection_guide_test_settings('', ''));

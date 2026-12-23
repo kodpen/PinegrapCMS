@@ -740,6 +740,7 @@
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
 - recurring-calendar-days.md: Recurring start dates are counted in calendar days with pg_calendar_days_later(), never time() + 86400 * N, so a clock change does not shift the date
+- recycled-product-pickers-tag-cloud.md: A product in the Recycle Bin leaves the deposit product and form fee product lists and the Tag Cloud; what a setting that already names it shows, and why the cloud is filtered where it is read
 - redeem-partly-spent-card.md: At order completion a gift card or store credit card another order spent part of gives what it still holds, written only over the balance read (pg_order_gift_card_redeem_take(), #11496) [decision: decisions-made-schema-69.md]
 - referral-account-part.md: Referral programme in My Account (RF3): section referral, flags has_referral and can_refer, __referral_url, why a customer cannot refer, referrals as initials
 - referral-busy-retry.md: A referral reward whose referrer's lock was busy at completion: kept in config_text referral_pending and tried again by the general job; limits and why only busy orders [decision: here]
@@ -857,6 +858,8 @@
 - subscriptions-renewal-tax-rate.md: Which tax rate a subscription renewal takes: today's, as the cart would for the first order's address, told 14 days ahead as a price change; how the renewal order's line is split
 - subscriptions-renewal.md: Renewals of store-run subscriptions (PR #3290, decided in #3183): job branch, per-row lock, renewal order, next date, 1/3/7 ladder, held rows and Stripe's paid report [decision: decisions-made-product-5.md]
 - subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426) [decision: here]
+- subscriptions-save-card-iyzico.md: iyzico saves a card without a payment (order total 0 with a subscription): save_card on /cardstorage/card, the customer's known cardUserKey, refusals, what never leaves the driver
+- subscriptions-save-card-stripe.md: Stripe saves a card without a payment (SetupIntent): save_card, the setup form, the return and the setup_intent.succeeded message, and how the callback completes such an order once
 - subscriptions-save-card.md: Driver contract for a card saved without a payment (order total 0 with a subscription): operation save_card, status saved, the pure rule that answers pay, save_card or no_renewal
 - subscriptions-stripe.md: Stripe store-run subscriptions (PR #3270, decided in #3183): Customer and setup_future_usage on the first payment, card_ref, off-session charge_renewal, Checkout setup page, detach on cancel [decision: decisions-made-product-5.md]
 - subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting" [decision: decisions-made-product-292.md]

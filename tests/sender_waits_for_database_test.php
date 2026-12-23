@@ -90,3 +90,11 @@ function test_sender_waits_overdue_digest()
 {
 	_sender_waits_check('includes/erp/notify.php', "\$result['email'] = (bool) email(array(", 'SET overdue_notified_at');
 }
+
+// The model's answer may take longer than the database keeps an idle
+// connection: the first query after it died with it, and the answer (or the
+// reason there was none) was lost.
+function test_sender_waits_pinegrap_ai()
+{
+	_sender_waits_check('includes/workspace/ai.php', '= pg_curl_run($method, WS_AI_ENDPOINT . $path, $options);', 'ws_ai_usage_add($out);');
+}

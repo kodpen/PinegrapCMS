@@ -178,6 +178,27 @@ function pg_form_fee_settings_decode($stored)
 }
 
 /**
+ * The fee products a list of stored settings names, once each. Pure.
+ *
+ * @param  array $stored custom_form_pages.payment values
+ * @return int[]
+ */
+function pg_form_fee_named_product_ids($stored)
+{
+    $ids = array();
+
+    foreach ((array) $stored as $value) {
+        $id = pg_form_fee_settings_decode($value)['product_id'];
+
+        if ($id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
  * The setting as custom_form_pages.payment stores it: '' for a form without
  * a fee product, so a switched-off fee leaves no stale amounts behind.
  *

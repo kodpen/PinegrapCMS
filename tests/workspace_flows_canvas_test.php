@@ -3006,6 +3006,43 @@ function test_workspace_flows_canvas_group_colours()
 	pg_assert_true((bool) preg_match("/size: function \\(\\) \\{\\n\\s+return \\{ w: BOX_W, h: BOX_H \\};/", $source), 'the core places, fits and routes the card at its size');
 }
 
+// A value dot with no room for a readable piece of its name shows its ring
+// alone, the name only while pointed at: before, the first letter of each
+// open value stood between the rings of a selected Ask Pinegrap AI box, half
+// under the next ring.
+function test_workspace_flows_canvas_narrow_dot_is_its_ring_alone()
+{
+	$result = ws_flows_canvas_test_node(array('dataRowSlots', 'dotName'), ws_flows_canvas_test_sizes() . <<<'JS'
+var row = dataRowSlots(0, 4, 3).out;
+var look = function (width) {
+    var heard = {};
+    var dot = { style: { opacity: '' }, addEventListener: function (name, run) { heard[name] = run; } };
+    var label = { style: { display: '' } };
+    var seen = [];
+
+    dotName(dot, label, width);
+    seen.push(label.style.display);
+    ['mouseenter', 'mouseleave'].forEach(function (name) {
+        if (heard[name]) { heard[name](); }
+        seen.push(label.style.display + dot.style.opacity);
+    });
+
+    return seen;
+};
+console.log(JSON.stringify({ used: look(row[0].width), open: look(row[1].width), cut: look(24), room: look(44) }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '', ''), $result['used'], 'a value in use keeps its name');
+	pg_assert_same(array('none', '1', 'none'), $result['open'], 'an open value beside it is its ring, its name while pointed at');
+	pg_assert_same(array('none', '1', 'none'), $result['cut'], 'no lone letter beside a ring');
+	pg_assert_same(array('', '', ''), $result['room'], 'a name with room for a few letters stays');
+}
+
 // The flow canvas's own sizes as its script has them: the card's BOX_W and
 // BOX_H, and DATA_ROW.
 function ws_flows_canvas_test_sizes()
@@ -3201,7 +3238,7 @@ JS
 // time and those of other boxes dimmed.
 function test_workspace_flows_canvas_data_row_drawing()
 {
-	$result = ws_flows_canvas_test_node(array('dataRowSlots', 'threadPath', 'toneClass', 'drawData', 'threadFocus', 'markThreads', 'pointThreads'), ws_flows_canvas_test_sizes() . <<<'JS'
+	$result = ws_flows_canvas_test_node(array('dataRowSlots', 'dotName', 'threadPath', 'toneClass', 'drawData', 'threadFocus', 'markThreads', 'pointThreads'), ws_flows_canvas_test_sizes() . <<<'JS'
 var THREAD_TONES = { number: 3, text: 3 };
 var drawn = {};
 var nodes = [

@@ -204,7 +204,7 @@ function test_ckeditor_paste_plain_colors()
 		return [
 			span("color:black"), span("font-size:11pt; color:#000000; background-color:transparent"),
 			span("background:white; color:rgb(33, 37, 41)"), span("color:windowtext"), span("color:#ffffff"),
-			span("color:#c00000"), span("border-color:black"), span("color:#2f5496"),
+			span("color:#c00000"), span("border-color:#c00000"), span("color:#2f5496"),
 			span("background:yellow"), span("background-color:#fff2cc", [span("color:black")]),
 			span("background-color:#1f3864", [span("color:white"), span("background:white;color:black")]),
 			el("font", { color: "#000000" }, ["a"]), el("td", { bgcolor: "#FFFFFF" }, ["a"]),
@@ -223,7 +223,7 @@ function test_ckeditor_paste_plain_colors()
 		'<span>a</span>',
 		'<span>a</span>',
 		'<span style="color:#c00000">a</span>',
-		'<span style="border-color:black">a</span>',
+		'<span style="border-color:#c00000">a</span>',
 		'<span style="color:#2f5496">a</span>',
 		'<span style="background:yellow;color:#000000">a</span>',
 		'<span style="background-color:#fff2cc;color:#000000"><span style="color:black">a</span></span>',
@@ -232,6 +232,82 @@ function test_ckeditor_paste_plain_colors()
 		'<td>a</td>',
 		'<span style="background-color:rgba(0, 0, 0, 0)">a</span>',
 	), $out, 'colours');
+}
+
+// A plain black border keeps its line and loses its colour, so it draws in the
+// text's colour; any other colour and a border on a kept background stay.
+function test_ckeditor_paste_plain_borders()
+{
+	$out = ckeditor_paste_test_run('
+		function td(style, attributes) { var all = attributes || {}; if (style) all.style = style; return el("td", all, ["a"]); }
+		return [
+			td("border:1px solid black"), td("border:solid windowtext 1.0pt;padding:0cm 5.4pt"),
+			td("border-left:solid #000000 1pt;border-right:solid rgb(0, 0, 0) 1pt"), td("border:none;border-bottom:1px solid #000"),
+			td("border-width:1px;border-style:solid;border-color:#000000 #000000 black"), td("border-top-color:windowtext"),
+			td("border:1px solid #4472c4"), td("border:1px solid white"), td("border-color:black #c00000"),
+			td("border:1px solid black;background-color:#fff2cc"), td("border:1px solid black;background:white"),
+			td("border:1px solid black !important"), td("border-collapse:collapse;border-spacing:0"),
+			el("table", { border: "1", bordercolor: "#000000" }, ["a"]), el("table", { bordercolor: "#4472c4" }, ["a"]),
+			el("tr", { style: "background:#1f3864" }, [td("border:1px solid black")])
+		].map(function (element) { return clean(element); });
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'<td style="border:1px solid">a</td>',
+		'<td style="border:solid 1.0pt;padding:0cm 5.4pt">a</td>',
+		'<td style="border-left:solid 1pt;border-right:solid 1pt">a</td>',
+		'<td style="border:none;border-bottom:1px solid">a</td>',
+		'<td style="border-width:1px;border-style:solid">a</td>',
+		'<td>a</td>',
+		'<td style="border:1px solid #4472c4">a</td>',
+		'<td style="border:1px solid white">a</td>',
+		'<td style="border-color:black #c00000">a</td>',
+		'<td style="border:1px solid black;background-color:#fff2cc;color:#000000">a</td>',
+		'<td style="border:1px solid">a</td>',
+		'<td style="border:1px solid !important">a</td>',
+		'<td style="border-collapse:collapse;border-spacing:0">a</td>',
+		'<table border="1">a</table>',
+		'<table bordercolor="#4472c4">a</table>',
+		'<tr style="background:#1f3864"><td style="border:1px solid black">a</td></tr>',
+	), $out, 'borders');
+	pg_assert_same(false, strpos(implode('', $out), 'currentcolor'));
+}
+
+// The colour Word and Google Docs give a heading by default is dropped inside
+// a heading only: in a paragraph the writer picked it.
+function test_ckeditor_paste_heading_colors()
+{
+	$out = ckeditor_paste_test_run('
+		function span(style) { return el("span", { style: style }, ["a"]); }
+		return [
+			el("h1", { style: "color:#2f5496" }, ["a"]), el("h2", {}, [span("font-size:13pt; color:#2F5496")]),
+			el("h3", {}, [span("color:rgb(31, 55, 99)")]), el("h4", {}, [span("color:#666666")]),
+			el("h1", {}, [el("strong", {}, [span("color:#0f4761")])]),
+			el("h2", {}, [span("color:#c00000")]), el("p", {}, [span("color:#2f5496")]), el("p", {}, [span("color:#666666")]),
+			el("h2", { style: "background:#fff2cc" }, [span("color:#2f5496")]), el("h2", {}, [el("font", { color: "#2f5496" }, ["a"])])
+		].map(function (element) { return clean(element); });
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'<h1>a</h1>',
+		'<h2><span style="font-size:13pt">a</span></h2>',
+		'<h3><span>a</span></h3>',
+		'<h4><span>a</span></h4>',
+		'<h1><strong><span>a</span></strong></h1>',
+		'<h2><span style="color:#c00000">a</span></h2>',
+		'<p><span style="color:#2f5496">a</span></p>',
+		'<p><span style="color:#666666">a</span></p>',
+		'<h2 style="background:#fff2cc;color:#000000"><span style="color:#2f5496">a</span></h2>',
+		'<h2><font>a</font></h2>',
+	), $out, 'heading colours');
 }
 
 // A table or a picture wider than a phone takes the width of its place; a
