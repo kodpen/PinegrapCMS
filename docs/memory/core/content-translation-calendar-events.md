@@ -26,8 +26,8 @@ module: translate
 - `get_calendar_event()` returns the stored words: the .ics files read it.
 
 ## Which saves open a job?
-- `pg_tr_owner_auto_saved('calendar_event', …)`: Create and Edit Calendar Event, and the API's event create and update. Never a reservation or a waiting list request.
-- Not yet: the Workspace's event changes (`includes/workspace/changes.php`): their texts wait for the next save or a scan. A duplicate starts unpublished and has nothing to translate.
+- `pg_tr_owner_auto_saved('calendar_event', …)`: Create and Edit Calendar Event, the API's event create and update, and an event create or change approved in the Workspace (`ws_change_write_calendar_event()`). Never a reservation or a waiting list request.
+- A duplicate starts unpublished and has nothing to translate.
 
 ## What stays in the source language?
 - The .ics files.

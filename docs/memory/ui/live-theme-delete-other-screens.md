@@ -1,6 +1,6 @@
 ---
 name: live-theme-delete-other-screens
-description: Edit Theme, All Design Files, the older panel file deletes, Clean Up and a taken back Bootstrap trial keep the site's live theme (desktop or mobile); how each says so, which two paths still delete it
+description: Which file deletes besides the File Manager keep the site's live theme (Edit Theme, All Design Files, Clean Up, the External API, a Workspace change), and how each says so
 ---
 
 ## Which screens beside the File Manager refuse to delete the live theme?
@@ -10,14 +10,13 @@ All ask `pg_recycle_live_theme_refusal($file)` before the first write (#17859); 
 - The panel requests `designer_file` (delete, `includes/panel/designer.php`) and `delete_file` (`includes/panel/explorer.php`): `status` `error` with the reason in `message`.
 - Clean Up of designs (`pg_cleanup_bin_file()`): the file stays and is listed with the reason among the ones that could not be removed.
 - A Bootstrap trial that is deleted (`pg_lbs_trial_take_back()`): the trial's copy of the theme stays, without a message, when it was activated.
+- The External API's file delete (`api_files_delete()`): 409 `live_theme` with the reason, in a dry run too.
+- A file delete proposed in the Workspace: `ws_change_delete_blocked()` (`includes/workspace/changes.php`) is asked when it is proposed, applied and run in bulk, so the card of a theme activated after the proposal fails with the reason.
 The access checks still come first, and a theme that is not live is deleted as before.
 
 ## Why do Clean Up and the trial need the check?
 - Clean Up's list leaves out `files.theme` = 1 only. Edit Theme opens any design stylesheet by its id and can activate it without setting `theme`, so a live one can be on the list.
 - A trial's copy has `theme` = 1, so All Themes lists it and it can be activated.
-
-## Which paths still delete the live theme?
-- The External API's file delete (`includes/api/resources/files.php`) and a file delete the Workspace assistant proposes (`includes/workspace/changes.php`): they move it to the bin with their own code and do not ask.
 
 ## What does a new delete path need?
 - Read `activated_desktop_theme` and `activated_mobile_theme` with the row: without the columns the function sees no live theme and answers ''.

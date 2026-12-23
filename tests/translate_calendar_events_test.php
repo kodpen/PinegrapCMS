@@ -197,6 +197,17 @@ function test_translate_calendar_events_saves_open_a_job()
 	pg_assert_contains("pg_tr_owner_auto_saved('calendar_event', ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php'));
 	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/calendars.php'), "pg_tr_owner_auto_saved('calendar_event', "), 'the API create and update');
 	pg_assert_contains("pg_tr_owner_auto_saved('calendar_event', ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_calendar_event.php'));
+
+	// A change applied in the Workspace, a new event and a changed one, each
+	// once its row and its calendars are written.
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$start = strpos($source, 'function ws_change_write_calendar_event(');
+	$writer = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$call = "pg_tr_owner_auto_saved('calendar_event', \$id, (int) \$viewer['id']);";
+	$first = strpos($writer, $call);
+	pg_assert_same(2, substr_count($writer, $call), 'the Workspace create and update');
+	pg_assert_true($first > strpos($writer, 'INSERT INTO calendar_events_calendars_xref'), 'after the new event is on its calendars');
+	pg_assert_true(strpos($writer, $call, $first + 1) > strpos($writer, 'UPDATE calendar_events SET'), 'after the change is written');
 }
 
 // ... and by nothing a visitor does.

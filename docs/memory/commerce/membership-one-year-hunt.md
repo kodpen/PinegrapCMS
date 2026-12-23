@@ -11,7 +11,7 @@ module: membership
 
 ## What when staff give an ended member a later date?
 - Architect (2026-12-23): a save that starts an ended membership again puts the contact back into the membership contact group, as a renewal does, and the notice names the group. An unticked box is no exception: it is empty for every ended member; staff who do not want the group untick it in the next save. The e-mail consent does not change.
-- The rule is `pg_membership_restarted()` for every writer of the end date; `pg_membership_restart_join()` joins, after the ticked groups are saved. Only the contact form (`edit_contact.php`) calls it so far; the Workspace assistant's writer (`ws_change_write_contact()`) does not yet. The Site API writes no end date, and Import Contacts only adds contacts.
+- The rule is `pg_membership_restarted()` for every writer of the end date; `pg_membership_restart_join()` joins, after the ticked groups are saved. The contact form (`edit_contact.php`) calls it, and so does a contact change approved in the Workspace (`ws_change_write_contact()`), after its UPDATE. The Site API writes no end date, and Import Contacts only adds contacts.
 
 ## What read clean?
 - A renewal before the end or on the last day counts from the old end, a late one from today, both in calendar days; a lifetime membership stays lifetime.

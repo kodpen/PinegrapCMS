@@ -3265,6 +3265,13 @@ function ws_change_delete_blocked($type, $record)
         return lang('This contact belongs to a user account and is not deleted from here.');
     }
 
+    // The theme the site is drawn with, for desktop or for mobile.
+    if ($type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+        return pg_recycle_live_theme_refusal($record);
+    }
+
     return '';
 }
 
@@ -6031,6 +6038,10 @@ function ws_change_write_contact($viewer, $action, $record, $values)
 
     db("UPDATE contacts SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
+    // A later end date on an ended membership brings the contact back into the
+    // membership group, as the contact form's save does.
+    pg_membership_restart_join((int) $record['id'], $record, array_merge($record, $values));
+
     ws_change_log(lang(array('string' => 'Contact ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (int) $record['id'])));
 
     $email = (string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $record['id'] . "'");
@@ -7160,6 +7171,9 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
             }
         }
 
+        // Translate on save, as the event screen does.
+        pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
+
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was added in the Workspace, on Claude\'s proposal.', 'vars' => (string) $set['name'])));
 
         return array('ok' => true, 'error' => '', 'id' => $id);
@@ -7172,8 +7186,18 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         $parts[] = $column . " = '" . e($value) . "'";
     }
 
+    // The reminders that wait for the event go with it to its new time.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
+
     db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $id . "' LIMIT 1");
+
+    pg_calendar_event_messages_follow($id, $waiting_messages);
+
+    // Translate on save, as the event screen does.
+    pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
 
     ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
