@@ -329,7 +329,10 @@
         }
 
         if (place.hours) {
-            item.appendChild(el('p', 'mb-1 text-body-secondary small', place.hours));
+            var hours = el('p', 'mb-1 text-body-secondary small', place.hours);
+            // A text area keeps a line per day.
+            hours.style.whiteSpace = 'pre-line';
+            item.appendChild(hours);
         }
 
         if (place.phone) {

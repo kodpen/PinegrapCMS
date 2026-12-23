@@ -139,3 +139,9 @@ function test_place_map_phone_links_call_one_number()
 	}
 }
 
+function test_place_map_hours_keep_their_lines()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+
+	pg_assert_true(preg_match("/place\\.hours\\);[^}]*whiteSpace = 'pre-line'/s", $source) === 1, 'a line per day stays a line');
+}
