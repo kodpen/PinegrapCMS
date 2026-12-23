@@ -42,7 +42,7 @@ function workspace_ai_store_setting_test_routes()
 		'ship_date_adjustment' => array('store.ship_date_adjustments', 'pg_store_ship_date_adjustment_save(', 'pg_store_ship_date_adjustment_delete('),
 		'verified_address'     => array('store.verified_addresses', 'pg_store_verified_address_save(', 'pg_store_verified_address_delete('),
 		'referral_source'      => array('store.referral_sources', 'pg_store_referral_source_save(', 'pg_store_referral_source_delete('),
-		'currency'             => array('store.currencies', 'pg_store_currency_save(', 'pg_store_currency_delete('),
+		'currency'             => array('store.currencies', 'pg_base_move_save(', 'pg_store_currency_delete('),
 	);
 }
 

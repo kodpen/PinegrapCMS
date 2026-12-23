@@ -347,27 +347,55 @@ function pg_cart_line_price_moved($line, $price, $agreed, $comparable)
 }
 
 /**
+ * What a cart is priced as: its market and currency, the base, the account,
+ * and the last move of the base with whether the shop's prices were converted
+ * then. Two pricings with the same mark are comparable. Pure.
+ *
+ * @param array|null $market   pg_market_cart()
+ * @param string     $base     the base currency's code
+ * @param int        $user_id
+ * @param array|null $move     pg_base_move_decode()
+ * @return string
+ */
+function pg_cart_priced_key($market, $base, $user_id, $move)
+{
+    return implode('|', array(
+        (int) ($market['market_id'] ?? 0),
+        (string) ($market['code'] ?? ''),
+        (string) $base,
+        (int) $user_id,
+        ($move === null) ? '' : (int) $move['at'] . (pg_base_move_part_open($move, 'catalogue') ? '-' : ''),
+    ));
+}
+
+/**
  * Whether the cart was last priced for the same market, currency and account
- * as now, and marks it as priced so. A cart this session has not priced yet
- * (one opened again by its link) is comparable where no market prices it.
+ * as now (pg_cart_priced_key()), and marks it as priced so. A cart this
+ * session has not priced yet (one opened again by its link) is comparable
+ * where no market prices it and its figures are not from before a move to
+ * another base currency.
  *
  * @param int $order_id
  * @return bool
  */
 function pg_cart_priced_as($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
     $order_id = (int) $order_id;
     $market = pg_market_cart($order_id);
-    $now = implode('|', array(
-        (int) ($market['market_id'] ?? 0),
-        (string) ($market['code'] ?? ''),
-        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '',
-        defined('USER_ID') ? (int) USER_ID : 0,
-    ));
+    $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+    $move = pg_base_move_now();
+    $now = pg_cart_priced_key($market, $base, defined('USER_ID') ? (int) USER_ID : 0, $move);
     $before = $_SESSION['ecommerce']['priced_as'][$order_id] ?? null;
     $_SESSION['ecommerce']['priced_as'] = array($order_id => $now);
 
-    return ($before === null) ? ($market === null) : ($before === $now);
+    if ($before !== null) {
+        return $before === $now;
+    }
+
+    return ($market === null) && (($move === null)
+        || !pg_base_move_cart_stale(null, $order_id, (int) db_value("SELECT order_date FROM orders WHERE id = '" . $order_id . "'"), $move, $base));
 }
 
 /**

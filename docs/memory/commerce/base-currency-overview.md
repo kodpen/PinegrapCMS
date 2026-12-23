@@ -5,8 +5,8 @@ module: base_move, store_currencies
 ---
 
 ## What is it?
-- The base currency is the one prices, orders, balances and the ERP's figures are kept in. Making another currency the base (Edit Currency, the currency list's quick edit, the API) rebases the rates and converts no stored amount (`currency-form-rules.md`).
-- The move (#18273) is the job that carries the recorded amounts of a shop that has sold over to the new base. No screen, quick edit or API starts it yet; every part is built.
+- The base currency is the one prices, orders, balances and the ERP's figures are kept in. Making another currency the base (Edit Currency, the currency list's quick edit, the API) rebases the rates (`currency-form-rules.md`); a shop with orders or balances is asked first which case it is.
+- The move (#18273) is the job that carries the recorded amounts of a shop that has sold over to the new base. It starts with the answer "From today we trade in …" on the save: `base-currency-move-door.md`.
 
 ## Which decisions bind it?
 - `workflow/decisions-made-product-290.md` (owner, 2026-12-23): the save asks whether the currency was wrong all along or the shop moves to a new one, what each answer does, one rate for every record, no column and no table.
@@ -20,6 +20,7 @@ module: base_move, store_currencies
 - Code that looks at the base's code on a past record: `base-currency-amounts-readers.md`. What a sandbox printed before and after a change: `base-currency-amounts-tried.md`.
 
 ## Which file holds the move?
+- The door (`includes/fn/base_move_door.php`): the question on the save, its two answers, the progress card: `base-currency-move-door.md`.
 - The frame (`includes/fn/base_move.php`): its record in `config_text`, how it is started, how every row is written once, when a change of the base is refused: `base-currency-move-job.md`.
 - Balances (`includes/fn/base_move_balances.php`): gift cards, store credit, commissions, and every way of spending them meanwhile: `base-currency-move-balances.md`.
 - A card short only by the move's rounding: `base-currency-move-card-rounding.md`. An order priced before the move and completed after it, its currency and its commission (`includes/fn/base_move_in_flight.php`): `base-currency-move-in-flight.md`.

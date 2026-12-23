@@ -3850,6 +3850,7 @@
     "Nothing is charged today, so your card cannot be saved for the subscription. Please choose today as the start date.": "Bugün ödeme alınmadığı için kartınız abonelik için kaydedilemiyor. Lütfen başlangıç tarihi olarak bugünü seçin.",
     "Nothing is charged until the subscription is resumed. The customer is not e-mailed.": "Abonelik devam ettirilene kadar ödeme alınmaz. Müşteriye e-posta gönderilmez.",
     "Nothing is chosen to fill {var:1}.": "{var:1} için bir değer seçilmemiş.",
+    "Nothing is converted. Every amount keeps its figure and is read in {var:1}, past orders too.": "Hiçbir şey çevrilmez. Her tutar aynı sayıyla kalır ve {var:1} olarak okunur, geçmiş siparişler de.",
     "Nothing is due in this period.": "Bu dönemde vadesi gelen bir şey yok.",
     "Nothing is due today.": "Bugün teslimi olan iş yok.",
     "Nothing is hidden until a picture is chosen.": "Bir resim seçilene kadar hiçbir şey gizlenmez.",

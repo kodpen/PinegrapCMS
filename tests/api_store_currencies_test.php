@@ -245,7 +245,8 @@ function test_api_store_currencies_handlers_check_stop_then_write()
 
 	pg_assert_contains('api_store_currency_errors(', $prepare);
 	pg_assert_contains('pg_currency_form_code_in_use(', $prepare);
-	pg_assert_contains('pg_store_currency_save(', api_store_currencies_test_body($file, 'api_store_currency_commit'));
+	pg_assert_contains('pg_base_move_save(', api_store_currencies_test_body($file, 'api_store_currency_commit'));
+	pg_assert_contains('pg_base_move_check(', $prepare, 'a dry run asks too');
 
 	foreach (array('api_store_currencies_create', 'api_store_currencies_update') as $handler) {
 		$body = api_store_currencies_test_body($file, $handler);
@@ -271,8 +272,8 @@ function test_api_store_currencies_handlers_check_stop_then_write()
 function test_currency_screens_write_through_the_shared_functions()
 {
 	$calls = array(
-		'add_currency.php'          => array('pg_store_currency_save('),
-		'edit_currency.php'         => array('pg_store_currency_save(', 'pg_store_currency_delete('),
+		'add_currency.php'          => array('pg_base_move_save('),
+		'edit_currency.php'         => array('pg_base_move_save(', 'pg_store_currency_delete('),
 		'update_exchange_rates.php' => array('pg_store_currency_rates_refresh('),
 	);
 
