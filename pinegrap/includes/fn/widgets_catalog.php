@@ -6002,6 +6002,26 @@ function pg_civ_variants_script($variant_data)
         . '</script>';
 }
 
+/**
+ * The most the quantity box of a designed product page lets through, for the
+ * product the page is drawn with and for each variant the visitor can pick:
+ * the widget's own maximum, else the stock of a product that tracks stock
+ * and takes no back orders, else none. Never under the box's minimum.
+ *
+ * @param int        $configured the widget's quantity_max, 0 when not set
+ * @param int        $min        the box's minimum
+ * @param array|null $product    inventory, inventory_quantity, backorder
+ * @return int 0 = no limit
+ */
+function _civ_quantity_limit($configured, $min, $product)
+{
+    $limit = (int)$configured;
+    if ($limit <= 0 && $product && !empty($product['inventory']) && empty($product['backorder'])) {
+        $limit = (int)$product['inventory_quantity'];
+    }
+    return $limit > 0 ? max($limit, (int)$min) : 0;
+}
+
 // ============================================================================
 // Render a catalog_item_view system widget — single product detail.
 //
@@ -6130,25 +6150,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (is_array($_civ_pre_tree)) {
         // Quantity context — config overrides win, product fallbacks otherwise.
         //   min (default 1)    : cfg.quantity_min  > 0
-        //   max (default auto) : cfg.quantity_max  > 0  → use it
-        //                        else inventory=1 && backorder=0 → inventory_quantity
-        //                        else 0 (no max — unlimited)
+        //   max (default auto) : _civ_quantity_limit()
         //   default (start val): cfg.quantity_default > 0
         //                        else products.default_quantity > 0
         //                        else 1
-        $_civ_tracked = ($_civ_pre_p && !empty($_civ_pre_p['inventory']));
-        $_civ_backord = ($_civ_pre_p && !empty($_civ_pre_p['backorder']));
         $_civ_min_cfg = isset($cfg['quantity_min'])     ? (int)$cfg['quantity_min']     : 0;
         $_civ_max_cfg = isset($cfg['quantity_max'])     ? (int)$cfg['quantity_max']     : 0;
         $_civ_def_cfg = isset($cfg['quantity_default']) ? (int)$cfg['quantity_default'] : 0;
         $_civ_min     = $_civ_min_cfg > 0 ? $_civ_min_cfg : 1;
-        if ($_civ_max_cfg > 0) {
-            $_civ_max = $_civ_max_cfg;
-        } elseif ($_civ_tracked && !$_civ_backord && $_civ_pre_p) {
-            $_civ_max = (int)$_civ_pre_p['inventory_quantity'];
-        } else {
-            $_civ_max = 0;
-        }
+        $_civ_max     = _civ_quantity_limit($_civ_max_cfg, $_civ_min, $_civ_pre_p);
         if ($_civ_def_cfg > 0) {
             $_civ_default = $_civ_def_cfg;
         } elseif ($_civ_pre_p && (int)$_civ_pre_p['default_quantity'] > 0) {
@@ -6631,6 +6641,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'custom_field_3'  => (string)$_vr['product_cf3'],
                         'custom_field_4'  => (string)$_vr['product_cf4'],
                         'inventory_quantity' => $_p_inv_qty,
+                        // The quantity box's max while this variant is
+                        // picked, 0 for none.
+                        'quantity_max'    => _civ_quantity_limit($_civ_max_cfg, $_civ_min, array(
+                            'inventory'          => $_p_inv,
+                            'inventory_quantity' => $_p_inv_qty,
+                            'backorder'          => $_p_back,
+                        )),
                         'out_of_stock'    => (string)$_p_oos,
                         // Empty unless THIS variant is actually off the shelf.
                         // The payload feeds the client-side variant swap, which
@@ -7601,7 +7618,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '17';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '18';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
