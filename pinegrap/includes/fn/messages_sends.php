@@ -278,6 +278,28 @@ function pg_messages_sends_queue_door($get)
 }
 
 /**
+ * The moment a manual e-mail campaign goes out, as SQL over
+ * email_campaigns c: its send time, or the day it was made when it has none
+ * (the zero date, 1000-01-01 and NULL all read below it) or one already past
+ * when it was made, as the job then sends it at once. A complete campaign
+ * whose send time is still ahead was sent by Send now, which stores no time
+ * of its own: it reads the day it was made, never a day to come. start_time
+ * is the site's clock (pg_site_unixtime_sql()).
+ *
+ * @param int $since the period's first moment
+ * @param int $now
+ * @return string
+ */
+function pg_messages_sends_campaign_at_sql($since, $now)
+{
+    // From a day before the period, so a send time beside its first moment
+    // is read with the offset of its own moment too.
+    $start = pg_site_unixtime_sql('c.start_time', (int) $since - 86400, (int) $now + 5 * 366 * 86400);
+
+    return "GREATEST(c.created_timestamp, (CASE WHEN c.status = 'complete' AND c.start_time > '" . date('Y-m-d H:i:s', (int) $now) . "' THEN 0 ELSE COALESCE(" . $start . ', 0) END))';
+}
+
+/**
  * One branch of the list: its SELECT with the period, the state and source
  * filters and the user's rights in its own WHERE, or null when the filters
  * or the rights leave it out. Every value is a bound placeholder.
@@ -365,16 +387,20 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             $state = "(CASE WHEN c.status = 'ready' AND c.start_time > ? THEN 'scheduled' WHEN c.status = 'ready' THEN 'sending'
                 WHEN c.status = 'complete' THEN 'completed' ELSE c.status END)";
             $source = "'campaign'";
-            $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'campaign' AS row_kind,
+            $select = "c.id AS rid, c.id * 8 + $number AS sid, " . pg_messages_sends_campaign_at_sql($since, $now) . " AS at, 'email' AS channel, 'campaign' AS row_kind,
                 '' AS recipient, c.subject AS what, 'campaign' AS source, $state AS state,
                 (SELECT COUNT(*) FROM email_recipients r WHERE r.email_campaign_id = c.id AND r.complete = 1 AND r.failed = 0) AS done,
                 (SELECT COUNT(*) FROM email_recipients r WHERE r.email_campaign_id = c.id) AS total,
                 '' AS error, 0 AS attempts, 0 AS next_at, c.created_user_id AS owner, 0 AS expires
                 FROM email_campaigns c";
             $params[] = $now_datetime;
+            // A manual campaign has no profile: that column's index keeps the
+            // read off the automatic sends, as start_time has none.
             $where[] = "c.type = 'manual'";
-            $where[] = 'c.created_timestamp >= ?';
+            $where[] = 'c.email_campaign_profile_id = 0';
+            $where[] = '((c.created_timestamp >= ?) OR (c.start_time >= ?))';
             $params[] = $since;
+            $params[] = date('Y-m-d H:i:s', $since);
             break;
 
         case 'automatic':
