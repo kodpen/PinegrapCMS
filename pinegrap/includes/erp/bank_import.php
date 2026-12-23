@@ -1183,7 +1183,7 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
     }
 
     // The returns are summed once per query rather than once per open
-    // invoice: parent_invoice_id has no index of its own.
+    // invoice; idx_parent_invoice holds every column the sum needs.
     return "SELECT i.id, i.account_id FROM erp_invoices i
         LEFT JOIN (SELECT r.parent_invoice_id, SUM(r.grand_total) AS returned FROM erp_invoices r
             WHERE r.parent_invoice_id > 0

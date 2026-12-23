@@ -1360,6 +1360,7 @@
     "Folder View Card": "Klasör Görünümü Kartı",
     "Folder View Settings": "Klasör Görünümü Ayarları",
     "Folder access waits": "Klasör erişimi bekliyor",
+    "Folder access waits #{var:1}": "Klasör erişimi bekliyor #{var:1}",
     "Folder and Style": "Klasör ve Stil",
     "Folder for chat attachments": "Sohbet ekleri için klasör",
     "Folder for files": "Dosyaların klasörü",

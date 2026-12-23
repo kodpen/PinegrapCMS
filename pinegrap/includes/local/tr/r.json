@@ -3267,6 +3267,7 @@
     "row {var}": "satır {var}",
     "row(s)": "satır",
     "rows is a list of objects of field => value, one for each new record.": "rows, her yeni kayıt için bir tane olmak üzere alan => değer nesnelerinden oluşan bir listedir.",
+    "rows is a list of objects of {id, images}, one for each product.": "rows, her ürün için bir {id, images} nesnesinden oluşan bir listedir.",
     "rows {var:1} to {var:2}": "satır {var:1}–{var:2}",
     "rubbish, garbage, waste, collection day": "çöp, atık, toplama günü",
     "rules, behaviour, harassment, copyright, privacy of others": "kurallar, davranış, taciz, telif hakkı, başkalarının gizliliği",

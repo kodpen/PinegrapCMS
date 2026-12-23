@@ -62,6 +62,8 @@ function test_office_sheet_text_format_look()
 	pg_assert_same(array('n' => 'date'), pg_office_xlsx_number_look(166, 'd/m/yy;@'), 'Excel\'s locale date stays a date');
 	pg_assert_same(array('n' => 'number', 'd' => 0, 'g' => 1), pg_office_xlsx_number_look(167, '_-* #,##0_-;-* #,##0_-;_-* "-"_-;_-@_-'), 'an accounting format\'s text section is not the first');
 	pg_assert_same(array('n' => 'other'), pg_office_xlsx_number_look(48, null), 'another built-in format the controls do not offer');
+	pg_assert_same(array('n' => 'other', 't' => 'time'), pg_office_xlsx_number_look(20, null), 'a built-in time says which time it shows');
+	pg_assert_same(array('n' => 'other', 't' => 'hours_s'), pg_office_xlsx_number_look(164, '[h]:mm:ss'), 'and so does one of the workbook');
 
 	// The look and the save's kinds agree on which styles are Text.
 	foreach (array(array(49, null), array(164, '@'), array(166, 'd/m/yy;@'), array(167, '0.00')) as $format) {

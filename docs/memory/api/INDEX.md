@@ -279,6 +279,7 @@
 - mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select [decision: here]
 - mail-one-account-hunt.md: Bug hunt of the one Google or Microsoft mail account (mail_accounts.php): a box refuses an account of another provider; what read clean
 - mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses [decision: here]
+- mailchimp-opt-out-moved-address.md: MailChimp sync's opt-out step also sends the addresses an opted-out person moved off on the site (#18246): which moves are followed, which former address is left alone
 - mailchimp-settings-hunt.md: Bug hunt of Mailchimp's page on Connections (December 2026): pasted key cleaned, list and store ids one path segment, an unreachable Mailchimp not called a wrong key; what read clean, what was left
 - mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - mailchimp-sync-hunt.md: Bug hunt of the MailChimp sync (December 2026): flag cleared on a thrown error, cancelled orders not sent, a refused product passed over, unchecked keys; what read clean, what was left

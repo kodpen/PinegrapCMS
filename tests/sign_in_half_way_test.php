@@ -45,9 +45,7 @@ function _test_half_way_session($user_id)
 
 function test_half_way_other_account_starts_clean()
 {
-	// A password reset link opened in a browser somebody else is signed in
-	// to: the cart, its billing details and the last receipt were shown to
-	// the person who signed in.
+	// Only what pg_session_leave_account() names stays in the session.
 	$_SESSION = _test_half_way_session(5);
 	pg_session_sign_in(9, 'bora');
 
@@ -83,9 +81,7 @@ function test_half_way_guest_and_same_account_keep_the_session()
 
 function test_half_way_cart_past_billing_joins_the_account()
 {
-	// The billing step gives a guest's order a contact. The sign-in then
-	// left the order as it was: not in the account's order history, and lost
-	// with the session.
+	// An order without an account joins it, whatever contact it has.
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
 
 	pg_assert_true(pg_order_joins_at_sign_in(array('user_id' => '0', 'contact_id' => '0')), 'a cart before the billing step');
@@ -97,8 +93,8 @@ function test_half_way_cart_past_billing_joins_the_account()
 
 function test_half_way_cart_is_priced_for_the_account()
 {
-	// Signed in at the order preview, a member paid the guest's price: the
-	// preview reads the lines and the offers as the cart left them.
+	// The first cart or checkout page after the sign-in works the prices and
+	// offers out once, for an open order only.
 	$code = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $argv[1]);
 define('ECOMMERCE_SHIPPING', false);
@@ -136,8 +132,8 @@ PHP;
 
 function test_half_way_form_draft_belongs_to_its_person()
 {
-	// A member's answers stayed in the tab after the sign-out and filled the
-	// form for the next person on the same computer.
+	// An account's draft is shown to that account only; a guest's becomes the
+	// account's at the sign-in.
 	$html = _pg_cf_steps_progress_html(array(array('title' => 'One'), array('title' => 'Two')), 'pg-cf-draft:form:7');
 	pg_assert_true(strpos($html, 'data-pg-draft="pg-cf-draft:form:7" data-pg-draft-person="0"') !== false, 'the page says whose draft it may show');
 	pg_assert_true(strpos(_pg_cf_steps_progress_html(array(array('title' => 'One'), array('title' => 'Two'))), 'data-pg-draft-person') === false, 'nothing where no draft is kept');

@@ -17,8 +17,8 @@ description: Which days and Today lines show a person's own iCal events (ws_pers
 - Before, the 500 cap counted periods from DTSTART: a daily rule older than 500 days (weekly 500 weeks, monthly ~41 years) gave nothing while the feed read "synced" (#9670, issue #9662). Test: `test_workspace_personal_ical_old_rule_in_window`.
 
 ## Which repeat rules are read?
-- DAILY, WEEKLY (with BYDAY), MONTHLY and YEARLY with INTERVAL, COUNT and UNTIL; MONTHLY on the nth weekday (`BYDAY=2TU`, `-1FR`, or one weekday with `BYSETPOS=2`, `ws_personal_ical_nth_weekday()`); a BYMONTHDAY or BYMONTH equal to the start's own day or month, as Outlook writes them, is the plain rule.
-- A weekly rule's week starts on its WKST (Monday when left out): with INTERVAL=2, WKST=SU and BYDAY=SU,MO, as Google and Outlook write a fortnightly event for a week that starts on Sunday, the Sunday and the Monday after it come in the same fortnight. Before, weeks always started on Monday, so that Monday came a week late and every other week was the wrong one. Test: `test_workspace_personal_ical_week_start`.
+- DAILY, WEEKLY (with BYDAY), MONTHLY and YEARLY with INTERVAL, COUNT and UNTIL; MONTHLY on the nth weekday (`BYDAY=2TU`, `-1FR`, or one weekday with `BYSETPOS=2`, `ws_personal_ical_nth_weekday()`); a BYMONTHDAY or BYMONTH equal to the start's own day or month, as Outlook writes them, is the plain rule; a month's last day by `BYMONTHDAY=-1` or BYSETPOS ([[end-of-month-hunt]]).
+- A weekly rule's week starts on its WKST (Monday when left out): with INTERVAL=2, WKST=SU and BYDAY=SU,MO, as Google and Outlook write a fortnightly event for a week that starts on Sunday, the Sunday and the Monday after it come in the same fortnight. Before, that Monday came a week late. Test: `test_workspace_personal_ical_week_start`.
 - Any other rule gives its first occurrence only. Before PR #13576 the Outlook and nth-weekday forms did too, so a monthly meeting begun years ago never showed.
 
 ## Why is a gzip body unpacked with a limit?

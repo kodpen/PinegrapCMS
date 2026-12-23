@@ -631,9 +631,8 @@ function pg_user_ws_load()
  * The writes that close a deleted account's doors which open without a
  * sign-in and name it by its id: its application keys (left without an
  * owner, as "Owner unavailable" already shows them), its calendar address
- * and its browsers' notifications. MySQL 5.7 hands the highest id out again
- * after a restart, and a key or address kept outside the site would then
- * open the new account. Keyed by the table each needs. Pure.
+ * and its browsers' notifications. None of them outlives the account. Keyed
+ * by the table each needs. Pure.
  *
  * @param int $user_id
  * @return array table => query

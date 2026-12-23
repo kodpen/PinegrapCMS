@@ -88,9 +88,8 @@ function test_erp_overdue_badge_counts_invoice_paid_by_a_later_return()
 	pg_assert_contains("SUM(IF(r.issue_date <= '2026-12-15', r.grand_total_base, 0)) AS returned_base", pg_erp_overdue_amount_sql('2026-12-15'), 'the amount takes off only the base of what was returned by today');
 }
 
-// parent_invoice_id has no index: a subquery an invoice reads the whole table
-// again for each of them, and the count stands on every panel page. The
-// returns are summed once per query.
+// The count stands on every panel page: the returns are summed once per query,
+// not with a subquery that runs again for each invoice.
 function test_erp_overdue_reads_the_returns_once()
 {
 	$join = pg_erp_returns_join_sql('2026-12-15');

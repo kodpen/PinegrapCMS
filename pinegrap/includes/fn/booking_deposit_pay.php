@@ -556,21 +556,25 @@ function pg_booking_pay_state_request()
 
     // The session's hold is a booking (or a request) now.
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
-    $row = db_item("SELECT status, order_id, paid_at FROM bookings WHERE id = '$paid' LIMIT 1");
+    $row = db_item("SELECT id, status, order_id, paid_at FROM bookings WHERE id = '$paid' LIMIT 1");
 
+    // booking_paid was taken out of the session above, so the link to change
+    // the booking is given once. A deposit awaiting its refund confirms
+    // nothing and gets none.
     return array('ok' => true, 'state' => 'done', 'status' => is_array($row) ? (string) $row['status'] : '',
-        'message' => pg_booking_pay_done_text($row, pg_booking_texts()));
+        'message' => pg_booking_pay_done_text($row, pg_booking_texts()),
+        'manage' => (is_array($row) && (pg_booking_deposit_view($row)['state'] !== 'refund')) ? pg_booking_widget_manage($paid, time()) : null);
 }
 
 /**
- * The words that end a paid booking in the widget. Pure. A booking whose
+ * The words that end a paid booking in the widget. A booking whose
  * payment came after its hold ran out and found the time taken (a deposit
  * awaiting a refund) or one cancelled meanwhile is told the truth: the time
  * is no longer held and the team gets in touch about the deposit. A card
  * payment still being confirmed leaves the row held: it reads as a request,
  * confirmed when the service's message completes the order.
  *
- * @param array|null $row   bookings row: status, order_id, paid_at
+ * @param array|null $row   bookings row: id, status, order_id, paid_at
  * @param array      $texts as pg_booking_texts()
  * @return string
  */
@@ -583,5 +587,5 @@ function pg_booking_pay_done_text($row, $texts)
         return lang('Your payment arrived after the time we kept for you ran out, and the time is no longer held for you. Our team will get in touch with you about your deposit.');
     }
 
-    return pg_booking_widget_done_text(($status === 'confirmed') ? 'confirmed' : 'requested', $texts);
+    return pg_booking_widget_done_text(($status === 'confirmed') ? 'confirmed' : 'requested', $texts, (int) ($row['id'] ?? 0));
 }

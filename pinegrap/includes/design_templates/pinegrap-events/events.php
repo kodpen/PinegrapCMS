@@ -45,7 +45,7 @@ $event_pages = array();
 // with the ISO weekday given (1 = Monday), plus $weeks weeks. Each is a
 // record of the Events form, edited or deleted like any other.
 $event_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);

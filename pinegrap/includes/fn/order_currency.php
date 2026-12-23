@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The move to another base currency (its orders' part loads on demand).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move.php');
+
 // Seconds of a general job tick the fill of the older marketplace orders may
 // use.
 define('PG_ORDER_CURRENCY_FILL_SECONDS', 5);
@@ -238,8 +241,51 @@ function pg_order_charged_for($code, $order_date)
 }
 
 /**
+ * The move to another base currency under way (base_move.php), null when
+ * none is. Read once a request.
+ *
+ * @return array|null
+ */
+function pg_order_open_move()
+{
+    static $read = null;
+    static $move = null;
+
+    if ($read === null) {
+        $read = true;
+        $move = function_exists('pg_config_text') ? pg_base_move_decode(pg_config_text('base_currency_move')) : null;
+        $move = pg_base_move_is_open($move) ? $move : null;
+    }
+
+    return $move;
+}
+
+/**
+ * An order the move to another base currency has not reached yet
+ * (base_move_orders.php), as the move will leave it; any other order as it
+ * is. Asks for the move only for an order without a charged currency whose
+ * row says which order it is and when it was placed.
+ *
+ * @param array $order  id, status, order_date, charged_currency
+ * @return array
+ */
+function pg_order_in_move($order)
+{
+    if (!is_array($order) || !isset($order['id'], $order['status'], $order['order_date'])
+        || (pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '') !== '')
+        || (pg_order_open_move() === null)) {
+        return $order;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_orders.php');
+
+    return pg_base_move_order_read($order, pg_order_open_move());
+}
+
+/**
  * The currency an order's amounts are in: its charged currency, the base
- * one when it has none. Pure.
+ * one when it has none. An old order a move of the base has not reached yet
+ * is still in the old base (pg_order_in_move()).
  *
  * @param array  $order  charged_currency
  * @param string $base   BASE_CURRENCY_CODE
@@ -247,6 +293,7 @@ function pg_order_charged_for($code, $order_date)
  */
 function pg_order_amount_currency($order, $base)
 {
+    $order = pg_order_in_move($order);
     $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
 
     return ($code === '') ? pg_order_currency_code($base) : $code;
@@ -255,7 +302,7 @@ function pg_order_amount_currency($order, $base)
 /**
  * One of an order's amounts in base minor units: as it is when the order is
  * in the base currency, times its rate rounded when it is in another, 0 when
- * that rate is not known. Pure.
+ * that rate is not known. Pure but for pg_order_in_move().
  *
  * @param int    $amount  minor units of the order's currency
  * @param array  $order   charged_currency, charged_rate
@@ -264,6 +311,7 @@ function pg_order_amount_currency($order, $base)
  */
 function pg_order_base_amount($amount, $order, $base = null)
 {
+    $order = pg_order_in_move($order);
     $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
     $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
 
@@ -283,7 +331,7 @@ function pg_order_base_amount($amount, $order, $base = null)
  * unit is worth) for another, null when that rate is 0 or missing. A null
  * rate means no card may pay the order and no refund of it may become
  * credit: taking a base balance as units of another currency would give or
- * take the wrong value. Pure.
+ * take the wrong value. Pure but for pg_order_in_move().
  *
  * @param array       $order  charged_currency, charged_rate
  * @param string|null $base   BASE_CURRENCY_CODE when omitted
@@ -291,6 +339,7 @@ function pg_order_base_amount($amount, $order, $base = null)
  */
 function pg_order_card_rate($order, $base = null)
 {
+    $order = pg_order_in_move($order);
     $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
     $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
 
@@ -317,7 +366,9 @@ function pg_order_card_rate_for($order_id)
         return 1.0;
     }
 
-    $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+    // While the base moves, whether the order was placed before it counts.
+    $placed = (pg_order_open_move() === null) ? '' : 'id, status, order_date, ';
+    $order = db_item("SELECT " . $placed . "charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
 
     return $order ? pg_order_card_rate($order) : 1.0;
 }
@@ -809,7 +860,9 @@ function pg_order_currency_fill_next($cursor, $last_id, $read, $batch)
  * a time, the place kept in config_text after every batch, so the next run
  * goes on where this one stopped. Once through, the marker says so and a
  * run reads nothing more. An order that has a charged currency is never
- * written again, so a run twice changes nothing. Waits for the columns.
+ * written again, so a run twice changes nothing. Waits for the columns, and
+ * for a move to another base currency: an order still without its currency
+ * then gets it from the move, and the old base's rates are not today's.
  *
  * @param float $seconds
  * @return array  the cursor as left (pg_order_currency_fill_cursor())
@@ -819,6 +872,10 @@ function pg_order_currency_fill_run($seconds = PG_ORDER_CURRENCY_FILL_SECONDS)
     $cursor = pg_order_currency_fill_cursor(pg_config_text('order_currency_fill'));
 
     if ($cursor['done'] || !pg_schema_has('config_text') || !pg_order_charged_ready()) {
+        return $cursor;
+    }
+
+    if (pg_base_move_is_open(pg_base_move_decode((string) pg_base_move_read()))) {
         return $cursor;
     }
 

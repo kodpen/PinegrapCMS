@@ -367,9 +367,9 @@
 
     // The tables as rows (name, channel, row count), filtered by the search.
     Editor.prototype.dataTableRows = function (list) {
-        var self = this, words = String(this.dataPick ? this.dataPick.search : '').toLowerCase().trim();
+        var self = this, fold = window.pgFoldTR || function (text) { return String(text).toLowerCase(); }, words = fold(this.dataPick ? this.dataPick.search : '').trim();
         var shown = (this.dataTables || []).filter(function (x) {
-            return !words || (String(x.name) + ' ' + String(x.channel || '')).toLowerCase().indexOf(words) >= 0;
+            return !words || fold(String(x.name) + ' ' + String(x.channel || '')).indexOf(words) >= 0;
         });
 
         list.textContent = '';

@@ -142,9 +142,9 @@ function test_search_shared_kinds_address()
 	pg_assert_same('/pinegrap/edit_page.php?id=7', pg_panel_search_address('form', 7, '/pinegrap/'), 'a form by its page');
 	pg_assert_same('/pinegrap/edit_user.php?id=7', pg_panel_search_address('user', 7, '/pinegrap/'), 'a user');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_panel_search.js');
 	pg_assert_true(strpos($js, 'TYPE_META') === false, 'the browser holds no address');
-	pg_assert_contains('leave(r.url)', $js, 'it opens the one the server sent');
+	pg_assert_contains('leave(item.url)', $js, 'it opens the one the server sent');
 }
 
 function test_search_shared_kinds_scope()

@@ -134,6 +134,25 @@ function pg_dashboard_days_back($midnight, $days)
     return (int) strtotime('-' . (int) $days . ' days', (int) $midnight);
 }
 
+// The same moment a year earlier. 29 February, which the year before does not
+// have, is set against 28 February; "-1 year" alone runs over to 1 March.
+function pg_dashboard_year_back($time)
+{
+    return (int) strtotime((date('m-d', (int) $time) === '02-29') ? '-1 year -1 day' : '-1 year', (int) $time);
+}
+
+// Where the last year's window of a period starts: $days days that end on the
+// day a year before $midnight, the period's last. They start on the same date
+// a year back, or a day before it when the period holds a 29 February, so the
+// window is never a day shorter than the period.
+function pg_dashboard_year_back_start($midnight, $days)
+{
+    return min(
+        pg_dashboard_year_back(pg_dashboard_days_back($midnight, $days - 1)),
+        pg_dashboard_days_back(pg_dashboard_year_back($midnight), $days - 1)
+    );
+}
+
 // The address of a list screen opened on the period a dashboard figure
 // counted. The list screens copy every request value into their session, so
 // the start_/stop_ date parts replace whatever range an earlier visit left

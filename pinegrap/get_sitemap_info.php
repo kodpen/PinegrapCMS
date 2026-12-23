@@ -794,8 +794,12 @@ function get_sitemap_info(&$records = null) {
                 continue;
             }
 
+            // A group is not opened by its address on the home page, nor
+            // beside a record view that reads the address.
+            $groups_shut = $host_is_home || pg_sw_record_reads_segment(pg_sw_page_widgets($host_id));
+
             foreach (get_catalog_items_for_sitemap($product_group_id, ($detail != null)) as $catalog_item) {
-                $target = pg_sitemap_widget_catalog_item_target($catalog_item, $host_is_home);
+                $target = pg_sitemap_widget_catalog_item_target($catalog_item, $groups_shut);
 
                 if ($target === '') {
                     continue;
@@ -872,10 +876,10 @@ function get_sitemap_info(&$records = null) {
                     $filter_sql = pg_sw_list_record_filter_clause($form_page_id, $cfg, $record_view['cfg'], $detail_page_id);
                     $filter_join = $filter_sql['join'];
 
-                    // A record of a form with pretty URLs on is listed under
-                    // its name, the address its page names as canonical.
+                    // A record is listed under the address its page names as
+                    // canonical: its name where the page answers for it.
                     $detail_page_name = $indexable_pages[$detail_page_id]['page_name'];
-                    $pretty = pg_sw_form_pretty_urls($form_page_id);
+                    $pretty = pg_sw_record_named_on_page($detail_page_id, $form_page_id);
 
                     foreach ((array) db_items(
                         "SELECT forms.id, forms.reference_code, forms.address_name, forms.last_modified_timestamp

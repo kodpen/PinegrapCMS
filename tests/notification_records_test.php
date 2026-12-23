@@ -47,6 +47,8 @@ function _notification_records_db()
 		18 => array('goal_reached', 'week', '', '', '9'), // not a record
 		19 => array('form_submited', '', '', '', ''),     // names no record
 		20 => array('custom', '7', '', '', ''),
+		21 => array('access_waits', '', '9', '', ''),    // order 9 is gone
+		22 => array('access_waits', '', '1', '', ''),
 	);
 
 	foreach ($rows as $id => $r) {
@@ -75,7 +77,7 @@ function test_notification_record_where_binds_by_action()
 	$db = _notification_records_db();
 
 	pg_assert_same(array(11), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('form_id', 7) . ' ORDER BY id'), 'form 7');
-	pg_assert_same(array(12, 14), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('order_id', array('7', 9, 9)) . ' ORDER BY id'), 'orders 7 and 9');
+	pg_assert_same(array(12, 14, 21), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('order_id', array('7', 9, 9)) . ' ORDER BY id'), 'orders 7 and 9');
 	pg_assert_same(array(15, 16), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('comment_id', array(1, 8)) . ' ORDER BY id'), 'comments');
 	pg_assert_same(array(17), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('product_id', array(5, 9)) . ' ORDER BY id'), 'product 9 is a goal target, not an out-of-stock row');
 }
@@ -101,7 +103,7 @@ function test_notification_record_orphans()
 		pg_assert_true($db->exec($statement) !== false, 'runs: ' . $statement);
 	}
 
-	pg_assert_same(array(10, 13, 16, 18, 19, 20), _notification_records_ids($db, 'SELECT id FROM notifications ORDER BY id'), 'rows left');
+	pg_assert_same(array(10, 13, 16, 18, 19, 20, 22), _notification_records_ids($db, 'SELECT id FROM notifications ORDER BY id'), 'rows left');
 	pg_assert_same(array(10), _notification_records_ids($db, 'SELECT notification_id FROM notification_reads ORDER BY notification_id'), 'reads left');
 
 	$changed = 0;
@@ -299,5 +301,5 @@ function test_notification_record_order_takes_its_invoice_notice()
 	$db->exec("INSERT INTO notifications VALUES (31, 'erp_auto_invoice', '', '2', '', '')");
 	$db->exec("INSERT INTO notifications VALUES (32, 'erp_money', '9', '', '', '')");
 
-	pg_assert_same(array(14, 30), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('order_id', 9) . ' ORDER BY id'));
+	pg_assert_same(array(14, 21, 30), _notification_records_ids($db, 'SELECT id FROM notifications WHERE ' . pg_notification_record_where('order_id', 9) . ' ORDER BY id'));
 }

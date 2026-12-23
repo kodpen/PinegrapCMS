@@ -42,20 +42,20 @@ function ws_calendar_feed_test_item($overrides = array())
 // Backslash, semicolon, comma and line breaks escaped; control characters dropped, broken UTF-8 replaced.
 function test_workspace_calendar_feed_text_escapes()
 {
-	pg_assert_same('a\\\\b\\;c\\,d\\ne', ws_ics_text("a\\b;c,d\ne"), 'the four escapes');
-	pg_assert_same('one\\ntwo\\nthree', ws_ics_text("one\r\ntwo\rthree"), 'CRLF and CR read as one break');
-	pg_assert_same("tab\tkept", ws_ics_text("tab\tkept\x07"), 'bell dropped, tab kept');
-	pg_assert_same('Şükrü: ödeme', ws_ics_text('Şükrü: ödeme'), 'colon and UTF-8 untouched');
-	pg_assert_true(mb_check_encoding(ws_ics_text("ok\xC3"), 'UTF-8'), 'broken UTF-8 made whole');
+	pg_assert_same('a\\\\b\\;c\\,d\\ne', pg_ics_text("a\\b;c,d\ne"), 'the four escapes');
+	pg_assert_same('one\\ntwo\\nthree', pg_ics_text("one\r\ntwo\rthree"), 'CRLF and CR read as one break');
+	pg_assert_same("tab\tkept", pg_ics_text("tab\tkept\x07"), 'bell dropped, tab kept');
+	pg_assert_same('Şükrü: ödeme', pg_ics_text('Şükrü: ödeme'), 'colon and UTF-8 untouched');
+	pg_assert_true(mb_check_encoding(pg_ics_text("ok\xC3"), 'UTF-8'), 'broken UTF-8 made whole');
 }
 
 // At most 75 octets a line, a space before every continuation, never inside a character.
 function test_workspace_calendar_feed_fold_keeps_characters_whole()
 {
-	pg_assert_same('SUMMARY:short', ws_ics_fold('SUMMARY:short'), 'short line untouched');
+	pg_assert_same('SUMMARY:short', pg_ics_fold('SUMMARY:short'), 'short line untouched');
 
 	$line = 'DESCRIPTION:' . str_repeat('ğ', 60);
-	$folded = ws_ics_fold($line);
+	$folded = pg_ics_fold($line);
 	$parts = explode("\r\n", $folded);
 
 	pg_assert_true(count($parts) > 1, 'long line folded');

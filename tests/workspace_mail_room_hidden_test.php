@@ -177,6 +177,7 @@ function workspace_mail_room_hidden_test_readers()
 		// The agent channels a task can sit in.
 		'includes/workspace/tasks.php::ws_tasks_agent_channels'            => array('kinds'),
 		// The channels of the counted tasks, each asked ws_can_read_channel().
+		'includes/workspace/my_tasks_over_limit.php::ws_my_tasks_visible_sql'               => array('id'),
 		'includes/workspace/tasks.php::ws_tasks_view_counts'               => array('id'),
 		// The agent channels whose posters keep the general memory.
 		'includes/workspace/channel_memory.php::ws_memory_general_can'     => array('kinds'),

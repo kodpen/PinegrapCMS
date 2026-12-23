@@ -972,7 +972,9 @@ function ws_assist_diff($viewer, $change_id)
  * field's value again. The value is checked as a proposed one is, kept on
  * the change in place of the assistant's, and the job's log gets an edited
  * line naming the person, so the card redraws and its row says the change
- * was edited once it is approved.
+ * was edited once it is approved. The field take_out is a card of pictures
+ * for many products (bulk_pictures.php) losing the row of the product the
+ * value names.
  *
  * @param array  $viewer
  * @param int    $change_id
@@ -982,6 +984,10 @@ function ws_assist_diff($viewer, $change_id)
  */
 function ws_assist_change_edit($viewer, $change_id, $name, $value)
 {
+    if ((string) $name === 'take_out') {
+        return ws_bulk_pictures_take_out($viewer, (int) $change_id, (int) $value);
+    }
+
     $context = ws_assist_diff_context($viewer, $change_id);
 
     if ($context === null) {

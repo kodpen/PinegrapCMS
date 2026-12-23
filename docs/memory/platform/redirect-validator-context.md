@@ -16,7 +16,7 @@ description: Redirect validation corner rules: leave escape_url() alone, validat
 - An address with a scheme is accepted only if it starts with our own prefix, and the prefix is stripped. Prefix match alone is not enough (`https://site.com.evil.com` shares it): the prefix must be followed immediately by `/`, `?` or `#`.
 - A relative path without a leading slash is resolved against the running script's directory (as the browser does for `href`). Pasting it raw onto `HOSTNAME` is the subdomain attack above.
 - Comparison is plain string; with `parse_url` + rebuild, square brackets in the query string risk being rewritten.
-- Whatever is left then goes through `pg_safe_redirect_path()` before `HOSTNAME` (`includes/fn/core.php`), so every `go()` call is covered.
+- Whatever is left then goes through `pg_safe_redirect_path()` before `HOSTNAME` (`includes/fn/request_scheme.php`), so every `go()` call is covered.
 - The one redirect input exempted as "server-generated" is `$_SERVER['PHP_SELF']` (always starts with `/`). Exempt nothing else on that ground.
 
 ## Should I write my own check?

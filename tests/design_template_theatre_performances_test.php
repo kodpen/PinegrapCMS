@@ -96,7 +96,7 @@ function test_theatre_performances_form_and_samples()
 	pg_assert_same($d['access'], $controls['access']['options'], 'the access kinds');
 	pg_assert_same($d['states'], $controls['ticket_state']['options'], 'the ticket states');
 	pg_assert_true(!empty($controls['featured']['cf']['office_use_only']), 'featured is the theatre\'s own choice');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	foreach ($form['sample_records'] as $n => $r) {
 		pg_assert_true(in_array($r['production'], $d['production_titles'], true), "sample $n: names a production by title");

@@ -1583,6 +1583,12 @@ function pg_site_push_queue_run($budget_seconds = 10)
 
             $results = pg_site_push_deliver_many($endpoints);
 
+            // The answers take seconds. A database restarted meanwhile would
+            // leave the rows waiting, and the next pass would push them again.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
+
             foreach ($due as $index => $row) {
                 $message_id = (int) $row['message_id'];
                 $subscription_id = (int) $row['subscription_id'];

@@ -316,8 +316,21 @@ function ws_record_ai_tables($asker)
 }
 
 /**
+ * A text as the row search compares it: case aside, i, I, ı and İ one letter
+ * and the marks of Latin letters dropped, as the LIKE that read the row drops
+ * them, so "yildiz" and "sise" keep the rows of "Yıldız" and "Şişe". Pure.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function ws_record_ai_fold($text)
+{
+    return pg_transliterate_to_ascii(ws_fold((string) $text));
+}
+
+/**
  * Whether a row's cells hold a word: a text, number or list item of a
- * cell, case aside. Pure.
+ * cell, both read with ws_record_ai_fold(). Pure.
  *
  * @param array  $cells column id => value
  * @param string $word
@@ -325,7 +338,7 @@ function ws_record_ai_tables($asker)
  */
 function ws_record_ai_cells_hold($cells, $word)
 {
-    $word = trim((string) $word);
+    $word = ws_record_ai_fold(trim((string) $word));
 
     if ($word === '') {
         return false;
@@ -338,7 +351,7 @@ function ws_record_ai_cells_hold($cells, $word)
         }
 
         foreach ((is_array($value) ? $value : array($value)) as $item) {
-            if ((is_string($item) || is_int($item) || is_float($item)) && (mb_stripos((string) $item, $word) !== false)) {
+            if ((is_string($item) || is_int($item) || is_float($item)) && (mb_strpos(ws_record_ai_fold($item), $word) !== false)) {
                 return true;
             }
         }
@@ -398,7 +411,7 @@ function ws_record_ai_cells_labelled($columns, $cells)
  */
 function ws_record_ai_status_like($status_columns, $word)
 {
-    $word = trim((string) $word);
+    $word = ws_record_ai_fold(trim((string) $word));
     $out = array();
 
     if ($word === '') {
@@ -411,7 +424,7 @@ function ws_record_ai_status_like($status_columns, $word)
         foreach ((array) ($options['choices'] ?? array()) as $choice) {
             $key = is_array($choice) ? (string) ($choice['key'] ?? '') : '';
 
-            if (preg_match('/^[a-z0-9_-]{1,32}$/', $key) && (mb_stripos((string) ($choice['label'] ?? ''), $word) !== false)) {
+            if (preg_match('/^[a-z0-9_-]{1,32}$/', $key) && (mb_strpos(ws_record_ai_fold($choice['label'] ?? ''), $word) !== false)) {
                 $out[] = "(table_id = '" . (int) $column['table_id'] . "' AND cells LIKE '%\"" . (int) $column['id'] . "\":\"" . $key . "\"%')";
             }
         }
@@ -605,7 +618,7 @@ function ws_record_ai_rows_search($asker, &$state, $tries)
         WHERE table_id IN ('" . implode("','", array_keys($tables)) . "') AND type = 'status'");
 
     foreach ($tries as $try) {
-        $like = array_merge(array("cells LIKE '%" . e(escape_like(trim($try))) . "%'"), ws_record_ai_status_like($status_columns, $try));
+        $like = array_merge(array(ws_text_like_sql('cells', trim($try))), ws_record_ai_status_like($status_columns, $try));
         $records = (array) db_items("SELECT * FROM ws_wtable_rows
             WHERE table_id IN ('" . implode("','", array_keys($tables)) . "')
             AND (" . implode(' OR ', $like) . ")

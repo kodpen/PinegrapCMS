@@ -1145,6 +1145,12 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	$outcome = api_http_post($hook['url'], $body, $headers, 10);
 
+	// A database restarted while the receiver answered would leave the row
+	// queued, and the same event would be delivered again.
+	if (function_exists('pg_db_guard_wait_back')) {
+		pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+	}
+
 	$attempts = (int)$row['attempts'] + 1;
 
 	if ($outcome['ok']) {

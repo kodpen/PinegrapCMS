@@ -20,7 +20,7 @@ description: Refund and cancel amounts on the dashboard 'To refund' lane, the or
 - `pg_return_refund_plan()`'s `order` is a cut-down row; it must hold `charged_currency`, or all of these read as base money.
 - The order screen's notice after "Give it as store credit" names the refund with the order and the credit in base; PayTR's refund log line writes the order's currency code after the figure.
 - Store credit stays base and is named without the order. Before, a €50 market order's refund mail read ₺50,00 (tests/return_refund_currency_test.php).
-- Personal data export, the PDF summary's Orders table (`_pg_privacy_export_order_currency()`, `includes/fn/privacy_export.php`): the total carries `BASE_CURRENCY_CODE`, or `currency_code` on a marketplace order. Before, it printed `currency_code` for every order (#7148, `tests/privacy_export_test.php`).
+- Personal data export: each order in the currency it was charged in (`order-currency-screens.md`).
 
 ## What was the symptom?
 - A 1.200 TL order whose buyer browsed in EUR read "1.200,00 EUR" in these texts, and two buyers with different display currencies made the lane say "In several currencies" instead of the sum. Pinned by `tests/refund_amounts_currency_test.php`.

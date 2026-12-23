@@ -651,6 +651,32 @@ function api_files_create($params) {
 		'bytes' => strlen($bytes)
 	));
 
+	// Found before the file is in the directory: a query that fails here ends
+	// the request.
+	$attachment = 0;
+
+	if ($upload_field !== null) {
+
+		$folder = (int)$upload_field['upload_folder_id'];
+
+		// Served by get_file.php only to people who may see the record, as
+		// every upload a submitted form names (pg_submitted_form_store_upload()).
+		$attachment = 1;
+
+	} else {
+
+		$folder = ($form_id > 0) ? api_form_picture_folder($form_id) : 0;
+
+		if ($folder <= 0) {
+
+			$folder = api_files_upload_folder();
+
+		}
+
+	}
+
+	$dimensions = api_files_dimensions_ready();
+
 	// Same name rules as an upload through the panel: the reserved names, the
 	// neutralised extension, the ASCII fold, and a [1] suffix when the name is
 	// already taken by a file or a page.
@@ -743,50 +769,42 @@ function api_files_create($params) {
 
 	@clearstatcache(true, $destination);
 
-	$attachment = 0;
+	// The database may have closed the connection while the picture was worked
+	// on. When it stays away, the record below is refused and the file goes.
+	pg_db_guard_wait_back(20);
 
-	if ($upload_field !== null) {
+	$values = array(
+		'folder'      => $folder,
+		'description' => isset($params['description']) ? (string)$params['description'] : '',
+		'size'        => (int)filesize($destination),
+		'user'        => (int)$app['owner']['id'],
+		'attachment'  => $attachment
+	);
 
-		$folder = (int)$upload_field['upload_folder_id'];
+	if ($dimensions && ($width !== null)) {
 
-		// Served by get_file.php only to people who may see the record, as
-		// every upload a submitted form names (pg_submitted_form_store_upload()).
-		$attachment = 1;
+		$values += array(
+			'optimized'            => (string)$optimized,
+			'image_width'          => $width,
+			'image_height'         => (int)$height,
+			'optimization_percent' => 0
+		);
 
-	} else {
+	}
 
-		$folder = ($form_id > 0) ? api_form_picture_folder($form_id) : 0;
+	$id = pg_file_record_new($destination, $file_name, $extension, $values);
 
-		if ($folder <= 0) {
+	if (!$id) {
 
-			$folder = api_files_upload_folder();
+		if (function_exists('api_fault_query_record')) {
+
+			api_fault_query_record(mysqli_error(db::$con));
 
 		}
 
-	}
-
-	$columns = "name, folder, description, type, size, user, attachment, timestamp";
-
-	$values = "'" . escape($file_name) . "',
-		'" . $folder . "',
-		'" . escape(isset($params['description']) ? $params['description'] : '') . "',
-		'" . escape($extension) . "',
-		'" . (int)filesize($destination) . "',
-		'" . (int)$app['owner']['id'] . "',
-		'" . $attachment . "',
-		UNIX_TIMESTAMP()";
-
-	if (api_files_dimensions_ready() && ($width !== null)) {
-
-		$columns .= ", optimized, image_width, image_height, optimization_percent";
-
-		$values .= ", '" . $optimized . "', '" . $width . "', '" . $height . "', '0'";
+		api_fail_server(pg_file_not_recorded_message($file_name));
 
 	}
-
-	api_exec("INSERT INTO files (" . $columns . ") VALUES (" . $values . ")");
-
-	$id = api_insert_id();
 
 	pg_audit_record('create', 'files', (int)$id);
 

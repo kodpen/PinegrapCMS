@@ -148,7 +148,7 @@ function test_restaurant_refresh_calendar()
 
 	$days = array();
 	foreach (pg_design_template_events($tpl)['items'] as $e) {
-		$days[$e['name']] = date('Y-m-d', pg_calendar_days_later($e['day'], time())) . ' ' . $e['start'];
+		$days[$e['name']] = date('Y-m-d', pg_calendar_days_later($e['day'], pg_design_template_now())) . ' ' . $e['start'];
 	}
 	$records = _test_rtr_page('event_new')['form']['sample_records'];
 	pg_assert_same(count($records), count($days), 'every event of the events page is in the calendar');
