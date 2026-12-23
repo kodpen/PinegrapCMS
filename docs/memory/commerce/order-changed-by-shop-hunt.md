@@ -30,7 +30,7 @@ module: shipment_correction
 - The printed order, the customer's order page and the shipping report read them live; the packing slip shows none. Two people saving one order: `order-screen-opened-earlier.md`.
 
 ## What was left?
-- An invoice copies the order's ship date once: correcting the date later leaves the invoice, and the e-document sent from it, on the old day, and no screen says so (#18586). A delivery note keeps its own date by design.
+- An invoice copied the order's ship date once and stayed on the old day after a correction (#18586): it follows the order now while its e-document has not gone (`erp/erp-shipment-date-follows-order.md`). A delivery note keeps its own date by design.
 - An address without a number has no parcel to correct; a delivery date corrected there announces again (`shipment-write-path.md`).
 
 Related: docs/memory/commerce/shipment-write-path.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md

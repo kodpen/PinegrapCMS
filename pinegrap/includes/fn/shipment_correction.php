@@ -4,11 +4,14 @@
  *
  * What a correction made on an order's shipping details does to the parcels
  * the first entry was recorded on: the delivery date, the tracking number and
- * the ship date. Used by update_order() only, so the order screen, the API, the Workspace and the imports follow
- * one rule. A time a carrier reported is never moved by a typed day. Also
+ * the ship date, and the ship date the order's ERP invoice states. Used by
+ * update_order(), so the order screen, the API, the Workspace and the imports
+ * follow one rule; a marketplace poll (mp_order_mark_dates()) uses the
+ * invoice's part. A time a carrier reported is never moved by a typed day. Also
  * the audit trail's line of the change.
  *
- * Loaded by update_order.php, not by functions.php.
+ * Loaded by update_order.php and includes/api/outbound/orders.php, not by
+ * functions.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -340,4 +343,58 @@ function pg_shipment_correction_audit_read($order_id)
             FROM shipping_tracking_numbers WHERE (" . $order . ") AND (TRIM(number) != '') ORDER BY id"),
         (array) db_items("SELECT id, ship_to_id, product_name, shipped_quantity, show_shipped_quantity
             FROM order_items WHERE (" . $order . ") AND (ship_to_id > 0) ORDER BY id"));
+}
+
+/**
+ * Whether an order has an ERP invoice standing, with the ERP loaded when it
+ * does.
+ *
+ * @param  int $order_id
+ * @return bool
+ */
+function pg_shipment_correction_invoiced($order_id)
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED
+        || !db_value("SELECT id FROM erp_invoices WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled' LIMIT 1")) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return true;
+}
+
+/**
+ * The ship date an order's ERP invoice would state now, read before a save
+ * writes the addresses (pg_shipment_correction_invoice_follow()).
+ *
+ * @param  int $order_id
+ * @return string|null 'Y-m-d' or '0000-00-00', null for an order without an
+ *                     invoice
+ */
+function pg_shipment_correction_invoice_date($order_id)
+{
+    return pg_shipment_correction_invoiced($order_id) ? erp_order_shipment((int) $order_id)['shipment_date'] : null;
+}
+
+/**
+ * Carries the ship date just written on an order onto its ERP invoice
+ * (erp_invoice_ship_date_follow()). The order is saved by then and stays
+ * saved whatever goes wrong here.
+ *
+ * @param  int    $order_id
+ * @param  string $before   pg_shipment_correction_invoice_date() before the save
+ * @return void
+ */
+function pg_shipment_correction_invoice_follow($order_id, $before)
+{
+    try {
+        if (pg_shipment_correction_invoiced($order_id)) {
+            erp_invoice_ship_date_follow((int) $order_id, (string) $before);
+        }
+    } catch (Throwable $error) {
+        pg_error_write(pg_error_entry('error', get_class($error),
+            'Ship date of the invoice of order ' . (int) $order_id . ': ' . $error->getMessage(),
+            $error->getFile(), $error->getLine(), pg_error_trace_short($error->getTrace())));
+    }
 }

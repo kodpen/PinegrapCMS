@@ -124,6 +124,8 @@ $output_order = ((int) $waybill['order_id'] > 0)
     ? erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null)
     : $empty;
 
+$ship_date_line = erp_waybill_ship_date_line($waybill);
+
 $output_lines = '';
 foreach ($lines as $line) {
     $quantity = erp_quantity_text($line['quantity']);
@@ -272,6 +274,7 @@ pg_page_shell([
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Shipment Date') . '</div>
                                 <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h($ship_time) . '</span>' : '') . '</div>
+                                ' . (($ship_date_line !== '') ? '<div class="small fg-secondary">' . h($ship_date_line) . '</div>' : '') . '
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Order') . '</div>
