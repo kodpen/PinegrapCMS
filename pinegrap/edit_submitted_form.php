@@ -191,6 +191,8 @@ if (!$_POST) {
             INET_NTOA(forms.ip_address) as ip_address,
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
+            contacts.id as contact_id,
+            CONCAT(contacts.first_name, ' ', contacts.last_name) as contact_name,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
@@ -224,6 +226,8 @@ if (!$_POST) {
     $ip_address = $row['ip_address'];
     $form_editor_username = $row['form_editor_username'];
     $member_id = $row['member_id'];
+    $contact_id = (int) $row['contact_id'];
+    $contact_name = (string) $row['contact_name'];
     $submitted_username = $row['submitted_username'];
     $submitted_timestamp = $row['submitted_timestamp'];
     $last_modified_username = $row['last_modified_username'];
@@ -542,6 +546,7 @@ if (!$_POST) {
                                 . pg_submitted_form_status_row(lang('Reference Code'), $reference_code)
                                 . pg_submitted_form_status_row(lang('Custom Form'), h($form_name))
                                 . pg_coll_rows_parent_row(pg_coll_rows_parent_of($custom_form_page_id, $reference_code))
+                                . pg_submitted_form_contact_row($contact_id, $contact_name, pg_can_open_contact($user, $contact_id))
                                 . $output_quiz_score_row
                                 . $output_payment
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
@@ -618,7 +623,14 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
         $reply_message = is_string($_POST['reply_message'] ?? null) ? $_POST['reply_message'] : '';
-        $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+
+        // A colleague answered after this screen was opened: their reply is
+        // shown and the text stays; the next press sends it.
+        $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
+
+        $reply_error = ($reply_newer !== null)
+            ? lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))))
+            : pg_form_reply_send($id, (int) $user['id'], $reply_message);
 
         if ($reply_error === '') {
             $liveform->add_notice(h(lang('The reply was sent.')));

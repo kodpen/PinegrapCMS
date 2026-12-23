@@ -106,6 +106,8 @@ function design_template_bundle_test_load()
 		. 'function pg_schema_has($table, $column = "") { return true; }'
 		. 'function pg_pb_zones() { return array(); }'
 		. 'function pg_pb_create_product($product, $relations = array()) { return \PgTestTplBundle::product($product); }'
+		. 'function pg_catalog_open_parent($id) { return array("id" => $id, "reason" => ""); }'
+		. 'function pg_catalog_bin_live_sql($table) { return ""; }'
 		. 'function prepare_catalog_item_address_name($name) { return $name; }'
 		. 'function pg_bundles_ready() { return \PgTestTplBundle::$ready; }'
 		. 'function pg_bundle_is_component($id) { return false; }'

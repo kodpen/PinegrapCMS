@@ -28,6 +28,7 @@ if (!validate_erp_access($user)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/invoice_order_form.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_invoice');
@@ -53,7 +54,7 @@ if (!$_POST) {
     $limit = 500;
 
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
-            orders.billing_first_name, orders.billing_last_name, orders.billing_company,
+            orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_email_address,
             orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, orders.type,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
@@ -85,24 +86,13 @@ if (!$_POST) {
     $order_options = array(lang('Choose an order') => '');
 
     foreach ($open_orders as $order) {
-        // The billing name the customer typed; a counter sale has none, so
-        // the contact's or the account's name stands in.
-        $who = trim((string) $order['billing_company']);
-        if ($who === '') {
-            $who = trim($order['billing_first_name'] . ' ' . $order['billing_last_name']);
-        }
-        if ($who === '') {
-            $who = (trim((string) $order['contact_company']) !== '') ? trim((string) $order['contact_company']) : trim((string) $order['contact_name']);
-        }
-        if ($who === '') {
-            $who = trim((string) $order['account_title']);
-        }
-        if (($who !== '') && ((string) $order['type'] === 'local')) {
-            $who .= ' (' . lang('local sale') . ')';
+        $name = erp_order_picker_label($order);
+        if ((string) $order['type'] === 'local') {
+            $name .= ' (' . lang('local sale') . ')';
         }
 
         // liveform prints option labels as-is and the billing name was typed by the customer.
-        $label = h('#' . $order['order_number'] . ' - ' . $who . ' - ' . erp_order_amount_out((int) $order['total'], $order));
+        $label = h($name . ' - ' . erp_order_amount_out((int) $order['total'], $order));
 
         if (pg_order_awaiting_payment($order)) {
             $label .= h(' — ' . lang('awaiting payment'));

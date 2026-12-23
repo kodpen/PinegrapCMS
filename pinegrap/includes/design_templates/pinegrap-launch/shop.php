@@ -153,9 +153,9 @@ foreach (array_keys($models) as $key) $buy_models[] = $buy_model($key);
 $promise_cols = array();
 foreach ($buy_promises as $p) {
     $promise_cols[] = $col(array(
-        $el('div', 'd-flex align-items-start gap-3', $p['title'], array(
+        $el('div', 'd-flex align-items-start gap-3 tpl-large-wrap', $p['title'], array(
             $icon_tile($p['icon']),
-            $el('div', '', lang('Text'), array(
+            $el('div', 'tpl-large-fit', lang('Text'), array(
                 $heading('h3', $p['title'], 'h6 fw-semibold mb-1'),
                 $para($p['text'], 'small text-body-secondary mb-0'),
             )),

@@ -1437,7 +1437,17 @@ if (!$_POST) {
 
         $username = $_POST['username'];
 
+        $was_in_panel = pg_panel_entry_open($audit_user_id);
+
         pg_user_update($audit_user_id, $_POST, array('id' => $user['id'], 'role' => $user['role']));
+
+        // A member of the site raised to the panel starts, as a new account
+        // does, with the notifications kept so far read: none of them waited
+        // for this person.
+        if (!$was_in_panel && pg_panel_entry_open($audit_user_id)) {
+            include_once(dirname(__FILE__) . '/includes/notifications.php');
+            pg_notification_seed_user($audit_user_id);
+        }
 
         // The session keeps its own copy of the username from sign-in; the
         // greeting, the account menu, the Site Log and the developer lock
@@ -1500,6 +1510,12 @@ if (!$_POST) {
 
         if ($past_expiry_folders) {
             $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+        }
+
+        // A right with nothing chosen for it, or a start page the user cannot
+        // view, was saved as asked and opens nothing yet.
+        foreach (pg_user_rights_warnings($audit_user_id) as $rights_warning) {
+            $liveform_view_users->add_warning(h($rights_warning));
         }
         
         // If there is a send to value then send user back to that screen

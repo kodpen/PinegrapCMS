@@ -20,7 +20,7 @@ description: The error page system widget: when it is shown, which block shows f
 - `get_page_content.php` asks `pg_sw_error_title()` before it writes `<title>`: "Down for Maintenance" for a 503, otherwise the page's own title, on the designed and the legacy error page alike. The starter sites title their error page "Page Not Found", which the maintenance screen showed before. 403 and 410 keep the page's title.
 
 ## Which tokens does it fill?
-- `__error_code`, `__error_message` (its words, and of its links only an `<a class="pg-error-link">`, `pg_sw_error_message_html()`), `__requested_url` (the visitor's address; in the editor's Preview and the search index pass the page's own, `pg_sw_error_requested_url()`), `__site_name`, `__home_url`, `__back_url`.
+- `__error_code`, `__error_message` (its words, and of its links only each `<a class="pg-error-link">`, `pg_sw_error_message_html()`), `__requested_url` (the visitor's address; in the editor's Preview and the search index pass the page's own, `pg_sw_error_requested_url()`), `__site_name`, `__home_url`, `__back_url`.
 - `__back_url` (`pg_sw_error_back_url()`): the referrer's path when it is on the same host and is not the failing address, compared encoded since IIS hands that address over decoded; else '' and the link drops.
 - Every element bound to `__requested_url` gets `text-break` at render (`pg_sw_error_break_urls()`): a long address pushed the page wider than a phone.
 - Tests: `tests/error_page_test.php`.

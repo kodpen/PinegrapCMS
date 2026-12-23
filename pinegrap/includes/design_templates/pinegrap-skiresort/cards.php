@@ -237,7 +237,7 @@ $hours_list = function ($class = '') use ($el, $para, $lift_hours, $resort) {
     foreach ($lift_hours as $h) {
         $rows[] = $el('div', 'd-flex justify-content-between gap-3 py-2 border-bottom', lang('Opening Hours Row'), array(
             $el('dt', 'fw-semibold', lang('Days'), array(), array('text' => $h['days'])),
-            $el('dd', 'psk-price mb-0 text-end', lang('Hours'), array(), array('text' => $h['hours'])),
+            $el('dd', 'psk-price text-nowrap mb-0 text-end', lang('Hours'), array(), array('text' => $h['hours'])),
         ));
     }
     return $el('div', $class, lang('Opening Hours'), array(

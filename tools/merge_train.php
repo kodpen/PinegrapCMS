@@ -147,7 +147,10 @@ function merge_train_report_jobs()
 }
 
 // The check runs that decide whether a commit is green: the newest run (the
-// highest id) of each check name but the agent channel's report jobs. An
+// highest id) of each check name but the agent channel's report jobs. A run
+// that was only skipped counts when every run of its name was: a draft marked
+// ready at once starts its skipped run and the real one together, and the
+// skipped one may get the higher id. An
 // older run of the same name decides nothing: screen-check.yml runs again
 // when a PR body is edited and every run stays on the same head, so a
 // failure on the first body would keep a corrected PR out for good. Of two
@@ -168,10 +171,14 @@ function merge_train_gating_runs(array $runs)
 			continue;
 		}
 
-		$id = isset($run['id']) ? (int) $run['id'] : 0;
 		$name = (string) $run['name'];
+		// Compared in this order: did more than skip, then the id.
+		$rank = array(
+			(isset($run['conclusion']) && ($run['conclusion'] === 'skipped')) ? 0 : 1,
+			isset($run['id']) ? (int) $run['id'] : 0,
+		);
 
-		if (isset($newest[$name]) && ($newest[$name][0] > $id)) {
+		if (isset($newest[$name]) && ($newest[$name][0] > $rank)) {
 			continue;
 		}
 
@@ -180,7 +187,7 @@ function merge_train_gating_runs(array $runs)
 			$gating[] = $name;
 		}
 
-		$newest[$name] = array($id, $run);
+		$newest[$name] = array($rank, $run);
 	}
 
 	foreach ($gating as $key => $run) {

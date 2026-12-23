@@ -7,7 +7,7 @@ module: widgets_express_order, sms_codes
 ## When does the widget show the payment methods and the card fields?
 - Methods: while something is due, that is a total above 0 or a line paid again later (`pg_payment_order_recurring()`), the measure of `submit_order()` and the classic page. Else "No payment is required for this order." stands in their place.
 - Card fields: only while the method picked, or the only one, is Credit/Debit Card. They are `required` only then.
-- `has_payment` of a converted layout (`pg_eo_layout_flags()`) follows the same measure.
+- `has_payment` of a converted layout (`pg_eo_layout_flags()`) and the widget's full payment section follow the same measure.
 
 ## Where is it decided?
 - `syncPayment()` in `_eo_render_widget_js()`, the only script for it, on the box `_eo_payment_box_html()` draws (`data-pg-eo-methods`, `-recurring`, `-hosted`). It runs on load, on a method change, a shipping pick, a live tax answer and on `pageshow`. An offer code or a gift card draws the page again.

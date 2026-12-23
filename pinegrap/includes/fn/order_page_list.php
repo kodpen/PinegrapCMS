@@ -200,6 +200,12 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     $like = function ($column, $text) {
         return '(' . $column . " LIKE '" . escape(pg_list_like_pattern($text)) . "')";
     };
+    // A phone box: the text as typed, or the same number written another way.
+    $like_phone = function ($column, $text) use ($like) {
+        $digits = pg_phone_search_digits($text);
+
+        return ($digits === '') ? $like($column, $text) : '(' . $like($column, $text) . ' OR ' . $like(pg_sms_number_sql($column), $digits) . ')';
+    };
 
     $where = '';
     $joins = array('order_items' => '', 'ship_tos' => '', 'billing_states' => '', 'billing_countries' => '', 'shipping_states' => '', 'shipping_countries' => '');
@@ -226,13 +232,13 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
 
     foreach ($columns as $name => $column) {
         if ($value($name)) {
-            $where .= ' AND ' . $like($column, $value($name));
+            $where .= ' AND ' . (($name === 'billing_phone_number') ? $like_phone($column, $value($name)) : $like($column, $value($name)));
         }
     }
 
     foreach ($ship_columns as $name => $column) {
         if ($value($name)) {
-            $where .= ' AND ' . $like('ship_tos.' . $column, $value($name));
+            $where .= ' AND ' . (($name === 'shipping_phone_number') ? $like_phone('ship_tos.' . $column, $value($name)) : $like('ship_tos.' . $column, $value($name)));
             $shipping = true;
         }
     }

@@ -112,6 +112,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         ? "organization_logo = '" . escape($organization_logo_input) . "',"
         : '';
 
+    // The details as they were, for what follows them after the save.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+    $company_before = pg_company_identity();
+
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
@@ -136,6 +140,18 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             time_format = '" . escape(pg_settings_field_value('time_format', post_value('time_format'))) . "',
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    // A new name, address or e-mail address: what the software stored with
+    // the old ones takes the new, and the save says where they still stand.
+    $company_said = pg_company_renamed($company_before);
+
+    foreach ($company_said['notices'] as $company_line) {
+        $liveform->add_notice(h($company_line));
+    }
+
+    foreach ($company_said['warnings'] as $company_line) {
+        $liveform->add_warning(h($company_line));
+    }
 
     // A new Hostname: the campaigns waiting to be sent take the new address
     // into their stored links, and the save says what still holds the old one.

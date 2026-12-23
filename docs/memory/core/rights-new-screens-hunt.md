@@ -21,7 +21,7 @@ description: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, qu
 - No new module compares roles in a way that puts Manager above Designer.
 
 ## What is left as known, not changed?
-- A volunteer coordinator with no other right is not on the ladders and has no menu row: `core/volunteer-programmes.md` says the row needs contact access.
+- A volunteer coordinator with no other right enters the panel by every ladder (`pg_panel_entry_by_record()`, #18656) and finds the programme in the menu.
 - With the Calendars module off the Queue and My desk rows are gone while the screens open by address, as Bookings.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/permission-columns.md
