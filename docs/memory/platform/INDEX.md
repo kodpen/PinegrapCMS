@@ -587,6 +587,7 @@
 - update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format. [decision: decisions-made-product-119.md]
 - update-check-errors.md: How the software update check reports a failed answer (HTTP status, cURL, invalid), the checks-off state, its single Site Log line, and the one "update available" bell row.
 - update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success.
+- update-replace-resumable.md: The replace step of an update, Repair and the rollback in 20 s calls: phases, signed state, who may go on, the claim between calls, a cut call, what a given-up run leaves
 - update-replace-window.md: How an update, Repair or rollback writes its files without a cut or missing file (staged, changed files renamed in, entry points last); the old window and its fatals [decision: here]
 - update-rollback-installer.md: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631) [decision: here]
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
