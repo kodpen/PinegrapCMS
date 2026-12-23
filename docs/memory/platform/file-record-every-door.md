@@ -5,7 +5,8 @@ module: files
 ---
 
 ## Which doors take the file back?
-- Besides those in [[file-record-or-no-file]]: the File Manager's New file, New spreadsheet and New document, Compress, Extract and Save a copy as .xlsx; the chat's attachment; Create File; the rich text editor's upload; Duplicate in the three code editors; Import ZIP; the panel's `upload_file` action; the designer's New file, theme, HTML import, library item and saved look or palette; pictures kept from a Word document; a file sent by an applicant's correction link; pictures of a Workspace canvas.
+- Besides those in [[file-record-or-no-file]]: the File Manager's New file, New spreadsheet and New document, Compress, Extract and Save a copy as .xlsx; the chat's attachment; Create File; the rich text editor's upload; Duplicate in the three code editors; Import ZIP; the panel's `upload_file` action.
+- And the designer's New file, theme, HTML import, library item and saved look or palette; pictures kept from a Word document; a file sent by an applicant's correction link; pictures of a Workspace canvas.
 - Each writes the row with `pg_file_record_new()` and reads its 0. `tests/file_doors_record_test.php` holds the list: a new door goes into it.
 - Before, `db()` or `output_error()` ended the request with "Query failed" and the file stayed on the disk with no record.
 
