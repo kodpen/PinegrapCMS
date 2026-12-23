@@ -210,4 +210,7 @@ function test_outside_translator_the_earlier_wording_reads_in_its_direction()
 
 	pg_assert_contains("was.dir = row.querySelector('.pg-tr-source').dir;", $source, 'the source as the row draws its source');
 	pg_assert_contains("wasTranslated.dir = row.querySelector('.pg-tr-target').dir;", $source, 'the translation as its box');
+
+	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
+	pg_assert_contains('"\u{2068}" . (string) $stored[\'text\'] . "\u{2069}"', $action, 'the stored wording isolated inside the refusal');
 }
