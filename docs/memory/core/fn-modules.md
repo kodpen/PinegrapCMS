@@ -346,6 +346,7 @@ description: Generated from the module field of the memory files: each includes/
 - `image_editor_drop`: [[image-editor-drop-address]]
 - `image_editor_unkept`: [[image-editor-canvas-save-kept]]
 - `image_focus`: [[designer-image-focus-hunt-fixes]], [[image-focus-control]], [[image-focus-mode]], [[image-focus-overview]], [[image-focus-value]]
+- `image_font_fetch`: [[image-server-draw-font-fetch]]
 - `image_text_weights`: [[image-editor-text-kerning-weights]]
 - `image_vary_check`: [[cloudflare-image-vary-rule]]
 - `imap_client`: [[mail-imap-client]], [[mail-imap-hunt]]
