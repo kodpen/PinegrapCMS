@@ -73,3 +73,13 @@ function test_dealer_season_price_list_holds_every_product()
 	pg_assert_contains('INNER JOIN products', $body, 'the rows are read');
 	pg_assert_false(stripos($body, 'LIMIT') !== false, 'no row of the terms in force is left off');
 }
+
+// "Uses the prices of" announced the account as just opened, in the audit and
+// to every webhook that listens for new accounts: one more for each dealer
+// moved to the new season's list.
+function test_dealer_season_shared_prices_open_no_account()
+{
+	$body = pg_test_function_source('erp_account_price_pointer_save');
+	pg_assert_contains('UPDATE erp_accounts', $body, 'the pointer is saved');
+	pg_assert_false(strpos($body, 'erp_event_account(') !== false, 'an account that exists is not announced as opened');
+}

@@ -397,8 +397,6 @@ function erp_account_price_pointer_save($account_id, $target_id)
         return array('success' => false, 'error' => erp_db_error());
     }
 
-    erp_event_account($account_id);
-
     return array('success' => true, 'error' => '');
 }
 
