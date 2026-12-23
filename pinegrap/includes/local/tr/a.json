@@ -2275,6 +2275,8 @@
     "A new message came in from the say-hi page. Reply to the sender's e-mail address to answer.": "Merhaba de sayfasından yeni bir mesaj geldi. Yanıtlamak için gönderenin e-posta adresine yazın.",
     "A new message has arrived": "Yeni bir mesaj geldi",
     "A new model or colour, the day it is announced": "Yeni bir model ya da renk, duyurulduğu gün",
+    "A new name breaks the old address of this product group: links to it in search engines, advertisements and sent e-mails give a 404. To keep an old address working, create a short link with that address as its name and a 301 redirect to this product group.": "Yeni ad, bu ürün grubunun eski adresini bozar: arama motorlarında, reklamlarda ve gönderilmiş e-postalarda duran bağlantıları 404 verir. Eski adresin çalışmaya devam etmesi için adı o adres olan, bu ürün grubuna 301 ile yönlendiren bir kısa bağlantı oluşturun.",
+    "A new name breaks the old address of this product: links to it in search engines, advertisements and sent e-mails give a 404. To keep an old address working, create a short link with that address as its name and a 301 redirect to this product.": "Yeni ad, bu ürünün eski adresini bozar: arama motorlarında, reklamlarda ve gönderilmiş e-postalarda duran bağlantıları 404 verir. Eski adresin çalışmaya devam etmesi için adı o adres olan, bu ürüne 301 ile yönlendiren bir kısa bağlantı oluşturun.",
     "A new name…": "Yeni bir ad…",
     "A new note": "Yeni not",
     "A new office enquiry": "Yeni bir ofis talebi",

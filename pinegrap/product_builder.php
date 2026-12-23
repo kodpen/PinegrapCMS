@@ -6475,8 +6475,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
                                     <div class="col-12 my-3">
                                         <label for="address_name" class="form-label">' . lang('Catalog Name') . '</label>
-                                        <input type="text" name="address_name" id="address_name" class="form-control" maxlength="255" value="' . h($v('address_name')) . '" />
-                                        <div class="form-text">' . lang('This option determines the url address of the product. Automatically assigned if left blank.') . '</div>
+                                        <input type="text" name="address_name" id="address_name" aria-describedby="address_name_hint' . (($pg_mode === 'edit') ? ' address_name_change' : '') . '" class="form-control" maxlength="255" value="' . h($v('address_name')) . '" />
+                                        <div class="form-text" id="address_name_hint">' . lang('This option determines the url address of the product. Automatically assigned if left blank.') . '</div>
+                                        ' . (($pg_mode === 'edit') ? '
+                                        <div class="form-text" id="address_name_change">' . lang('A new name breaks the old address of this product: links to it in search engines, advertisements and sent e-mails give a 404. To keep an old address working, create a short link with that address as its name and a 301 redirect to this product.') . '</div>' : '') . '
                                     </div>
                                     <div class="col-12 my-3">
                                         ' . pg_ai_write_label_row('<label for="title" class="form-label">' . lang('Web Browser Title') . '</label>', $ai_button('seo_title', 'title'), $ai_marker('title', 'title')) . '
