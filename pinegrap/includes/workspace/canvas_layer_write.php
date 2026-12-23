@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_tabler.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_styles.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
 
 /**
  * The layer kinds an add makes besides svg.
@@ -275,22 +276,14 @@ function ws_canvas_write_style_fields($layer, $op, $catalog)
 }
 
 /**
- * A text weight snapped to the editor's (300, 400, 600, 700, 900). Pure.
+ * A text weight snapped to the editor's (pg_image_text_weights()). Pure.
  *
  * @param int|float $weight
  * @return int
  */
 function ws_canvas_write_weight($weight)
 {
-    $best = 400;
-
-    foreach (array(300, 400, 600, 700, 900) as $w) {
-        if (abs($w - $weight) < abs($best - $weight)) {
-            $best = $w;
-        }
-    }
-
-    return $best;
+    return pg_image_text_weight_near($weight);
 }
 
 /**

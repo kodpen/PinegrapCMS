@@ -334,13 +334,8 @@ function ws_canvas_split_text_layer($node, $m, $catalog)
 
     $weight_text = $prop('font-weight');
     $weight = ($weight_text === 'bold' || $weight_text === 'bolder') ? 700 : (is_numeric($weight_text) ? (int) $weight_text : 400);
-    $nearest = 400;
-
-    foreach (array(300, 400, 600, 700, 900) as $w) {
-        if (abs($w - $weight) < abs($nearest - $weight)) {
-            $nearest = $w;
-        }
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
+    $nearest = pg_image_text_weight_near($weight);
 
     $anchor = $prop('text-anchor');
     $align = ($anchor === 'middle') ? 'center' : (($anchor === 'end') ? 'right' : 'left');
