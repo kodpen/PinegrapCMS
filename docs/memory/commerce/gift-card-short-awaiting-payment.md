@@ -11,7 +11,7 @@ module: ecommerce, order_completion
 
 ## How is the wait read?
 - `pg_order_awaiting_payment()` = `pg_order_payment_not_arrived()` (bank transfer or a pending method with `paid_at` 0, the earlier rule) OR `pg_order_gift_card_short_waits()` (column above 0, status complete or exported). `pg_order_payment_pending()` reads only the first, so a Stripe payment that arrived is not shown as pending on Stripe.
-- SQL: `pg_order_gift_card_short_waits_sql()`; paid-order paths add `pg_order_gift_card_short_none_sql()` beside `paid_at > 0`; `pg_order_gift_card_short_select_sql()` reads 0 before the upgrade.
+- SQL: `pg_order_gift_card_short_waits_sql()`; paid-order paths add `pg_order_gift_card_short_none_sql()` beside theirs; `pg_order_gift_card_short_select_sql()` reads 0 before the upgrade.
 - Readers: the orders list (filters, menu count, pills), the contact's orders, the order screen and print, the customer's order widget, the API's `awaiting_payment`, the ERP invoice picker.
 
 ## What waits like a bank transfer?

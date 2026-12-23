@@ -166,3 +166,31 @@ function test_order_nothing_to_pay_does_not_await_payment()
 	pg_assert_true(pg_order_awaiting_payment($order), 'a row without the total');
 	pg_assert_contains('(orders.total > 0)', pg_order_page_list_status_sql('awaiting_transfer', true, true, false));
 }
+
+// What an order charged for (a form's fee, a booking's deposit) is paid once
+// the order's payment arrived, or once an order with nothing to pay is
+// placed; a cart, whose total is still 0, settles nothing.
+function test_order_nothing_to_pay_settles_what_it_was_placed_for()
+{
+	$db = _order_nothing_to_pay_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db->exec("UPDATE orders SET status = 'incomplete' WHERE id = 1");
+	pg_assert_same(array(2, 3, 5), _order_nothing_to_pay_ids($db, pg_order_payment_settled_sql()));
+	pg_assert_contains(pg_order_payment_settled_sql(), pg_form_payment_mark_paid_query(31, 1700000000)['sql'], 'a form fee');
+	pg_assert_contains(pg_order_payment_settled_sql(), pg_booking_deposit_mark_paid_query(31, 'held', 'confirm', 1700000000)['sql'], 'a deposit');
+}
+
+// The gift cards were to pay all of it (total 0) and gave less: recording
+// that part is the order's payment, so what waited for it runs, though
+// paid_at stays 0.
+function test_order_nothing_to_pay_runs_the_paid_steps_after_the_gift_card_part()
+{
+	pg_assert_true(pg_order_gift_card_short_paid_runs_steps(array('paid_at' => 0, 'total' => 0)), 'the cards paid all');
+	pg_assert_true(pg_order_gift_card_short_paid_runs_steps(array('paid_at' => 1765000000, 'total' => 1000)), 'the card payment had arrived');
+	pg_assert_false(pg_order_gift_card_short_paid_runs_steps(array('paid_at' => 0, 'total' => 1000)), 'the transfer is still awaited');
+}
