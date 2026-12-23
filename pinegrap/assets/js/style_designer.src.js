@@ -70018,7 +70018,8 @@ const StyleDesigner = (function () {
         // own copy). The page-tabs code hands a mapping function here when
         // those names change: after a save gives new pages their ids, and
         // when a template's pages become tabs. `fn` returns the new name,
-        // or the same one to keep it. Returns true when anything changed.
+        // or the same one to keep it, or a list of names (a page's copy
+        // beside the page). Returns true when anything changed.
         window.sdAssetsRemapPages = function (fn) {
             if (typeof fn !== 'function') return false;
             var changed = { css: false, js: false };
@@ -70028,10 +70029,13 @@ const StyleDesigner = (function () {
                     var out = [];
                     f.pages.forEach(function (ref) {
                         var to = fn(String(ref));
-                        to = (to === undefined || to === null || to === '') ? String(ref) : String(to);
-                        if (to !== String(ref)) changed[kind] = true;
-                        if (out.indexOf(to) === -1) out.push(to);
+                        to = (to === undefined || to === null || to === '') ? String(ref) : to;
+                        (Array.isArray(to) ? to : [to]).forEach(function (name) {
+                            name = String(name);
+                            if (out.indexOf(name) === -1) out.push(name);
+                        });
                     });
+                    if (out.join() !== f.pages.map(String).join()) changed[kind] = true;
                     f.pages = out;
                 });
             }

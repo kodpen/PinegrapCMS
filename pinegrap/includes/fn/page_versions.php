@@ -613,5 +613,11 @@ function pg_page_version_publish($draft_page_id, $user, $replace = false, $sessi
         pg_page_bundle_acting_session('');
     }
 
+    // The files and the form the version's design has beside its layout.
+    if (!empty($result['ok'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+        pg_page_copy_onto_live((int) $version['draft_page_id'], (int) $version['live_page_id'], (int) $user['id']);
+    }
+
     return pg_page_version_publish_answer($result, $version);
 }

@@ -797,6 +797,16 @@ function pg_experiment_sheet_move($experiment, $to, $winner_variant_id = 0)
         return array('ok' => false, 'error' => lang('The experiment was changed meanwhile; look again.'));
     }
 
+    // The variant is drawn as the live page, so a form in it posts to that
+    // page: it needs the form's fields there before the first visitor.
+    if ($to === 'running') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+
+        foreach ((array) db_values("SELECT draft_page_id FROM experiment_variants WHERE experiment_id = '$id' AND draft_page_id > 0") as $draft) {
+            pg_page_copy_form_onto((int) $draft, (int) $experiment['page_id'], (int) $experiment['created_user_id'], true);
+        }
+    }
+
     // Every stored copy of the page names the experiment's weights: a move
     // makes them old, from the panel and from the API alike.
     if (function_exists('pg_page_cache_mark_dirty')) {
@@ -931,6 +941,9 @@ function pg_experiment_sheet_publish_winner($experiment, $key, $user)
         if (!$saved['ok']) {
             return array('ok' => false, 'error' => implode(' ', $saved['errors']));
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+        pg_page_copy_onto_live((int) $variant['draft_page_id'], (int) $live['page_id'], (int) $user['id']);
     }
 
     return pg_experiment_sheet_move($experiment, 'ended', (int) $variant['id']);

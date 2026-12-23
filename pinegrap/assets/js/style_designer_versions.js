@@ -94,6 +94,17 @@ StyleDesigner.definePart('versions', function (K) {
         });
     }
 
+    // The files the design keeps to one page load on another page too, as the
+    // server stored them (pg_page_copy_design_files()): on a new version's
+    // draft, and on the live page once it is published. This editor's next
+    // save writes the list it holds.
+    function shareFiles(fromId, toId) {
+        if (typeof window.sdAssetsRemapPages !== 'function') return;
+        window.sdAssetsRemapPages(function (ref) {
+            return ref === String(fromId | 0) ? [ref, String(toId | 0)] : ref;
+        });
+    }
+
     // The page as it is stored laid onto a tab over its unsaved changes,
     // with the stored tree's base hash: the tab's old base would refuse its
     // next save as a page written by somebody else (pg_page_base_is_stale()).
@@ -166,6 +177,7 @@ StyleDesigner.definePart('versions', function (K) {
         return K._pgApiPost('version_start', { page_id: p.page_id, page: changed ? JSON.stringify(rec) : '' }).then(function (res) {
             if (!res || !res.ok) throw new Error((res && res.error) || _sdT('The new version could not be saved.'));
             remember(res, liveName);
+            if (!res.existing) shareFiles(p.page_id, res.draft_page_id);
             // An existing version is opened as it is: this tab's changes
             // were not taken, so they stay here.
             return Promise.all([load(res.draft_page_id), res.existing ? null : load(p.page_id)]).then(function (got) {
@@ -227,6 +239,7 @@ StyleDesigner.definePart('versions', function (K) {
     // live tab's own unsaved changes were made on the page it replaced).
     function published(p, own) {
         forget(own);
+        shareFiles(own.draft_page_id, own.live_page_id);
         closeTab(p, own);
         var live = K._pgPageByKey('p' + own.live_page_id);
         if (!live) return Promise.resolve();

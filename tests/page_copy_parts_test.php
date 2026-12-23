@@ -4,8 +4,9 @@
  *
  * Tests for what a page keeps outside its own row and its copy takes along
  * (includes/fn/page_copy_parts.php): the name of a copied form, the lists of
- * each page type, and that both Duplicate Page and the copy of a design with
- * its pages use it.
+ * each page type, that both Duplicate Page and the copy of a design with its
+ * pages use it, and the files and the form a live page gets from the draft
+ * whose layout visitors see under its address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -74,5 +75,90 @@ function test_page_copy_parts_go_with_a_page_and_with_a_design()
 		}
 
 		pg_assert_true(strpos($source, 'pg_page_copy_designed_form(') < strpos($source, 'pg_page_copy_type_settings('), $file . ': a designed form writes its fields first');
+	}
+}
+
+// A stylesheet limited to the home page loads on its copy too; one of every
+// page, or limited to another page, is left alone.
+function test_page_copy_file_pages_names_the_copy_beside_the_original()
+{
+	$json = json_encode(array(
+		array('name' => 'site.css', 'content' => 'ş/x'),
+		array('name' => 'home.css', 'pages' => array('12')),
+		array('name' => 'shop.css', 'pages' => array('13')),
+		array('name' => 'all.css', 'pages' => array()),
+	), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	$after = json_decode(pg_page_copy_file_pages($json, 12, 31), true);
+
+	pg_assert_same(array('12', '31'), $after[1]['pages'], 'the copy is named');
+	pg_assert_same(array('13'), $after[2]['pages'], 'another page\'s file');
+	pg_assert_false(isset($after[0]['pages']), 'a file of every page');
+	pg_assert_same(array(), $after[3]['pages'], 'an empty list means every page');
+	pg_assert_same('ş/x', $after[0]['content'], 'the content is kept');
+	pg_assert_same($json, pg_page_copy_file_pages($json, 99, 31), 'nothing to change gives the same text');
+	pg_assert_same('body{}', pg_page_copy_file_pages('body{}', 12, 31), 'plain CSS is no list');
+
+	$once = pg_page_copy_file_pages($json, 12, 31);
+	pg_assert_same($once, pg_page_copy_file_pages($once, 12, 31), 'a second run changes nothing');
+}
+
+function _test_page_copy_field($name, $over = array())
+{
+	return $over + array('id' => 0, 'name' => $name, 'required' => 1, 'rules' => array());
+}
+
+// A form added in the draft: the live page has no field, so it gets them all.
+function test_page_copy_form_fields_of_a_page_without_a_form()
+{
+	$drawn = array(_test_page_copy_field('email', array('id' => 900)), _test_page_copy_field('message'));
+
+	foreach (array(false, true) as $beside) {
+		$out = pg_page_copy_form_fields($drawn, array(), $beside);
+		pg_assert_same(array('email', 'message'), array_column($out, 'name'));
+		pg_assert_same(array(0, 0), array_column($out, 'id'), 'the draft\'s row ids are not the page\'s');
+		pg_assert_same(array(1, 1), array_column($out, 'required'), 'required as drawn');
+	}
+
+	pg_assert_same(array(), pg_page_copy_form_fields(array(), array(_test_page_copy_field('email', array('id' => 5))), false), 'a design without a form writes nothing');
+}
+
+// A page the draft was written onto: a field it draws no more keeps its
+// answers and stops refusing the new form's messages.
+function test_page_copy_form_fields_of_a_replaced_form()
+{
+	$own = array(
+		_test_page_copy_field('E-mail', array('id' => 5)),
+		_test_page_copy_field('company', array('id' => 6, 'rules' => array('required_when' => 1))),
+	);
+	$out = pg_page_copy_form_fields(array(_test_page_copy_field('e-mail', array('required' => 0)), _test_page_copy_field('topic')), $own, false);
+
+	pg_assert_same(array(5, 0, 6), array_column($out, 'id'), 'the same name keeps its row, no row is left out');
+	pg_assert_same(array(0, 1, 0), array_column($out, 'required'), 'as drawn; the undrawn one is not required');
+	pg_assert_same(array(), $out[2]['rules'], 'nor by a rule');
+
+	pg_assert_same(array(), pg_page_copy_form_fields(array(_test_page_copy_field('e-mail')), array($own[0]), false), 'the same form is not written again');
+}
+
+// While an experiment shows both designs the page's own form stays as it is.
+function test_page_copy_form_fields_beside_the_page_own_form()
+{
+	$own = array(_test_page_copy_field('email', array('id' => 5, 'rules' => array('x' => 1))), _test_page_copy_field('company', array('id' => 6)));
+	$out = pg_page_copy_form_fields(array(_test_page_copy_field('email', array('required' => 0)), _test_page_copy_field('topic')), $own, true);
+
+	pg_assert_same(array(5, 0, 6), array_column($out, 'id'));
+	pg_assert_same(array(1, 0, 1), array_column($out, 'required'), 'own fields as stored, the new one not required');
+	pg_assert_same(array('x' => 1), $out[0]['rules'], 'own rules kept');
+}
+
+// Every path that shows a draft's layout under a live page's address.
+function test_page_copy_onto_live_is_called_where_a_draft_goes_live()
+{
+	foreach (array(
+		array('/includes/fn/page_versions.php', 'pg_page_copy_onto_live((int) $version[\'draft_page_id\'], (int) $version[\'live_page_id\']'),
+		array('/includes/fn/experiments_sheet.php', 'pg_page_copy_onto_live((int) $variant[\'draft_page_id\'], (int) $live[\'page_id\']'),
+		array('/includes/fn/experiments_sheet.php', 'pg_page_copy_form_onto((int) $draft, (int) $experiment[\'page_id\'], (int) $experiment[\'created_user_id\'], true)'),
+		array('/duplicate_page_f.php', 'pg_page_copy_design_files($page_id, $new_page[\'id\'])'),
+	) as $place) {
+		pg_assert_contains($place[1], (string) file_get_contents(PG_FUNCTIONS_DIR . $place[0]), $place[0]);
 	}
 }
