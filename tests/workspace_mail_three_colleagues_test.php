@@ -74,3 +74,11 @@ function test_workspace_mail_three_pane_order_of_a_later_answer()
 	pg_assert_same(array(1, 2, 3), $ids(array($row(1, 'in', 100, 90), $row(2, 'out', 200, 201, 'sent'), $row(3, 'in', 500, 100))), 'a customer\'s wrong clock moves nothing');
 	pg_assert_same(array(1, 3, 2, 4), $ids(array($row(1, 'in', 100, 90), $row(2, 'out', 200, 900, 'sent'), $row(3, 'out', 500, 501, 'sent'), $row(4, 'in', 950, 940))), 'before what came after it');
 }
+
+function test_workspace_mail_three_no_answer_reminder_outlives_an_early_mail()
+{
+	pg_assert_contains("send_state = '" . WS_MAIL_LATER_STATE . "'", ws_mail_no_answer_over_sql(7, true), 'its mail has not left yet');
+	pg_assert_contains("conversation_id = '7'", ws_mail_no_answer_over_sql(7, true));
+	pg_assert_true(strpos(ws_mail_no_answer_over_sql(7, false), 'send_state') === false, 'before the send time is kept');
+	pg_assert_contains('ws_mail_no_answer_over_sql(', pg_test_function_source('ws_mail_remind_new_mail'));
+}
