@@ -1123,6 +1123,33 @@ function mp_sync_later_status($account_id, $product_id, $row_id) {
 
 }
 
+// A batch reported done after a later one of the same product was: the
+// marketplace may have written the older figure over the newer one, so the
+// product is sent once more. A minute between the two answers tells this from
+// two batches read as done in the same run.
+function mp_sync_send_over_older($account_id, $product_id, $row_id) {
+
+	$later = db_item("SELECT status, updated_timestamp, UNIX_TIMESTAMP() AS now FROM marketplace_sync_queue
+		WHERE (account_id = '" . e((int)$account_id) . "')
+		  AND (product_id = '" . e((int)$product_id) . "')
+		  AND (operation = 'stock_price')
+		  AND (id > '" . e((int)$row_id) . "')
+		ORDER BY id DESC
+		LIMIT 1");
+
+	if (!$later || ((string)$later['status'] !== 'done') || ((int)$later['now'] - (int)$later['updated_timestamp'] < 60)) {
+
+		return;
+
+	}
+
+	db("INSERT INTO marketplace_sync_queue
+		(account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+		VALUES ('" . e((int)$account_id) . "', '" . e((int)$product_id) . "', 'stock_price', 1, 'waiting', 0,
+			UNIX_TIMESTAMP(), UNIX_TIMESTAMP())");
+
+}
+
 // Whether a row's verdict is written on its mapping, given the status of the
 // product's later row. A refusal is not while a later row went through or is
 // still to be answered: that one speaks for the listing, and an error written
@@ -1206,6 +1233,12 @@ function mp_sync_apply_results($account, $task_id, $results, &$summary) {
 				db("UPDATE marketplace_product_map
 					SET last_pushed = UNIX_TIMESTAMP(), last_error = '', status = 'active'
 					WHERE id = '" . e((int)$row['map_id']) . "'");
+
+				if ((string)$row['operation'] === 'stock_price') {
+
+					mp_sync_send_over_older((int)$account['id'], (int)$row['product_id'], (int)$row['id']);
+
+				}
 
 			}
 

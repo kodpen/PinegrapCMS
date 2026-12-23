@@ -85,3 +85,20 @@ function test_marketplace_last_pieces_a_refused_newer_batch_still_stops_the_list
 	pg_assert_same('error', $out['map'][0]['status']);
 	pg_assert_same('closed listing', $out['map'][0]['last_error']);
 }
+
+// The older figure may have been written over the newer one there, and the
+// queue took the listing for up to date.
+function test_marketplace_last_pieces_older_batch_applied_last_sends_the_stock_again()
+{
+	$out = marketplace_last_pieces_run('older_batch_applied_late');
+
+	pg_assert_same(array('n11 1=2', 'n11 1=1', 'n11 1=1'), $out['told']);
+	pg_assert_same(array('done', 'done', 'done'), array_column($out['queue'], 'status'));
+}
+
+function test_marketplace_last_pieces_batches_done_together_are_not_sent_again()
+{
+	$out = marketplace_last_pieces_run('both_batches_done_at_once');
+
+	pg_assert_same(array('n11 1=2', 'n11 1=1'), $out['told']);
+}
