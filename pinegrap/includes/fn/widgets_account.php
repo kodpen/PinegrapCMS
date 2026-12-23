@@ -1715,7 +1715,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $pk_column  = pg_auth_tokens_have_passkey();
     $devices = (array)db_items(
         "SELECT selector, user_agent, ip_address, created_at, last_used_at" . ($pin_column ? ", pinned" : "") . ($pk_column ? ", passkey_id" : "") . "
-         FROM auth_tokens WHERE user_id = '" . $user_id . "'
+         FROM auth_tokens WHERE user_id = '" . $user_id . "'" . pg_auth_token_web_sql() . "
          ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC");
 
     // Two-step verification: the same states pg_mfa_account_section() draws.

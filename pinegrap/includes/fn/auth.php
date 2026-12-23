@@ -1428,7 +1428,7 @@ function pg_account_security_section()
     $result = db_q(
         "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
          . ($pin_column ? ", pinned" : "") . ($passkey_column ? ", passkey_id" : "") . "
-         FROM auth_tokens WHERE user_id = ?
+         FROM auth_tokens WHERE user_id = ?" . pg_auth_token_web_sql() . "
          ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC", array((string) $user_id));
     if ($result) {
         while ($r = mysqli_fetch_assoc($result)) {
@@ -1526,11 +1526,12 @@ function pg_device_limit()
     return ($limit < 1) ? 1 : $limit;
 }
 
-// How many un-expired remember-me tokens the account currently holds.
+// How many un-expired remember-me tokens the account currently holds: its
+// devices, so website sessions only.
 function pg_auth_token_count($user_id)
 {
     return (int) db_value(
-        "SELECT COUNT(*) FROM auth_tokens WHERE user_id = '" . (int) $user_id . "' AND expires_at > '" . time() . "'");
+        "SELECT COUNT(*) FROM auth_tokens WHERE user_id = '" . (int) $user_id . "' AND expires_at > '" . time() . "'" . pg_auth_token_web_sql());
 }
 
 // Would remembering this account on one more device pass its limit? Always
@@ -1584,7 +1585,7 @@ function pg_device_limit_evictable($user_id, $keep)
     $rows = array();
     $result = db_q(
         "SELECT selector" . ($pin_column ? ", pinned" : "") . " FROM auth_tokens
-         WHERE user_id = ? AND expires_at > ?
+         WHERE user_id = ? AND expires_at > ?" . pg_auth_token_web_sql() . "
          ORDER BY GREATEST(last_used_at, created_at) DESC, created_at DESC", array((string) (int) $user_id, (string) time()));
     if ($result) {
         while ($r = mysqli_fetch_assoc($result)) {
@@ -2441,6 +2442,53 @@ function pg_auth_tokens_have_pin()
 }
 
 /**
+ * Does auth_tokens say what a row is for yet (kind, 2026.11.0, 11.0.352)?
+ *
+ * @return bool
+ */
+function pg_auth_tokens_have_kind()
+{
+    static $have = null;
+
+    if ($have === null) {
+        $have = pg_schema_has('auth_tokens', 'kind');
+    }
+
+    return $have;
+}
+
+/**
+ * The condition that keeps a query on auth_tokens to website sessions, with
+ * its leading AND. Empty before the column exists: every row is one then.
+ *
+ * For what lists, counts or keeps sessions. What ends a person's sign-ins
+ * takes every row and does not use it.
+ *
+ * @param string $prefix the table's name or alias with its dot, '' without one
+ * @return string
+ */
+function pg_auth_token_web_sql($prefix = '')
+{
+    return pg_auth_tokens_have_kind() ? " AND " . $prefix . "kind = 'web'" : '';
+}
+
+/**
+ * The condition that spares pinned sessions from a revoke, with its leading
+ * AND. Only a website session can be pinned: a row of another kind goes
+ * whatever its pinned column says.
+ *
+ * @return string
+ */
+function pg_auth_token_unpinned_sql()
+{
+    if (!pg_auth_tokens_have_pin()) {
+        return '';
+    }
+
+    return pg_auth_tokens_have_kind() ? " AND (pinned = 0 OR kind != 'web')" : " AND pinned = 0";
+}
+
+/**
  * Is this session pinned? A pinned session survives everything the member can
  * do from their own screens and everything the device limit does on its own;
  * only an operator (or a deliberate sign-out on that very device) releases it.
@@ -2451,18 +2499,18 @@ function pg_auth_token_pinned($selector)
         return false;
     }
 
-    return (((int) db_value("SELECT pinned FROM auth_tokens WHERE selector = '" . escape($selector) . "'")) === 1);
+    return (((int) db_value("SELECT pinned FROM auth_tokens WHERE selector = '" . escape($selector) . "'" . pg_auth_token_web_sql())) === 1);
 }
 
-// Revoke every token a user holds - what a password change and a "sign out
-// everywhere" both call. Its single-selector sibling lives in
+// Revoke every token a user holds, of every kind - what a password change and
+// a "sign out everywhere" both call. Its single-selector sibling lives in
 // includes/authentication.php with the rest of the token primitives.
 function pg_auth_token_revoke_user($user_id, $respect_pin = false)
 {
     $where = "user_id = '" . (int) $user_id . "'";
 
-    if ($respect_pin && pg_auth_tokens_have_pin()) {
-        $where .= " AND pinned = 0";
+    if ($respect_pin) {
+        $where .= pg_auth_token_unpinned_sql();
     }
 
     // Device notifications end with the sign-in of their browser, as they do
@@ -5049,12 +5097,13 @@ function initialize_user()
 
             if (($auth_bind_selector !== '') && preg_match('/^[a-f0-9]{24}$/', $auth_bind_selector)) {
                 $auth_bind_row = db_item(
-                    "SELECT user_id, expires_at, GREATEST(last_used_at, created_at) AS freshness
+                    "SELECT *, GREATEST(last_used_at, created_at) AS freshness
                     FROM auth_tokens
                     WHERE selector = '" . escape($auth_bind_selector) . "'");
 
                 if (is_array($auth_bind_row) && isset($auth_bind_row['expires_at'])
-                    && ($auth_bind_row['expires_at'] !== '') && ($auth_bind_row['expires_at'] !== null)) {
+                    && ($auth_bind_row['expires_at'] !== '') && ($auth_bind_row['expires_at'] !== null)
+                    && pg_auth_token_row_is_web($auth_bind_row)) {
 
                     if (pg_device_limit() > 0) {
                         // Rank this token among the account's live tokens: how
@@ -5066,7 +5115,7 @@ function initialize_user()
                             "SELECT COUNT(*)
                             FROM auth_tokens
                             WHERE user_id = '" . ((int) $auth_bind_row['user_id']) . "'
-                                AND expires_at > '" . time() . "'
+                                AND expires_at > '" . time() . "'" . pg_auth_token_web_sql() . "
                                 AND (GREATEST(last_used_at, created_at) > '" . ((int) $auth_bind_row['freshness']) . "'
                                     OR (GREATEST(last_used_at, created_at) = '" . ((int) $auth_bind_row['freshness']) . "'
                                         AND selector > '" . escape($auth_bind_selector) . "'))");
