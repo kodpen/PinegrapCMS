@@ -1,6 +1,6 @@
 ---
 name: personal-data-request-one-person
-description: A personal data request answered for one person never hands out or erases another person's records: "Who is meant?" on the export, erasure and request screens
+description: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 module: privacy_people
 ---
 

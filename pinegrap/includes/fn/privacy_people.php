@@ -699,7 +699,7 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
                     <form action="' . h($action) . '" method="post" class="disable_shortcut">
                         ' . get_token_field() . $hidden . '<input type="hidden" name="choose" value="1">
                         ' . pg_privacy_people_fields($found['people'], $input['people'] ?? null, !empty($input['address_only'])) . '
-                        <button type="submit" class="btn btn-sm btn-solid theme-primary rounded-pill px-5">' . h(lang('Show their records')) . '</button>
+                        <button type="submit" class="pg-button pg-button-fill">' . h(lang('Show their records')) . '</button>
                     </form>
                 </div>
             </div>';
