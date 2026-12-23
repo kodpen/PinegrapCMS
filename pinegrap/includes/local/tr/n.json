@@ -3400,6 +3400,7 @@
     "Not drawn": "Çizilmiyor",
     "Not drawn yet": "Henüz çizilmedi",
     "Not drawn: no panel tab was open.": "Çizilmedi: açık bir panel sekmesi yoktu.",
+    "Not drawn: signed by typing the name {var:1}": "Çizilmedi: {var:1} adı yazılarak imzalandı",
     "Not drawn: the panel tab could not draw it.": "Çizilmedi: panel sekmesi çizemedi.",
     "Not drawn: {1}.": "Çizilmeyenler: {1}.",
     "Not drinking? Join the walk and taste our soft drinks instead.": "Alkol almıyor musunuz? Gezintiye katılın, bunun yerine alkolsüz içeceklerimizi tadın.",

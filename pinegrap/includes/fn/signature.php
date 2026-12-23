@@ -27,6 +27,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_SIGNATURE_MAX_BYTES', 524288);
 define('PG_SIGNATURE_MAX_POINTS', 20000);
 
+// Characters a typed name may have, and what stands before the name in the
+// field's posted value: a drawing is posted as a PNG data URL, a typed name as
+// this word and the name.
+define('PG_SIGNATURE_NAME_MAX', 100);
+define('PG_SIGNATURE_TYPED_PREFIX', 'typed:');
+
 // Whether the installation has the signature field at all. The table and the
 // enum value arrive together in one upgrade step, but code can land before the
 // database does (see the upgrade bridge rule), and a field screen that offers a
@@ -182,9 +188,16 @@ function pg_signature_delete($form_id)
 // else stops being both once it has been through GD. The dimensions are checked
 // first so a decompression bomb is refused before any memory is spent on it.
 //
+// A value that carries a typed name (PG_SIGNATURE_TYPED_PREFIX) has no picture
+// in it: the picture is drawn here from the name.
+//
 // Returns the PNG bytes, or false.
 function pg_signature_png_from_data_url($data_url)
 {
+    if (is_string($data_url) && (strpos($data_url, PG_SIGNATURE_TYPED_PREFIX) === 0)) {
+        return pg_signature_typed_png(substr($data_url, strlen(PG_SIGNATURE_TYPED_PREFIX)));
+    }
+
     if (!is_string($data_url) || (strpos($data_url, 'data:image/png;base64,') !== 0)) {
         return false;
     }
@@ -292,6 +305,206 @@ function pg_signature_clean_strokes($raw)
     return empty($clean) ? '' : json_encode($clean);
 }
 
+// A typed name as it is drawn and recorded: composed letters, no invisible
+// characters, single spaces, none at the ends. '' for anything that is not
+// UTF-8 text. Pure.
+function pg_signature_typed_name_clean($name)
+{
+    if (!is_string($name) || !mb_check_encoding($name, 'UTF-8')) {
+        return '';
+    }
+
+    if (class_exists('Normalizer')) {
+        $composed = Normalizer::normalize($name, Normalizer::FORM_C);
+        $name = is_string($composed) ? $composed : $name;
+    }
+
+    $name = preg_replace('/\p{Cf}+/u', '', $name);
+
+    return trim((string) preg_replace('/[\s\p{Z}\p{Cc}]+/u', ' ', (string) $name));
+}
+
+// Why a cleaned name (pg_signature_typed_name_clean()) cannot be signed with:
+// 'empty' (nothing, or no letter in it), 'long', 'letters' (a character the
+// picture cannot show), or '' when it can. Pure.
+//
+// The characters are the ones pg_signature_typed_font() has a glyph for; a
+// missing one would be drawn as an empty box. Scripts written from right to
+// left or with joined letters are outside it because GD does neither. "#" and
+// ";" are left out because GD reads "&#65;" and "&auml;" as the characters they
+// name, and the picture would then show another name than the one recorded.
+function pg_signature_typed_name_problem($name)
+{
+    $name = (string) $name;
+
+    if (!preg_match('/\p{L}/u', $name)) {
+        return 'empty';
+    }
+
+    if (mb_strlen($name, 'UTF-8') > PG_SIGNATURE_NAME_MAX) {
+        return 'long';
+    }
+
+    $letters = '(?=\p{L})[A-Za-z\x{AA}\x{BA}\x{C0}-\x{24F}\x{370}-\x{3E1}\x{3F0}-\x{45F}'
+        . '\x{490}-\x{49B}\x{49E}-\x{4A7}\x{4AA}-\x{4B7}\x{4BA}\x{4BB}\x{4C0}-\x{4C4}\x{4C7}\x{4C8}\x{4CB}\x{4CC}\x{4CF}-\x{4F9}'
+        . '\x{531}-\x{556}\x{561}-\x{587}\x{10D0}-\x{10FA}\x{1E00}-\x{1EFB}\x{1F00}-\x{1FFF}]';
+    $others = '[0-9 .,\'"&\/()+@_\x{2018}\x{2019}\x{201C}\x{201D}\x{2013}\x{2014}-]';
+
+    return preg_match('/^(?:' . $letters . '|' . $others . ')+$/uD', $name) ? '' : 'letters';
+}
+
+// The font a typed name is drawn with. The italic serif reads as a hand more
+// than the panel's own fonts do, and it has the Turkish, Greek and Cyrillic
+// letters those lack or have only in part.
+function pg_signature_typed_font()
+{
+    return PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts/DejaVuSerif-Italic.ttf';
+}
+
+// Whether this server can draw a typed name: GD can be built without FreeType.
+function pg_signature_typing_ready()
+{
+    return function_exists('imagettftext') && function_exists('imagettfbbox') && is_file(pg_signature_typed_font());
+}
+
+// The picture of a typed name, cropped to the writing like a drawn one, on a
+// transparent ground in the ink the pad draws with. The name is remembered with
+// the picture for pg_signature_recorded_strokes().
+//
+// Returns the PNG bytes, or false when the name cannot be signed with.
+function pg_signature_typed_png($name)
+{
+    $name = pg_signature_typed_name_clean($name);
+
+    if ((pg_signature_typed_name_problem($name) !== '') || !pg_signature_typing_ready()) {
+        return false;
+    }
+
+    $font = pg_signature_typed_font();
+    $size = 36;
+    $margin = 12;
+    $box = @imagettfbbox($size, 0, $font, $name);
+
+    if (!is_array($box)) {
+        return false;
+    }
+
+    $left = min($box[0], $box[6]);
+    $top = min($box[5], $box[7]);
+    $width = max($box[2], $box[4]) - $left + (2 * $margin);
+    $height = max($box[1], $box[3]) - $top + (2 * $margin);
+
+    if (function_exists('pg_image_ensure_memory')) {
+        pg_image_ensure_memory($width, $height);
+    }
+
+    $image = @imagecreatetruecolor($width, $height);
+
+    if ($image === false) {
+        return false;
+    }
+
+    imagealphablending($image, false);
+    imagefill($image, 0, 0, imagecolorallocatealpha($image, 255, 255, 255, 127));
+    imagealphablending($image, true);
+    imagesavealpha($image, true);
+
+    $drawn = @imagettftext($image, $size, 0, $margin - $left, $margin - $top, imagecolorallocate($image, 17, 17, 17), $font, $name);
+
+    ob_start();
+    $written = is_array($drawn) && @imagepng($image, null, 9);
+    $png = ob_get_clean();
+
+    pg_image_destroy($image);
+
+    if (!$written || !is_string($png) || ($png === '')) {
+        return false;
+    }
+
+    pg_signature_typed_drawn($png, $name);
+
+    return $png;
+}
+
+// The name a picture was drawn from in this request, '' for a picture that was
+// not drawn here. With $name the picture is remembered under it first.
+function pg_signature_typed_drawn($png, $name = null)
+{
+    static $names = array();
+
+    $key = hash('sha256', (string) $png);
+
+    if ($name !== null) {
+        $names[$key] = (string) $name;
+    }
+
+    return isset($names[$key]) ? $names[$key] : '';
+}
+
+// What the strokes column holds for a typed name, in place of the strokes. A
+// drawing is a list of strokes, so the two never read as each other. JSON
+// escapes every letter outside ASCII, so the column holds exactly the text the
+// seal was taken over. Pure.
+function pg_signature_typed_strokes($name)
+{
+    return (string) json_encode(array('method' => 'typed', 'name' => (string) $name));
+}
+
+// The name a stored signature was typed with, read from its strokes column; ''
+// for a drawing, for a record without strokes and for anything else. Pure.
+function pg_signature_typed_name($strokes)
+{
+    $stored = is_string($strokes) ? json_decode($strokes, true) : null;
+
+    if (!is_array($stored) || !isset($stored['method'], $stored['name'])
+        || ($stored['method'] !== 'typed') || !is_string($stored['name'])) {
+        return '';
+    }
+
+    return $stored['name'];
+}
+
+// What is recorded in the strokes column beside a picture. The picture decides:
+// one drawn here from a name is recorded with that name whatever strokes were
+// posted, so the record cannot name somebody else or pass for a drawing.
+function pg_signature_recorded_strokes($png, $strokes)
+{
+    $name = pg_signature_typed_drawn($png);
+
+    return ($name !== '') ? pg_signature_typed_strokes($name) : (string) $strokes;
+}
+
+// How a signature was given, in words, for every screen that shows one; '' for
+// a drawn one, which is what a reader takes a signature to be. Not escaped.
+function pg_signature_method_note($record)
+{
+    $name = pg_signature_typed_name(isset($record['strokes']) ? $record['strokes'] : '');
+
+    if ($name === '') {
+        return '';
+    }
+
+    return lang(array('string' => 'Not drawn: signed by typing the name {var:1}', 'vars' => array($name)));
+}
+
+// What the visitor is told about a typed name that was refused, '' for one that
+// was not. $problem comes from pg_signature_typed_name_problem().
+function pg_signature_typed_name_message($problem)
+{
+    switch ($problem) {
+        case 'empty':
+            return lang('Type your name with letters.');
+
+        case 'long':
+            return lang(array('string' => 'The name can have at most {var:1} characters.', 'vars' => PG_SIGNATURE_NAME_MAX));
+
+        case 'letters':
+            return lang('Some characters of this name cannot be written here. Type it in Latin letters, or draw your signature.');
+    }
+
+    return '';
+}
+
 // Writes the signature: the drawing as a file, the evidence as a row.
 //
 // The file is written first. A row pointing at a file that was never created
@@ -387,7 +600,7 @@ function pg_signature_store($form_id, $form_field_id, $png, $context = array())
         'page_id' => (int) (isset($context['page_id']) ? $context['page_id'] : 0),
         'document_hash' => $document_hash,
         'consent_text' => (string) (isset($context['consent_text']) ? $context['consent_text'] : ''),
-        'strokes' => (string) (isset($context['strokes']) ? $context['strokes'] : ''),
+        'strokes' => pg_signature_recorded_strokes($png, isset($context['strokes']) ? $context['strokes'] : ''),
         'signed_at' => $signed_at,
         'ip_address' => function_exists('waf_client_ip') ? (string) waf_client_ip() : (string) (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : ''),
         'user_agent' => pg_signature_record_text(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 255),
@@ -466,6 +679,12 @@ function pg_signature_file_name($form_id, $form_field_id)
 //
 // touch-action:none on the canvas is not decoration: without it a drag on a
 // phone scrolls the page and nothing can be drawn at all.
+//
+// Beside the pad stands the way to sign without a pointer: a text box for the
+// name. Only the name is posted, in the same value input a drawing uses
+// (PG_SIGNATURE_TYPED_PREFIX), and the server draws the picture. The script
+// shows the button, as nothing here works without it; the box itself has no
+// name attribute.
 function pg_signature_field($field)
 {
     if (!is_array($field)) {
@@ -512,16 +731,34 @@ function pg_signature_field($field)
         }
     }
 
+    $typing = pg_signature_typing_ready();
+    $typed = $typing && (strpos($value, PG_SIGNATURE_TYPED_PREFIX) === 0);
+    $name = $typed ? pg_signature_typed_name_clean(substr($value, strlen(PG_SIGNATURE_TYPED_PREFIX))) : '';
+    $message = $typed ? pg_signature_typed_name_message(pg_signature_typed_name_problem($name)) : '';
+    $element = 'pg_signature_' . $id;
+    $button = 'font:inherit;color:inherit;padding:.15rem .6rem;border:1px solid #868e96;border-radius:.25rem;background:transparent;cursor:pointer';
+
+    $typed_box = $typing ? '
+    <div data-pg-signature-typed style="display:' . ($typed ? 'block' : 'none') . '">
+        <label for="' . $element . '_name" style="display:block;margin-bottom:.25rem">' . h(lang('Your name')) . '</label>
+        <input type="text" id="' . $element . '_name" data-pg-signature-name value="' . h($name) . '" maxlength="' . PG_SIGNATURE_NAME_MAX . '" autocomplete="name"' . ($required ? ' aria-required="true"' : '') . ' aria-describedby="' . $element . '_hint' . (($message !== '') ? ' ' . $element . '_problem' : '') . '"' . (($message !== '') ? ' aria-invalid="true"' : '') . ' style="display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:transparent;padding:.5rem .75rem;border:1px solid #868e96;border-radius:.25rem">
+        ' . (($message !== '') ? '<div id="' . $element . '_problem" data-pg-signature-problem role="alert" style="margin-top:.35rem;font-weight:bold">' . h($message) . '</div>' : '') . '
+        <small id="' . $element . '_hint" style="display:block;margin-top:.35rem">' . h(lang('The name you type is written as your signature.')) . '</small>
+    </div>' : '';
+
     return '
-<div class="form-group pg-signature"
+<div class="form-group pg-signature" role="group" aria-labelledby="' . $element . '_label"
     data-pg-signature
     data-pg-empty-text="' . h(lang('Not signed yet')) . '"
-    data-pg-signed-text="' . h(lang('Signed')) . '">
-    <label for="pg_signature_' . $id . '">' . h($label) . ($required ? ' <span aria-hidden="true">*</span>' : '') . '</label>
-    <canvas id="pg_signature_' . $id . '" style="display:block;width:100%;height:170px;border:1px solid #ced4da;border-radius:.25rem;background:#ffffff;touch-action:none;cursor:crosshair"></canvas>
-    <div style="display:flex;align-items:center;gap:.75rem;margin-top:.35rem">
-        <button type="button" data-pg-signature-clear style="font:inherit;padding:.15rem .6rem;border:1px solid #ced4da;border-radius:.25rem;background:transparent;cursor:pointer">' . h(lang('Clear')) . '</button>
-        <small data-pg-signature-status></small>
+    data-pg-signed-text="' . h(lang('Signed')) . '"
+    data-pg-type-text="' . h(lang('Type your name instead')) . '"
+    data-pg-draw-text="' . h(lang('Draw your signature instead')) . '">
+    <label id="' . $element . '_label" for="' . $element . '">' . h($label) . ($required ? ' <span aria-hidden="true">*</span>' : '') . '</label>
+    <canvas id="' . $element . '" style="display:' . ($typed ? 'none' : 'block') . ';width:100%;height:170px;border:1px solid #ced4da;border-radius:.25rem;background:#ffffff;touch-action:none;cursor:crosshair"></canvas>' . $typed_box . '
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin-top:.35rem">
+        <button type="button" data-pg-signature-clear style="' . $button . '">' . h(lang('Clear')) . '</button>' . ($typing ? '
+        <button type="button" data-pg-signature-mode style="display:none;' . $button . '">' . h($typed ? lang('Draw your signature instead') : lang('Type your name instead')) . '</button>' : '') . '
+        <small data-pg-signature-status role="status"></small>
     </div>
     <input type="hidden" name="' . $id . '" data-pg-signature-value value="' . h($value) . '">
     <input type="hidden" name="' . $id . '_strokes" data-pg-signature-strokes value="' . h($strokes) . '">
@@ -924,6 +1161,13 @@ function pg_signature_display($record, $options = array())
     <a href="' . h($url) . '" download="' . h($download_name) . '" style="display:inline-block;margin-top:.35rem">' . h(lang('Download')) . '</a>
     <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/signature_receipt.php?form_id=' . (int) $record['form_id'] . '&field_id=' . (int) $record['form_field_id']) . '" target="_blank" style="display:inline-block;margin:.35rem 0 0 1rem">' . h(lang('Evidence receipt')) . '</a>';
 
+    $method = pg_signature_method_note($record);
+
+    if ($method !== '') {
+        $output .= '
+    <div style="margin-top:.35rem;overflow-wrap:anywhere">' . h($method) . '</div>';
+    }
+
     if (empty($options['image_only'])) {
         $verdicts = pg_signature_verdicts(
             pg_signature_verify($record),
@@ -1026,7 +1270,7 @@ function pg_signature_receipt_html($record)
     }
 
     if ($image_matches === false) {
-        $warnings .= '<p class="warn">' . h(lang('The signature file was replaced or removed after it was signed, so the drawing shown is not the one that was signed.')) . '</p>';
+        $warnings .= '<p class="warn">' . h(lang('The signature file was replaced or removed after it was signed, so the picture shown is not the one that was signed.')) . '</p>';
     }
 
     $document = '';
@@ -1080,6 +1324,13 @@ function pg_signature_receipt_html($record)
         array(lang('Signed by'), h($signer !== '' ? $signer : lang('Guest'))),
         array(lang('Browser'), h($record['user_agent'])),
     );
+
+    // First among the facts, right under the picture it is about.
+    $method = pg_signature_method_note($record);
+
+    if ($method !== '') {
+        array_unshift($facts, array(lang('How it was signed'), h($method)));
+    }
 
     $checks = array(
         array(lang('Document fingerprint (SHA-256)'), '<span class="mono">' . h($record['document_hash']) . '</span>'),
