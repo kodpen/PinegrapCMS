@@ -144,7 +144,7 @@ form.parentNode = form;
 function CustomEvent(t, o) { this.type = t; this.detail = o.detail; }
 var document = { getElementById: function () { return form; }, querySelector: function (s) { return all(s)[0] || null; }, querySelectorAll: all, addEventListener: function () {} };
 var software_money_format = ' . ($rate > 0 ? '{ symbol: "", suffix: "", rate: ' . $rate . ' }' : 'null') . ';
-var window = {};
+var window = { addEventListener: function () {} };
 function setTimeout(f) { f(); return 1; }
 function clearTimeout() {}
 function thenable(v) { return { then: function (f) { return thenable(f(v)); }, catch: function () { return this; } }; }

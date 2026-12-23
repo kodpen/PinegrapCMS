@@ -501,7 +501,8 @@ function _pg_sa_arrival_dates()
 
 // The address the form starts with: what the visitor typed before a refused
 // post, else the address book entry of the same name (a signed-in member,
-// not a ghost), else the recipient's stored address; the default country
+// not a ghost; pg_checkout_saved_address()), else the recipient's stored
+// address; the default country
 // when none. Also the arrival date chosen before, else the default one.
 function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
 {
@@ -517,9 +518,10 @@ function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
     $ghost = !empty($_SESSION['software']['ghost']);
     $viewer = pg_preview_as_viewer();
     if ($viewer['signed_in'] && !$ghost && $recipient) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
         // The sample account of a Preview: its own saved recipients.
         $row = $viewer['sample'] ? pg_preview_as_sample_recipient($recipient['ship_to_name'])
-            : db_item("SELECT * FROM address_book WHERE user = '" . $viewer['id'] . "' AND ship_to_name = '" . e($recipient['ship_to_name']) . "' LIMIT 1");
+            : pg_checkout_saved_address((int)$ship_to_id, (string)$recipient['ship_to_name'], (int)$viewer['id']);
     }
     if (!is_array($row)) $row = is_array($recipient) ? $recipient : array();
     foreach (pg_sa_address_fields() as $f) $values[$f] = isset($row[$f]) ? (string)$row[$f] : '';
