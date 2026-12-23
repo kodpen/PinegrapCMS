@@ -98,7 +98,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.row(_sdT('Hero Row'), [
                     kit.col(_sdT('Hero Text'), [
                         fx(kit.div('', _sdT('Body'), [
-                            kit.p(_sdT('Independent web designer'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                            kit.p(_sdT('Independent web designer'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                             kit.h('h1', _sdT('Websites that look as good as your work'), 'display-4 fw-bold mb-4'),
                             kit.p(_sdT('I design and build websites and online shops for small companies, from the first sketch to the launch, and look after them afterwards.'), 'lead text-body-secondary mb-4'),
                             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [

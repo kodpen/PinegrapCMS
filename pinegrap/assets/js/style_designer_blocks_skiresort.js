@@ -161,7 +161,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.img('ski-slope-map', 1200, 800, _sdT('Slope map of the resort with its three areas'), 'img-fluid w-100 rounded-4 shadow-sm'),
                         kit.tag('figcaption', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-3', _sdT('Map Caption'), [
                             kit.h('span', _sdT('Slopes are groomed every night; a closed slope is roped off.'), 'small text-body-secondary'),
-                            kit.link(_sdT('Download the map (PDF)'), '#', 'link-primary fw-semibold', _sdT('Map Download Link'))
+                            kit.link(_sdT('Download the map (PDF)'), '#', 'link-body-emphasis fw-semibold', _sdT('Map Download Link'))
                         ])
                     ])
                 ], '8'),

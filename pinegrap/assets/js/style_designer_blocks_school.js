@@ -58,7 +58,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small coloured line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // The programmes of the sample school: icon, name, ages in words and
@@ -179,7 +179,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // home at its end and the holiday after it.
     var term = function (n, length, title, text, items, report, rest) {
         var kids = [
-            kit.p(length, 'small text-uppercase fw-semibold text-primary mb-2'),
+            kit.p(length, 'small text-uppercase fw-semibold text-body-secondary mb-2'),
             kit.h('h3', title, 'h4 mb-2'),
             kit.p(text, 'text-body-secondary mb-3'),
             kit.tag('ul', 'list-unstyled mb-3', _sdT('Highlights'), items.map(function (t, i) {

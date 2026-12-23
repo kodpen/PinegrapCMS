@@ -83,7 +83,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // A dark band in every look and mode; the palette's accent stays.
@@ -94,7 +94,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // first frame), its name and what kind of film it is.
     var chapter = function (at, seconds, name, kind) {
         return kit.tag('li', 'col', name, [
-            kit.time('PT' + seconds + 'S', at, 'd-block small text-primary mb-1', _sdT('Time')),
+            kit.time('PT' + seconds + 'S', at, 'd-block small text-body-secondary mb-1', _sdT('Time')),
             kit.h('h3', name, 'h6 fw-bold mb-1'),
             kit.p(kind, 'small text-body-secondary mb-0')
         ]);

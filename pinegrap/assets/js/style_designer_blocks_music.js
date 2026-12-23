@@ -67,7 +67,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // The small spaced line above a title.
     var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary ' + (cls || 'mb-2'));
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary ' + (cls || 'mb-2'));
     };
 
     // ── Release hero ────────────────────────────────────────────────────
@@ -164,7 +164,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.p(_sdT('The Night Bus Hymns tour, from the home harbour to the clubs of the north.'), 'text-body-secondary mb-0')
             ]),
             kit.div('col-lg-4 text-lg-end', _sdT('Tour Links'), [
-                kit.link(_sdT('Book us for your city'), '#', 'link-primary fw-semibold', _sdT('Booking Link'))
+                kit.link(_sdT('Book us for your city'), '#', 'link-body-emphasis fw-semibold', _sdT('Booking Link'))
             ])
         ]);
         return kit.section('py-5', _sdT('Music (Tour Dates)'), [
@@ -200,7 +200,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.tag('figcaption', 'd-flex justify-content-between align-items-center gap-2 small', _sdT('Photo Caption'), [
                 kit.h('span', caption, 'text-body-secondary'),
-                download(_sdT('Download'), 'link-primary fw-semibold')
+                download(_sdT('Download'), 'link-body-emphasis fw-semibold')
             ])
         ]);
     };
