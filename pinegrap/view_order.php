@@ -1490,7 +1490,7 @@ if (!$_POST) {
                     $output_line_meta[] = h($product_name);
                 }
 
-                $output_image = $image_name ? '<img class="pg-line-image" src="' . PATH . h($image_name) . '" alt=""/>' : '';
+                $output_image = $image_name ? '<img class="pg-line-image" src="' . h(pg_file_page_address($image_name)) . '" alt=""/>' : '';
 
                 if ($product_id) {
                     $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-secondary">' . $output_product_name . '</a>';
@@ -1816,7 +1816,7 @@ if (!$_POST) {
                 $output_line_meta[] = h($product_name);
             }
 
-            $output_image = $image_name ? '<img class="pg-line-image" src="' . PATH . h($image_name) . '" alt=""/>' : '';
+            $output_image = $image_name ? '<img class="pg-line-image" src="' . h(pg_file_page_address($image_name)) . '" alt=""/>' : '';
 
             if ($product_id) {
                 $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-secondary">' . $output_product_name . '</a>';

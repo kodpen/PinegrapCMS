@@ -84,6 +84,15 @@ function test_replaced_picture_variant_set_list_uses_the_address()
 	pg_assert_contains('<img src="' . h(PATH . encode_url_path($name) . $stamp) . '"', implode('', array_column($cells, 'html')), 'the set\'s picture');
 }
 
+// The line pictures of View Order.
+function test_replaced_picture_order_lines_use_the_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_same(2, substr_count($source, 'src="\' . h(pg_file_page_address($image_name)) . \'"'), 'the lines of a parcel and the others');
+	pg_assert_same(0, preg_match('/PATH \. (h\()?\$image_name/', $source), 'no bare address');
+}
+
 // The File Manager's product and group cards draw image_url, never the site's
 // root and the bare name.
 function test_replaced_picture_file_manager_cards_use_the_address()
