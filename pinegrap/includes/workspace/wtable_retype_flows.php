@@ -18,8 +18,8 @@
  * published again: it means what it meant, the runs that are open on it go
  * on with it, and a version brought back into the draft is right as well.
  * No right on the flow is asked, since nothing it does changes; a flow the
- * person does not reach is listed without its name, and what was typed is
- * shown only to whoever may change the flow.
+ * person does not reach is only counted, or named by its owner when it
+ * refuses, and what was typed is shown only to whoever may change the flow.
  *
  * The first part is pure; the second reads and writes the flows inside the
  * type change's transaction.
@@ -441,24 +441,29 @@ function ws_wtable_retype_flow($from, $to, $table_id, $draft, $versions)
 /**
  * A flow, or an entry of one, as the person may read it: the flow's id and
  * name only when they reach it, the box and what was typed only when they
- * may change it. Pure.
+ * may change it. Of a flow they do not reach nothing is told; when it
+ * refuses the change its owner is named, so that they know whom to ask.
+ * Pure.
  *
- * @param array  $flow   id, name
+ * @param array  $flow   id, name, owner (its owner's name), owner_left
  * @param string $access ws_flow_access()
  * @param array  $entry  box, value, error; none for the flow alone
- * @return array flow_id (0 when not reached), flow, box, value, error
+ * @return array flow_id (0 when not reached), flow, box, value, error, owner, owner_left
  */
 function ws_wtable_retype_flow_shown($flow, $access, $entry = array())
 {
     $reached = ((string) $access !== '');
     $edits = ((string) $access === 'edit');
+    $asked = !$reached && ((string) ($entry['error'] ?? '') !== '');
 
     return array(
         'flow_id' => $reached ? (int) $flow['id'] : 0,
         'flow'    => $reached ? (string) $flow['name'] : '',
         'box'     => $edits ? (string) ($entry['box'] ?? '') : '',
         'value'   => $edits ? (string) ($entry['value'] ?? '') : '',
-        'error'   => (string) ($entry['error'] ?? ''),
+        'error'   => $reached ? (string) ($entry['error'] ?? '') : '',
+        'owner'   => $asked ? (string) ($flow['owner'] ?? '') : '',
+        'owner_left' => $asked && !empty($flow['owner_left']),
     );
 }
 
@@ -497,7 +502,13 @@ function ws_wtable_retype_flows_stop($plan, $input)
  */
 function ws_wtable_retype_flow_text($entry)
 {
-    $text = ((int) $entry['flow_id'] > 0) ? (string) $entry['flow'] : lang('A flow you cannot open');
+    if ((int) $entry['flow_id'] <= 0) {
+        return !empty($entry['owner_left'])
+            ? lang(array('string' => 'A flow of {var:1}, who has left the team: a Manager has to look at it', 'vars' => (string) $entry['owner']))
+            : lang(array('string' => 'A flow of {var:1}', 'vars' => (string) $entry['owner']));
+    }
+
+    $text = (string) $entry['flow'];
 
     if ((string) $entry['box'] !== '') {
         $text .= ' › ' . $entry['box'];
@@ -522,6 +533,55 @@ function ws_wtable_retype_flow_text($entry)
     }
 
     return $text . ' · ' . ws_wtable_screen_error_text((string) $entry['error']);
+}
+
+/**
+ * The entries that are only counted: flows the person does not reach that
+ * do not refuse the change. Pure.
+ *
+ * @param array[] $entries
+ * @return int
+ */
+function ws_wtable_retype_flows_closed($entries)
+{
+    return count(array_filter((array) $entries, function ($entry) {
+        return ((int) $entry['flow_id'] <= 0) && ((string) $entry['owner'] === '');
+    }));
+}
+
+/**
+ * The entries in words, each line once, those only counted as one line at
+ * the end. Pure but for lang().
+ *
+ * @param array[] $entries
+ * @param int     $most
+ * @return string[]
+ */
+function ws_wtable_retype_flow_lines($entries, $most = 100)
+{
+    $lines = array();
+
+    foreach ((array) $entries as $entry) {
+        if (((int) $entry['flow_id'] > 0) || ((string) $entry['owner'] !== '')) {
+            $line = ws_wtable_retype_flow_text($entry);
+            $lines[$line] = $line;
+        }
+    }
+
+    $more = count($lines) - $most;
+    $lines = array_slice(array_values($lines), 0, $most);
+
+    if ($more > 0) {
+        $lines[] = lang(array('string' => 'And {var:1} more.', 'vars' => $more));
+    }
+
+    $closed = ws_wtable_retype_flows_closed($entries);
+
+    if ($closed > 0) {
+        $lines[] = lang(array('string' => 'Flows you cannot open: {var:1}', 'vars' => $closed));
+    }
+
+    return $lines;
 }
 
 /**
@@ -584,18 +644,13 @@ function ws_wtable_retype_flows_html($state, $column, $self_url)
             return '';
         }
 
-        // Flows the person cannot open read alike: one line with their count.
-        $lines = array_count_values(array_map('ws_wtable_retype_flow_text', $entries));
         $items = '';
 
-        foreach (array_slice($lines, 0, 100, true) as $line => $times) {
-            $items .= '<li class="text-break">' . h((string) $line) . (($times > 1) ? ' (' . (int) $times . ')' : '') . '</li>';
+        foreach (ws_wtable_retype_flow_lines($entries) as $line) {
+            $items .= '<li class="text-break">' . h($line) . '</li>';
         }
 
-        $more = count($lines) - 100;
-
-        return '<p class="fw-semibold mb-2">' . h($title) . '</p><ul>' . $items . '</ul>'
-            . (($more > 0) ? '<p>' . h(lang(array('string' => 'And {var:1} more.', 'vars' => $more))) . '</p>' : '');
+        return '<p class="fw-semibold mb-2">' . h($title) . '</p><ul>' . $items . '</ul>';
     };
 
     if (!empty($state['faults'])) {
@@ -688,8 +743,14 @@ function ws_wtable_retype_flows_plan($viewer, $table_id, $from, $to, $lock = fal
         $carried = ws_wtable_retype_flow($from, $to, $table_id, (string) $flow['draft'], $versions);
         $access = ws_flow_access($viewer, $flow);
 
+        if (($access === '') && !empty($carried['faults'])) {
+            $flow['owner'] = ws_person_name((int) $flow['owner_id']);
+            $flow['owner_left'] = empty(ws_rights_for_id((int) $flow['owner_id'])['member']);
+        }
+
         foreach (array('faults', 'run') as $list) {
-            foreach ($carried[$list] as $entry) {
+            // A flow the person does not reach is one entry, whatever it holds.
+            foreach (($access === '') ? array_slice($carried[$list], 0, 1) : $carried[$list] as $entry) {
                 $plan[$list][] = ws_wtable_retype_flow_shown($flow, $access, $entry);
             }
         }

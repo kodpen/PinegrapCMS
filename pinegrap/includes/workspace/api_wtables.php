@@ -300,7 +300,7 @@ function ws_wtable_api_routes()
             'returns'     => 'WorkspaceTableColumn',
             'summary'     => 'Change the type of a workflow table column',
             'description' => 'Changes a column\'s type: text, number, money, date, list and checkbox turn into one another. Every cell, of binned rows too, is converted and checked as a write of the new type. While any cell does not convert nothing changes: 422 validation_failed, field type, listing each such cell by row number and code; the dry run answers the same. Other types (person, status, record link, formula) and the same type: 422 too. A converted row\'s revision moves on. Flows that name the column convert with it.',
-            'details'     => 'As ALTER ... MODIFY does; a list of texts turns into a list of numbers and back. A text is read the site\'s way (a number, an amount, a date, a tick word or 1/0, one list item a line), a number or an amount turns into its text, a ticked box into 1, a list of one item into that item. decimals_lost: the new column keeps fewer decimals; time_lost: a date without a time would drop one. No workspace.wtable.row.* event is sent. Codes: no_conversion, list_many, decimals_lost, time_lost or the cell check\'s. Flows: a condition on the column and a value a box writes into it are converted in the draft and the published version; one that does not convert is 422, field type, and a value known only as the flow runs is 422, field run_values, until run_values is true. No right on the flow is asked, since what it does stays the same; detail.flows and detail.run_values of the dry run list each flow with id and name, both null for a flow the owner does not reach, and the box and what was typed only for a flow they may change. Each flow converted leaves a line in the Site Log.' . $errors,
+            'details'     => 'As ALTER ... MODIFY does; a list of texts turns into a list of numbers and back. A text is read the site\'s way (a number, an amount, a date, a tick word or 1/0, one list item a line), a number or an amount turns into its text, a ticked box into 1, a list of one item into that item. decimals_lost: the new column keeps fewer decimals; time_lost: a date without a time would drop one. No workspace.wtable.row.* event is sent. Codes: no_conversion, list_many, decimals_lost, time_lost or the cell check\'s. Flows: a condition on the column and a value a box writes into it are converted in the draft and the published version; one that does not convert is 422, field type, and a value known only as the flow runs is 422, field run_values, until run_values is true. No right on the flow is asked, since what it does stays the same; detail.flows and detail.run_values of the dry run list each flow with id and name, a flow the owner does not reach only counted (flows_closed, run_values_closed), and the box and what was typed only for a flow they may change. Each flow converted leaves a line in the Site Log.' . $errors,
             'params'      => array($id, $column_id,
                 array('name' => 'type', 'in' => 'body', 'type' => 'enum', 'values' => ws_wtable_retype_types(), 'required' => true, 'description' => 'The new type.'),
                 array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'The new type\'s options, as POST /workspace/tables/{id}/columns takes them (number and money decimals, money currency, date time, list of). Left out, the type\'s defaults.'),
@@ -1898,7 +1898,7 @@ function ws_api_wtable_columns_retype($params)
  * as the dry run lists them. Pure.
  *
  * @param array $checked ws_wtable_column_retype_check()
- * @return array flows (id, name), run_values (id, name, box, value)
+ * @return array flows (id, name), run_values (id, name, box, value), and how many flows the owner does not reach are in each (flows_closed, run_values_closed)
  */
 function ws_api_wtable_retype_flows($checked)
 {
@@ -1908,15 +1908,18 @@ function ws_api_wtable_retype_flows($checked)
     };
 
     foreach ($checked['flows'] as $entry) {
-        $out['flows'][] = array('id' => ((int) $entry['flow_id'] > 0) ? (int) $entry['flow_id'] : null, 'name' => $text($entry['flow']));
+        if ((int) $entry['flow_id'] > 0) {
+            $out['flows'][] = array('id' => (int) $entry['flow_id'], 'name' => (string) $entry['flow']);
+        }
     }
 
     foreach ($checked['flow_run'] as $entry) {
-        $out['run_values'][] = array('id' => ((int) $entry['flow_id'] > 0) ? (int) $entry['flow_id'] : null, 'name' => $text($entry['flow']),
-            'box' => $text($entry['box']), 'value' => $text($entry['value']));
+        if ((int) $entry['flow_id'] > 0) {
+            $out['run_values'][] = array('id' => (int) $entry['flow_id'], 'name' => (string) $entry['flow'], 'box' => $text($entry['box']), 'value' => $text($entry['value']));
+        }
     }
 
-    return $out;
+    return $out + array('flows_closed' => ws_wtable_retype_flows_closed($checked['flows']), 'run_values_closed' => ws_wtable_retype_flows_closed($checked['flow_run']));
 }
 
 /**
@@ -1930,7 +1933,7 @@ function ws_api_wtable_retype_refused($result)
 {
     $said = array();
     $entries = function ($entries) {
-        return implode('; ', array_map('ws_wtable_retype_flow_text', array_slice($entries, 0, 50))) . ((count($entries) > 50) ? ' +' . (count($entries) - 50) : '');
+        return implode('; ', ws_wtable_retype_flow_lines($entries, 50));
     };
 
     if (((string) $result['error'] === 'cells_not_converted') && !empty($result['faults'])) {

@@ -20,7 +20,8 @@ description: A Data table column's type change carries what flows typed for it (
 - API: `run_values` on `POST …/columns/{id}/type` and on `PATCH` of a column; the dry run answers `flows` and `run_values`.
 
 ## Who reads what in the list?
-- `ws_wtable_retype_flow_shown()`: a flow the person does not reach is "A flow you cannot open", id and name null in the API; box and typed value only for whoever may edit the flow (as `ws_step_where_masked()`).
+- Box and typed value: only whoever may edit the flow (`ws_wtable_retype_flow_shown()`, as `ws_step_where_masked()`).
+- Architect (2026-12-23), a flow the person does not reach: carried, it is only counted ("Flows you cannot open: 2"; `flows_closed`, `run_values_closed` in the API); refusing, one line "A flow of <owner>" and no reason, an owner who has left said so, for a Manager to look at. The owner is not notified.
 
 ## Where is it kept?
 - One Site Log line a flow, after the commit, beside those of its publishing.

@@ -165,7 +165,18 @@ function test_workspace_wtable_retype_flows_shown()
 	$flow = array('id' => 9, 'name' => 'Private plan');
 	$entry = array('box' => 'High rates', 'value' => 'is at least 500', 'error' => 'decimals_lost');
 
-	pg_assert_same(array('flow_id' => 0, 'flow' => '', 'box' => '', 'value' => '', 'error' => 'decimals_lost'), ws_wtable_retype_flow_shown($flow, '', $entry), 'a flow not reached has no name');
+	$flow += array('owner' => 'Ayşe', 'owner_left' => false);
+	$closed = ws_wtable_retype_flow_shown($flow, '', $entry);
+	pg_assert_same(array('flow_id' => 0, 'flow' => '', 'box' => '', 'value' => '', 'error' => '', 'owner' => 'Ayşe', 'owner_left' => false), $closed, 'a flow not reached is named by its owner alone');
+	$carried = ws_wtable_retype_flow_shown($flow, '');
+	pg_assert_same('', $carried['owner'], 'one that is carried is not named at all');
+	pg_assert_same('', ws_wtable_retype_flow_shown($flow, 'view', $entry)['owner']);
+	pg_assert_same(2, ws_wtable_retype_flows_closed(array($carried, $carried, $closed, ws_wtable_retype_flow_shown($flow, 'view'))));
+	$lines = ws_wtable_retype_flow_lines(array($carried, ws_wtable_retype_flow_shown($flow, 'view'), $carried, $closed));
+	pg_assert_same(3, count($lines), 'those not reached are one line, the last');
+	pg_assert_contains('2', $lines[2]);
+	pg_assert_contains('Ayşe', $lines[1]);
+	pg_assert_true(ws_wtable_retype_flow_text($closed) !== ws_wtable_retype_flow_text(array('owner_left' => true) + $closed), 'an owner who has left is said');
 	pg_assert_same('Private plan', ws_wtable_retype_flow_shown($flow, 'view', $entry)['flow']);
 	pg_assert_same('', ws_wtable_retype_flow_shown($flow, 'run', $entry)['value'], 'what was typed only to who may change it');
 	pg_assert_same('is at least 500', ws_wtable_retype_flow_shown($flow, 'edit', $entry)['value']);
