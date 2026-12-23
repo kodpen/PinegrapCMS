@@ -9659,26 +9659,25 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
     }
     // A step says Shipped or Delivered only when a record backs it: a
-    // numbered parcel or a shipped quantity for Shipped, a parcel's
+    // numbered parcel or a shipped quantity for Shipped, every parcel's
     // delivered_at for Delivered (pg_shipment_timeline_steps()). Without one
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
-    // delivered when the first arrives.
+    // delivered when the last parcel arrives with nothing left to ship.
     $st_dates = db_items(
         "SELECT id, ship_date, delivery_date FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
     );
-    $st_shipped_rows = db_items(
-        "SELECT ship_to_id, COALESCE(SUM(shipped_quantity), 0) AS shipped_quantity
+    $st_line_rows = db_items(
+        "SELECT ship_to_id, quantity, shipped_quantity, show_shipped_quantity
          FROM order_items
-         WHERE order_id = '$oid_esc' AND ship_to_id > 0
-         GROUP BY ship_to_id"
+         WHERE order_id = '$oid_esc' AND ship_to_id > 0"
     );
-    $st_shipped = array();
-    foreach ((is_array($st_shipped_rows) ? $st_shipped_rows : array()) as $_sq) {
-        $st_shipped[(int)$_sq['ship_to_id']] = (int)$_sq['shipped_quantity'];
+    $st_lines = array();
+    foreach ((is_array($st_line_rows) ? $st_line_rows : array()) as $_sq) {
+        $st_lines[(int)$_sq['ship_to_id']][] = $_sq;
     }
     $st_parcels = array();
     foreach ((is_array($tracking_rows) ? $tracking_rows : array()) as $_tr) {
@@ -9693,8 +9692,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $st_addresses[] = array(
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
-            'shipped_quantity' => isset($st_shipped[$_st_id]) ? $st_shipped[$_st_id] : 0,
+            'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
+            'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),
         );
     }
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
@@ -9754,6 +9754,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'ts'       => $_fmt_ts($shipment_steps['delivered']['ts'], false),
             'kind'     => 'delivered',
             'estimate' => $shipment_steps['delivered']['estimate'],
+            'note'     => pg_shipment_delivered_note($shipment_steps['delivered']),
         );
     }
     if ($cancelled_at_ts > 0) {
