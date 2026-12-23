@@ -235,7 +235,7 @@
 - dark-theme-text-colour.md: Panel text on the page background is fg-body, never fg-black (black in both themes); a menu inside a scrolling table gets data-bs-strategy="fixed"
 - dashboard-activity-card-counts.md: Dashboard Activity card (widget_7.php): each tile's "N today" count and bars read the same condition as its list; a contributor's Forms and Contacts scope, Recycle Bin comments left out
 - dashboard-activity-card-hunt.md: Bug hunt of the dashboard Activity card (widget_7.php, v2 cards/activity.php): comment replies and campaign dates counted unlike the list, binned content under its pgbin_ name; what read clean
-- dashboard-brief-health-advice.md: The brief's low system health advice (score under 70) names and links the worst System Status check the reader may open, or is not offered (#13622) [decision: here]
+- dashboard-brief-health-advice.md: The dashboard brief beside System Status: the low health advice names and links the worst check the reader may open (#13622), and no line says all is well beside a low score or a failed check (#18981) [decision: here]
 - dashboard-brief-hunt.md: Bug hunt of the dashboard brief (the greeting sentence, 2026-12-05, PR #13616): three faults fixed, one issue, what read clean
 - dashboard-card-drag.md: Dashboard card drag: the grip pinned to the right of the header is the only handle, mouse drags at once, touch keeps a short hold, keyboard unchanged
 - dashboard-card-figures.md: Dashboard card figures: rows counted like their lists, the brief's "this week", visitor "Last 12 Months", open-ended offers, currency rates, Activity job rows, job summaries kept out of the site log

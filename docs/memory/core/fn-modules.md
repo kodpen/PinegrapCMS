@@ -135,7 +135,7 @@ description: Generated from the module field of the memory files: each includes/
 - `cart_recovery_figures`: [[cart-recovery-figures]]
 - `cart_recovery_weak`: [[cart-recovery-weak]]
 - `cart_restored_shipping`: [[address-not-shipped-to-hunt]]
-- `cart_sign_in`: [[guest-typed-address]], [[sign-in-half-way-hunt]]
+- `cart_sign_in`: [[customer-back-after-years-hunt]], [[guest-typed-address]], [[sign-in-half-way-hunt]]
 - `cash_on_delivery`: [[cash-on-delivery]], [[cash-on-delivery-unpaid-state]], [[offline-payment-hunt]]
 - `chat_requests`: [[chat-requests-hunt]], [[support-chat-request]]
 - `checkout_next_page`: [[checkout-cart-and-order-next-page]], [[checkout-incomplete-step-page]], [[checkout-step-next-page]], [[deleted-record-pointers-hunt]]
