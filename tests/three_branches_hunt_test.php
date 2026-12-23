@@ -89,3 +89,12 @@ function test_place_map_samples_leave_the_published_page()
 	pg_assert_same('<li data-pg-map-samples>x</li>', pg_place_list_drop_samples('<li data-pg-map-samples>x</li>'), 'another attribute is no mark');
 }
 
+function test_place_map_refusal_is_no_empty_list()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	$load = substr($source, strpos($source, 'function load()'));
+
+	pg_assert_true(preg_match('/if \(!answer \|\| !answer\.ok\) \{\s*throw /', $load) === 1, 'a 429 or 403 answer takes the failure path');
+	pg_assert_contains("t('The places could not be loaded.')", $load);
+}
+

@@ -678,8 +678,13 @@
                 return response.json();
             })
             .then(function (answer) {
+                // A refusal (too many requests) is no empty list.
+                if (!answer || !answer.ok) {
+                    throw new Error('places');
+                }
+
                 Array.prototype.forEach.call(blocks, function (block) {
-                    draw(block, (answer && answer.ok && answer.places) || [], (answer && answer.note) || '', !!(answer && answer.cut));
+                    draw(block, answer.places || [], answer.note || '', !!answer.cut);
                 });
             })
             .catch(function () {
