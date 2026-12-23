@@ -1440,6 +1440,7 @@
 - publish-check-server-hunt.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - quantity-box-name.md: The accessible name of a quantity box (screen reader): product page and cart widgets, order form rows, classic cart, express order and order form layouts; which name wins, what is left (#17779)
 - record-address-beside-product-list.md: Who reads /<page>/<name> on a page with a record view and a product list: pg_sw_record_reads_segment(), the list with group navigation "none" leaves it, a list that opens groups wins (#18309)
+- record-copy-hunt.md: Bug hunt of a record made from a copy (2026-12-23): design copy parts, repeating task parts, product pre-order and upload fields, group names; what read clean
 - record-delete-hunt.md: Bug hunt of what goes with a deleted record (includes/fn/record_files.php, includes/fn/notification_records.php, 2026-12-19): faults fixed, what read clean, what was left
 - record-edit-in-place-canvas-row.md: The canvas row "Edit this record's content" / "Open the record" (RE4, #11690): where it shows, preview_record_open, a click, the bar's link for a product or an event
 - record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what [decision: decisions-made-product-108.md, decisions-made-product-159.md]
