@@ -2391,6 +2391,15 @@ function check_shipping_method($properties) {
             'message' => lang('Sorry, the shipping method is no longer available for that arrival date. The cut-off time has passed. You might try selecting a different arrival date or shipping method.'));
     }
 
+    // A cut-off that is still ahead decides alone, as in get_shipping_methods(): the preparation
+    // and transit days are not counted, or a method the list offers would be refused here.
+    if ($cutoff) {
+        return array(
+            'status' => 'success',
+            'shipping_method' => $shipping_method,
+            'zone' => $zone);
+    }
+
     $response = get_delivery_date(array(
         'ship_to_id' => $ship_to_id,
         'shipping_method' => $shipping_method,
