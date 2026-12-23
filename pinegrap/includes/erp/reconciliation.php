@@ -134,11 +134,14 @@ function erp_reconciliation_reply_by($as_of, $reply_days, $today)
  * Positive is a debit balance (the counterparty owes the store), negative a
  * credit balance (the store owes the counterparty) - the ledger's own sign.
  * The own-currency figure counts only the movements made in the account's
- * currency, the way erp_account_refresh_balance() does.
+ * currency, the way erp_account_refresh_balance() does. other is what the
+ * movements in any other currency come to: not zero, the own-currency figure
+ * is only a part of the position. An exchange difference is left out of it,
+ * since it only evens out the rates of the account's own currency.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d, inclusive
- * @return array  ['base' => int kurus, 'fc' => int, 'currency' => string]
+ * @return array  ['base' => int kurus, 'fc' => int, 'other' => int (base kurus), 'currency' => string]
  */
 function erp_reconciliation_balance($account_id, $as_of)
 {
@@ -150,13 +153,17 @@ function erp_reconciliation_balance($account_id, $as_of)
         WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "'");
 
     $fc = $base;
+    $other = 0;
     if (($currency !== '') && ($currency !== erp_base_currency())) {
         $fc = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
             FROM erp_account_transactions
             WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "' AND currency = '" . escape($currency) . "'");
+        $other = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
+            FROM erp_account_transactions
+            WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "' AND currency <> '" . escape($currency) . "' AND kind <> 'fx_diff'");
     }
 
-    return array('base' => $base, 'fc' => $fc, 'currency' => $currency);
+    return array('base' => $base, 'fc' => $fc, 'other' => $other, 'currency' => $currency);
 }
 
 /**
