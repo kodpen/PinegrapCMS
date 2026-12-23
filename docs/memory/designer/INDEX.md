@@ -1522,6 +1522,7 @@
 - signature-field-evidence.md: Signature form field (form_fields.type 'signature'): legal status, seal vs document hash, and the immutable capture and storage rules. [decision: decisions-made-product-289.md]
 - signature-fields-hunt.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
 - signature-in-record-widget.md: A signature field bound in a form list view or form item view widget prints the picture in text, the file's address in an attribute or condition; missing, double and filtered signatures
+- signature-list-filter.md: A widget list filter on a signature field asks whether the record is signed, by its file's name as for a file upload; deleted files, older records, other operators, search and sort
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.
