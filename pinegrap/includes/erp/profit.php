@@ -915,7 +915,7 @@ function erp_profit_order_lines($from, $to)
 
     foreach (array_chunk($ids, 500) as $chunk) {
         foreach ((array) db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
-                products.start AS product_start
+                products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id IN (" . implode(',', $chunk) . ") AND order_items.saved_for_later = 0

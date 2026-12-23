@@ -198,3 +198,45 @@ function test_order_discount_donation_moment_is_written_once()
 	$lost = order_discount_donation_since_run(null, '1700000500');
 	pg_assert_same(1700000500, $lost[0], 'another request wrote it first');
 }
+
+// The return estimate, the contract at the checkout, the One-Stop Shop Report
+// and the Paraşüt file share the discount as the order did.
+function test_order_discount_donation_in_a_return_estimate()
+{
+	$lines = array(
+		11 => array('price' => 10000, 'quantity' => 1, 'tax_total' => 2000, 'donation' => true),
+		12 => array('price' => 20000, 'quantity' => 2, 'tax_total' => 0, 'donation' => true),
+	);
+	$lines[11]['donation'] = false;
+
+	pg_assert_same(10800, pg_return_refund_estimate($lines, array(11 => 1), 1000), 'the product: 90.00 and its tax');
+	pg_assert_same(20000, pg_return_refund_estimate($lines, array(12 => 1), 1000), 'a donation gives back what it cost');
+	pg_assert_same(50800, pg_return_refund_estimate($lines, array(11 => 1, 12 => 2), 1000), 'all of it: the order total');
+
+	$lines[12] = array('price' => 20000, 'quantity' => 1, 'tax_total' => 0, 'donation' => false);
+	pg_assert_same(18000, pg_return_refund_estimate($lines, array(12 => 1), 3000), 'an earlier order: with its share taken off');
+}
+
+function test_order_discount_donation_in_the_contract_at_the_checkout()
+{
+	$lines = array(
+		array('line_total' => 10000, 'tax' => 2000, 'rate' => '20.000', 'charged' => true, 'donation' => false),
+		array('line_total' => 20000, 'tax' => 0, 'rate' => '0.000', 'charged' => true, 'donation' => true),
+	);
+	$order = pg_legal_document_cart_order(array(), $lines, array(), array('total' => 30800, 'order_discount' => 1000));
+
+	pg_assert_same(array(30000, 1000, 1800, 0, 30800), array($order['subtotal'], $order['discount'], $order['tax'], $order['shipping'], $order['total']));
+}
+
+function test_order_discount_donation_in_the_oss_report()
+{
+	$line = array('quantity' => 1, 'alone' => false, 'country' => 'DE', 'stored' => true, 'goods' => true);
+	$lines = array(
+		11 => $line + array('amount' => 10000, 'rate' => '20.000', 'tax' => 2000, 'donation' => false),
+		12 => $line + array('amount' => 20000, 'rate' => '0.000', 'tax' => 0, 'donation' => true),
+	);
+	$groups = pg_oss_report_add(pg_oss_report_empty(), array('id' => 5, 'discount' => 1000, 'tax' => 1800, 'day' => '2026-12-20'), $lines);
+	$groups = array_map(function ($group) { return array($group['taxable'], $group['tax']); }, $groups['stored']);
+
+	pg_assert_same(array('DE|goods|20.000' => array(9000, 1800), 'DE|goods|0.000' => array(20000, 0)), $groups);
+}

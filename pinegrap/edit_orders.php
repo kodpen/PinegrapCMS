@@ -199,23 +199,29 @@ if (!empty($_POST['orders'])) {
                     order_items.product_id as product_id,
                     order_items.price as price,
                     order_items.product_name as product_name,
-                    order_items.quantity as quantity
+                    order_items.quantity as quantity,
+                    products.selection_type as selection_type
                 FROM order_items
-                WHERE order_id = ?";
+                LEFT JOIN products ON products.id = order_items.product_id
+                WHERE order_items.order_id = ?";
 
                 $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
                 if($result){
                     $order_items = array();
-                    $line_totals = array();
+                    $lines = array();
                     while($order_item = mysqli_fetch_assoc($result)) {
                         $order_items[] = $order_item;
-                        $line_totals[] = (int) $order_item['price'] * (int) $order_item['quantity'];
+                        $lines[] = array(
+                            'amount' => (int) $order_item['price'] * (int) $order_item['quantity'],
+                            'donation' => ($order_item['selection_type'] === 'donation'),
+                        );
                     }
 
                     // The order discount (an order offer or code) sits only on the
                     // order: each line carries its share in İNDİRİM TUTARI, so the
-                    // invoice Paraşüt builds comes to what the customer paid.
-                    $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
+                    // invoice Paraşüt builds comes to what the customer paid. A
+                    // donation takes none.
+                    $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], pg_order_discount_amounts(pg_order_discount_order_lines($lines, $order_id)));
 
                     foreach ($order_items as $line_key => $order_item) {
                         $order_item_product_id = $order_item['product_id'];
@@ -223,7 +229,7 @@ if (!empty($_POST['orders'])) {
                         $product_name = $order_item['product_name'];
                         $quantity = (int) $order_item['quantity'];
 
-                        $product_discount = $line_discounts[$line_key];
+                        $product_discount = $line_discounts[$line_key] ?? 0;
 
                         //if product name is not empty use it
                         if(db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'") != ''){

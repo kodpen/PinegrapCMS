@@ -193,7 +193,8 @@ function pg_oss_line_goods($shippable, $ship_to_id)
  * Adds one order's lines to the report's groups.
  *
  * The order discount is shared over the lines charged with the order by
- * their amounts (pg_tax_spread()) and their tax taken again on what is left
+ * their amounts (pg_order_discount_shares(), a line marked 'donation' takes
+ * none) and their tax taken again on what is left
  * (pg_order_line_charged_taxes(), the rule of the order's invoice), so a
  * group holds what was charged. A line not charged with the order (a
  * recurring line starting later) and a line in no member state are left
@@ -203,22 +204,16 @@ function pg_oss_line_goods($shippable, $ship_to_id)
  * @param array $report  as pg_oss_report_empty() gives it
  * @param array $order   id, discount, tax (minor units), day (Y-m-d, the order's day)
  * @param array $lines   id => amount, rate (string|null), tax, quantity, alone (bool),
- *                       country, stored (pg_oss_line_country()), goods (bool)
+ *                       country, stored (pg_oss_line_country()), goods (bool),
+ *                       donation (bool, pg_order_discount_order_lines())
  * @return array the report
  */
 function pg_oss_report_add($report, $order, $lines)
 {
     $taxes = pg_order_line_charged_taxes($lines, (int) ($order['discount'] ?? 0), (int) ($order['tax'] ?? 0));
-    $amounts = array();
-
-    foreach ($lines as $id => $line) {
-        if (empty($line['alone'])) {
-            $amounts[$id] = (int) $line['amount'];
-        }
-    }
-
-    $discount = min(max(0, (int) ($order['discount'] ?? 0)), array_sum($amounts));
-    $shares = ($discount > 0) ? pg_tax_spread($discount, $amounts) : array();
+    $shares = pg_order_discount_shares((int) ($order['discount'] ?? 0), array_filter($lines, function ($line) {
+        return empty($line['alone']);
+    }));
 
     foreach ($lines as $id => $line) {
         if (!empty($line['alone']) || ((string) $line['country'] === '')) {
@@ -497,7 +492,7 @@ function pg_oss_report_read($from, $to)
         foreach ((array) db_items(
             "SELECT order_items.id, order_items.price, order_items.quantity, order_items.tax, order_items.tax_total,
                     order_items.ship_to_id, order_items.recurring_payment_period, order_items.recurring_start_date,
-                    ship_tos.country AS ship_country, products.shippable" . ($with_rate ? ", order_items.tax_rate" : "") . ($with_country ? ", order_items.tax_country" : "") . "
+                    ship_tos.country AS ship_country, products.shippable, products.selection_type" . ($with_rate ? ", order_items.tax_rate" : "") . ($with_country ? ", order_items.tax_country" : "") . "
              FROM order_items
              LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
              LEFT JOIN products ON products.id = order_items.product_id
@@ -513,11 +508,13 @@ function pg_oss_report_read($from, $to)
                 'country' => $where['country'],
                 'stored' => $where['stored'],
                 'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
+                'donation' => ($item['selection_type'] === 'donation'),
             );
         }
 
         if ($lines) {
             $order['day'] = $day;
+            $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
             list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
             $report = pg_oss_report_add($report, $order, $lines);
         }
