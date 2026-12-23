@@ -2576,6 +2576,16 @@
                 previewNow = null;
                 drawPreviewHead();
             });
+
+            // Leaving the page closes the window too.
+            window.addEventListener('beforeunload', function (event) {
+                var state = previewSheets;
+
+                if (state && !state.sent && state.view && (state.saving || state.view.count() > 0)) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
         }
 
         previewSheets = null;

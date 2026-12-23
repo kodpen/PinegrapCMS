@@ -139,3 +139,10 @@ function test_office_three_people_close_waits_for_the_save()
 	pg_assert_contains("if (state.saving) {\n                    event.preventDefault();\n                    state.closing = true;", str_replace("\r\n", "\n", $preview), 'Close during a save waits for its answer');
 	pg_assert_contains('if (!fresh || state.closing) {', $preview, 'and closes once it is stored');
 }
+
+function test_office_three_people_leaving_the_page_asks()
+{
+	$preview = office_three_people_part('/assets/js/workspace.js', 'function previewFile(', "\n    // ── Context menus");
+	pg_assert_contains("window.addEventListener('beforeunload'", $preview, 'the channel preview');
+	pg_assert_contains('!(fileEdit && (fileEdit.saving || fileEditDirty()))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the file window');
+}

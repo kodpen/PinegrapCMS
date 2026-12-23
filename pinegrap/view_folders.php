@@ -6588,9 +6588,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // The text is written out for the browsers that still show it; every
     // current one ignores it and shows its own wording, but returning a string
     // is what makes the prompt appear at all.
+    // The file window with a change nobody saved asks as well: its close
+    // button does, and leaving the page closes it too.
     window.addEventListener('beforeunload', function (event) {
 
-        if (!state.progress) { return; }
+        if (!state.progress && !(fileEdit && (fileEdit.saving || fileEditDirty()))) { return; }
 
         event.preventDefault();
         event.returnValue = L.leave_during_job;
