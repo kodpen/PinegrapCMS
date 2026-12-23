@@ -116,10 +116,10 @@ function test_audit_product_import_records_every_row()
 	$update = strpos($source, "UPDATE products \n                        SET\n                            \$update_values");
 	$record = strpos($source, "pg_audit_record('update', 'products', \$product_id, \$audit_before)");
 	$insert = strpos($source, 'INSERT INTO products (');
-	$address = strpos($source, 'UPDATE products SET address_name = ? WHERE id = ?', (int) $insert);
+	$address = strpos($source, "\$insert_columns .= ', address_name';");
 	$created = strpos($source, "pg_audit_record('create', 'products', \$product_id)");
 
 	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');
 	pg_assert_true(($read < $update) && ($update < $record) && ($record < $insert), 'an updated row is read before its update and recorded after it');
-	pg_assert_true(($insert !== false) && ($address !== false) && ($created !== false) && ($insert < $address) && ($address < $created), 'a new product is recorded once it has its address');
+	pg_assert_true(($insert !== false) && ($address !== false) && ($created !== false) && ($address < $insert) && ($insert < $created), 'a new product is recorded once it has its address');
 }
