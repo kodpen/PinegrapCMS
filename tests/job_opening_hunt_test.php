@@ -155,3 +155,31 @@ function test_job_opening_correction_link_survives_a_body_over_the_limit()
 	pg_assert_contains('pg_upload_body_discarded_message(', $page, 'and the reason is said');
 	pg_assert_true(strpos($page, 'if ($af_discarded)') < strpos($page, 'validate_token_field()'), 'before the token check, which the lost body cannot pass');
 }
+
+// A Set-up page left open while a colleague moved the closing time: its Save
+// put the old hour back, so the notice closed early or stayed open. What
+// other tabs write (the cut, the status, the round) is not a change here.
+function test_job_opening_setup_save_from_an_older_page_is_refused()
+{
+	pg_assert_true(function_exists('pg_application_setup_stamp'), 'the settings have a stamp');
+
+	if (!function_exists('pg_application_setup_stamp')) {
+		return;
+	}
+
+	$program = pg_application_program_decode(array('id' => 5, 'name' => 'Baker', 'status' => 1, 'closes_at' => 1000, 'rounds' => '[{"criteria":[{"id":"c1","weight":100}]}]', 'texts' => '{"accepted":{"subject":"A"}}'));
+	$stamp = pg_application_setup_stamp($program);
+
+	pg_assert_true(pg_application_setup_stamp(array('closes_at' => 2000) + $program) !== $stamp, 'a moved closing time');
+	pg_assert_true(pg_application_setup_stamp(array('texts' => array()) + $program) !== $stamp, 'a changed e-mail text');
+	pg_assert_same($stamp, pg_application_setup_stamp(array('status' => 2, 'round' => 2, 'updated_at' => 9) + $program), 'closing it is no change of the settings');
+
+	$cut = $program;
+	$cut['rounds'][0]['cut'] = array('mode' => 'top', 'value' => 3);
+	pg_assert_same($stamp, pg_application_setup_stamp($cut), 'nor is the cut');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	pg_assert_contains('name="setup_shown" value="\' . pg_application_setup_stamp($ap_program)', $screen, 'the form posts what it was drawn from');
+	$check = strpos($screen, "(\$_POST['setup_shown'] ?? null) !== pg_application_setup_stamp(\$ap_program)");
+	pg_assert_true(($check !== false) && ($check < strpos($screen, 'pg_application_program_save($ap_program')), 'compared before the save');
+}

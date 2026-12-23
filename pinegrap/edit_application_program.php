@@ -339,6 +339,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $ap_input = pg_application_program_input($_POST, $ap_field_types, $ap_program['rounds']);
 
+    // Drawn before a colleague's save: the typed values are shown again, over
+    // a form that carries the newer stamp.
+    if (($_POST['setup_shown'] ?? null) !== pg_application_setup_stamp($ap_program)) {
+        $ap_input['errors'][] = lang('Somebody changed this programme while you were editing it. What you typed is still here: look at the saved programme in another tab, then save again to replace it.');
+    }
+
     // An open programme keeps its closing time and its weights of 100.
     $ap_save_missing = pg_application_program_save_missing($ap_input['program'], $ap_program['status']);
 
@@ -703,6 +709,7 @@ if ($ap_view === 'reviewers') {
 $ap_setup_html = '<form id="aprog_form" action="edit_application_program.php" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $ap_id . '">
+        <input type="hidden" name="setup_shown" value="' . pg_application_setup_stamp($ap_program) . '">
         <section class="pg-card p-5 mb-5" aria-labelledby="aprog_name_title"><h2 class="pg-title-section mb-0" id="aprog_name_title">' . h(lang('Programme')) . '</h2><p class="pg-card-sub mb-5">' . h(lang('The name staff and reviewers see.')) . '</p>
         <label class="pg-field-label" for="aprog_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_name" name="name" maxlength="150" required value="' . h($ap_values['name']) . '"></section>
         ' . $ap_period . $ap_categories . $ap_eligibility . $ap_rounds_html . $ap_blind . $ap_mails . '
