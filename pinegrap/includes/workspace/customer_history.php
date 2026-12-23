@@ -198,7 +198,7 @@ function ws_customer_history_task_labels($labels)
  *                         messages (channel_name, sender_name, excerpt),
  *                         tasks (title, status_label, labels), notes (name, excerpt,
  *                         updated_at), rows (table_id, table, title,
- *                         updated_at), visits (title, starts_at), plans
+ *                         status, updated_at), visits (title, starts_at), plans
  *                         (ws_personal_plans_listed()),
  *                         whatsapp (received_at, contact_id, from_number,
  *                         profile_name, type, body),
@@ -330,7 +330,7 @@ function ws_customer_history_build($rights, $data, $money, $base, $limit)
         }
 
         foreach ((array) ($data['rows'] ?? array()) as $row) {
-            $entries[] = $entry('wtable_row', $row['id'], $row['updated_at'] ?? 0, (string) $row['title'], (string) $row['table'], '', null, '',
+            $entries[] = $entry('wtable_row', $row['id'], $row['updated_at'] ?? 0, (string) $row['title'], (string) $row['table'], (string) ($row['status'] ?? ''), null, '',
                 $base . 'workspace_wtables.php?id=' . (int) $row['table_id'] . '&row=' . (int) $row['id'] . '#ws-wt-row-form');
         }
     }
