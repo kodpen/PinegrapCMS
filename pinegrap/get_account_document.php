@@ -39,7 +39,7 @@ if (function_exists('waf_rate_exceeded') && function_exists('waf_client_ip') && 
 }
 
 if (pg_session_signed_in() == false) {
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
     exit();
 }
 

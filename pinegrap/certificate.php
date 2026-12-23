@@ -52,7 +52,7 @@ if (isset($_GET['course'])) {
     ));
 
     if ($refusal && ($refusal[1] === 'sign_in')) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(REQUEST_URL)));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(REQUEST_URL))));
         exit;
     }
 

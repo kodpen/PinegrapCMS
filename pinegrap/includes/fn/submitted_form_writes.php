@@ -267,6 +267,9 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     // a second call for the same record changes nothing.
     if ($complete) {
         pg_application_entry_record($page_id, $form_id);
+
+        // A quiz gets the score of its answers, as on the site.
+        pg_cf_quiz_rescore($form_id);
     }
 
     // Off unless asked for: the record was made by a member of staff or an

@@ -79,7 +79,7 @@ function test_sign_in_page_language_page_redirects()
 	$source = _sign_in_page_language_source('get_page.php');
 
 	$scripts = preg_match_all("~PATH \\. SOFTWARE_DIRECTORY \\. '/(logout|index|registration_entrance|membership_entrance)\\.php~", $source);
-	$wrapped = preg_match_all("~pg_tr_script_url\\(PATH \\. SOFTWARE_DIRECTORY \\. '/(logout|index|registration_entrance|membership_entrance)\\.php~", $source);
+	$wrapped = preg_match_all("~pg_tr_script_url\\((?:pg_url_with_send_to\\()?PATH \\. SOFTWARE_DIRECTORY \\. '/(logout|index|registration_entrance|membership_entrance)\\.php~", $source);
 
 	pg_assert_true($scripts >= 11, 'the redirects are found (' . $scripts . ')');
 	pg_assert_same($scripts, $wrapped, 'each one through pg_tr_script_url()');

@@ -196,7 +196,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
         lang('Time')         => $bw_times['time'],
     );
 
-    $bw_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_widget_done_text((string) $bw_made[2], pg_booking_texts())) . '</div><dl class="mb-12">';
+    $bw_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_widget_done_text((string) $bw_made[2], pg_booking_texts(), (int) $bw_made[0])) . '</div><dl class="mb-12">';
 
     foreach ($bw_facts as $bw_label => $bw_value) {
         if ($bw_value !== '') {

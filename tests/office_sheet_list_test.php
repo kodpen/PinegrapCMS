@@ -158,7 +158,7 @@ JS
 	pg_assert_same(array(0 => 4), $result['style'], 'a cell\'s style moves with its column');
 	pg_assert_same(array(1 => '1.0'), $result['show'], 'a cell\'s shown text moves with its column');
 	pg_assert_same(array('A2' => 'in the new row'), $result['values'], 'a typed cell follows the rows and columns after it; one of a deleted column leaves');
-	pg_assert_same(array('A4' => array(array('bold' => true))), $result['sets'], 'a format follows the rows and columns after it');
+	pg_assert_same(array('A4' => array(array('bold' => true)), 'A2' => array(array('typed' => 'in the new row'))), $result['sets'], 'a format, and a typed value\'s place among them, follows the rows and columns after it');
 	pg_assert_same(array('B1' => 'formula'), $result['locked'], 'a locked cell moves');
 	pg_assert_same(array('B1' => 'A1+1'), $result['formulas'], 'a formula text moves');
 	pg_assert_same(array(array(3, 0, 4, 0, 'merged')), $result['ranges'], 'an area moves and narrows');

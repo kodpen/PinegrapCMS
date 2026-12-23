@@ -121,13 +121,13 @@
 	}
 
 	function search(picker, text) {
-		var words = text.toLowerCase().split(/\s+/).filter(Boolean);
+		var words = window.pgFoldTR(text).split(/\s+/).filter(Boolean);
 		var shown = 0;
 		picker.querySelectorAll('.api-pick-area').forEach(function (area) {
 			var areaShown = 0;
-			var areaTitle = area.querySelector('.api-pick-head b').textContent.toLowerCase();
+			var areaTitle = area.querySelector('.api-pick-head b').textContent;
 			area.querySelectorAll('.api-perm').forEach(function (row) {
-				var hay = (row.querySelector('.api-perm-text').textContent + ' ' + areaTitle).toLowerCase();
+				var hay = window.pgFoldTR(row.querySelector('.api-perm-text').textContent + ' ' + areaTitle);
 				var match = words.every(function (word) { return hay.indexOf(word) !== -1; });
 				row.hidden = !match;
 				if (match) { areaShown++; }

@@ -3251,6 +3251,7 @@
     "A quiet waiting area": "Sessiz bir bekleme alanı",
     "A quiet website for an architecture studio": "Bir mimarlık stüdyosu için sakin bir web sitesi",
     "A quiz form (so the fields can carry a correct answer)": "Sınav formu (alanlara doğru cevap tanımlanabilsin)",
+    "A quiz is scored from the answers in the file, not from its quiz_score column.": "Bir sınavın puanı dosyadaki yanıtlardan hesaplanır, quiz_score sütunundan alınmaz.",
     "A quiz lesson needs a score from 1 to 100.": "Sınavlı bir ders için 1 ile 100 arasında bir puan gerekir.",
     "A quotation with its source underneath.": "Altında kaynağı yazan alıntı.",
     "A quote is free. Nothing is booked or paid now.": "Fiyat teklifi ücretsizdir. Şimdi hiçbir şey ayrılmaz ya da ödenmez.",

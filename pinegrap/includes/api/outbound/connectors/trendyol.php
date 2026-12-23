@@ -1208,12 +1208,15 @@ function mp_trendyol_brand_ids($account, $names, $transport = null) {
 //
 // The answer is a bare list (or, on other brand services, wrapped in
 // "brands"). The exact name wins; otherwise one brand whose name differs only
-// in case, and none when two do, because picking between them is a guess.
+// in case, then one that differs only in case and the dot of an i (IŞIK for
+// Işık), and none when two do, because picking between them is a guess.
 function mp_trendyol_brand_match($answer, $name) {
 
 	$list = (isset($answer['brands']) && is_array($answer['brands'])) ? $answer['brands'] : (array)$answer;
 
 	$folded = array();
+
+	$dotless = array();
 
 	foreach ($list as $brand) {
 
@@ -1235,9 +1238,17 @@ function mp_trendyol_brand_match($answer, $name) {
 
 		}
 
+		if (pg_list_search_fold(trim((string)$brand['name'])) === pg_list_search_fold($name)) {
+
+			$dotless[(int)$brand['id']] = true;
+
+		}
+
 	}
 
-	return (count($folded) === 1) ? (int)key($folded) : 0;
+	$found = $folded ? $folded : $dotless;
+
+	return (count($found) === 1) ? (int)key($found) : 0;
 
 }
 
