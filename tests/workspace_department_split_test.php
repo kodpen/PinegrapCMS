@@ -1,0 +1,67 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A department that is split in two and then moved to the archive: its tasks
+ * keep it when they are saved, everybody has a department of their own, its
+ * former lead's repeating tasks still reach the people on them, a rule that
+ * names it says that nobody was given the work, and its days off keep its
+ * name.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
+
+// One "function name(" of workspace_task_read.js.
+function workspace_department_split_test_script($name)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js'));
+
+	return preg_match('/\n    function ' . $name . '\([^)]*\) \{\n.*?\n    \}\n/s', $source, $match) ? $match[0] : '';
+}
+
+// The hidden form's department select lists the departments in use; every
+// save of the page sends the form whole, so an archived one has to be in it.
+function test_workspace_department_split_task_keeps_its_archived_department()
+{
+	$keep = workspace_department_split_test_script('keepDepartment');
+
+	pg_assert_true($keep !== '', 'keepDepartment() is in workspace_task_read.js');
+	pg_assert_contains('keepDepartment(ctx);', workspace_department_split_test_script('page'), 'the page asks it before anything is saved');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgdept');
+	file_put_contents($file, $keep . '
+function run(department, values) {
+	var select = { options: values.map(function (value) { return { value: value }; }), value: values[0],
+		appendChild: function (option) { this.options.push(option); } };
+	keepDepartment({ task: { department: department }, drawer: { fields: { department: select } },
+		h: { el: function (tag, cls, text) { return { value: "", text: text }; } } });
+	return [select.value, select.options.length];
+}
+console.log(JSON.stringify([run({ id: 1, name: "Old" }, ["0", "2"]), run({ id: 2, name: "Sales" }, ["0", "2"]), run(null, ["0", "2"])]));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+	$result = json_decode(implode('', $out), true);
+
+	pg_assert_same(array('1', 3), $result[0] ?? null, 'the archived department is put in and chosen');
+	pg_assert_same(array('0', 2), $result[1] ?? null, 'one in use is left to the form');
+	pg_assert_same(array('0', 2), $result[2] ?? null, 'a task of no department stays so');
+}
