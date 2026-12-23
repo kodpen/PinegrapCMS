@@ -53,6 +53,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_opt_in_undo.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_answers.php');

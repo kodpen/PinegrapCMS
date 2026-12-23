@@ -13,9 +13,9 @@ description: What Undo of an applied contact change does to the e-mail opt-in: t
 - More than 500 contacts with the address: no journal.
 
 ## When does an opt-in come back?
-- Only one `was` holds as on, only while nothing was answered since (`ws_contact_opt_in_sure()`): no e-mail marketing answer in the consent log after the change for the contact or either address, and the last one before it no refusal; no audit line that touched the opt-in or the İYS status; the same opted-out contacts, none edited; no block on the address in the bounce list.
-- A one-click unsubscribe repeated on a contact already off writes no line of its own, only the contact's last-change time: that is why the times are kept.
-- An edit of the contact by another Workspace change explains a newer time (`ws_ai_changes.decided_at`, `undone_at`), so "Undo this run" still gives it back.
+- Only one `was` holds as on, only while nothing was answered since (`ws_contact_opt_in_plan()`): no e-mail marketing answer in the consent log after the change for the contact or either address, and the last one before it no refusal; no audit line that touched the opt-in or the İYS status; the same opted-out contacts, none edited; no block on the address in the bounce list.
+- A one-click unsubscribe repeated on a contact already off writes no line of its own, only the contact's last-change time: that is why the times are kept. Opt-Out Selected on the Contacts list stamps it too (`pg_contact_bulk_set_opt_in()`).
+- An edit of the contact by another Workspace change explains a newer time (`ws_ai_changes.decided_at`, `undone_at`; never the row being undone, stamped already), so "Undo this run" still gives it back.
 
 ## When does the opt-out stay?
 - Whenever the above is not certain: a change applied before the journal existed, a contact edited since, no consent log or audit trail, İYS on for e-mail and an address that moved (a refusal for an address no contact has leaves no trace here).
@@ -28,5 +28,8 @@ description: What Undo of an applied contact change does to the e-mail opt-in: t
 
 ## And the undo of a new contact?
 - The contact is deleted; the others with its address that its creation switched get their value back by the same rules.
+
+## Which new contacts do not keep the opt-out of their address yet?
+- One made from an account without a contact: on Edit User (`edit_user.php`) and with the name saved in `includes/fn/contacts.php`. Both take the column's default, opted in (read in the code).
 
 Related: docs/memory/core/email-address-moved.md, docs/memory/workspace/agent-risk-tiers.md
