@@ -240,6 +240,7 @@
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
 - custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
+- custom-form-quiz-gives.md: What a quiz form gives (membership, private access, contact group, offer) goes only to a submission that passed; the one pass rule, failing first, ways that never give [decision: decisions-made-product-283.md]
 - custom-form-quiz-panel-import.md: Quiz Score of a record added with Add Submitted Form or brought in by Import Submitted Forms: when it is scored, the file's quiz_score column, an incomplete row, a second import, what it costs a row
 - custom-form-quiz-several-answers.md: Quiz form's Correct Answer with several lines: the exact set for several choices, any one line for one choice or a typed answer, the order for a Ranking [decision: decisions-made-product-283.md, decisions-made-product-287.md]
 - custom-form-quiz.md: A custom form that is a quiz: which fields are scored, when an answer is right (Turkish letters, Other, a choice's text), when the score is written, what a draft shows

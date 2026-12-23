@@ -1138,7 +1138,7 @@
 - workspace-flows-settings-tick.md: How a tick in a flow box's settings is drawn (field() in workspace_flow.js, #10274): the box before its label on one line, help under the label, .pg-checkbox
 - workspace-flows-several-boxes.md: Several flow boxes at once (FE7, #11289): chosen with the core's gestures, the floating tools, moved together, Duplicate, Copy and Paste (localStorage, other flows) with arrows and threads, Delete
 - workspace-flows-shares-hunt.md: Bug hunt of flow shares (flow_shares.php, 2026-12-19): what was read clean, the demoted owner's leftover shares fixed, what is left open
-- workspace-flows-shares.md: Flows shared with the team (F7, ws_flow_shares, 11.0.83): view/run/edit, who manages and publishes, access, runs, Claude's reach, lists, bell row, actions, API, Share dialog [decision: here]
+- workspace-flows-shares.md: Flows shared with the team (F7, ws_flow_shares, 11.0.83): view/run/edit, who manages and publishes, access, runs, Claude's reach, lists, bell row, actions, API, Share dialog [decision: decisions-made-product-297.md]
 - workspace-flows-side-panel.md: The chosen box's panel of the Flows editor (FW3 #9196; a card over the canvas, FE3 #11165): head, tabs, foot line, Duplicate, Close, Esc, F6, a box brought out from under it, phone sheet [decision: decisions-made-workspace-22.md]
 - workspace-flows-sms-box.md: Flows' Send an SMS box (kind sms, #9290): the record's person's mobile or a typed number, info (SMS kind flow) or marketing with consent, queued by pg_sms_enqueue()
 - workspace-flows-split-box.md: The Split box of flows (kind split, FE12, #11410): two to five arms with whole-percent shares adding up to 100, one arm picked at random and kept on the step, arms as named arrows, trial, try, canvas
@@ -1346,6 +1346,7 @@
 - workspace-screen-load-cost.md: What workspace.php (the channel screen) costs on load, measured on a seeded sandbox: the menu's unread count capped at 100 per channel (WS_SIDE_UNREAD_CAP), what is left and its figures
 - workspace-screen-messages.md: Server-drawn Workspace screens show liveform errors, warnings and notices as corner toasts through ws_screen_messages(), never the panel's Notice/Warning/Error boxes (#6799)
 - workspace-search-hunt.md: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658, #16015): "#" direct message, Turkish i, people order, / in capitals, scope, Enter; what read clean and was left
+- workspace-search-screens.md: The Workspace's search box (Ctrl+K) finds the panel's screens and settings as its last group: one list with the panel's box, by the reader's rights, what it costs, where it is left out
 - workspace-setting-change.md: Site settings as a Workspace proposal kind (setting, plan step AR3): the named list of 17 fields, the shared check the cards' saves use, who proposes and applies, what never reaches one, the card [decision: here]
 - workspace-settings-card-saves.md: Workspace settings card saves: list fields, a refused save, rank rule for team rows, hours and holiday checks, mailbox fields
 - workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what [decision: decisions-made-workspace-13.md, decisions-made-workspace-15.md]
