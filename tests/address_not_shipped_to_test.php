@@ -4,7 +4,8 @@
  *
  * Tests for a buyer whose address the shop does not ship to: a saved line
  * brought back to a recipient whose shipping is already chosen
- * (includes/fn/cart_restored_shipping.php).
+ * (includes/fn/cart_restored_shipping.php), the recipient asked next
+ * (includes/fn/checkout_next_recipient.php), and the address step's date.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -119,4 +120,28 @@ function test_address_not_shipped_cart_action_checks_a_restored_line()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	pg_assert_contains('pg_cart_restored_shipping_check($_save_line[\'ship_to_id\']', $source);
+}
+
+// The method step and the Remove link went on to billing past a recipient
+// before the current one that was still without shipping, and the payment
+// was then refused.
+function test_address_not_shipped_next_recipient()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
+
+	pg_assert_same(9, pg_checkout_next_recipient_pick(array('4', '9', '12'), 7), 'the one after');
+	pg_assert_same(4, pg_checkout_next_recipient_pick(array('4', '6'), 7), 'the first passed over');
+	pg_assert_same(0, pg_checkout_next_recipient_pick(array('7'), 7), 'not the one just left');
+	pg_assert_same(0, pg_checkout_next_recipient_pick(array(), 7), 'none waits');
+
+	foreach (array('remove_item_from_cart.php', 'shipping_method.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_checkout_next_recipient($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0', $source, $file);
+		pg_assert_false(strpos($source, '(complete = 0) AND (id > ?)') !== false, $file . ' keeps no list of its own');
+	}
+
+	pg_assert_contains(
+		'pg_ship_to_active_sql()',
+		(string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php'),
+		'a recipient holding only saved lines is not asked');
 }
