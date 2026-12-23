@@ -1,6 +1,6 @@
 ---
 name: classic-product-page-set
-description: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410
+description: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410 and is in no shop list, search or sitemap
 module: classic_catalog
 ---
 
@@ -17,9 +17,11 @@ module: classic_catalog
 - The shop page's lists (browse, featured, new) and `sitemap.xml` leave such a set out, for designed pages' sitemap entries too: `pg_catalog_set_on_sale_sql()`, `get_catalog_items_for_sitemap()`.
 - A group switched off keeps the shop page's older sentence, "Sorry, the item is not currently available." (410).
 
-## What is left?
-- #18682: the shop search and the Search Results page still list such a set.
+## Does the shop search list a set with nothing on sale?
+- No (#18682): the search of the shop page, the classic Search Results page and the Search Results widget share `get_catalog_search_results()` (`includes/fn/content.php`), which reads its groups with `pg_catalog_set_on_sale_sql()`. Before, the set was listed and its link answered 410.
+- The groups are filtered before any text is compared, so a match in the translated texts does not bring the set back either. One variant on sale keeps it listed.
+- A set inside a switched-off group was never listed: the search walks down from the page's group through groups that are on.
 
-Tests: `tests/classic_catalog_test.php`.
+Tests: `tests/classic_catalog_test.php`, `tests/catalog_search_set_off_sale_test.php`.
 
 Related: docs/memory/commerce/mail-link-thing-gone.md, docs/memory/commerce/catalog-page-hunt.md, docs/memory/designer/order-form-widget.md
