@@ -18,4 +18,4 @@ module: erp_openings
 - Sales already invoiced need nothing more: the profit report costs a line without a cost at today's average (`erp-profit-report-rows.md`).
 
 ## What does the aging report say on the first day?
-- It ages invoices, and an opening balance is no invoice. A note under the report names how many accounts have an opening balance by that date and links to Accounts; before, a report with nothing in it read as if nobody owed anything.
+- It ages invoices, and an opening balance is no invoice. A note under the report names how many accounts have an opening balance of that side by that date, how much in all, and links to Accounts (`erp_openings_aging_note()`); before, a report with nothing in it read as if nobody owed anything.
