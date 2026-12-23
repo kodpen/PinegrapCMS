@@ -4977,7 +4977,7 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
-    $image_url  = $image_name !== '' ? $base_path . encode_url_path($image_name) : '';
+    $image_url  = pg_file_page_address($image_name, $base_path);
     $address    = isset($it['address_name']) ? (string)$it['address_name'] : '';
     // Built from the detail page the widget names, whichever tier gave the
     // item: get_cross_sell_items() writes '//address' without a page, a
@@ -6521,9 +6521,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     $_p_back        = !empty($_vr['product_backorder']) ? 1 : 0;
                     $_p_oos_notice  = ($_p_inv && $_p_inv_qty <= 0) ? 1 : 0;
                     $_p_oos         = ($_p_oos_notice && !$_p_back) ? 1 : 0;
-                    $_p_image_url   = !empty($_vr['product_image'])
-                        ? $base_path . encode_url_path((string)$_vr['product_image'])
-                        : '';
+                    // Drawn by a script when the variant is picked, so with its
+                    // version here: the page's output does not reach it.
+                    $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -6534,8 +6534,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'name'            => (string)$_vr['product_name'],
                         'address_name'    => (string)$_vr['product_address'],
                         'short_description' => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
-                        'description'     => (string)$_vr['product_full_desc'],
-                        'details'         => (string)$_vr['product_details'],
+                        'description'     => pg_version_html_answer($_vr['product_full_desc']),
+                        'details'         => pg_version_html_answer($_vr['product_details']),
                         // Price tokens — `price` reflects the EFFECTIVE
                         // price (after discount when one applies);
                         // `price_formatted` and `price_range` are what the
@@ -6665,7 +6665,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 foreach ($_gx_rows as $_gx) {
                     $_pid = (int)$_gx['product'];
                     if (isset($vproducts[$_pid]) && !empty($_gx['file_name'])) {
-                        $vproducts[$_pid]['gallery'][] = $base_path . encode_url_path((string)$_gx['file_name']);
+                        $vproducts[$_pid]['gallery'][] = pg_file_page_address((string)$_gx['file_name'], $base_path);
                     }
                 }
             }

@@ -548,7 +548,7 @@ function get_catalog_detail($properties) {
                             $product_for_js['id'] = $product['id'];
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
-                            $product_for_js['image_name'] = $product['image_name'];
+                            $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -756,11 +756,11 @@ function get_catalog_detail($properties) {
                                 software.init_product_attributes({
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values(pg_market_js_prices($products_for_js, 'price'))) . ',
-                                    default_image_name: \'' . escape_javascript($item['image_name']) . '\',
+                                    default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
                                     default_short_description: \'' . escape_javascript($item['short_description']) . '\',
-                                    default_full_description: \'' . escape_javascript($item['full_description']) . '\',
-                                    default_details: \'' . escape_javascript($item['details']) . '\',
-                                    default_code: \'' . escape_javascript($item['code']) . '\',
+                                    default_full_description: \'' . escape_javascript(pg_version_html_answer($item['full_description'])) . '\',
+                                    default_details: \'' . escape_javascript(pg_version_html_answer($item['details'])) . '\',
+                                    default_code: \'' . escape_javascript(pg_version_html_answer($item['code'])) . '\',
                                     discounted_product_prices: ' . encode_json(pg_market_js_prices((array) $discounted_product_prices)) . ',
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
@@ -1124,7 +1124,7 @@ function get_catalog_detail($properties) {
                             $product_for_js['id'] = $product['id'];
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
-                            $product_for_js['image_name'] = $product['image_name'];
+                            $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -1312,11 +1312,11 @@ function get_catalog_detail($properties) {
                                 software.init_product_attributes({
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values(pg_market_js_prices($products_for_js, 'price'))) . ',
-                                    default_image_name: \'' . escape_javascript($item['image_name']) . '\',
+                                    default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
                                     default_short_description: \'' . escape_javascript($item['short_description']) . '\',
-                                    default_full_description: \'' . escape_javascript($item['full_description']) . '\',
-                                    default_details: \'' . escape_javascript($item['details']) . '\',
-                                    default_code: \'' . escape_javascript($item['code']) . '\',
+                                    default_full_description: \'' . escape_javascript(pg_version_html_answer($item['full_description'])) . '\',
+                                    default_details: \'' . escape_javascript(pg_version_html_answer($item['details'])) . '\',
+                                    default_code: \'' . escape_javascript(pg_version_html_answer($item['code'])) . '\',
                                     discounted_product_prices: ' . encode_json(pg_market_js_prices((array) $discounted_product_prices)) . ',
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',

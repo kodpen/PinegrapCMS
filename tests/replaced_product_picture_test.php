@@ -66,3 +66,46 @@ function test_replaced_picture_file_manager_cards_use_the_address()
 	pg_assert_false(strpos($source, 'path + item.image_name'), 'no bare address');
 	pg_assert_same(4, substr_count($source, 'item.image_url'), 'two thumbnails, the details and the preview');
 }
+
+// Picking a variant writes the answer's addresses into the page after its
+// output stamped the drawn ones.
+function test_replaced_picture_variant_answers_use_the_address()
+{
+	list($name, $stamp) = replaced_product_picture_name();
+	$answers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+
+	pg_assert_false(strpos($answers, 'encode_url_path($product_raw[\'image_name\'])'), 'get_product: ^^image_url^^');
+	pg_assert_false(strpos($answers, 'PATH . encode_url_path($_pg_'), 'get_product: image_url and the gallery');
+	pg_assert_contains("pg_file_page_address((string)\$_vr['product_image'], \$base_path)", $widget, 'the variant payload');
+	pg_assert_contains("pg_file_page_address((string)\$_gx['file_name'], \$base_path)", $widget, 'its gallery');
+
+	pg_assert_same('/' . $name . $stamp, _civ_normalize_xsell_item(array('id' => 5, 'price_cents' => 100, 'image_name' => $name), '/shop/', array())['image_url'], 'a cross-sell card');
+}
+
+function test_replaced_picture_html_of_an_answer()
+{
+	list($name, $stamp) = replaced_product_picture_name();
+
+	pg_assert_same('<p><img src="/' . $name . $stamp . '"></p>', pg_version_html_answer('<p><img src="{path}' . $name . '"></p>'), 'a picture of the description');
+	pg_assert_same('<p>Plain</p>', pg_version_html_answer('<p>Plain</p>'), 'no picture');
+	pg_assert_same('', pg_version_html_answer(null), 'no text');
+}
+
+// The classic catalog detail's script puts the site's root before the name.
+function test_replaced_picture_script_name()
+{
+	list($name, $stamp) = replaced_product_picture_name();
+
+	pg_assert_same($name . $stamp, pg_file_script_name($name), 'a file on this server');
+	pg_assert_same('gone file.png', pg_file_script_name('gone file.png'), 'a file that is not here');
+	pg_assert_same('', pg_file_script_name(null), 'no picture');
+
+	// Its default texts are written into the script too, escaped, where the
+	// page's output finds no address to stamp.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
+
+	foreach (array('full_description', 'details', 'code') as $field) {
+		pg_assert_same(2, substr_count($source, "escape_javascript(pg_version_html_answer(\$item['" . $field . "']))"), 'the default ' . $field);
+	}
+}
