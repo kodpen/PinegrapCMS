@@ -86,3 +86,33 @@ function test_job_opening_ticked_rows_keep_a_colleague_s_decision()
 	pg_assert_contains('pg_application_bulk_choice($_POST[\'submit_bulk\']', $screen);
 	pg_assert_contains('pg_application_decision_overtaken(', $screen);
 }
+
+// Send mails what the drawer counted and previewed. A decision recorded
+// while the drawer stood open waits for the next look at it.
+function test_job_opening_send_mails_only_what_the_drawer_showed()
+{
+	pg_assert_true(function_exists('pg_application_mail_shown_rows'), 'the send compares with the drawer');
+
+	if (!function_exists('pg_application_mail_shown_rows')) {
+		return;
+	}
+
+	$texts = array('accepted' => array('subject' => 'S', 'body' => 'B'), 'rejected' => array('subject' => 'S', 'body' => 'B'));
+	$row = function ($id, $decision, $email = 'a@example.com') {
+		return array('id' => $id, 'form_id' => $id + 100, 'decision' => $decision, 'mailed_at' => 0, 'email' => $email);
+	};
+	$drawn = pg_application_mail_sendable_rows(array($row(1, 1), $row(2, 2), $row(3, 2, ''), $row(4, 3)), $texts);
+
+	pg_assert_same(array(1, 2), array_column($drawn, 'id'), 'an address and a written text');
+	pg_assert_same('1:1,2:2', pg_application_mail_shown($drawn));
+
+	// Meanwhile 1 was changed to rejected and 5 was rejected.
+	$now = array($row(1, 2), $row(2, 2), $row(5, 2));
+	pg_assert_same(array(2), array_column(pg_application_mail_shown_rows($now, '1:1,2:2'), 'id'), 'neither the changed one nor the new one');
+	pg_assert_same(array(), pg_application_mail_shown_rows($now, null), 'nothing without the drawer');
+	pg_assert_same(array(), pg_application_mail_shown_rows($now, array('1:2')), 'a list is not the drawer\'s field');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	pg_assert_contains('name="mail_shown"', $screen, 'the drawer posts what it drew');
+	pg_assert_contains('pg_application_mail_send($ap_program, $_POST[\'mail_shown\'] ?? null)', $screen);
+}

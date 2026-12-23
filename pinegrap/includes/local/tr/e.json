@@ -161,6 +161,7 @@
     "E-mails sent with accounting documents": "Muhasebe belgeleriyle gönderilen e-postalar",
     "E-mails sent: {var:1}": "Gönderilen e-posta: {var:1}",
     "E-mails sent: {var:1}, failed: {var:2}": "Gönderilen e-posta: {var:1}, gönderilemeyen: {var:2}",
+    "E-mails that still wait, because their decision was recorded after you opened this page: {var:1}. Look at them and send again.": "Kararı siz bu sayfayı açtıktan sonra verildiği için hâlâ bekleyen e-postalar: {var:1}. Onlara bakın ve yeniden gönderin.",
     "E-mails the site sent that could not be delivered come back here and are recorded.": "Sitenin gönderip teslim edilemeyen e-postaları buraya döner ve kaydedilir.",
     "E-mails to people who reserved that wait to be sent: {var:1}. No scheduled job sends them on this site: run the queue on Communication › Sends.": "Rezervasyon yapanlara gitmeyi bekleyen e-posta: {var:1}. Bu sitede onları gönderen zamanlanmış bir iş çalışmıyor: kuyruğu İletişim › Gönderimler ekranından çalıştırın.",
     "EAN-13 barcode must be exactly 13 digits.": "EAN-13 barkodu tam olarak 13 haneli olmalıdır.",

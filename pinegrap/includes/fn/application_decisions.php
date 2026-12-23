@@ -556,23 +556,69 @@ function pg_application_mail_send_rows(array $rows, callable $claim, callable $m
 }
 
 /**
- * Sends the waiting decision e-mails of the decisions whose text is written,
- * each claimed by a conditional UPDATE of mailed_at first, so two presses
- * never send one twice. Each mail is an audit_log line on the entry.
+ * The waiting rows a press can send: those with an address, of a decision
+ * whose text is written. Pure.
+ *
+ * @param array $queue pg_application_mail_queue()
+ * @param array $texts the programme's texts
+ * @return array list of rows
+ */
+function pg_application_mail_sendable_rows(array $queue, array $texts)
+{
+    $counts = pg_application_mail_counts($queue, $texts);
+
+    return array_values(array_filter($queue, function ($row) use ($counts) {
+        return ($row['email'] !== '') && $counts[pg_application_decision_key($row['decision'])]['written'];
+    }));
+}
+
+/**
+ * What the send drawer drew, in one field of its form: entry id and
+ * decision of each e-mail, so a long list stays one posted value. Pure.
+ *
+ * @param array $rows pg_application_mail_sendable_rows()
+ * @return string
+ */
+function pg_application_mail_shown(array $rows)
+{
+    return implode(',', array_map(function ($row) {
+        return (int) $row['id'] . ':' . (int) $row['decision'];
+    }, $rows));
+}
+
+/**
+ * The rows that still wait with the decision the drawer drew. Pure.
+ *
+ * @param array $rows  pg_application_mail_sendable_rows()
+ * @param mixed $shown the posted pg_application_mail_shown()
+ * @return array list of rows
+ */
+function pg_application_mail_shown_rows(array $rows, $shown)
+{
+    $drawn = is_string($shown) ? array_flip(explode(',', $shown)) : array();
+
+    return array_values(array_filter($rows, function ($row) use ($drawn) {
+        return isset($drawn[(int) $row['id'] . ':' . (int) $row['decision']]);
+    }));
+}
+
+/**
+ * Sends the waiting decision e-mails the send drawer drew, each claimed by a
+ * conditional UPDATE of mailed_at first, so two presses never send one
+ * twice. A decision recorded after the drawer was drawn is not sent: nobody
+ * saw it counted. Each mail is an audit_log line on the entry.
  *
  * @param array $program decoded
- * @return array pg_application_mail_send_rows()
+ * @param mixed $shown   the posted pg_application_mail_shown()
+ * @return array pg_application_mail_send_rows(), with 'unseen': how many
+ *               were left because the drawer did not show them
  */
-function pg_application_mail_send(array $program)
+function pg_application_mail_send(array $program, $shown)
 {
-    $queue = pg_application_mail_queue($program);
-    $counts = pg_application_mail_counts($queue, $program['texts']);
+    $waiting = pg_application_mail_sendable_rows(pg_application_mail_queue($program), $program['texts']);
+    $rows = pg_application_mail_shown_rows($waiting, $shown);
 
-    $rows = array_filter($queue, function ($row) use ($counts) {
-        return ($row['email'] !== '') && $counts[pg_application_decision_key($row['decision'])]['written'];
-    });
-
-    return pg_application_mail_send_rows($rows, function ($row) {
+    return array('unseen' => count($waiting) - count($rows)) + pg_application_mail_send_rows($rows, function ($row) {
         return db_q("UPDATE application_entries SET mailed_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = ? AND mailed_at = 0", array((int) $row['id'], (int) $row['decision']))
             && (mysqli_affected_rows(db::$con) > 0);
     }, function ($row) use ($program) {

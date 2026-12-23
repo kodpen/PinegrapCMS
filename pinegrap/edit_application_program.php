@@ -162,10 +162,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (isset($_POST['submit_send'])) {
-        $ap_sent = pg_application_mail_send($ap_program);
+        $ap_sent = pg_application_mail_send($ap_program, $_POST['mail_shown'] ?? null);
 
-        if (($ap_sent['sent'] > 0) || ($ap_sent['failed'] === 0)) {
+        if (($ap_sent['sent'] > 0) || (($ap_sent['failed'] === 0) && ($ap_sent['unseen'] === 0))) {
             $liveform->add_notice(h(lang(array('string' => '{var:1} decision e-mails were sent.', 'vars' => array($ap_sent['sent'])))));
+        }
+
+        if ($ap_sent['unseen'] > 0) {
+            $liveform->add_error(h(lang(array('string' => 'E-mails that still wait, because their decision was recorded after you opened this page: {var:1}. Look at them and send again.', 'vars' => array($ap_sent['unseen'])))));
         }
 
         if ($ap_sent['failed'] > 0) {
@@ -958,7 +962,7 @@ if ($ap_view === 'decisions') {
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%)">
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
-            ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="decisions"><input type="hidden" name="filter" value="' . $ap_filter . '">
+            ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="decisions"><input type="hidden" name="filter" value="' . $ap_filter . '"><input type="hidden" name="mail_shown" value="' . pg_application_mail_shown(pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '">
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="aprog_send_title">' . h(lang('Send the decision e-mails')) . '</h5>
