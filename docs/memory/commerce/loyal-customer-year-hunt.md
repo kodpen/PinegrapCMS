@@ -9,7 +9,7 @@ module: store_credit_points, referral
 - There are no points for a sign-up, a review or a birthday, points never run out (only a credit card has an end date), and points buy no gift: they come from completed orders and become store credit.
 
 ## Who is offered "Give it as store credit" on a cancelled counter sale?
-- The buyer: `view_order.php` asks `pg_credit_refund_possible()` with `pg_order_rights_user_id()`, for the "Mark refund as processed" card and for the cancel window's line. A walk-in sale is not offered it.
+- The buyer: `view_order.php` asks `pg_credit_refund_possible()` with `pg_order_rights_user_id()`, for the "Mark refund as processed" window and for the cancel window's line. A walk-in sale is not offered it.
 - Before #19275 both asked with `orders.user_id`, which on a counter sale is the operator who rang it up: a walk-in sale offered credit "to the customer's account" that was the operator's own.
 
 ## What was checked and is right?
