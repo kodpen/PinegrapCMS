@@ -3964,6 +3964,7 @@ function ws_scheduled_settle($id)
     }
 
     $left = ws_scheduled_left_behind($run, $row);
+    $message = (string) ($row['kind'] ?? 'action') === 'message';
 
     if ($left === 'aside') {
         ws_scheduled_queue_stopped($row, $run);
@@ -3973,7 +3974,14 @@ function ws_scheduled_settle($id)
         return null;
     }
 
-    if ($left === 'stopped') {
+    // A message can be looked for: found in its channel, it was posted.
+    $posted = ($message && ($left === 'stopped')) ? ws_scheduled_message_found($row, $run) : 0;
+
+    if ($posted > 0) {
+        $status = 'done';
+        $steps = array(array('step' => 'action', 'ok' => true, 'text' => ''));
+        ws_scheduled_run_end($run['id'], $status, $steps, $posted, $now);
+    } elseif ($left === 'stopped') {
         $status = 'failed';
         $steps = ws_scheduled_stopped_steps();
         ws_scheduled_run_end($run['id'], $status, $steps, 0, $now);
@@ -3983,7 +3991,7 @@ function ws_scheduled_settle($id)
         $steps = is_array($steps) ? $steps : array();
     }
 
-    if ((string) ($row['kind'] ?? 'action') === 'message') {
+    if ($message) {
         $closed = ($status === 'failed') ? ws_scheduled_message_failed($row, ws_scheduled_run_summary(array('detail' => json_encode($steps))))
             : ws_scheduled_message_posted($row);
     } else {
