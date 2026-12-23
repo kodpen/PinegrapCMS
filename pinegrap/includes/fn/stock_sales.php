@@ -332,7 +332,13 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 
     pg_stock_put_back_record($table, $row_id, $units);
 
-    db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0)");
+    db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0) AND (out_of_stock != '0')");
+
+    // Back on sale: the stored lists that say sold out are made old, also
+    // when the job cancels the order.
+    if ((mysqli_affected_rows(db::$con) > 0) && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
 
     pg_product_stock_changed($product_id, $before, null, $source, $location);
 

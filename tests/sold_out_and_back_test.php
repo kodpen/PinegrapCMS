@@ -51,3 +51,29 @@ function test_sold_out_flag_sql_is_what_the_api_and_the_erp_write()
 		pg_assert_false(strpos($body, 'out_of_stock = IF(') !== false, $writer[1] . ' writes no flag without its day');
 	}
 }
+
+// Lists and older pages come from the file cache; a write by the scheduled
+// job is no signed-in request, so the change of the flag marks it itself.
+function test_sold_out_flip_makes_stored_pages_old()
+{
+	$take = sold_out_and_back_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock');
+	$flag = strpos($take, "out_of_stock = '1'");
+	pg_assert_true(($flag !== false) && (strpos($take, 'pg_page_cache_mark_dirty();', $flag) !== false), 'a marketplace sale that empties a product');
+	pg_assert_true(strpos($take, 'pg_page_cache_mark_dirty();') > strpos($take, 'mysqli_affected_rows(db::$con) > 0'), 'not on every sale');
+
+	$back = sold_out_and_back_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_units');
+	pg_assert_contains("AND (out_of_stock != '0')", $back, 'only a flag that was up is taken down');
+	pg_assert_true(strpos($back, 'pg_page_cache_mark_dirty();') > strpos($back, 'mysqli_affected_rows(db::$con) > 0'), 'a cancellation that brings it back');
+
+	$bundle = sold_out_and_back_test_function('includes/fn/bundles.php', 'pg_bundle_refresh');
+	pg_assert_contains('pg_page_cache_mark_dirty();', $bundle, 'a bundle whose products ran out or came back');
+}
+
+function test_sold_out_bundle_flips_only_between_none_and_some()
+{
+	pg_assert_true(pg_bundle_sold_out_flips('0', 1, 0), 'ran out');
+	pg_assert_true(pg_bundle_sold_out_flips('1', 1, 3), 'came back');
+	pg_assert_true(pg_bundle_sold_out_flips('1', 0, 0), 'no longer tracked');
+	pg_assert_false(pg_bundle_sold_out_flips('0', 1, 2), 'fewer left');
+	pg_assert_false(pg_bundle_sold_out_flips('1', 1, 0), 'still out');
+}

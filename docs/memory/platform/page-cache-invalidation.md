@@ -16,7 +16,7 @@ description: Which writes make every page the file cache keeps old (PR #1402): t
 - `mcp.php`: every tool call is a POST. The send hook of `pg_mcp_route_run()` (behind tool calls, resource reads and prompts) asks `pg_page_cache_mcp_dirties()`: the route's method writes, not a dry run, answer 2xx. Most API resources (products, menus, forms, files) announce nothing or call `pg_announce()` without its listeners, so the listener alone would miss them.
 - `pg_announce()` of `page.*`, `product.*`, `product_group.*`, `file.*` (`pg_page_cache_announce_dirties()`): reaches the Workspace and any other announcer.
 - `ws_change_write()`, a Workspace proposal applied: `pg_page_cache_ws_change_dirties()` lists the kinds pages show. Not drafts, new products, review dates, redirects, bookings, campaigns, commissions. Every `ws_change_write_*` in `includes/workspace/` must be sorted (the test reads them all).
-- `submit_order.php` when a product sells out; not on every stock decrement, which would empty the cache with each sale.
+- A product that sells out in any sale (checkout, counter, marketplace), one a cancellation puts back on sale, a bundle turning either way (`commerce/sold-out-and-back-hunt.md`); not every stock decrement, which would empty the cache with each sale.
 
 ## What waits for the TTL?
 - Stock counts after a sale, a Workspace stock change, a Workspace file save (`workspace_file_save.php`, the `pg_version_assets` stamp), anonymous comments or records, legacy GET writes with a token.
