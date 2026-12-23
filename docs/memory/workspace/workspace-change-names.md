@@ -29,6 +29,6 @@ description: What a change card and its decision call their record and who reads
 - The Site Log line (managers) keeps the whole sentence, and so does a flow's box without a channel (`workspace-flows-change-box.md`).
 
 ## Where is it tested?
-- `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`. The queries were not run against a database.
+- `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`.
 
 Related: workspace-change-moves.md, workspace-change-proposal-display.md, workspace-create-contact-row.md, pinegrap-ai-agenda-writes.md
