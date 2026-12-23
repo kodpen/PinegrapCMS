@@ -19,6 +19,9 @@ if (PHP_SAPI !== 'cli') {
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
+define('PATH', '/');
+define('SOFTWARE_DIRECTORY', 'pinegrap');
+
 $pg_moved_input = json_decode((string) $argv[1], true);
 $pg_moved_seen = array('writes' => array(), 'audit' => array());
 
@@ -49,6 +52,19 @@ function pg_schema_has($table, $column = '')
 {
 	global $pg_moved_input;
 	return !in_array($table . '.' . $column, $pg_moved_input['missing'] ?? array(), true);
+}
+
+function db_item($sql) { return null; }
+function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
+function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
+function validate_email_address($email) { return strpos((string) $email, '@') !== false; }
+function pg_email_preferences_signature_valid($email, $signature) { return $signature === 'good'; }
+function get_token_field() { return '<input type="hidden" name="token" value="t">'; }
+
+function pg_consent_log_answers(array $person, array $answers, $source)
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['consent'][] = array($person, $answers, $source);
 }
 
 function pg_booking_ready() { return pg_schema_has('bookings', 'hold_until'); }

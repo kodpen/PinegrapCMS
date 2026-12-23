@@ -1225,39 +1225,123 @@ function payment_iyzico_test_function_source($name)
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
 
-function test_payment_iyzico_card_refund_in_the_protected_currency_is_not_sent()
+// iyzico with a payment taken in $currency behind the refund: the answers of
+// the payment detail and of the refund. The detail names the asked payment.
+function payment_iyzico_test_refund_http($currency, $detail = array())
+{
+	return payment_iyzico_test_http(array(
+		'/payment/detail'    => payment_iyzico_test_success(array_merge(array('paymentId' => '24680', 'paymentStatus' => 'SUCCESS', 'currency' => $currency), $detail)),
+		'/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-1')),
+	));
+}
+
+// The addresses asked, in order.
+function payment_iyzico_test_paths($http)
+{
+	return array_map(function ($post) { return $post['path']; }, $http->posts);
+}
+
+function payment_iyzico_test_other_currency_sentence($currency)
+{
+	return lang(array(
+		'string' => 'Card payments are taken in the protected currency ({var:1}), so this refund cannot be sent from here. Refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+		'vars'   => array($currency)));
+}
+
+function payment_iyzico_test_unknown_currency_sentence($reason)
+{
+	return lang(array(
+		'string' => 'iyzico did not say which currency this payment was taken in ({var:1}), so no refund was sent. Try again later. If it stays so, refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+		'vars'   => array($reason)));
+}
+
+function test_payment_iyzico_card_refund_in_another_currency_is_not_sent()
 {
 	// The card was charged in USD (10714 hundredths at 0.0297 is 3.18 USD):
 	// iyzico reads a refund's price in that currency, so 20.00 TRY must not
 	// go out as 20.00.
-	$settings = payment_iyzico_test_settings(array('protected_currency' => 'USD', 'protected_rate' => 0.0297));
-	$http = payment_iyzico_test_http(array('/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-2000'))));
+	$protected = array('protected_currency' => 'USD', 'protected_rate' => 0.0297);
+	$cases = array(
+		'the protected currency is on'                 => array(array(), $protected),
+		'the protected currency was turned off since'  => array(array(), array()),
+		'the base moved to EUR, the order says TRY'    => array(array('charged_currency' => 'TRY'), array('currency' => 'EUR') + $protected),
+		'the base moved to the protected currency'     => array(array('charged_currency' => 'TRY'), array('currency' => 'USD')),
+	);
 
-	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(payment_iyzico_test_order(), 2000, $settings));
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_refund_http('USD');
 
-	pg_assert_same(array(), $http->posts, 'nothing is sent to iyzico');
-	pg_assert_false($answer['success']);
-	pg_assert_false($answer['unclear'], 'a refusal: no money moved, the operator refunds in the iyzico panel');
-	pg_assert_same(lang(array(
-		'string' => 'Card payments are taken in the protected currency ({var:1}), so this refund cannot be sent from here. Refund it in the iyzico panel, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
-		'vars'   => array('USD'))), $answer['error']);
-	pg_assert_same(array(), $answer['raw'], 'iyzico said nothing: no words of its own for the log');
+		$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with($case[0] + payment_iyzico_test_order(), 2000, payment_iyzico_test_settings($case[1])));
+
+		pg_assert_same(array('/payment/detail'), payment_iyzico_test_paths($http), $label . ': only the question is sent');
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label . ': a refusal, no money moved');
+		pg_assert_same(payment_iyzico_test_other_currency_sentence('USD'), $answer['error'], $label);
+		pg_assert_same(array(), $answer['raw'], 'iyzico refused nothing: no words of its own for the log');
+	}
 
 	// The sentence names the return screen's choice for a refund made outside
 	// the driver; it has to be the label that screen draws.
 	pg_assert_contains("h(lang('Record a refund made another way'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'), 'the return screen records a refund made in the iyzico panel');
 }
 
-function test_payment_iyzico_card_refund_in_the_base_currency_is_sent()
+function test_payment_iyzico_card_refund_in_the_payments_currency_is_sent()
 {
-	$http = payment_iyzico_test_http(array('/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-1250'))));
+	$protected = array('protected_currency' => 'USD', 'protected_rate' => 0.0297);
+	$cases = array(
+		'a base order'                                      => array(array(), array(), 'TRY'),
+		'charged before the protected currency was on'      => array(array(), $protected, 'TRY'),
+		'a market\'s order'                                 => array(array('charged_currency' => 'EUR'), $protected, 'EUR'),
+		'the base moved, the order says the old one'        => array(array('charged_currency' => 'TRY'), array('currency' => 'USD'), 'TRY'),
+		'iyzico\'s code in lower case'                      => array(array(), array(), 'try'),
+	);
 
-	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(payment_iyzico_test_order(), 1250, payment_iyzico_test_settings()));
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_refund_http($case[2]);
 
-	pg_assert_same(1, count($http->posts));
-	pg_assert_same(legacy_iyzico_refund_request('24680', 12.5), payment_iyzico_test_without_conversation($http->posts[0]['body']));
-	pg_assert_true($answer['success']);
-	pg_assert_same('r-1250', $answer['refund_reference']);
+		$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with($case[0] + payment_iyzico_test_order(), 1250, payment_iyzico_test_settings($case[1])));
+
+		pg_assert_same(array('/payment/detail', '/v2/payment/refund'), payment_iyzico_test_paths($http), $label);
+		pg_assert_same('24680', $http->posts[0]['body']['paymentId'], 'asked by the payment id kept on the order');
+		pg_assert_false(isset($http->posts[0]['body']['paymentConversationId']), 'and by nothing else');
+		pg_assert_same(legacy_iyzico_refund_request('24680', 12.5), payment_iyzico_test_without_conversation($http->posts[1]['body']), $label);
+		pg_assert_true($answer['success'], $label);
+		pg_assert_same('r-1', $answer['refund_reference'], $label);
+	}
+}
+
+function test_payment_iyzico_card_refund_of_an_unknown_currency_is_not_sent()
+{
+	$no_answer = lang('no answer');
+	$success = payment_iyzico_test_success(array('paymentId' => '24680'));
+	$cases = array(
+		'nothing came back'      => array('', $no_answer),
+		'a gateway\'s page'      => array('<html>502 Bad Gateway</html>', $no_answer),
+		'a timeout'              => array(array('status' => 'failure', 'errorCode' => 'curl_28', 'errorMessage' => 'cURL: Operation timed out'), 'cURL: Operation timed out'),
+		'iyzico refuses'         => array(array('status' => 'failure', 'errorCode' => '5085', 'errorMessage' => 'Ödeme bulunamadı'), 'Ödeme bulunamadı'),
+		'a refusal with a code'  => array(array('status' => 'failure', 'errorCode' => '5085', 'currency' => 'TRY'), $no_answer),
+		'no currency'            => array($success, $no_answer),
+		'an empty currency'      => array(array('currency' => '') + $success, $no_answer),
+		'not a currency'         => array(array('currency' => 'LIRA') + $success, $no_answer),
+		'another payment'        => array(array('paymentId' => '99999', 'currency' => 'TRY') + $success, $no_answer),
+	);
+
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_http(array('/payment/detail' => $case[0], '/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-1'))));
+
+		$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(payment_iyzico_test_order(), 2000, payment_iyzico_test_settings()));
+
+		pg_assert_same(array('/payment/detail'), payment_iyzico_test_paths($http), $label);
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label . ': reading moves no money, so the refund can be asked for again');
+		pg_assert_same(payment_iyzico_test_unknown_currency_sentence($case[1]), $answer['error'], $label);
+	}
+
+	// An order that names no payment has nothing to be asked with.
+	$http = payment_iyzico_test_refund_http('TRY');
+	$answer = pg_payment_answer('refund', pg_payment_iyzico_card_refund_with(array('transaction_id' => ' ') + payment_iyzico_test_order(), 2000, payment_iyzico_test_settings()));
+	pg_assert_same(array(), $http->posts);
+	pg_assert_false($answer['success']);
 }
 
 function test_payment_iyzico_pay_with_iyzico_refund_ignores_the_protected_currency()
@@ -1272,7 +1356,15 @@ function test_payment_iyzico_pay_with_iyzico_refund_ignores_the_protected_curren
 	pg_assert_same(legacy_iyzico_refund_request('24680', 20.0), payment_iyzico_test_without_conversation($http->posts[0]['body']));
 	pg_assert_true($answer['success']);
 
-	pg_assert_contains('pg_payment_iyzico_card_refund_with(', payment_iyzico_test_function_source('pg_payment_iyzico_refund'), 'the card driver refunds through the protected-currency check');
+	// After a move of the base the order keeps its old figures and says their
+	// currency, the one the payment was taken in: the same request.
+	$http = payment_iyzico_test_http(array('/v2/payment/refund' => payment_iyzico_test_success(array('paymentId' => 'r-2000'))));
+	$answer = pg_payment_answer('refund', pg_payment_iyzico_refund_with(array('charged_currency' => 'TRY') + payment_iyzico_test_order(), 2000, payment_iyzico_test_settings(array('currency' => 'USD'))));
+	pg_assert_same(array('/v2/payment/refund'), payment_iyzico_test_paths($http));
+	pg_assert_same(legacy_iyzico_refund_request('24680', 20.0), payment_iyzico_test_without_conversation($http->posts[0]['body']));
+	pg_assert_true($answer['success']);
+
+	pg_assert_contains('pg_payment_iyzico_card_refund_with(', payment_iyzico_test_function_source('pg_payment_iyzico_refund'), 'the card driver refunds only in the payment\'s currency');
 	pg_assert_contains('pg_payment_iyzico_refund_with(', payment_iyzico_test_function_source('pg_payment_pay_with_iyzico_refund'));
 	pg_assert_false(strpos(payment_iyzico_test_function_source('pg_payment_pay_with_iyzico_refund'), 'card_refund') !== false, 'Pay With Iyzico refunds without it');
 }

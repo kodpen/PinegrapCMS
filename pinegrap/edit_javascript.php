@@ -171,10 +171,10 @@ if (!$_POST) {
 
     // A file that could not be written is not recorded and no success is
     // shown: the editor opens again with the error and the typed code.
-    function edit_javascript_write_failed($liveform, $id, $file_name)
+    function edit_javascript_write_failed($liveform, $id, $file_name, $message = '')
     {
         $liveform->assign_field_value('code', $_POST['code']);
-        $liveform->add_error(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($file_name))));
+        $liveform->add_error(($message !== '') ? h($message) : lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($file_name))));
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_javascript.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
         exit();
     }
@@ -215,35 +215,18 @@ if (!$_POST) {
         // data from the file we are duplicating
         $row = $file;
         
-        // insert duplicated file's data into files table
-        $query =
-            "INSERT INTO files (
-                name,
-                folder,
-                description,
-                type,
-                size,
-                design,
-                user,
-                timestamp)
-            VALUES (
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                '1',
-                ?,
-                UNIX_TIMESTAMP())";
-        $result = db_q($query, array(
-            (string) $new_file_name,
-            (string) $row['folder'],
-            (string) $row['description'],
-            (string) $file_extension,
-            (string) filesize(FILE_DIRECTORY_PATH . '/' . $new_file_name),
-            (string) $user['id'],
-        )) or output_error('Query failed.');
-        $new_file_id = (int) mysqli_insert_id(db::$con);
+        // A copy whose record is refused is taken back; the typed code stays.
+        $new_file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $new_file_name, $new_file_name, $file_extension, array(
+            'folder'      => (int) $row['folder'],
+            'description' => (string) $row['description'],
+            'size'        => (int) filesize(FILE_DIRECTORY_PATH . '/' . $new_file_name),
+            'design'      => '1',
+            'user'        => (int) $user['id']));
+
+        if (!$new_file_id) {
+            edit_javascript_write_failed($liveform, $id, $new_file_name, pg_file_not_recorded_message($new_file_name));
+        }
+
         pg_audit_record('create', 'files', $new_file_id);
 
         log_activity(lang(array('string'=>'a new copy of the JS file ({var:1}) was created', 'vars'=>$file_name)), $_SESSION['sessionusername']);

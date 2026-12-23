@@ -24,13 +24,14 @@
  *   });
  *   box.open({query}); box.close(after); box.isOpen(); box.query(typed)
  *
- * An answer is {query, note, empty, plain, groups: [{title, icon, count,
+ * An answer is {query, note, empty, plain, later, groups: [{title, icon, count,
  * action: {label, run}, more: {label, load}, items: [{title, sub, icon,
  * date, overdue, done, …}]}]}: note stands above the groups, empty replaces
  * the "nothing" words, plain leaves the words unmarked, count false leaves a
  * group's number out. more draws a last line under the group; load() gives a
  * Promise of {items, more}, the lines that follow and the next such line, or
- * none. choose() gets the item as it came; the function it returns runs once
+ * none. later is a Promise of further groups, drawn under the others when
+ * they come and left out when they fail. choose() gets the item as it came; the function it returns runs once
  * the window has closed, nothing returned keeps the window open.
  *
  * What the source sends is written with textContent, the found words marked
@@ -341,7 +342,22 @@
 
             wait(asked, mine, function (data) {
                 draw(data || {}, false);
+
+                if (data && data.later) {
+                    join(data, mine);
+                }
             }, showFailed);
+        }
+
+        // The groups that came after the answer, under those on the screen:
+        // the active line stays the one it was.
+        function join(data, mine) {
+            data.later.then(function (groups) {
+                if ((mine === state.serial) && groups.length) {
+                    data.groups = data.groups.concat(groups);
+                    redraw(data, state.active);
+                }
+            }).catch(function () {});
         }
 
         // Waits for the answer of the search numbered mine, under the

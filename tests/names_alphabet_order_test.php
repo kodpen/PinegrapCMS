@@ -4,9 +4,9 @@
  *
  * Tests for names with ç, ş, İ, ö, ü put in order: the workload's conflict
  * list, the Timeline's private channels, where a page or a file is used, the
- * stock plan's suppliers, a form list view's browse and dynamic field values
- * and the designer's people, pages and Canva files. Also the first letters
- * of a person in Suggested Changes.
+ * stock plan's suppliers, a form list view's browse and dynamic field values,
+ * the designer's people, pages and Canva files and the Workspace's scripts.
+ * Also the first letters of a person in Suggested Changes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -190,5 +190,55 @@ out = window.sdStartParts.canva.inPageOrder(["Şube 10.png", "Şube 2.png", "Zar
 	foreach (array(null, '', 'tr_TR', '???') as $lang) {
 		$out = names_order_test_node('assets/js/designer_canva.js', $lang, $code);
 		pg_assert_same(7, count((array) $out), 'a missing or odd language does not throw');
+	}
+}
+
+// The two name helpers of the Workspace's scripts, taken from the source and
+// run on a page of $lang.
+function names_order_test_workspace($file, $lang)
+{
+	$source = names_order_test_source($file);
+	$code = '';
+
+	foreach (array('pageLanguage', 'byName', 'upperLetters') as $name) {
+		pg_assert_same(1, preg_match('/\n    function ' . $name . '\([^)]*\) \{\n.*?\n    \}\n/s', $source, $match), $file . ': ' . $name . '()');
+		$code .= $match[0];
+	}
+
+	$tmp = tempnam(sys_get_temp_dir(), 'pgnames');
+	file_put_contents($tmp, 'var document = { documentElement: { lang: ' . json_encode($lang) . " } };\n" . $code
+		. "\n" . 'console.log(JSON.stringify([["Zeynep", "Şule", "İrem", "Çınar", "Işık"].sort(byName), upperLetters("i")]));');
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+	pg_assert_same(0, $status, $file . ' ' . $lang . ': ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_names_order_workspace_scripts()
+{
+	foreach (array('assets/js/workspace.js', 'assets/js/workspace_side.js') as $file) {
+		$source = names_order_test_source($file);
+
+		pg_assert_contains('(a.sort - b.sort) || byName(a.name, b.name)', $source, $file . ': the channels of a group');
+		pg_assert_same(false, strpos($source, 'a.name.localeCompare(b.name)'), $file . ': no order without a language');
+		pg_assert_same(false, strpos($source, 'toLocaleUpperCase()'), $file . ': no first letter without a language');
+	}
+
+	pg_assert_contains('.toLocaleUpperCase(document.documentElement.lang || undefined)', names_order_test_source('assets/js/workspace_guest.js'), 'the shared page');
+
+	if (names_order_test_node('assets/js/designer_canva.js', 'tr', 'out = 1;') === null) {
+		return;
+	}
+
+	foreach (array('assets/js/workspace.js', 'assets/js/workspace_side.js') as $file) {
+		pg_assert_same(array(array('Çınar', 'Işık', 'İrem', 'Şule', 'Zeynep'), 'İ'), names_order_test_workspace($file, 'tr'), $file);
+		pg_assert_same('I', names_order_test_workspace($file, 'en')[1], $file);
+
+		foreach (array('', 'tr_TR') as $lang) {
+			pg_assert_same(5, count(names_order_test_workspace($file, $lang)[0]), $file . ': a missing or odd language does not throw');
+		}
 	}
 }

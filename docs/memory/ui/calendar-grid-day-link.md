@@ -8,7 +8,7 @@ module: calendar
 - Month view: the day number is a link to `add_calendar_event.php?date=YYYY-MM-DD`, plus `&calendar_id=<id>` when one calendar is viewed (the id `get_calendar()` verified against the user's calendars), as the "Create Calendar Event" button carries it. Week view: an icon button (`.pg-icon-button`, plus-circle) in each day card's head. Built by `pg_calendar_day_add_link()`; accessible name and title "Create an event on {date}", the date by `get_absolute_time()` long, in the site's order.
 - Drawn only when `pg_calendar_day_add_allowed($user, $minimal)`: a panel user (role below 3, or `manage_calendars`) and not the dashboard's small calendar. A site calendar page (no user) never gets it.
 - The form opens 09:00 to 10:00 that day (`calendar-event-shared-form.md`). Before (until step CE1), a day was no link and a new event always opened on today.
-- The link is styled as the number it was (`table.monthly_calendar .pg-cal-day-add`: inherited colour, underline on hover and focus).
+- The link is drawn as the grid's number (`.ws-cal-num.pg-cal-day-add`: inherited colour, a tint on hover and focus).
 
 ## What does the star mean?
 - An unpublished event shows `pg_calendar_unpublished_mark()`: the `*` with title "Not published" and the hidden text "Not published: ", inside the event's link before its name (it stood outside the link and wrapped onto its own line in the month cell).
@@ -21,6 +21,6 @@ module: calendar
 - Below 768 px (issue #13290): two rows with the shared toolbar's classes (`screen-toolbar-phone-rows.md`), no styles of its own. `.pg-toolbar-head`: the stepper and the month's name; in Weekly the week's short range (`pg_list_period_heading($week, null, true)`, "30 Kas – 6 Ara 2026") beside it, or under it where it does not fit, the long dates `d-none md:d-block` above the stepper as before.
 - The filter form is `.pg-toolbar-tools`: Calendar, View and Status `col-auto`, as wide as their values, one line scrolling sideways (`gx-0`, `md:justify-content-end`, as `justify-content-end` would push the overflow out of reach).
 - Before, the head took four rows, 233 px at 360 px (Weekly 271 px); now 121 px. The panel has no daily view: Monthly and Weekly only.
-- The month grid's width is not changed: 745 px, scrolling in its frame.
+- The month grid is at least 46.5rem wide and scrolls in its frame (`calendar-month-screen.md`).
 
 Related: docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/calendar-view-date.md, docs/memory/ui/look-icon-buttons.md

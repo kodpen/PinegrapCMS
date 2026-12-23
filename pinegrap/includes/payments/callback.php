@@ -705,6 +705,12 @@ function pg_payment_callback_receive()
         sleep(1);
     });
 
+    // A payment asked before the shop moved to another base currency: the
+    // order is in the currency the message names, and keeps it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    $order = pg_base_move_message_order($answer, $order);
+
     // The currency the order's amounts are in: its charged one, else the base.
     $outcome = pg_payment_notify_outcome($key, $answer, $order, pg_order_amount_currency(is_array($order) ? $order : array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
 

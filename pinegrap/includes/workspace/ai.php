@@ -2839,7 +2839,8 @@ function ws_ai_tool_message($call_id, $data, $note = '')
 }
 
 /**
- * The person who asked, as a reader.
+ * The person who asked, as a reader. A disabled account is none, as one
+ * that left the team: nothing is written in its name.
  *
  * @param int $user_id
  * @return array|null
@@ -2854,7 +2855,7 @@ function ws_ai_viewer($user_id)
 
     $viewer = ws_viewer($row);
 
-    return !empty($viewer['member']) ? $viewer : null;
+    return (!empty($viewer['member']) && !pg_user_id_is_disabled((int) $user_id)) ? $viewer : null;
 }
 
 /**
@@ -3230,7 +3231,9 @@ function ws_ai_deliver($row, $text, $proposals)
     $writer = $app ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel) : null;
 
     if (!$writer) {
-        ws_ai_finish_fail($row, lang('The answer cannot be posted there any more: the person who asked has left that channel or discussion, or it was archived or concluded.'));
+        ws_ai_finish_fail($row, !ws_ai_viewer((int) $row['requested_by'])
+            ? lang('The person who asked is no longer a member of the workspace.')
+            : lang('The answer cannot be posted there any more: the person who asked has left that channel or discussion, or it was archived or concluded.'));
         return array('ok' => true, 'error' => '');
     }
 
@@ -6100,9 +6103,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             $task = ws_task((int) ($args['task_id'] ?? 0));
             $text = trim(mb_substr((string) ($args['text'] ?? ''), 0, 4000));
-            $owner = ws_ai_owner();
+            $writer = ws_ai_owner() ?: $asker;
 
-            if (!$task || !ws_can_see_task($asker, $task) || !$owner) {
+            if (!$task || !ws_can_see_task($asker, $task)) {
                 return array('error' => 'There is no such task, or the person who asked may not see it.');
             }
 
@@ -6110,7 +6113,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'The note is empty.');
             }
 
-            $result = ws_task_note_add($owner, $task, ws_tokens_normalise($text), (int) ws_ai_config()['app_id']);
+            $result = ws_task_note_add($writer, $task, ws_tokens_normalise($text), (int) ws_ai_config()['app_id']);
 
             return empty($result['ok']) ? array('error' => (string) ($result['error'] ?? 'The note could not be added.')) : array('ok' => true);
 

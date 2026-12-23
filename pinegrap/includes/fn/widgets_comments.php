@@ -5977,10 +5977,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     if ($watching_on && !$search) {
         $submitter_email = ($record !== null) ? (string) get_submitter_email_address($post_id) : '';
         $same_as_submitter = ($email !== '') && ($submitter_email !== '') && (mb_strtolower($email) === mb_strtolower($submitter_email));
+        // An address gives rights to the record only when it is proven;
+        // being told of a new comment does not ask that.
+        $proven_email = pg_proven_email_address($user_id, $email);
 
         // The sample account of a Preview watches nothing.
         if ($signed_in && !$as['sample']) {
-            $who = "(user_id = '" . $user_id . "')" . (($email !== '') ? " || (email_address = '" . e($email) . "')" : '');
+            $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || (email_address = '" . e($proven_email) . "')" : '');
             $is_watcher = ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
 
             // The record's submitter is told of new comments anyway and is
@@ -5990,7 +5993,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             // Who may manage the watchers: add_or_remove_watcher.php's rule.
             $manage_watchers = $staff || (($record !== null) && ($record_editor
                 || ($settings['watchers_by_submitter']
-                    && ((($user_id > 0) && ((int) $record['form']['user_id'] === $user_id)) || $same_as_submitter))));
+                    && ((($user_id > 0) && ((int) $record['form']['user_id'] === $user_id)) || pg_email_address_matches($proven_email, $submitter_email)))));
         }
 
         // The form editor (shown to staff and to the editor) and the record's

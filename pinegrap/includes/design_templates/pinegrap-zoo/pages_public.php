@@ -187,9 +187,9 @@ $map_block = function ($id, $title, $lead, $full) use ($el, $heading, $para, $sp
         ksort($here);
         $items = array();
         foreach ($here as $a) {
-            $items[] = $el('li', 'd-flex align-items-center gap-2', lang('Habitat'), array(
+            $items[] = $el('li', 'd-flex align-items-center gap-2 tpl-large-fit', lang('Habitat'), array(
                 $pin($a['number'], $hkey),
-                $span($a['title'], '', lang('Text')),
+                $span($a['title'], 'tpl-large-fit', lang('Text')),
             ));
         }
         $zones[] = $el('div', 'col', lang('Zone'), array(

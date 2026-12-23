@@ -159,3 +159,23 @@ function test_image_store_converted()
 	@unlink($webp);
 	@rmdir($folder);
 }
+
+// The same file sent again after a lost answer is given that answer: the
+// storing hands its answer back and never ends the request itself.
+function test_explorer_upload_is_stored_once_per_send_key()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
+	$store = substr($source, (int) strpos($source, 'function pg_explorer_upload_store('));
+
+	pg_assert_contains("respond(pg_panel_sent_once('explorer_upload', \$request, (int) \$user['id'],", $source);
+	pg_assert_same(0, preg_match('/^\s*respond\(/m', $store), 'no answer past the kept one');
+	pg_assert_contains('return $answer;', $store);
+}
+
+function test_explorer_move_answer_names_what_moved()
+{
+	pg_assert_same(
+		array(array('kind' => 'file', 'id' => 5), array('kind' => 'folder', 'id' => 6)),
+		pg_explorer_moved_items_answer(array(array('file', 5, false), array('folder', 6, true))));
+	pg_assert_same(array(), pg_explorer_moved_items_answer(array()));
+}

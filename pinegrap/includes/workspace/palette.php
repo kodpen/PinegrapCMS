@@ -935,5 +935,9 @@ function ws_palette_js_strings()
         $strings['pal_kind_' . $key] = $group['title'];
     }
 
+    // The panel's screens and settings: the screen side reads and matches
+    // them itself (window.pgPanelScreens), so no search here knows them.
+    $strings['pal_kind_screens'] = lang('Screens and settings');
+
     return $strings;
 }

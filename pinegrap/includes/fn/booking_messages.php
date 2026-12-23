@@ -673,7 +673,7 @@ function pg_booking_message_send($row, $event, $hours = 0)
     $values['service'] = pg_tr_data_text($values['service']);
 
     if ((string) $row['email'] !== '') {
-        $contact_id = (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $row['email']) . "' ORDER BY id LIMIT 1");
+        $contact_id = pg_contact_of_address($row['email']);
 
         create_auto_email_campaigns(array(
             'action'           => $action,

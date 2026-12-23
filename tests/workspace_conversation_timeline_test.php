@@ -481,6 +481,11 @@ console.log(JSON.stringify({
 
 	pg_assert_same(array('ctl_sec(40)', 'ctl_min(10)', 'ctl_hour(1,5)', 'ctl_day(1,1)', 'ctl_hour(1,0)', 'ctl_day(1,0)'), $result['waits'], 'waits in seconds, minutes, hours and days; 59 min 40 s is an hour, never 60 min');
 	pg_assert_same(array('MK', 'MK', 'KC', '?', 'IŞ'), $result['initials'], 'two letters, a one-word name its first two, an application\'s mark left out');
+
+	foreach (array('tr' => 'İR', 'en' => 'IR', '' => 'IR', 'tr_TR' => 'IR') as $lang => $letters) {
+		pg_assert_same($letters, workspace_conversation_timeline_test_node('var document = { documentElement: { lang: ' . json_encode($lang) . ' } };' . $source . '
+console.log(JSON.stringify(timelineInitials("irem")));'), 'the first letters in the page\'s language: ' . $lang);
+	}
 }
 
 function test_workspace_conversation_timeline_screen_hooks()

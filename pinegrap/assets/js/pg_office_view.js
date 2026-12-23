@@ -958,9 +958,14 @@
     // (`value`), its look in the file and whether the text is marked as
     // text that reads like a number (row.tx). A date the preview shows as
     // a date holds its day count: {kind, number}; one shown as a time is a
-    // number too, not known from what the time leaves out: {kind}.
-    function fileKind(value, look, text, date1904) {
+    // number too, not known from what the time leaves out: {kind}. `serial`
+    // is the day count itself, where the reader sent it (row.at).
+    function fileKind(value, look, text, date1904, serial) {
         value = String(value);
+
+        if (serial !== undefined && serial !== null) {
+            return { kind: 'number', number: String(serial), sent: true };
+        }
 
         if (value === '') {
             return { kind: 'empty' };
@@ -1149,6 +1154,10 @@
             state.number = was.number;
         }
 
+        if (was.sent) {
+            state.sent = true;
+        }
+
         function take(typed, text) {
             var stored = storedNumber(text, typed, state, look, date1904, decimal);
 
@@ -1186,9 +1195,9 @@
     // What a cell holds (cellHolds()) as a formula worked out here reads
     // it: a value still the file's is fileValue()'s under the file's own
     // look, which says how the preview wrote it, its text always text
-    // (row.tx too).
+    // (row.tx too), a date or a time the day count the reader sent.
     function heldValue(state, before) {
-        if (state.file && state.kind !== 'string') {
+        if (state.file && state.kind !== 'string' && !state.sent) {
             return fileValue(state.text, before);
         }
 
@@ -1952,6 +1961,72 @@
         return out;
     }
 
+    // A sheet's rows with the results of its formulas taken out and marked
+    // as not worked out (row.calc), as the save of a moved row or column
+    // leaves them. The rows given are not changed.
+    function rowsUnworked(rows, edit) {
+        var columns = {};
+
+        Object.keys(edit.formulas || {}).concat(Object.keys(edit.locked || {}).filter(function (address) {
+            return edit.locked[address] === 'formula';
+        })).forEach(function (address) {
+            var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+            if (parts) {
+                (columns[parts[2]] = columns[parts[2]] || {})[columnIndex(parts[1])] = true;
+            }
+        });
+
+        return rows.map(function (row) {
+            var found = own(columns, row.n) ? Object.keys(columns[row.n]).map(Number).filter(function (column) {
+                return column < row.cells.length;
+            }) : [];
+
+            if (!found.length) {
+                return row;
+            }
+
+            var copy = copyOf(row);
+
+            copy.cells = row.cells.slice();
+            copy.calc = (row.calc || []).slice();
+            copy.show = row.show ? copyOf(row.show) : row.show;
+
+            found.forEach(function (column) {
+                copy.cells[column] = '';
+
+                if (copy.calc.indexOf(column) === -1) {
+                    copy.calc.push(column);
+                }
+
+                if (copy.show) {
+                    delete copy.show[column];
+                }
+            });
+
+            return copy;
+        });
+    }
+
+    // The cells of the file (addresses) whose value a waiting number format
+    // changed with nothing typed: a text that became a number or a date.
+    // `sets` is a sheet's (listBook()), `holds` gives cellHolds() of an
+    // address. A formula reading one is worked out again as over a typed
+    // cell.
+    function turnedCells(sets, holds) {
+        return Object.keys(sets || {}).filter(function (address) {
+            var typed = false;
+            var number = false;
+
+            sets[address].forEach(function (set) {
+                typed = typed || own(set, 'typed');
+                number = number || own(set, 'number');
+            });
+
+            return number && !typed && !holds(address).file;
+        });
+    }
+
     // A sheet with a row or a column inserted or deleted: its rows, cell
     // values, styles, shown texts, formula marks, locked cells and areas
     // moved, an inserted row drawn empty, an inserted line marked added.
@@ -2017,6 +2092,7 @@
                 copy.s = row.s ? shiftColumns(row.s, op, at) : row.s;
                 copy.show = row.show ? shiftColumns(row.show, op, at) : row.show;
                 copy.calc = row.calc ? row.calc.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; }) : row.calc;
+                copy.at = row.at ? shiftColumns(row.at, op, at) : row.at;
                 copy.tx = row.tx ? row.tx.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; }) : row.tx;
 
                 return copy;
@@ -2054,6 +2130,7 @@
                 }
             });
             edit.shifted = true;
+            out.rows = rowsUnworked(out.rows, edit);
             edit.ranges = (edit.ranges || []).map(function (range) { return shiftRange(range, axis, op, at); }).filter(Boolean);
             out.edit = edit;
         }
@@ -2442,7 +2519,7 @@
 
                 // A formula whose result was not stored: worked out by the
                 // spreadsheet program that opens the file.
-                if (live ? drawn.calc : (value === '' && row.calc && row.calc.indexOf(column) !== -1)) {
+                if (live ? drawn.calc : (!edited && value === '' && row.calc && row.calc.indexOf(column) !== -1)) {
                     td.classList.add('office-calc');
 
                     if (!td.title) {
@@ -2722,8 +2799,9 @@
         // from the cells as they stand: address => value, null when it is
         // not known here (a cell read is a date, another formula's
         // stripped result, past the rows shown, or the sheet moved lines).
-        // A formula typed is always among them; others keep the file's
-        // result as drawn.
+        // A change is a cell typed or a text a number format turned
+        // (turnedCells()). A formula typed is always among them; others
+        // keep the file's result as drawn.
         function liveResults(index) {
             var api = formulaApi();
 
@@ -2733,6 +2811,7 @@
 
             var sheet = workbook.sheets[index];
             var typed = workbook.values[index] || {};
+            var turned = [];
             var edit = sheet.edit || {};
             var formulas = {};
             var values = {};
@@ -2748,7 +2827,17 @@
 
             liveMemo = { book: workbook, index: index, out: out };
 
-            if (!api || !Object.keys(typed).length) {
+            if (!api) {
+                return out;
+            }
+
+            turned = turnedCells(workbook.sets[index], function (address) {
+                var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+                return cellState(index, parseInt(parts[2], 10), columnIndex(parts[1]));
+            });
+
+            if (!Object.keys(typed).length && !turned.length) {
                 return out;
             }
 
@@ -2761,7 +2850,9 @@
                         return;
                     }
 
-                    var found = liveValue(index, row.n, column);
+                    // A linked value or a strict date is not read by the
+                    // save either.
+                    var found = (edit.locked && edit.locked[address] === 'value') ? undefined : liveValue(index, row.n, column);
 
                     if (found === undefined) {
                         put(unknown, row.n, column, true);
@@ -2814,6 +2905,12 @@
                 } else if (value !== '') {
                     put(values, row, column, liveValue(index, row, column));
                 }
+            });
+
+            turned.forEach(function (address) {
+                var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+                seeds.push([parseInt(parts[2], 10), columnIndex(parts[1])]);
             });
 
             if (edit.shifted || Object.keys(formulas).length > LIVE_FORMULAS) {
@@ -3290,17 +3387,21 @@
             var entry = rowOf(workbook.sheets[index], row);
             var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
 
-            return fileKind(value, fileLook(index, row, column), !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904);
+            return fileKind(value, fileLook(index, row, column), !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904,
+                (entry && entry.at && own(entry.at, column)) ? entry.at[column] : undefined);
         }
 
         // What a cell holds with the changes waiting on it (cellHolds());
         // text kept in step with something else (a merge, a table's
-        // header) is not turned by a format.
+        // header) or worked out by a formula is not turned by a format.
         function cellState(index, row, column) {
             var sheet = workbook.sheets[index];
             var entry = rowOf(sheet, row);
             var sets = workbook.sets[index][columnName(column) + row];
             var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
+            var formulas = (sheet.edit && sheet.edit.formulas) || {};
+            var address = columnName(column) + row;
+            var worked = own(formulas, address) && !own(workbook.values[index] || {}, address);
 
             // Asked for each cell of a range: a sheet's locked ranges are
             // laid out once.
@@ -3309,7 +3410,7 @@
             }
 
             return cellHolds(value, fileCell(index, row, column), fileLook(index, row, column), sets,
-                !!sets && !!lockOf(sheet, row, column, rangeMemo.out), date1904, numberSeparators.decimal);
+                !!sets && (worked || !!lockOf(sheet, row, column, rangeMemo.out)), date1904, numberSeparators.decimal);
         }
 
         // How a cell is drawn while a number format waits on it or its value
@@ -5812,12 +5913,21 @@
         }
 
         // The formula twin, fetched on first use: the sheet is drawn again
-        // with its formulas' titles once it is there, unless a cell was
-        // chosen or changed in the meantime.
+        // with its formulas' titles once it is there; when a cell was
+        // chosen or changed in the meantime, only its formula cells are.
         if (editable && !window.pgOfficeFormula) {
             withFormulas(function () {
-                if (window.pgOfficeFormula && book.isConnected && shown.index >= 0 && !shown.cell && !shown.editor && !steps.length) {
+                if (!window.pgOfficeFormula || !book.isConnected || shown.index < 0) {
+                    return;
+                }
+
+                // Results asked for without the script were none.
+                liveMemo = { book: null, index: -1, out: {} };
+
+                if (!shown.cell && !shown.editor && !steps.length) {
                     show(shown.index);
+                } else {
+                    drawResults();
                 }
             });
         }
@@ -12036,6 +12146,7 @@
             values: listValues,
             load: listLoad,
             over: listOver,
+            turned: turnedCells,
             fileValue: fileValue
         },
         // A number format in the grid before the save: the twins of the

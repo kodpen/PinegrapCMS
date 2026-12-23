@@ -124,6 +124,7 @@ function form_reply_test_classes()
 		'includes/fn/comments.php'                       => 'meets',
 		'includes/fn/content.php'                        => 'site',
 		'includes/fn/form_reply.php'                     => 'own',
+		'includes/fn/form_saved_once.php'                => 'site',
 		'includes/fn/forms.php'                          => 'site',
 		'includes/fn/mail.php'                           => 'by_id',
 		'includes/fn/order_completion.php'               => 'site',

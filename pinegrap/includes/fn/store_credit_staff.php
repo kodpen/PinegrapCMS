@@ -267,6 +267,8 @@ function pg_credit_staff_cards($user_id)
         return array();
     }
 
+    pg_credit_settled($user_id);
+
     $rows = db_items(
         "SELECT id, code, amount, balance, kind, reason, issued_by, expires_at, expiration_date, notes, created_timestamp
         FROM gift_cards

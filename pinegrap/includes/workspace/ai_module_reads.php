@@ -129,6 +129,8 @@ function ws_ai_module_reads_catalogue()
         'plan_items'            => $kind('workspace', '', '', 'tasks:read', array(), 'the team\'s plan: meetings, leave, visits (from/to: days, ' . WS_AI_MODULE_READS_PLAN_DAYS . ' days from today when left out)'),
         'task_parts'            => $kind('workspace', '', '', 'tasks:read', array(), 'one task\'s notes and time entries with their ids, its checklist items by number, its repeat and the assistant it is with (id: the task)'),
         'task_bin'              => $kind('workspace', '', '', 'tasks:read', array(), 'the deleted tasks the person who asked may bring back (of_id: a channel)'),
+        'board_parts'           => $kind('workspace', '', '', 'workspace:read', array(), 'a channel\'s board: its columns and its task fields with their ids, and whether the person who asked may change them (id: the channel, this one when left out)'),
+        'board_file'            => $kind('workspace', '', '', 'workspace:read', array(), 'what a Trello board\'s JSON export would bring in as a new channel (id: the message that carries the file; of_id: a file of the file manager)'),
         'memory'                => $kind('workspace', '', '', 'workspace:read', array('search' => 'search'), 'the channel\'s memory (of_id: another channel; search: words; id: one entry with its text)'),
 
         // ── The day and the plan board, read through the routes' row
@@ -593,6 +595,8 @@ function ws_ai_module_reads_read($row, $asker, $args)
     if ($kind['area'] === 'workspace') {
         if (in_array($key, array('task_parts', 'task_bin'), true)) {
             $read = ws_ai_tk_read($asker, $key, (array) $args);
+        } elseif (in_array($key, array('board_parts', 'board_file'), true)) {
+            $read = ws_ai_bk_read($row, $asker, $key, (array) $args);
         } else {
             $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
         }

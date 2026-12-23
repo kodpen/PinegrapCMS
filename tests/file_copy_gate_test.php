@@ -95,8 +95,8 @@ function test_file_copy_gate_doors_ask_before_copying()
 // pasted copy does, so get_file.php keeps it to whoever may edit its folder.
 function test_file_copy_gate_zip_keeps_the_attachment_mark()
 {
-	$insert = _file_copy_gate_source('includes/explorer/handle_zip.php', 'INSERT INTO files (name, folder', 'UNIX_TIMESTAMP())');
-	pg_assert_true(strpos($insert, 'attachment,') !== false, 'the archive row writes the column');
+	$insert = _file_copy_gate_source('includes/explorer/handle_zip.php', 'pg_file_record_new($zip_path', 'if (!$new_file_id)');
+	pg_assert_true(strpos($insert, "'attachment'") !== false, 'the archive row writes the column');
 	pg_assert_true(strpos($insert, '$holds_attachment ? 1 : 0') !== false, 'from what went in');
 
 	$zip_folder = _file_copy_gate_source('includes/explorer/archives.php', 'function pg_explorer_zip_add_folder(', 'return $added;');
@@ -130,8 +130,8 @@ function test_file_copy_gate_marks_refused_items()
 // as a pasted copy does; a plain row would serve it by its folder alone.
 function test_file_copy_gate_xls_copy_keeps_the_attachment_mark()
 {
-	$insert = _file_copy_gate_source('includes/explorer/handle_files_media.php', 'function pg_explorer_handle_office_copy(', 'mysqli_insert_id(');
-	pg_assert_true(strpos($insert, 'attachment,') !== false, 'the copy writes the column');
+	$insert = _file_copy_gate_source('includes/explorer/handle_files_media.php', 'function pg_explorer_handle_office_copy(', 'if (!$file_id)');
+	pg_assert_true(strpos($insert, "'attachment'") !== false, 'the copy writes the column');
 	pg_assert_true(strpos($insert, "\$office_file['attachment']") !== false, 'from the original');
 }
 

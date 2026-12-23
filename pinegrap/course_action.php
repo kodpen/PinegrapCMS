@@ -87,7 +87,7 @@ if ($method === 'GET') {
                     pg_course_member_enrolment_day((int) USER_ID, $course, $progress), !empty($course['in_order']), date('Y-m-d'),
                     (bool) check_edit_access($course['folder_id']));
                 $open = !empty($state['open']);
-                $quiz_ok = pg_course_quiz_passed(pg_course_member_quiz_best((int) USER_ID, $lesson['quiz_page_id']), $lesson['quiz_pass_score']);
+                $quiz_ok = pg_cf_quiz_passed(pg_course_member_quiz_best((int) USER_ID, $lesson['quiz_page_id']), $lesson['quiz_pass_score']);
             }
         } else {
             $lesson = null;

@@ -126,6 +126,7 @@
 - end-of-month-hunt.md: Bug hunt of the 29th, 30th and 31st of a month (2026-12-23): periodic surveys, calendar rules on a month's last day, last year's window on a leap day; what read clean, what was left
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
+- failed-query-answer.md: What a request or scheduled job answers when a database query fails: output_error() asks the guard first, API code database_unavailable, pg_db_failed() for the jobs (#18185)
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
 - feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written [decision: here]
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again [decision: decisions-made-product-253.md]
@@ -152,6 +153,7 @@
 - file-name-unchanged-kept.md: A save that posts a file's name unchanged keeps the stored name (pg_file_save_name()); only a changed name goes through prepare_file_name(), so a legacy name is not renamed on disk (#14022)
 - file-object-storage-readers.md: How readers, in-place doors and passes get a path to a file that may be in the object store; the cached copy's last use and derivative signatures
 - file-object-storage.md: Uploaded files in the object store: storage columns (11.0.152), the switch, the move job, get_file.php redirect, replace and delete handling, how readers and in-place doors get a path
+- file-record-every-door.md: Which places that make a new file take it back when its files row cannot be written, which ones still write the row themselves and why, and the order of writes a new door keeps
 - file-record-or-no-file.md: An upload, a paste or an SVG conversion that fails leaves no file: pg_file_copy_new() removes a cut-off copy, pg_file_record_new() removes the file when its files row cannot be written
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
@@ -174,6 +176,7 @@
 - guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
 - guarded-frame-hunt.md: Bug hunt of the guarded frame (2026-12-17, PR #16133): the reading pane that grew without end under a mail sized by its window, and what was read clean
 - guarded-frame.md: The guarded frame (#8802): how a stored page or a mail's HTML is shown in the panel: the shell, srcdoc, the three modes and their policies, the messages, live_page.php, the browser proofs [decision: decisions-made-workspace-16.md, decisions-made-workspace-17.md]
+- heic-photo-refused.md: A HEIC phone photo is refused with what to do at the doors that take pictures alone (product pictures, editor Image dialog, picker, launch summary); read from its bytes
 - home-page-website-jsonld.md: What JSON-LD the home page writes (2026.11.0): Organization with @id and an ImageObject logo, and a WebSite block beside it naming the site and its language.
 - host-403-after-burst.md: The web server's own 403 page on every address after a burst of heavy requests is the host blocking the client's address, not Pinegrap's firewall; how to tell them apart (2026-12-10)
 - hostname-in-mail-links.md: HOSTNAME (request Host header) for redirects back to the visitor, HOSTNAME_SETTING for links that leave the request (e-mails, documents); the mails that used the request host [decision: decisions-made-product-39.md]
@@ -396,6 +399,7 @@
 - office-sheet-format-merges.md: A format range of an .xlsx is widened to every merged area it touches before it is written, as Excel's own selection does; why, the limits, what stays out [decision: here]
 - office-sheet-format-styles.md: How the format of selected cells of an .xlsx writes its styles (office_format.php): copies beside the old ones, reuse, reserved fills, font order, number format ids
 - office-sheet-format.md: Format of selected cells of an .xlsx (office_format.php, OE3a): the save entry, how new styles are written beside the old ones, the number formats, what is refused and why [decision: decisions-made-product-115.md]
+- office-sheet-formula-follows-change.md: Sheet editor formulas after a cell changed without typing (#18414): number format, row or column inserted or deleted, undo, sort; the day counts (row.at) sent for dates and times
 - office-sheet-formula-save.md: Simple formulas in a workbook save (office_edit.php, SF2): typed "=" formulas, open formula cells, the changed sheet worked out in dependency order, circles, what loses its result
 - office-sheet-formula-view.md: Simple formulas in the workbook grid: typed with "=", the editor shows the formula, the hint, the Functions list, the decimal comma, values drawn by the twin pg_office_formula.js, refusals
 - office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, IF, ROUND, + - * / ^, %, TOPLA, EĞER): decisions, the nineteen functions, "a result is a number", which file holds what, adding a function [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-126.md]
@@ -434,6 +438,7 @@
 - page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item [decision: here]
 - page-cache-proxy-rules.md: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudflare, nginx, Varnish) that follow the page cache gate: what to pass, what to keep, and what a hit skips
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
+- page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
 - page-rename-redirect.md: A renamed page's old address as a 301 short link to the page (2026.11.0): where it is offered, what is skipped, why a redirect of the page's own gives its name back
 - panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913) [decision: decisions-made-product-46.md]
 - panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files, its checks in order and the answer they read
@@ -475,6 +480,7 @@
 - redirect-validator-context.md: Redirect validation corner rules: leave escape_url() alone, validators are context-bound (pg_safe_back_url vs go()), go() hardening, no hand-written checks. [decision: decisions-made-access.md]
 - redirects-hunt.md: Bug hunt of the site's redirects apart from the 404 handler (2026-12-17): language-prefixed short link names and the main-host redirect behind a port-forwarding proxy fixed, what read clean
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
+- renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left
 - restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
@@ -559,6 +565,7 @@
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
 - spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
 - starter-focus-and-link-names.md: Starter design and the keyboard — the :focus-visible ring of its themes, the aria-label of its icon-only links and boxes; what a running site gets
+- starter-header-menu.md: The starter design's own header menu by touch, mouse and keyboard (#18449): the classes toggle-sub and sub-closed, the menu button, Escape, Pop-up and Accordion menus in it, what a running site gets
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
@@ -651,7 +658,7 @@
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now
 - workspace-recurring-job-hunt.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 - x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it [decision: here]
-- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); the 1,462 days of a 1904 workbook, Excel's day 60, what is left
+- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); the 1,462 days of a 1904 workbook, Excel's day 60
 - xlsx-export-hunt.md: Second bug hunt of the Excel (xlsx) exports (2026-12-18, PR #16228): the shared writer and its callers; six faults fixed, what read clean, what was opened in LibreOffice
 - xlsx-sheet-names.md: The sheet names the shared xlsx writer gives (pg_xlsx_sheet_title()): what Excel refuses and how each is changed, PR #13277
 - xlsx-workbook-part.md: Where .xlsx readers and editors find the workbook part: through _rels/.rels (pg_sheet_xlsx_workbook(), PR #10905), else xl/workbook.xml; which editor refuses one kept elsewhere

@@ -1009,10 +1009,9 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     } elseif ($link_id !== '' && $link_sig !== '') {
         $linked = str_rot13((string)base64_decode($link_id));
         if (validate_email_address($linked) && pg_email_preferences_signature_valid($linked, $link_sig)) {
-            $row = db_item("SELECT id FROM contacts WHERE email_address = '" . e($linked) . "' LIMIT 1");
-            if (is_array($row)) {
-                $email      = $linked;
-                $contact_id = (int)$row['id'];
+            $contact_id = pg_contact_of_address($linked);
+            if ($contact_id > 0) {
+                $email = $linked;
             }
         }
     }

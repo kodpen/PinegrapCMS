@@ -199,3 +199,38 @@ function test_store_credit_points_invoiced_line_refund_then_zero_return_takes_on
 
 	pg_assert_same(array(), pg_credit_points_units_to_take($lines, $before, array(101 => array('recorded' => 2))), 'the points are taken once');
 }
+
+function test_store_credit_points_of_cut_counts_only_what_the_cards_gave()
+{
+	$plan = pg_credit_points_take_back_plan(30, 100, 10);
+
+	pg_assert_same(70, pg_credit_points_of_cut($plan, $plan['value'], 10), 'the whole value: every point missing from the balance');
+	pg_assert_same(35, pg_credit_points_of_cut($plan, 350, 10), 'half the value');
+	pg_assert_same(0, pg_credit_points_of_cut($plan, 0, 10), 'the credit was spent: nothing was taken');
+	pg_assert_same(0, pg_credit_points_of_cut(pg_credit_points_take_back_plan(30, 100, 0), 0, 0), 'no rate');
+
+	$uneven = pg_credit_points_take_back_plan(0, 7, 3);
+	pg_assert_same(7, pg_credit_points_of_cut($uneven, $uneven['value'], 3), 'a value rounded up gives back no more points than were missing');
+}
+
+function test_store_credit_points_cancellation_record_round_trip()
+{
+	$note = pg_credit_points_record_note(120, 7);
+
+	pg_assert_same(array('points' => 120, 'user_id' => 7), pg_credit_points_record_read($note), 'an open record');
+	pg_assert_same(null, pg_credit_points_record_read(pg_credit_points_record_note(120, 7, false)), 'a closed record is not open');
+	pg_assert_same(null, pg_credit_points_record_read(pg_credit_points_marker(120)), 'a refund by lines is no record');
+	pg_assert_same('', pg_credit_points_record_note(0, 7), 'nothing taken, no record');
+	pg_assert_same('', pg_credit_points_record_note(120, 0), 'no account, no record');
+	pg_assert_same(0, pg_credit_points_marked(array($note, pg_credit_points_record_note(120, 7, false))), 'a record is not counted as a refund by lines');
+	pg_assert_same(array(), pg_credit_points_screen_noted(array($note)), 'and names no lines');
+}
+
+function test_store_credit_points_record_is_wired_to_cancel_and_restore()
+{
+	$cancelled = pg_test_function_source('pg_credit_points_order_cancelled');
+
+	pg_assert_true(strpos($cancelled, 'pg_credit_points_record_open(') < strpos($cancelled, 'pg_credit_points_take_back('), 'an open record is looked for before anything is taken');
+	pg_assert_contains('pg_credit_points_order_restored($cancelled_order);', pg_test_function_source('pg_order_restore_cancelled'), 'the restore gives the points back');
+	pg_assert_contains("refund_type <> 'points'", pg_test_function_source('pg_order_has_return'), 'the record is no refund of the order');
+}

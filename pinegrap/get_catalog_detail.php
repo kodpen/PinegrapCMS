@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+
 function get_catalog_detail($properties) {
 
     // Nothing of the shop is drawn while it is switched off.
@@ -55,12 +57,12 @@ function get_catalog_detail($properties) {
     // If an item was not found, then output error. Without an address name in the
     // page name (the catalog detail page opened on its own) no lookup was made.
     if (empty($item['id'])) {
-        return error(lang('Sorry, the item could not be found.'), 404);
+        return error(lang('This product is no longer in our shop, or its address is not complete.'), 404) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
     // If the item is disabled, then output error.
     if (!$item['enabled']) {
-        return error(lang('Sorry, the item is not currently available.'), 410);
+        return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
     if ($item['type'] == 'product group') {

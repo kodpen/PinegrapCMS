@@ -219,7 +219,8 @@ function test_panel_text_size_calendars_grid_in_rem()
 {
 	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	// The Calendars screen's own rules, not the .widget calendar card overrides.
+	// The dashboard card's table by itself, not its .widget overrides, and
+	// the Calendars screen's month.
 	preg_match_all('/\ntable\.monthly_calendar[^{]*\{[^}]*\}/', $css, $grid);
 	pg_assert_true(count($grid[0]) >= 8, 'the Calendars grid rules are there');
 	foreach ($grid[0] as $rule) {
@@ -236,5 +237,5 @@ function test_panel_text_size_calendars_grid_in_rem()
 	pg_assert_contains('width: 1.875rem;', $today);
 	pg_assert_contains('height: 1.875rem;', $today);
 	pg_assert_contains('line-height: 1.875rem;', $today);
-	pg_assert_contains('max-width: 12.5rem;', panel_text_size_test_rule($css, 'table.monthly_calendar .calendar-event a'));
+	pg_assert_contains('min-width: 46.5rem;', panel_text_size_test_rule($css, '.ws-cal.pg-calmonth'));
 }

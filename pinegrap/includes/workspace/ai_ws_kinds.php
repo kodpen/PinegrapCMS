@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_task_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_board_kinds.php');
 
 /**
  * The permissions of the application each kind is proposed under: the
@@ -44,6 +45,7 @@ function ws_ai_wk_scopes()
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
     ) + ws_ai_tk_scopes()
+        + ws_ai_bk_scopes()
         + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array())
         + (function_exists('ws_ai_pk_scopes') ? ws_ai_pk_scopes() : array());
 }
@@ -215,6 +217,9 @@ function ws_ai_wk_kinds()
 
     // The rest of a task (ai_task_kinds.php).
     $kinds += ws_ai_tk_kinds();
+
+    // A board's columns, task fields and imports (ai_board_kinds.php).
+    $kinds += ws_ai_bk_kinds();
 
     // Notes and note groups (ai_note_kinds.php).
     if (function_exists('ws_ai_nk_kinds')) {
@@ -420,7 +425,7 @@ function ws_ai_wk_record_of($type, $row)
         $row = ws_ai_pk_record_of($row);
     }
 
-    return ws_ai_tk_record_of($type, $row);
+    return ws_ai_bk_record_of($type, ws_ai_tk_record_of($type, $row));
 }
 
 /**

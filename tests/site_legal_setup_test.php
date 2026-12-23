@@ -142,8 +142,8 @@ function test_site_legal_setup_after_save_in_node()
 	pg_assert_true($start !== false, 'the after-save function is there');
 	$end = strpos($src, "\n    }\n", $start);
 	$fn = substr($src, $start, $end - $start + 7);
-	pg_assert_contains('_sdSiteLegalAfterSave(_legalMap, !!res.data.redirect_url)', $src, 'called after the tabs took the save in');
-	pg_assert_contains('_legal.then(function () { setTimeout(function () { window.location.href = res.data.redirect_url; }, 400); });', $src, 'a first save\'s redirect waits for it');
+	pg_assert_contains('_sdSiteLegalAfterSave(_legalMap, _redir)', $src, 'called after the tabs took the save in');
+	pg_assert_contains('_legal.then(function () { setTimeout(function () { window.location.href = _moveUrl; }, 400); });', $src, 'a first save\'s redirect waits for it');
 
 	$js = 'var posts = [], shown = [], carried = [];
 var _pgApiPost = function (sub, body) { posts.push([sub, body]); return Promise.resolve({ status: "success", items: [{ label: "KVKK Notice Page", line: "/aydinlatma" }, { label: "Cookie Policy", line: "later", tone: "warning" }] }); };

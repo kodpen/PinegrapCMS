@@ -467,14 +467,16 @@ function pg_fs_last_pending($email, $group_id)
 
 /**
  * Mails the confirmation link. Plain text, queued, and kept out of the failure
- * log like any other mail that carries a working link.
+ * log like any other mail that carries a working link. $resend_ref is what a
+ * mail that did not leave is found by again (pg_mail_refused_again()).
  *
  * @param string     $email
  * @param string     $url
  * @param array|null $group  pg_fs_group()
+ * @param string     $resend_ref  pg_fs_resend_ref()
  * @return bool
  */
-function pg_fs_send_confirmation($email, $url, $group)
+function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '')
 {
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
@@ -503,7 +505,20 @@ function pg_fs_send_confirmation($email, $url, $group)
         'body'               => $body,
         'secret'             => true,
         'queue'              => true,
+        'resend_ref'         => (string) $resend_ref,
     ));
+}
+
+/**
+ * The name a group's confirmation mail carries in the mail queue; with the
+ * recipient it names the one mail the daily limit is about.
+ *
+ * @param int $group_id
+ * @return string
+ */
+function pg_fs_resend_ref($group_id)
+{
+    return 'group-confirmation:' . (int) $group_id;
 }
 
 /**
@@ -515,6 +530,9 @@ function pg_fs_send_confirmation($email, $url, $group)
  * another field. A contact without one cannot confirm; the group stays out
  * and the reason is logged. The pending row is written before the mail and is
  * what the daily limit reads, so a row that cannot be written sends no mail.
+ * A mail the server refused is kept by the mail queue; asked for again within
+ * the day, that same mail is tried again, so one that never left does not use
+ * up the day and the address still gets one.
  *
  * @param int $form_id
  * @param int $contact_id
@@ -543,7 +561,11 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
 
     pg_fs_pending_url($form_id, $url);
 
-    if (!pg_fs_resend_allowed(pg_fs_last_pending($email, $group_id), time())) {
+    $last_pending_at = pg_fs_last_pending($email, $group_id);
+
+    if (!pg_fs_resend_allowed($last_pending_at, time())) {
+        pg_mail_refused_again($email, pg_fs_resend_ref($group_id), $last_pending_at);
+
         return $url;
     }
 
@@ -563,7 +585,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
         return $url;
     }
 
-    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id));
+    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id), pg_fs_resend_ref($group_id));
 
     return $url;
 }

@@ -194,7 +194,7 @@ function test_explorer_items_rename_and_create_guards()
 	pg_assert_contains("pg_explorer_rename_page_name(\$name, \$page['page_type'])", $handler, 'the page rename cleans the name');
 
 	$create = substr($handler, strpos($handler, 'function pg_explorer_handle_create_file('), 2500);
-	pg_assert_contains('@unlink($file_path);', $create, 'a failed row removes the written file');
+	pg_assert_contains('pg_file_record_new($file_path, $name, ', $create, 'a failed row removes the written file');
 }
 
 // A page or folder dragged out of the Recycle Bin is restored as Restore does

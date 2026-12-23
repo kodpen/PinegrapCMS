@@ -598,6 +598,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-295.md: Which addresses leave an erased person's ERP records? (architect, 2026-12-23, after #18320)
 - decisions-made-product-295.md: Does an import say in which order it reads a date? (architect, 2026-12-23, after #18323)
 - decisions-made-product-295.md: In which date order does a new site start? (architect, 2026-12-23)
+- decisions-made-product-296.md: What can a return refund on an order whose payment has not arrived? (architect, 2026-12-23)
+- decisions-made-product-296.md: Does Undo of a cancel give the reward points back? (architect, 2026-12-23)
+- decisions-made-product-296.md: Does a refund given as store credit reach the customer's ERP account? (architect, 2026-12-23)
+- decisions-made-product-296.md: Whom does an e-mail's preferences link open the whole page for? (architect, 2026-12-23)
+- decisions-made-product-297.md: Who sees a paused flow whose owner's account was deleted? (architect, 2026-12-23)
+- decisions-made-product-297.md: Does a product copy keep the barcode? (architect, 2026-12-23)
+- decisions-made-product-297.md: How does the checkout find its "Orders" contact group? (architect, 2026-12-23)
+- decisions-made-product-297.md: Does a save that restarts an ended membership put the contact back into its group? (architect, 2026-12-23)
+- decisions-made-product-297.md: What does the contact import do with a member's end date it cannot read? (architect, 2026-12-23)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
 - decisions-made-product-3.md: Which service is the first international label driver? (#3124)
 - decisions-made-product-3.md: May the dead top-item block of get_catalog.php go? (#3125)
@@ -1535,7 +1544,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
 - core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
-- core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job, what is left
+- core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor who left a mailing list and signs up again through its single opt-in form is subscribed again: the group's opt_in row 1, consent_log granted, contacts.opt_in untouched

@@ -21,8 +21,7 @@ module: office, office_edit
 - Its look is `n` other with `t`, the kind of `pg_office_xlsx_format_kind()` (time, time_s, hours, hours_s, minutes, minutes_e), from `pg_office_xlsx_number_look()`. Other formats the controls do not offer have no `t`. A number format chosen on the bar takes `t` away (`lookWith()`).
 
 ## What is still not known before the save?
-- A date or a time the file holds: the preview sends its text without the seconds (a time without its day), so a formula over it is drawn empty with the ƒx mark, also when another format waits on the cell (`#VALUE!` before).
-- A file's formula over a text turned into a date keeps the file's result until a cell of the sheet is typed (`liveResults()`).
+- A linked value or a strict date (`t="d"`) of the file. A date or a time of the file is known by the day count the preview sends (`office-sheet-formula-follows-change.md`).
 
 ## Tests
 - `tests/office_sheet_number_format_test.php` (`…_formula_result_dates`, `…_typed_reads`, `…_file_reads`, `…_order`: the twins against the PHP functions and a saved book).

@@ -652,6 +652,10 @@ if ($short_link) {
     }
 }
 
+// A saved cart's link outlives the language it was made in: the cart is
+// opened in the site's own language.
+router_closed_language_cart_link($request_url_without_path, $item_name);
+
 // If we have gotten here, then that means the item is not a file, short link, or other item,
 // so just assume it is page so run get page script.  If a page does not exist
 // for the item name, then the get page script will deal with that.
@@ -857,6 +861,53 @@ function router_translation_prefixes()
     }
 
     return $map;
+}
+
+/**
+ * Sends a saved cart's link in the directory of a language that is not
+ * served (any more) on to the same page at the site's own address. Only when
+ * that page exists and no page answers at the address as it came, nor at its
+ * first part (a list or catalog page named like the directory). A 302: the
+ * language may be switched on again.
+ *
+ * @param string $request   the request address below PATH, with its query
+ * @param string $item_name the name the router looks up
+ * @return void
+ */
+function router_closed_language_cart_link($request, $item_name)
+{
+    if (defined('LANGUAGE_PATH') || !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', array('GET', 'HEAD'), true)) {
+        return;
+    }
+
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(dirname(__FILE__) . '/includes/fn/language_redirect.php');
+
+    $link = pg_lang_closed_cart_link($request);
+
+    if ($link === null) {
+        return;
+    }
+
+    $taken = mysqli_query(db::$con, "SELECT page_id FROM page WHERE page_name IN ('" . router_escape($item_name) . "', '" . router_escape($link['prefix']) . "') LIMIT 1");
+
+    if (!$taken || (mysqli_num_rows($taken) > 0)) {
+        return;
+    }
+
+    if ($link['page'] !== '') {
+        $page = mysqli_query(db::$con, "SELECT page_id FROM page WHERE page_name = '" . router_escape(router_utf8_name($link['page'])) . "' LIMIT 1");
+
+        if (!$page || (mysqli_num_rows($page) === 0)) {
+            return;
+        }
+    }
+
+    header('Location: ' . PATH . pg_uri_ascii($link['address']), true, 302);
+    exit();
 }
 
 /**

@@ -499,6 +499,7 @@ function pg_log_lang($properties)
  * site language (FRONTEND_LANGUAGE, pg_lang) would turn its lang() calls
  * into that language; staff read the software language, so the builder runs
  * while pg_tr_suspend() holds, and the hold is let go even when it throws.
+ * A page the builder draws gets no cookie notice (pg_consent_without_notice()).
  *
  * @param callable $build
  * @return mixed what the builder returns
@@ -512,7 +513,7 @@ function pg_staff_lang(callable $build)
     }
 
     try {
-        return $build();
+        return function_exists('pg_consent_without_notice') ? pg_consent_without_notice($build) : $build();
     } finally {
         if ($held) {
             pg_tr_suspend(false);

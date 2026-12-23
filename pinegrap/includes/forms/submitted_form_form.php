@@ -892,7 +892,7 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
             array((string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_assoc($result) : null;
         $submitter_email_address = is_array($row) ? $row['data'] : '';
-        $facts['email_matches'] = pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address);
+        $facts['email_matches'] = pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address);
     }
 
     if (!$facts['form_edit_access'] && !$facts['email_matches']) {
@@ -907,7 +907,7 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = 'submitted_form')",
-            array((string) USER_ID, (string) USER_EMAIL_ADDRESS, (string) $page_id, (string) ($record['id'] ?? '')));
+            array((string) USER_ID, pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), (string) $page_id, (string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_row($result) : null;
         $facts['watcher'] = is_array($row) && ((int) $row[0] > 0);
     }

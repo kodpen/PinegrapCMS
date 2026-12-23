@@ -3034,6 +3034,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'task_time':
         case 'task_timer':
             return function_exists('ws_ai_tk_check') ? ws_ai_tk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
+        // A board's columns, task fields and imports (ai_board_kinds.php).
+        case 'board_column':
+        case 'board_statuses':
+        case 'board_field':
+        case 'board_import':
+            return function_exists('ws_ai_bk_check') ? ws_ai_bk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
         // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
         case 'note_keep':
         case 'note_copy':
@@ -3604,6 +3610,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 // card shows what will be written.
                 if ($type === 'erp_quote') {
                     $list = ws_change_erp_quote_fill($list);
+                }
+
+                // So is a board import: its choices and what it makes.
+                if ($type === 'board_import') {
+                    $list = ws_ai_bk_import_fill($asker, $list);
                 }
             }
         }
@@ -4274,7 +4285,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
 
             // A deleted record's empty fields say nothing about it.
-            if (!$sees || (($action === 'delete') && in_array($item['from'] ?? null, array('', null), true))) {
+            if (!$sees || (($action === 'delete') && in_array($item['from'] ?? null, array('', null, array()), true))) {
                 continue;
             }
 
@@ -4358,11 +4369,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $items = array_merge($items, ws_ai_cn_card_rows($viewer, $row, $values));
         }
 
-        // What the press of a design change does, the pages of a bundle.
+        // What the press of a design change does, the pages of a bundle; what
+        // goes with a board's column or field.
         $design = ws_ai_dk_card($row);
+        $board = ws_ai_bk_card($row);
 
         if ($sees) {
-            $items = array_merge($items, $design['rows']);
+            $items = array_merge($items, $design['rows'], $board['rows']);
         }
 
         // For a new record that is not made yet, or a deleted one, the name
@@ -4379,6 +4392,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         // A customer's name is one of the values the reader may not see.
         if (!$sees && ws_change_decision_private($type)) {
+            $label = '';
+        }
+
+        // Nor are the names on a board they do not read.
+        if (!$sees && isset(ws_ai_bk_scopes()[$type])) {
             $label = '';
         }
 
@@ -4410,6 +4428,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
+        } elseif ($sees && ($board['warning'] !== '')) {
+            $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
             $warning = ws_change_binned($type)
                 ? lang('This moves the record to the Recycle Bin, where it can be restored.')
@@ -4869,7 +4889,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, $record, $channel));
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel));
     $body = $decision['body'];
 
     if (function_exists('ws_ai_voice')) {
@@ -4967,7 +4987,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $open = ws_change_decision_open($type);
 
     foreach ($fields as $item) {
-        if (($private && !in_array((string) $item['name'], $open, true)) || in_array((string) $item['name'], ws_change_decision_left_out($type), true)) {
+        if (($private && !in_array((string) $item['name'], $open, true)) || in_array((string) $item['name'], ws_change_decision_left_out($type, $named), true)) {
             continue;
         }
 
@@ -4989,7 +5009,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
                 ? $field[2] . ': “' . ws_change_item_show($type, $item, 120, $record_id) . '”'
                 : $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120, $record_id) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120, $record_id) . '”';
         } elseif ($action === 'delete') {
-            if (!in_array($item['from'], array('', null, false, 0), true)) {
+            if (!in_array($item['from'], array('', null, false, 0, array()), true)) {
                 $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120, $record_id) . '”';
             }
         } else {

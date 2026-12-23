@@ -80,6 +80,13 @@ function ws_talk_leave_kinds()
         'task_handover'  => 'asks',
         'task_time'      => 'may',
         'task_timer'     => 'may',
+        // A board's columns and task fields go back as they came; a choice
+        // list is a tier 3 field and a delete is asked. An import makes a
+        // channel with its tasks (ai_board_kinds.php).
+        'board_column'   => 'may',
+        'board_statuses' => 'may',
+        'board_field'    => 'may',
+        'board_import'   => 'asks',
         'note'           => 'may',
         // A flow run and a mail sent are tier 3 fields, asked one by one
         // (ai_ws_kinds.php); a row, a switch, a plan item, a memory entry and

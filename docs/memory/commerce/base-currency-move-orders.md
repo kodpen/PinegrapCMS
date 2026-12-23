@@ -19,11 +19,11 @@ Only `charged_currency` and `charged_rate`; no total, line, refund or modificati
 
 ## Which orders count as old?
 - Those with an id below the highest one when the move was opened, and `order_date` at or before that second. By id, as an imported marketplace order carries an older date; by date, as a cart made before may be ordered after.
-- A request that began before the change and completes its order seconds after it writes an old figure without a code: it reads as the new base. Not told apart.
+- An order priced before the move and completed after it is left out here: it gets its code at its completion (`base-currency-move-in-flight.md`).
 
 ## What happens to carts?
 - An open cart keeps no code: it is priced again when read (`market_cart.php`). A donation and an offer's line keep their old figure: the catalogue's part (BC5) decides.
-- A cart with a payment started (`transaction_id`, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
+- A cart with a payment started (`transaction_id`, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. A message that comes before the job names that currency itself (`base-currency-move-in-flight.md`). If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
 - A market's cart gets today's rate, as the checkout seals it.
 
 ## What is read while the job runs?
@@ -35,7 +35,7 @@ Only `charged_currency` and `charged_rate`; no total, line, refund or modificati
 - Balances (BC3): a refund as store credit of an old order is worked out at the move's rate, so into the new base, from the first second; a card not converted yet is still in the old one. A card's use (`applied_gift_cards.amount`) is in its order's currency and needs nothing; `old_balance` and `new_balance` are base.
 - ERP (BC4): an old order now names its currency, so an invoice made of it after the move is one in that currency at the move's rate (`erp_order_invoice_currency()`).
 - Commissions, visitor and customer figures have no currency and are not touched here (`base-currency-amounts-past-shop.md`).
-- Not settled: an order that iyzico charged in its protected currency does not say so. Once it carries the old code its refund is asked in that code (`pg_payment_iyzico_order_settings()`).
+- An order that iyzico charged in its protected currency does not say so; its card refund asks iyzico the payment's currency and is refused when it is not the order's (`payment-iyzico-refund-currency.md`).
 
 ## And a renewal after the move?
 - It is kept in the first order's currency, now written on it, at the rate of its own day, never the move's rate (`subscriptions-market-currency.md`).

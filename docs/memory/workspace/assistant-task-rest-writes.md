@@ -35,7 +35,7 @@ description: Pinegrap AI proposes the rest of a task (PP5f): note changed or del
 ## Which permission does it ask?
 - tasks:read and tasks:write (`ws_ai_tk_scopes()`).
 
-## What is left?
-- A board's columns, task fields and imports. PR #18170.
+## Where is the board's half?
+- A board's columns, task fields and imports: `assistant-board-writes.md`. This half: PR #18170.
 
 Related: workspace-task-parts-assistants.md, pinegrap-ai-parity-writes.md, workspace-change-moves.md, workspace-api-task-bin.md

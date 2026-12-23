@@ -515,14 +515,28 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
 
             $file_name = get_unique_name(array('name' => prepare_file_name($files[$id]['name']), 'type' => 'file'));
 
+            // Asked before the file is placed: a query that fails ends the
+            // request and would leave the file behind.
+            $upload_folder = (int) pg_cf_upload_folder($field['upload_folder_id']);
+
             if (!pg_cf_place_upload($files[$id], FILE_DIRECTORY_PATH . '/' . $file_name)) {
                 return array('ok' => false, 'eligible' => false, 'error' => lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => pg_basename((string) $files[$id]['name']))));
             }
 
             $dot = mb_strrpos($file_name, '.');
-            db_q("INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp) VALUES (?, ?, ?, ?, 0, '0', '1', UNIX_TIMESTAMP())", array(
-                $file_name, (string) pg_cf_upload_folder($field['upload_folder_id']), ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', (string) (int) ($files[$id]['size'] ?? 0)));
-            $file_id = (int) mysqli_insert_id(db::$con);
+            $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, ($dot !== false) ? mb_substr($file_name, $dot + 1) : '', array(
+                'folder'     => $upload_folder,
+                'size'       => (int) ($files[$id]['size'] ?? 0),
+                'user'       => 0,
+                'design'     => '0',
+                'attachment' => '1'));
+
+            // The answer that is there stays: it is replaced below, once the
+            // new file has its record.
+            if (!$file_id) {
+                return array('ok' => false, 'eligible' => false, 'error' => pg_file_not_recorded_message(pg_basename((string) $files[$id]['name'])));
+            }
+
             db_q("DELETE FROM form_data WHERE form_id = ? AND form_field_id = ?", array($form_id, $id));
             db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array($form_id, $id, $file_id, (string) $field['name']));
             $written[] = (string) $field['name'];

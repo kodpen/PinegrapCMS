@@ -1786,6 +1786,14 @@ function pg_picker_upload_answer($request, $user, $file)
         return array(400, array('error' => $refusal));
     }
 
+    // A dialog that takes pictures alone refuses a HEIC photo, whatever its
+    // name says, and tells what to do with it.
+    $types = pg_picker_kind_types($kind);
+
+    if ($types && !array_diff($types, pg_picker_image_types()) && pg_image_file_heic((string) $file['tmp_name'])) {
+        return array(415, array('error' => pg_image_heic_refusal($name)));
+    }
+
     if (!pg_picker_upload_type_ok($kind, $name)) {
         return array(415, array('error' => lang(array(
             'string' => 'Only {var:1} files can be chosen here.',

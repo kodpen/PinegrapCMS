@@ -136,7 +136,7 @@ function test_studio_preview_style_addresses_and_addresses_left_alone()
 function _test_studio_focus_save($steps)
 {
 	$functions = '';
-	foreach (array('_sdSaveButtonBusy', '_sdSaveRunning', 'saveAjax', '_saveAjaxImpl', '_pgPublishSheet') as $name) {
+	foreach (array('_sdSaveButtonBusy', '_sdSaveRunning', 'saveAjax', '_saveAjaxImpl', '_sdSaveMoveNone', '_sdSaveReply', '_sdSaveRefusal', '_pgPublishSheet') as $name) {
 		$functions .= _test_studio_focus_function($name);
 	}
 
@@ -170,7 +170,7 @@ function fetch() {
 }
 var none = function () {};
 var _sharedLoadInFlight = 0, _collab = { mayEdit: true }, _pages = [], _sharedCache = {}, _sharedDirty = {}, _design = null,
-	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _suppressUnloadWarn = false;
+	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
 var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdLegacyRegionForget = none,
 	_pgTabsAfterSave = none, _pgSentMark = none, _pgChangedSince = none, _pgKeepUnsaved = none, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
 var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = function () { return true; }, _sdAutosaveSid = function () { return ''; },
@@ -179,7 +179,7 @@ var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = functio
 	_pgActivePage = function () { return null; }, _flushPendingOverlays = function (f) { f(); }, esc = String, _sdT = String,
 	_pgTreeOf = function (p) { return p.tree; }, collectSharedIds = function (t, into) { t.forEach(function (i) { into[i] = 1; }); },
 	_pgDraftsReady = function () { return true; }, _pgDraftsCanChange = function () { return true; }, _sdPartLoaded = function () { return false; },
-	_sdPartUrls = function () { return false; }, _pgPublishRows = none, _pgTemplateReplaceApply = none;
+	_sdSaveKey = function () { return 'k'; }, _sdPartUrls = function () { return false; }, _pgPublishRows = none, _pgTemplateReplaceApply = none;
 var sdToast = function (t, k) { log.toasts.push(k); };
 var PgDesignerPublish = window.PgDesignerPublish = { open: function () { log.opened++; } };
 // The load disables the button and gives it back, as _updateSaveButtonState().

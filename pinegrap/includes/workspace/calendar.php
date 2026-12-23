@@ -495,7 +495,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     }
 
     usort($people, function ($a, $b) {
-        return ($b['total'] - $a['total']) ?: strcmp($a['person']['name'], $b['person']['name']);
+        return ($b['total'] - $a['total']) ?: pg_geo_label_compare($a['person']['name'], $b['person']['name']);
     });
 
     $busiest = null;
@@ -615,10 +615,31 @@ function ws_calendar_plan_place($days, $event)
             'scope'  => (string) $event['scope'],
             'people' => array_values($event['people']),
             'meeting_url' => (string) ($event['meeting_url'] ?? ''),
-        );
+        ) + ws_calendar_event_days($event, $day_start);
     }
 
     return $days;
+}
+
+/**
+ * The days an event laid on a day covers, for a screen that names them.
+ * 'continues' says it began before this day: its 'time' is then the day's
+ * midnight, where it stands, not an hour to write. One that ends exactly at
+ * midnight ends the day before. Pure.
+ *
+ * @param array $event     starts_at, ends_at
+ * @param int   $day_start the day's midnight
+ * @return array first and last (Y-m-d), continues (bool)
+ */
+function ws_calendar_event_days($event, $day_start)
+{
+    $starts = (int) $event['starts_at'];
+
+    return array(
+        'first'     => date('Y-m-d', $starts),
+        'last'      => date('Y-m-d', max($starts, (int) $event['ends_at'] - 1)),
+        'continues' => ($starts < (int) $day_start),
+    );
 }
 
 /**
@@ -700,7 +721,7 @@ function ws_booking_calendar_place($days, $events)
                 'layer'       => (string) $event['layer'],
                 'readonly'    => true,
                 'url'         => (string) $event['url'],
-            );
+            ) + ws_calendar_event_days($event, $day_start);
         }
     }
 

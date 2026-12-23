@@ -24,6 +24,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_waybill');
 
@@ -141,7 +142,7 @@ if (!$_POST) {
     </div>
 
     <form name="form" action="add_erp_waybill.php" method="post" autocomplete="off">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'order_id', 'name' => 'order_id')) . '
         ' . $liveform->output_field(array('type' => 'hidden', 'id' => 'invoice_id', 'name' => 'invoice_id')) . '
         <div class="row">
@@ -196,6 +197,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_waybill');
 
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
@@ -242,6 +244,8 @@ if (!$_POST) {
     if (isset($written_back['invoice_shipment_date']) || isset($written_back['invoice_carrier'])) {
         $liveform_document->add_notice(lang('The shipment date and the carrier were written onto the invoice, which had none.'));
     }
+
+    pg_form_saved_once_remember('add_erp_waybill', PATH . SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $result['waybill_id'], 'edit_erp_waybill');
 
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $result['waybill_id']);
 }

@@ -107,6 +107,12 @@ if (pg_upload_name_blocked($_FILES['upload']['name'])) {
     editor_add_file_answer('', pg_upload_blocked_message($_FILES['upload']['name']));
 }
 
+// The Image dialog puts the file on the page as a picture; the Link dialog
+// links to it, and there any file goes.
+if (!empty($_GET['picture']) && pg_image_file_heic($_FILES['upload']['tmp_name'])) {
+    editor_add_file_refuse(pg_image_heic_refusal($_FILES['upload']['name']));
+}
+
 $file_name = prepare_file_name($_FILES['upload']['name']);
 
 $file_name = get_unique_name(array(
@@ -138,12 +144,19 @@ if ($cap_report && ($cap_report['status'] === 'success') && $cap_report['resized
     $file_size = filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 }
 
-// insert file data into file table
-$query =    "INSERT INTO files ".
-            "(name, folder, type, size, user, timestamp, design) ".
-            "VALUES (?,?,?,?,?, UNIX_TIMESTAMP(), '0')";
-$result = db_q($query, array((string) $file_name, (string) $folder_id, (string) $file_extension, (string) $file_size, (string) USER_ID)) or output_error('Query failed.');
-$file_id = mysqli_insert_id(db::$con);
+// The database may have closed the connection while the picture was worked on;
+// one that stays away is answered when the record is refused.
+pg_db_guard_wait_back(20);
+
+$file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, $file_extension, array(
+    'folder' => (int) $folder_id,
+    'size'   => (int) $file_size,
+    'user'   => (int) USER_ID,
+    'design' => '0'));
+
+if (!$file_id) {
+    editor_add_file_refuse(pg_file_not_recorded_message(pg_basename((string) $_FILES['upload']['name'])));
+}
 
 log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => array($file_name))), $_SESSION['sessionusername']);
 

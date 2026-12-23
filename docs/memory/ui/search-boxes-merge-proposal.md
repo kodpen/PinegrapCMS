@@ -13,7 +13,8 @@ module: panel_screens
 3. **The window (done).** One panel script, `pg_search_window.js` (`search-window.md`); the Workspace's box stands on it.
 4. **The panel on that window (done).** `pg_panel_search.js` (`command-palette.md`).
 5. **Record kinds (done).** `ws_record_kinds()` (`refs.php`) is the one list of columns and addresses of the ten shared kinds, with the panel's strict scope (`workspace/workspace-record-kind-search.md`); the panel's own kinds stand beside it in `ws_panel_record_kinds()` (`command-palette-own-kinds.md`).
-- Order: 1, 2, 3, 4, then 5. Each step is of use if the next is never made.
+6. **The panel's screens in the Workspace's box (done).** Its last group, `workspace/workspace-search-screens.md`.
+- Order: 1, 2, 3, 4, 5, then 6. Each step is of use if the next is never made.
 
 ## What stays apart, and why?
 - Messages, decisions, tasks, notes, people, commands and "Only in #channel": they need a member and often an open channel.

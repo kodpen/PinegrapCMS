@@ -4453,6 +4453,11 @@ function pg_form_list_view_filter_value_for_screen($value, $type)
 // This function is used by form list view to create sql for filters.
 function prepare_sql_operation($operator, $operand_1, $operand_2)
 {
+    // An e-mail address that is not proven matches no record: only the two
+    // operators that ask for a difference are true.
+    if ((string) $operand_2 === pg_filter_unproven_value()) {
+        return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
+    }
     $quote = '';
     // If the operator is a size operator and the second operand is not numeric,
     // then prepare to add single quotes around the second operand.  We have to eliminate
@@ -4488,6 +4493,41 @@ function prepare_sql_operation($operator, $operand_1, $operand_2)
             break;
     }
 }
+// The signed-in account a dynamic filter value reads: its id and stored
+// e-mail address, 0 and '' with nobody signed in.
+function pg_filter_viewer_account()
+{
+    $account = array('id' => 0, 'email_address' => '');
+    if (isset($_SESSION['sessionusername']) == true) {
+        $result = db_q("SELECT user_id, user_email FROM user WHERE user_username = ?", array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $row = mysqli_fetch_assoc($result);
+        if (is_array($row)) {
+            $account = array('id' => (int) $row['user_id'], 'email_address' => (string) $row['user_email']);
+        }
+    }
+    return $account;
+}
+// What stands in a record filter for an e-mail address that is not proven: a
+// value made for this request. prepare_sql_operation() knows it and matches
+// no record with it.
+function pg_filter_unproven_value()
+{
+    static $value = null;
+    if ($value === null) {
+        $value = 'unproven-' . bin2hex(random_bytes(16));
+    }
+    return $value;
+}
+// The value a record filter compares with for "viewer's e-mail address": the
+// proven address, pg_filter_unproven_value() when it is not proven, and ''
+// without an address.
+function pg_filter_viewer_email($stored, $proven)
+{
+    if ((trim((string) $stored) !== '') && ((string) $proven === '')) {
+        return pg_filter_unproven_value();
+    }
+    return (string) $proven;
+}
 // this function is used by form list view to convert a dynamic value to a static value
 function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
 {
@@ -4508,15 +4548,8 @@ function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
             return isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '';
             break;
         case 'viewers email address':
-            $viewers_email_address = '';
-            // if there is a user logged in then get the user's e-mail address
-            if (isset($_SESSION['sessionusername']) == true) {
-                $query = "SELECT user_email FROM user WHERE user_username = ?";
-                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
-                $row = mysqli_fetch_assoc($result);
-                $viewers_email_address = $row['user_email'];
-            }
-            return $viewers_email_address;
+            $viewer = pg_filter_viewer_account();
+            return pg_filter_viewer_email($viewer['email_address'], pg_proven_email_address($viewer['id'], $viewer['email_address']));
             break;
     }
 }
@@ -4532,6 +4565,11 @@ function pg_report_dynamic_value($dynamic_value, $dynamic_value_attribute, $fiel
             $now = time();
         }
         return date('Y-m-d', strtotime('-' . (int) $dynamic_value_attribute . ' days', $now));
+    }
+    // A report lists orders and visits for staff, not a form's records: the
+    // stored address, proven or not.
+    if ($dynamic_value === 'viewers email address') {
+        return pg_filter_viewer_account()['email_address'];
     }
     return get_dynamic_value($dynamic_value, $dynamic_value_attribute);
 }
@@ -6070,8 +6108,9 @@ function pg_form_list_view_shows_results($search, $browse_enabled, $show_results
 }
 
 // Returns an SQL condition that is true when $column_sql holds the viewer's
-// e-mail address. A blank address never matches: a viewer without a stored
-// address gets a condition that is always false, and a blank column value
+// e-mail address. Callers give the viewer's proven address
+// (pg_proven_email_address()). A blank address never matches: a viewer
+// without a stored or a proven address gets a condition that is always false, and a blank column value
 // (a record without a contact e-mail, a watcher row stored by user id) is
 // never taken as the viewer's address.
 function pg_viewer_email_match_sql($column_sql, $email_address)

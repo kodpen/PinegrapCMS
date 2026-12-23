@@ -43,6 +43,7 @@ function test_form_list_viewer_email_readers_use_helper()
 	$readers = array(
 		'get_form_list_view.php' => 'USER_EMAIL_ADDRESS',
 		'get_page.php' => 'USER_EMAIL_ADDRESS',
+		'get_form_view_directory_screen_content.php' => 'USER_EMAIL_ADDRESS',
 		'includes/fn/widgets.php' => '$umail',
 	);
 
@@ -51,6 +52,22 @@ function test_form_list_viewer_email_readers_use_helper()
 		$quoted = preg_quote($address, '/');
 
 		pg_assert_same(0, preg_match_all("/=\\s*'\"\\s*\\.\\s*(escape|e)\\(\\s*$quoted\\s*\\)/", $source), "$file: no direct comparison with the viewer address");
+		if ($file === 'includes/fn/widgets.php') {
+			continue;
+		}
+
 		pg_assert_same(2, preg_match_all("/pg_viewer_email_match_sql\\(/", $source), "$file: submitter and watcher clauses use the helper");
+		pg_assert_same(2, preg_match_all("/, pg_proven_email_address\\(USER_ID, USER_EMAIL_ADDRESS\\)\\)/", $source), "$file: both clauses take the proven address");
 	}
+}
+
+// The designed list widget takes the viewer's proven address once for both clauses.
+function test_form_list_viewer_email_widget_proven_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$start = strpos($source, '$umail   =');
+
+	pg_assert_same(1, substr_count($source, '$umail   ='), 'one viewer address');
+	pg_assert_contains("\$umail   = pg_proven_email_address(\$uid, \$viewer['email']);", substr($source, $start, 100), 'the proven address');
+	pg_assert_same(2, preg_match_all("/pg_viewer_email_match_sql\\([^;]*?\\\$umail\\)/s", $source), 'submitter and watcher clauses use it');
 }

@@ -2921,6 +2921,7 @@
     "folder ({var:1}) was created": "klasör ({var:1}) oluşturuldu",
     "folder ({var:1}) was deleted": "klasör ({var:1}) silindi",
     "folder ({var:1}) was modified": "klasör ({var:1}) düzenlendi",
+    "folder ({var:1}) was taken out of the Recycle Bin, because the Workspace keeps files in it": "klasör ({var:1}) Geri Dönüşüm Kutusu'ndan çıkarıldı, çünkü Çalışma Alanı içinde dosya saklıyor",
     "folder access rights were updated for folder ({var:1})": "klasör erişim yetkileri güncellendi ({var:1})",
     "folder, 1 file": "klasör, 1 dosya",
     "folder, no files": "klasör, dosya yok",

@@ -4709,7 +4709,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                || (email_address = '" . escape(USER_EMAIL_ADDRESS) . "')
+                                || " . pg_viewer_email_match_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                             )
                             AND (page_id = '" . escape($system_region_properties['page_id']) . "')$sql_where_watchers";
                     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -5253,11 +5253,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             // then check if this user is the submitter.
                             } else if ($system_region_properties['comments_watchers_managed_by_submitter'] == 1) {
                                 // If this user has the same user id as the user that submitted the form,
-                                // or if this user's email address matches the form submitter email address,
+                                // or if this user's proven email address matches the form submitter email address,
                                 // then this user is allowed to manage watchers.
                                 if (
                                     (USER_ID == $form_submitter_user_id)
-                                    or (mb_strtolower(USER_EMAIL_ADDRESS) == mb_strtolower($form_submitter_email_address))
+                                    or pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $form_submitter_email_address)
                                 ) {
                                     $watcher_management_access = true;
                                 }

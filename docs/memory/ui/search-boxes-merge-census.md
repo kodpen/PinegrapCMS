@@ -14,15 +14,15 @@ module: panel_screens
 - Workspace: Ctrl+K on its screens (`start()` in `workspace.js` takes the key first), the channel header, `/search`, the main menu's Workspace list. There the top bar's field still opens the panel's box, its key hidden (`panel-shell-foot.md`).
 
 ## What does each find?
-- Both: page, file, form, product, product group, offer, order, contact, user, booking. "Form" is a form page in the panel, a submission in the Workspace.
-- Panel only: menus, calendars, campaigns, styles, regions, short links; chips for screens, settings and tools.
+- Both: page, file, form, product, product group, offer, order, contact, user, booking. "Form" is a form page in the panel, a submission in the Workspace. Screens, settings and tools too, from one list (`workspace/workspace-search-screens.md`).
+- Panel only: menus, calendars, campaigns, styles, regions, short links.
 - Workspace only: channels, messages, decisions, tasks, notes, people, commands; ERP records, cart quotes, calendar events; "Create" lines (`ws_palette_creates()`).
 
 ## Which parts has each?
 | Part | Panel | Workspace |
 |---|---|---|
 | Starts at | 1 letter, 280 ms | 2 letters, 300 ms |
-| Order | screens and settings, then records by score, `pg_panel_search_compare()` | by group, mostly newest first |
+| Order | screens and settings, then records by score, `pg_panel_search_compare()` | by group, mostly newest first; screens and settings last |
 | More | 20 a page, Load More | 8 a group; mixed records 2 a kind; no more |
 | Filter | none | kinds, "Only in #channel", `#` `@` `/` |
 | A row's kind | named on the row | group heading, count |

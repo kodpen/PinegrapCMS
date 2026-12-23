@@ -5953,6 +5953,31 @@
         return null;
     }
 
+    // The page's language, which is the panel's; '' on a page without one.
+    function pageLanguage() {
+        return document.documentElement.lang || '';
+    }
+
+    // Two names in the order of the page's language. One the browser refuses
+    // ("tr_TR") leaves the browser's own order.
+    function byName(a, b) {
+        try {
+            return String(a || '').localeCompare(String(b || ''), pageLanguage() || undefined);
+        } catch (e) {
+            return String(a || '').localeCompare(String(b || ''));
+        }
+    }
+
+    // First letters in capitals as the page's language writes them: "irem"
+    // is İ in Turkish, I elsewhere.
+    function upperLetters(text) {
+        try {
+            return String(text).toLocaleUpperCase(pageLanguage() || undefined);
+        } catch (e) {
+            return String(text).toUpperCase();
+        }
+    }
+
     // The eight tones a person's letters are drawn on, in the order
     // pg_avatar_theme_class() gives them (includes/fn/contacts.php).
     var AVATAR_THEMES = ['theme-primary', 'theme-info', 'theme-warning', 'theme-accent', 'theme-danger', 'theme-secondary', 'theme-success', 'theme-inverse'];
@@ -5965,7 +5990,7 @@
             return '?';
         }
 
-        return (words[0].charAt(0) + ((words.length > 1) ? words[words.length - 1].charAt(0) : '')).toLocaleUpperCase();
+        return upperLetters(words[0].charAt(0) + ((words.length > 1) ? words[words.length - 1].charAt(0) : ''));
     }
 
     // A person as a Bootstrap 6 Avatar, the twin of pg_avatar_markup(): the
@@ -14253,7 +14278,7 @@
             });
 
             Object.keys(children).forEach(function (key) {
-                children[key].sort(function (a, b) { return (a.sort - b.sort) || a.name.localeCompare(b.name); });
+                children[key].sort(function (a, b) { return (a.sort - b.sort) || byName(a.name, b.name); });
             });
 
             return children;
@@ -24974,7 +24999,7 @@
                 }
             });
             BOOT.channels.sort(function (a, b) {
-                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || a.name.localeCompare(b.name);
+                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
             });
 
             api('ws_channel_order', { ids: ids }).catch(fail);
@@ -34937,6 +34962,23 @@
             }).filter(Boolean).join(', ');
         }
 
+        // An event's hour on a day; none on the later days of one that began
+        // before, where event.time is only the day's midnight.
+        function eventTime(event) {
+            return event.continues ? '' : (event.time || '');
+        }
+
+        // The days an event covers, '' for one day.
+        function eventSpan(event) {
+            return (event.last && event.last > event.first) ? t('task_span', dmy(event.first), dmy(event.last)) : '';
+        }
+
+        // The line under an event's title: its calendar, or its kind and
+        // people, and its days when it has several.
+        function eventSub(event) {
+            return [event.readonly ? event.layer : (CFG.event_kinds[event.kind] || ''), eventSpan(event), event.readonly ? '' : peopleNames(event.people)].filter(Boolean).join(' · ');
+        }
+
         // What a coming copy of a repeating task says about itself.
         function comingText(task) {
             return t('upcoming_copy', dmy(task.due_date)) + (task.moved_from ? ' (' + t('moved_from', dmy(task.moved_from)) + ')' : '') + ' · ' + task.repeat
@@ -35098,14 +35140,15 @@
 
                         // One of the site's opens its own screen.
                         var linked = (event.kind === 'site') && !!event.url;
-                        var item = el(linked ? 'a' : 'div', 'ws-cal-event ws-kind-' + event.kind, (event.time ? event.time + ' ' : '') + event.title);
+                        var item = el(linked ? 'a' : 'div', 'ws-cal-event ws-kind-' + event.kind, (eventTime(event) ? eventTime(event) + ' ' : '') + event.title);
 
                         if (linked) {
                             item.href = event.url;
                             item.addEventListener('click', function (clicked) { clicked.stopPropagation(); });
                         }
 
-                        item.title = event.title + (event.people && event.people.length ? ' · ' + peopleNames(event.people) : '') + (event.layer ? ' · ' + event.layer : '');
+                        item.title = event.title + (event.people && event.people.length ? ' · ' + peopleNames(event.people) : '') + (event.layer ? ' · ' + event.layer : '')
+                            + (eventSpan(event) ? '\n' + eventSpan(event) : '');
 
                         // An event from the reader's own calendar: read-only, theirs alone;
                         // one of the site's has the globe of its switch.
@@ -35199,8 +35242,8 @@
                 var item = {
                     icon: el('span', 'ws-cal-event-dot ws-kind-' + event.kind),
                     title: event.title,
-                    time: event.time || '',
-                    sub: event.readonly ? event.layer : (CFG.event_kinds[event.kind] || '') + ((event.people || []).length ? ' · ' + peopleNames(event.people) : '')
+                    time: eventTime(event),
+                    sub: eventSub(event)
                 };
 
                 // A booking opens on the agenda, a site event on its
@@ -35331,8 +35374,8 @@
                     row.appendChild(el('span', 'ws-cal-event-dot ws-kind-' + event.kind));
 
                     var main = el('div', 'ws-grow');
-                    main.appendChild(el('div', 'ws-row-title', (event.time ? event.time + ' · ' : '') + event.title));
-                    main.appendChild(el('div', 'ws-row-sub', event.readonly ? event.layer : (CFG.event_kinds[event.kind] || '') + (event.people.length ? ' · ' + peopleNames(event.people) : '')));
+                    main.appendChild(el('div', 'ws-row-title', (eventTime(event) ? eventTime(event) + ' · ' : '') + event.title));
+                    main.appendChild(el('div', 'ws-row-sub', eventSub(event)));
                     row.appendChild(main);
 
                     if (event.meeting_url) {
@@ -36893,7 +36936,7 @@
 
             var counted = channels.filter(function (channel) { return channel.count > 0; });
 
-            counted.sort(function (a, b) { return (b.count - a.count) || a.name.localeCompare(b.name); });
+            counted.sort(function (a, b) { return (b.count - a.count) || byName(a.name, b.name); });
 
             if (!counted.length) {
                 side.appendChild(el('div', 'card-body small fg-secondary', t('tl_empty')));

@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-parity-writes
-description: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5f); the test; commands as plumbing
+description: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it; the test; commands as plumbing
 ---
 
 ## What does a family's writes list hold?
@@ -9,7 +9,7 @@ description: The parity register's writes lists (PP5c): each write route of file
 - Files, tasks, notes and plans list theirs (PP5c): no family names PP5. What has a tool: a task made, changed, completed or binned (`propose_change:task`), a task note made (`add_task_note`), a note made or changed (`propose_change:note`), a plan item made (`propose_change:plan_item`), a task's proposed changes (`propose_change`).
 - A task's cover, column, labels, checklist item added and ticked are `propose_change:task`, a file put on a task (`workspace.tasks.files.create`) `propose_change:task_file` (PP5d, `workspace-task-parts-assistants.md`).
 - Files have their tools (PP5e, `workspace-file-ai-writes.md`): a file posted, made or replaced in a channel (`propose_change:channel_file`), a message's file edited, replaced or copied (`propose_change:message_file`).
-- The rest of a task has its kinds (PP5f, `assistant-task-rest-writes.md`). Still owed: a board's columns, task fields and imports.
+- The rest of a task has its kinds (PP5f, `assistant-task-rest-writes.md`). So have a board's columns, task fields and imports (`assistant-board-writes.md`).
 - Notes and note groups have their kinds (PP5g, `assistant-note-writes.md`). So have plan items, the asker's status and quiet hours (`assistant-plan-writes.md`); personal plans and the meeting link are named left out (`workflow/decisions-made-product-276.md`).
 - Campaigns and translations list theirs (PP4f, `pinegrap-ai-translation-writes.md`); Claude's translation queue (`translations.jobs.*`) sits in the agents family.
 - `workspace.commands.*` (an application's / commands, registered, answered and run by a chat client) sits in the agents family: plumbing, not given.

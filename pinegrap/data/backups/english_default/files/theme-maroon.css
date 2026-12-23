@@ -1079,15 +1079,22 @@ nav.nav-centered .logo {
   left: 100%;
   top: 0;
 }
-.menu > li:hover > ul {
+/* Sub-items show under the mouse and while scripts.js (toggle-sub) or the
+   Pop-up effect (on) holds them open; sub-closed: Escape was pressed. */
+.menu > li:hover:not(.sub-closed) > ul,
+.menu > li.toggle-sub > ul,
+.menu > li.on > ul {
   opacity: 1;
   transform: translate3d(0, 0px, 0);
   -webkit-transform: translate3d(0, 0px, 0);
   -moz-transform: translate3d(0, 0px, 0);
   visibility: visible;
 }
-.menu > li > ul > li:hover > ul,
-.has-dropdown:hover .mega-menu ul {
+.menu > li > ul > li:hover:not(.sub-closed) > ul,
+.menu > li > ul > li.toggle-sub > ul,
+.menu > li > ul > li.on > ul,
+.has-dropdown:hover:not(.sub-closed) .mega-menu ul,
+.has-dropdown.toggle-sub .mega-menu ul {
   opacity: 1;
   transform: translate3d(0, 0px, 0);
   -webkit-transform: translate3d(0, 0px, 0);
@@ -1121,6 +1128,12 @@ nav.nav-centered .logo {
 
 .make-right {
   right: 0;
+}
+@media all and (min-width: 991px) {
+  .menu > li > ul > li > ul.make-left {
+    left: auto;
+    right: 100%;
+  }
 }
 .module.widget-handle {
   border-left: 1px solid #ccc;
@@ -1259,6 +1272,18 @@ nav .cart-overview a {
 .nav-open {
   max-height: 10000px !important;
   height: auto !important;
+}
+.mobile-toggle {
+  margin: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+}
+/* The bar cuts off what stands outside it: the ring lies inside the button. */
+button.mobile-toggle:focus-visible {
+  outline-offset: -4px !important;
+  box-shadow: inset 0 0 0 6px #fff !important;
 }
 .nav-open .mobile-toggle {
   border-bottom: 1px solid #ccc;
@@ -1424,6 +1449,12 @@ nav .cart-overview a {
     left: 0;
     display: none;
     padding: 0;
+  }
+  /* The Pop-up effect writes a place beside or under the item on each list. */
+  .software_menu_popup ul {
+    position: relative !important;
+    top: 0 !important;
+    left: 0 !important;
   }
   .menu > li > ul li a,
   .mega-menu .title {
@@ -1594,6 +1625,9 @@ nav.transparent .logo-light {
   }
   nav.transparent .nav-open .has-dropdown:after {
     color: #292929;
+  }
+  nav.transparent .nav-open .menu > li > ul > .has-dropdown:after {
+    color: #fff;
   }
   .menu > li:last-child > ul ul {
     right: 0;

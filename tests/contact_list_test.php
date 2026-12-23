@@ -573,5 +573,5 @@ function test_contact_merge_addressed_leaves_out_blank_addresses()
 	pg_assert_same(array(), pg_contact_merge_addressed(array()), 'nothing in, nothing out');
 
 	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
-	pg_assert_contains('$contacts = pg_contact_merge_addressed($contacts);', $module, 'merge_contacts() reads only addressed contacts');
+	pg_assert_contains('$contacts = pg_contact_merge_addressed(pg_contact_merge_reread($contacts));', $module, 'merge_contacts() reads only addressed contacts');
 }

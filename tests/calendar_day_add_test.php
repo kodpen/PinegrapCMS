@@ -45,7 +45,7 @@ function test_calendar_grid_links_its_days_in_both_views()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
 	// Month view: the day number; week view: a button in the day's card head.
-	pg_assert_contains('$output_day_number = pg_calendar_day_add_link(date(\'Y-m-d\', $day_timestamp), $calendar_id,', $source);
+	pg_assert_contains('return pg_calendar_day_add_link($day[\'date\'], $parts[\'calendar_id\'],', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php'));
 	pg_assert_contains('$output_day_add = pg_calendar_day_add_link($event[\'event_start_date\'], $calendar_id,', $source);
 	pg_assert_contains('$day_add = pg_calendar_day_add_allowed($user, $output_minimal_calendar);', $source);
 }

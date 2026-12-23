@@ -29,6 +29,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM commissions WHERE id = '"
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// While the shop moves to another base currency the amounts are converted
+// before they are shown.
+pg_base_move_settle('commissions', array($id));
+
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
 $liveform = new liveform('edit_commission');

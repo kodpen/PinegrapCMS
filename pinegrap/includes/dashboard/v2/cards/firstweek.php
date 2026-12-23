@@ -41,7 +41,7 @@ function pg_dashboard_v2_firstweek_facts($user, $live_at)
     }
 
     // The mail queue's own rows; a mail sent at once (no scheduled tasks)
-    // leaves none, so the row then keeps waiting.
+    // leaves one only when it was refused, so the row then keeps waiting.
     $mail = db_item(
         "SELECT
             SUM(status = 'sent' AND sent_at >= " . $live_at . ") AS sent,

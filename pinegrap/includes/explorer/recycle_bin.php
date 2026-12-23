@@ -288,6 +288,178 @@ function pg_recycle_live_themes_in($folder_ids)
     return $themes ? $themes : array();
 }
 
+// The folders the Workspace keeps its files in: its own folder, the notes'
+// folder, the folder of every channel (a direct message and a talk with an
+// assistant are channels) and of every note. The rows of a deleted channel or
+// note are gone, so its folder is an ordinary one.
+function pg_recycle_workspace_folder_ids()
+{
+    $ids = array();
+
+    foreach (array('ws_folder_id', 'ws_notes_folder_id') as $column) {
+        if (pg_schema_has('config', $column)) {
+            $ids[] = (int) db_value("SELECT " . $column . " FROM config");
+        }
+    }
+
+    foreach (array('ws_channels', 'ws_notes') as $table) {
+        if (pg_schema_has($table, 'folder_id')) {
+            $ids = array_merge($ids, array_map('intval', (array) db_values("SELECT folder_id FROM " . $table . " WHERE folder_id > 0")));
+        }
+    }
+
+    return array_values(array_unique(array_filter($ids)));
+}
+
+// Every folder as it stands now, keyed by id. pg_explorer_folder_map() is
+// read once a request and leaves out the folders of direct messages the
+// person is not in, which are kept all the same.
+function pg_recycle_folder_rows()
+{
+    $rows = array();
+
+    foreach ((array) db_items("SELECT folder_id, folder_parent, folder_level, folder_name FROM folder") as $row) {
+        $rows[(int) $row['folder_id']] = $row;
+    }
+
+    return $rows;
+}
+
+// Why a folder is neither binned nor deleted: the Workspace keeps its files
+// in it, or in a folder below it, which is then named (the topmost ones,
+// three at most). '' for any other folder. $rows are the folder rows keyed by
+// id, $kept_ids is pg_recycle_workspace_folder_ids(). Pure.
+function pg_recycle_workspace_folder_refusal($folder_id, $rows, $kept_ids)
+{
+    $folder_id = (int) $folder_id;
+    $kept = array_flip(array_map('intval', (array) $kept_ids));
+
+    if (!isset($rows[$folder_id])) {
+        return '';
+    }
+
+    $own_name = pg_explorer_own_name($rows[$folder_id]['folder_name'], $folder_id);
+
+    if (isset($kept[$folder_id])) {
+        return lang(array(
+            'string' => 'The Workspace keeps files in the folder {var:1}, so it cannot be deleted. The files in it can be deleted.',
+            'vars' => array($own_name)));
+    }
+
+    $names = array();
+
+    foreach (array_keys($kept) as $kept_id) {
+        $current = $kept_id;
+        $visited = array(); // guard against malformed loops in folder_parent
+
+        while (isset($rows[$current]) && !isset($visited[$current]) && ($current !== $folder_id)) {
+            $visited[$current] = true;
+            $current = (int) $rows[$current]['folder_parent'];
+
+            // Inside another kept folder: that one is named.
+            if (isset($kept[$current])) {
+                continue 2;
+            }
+        }
+
+        if (isset($rows[$kept_id]) && ($current === $folder_id)) {
+            $names[] = pg_explorer_own_name($rows[$kept_id]['folder_name'], $kept_id);
+        }
+    }
+
+    if (count($names) == 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The folder {var:1} cannot be deleted: the Workspace keeps files in a folder inside it ({var:2}).',
+        'vars' => array($own_name, implode(', ', array_slice($names, 0, 3)) . ((count($names) > 3) ? ', …' : ''))));
+}
+
+// The same for a folder of this site, asked by everything that bins or
+// deletes a folder.
+function pg_recycle_workspace_refusal($folder_id)
+{
+    $kept_ids = pg_recycle_workspace_folder_ids();
+
+    return (count($kept_ids) > 0) ? pg_recycle_workspace_folder_refusal($folder_id, pg_recycle_folder_rows(), $kept_ids) : '';
+}
+
+// Where a folder taken out of the bin goes: the folder it came from, else
+// $home_id, else the top folder; the first that exists outside the bin. 0
+// when there is none, and for the bin itself. Pure.
+function pg_recycle_take_out_target($rows, $folder_id, $original_parent_id, $home_id, $bin_id)
+{
+    if ((int) $folder_id === (int) $bin_id) {
+        return 0;
+    }
+
+    $top_id = 0;
+
+    foreach ($rows as $id => $row) {
+        if (((int) $row['folder_parent'] === 0) && (($top_id === 0) || ((int) $id < $top_id))) {
+            $top_id = (int) $id;
+        }
+    }
+
+    foreach (array((int) $original_parent_id, (int) $home_id, $top_id) as $target_id) {
+        if (($target_id > 0) && isset($rows[$target_id]) && !pg_folder_in_bin_chain($rows, $target_id, (int) $bin_id)) {
+            return $target_id;
+        }
+    }
+
+    return 0;
+}
+
+// Takes one folder out of the bin for the software, when something has to be
+// written into it: Restore of the File Manager answers a request and needs a
+// person's rights. The folder keeps its number and gets its own name back; one
+// that lies in the bin inside another folder leaves that folder there. $user
+// is array('id' => ..., 'username' => ...). True when it is out.
+function pg_recycle_take_out_folder($folder_id, $home_id, $user)
+{
+    $folder_id = (int) $folder_id;
+    $bin_id = (int) pg_recycle_folder_id(false);
+    $rows = pg_recycle_folder_rows();
+
+    if (!isset($rows[$folder_id])) {
+        return false;
+    }
+
+    if (!pg_folder_in_bin_chain($rows, $folder_id, $bin_id)) {
+        return true;
+    }
+
+    $target_id = pg_recycle_take_out_target(
+        $rows,
+        $folder_id,
+        (int) db_value("SELECT original_parent_id FROM recycle_bin WHERE (item_type = 'folder') AND (item_id = '" . $folder_id . "') ORDER BY id DESC LIMIT 1"),
+        $home_id,
+        $bin_id);
+
+    if ($target_id <= 0) {
+        return false;
+    }
+
+    $level = (int) $rows[$target_id]['folder_level'] + 1;
+
+    db("UPDATE folder SET folder_parent = '" . $target_id . "', folder_level = '" . $level . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . (int) $user['id'] . "' WHERE folder_id = '" . $folder_id . "'");
+
+    if ((int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $folder_id . "'") !== $target_id) {
+        return false;
+    }
+
+    pg_explorer_change_level($folder_id, $level);
+    pg_recycle_release_name('folder', $folder_id, $user);
+    db("DELETE FROM recycle_bin WHERE (item_type = 'folder') AND (item_id = '" . $folder_id . "')");
+
+    log_activity(pg_log_lang(array(
+        'string' => 'folder ({var:1}) was taken out of the Recycle Bin, because the Workspace keeps files in it',
+        'vars' => array(pg_recycle_display_name('folder', $folder_id)))), (string) $user['username']);
+
+    return true;
+}
+
 // Delete one files row together with everything that hangs off it — the
 // same side effects the files screen bulk delete performs.
 function pg_delete_file_record($file)
@@ -621,6 +793,12 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
 
             if (pg_folder_edit_access($item_id, $user['id'], $user['role']) == false) {
                 return array('status' => 'error', 'message' => lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id))));
+            }
+
+            $workspace_refusal = pg_recycle_workspace_refusal($item_id);
+
+            if ($workspace_refusal !== '') {
+                return array('status' => 'error', 'message' => $workspace_refusal);
             }
 
             $errors = array();

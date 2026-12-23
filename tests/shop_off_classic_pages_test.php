@@ -119,7 +119,10 @@ function test_shop_off_event_page_has_no_reserve_button()
 	pg_assert_contains('if (pg_shop_off()', pg_test_function_source('pg_stock_notify_event_line'), 'the waiting list of a full date');
 
 	$calendar = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
-	pg_assert_same(3, substr_count($calendar, 'pg_calendar_availability_icon(!pg_shop_off(), $user)'), 'the calendar\'s dot reads as closed');
+	pg_assert_contains('return pg_calendar_availability_icon($open && !pg_shop_off(), $user);', pg_test_function_source('pg_calendar_occurrence_availability'), 'the calendar\'s dot reads as closed');
+	// The month and week, the upcoming list and the panel's month ask it.
+	pg_assert_same(3, substr_count($calendar, '$output_availability_icon = pg_calendar_occurrence_availability($event, $calendar_event, $user);'), 'every list asks the one rule');
+	pg_assert_contains("'availability' => pg_calendar_occurrence_availability(\$event, \$detail, \$user)", $calendar, 'the panel\'s month too');
 	pg_assert_false(strpos($calendar, 'pg_calendar_availability_icon(true, $user)') !== false, 'no dot is open whatever the shop is');
 }
 

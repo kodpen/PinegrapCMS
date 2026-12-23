@@ -255,7 +255,7 @@ function pg_eap_send($old, $new, $url)
         . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n";
 
     return (bool) email(array(
-        'to'                 => $new,
+        'to'                 => trim((string) $new),
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => lang('Confirm your new e-mail address'),
@@ -263,6 +263,7 @@ function pg_eap_send($old, $new, $url)
         'body'               => $body,
         'secret'             => true,
         'queue'              => true,
+        'resend_ref'         => pg_eap_resend_ref($old),
     ));
 }
 
@@ -279,11 +280,31 @@ function pg_eap_request($old, $new)
 {
     $url = pg_eap_confirm_url($old, $new);
 
-    if (($url === '') || !pg_eap_mail_allowed($old, $new)) {
+    if ($url === '') {
+        return;
+    }
+
+    // The day's mail to this address may have been refused by the mail server
+    // and never have left: that same one is tried again.
+    if (!pg_eap_mail_allowed($old, $new)) {
+        pg_mail_refused_again(trim((string) $new), pg_eap_resend_ref($old), time() - 86400);
+
         return;
     }
 
     pg_eap_send($old, $new, $url);
+}
+
+/**
+ * The name the confirmation mail of a change away from $old carries in the
+ * mail queue (pg_mail_refused_again()); its recipient is the new address. Pure.
+ *
+ * @param string $old
+ * @return string
+ */
+function pg_eap_resend_ref($old)
+{
+    return 'address-confirmation:' . sha1(pg_privacy_normalize_email($old));
 }
 
 /**
