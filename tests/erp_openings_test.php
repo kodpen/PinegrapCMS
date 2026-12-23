@@ -136,3 +136,13 @@ function test_erp_openings_add_account_names_where_the_rate_is_typed()
 	pg_assert_true(strpos($screen, 'or enter the rate.') === false, 'no box on this screen');
 	pg_assert_contains('under Accounts, Opening balances, where a rate can be typed.', $screen);
 }
+
+// Aging counts invoices only: an opening balance is named under the report,
+// each on its own side.
+function test_erp_openings_aging_note()
+{
+	pg_assert_same('', erp_openings_aging_note(0, 0, 'sales'));
+	pg_assert_contains('erp_accounts.php', erp_openings_aging_note(3, 3, 'sales'));
+	pg_assert_true(erp_openings_aging_note(3, 3, 'sales') !== erp_openings_aging_note(3, 3, 'purchase'));
+	pg_assert_contains('erp_openings_aging_note(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_aging.php'));
+}

@@ -747,3 +747,45 @@ function erp_openings_costs_screen($user)
 
     $liveform->remove_form();
 }
+
+/**
+ * How many accounts brought in an opening balance of one side by a day, and
+ * how much in the home currency.
+ *
+ * @param string $direction  'sales' (they owe you) or 'purchase'
+ * @param string $as_of      Y-m-d
+ * @return array ['accounts' => int, 'amount' => int]
+ */
+function erp_openings_side_total($direction, $as_of)
+{
+    $row = db_item("SELECT COUNT(DISTINCT account_id) AS accounts, COALESCE(SUM(amount_base), 0) AS amount
+        FROM erp_account_transactions
+        WHERE kind = 'opening' AND amount <> 0
+          AND direction = '" . (($direction === 'purchase') ? 'credit' : 'debit') . "'
+          AND doc_date <= '" . escape($as_of) . "'");
+
+    return array('accounts' => (int) ($row['accounts'] ?? 0), 'amount' => (int) ($row['amount'] ?? 0));
+}
+
+/**
+ * The note under the aging report: it ages invoices, so what an account
+ * brought in as its opening balance is not in it.
+ *
+ * @param int    $accounts   erp_openings_side_total()
+ * @param int    $amount     Kurus in the home currency
+ * @param string $direction
+ * @return string  HTML, '' when no account brought anything in
+ */
+function erp_openings_aging_note($accounts, $amount, $direction)
+{
+    if ((int) $accounts <= 0) {
+        return '';
+    }
+
+    $vars = array((int) $accounts, erp_money_out((int) $amount));
+    $text = ($direction === 'purchase')
+        ? lang(array('string' => 'Only invoices are aged. What you owed {var:1} account(s) when they were opened, {var:2} in all, is not in this report but in their balance:', 'vars' => $vars))
+        : lang(array('string' => 'Only invoices are aged. What {var:1} account(s) owed you when they were opened, {var:2} in all, is not in this report but in their balance:', 'vars' => $vars));
+
+    return '<p class="pg-report-frame-note px-7 py-5 mb-0">' . h($text) . ' <a href="erp_accounts.php">' . lang('Accounts') . '</a></p>';
+}
