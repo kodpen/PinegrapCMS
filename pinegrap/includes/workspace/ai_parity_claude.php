@@ -102,6 +102,7 @@ function ws_ai_parity_tools()
         'post_message'             => 'workspace.messages.create',
         'set_channel_summary'      => 'workspace.channels.summary',
         'set_channel_topic'        => 'workspace.channels.update',
+        'fill_screen'              => 'owed:the fields of the open form filled; Claude only looks at the screen',
         'look_at_screen'           => 'workspace.claude.requests.screen',
         'read_my_plans'            => 'workspace.personal_plans.list',
         'draft_feedback'           => 'workspace.claude.requests.feedback',
@@ -233,6 +234,7 @@ function ws_ai_parity_off_mcp()
     return array(
         'auth.*'                                      => 'api/api-mcp-server',
         'push.*'                                      => 'api/api-mcp-server',
+        'storefront.*'                                => 'api/api-storefront-customer-token',
         'batch'                                       => 'api/api-batch-reads',
         'design.prototype_links.create'               => 'api/api-mcp-no-tool-routes',
         'design.prototype_links.revoke'               => 'api/api-mcp-no-tool-routes',
