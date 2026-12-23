@@ -18,11 +18,12 @@ module: sales_watch
 - A higher price set on the product while the checkout page is open: the page's figure is charged (`cart-product-changes-hunt.md`).
 - List, search, product page and its structured data, cart, checkout, receipt, e-mail, order screen, orders list and Order Report give one figure.
 - A quantity above Max. Quantity posted with the purchase is cut and told.
+- A Google feed file and the price history through the sale's start and end, the clock moved: the sale price is in the file from the start and out of it at the end.
 - Read only: the return's amount from the order's own prices (`pg_return_refund_estimate()`).
 
 ## What was left?
-- An offer link (`?o=`) opened before the offer starts, by a shopper who has a cart, loses its code without a word (`pg_session_offer_code_step()`, `ecommerce.php` held by another PR): a `bug` issue.
-- Max. Quantity counts each cart line: two recipients of one order get the maximum each. A `bug` issue that needs a decision.
+- An offer link (`?o=`) opened before the offer starts, by a shopper who has a cart, loses its code without a word (`pg_session_offer_code_step()`): #19237.
+- Max. Quantity counts each cart line: two recipients of one order get the maximum each. #19238, needs a decision.
 - Not tried: a real payment service, a real Merchant Center account, sending e-mail or SMS, the designer's cart and checkout widgets, a limit per customer (the offers' own counting).
 
 Related: docs/memory/commerce/two-buyers-same-moment-hunt.md, docs/memory/data/start-and-end-times-hunt.md, docs/memory/commerce/stock-holds.md
