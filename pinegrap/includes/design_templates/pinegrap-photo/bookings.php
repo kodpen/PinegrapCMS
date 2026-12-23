@@ -249,12 +249,14 @@ $client_name = function () use ($span, $bind) {
         $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
     );
 };
-// The shoot's date and time of day.
-$shoot_when = function () use ($span, $bind, $sample_date, $time_choices) {
+// The shoot's date and time of day; the dot leaves with an empty time.
+$shoot_when = function () use ($el, $span, $bind, $sample_date, $time_choices) {
     return array(
         $span($sample_date, '', lang('Preferred date'), $bind('shoot_date')),
-        $span(' · ', '', lang('Text')),
-        $span($time_choices[2], '', lang('Time of day'), $bind('time_of_day')),
+        $el('span', 'pg-hide-if-empty', lang('Time of day'), array(
+            $span(' · ', '', lang('Text')),
+            $span($time_choices[2], 'pg-field-value', lang('Value'), $bind('time_of_day')),
+        )),
     );
 };
 

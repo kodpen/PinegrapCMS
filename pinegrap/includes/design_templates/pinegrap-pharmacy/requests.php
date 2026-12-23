@@ -361,11 +361,14 @@ $sender_name = function () use ($span, $bind) {
         $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
     );
 };
-// How the medicines are handed over, then the preferred day.
-$handover = function () use ($span, $bind, $collect_choices, $sample_day) {
+// How the medicines are handed over, then the preferred day; the dot leaves
+// with an empty choice.
+$handover = function () use ($el, $span, $bind, $collect_choices, $sample_day) {
     return array(
-        $span($collect_choices[0][1], '', lang('Collect or Deliver'), $bind('collect')),
-        $span(' · ', '', lang('Text')),
+        $el('span', 'pg-hide-if-empty', lang('Collect or Deliver'), array(
+            $span($collect_choices[0][1], 'pg-field-value', lang('Value'), $bind('collect')),
+            $span(' · ', '', lang('Text')),
+        )),
         $span($sample_day, '', lang('Date'), $bind('preferred_date')),
     );
 };

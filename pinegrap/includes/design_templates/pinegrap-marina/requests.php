@@ -364,8 +364,10 @@ $mn_row = function ($name, $title_sample, $title_label, $title_field, $status, $
     }
     if ($staff) {
         $title = $el('span', 'fw-semibold', lang('Skipper'), array_merge($mn_person(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($title_sample, 'text-body-secondary fw-normal', $title_label, $bind($title_field)),
+            $el('span', 'pg-hide-if-empty', $title_label, array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($title_sample, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind($title_field)),
+            )),
         )));
     } else {
         $title = $span($title_sample, 'fw-semibold', $title_label, $bind($title_field));
