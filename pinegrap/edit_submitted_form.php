@@ -618,7 +618,14 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
         $reply_message = is_string($_POST['reply_message'] ?? null) ? $_POST['reply_message'] : '';
-        $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+
+        // A colleague answered after this screen was opened: their reply is
+        // shown and the text stays; the next press sends it.
+        $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
+
+        $reply_error = ($reply_newer !== null)
+            ? lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))))
+            : pg_form_reply_send($id, (int) $user['id'], $reply_message);
 
         if ($reply_error === '') {
             $liveform->add_notice(h(lang('The reply was sent.')));
