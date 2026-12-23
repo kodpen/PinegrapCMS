@@ -3152,6 +3152,7 @@
     "{var:1}: one item": "{var:1}: bir öğe",
     "{var:1}: please correct your entry": "{var:1}: lütfen başvurunuzu düzeltin",
     "{var:1}: primary colour": "{var:1}: ana renk",
+    "{var:1}: rows added after this revision are not in its list ({var:2}). They are deleted for good when you save.": "{var:1}: bu sürümden sonra eklenen satırlar onun listesinde yok ({var:2}). Kaydettiğinizde kalıcı olarak silinirler.",
     "{var:1}: script \"{var:2}\" is not in the archive and was left out.": "{var:1}: \"{var:2}\" betiği arşivde yok, atlandı.",
     "{var:1}: script \"{var:2}\" was left out: its type \"{var:3}\" does not run on the page (a script waiting for cookie consent, for example).": "{var:1}: \"{var:2}\" betiği alınmadı: \"{var:3}\" türü sayfada çalışmaz (örneğin çerez onayını bekleyen bir betik).",
     "{var:1}: secondary colour": "{var:1}: ikinci renk",

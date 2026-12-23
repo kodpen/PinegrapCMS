@@ -3465,6 +3465,23 @@ function pg_file_versions_restore_row($row)
 }
 
 /**
+ * Whether restoring a version adds a row: always, but for the version the
+ * file already holds. The newest version adds one too when the file was
+ * changed outside the editor: that change was just kept as a row of its own,
+ * and without a newer row the file would not match its newest version and
+ * would open flat, its layers gone. Pure.
+ *
+ * @param array      $row     version_id of the version restored
+ * @param array|null $newest  the newest version before the restore
+ * @param bool       $outside the file no longer held that version
+ * @return bool
+ */
+function pg_file_versions_restore_adds($row, $newest, $outside)
+{
+    return $outside || ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0));
+}
+
+/**
  * A version's kind in the drawer: original, restored (a 'restore' row, or an
  * animation row a restore wrote), redacted or saved. Pure.
  */
@@ -3592,7 +3609,9 @@ function pg_image_editor_action_restore($request, $user)
 
     // The file changed outside the editor since its newest version: kept
     // first, as a save would keep it.
-    if ($newest && !pg_file_versions_matches_file($newest, $file['path']) && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
+    $outside = $newest && !pg_file_versions_matches_file($newest, $file['path']);
+
+    if ($outside && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
 
@@ -3611,7 +3630,7 @@ function pg_image_editor_action_restore($request, $user)
         return $record;
     }
 
-    if ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0)) {
+    if (pg_file_versions_restore_adds($row, $newest, $outside)) {
         // An animation's version is restored as the animation it is: the
         // words over its scenes, a PDF of the scenes none, as action
         // animation writes them.
