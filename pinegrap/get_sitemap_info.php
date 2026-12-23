@@ -1010,6 +1010,9 @@ function get_catalog_items_for_sitemap($product_group_id, $get_catalog_detail_it
     }
     
     $catalog_items = array();
+
+    // the product groups that hold a product on sale
+    $product_groups_on_sale = array_flip(array_column($products_product_groups_xrefs, 'product_group_id'));
     
     // loop through child product groups in order to get catalog items in each one
     foreach ($child_product_groups as $child_product_group) {
@@ -1025,8 +1028,9 @@ function get_catalog_items_for_sitemap($product_group_id, $get_catalog_detail_it
             $catalog_items = array_merge($catalog_items, get_catalog_items_for_sitemap($child_product_group['id'], $get_catalog_detail_items, $product_groups, $products_product_groups_xrefs));
             
         // else this child product group is a select product group that should appear on a catalog detail page,
-        // so if we should get catalog detail items, then add child product group to array
-        } else if ($get_catalog_detail_items == TRUE) {
+        // so if we should get catalog detail items and one of its products is on sale, then add child product group to array
+        // (the address of a variant set with every variant disabled answers 410)
+        } else if (($get_catalog_detail_items == TRUE) && isset($product_groups_on_sale[$child_product_group['id']])) {
             $catalog_items[] = array(
                 'type' => 'product_group',
                 'display_type' => 'select',

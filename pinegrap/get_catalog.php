@@ -16,6 +16,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
 function get_catalog($properties) {
 
     // Nothing of the shop is drawn while it is switched off.
@@ -120,6 +123,12 @@ function get_catalog($properties) {
             // If the product group is disabled, then output error.
             if (!$row['enabled']) {
                 return error(lang('Sorry, the item is not currently available.'), 410);
+            }
+
+            // A variant set opened by its address with every variant disabled is a product
+            // off sale. The page's own group is not asked: the link would lead back here.
+            if (isset($product_group_address_name) && pg_catalog_set_off_sale($current_product_group_id, true)) {
+                return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
             }
 
             $full_description = $row['full_description'];
@@ -898,7 +907,8 @@ function get_catalog($properties) {
                 FROM product_groups
                 WHERE
                     (parent_id = ?)
-                    AND (enabled = '1')";
+                    AND (enabled = '1')
+                    AND " . pg_catalog_set_on_sale_sql();
             $result = db_q($query, array((string) $current_product_group_id)) or output_error('Query failed.');
             
             // loop through all product groups in order to add them to array
@@ -1417,6 +1427,12 @@ function get_catalog($properties) {
                 return error(lang('Sorry, the item is not currently available.'), 410);
             }
 
+            // A variant set opened by its address with every variant disabled is a product
+            // off sale. The page's own group is not asked: the link would lead back here.
+            if (isset($product_group_address_name) && pg_catalog_set_off_sale($current_product_group_id, true)) {
+                return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
+            }
+
             $full_description = $row['full_description'];
             $code = $row['code'];
 
@@ -1465,7 +1481,8 @@ function get_catalog($properties) {
                 FROM product_groups
                 WHERE
                     (parent_id = ?)
-                    AND (enabled = '1')";
+                    AND (enabled = '1')
+                    AND " . pg_catalog_set_on_sale_sql();
 
             $result = db_q($db_query, array((string) $current_product_group_id)) or output_error('Query failed.');
             
@@ -1749,6 +1766,7 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
             FROM product_groups
             WHERE
                 (enabled = '1')
+                AND " . pg_catalog_set_on_sale_sql() . "
                 AND
                 (
                     (display_type = 'browse')

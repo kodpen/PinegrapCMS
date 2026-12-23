@@ -17,6 +17,7 @@
  */
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 
 function get_catalog_detail($properties) {
 
@@ -60,8 +61,8 @@ function get_catalog_detail($properties) {
         return error(lang('This product is no longer in our shop, or its address is not complete.'), 404) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
-    // If the item is disabled, then output error.
-    if (!$item['enabled']) {
+    // If the item is disabled, or is a variant set with every variant disabled, then output error.
+    if (!$item['enabled'] || (($item['type'] == 'product group') && pg_catalog_set_off_sale($item['id']))) {
         return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
@@ -470,6 +471,7 @@ function get_catalog_detail($properties) {
             $output_form_start = '';
             $output_form_end = '';
             $output_hidden_page_id_field = '';
+            $output_hidden_current_url_field = '';
             $output_hidden_product_id_field = '';
             $output_hidden_require_cookies_field = '';
             
@@ -783,66 +785,53 @@ function get_catalog_detail($properties) {
                     
                     $output_products = '';
                     
-                    // loop through products in order to prepare to output products in list or pick list
+                    // If there are no available products or there is only one product, then the products
+                    // are output in a list, otherwise in a pick list, which cannot hold markup.
+                    $output_product_list = (($available_products_exist == FALSE) || (count($products) == 1));
+                    $product_labels = array();
+                    $product_skus = array();
+
                     foreach ($products as $product) {
-                        // if there are no available products or there is only one product to output, then prepare to output product in list
-                        if (($available_products_exist == FALSE) || (count($products) == 1)) {
+                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')';
+
+                        // if inventory is enabled for the product,
+                        // and the product is out of stock,
+                        // and it cannot be backordered,
+                        // and there is an out of stock message,
+                        // then append out of stock message to label
+                        if (
+                            ($product['inventory'] == 1)
+                            && ($product['inventory_quantity'] == 0)
+                            && ($product['backorder'] != 1)
+                            && ($product['out_of_stock_message'] != '')
+                            && ($product['out_of_stock_message'] != '<p></p>')
+                        ) {
+                            $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
+
+                            // if the message is longer than 50 characters, then truncate it
+                            if (mb_strlen($out_of_stock_message) > 50) {
+                                $out_of_stock_message = mb_substr($out_of_stock_message, 0, 50) . '...';
+                            }
+
+                            $product_label .= ' - ' . h($out_of_stock_message);
+                        }
+
+                        $product_labels[$product['id']] = $product_label;
+                        $product_skus[$product['id']] = h($product['name']);
+                    }
+
+                    // loop through products in order to prepare to output products in list or pick list
+                    foreach (pg_catalog_distinct_labels($product_labels, $product_skus) as $product_id => $output_product_description) {
+                        if ($output_product_list) {
                             // if a product has already been added, then add a line break
                             if ($output_products != '') {
                                 $output_products .= '<br />' . "\n";
                             }
-                            
-                            $output_product_description = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'html') . ')';
-                            
-                            // if inventory is enabled for the product,
-                            // and the product is out of stock,
-                            // and there is an out of stock message
-                            // then append out of stock message to label
-                            if (
-                                ($product['inventory'] == 1)
-                                && ($product['inventory_quantity'] == 0)
-                                && ($product['backorder'] != 1)
-                                && ($product['out_of_stock_message'] != '')
-                                && ($product['out_of_stock_message'] != '<p></p>')
-                            ) {
-                                $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
-                                
-                                // if the message is longer than 50 characters, then truncate it
-                                if (mb_strlen($out_of_stock_message) > 50) {
-                                    $out_of_stock_message = mb_substr($out_of_stock_message, 0, 50) . '...';
-                                }
-                                
-                                $output_product_description .= ' - ' . h($out_of_stock_message);
-                            }
-                            
+
                             $output_products .= $output_product_description;
-                            
+
                         // else the customer is allowed to add a product to the order and there is more than one product, so prepare to output product in pick list
                         } else {
-                            $output_product_description = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'plain_text') . ')';
-                            
-                            // if inventory is enabled for the product,
-                            // and the product is out of stock,
-                            // and it cannot be backordered,
-                            // and there is an out of stock message,
-                            // then append out of stock message to label
-                            if (
-                                ($product['inventory'] == 1)
-                                && ($product['inventory_quantity'] == 0)
-                                && ($product['backorder'] != 1)
-                                && ($product['out_of_stock_message'] != '')
-                                && ($product['out_of_stock_message'] != '<p></p>')
-                            ) {
-                                $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
-                                
-                                // if the message is longer than 50 characters, then truncate it
-                                if (mb_strlen($out_of_stock_message) > 50) {
-                                    $out_of_stock_message = mb_substr($out_of_stock_message, 0, 50) . '...';
-                                }
-                                
-                                $output_product_description .= ' - ' . h($out_of_stock_message);
-                            }
-
                             // If the device type is mobile then prepare radio button for product,
                             // because we will output a set of radio buttons for mobile instead of a pick list.
                             if ($device_type == 'mobile') {
@@ -853,11 +842,11 @@ function get_catalog_detail($properties) {
                                     $checked = 'checked';
                                 }
 
-                                $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>'product_id_' . $product['id'], 'value'=>$product['id'], 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="product_id_' . $product['id'] . '"> ' . $output_product_description . '</label><br />';
+                                $output_products_for_mobile .= $form->output_field(array('type'=>'radio', 'name'=>'product_id', 'id'=>'product_id_' . $product_id, 'value'=>$product_id, 'checked'=>$checked, 'class'=>'software_input_radio')) . '<label for="product_id_' . $product_id . '"> ' . $output_product_description . '</label><br />';
 
                             // Otherwise the device type is desktop so prepare option for pick list.
                             } else {
-                                $product_options[$output_product_description] = $product['id'];
+                                $product_options[$output_product_description] = $product_id;
                             }
                         }
                     }
@@ -1333,14 +1322,16 @@ function get_catalog_detail($properties) {
 
                     if ($available_products_exist and (count($products) > 1)) {
                         $product_pick_list = true;
-                        $pick_list_options = array();
                         $format = 'plain_text';
                     } else {
                         $product_pick_list = false;
                         $format = 'html';
                     }
 
-                    foreach ($products as $key => $product) {
+                    $product_labels = array();
+                    $product_skus = array();
+
+                    foreach ($products as $product) {
 
                         $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
 
@@ -1365,16 +1356,18 @@ function get_catalog_detail($properties) {
                             $product['description'] .= ' - ' . h($out_of_stock_message);
                         }
 
-                        if ($product_pick_list) {
-                            $pick_list_options[$product['description']] = $product['id'];
-                        }
+                        $product_labels[$product['id']] = $product['description'];
+                        $product_skus[$product['id']] = h($product['name']);
+                    }
 
-                        $products[$key] = $product;
-                        
+                    $product_labels = pg_catalog_distinct_labels($product_labels, $product_skus);
+
+                    foreach ($products as $key => $product) {
+                        $products[$key]['description'] = $product_labels[$product['id']];
                     }
 
                     if ($product_pick_list) {
-                        $form->set('product_id', 'options', $pick_list_options);
+                        $form->set('product_id', 'options', array_flip($product_labels));
                         $form->set('product_id', 'required', true);
                     }
 
