@@ -189,8 +189,9 @@ function test_affiliate_sign_up_widget_confirmation_wiring()
 	foreach (array('registration_entrance.php' => "'registration'", 'membership_entrance.php' => "'membership'", 'affiliate_sign_up_form.php' => "'affiliate_sign_up_form'") as $file => $type) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains("pg_member_widget_cfg(\$_POST['pg_widget_id'] ?? 0, " . $type . ')', $source, $file);
-		pg_assert_contains('pg_member_confirmation_notice(', $source, $file);
+		pg_assert_contains(($file === 'membership_entrance.php') ? 'pg_membership_activated_notice(' : 'pg_member_confirmation_notice(', $source, $file);
 	}
+	pg_assert_contains('pg_member_confirmation_notice(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/membership.php'), 'the activation notice prints the message of the widget');
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_affiliate_sign_up.php');
 	pg_assert_contains("'pg_widget_id'    => \$widget_id,", $widget, 'the affiliate form names its widget');
 	pg_assert_contains("(string)\$lf->get_field_value('screen') === 'confirm'", $widget, 'the confirmation screen');
