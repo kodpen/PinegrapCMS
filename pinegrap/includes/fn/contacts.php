@@ -2778,6 +2778,62 @@ function pg_affiliate_codes_open_for($contact_id, $user_id)
 }
 
 /**
+ * Whether the commissions of a code are this contact's alone, asked for a
+ * contact that is not approved: commissions name their affiliate by the code
+ * only, so with a second contact holding it they may be the other's.
+ *
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @return bool
+ */
+function pg_affiliate_commissions_are_own($contact_id, $affiliate_code)
+{
+    if (!pg_aff_code_earned($affiliate_code)) {
+        return false;
+    }
+
+    $result = db_q("SELECT id FROM contacts WHERE affiliate_code = ? AND id <> ? LIMIT 1", array(trim((string) $affiliate_code), (string) (int) $contact_id)) or output_error('Query failed.');
+
+    return mysqli_num_rows($result) === 0;
+}
+
+/**
+ * Whether a code has a commission still to be paid: pending or payable.
+ *
+ * @param string $affiliate_code
+ * @return bool
+ */
+function pg_affiliate_commission_owed($affiliate_code)
+{
+    $result = db_q("SELECT id FROM commissions WHERE affiliate_code = ? AND status IN ('pending', 'payable') LIMIT 1", array((string) $affiliate_code)) or output_error('Query failed.');
+
+    return mysqli_num_rows($result) > 0;
+}
+
+/**
+ * The affiliate's part of My Account: whole for an approved affiliate;
+ * without the link, and saying so, for one who is switched off while a
+ * commission is still to be paid; not shown otherwise. Pure but for lang().
+ *
+ * @param bool   $approved
+ * @param bool   $owed     pg_affiliate_commission_owed()
+ * @param string $url      the affiliate's link
+ * @return array shown, url ('' without a link), note (plain text, '' without one)
+ */
+function pg_affiliate_account_part($approved, $owed, $url)
+{
+    if ($approved) {
+        return array('shown' => true, 'url' => (string) $url, 'note' => '');
+    }
+
+    return array(
+        'shown' => (bool) $owed,
+        'url'   => '',
+        'note'  => $owed ? lang('Your affiliate account is not active.') : '',
+    );
+}
+
+/**
  * Approves a contact as an affiliate, as approve_affiliate.php (the link in
  * the sign-up e-mail) and the external API (POST /affiliates/{id}/approve)
  * do: the code is kept or made, the contact is marked approved, it gets a

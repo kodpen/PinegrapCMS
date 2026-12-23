@@ -54,6 +54,26 @@ function test_affiliate_switch_paths_move_the_codes()
 	}
 }
 
+// The part of My Account: whole for an approved affiliate, without the link
+// and with the sentence for one who is off and owed, gone otherwise.
+function test_affiliate_account_part()
+{
+	pg_assert_same(array('shown' => true, 'url' => 'https://x.test/?a=A%2B1', 'note' => ''), pg_affiliate_account_part(true, false, 'https://x.test/?a=A%2B1'), 'approved');
+	pg_assert_same(array('shown' => true, 'url' => '', 'note' => lang('Your affiliate account is not active.')), pg_affiliate_account_part(false, true, 'https://x.test/?a=A'), 'off and owed');
+	pg_assert_same(array('shown' => false, 'url' => '', 'note' => ''), pg_affiliate_account_part(false, false, 'https://x.test/?a=A'), 'off and paid');
+}
+
+// Every shipped layout prints the sentence, and the link only when there is one.
+function test_affiliate_account_layouts()
+{
+	foreach (array('includes/templates/my_account.php', 'includes/templates/my_account_system.php', 'data/backups/english_default/layouts/971.php') as $file) {
+		$source = _affiliate_switched_off_source($file);
+
+		pg_assert_contains("<?php if (\$affiliate_note !== ''): ?>", $source, $file . ': the sentence');
+		pg_assert_contains("<?php if (\$affiliate_url !== ''): ?>", $source, $file . ': the link');
+	}
+}
+
 // Edit Contact says beside the switch what moves with it; a new contact has
 // no earlier sales and no code yet.
 function test_affiliate_switch_words()
@@ -64,4 +84,10 @@ function test_affiliate_switch_words()
 	pg_assert_contains('offer code closes and opens with this switch', $form, 'the words');
 	pg_assert_true($words !== '', 'the words are translated');
 	pg_assert_contains('aria-describedby="affiliate_approved_hint"', $form, 'the switch names them');
+}
+
+// The sign-up form gives nobody a code that commissions already name.
+function test_affiliate_sign_up_leaves_a_code_with_commissions()
+{
+	pg_assert_contains("pg_aff_code_earned(\$liveform->get_field_value('affiliate_code'))", _affiliate_switched_off_source('affiliate_sign_up_form.php'), 'asked for a code that is not kept');
 }
