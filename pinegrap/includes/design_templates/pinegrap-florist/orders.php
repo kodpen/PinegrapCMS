@@ -309,8 +309,10 @@ $request_row = function ($staff = false) use ($el, $span, $icon, $bind, $sender_
 // A detail of the record's card: the label, then the value.
 $detail = function ($label, $class, $name, $value) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, array(), $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 pg-field-value ' . $class), $name, array(), $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {

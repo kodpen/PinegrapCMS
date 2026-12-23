@@ -574,15 +574,18 @@ $pd_detail_widget = function ($page_key, $form_key, $missing, $access) {
 // the sample bound to $token, or the nodes the value is made of.
 $pd_detail = function ($label, $value, $token = '', $class = '') use ($el, $bind) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        is_array($value)
-            ? $el('dd', trim('col-sm-8 ' . $class), $label, $value)
-            : $el('dd', trim('col-sm-8 ' . $class), $label, array(), array_merge(array('text' => $value), $bind($token))),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            is_array($value)
+                ? $el('dd', trim('col-sm-8 ' . $class), $label, $value)
+                : $el('dd', trim('col-sm-8 pg-field-value ' . $class), $label, array(), array_merge(array('text' => $value), $bind($token))),
+        )),
     );
 };
 // A file or an address the request holds, as a link in a new window.
-$pd_detail_link = function ($label, $sample, $token) use ($pd_detail, $link) {
+$pd_detail_link = function ($label, $sample, $token) use ($pd_detail, $link, $span, $bind) {
     return $pd_detail($label, array(
+        $span($sample, 'pg-field-value d-none', lang('Value'), $bind($token)),
         $link($sample, '#', 'link-primary', array(), array('target' => '_blank', 'rel' => 'noopener nofollow',
             '_bindings' => array('href' => $token, 'text' => $token))),
     ), '', 'text-break');

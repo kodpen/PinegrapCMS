@@ -944,8 +944,10 @@ $sent_notices = function ($thanks) use ($el, $icon, $span, $para, $link, $attr, 
 // the value is empty.
 $detail = function ($label, $sample, $token, $class = 'col-sm-8') use ($el, $bind) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', $class, $label, array(), array_merge(array('text' => $sample), $bind($token))),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', $class . ' pg-field-value', $label, array(), array_merge(array('text' => $sample), $bind($token))),
+        )),
     );
 };
 // An article's Status as a badge.
@@ -4545,7 +4547,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.5.3',
+    'version'     => '1.5.4',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',
