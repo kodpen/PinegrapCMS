@@ -265,3 +265,20 @@ PHP
 		pg_assert_same(array(true, '50000', '500', 1), $run, 'only the rollups over this table, their table told');
 	}
 }
+
+// Conditions that no longer fit leave the rollup empty, not 0, and its name
+// says so.
+function test_workspace_wtable_year_rollup_unfit_is_empty()
+{
+	$orders = array('5' => ws_wtable_year_test_column(5, 'row', array('table' => 9), 'Customer'), '4' => ws_wtable_year_test_column(4, 'number', array(), 'Rate'));
+	$customers = array('2' => ws_wtable_year_test_column(2, 'rollup', array('table' => 7, 'link' => 5, 'op' => 'count', 'where' => array(array('column' => 4, 'op' => 'gte', 'value' => '500')))));
+	$value = function ($other) use ($customers) {
+		return ws_wtable_rollup_values($customers, array(array('id' => 40, 'cells' => array())), array(7 => array('columns' => $other, 'rows' => array(array('id' => 1, 'cells' => array('5' => 40, '4' => 700))))))[0]['cells']['2'] ?? null;
+	};
+
+	pg_assert_same(1, $value($orders));
+	pg_assert_same(null, $value(array('5' => $orders['5'])), 'the column was deleted');
+	pg_assert_same(null, $value(array('4' => ws_wtable_year_test_column(4, 'checkbox')) + $orders), 'its type does not take the comparison');
+	pg_assert_contains('with conditions', ws_wtable_rollup_label($customers['2'], 'Jobs', $orders));
+	pg_assert_contains('no longer fits', ws_wtable_rollup_label($customers['2'], 'Jobs', array('5' => $orders['5'])));
+}

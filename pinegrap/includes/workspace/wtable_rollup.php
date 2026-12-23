@@ -124,13 +124,29 @@ function ws_wtable_rollups($columns)
 }
 
 /**
+ * Do a rollup's conditions no longer fit the other table's columns: one of
+ * them was deleted, or changed to a type that does not take the comparison
+ * or the value? Pure but for lang().
+ *
+ * @param array $rollup        ws_wtable_rollups() item
+ * @param array $other_columns column id => column
+ * @return bool
+ */
+function ws_wtable_rollup_unfit($rollup, $other_columns)
+{
+    return !empty($rollup['where']) && (ws_wtable_query_refusal($other_columns, ws_wtable_query($rollup['where'], $rollup['match'])) !== '');
+}
+
+/**
  * Rows with their rollup cells worked out from the other tables' rows.
  * A table missing from $others (one the reader does not read) leaves the
  * cell empty. Of the other rows, those whose link cell names the row and
  * that meet the conditions count: a count is how many (0 for none); a sum,
  * average, smallest and largest value are worked out as the totals line
  * does (ws_wtable_rows_totals(): money in minor units, its average
- * rounded), empty when no row gave a value. Pure.
+ * rounded), empty when no row gave a value. A rollup whose conditions no
+ * longer fit the other table's columns is empty: a count of 0 or a smaller
+ * sum would be a wrong figure nobody could tell from a right one. Pure.
  *
  * @param array   $columns column id => column
  * @param array[] $rows    as read: id, cells by column id
@@ -141,8 +157,10 @@ function ws_wtable_rollup_values($columns, $rows, $others)
 {
     $rollups = ws_wtable_rollups($columns);
     $groups = array();
+    $unfit = array();
 
-    foreach ($rollups as $rollup) {
+    foreach ($rollups as $column_id => $rollup) {
+        $unfit[$column_id] = isset($others[$rollup['table']]) && ws_wtable_rollup_unfit($rollup, $others[$rollup['table']]['columns']);
         $key = $rollup['table'] . ':' . $rollup['link'];
 
         if (isset($groups[$key]) || !isset($others[$rollup['table']])) {
@@ -165,7 +183,7 @@ function ws_wtable_rollup_values($columns, $rows, $others)
             unset($rows[$place]['cells'][$column_id]);
             $other = $others[$rollup['table']] ?? null;
 
-            if (!is_array($other) || (ws_wtable_link_table($other['columns'][(string) $rollup['link']] ?? array()) <= 0)) {
+            if (!is_array($other) || $unfit[$column_id] || (ws_wtable_link_table($other['columns'][(string) $rollup['link']] ?? array()) <= 0)) {
                 continue;
             }
 
@@ -244,7 +262,13 @@ function ws_wtable_rollup_label($column, $table_name, $other_columns)
 
     $words = array('count' => 'Count of {var:1}', 'sum' => 'Sum of {var:1}', 'avg' => 'Average of {var:1}', 'min' => 'Smallest {var:1}', 'max' => 'Largest {var:1}');
 
-    return lang(array('string' => $words[$rollup['op']], 'vars' => $of)) . (empty($rollup['where']) ? '' : ' · ' . lang('with conditions'));
+    $label = lang(array('string' => $words[$rollup['op']], 'vars' => $of));
+
+    if (empty($rollup['where'])) {
+        return $label;
+    }
+
+    return $label . ' · ' . (ws_wtable_rollup_unfit($rollup, $other_columns) ? lang('empty: a condition no longer fits that table\'s columns') : lang('with conditions'));
 }
 
 /* ---------------------------------------------------------------------------
