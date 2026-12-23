@@ -451,7 +451,7 @@ echo pg_page_shell(array(
                 </div>
             </section>
         </div>' : '') . '
-        <div class="col-12 ' . ($can_see_cash ? 'lg:col-6 xl:col-4' : 'lg:col-6') . '">
+        <div class="col-12 ' . /* Three abreast only from xl: a third of a turned tablet cuts the amounts. */ ($can_see_cash ? 'lg:col-6 xl:col-4' : 'lg:col-6') . '">
             <section class="pg-card pg-report-frame h-100 mb-0">
                 ' . $frame_head(lang('Receivables by age'), 'erp_aging.php?direction=sales', lang('Aging report')) . '
                 <div class="px-7 pt-5 pb-5">
