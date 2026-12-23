@@ -52,18 +52,36 @@ function mp_sync_run($seconds = 25) {
 
 	$deadline = microtime(true) + $seconds;
 
-	// Poll first. A batch that finished while the last run was asleep frees its
-	// rows before this run decides what else to send, which keeps a slow
-	// marketplace from being handed a second batch of the same products.
-	mp_sync_poll($deadline, $summary);
+	// Two rounds: the accounts whose marketplace answered the last time, then
+	// the ones it did not. One call that is not answered can use up the whole
+	// run, and asked first on every run it would keep the others on old stock
+	// and their orders out for as long as it lasts.
+	$silent = mp_sync_silent_accounts();
 
-	mp_sync_push($deadline, $summary);
+	foreach (array(false, true) as $of_silent) {
 
-	// Orders last. Importing one takes stock off, which queues a push - and a
-	// push queued now goes out on the next pass rather than being sent inside
-	// the same run, which keeps a busy morning of orders from turning into one
-	// request per order.
-	mp_sync_orders($deadline, $summary);
+		if ($of_silent && !$silent) {
+
+			break;
+
+		}
+
+		$only = mp_sync_accounts_sql($silent, $of_silent);
+
+		// Poll first. A batch that finished while the last run was asleep frees
+		// its rows before this run decides what else to send, which keeps a slow
+		// marketplace from being handed a second batch of the same products.
+		mp_sync_poll($deadline, $summary, $only);
+
+		mp_sync_push($deadline, $summary, $only);
+
+		// Orders last. Importing one takes stock off, which queues a push - and
+		// a push queued now goes out on the next pass rather than being sent
+		// inside the same run, which keeps a busy morning of orders from turning
+		// into one request per order.
+		mp_sync_orders($deadline, $summary, $silent, $of_silent);
+
+	}
 
 	// Where the listings stand comes after both, as the least urgent: a slow
 	// product read then cannot use up the time the stock and the orders need.
@@ -85,9 +103,36 @@ function mp_sync_run($seconds = 25) {
 
 }
 
+// The accounts whose marketplace did not answer the last time it was asked:
+// the last call that writes the account's outcome failed, or a queue row
+// waits to be tried again.
+function mp_sync_silent_accounts() {
+
+	return array_map('intval', (array) db_values("SELECT id FROM marketplace_accounts
+		WHERE ((last_error <> '') AND (last_failure > last_success))
+		   OR id IN (SELECT account_id FROM marketplace_sync_queue
+			WHERE (status IN ('waiting', 'sent')) AND (attempts > 0) AND (last_error <> ''))"));
+
+}
+
+// The WHERE fragment that keeps a queue query to the silent accounts, or to
+// all the others. Pure.
+function mp_sync_accounts_sql($silent, $of_silent) {
+
+	if (!$silent) {
+
+		return $of_silent ? ' AND (1 = 0)' : '';
+
+	}
+
+	return ' AND (account_id ' . ($of_silent ? 'IN' : 'NOT IN') . ' (' . implode(',', array_map('intval', $silent)) . '))';
+
+}
+
 /* --------------------------------------------------------------- sending */
 
-function mp_sync_push($deadline, &$summary) {
+// $only is mp_sync_accounts_sql(): the accounts of this round.
+function mp_sync_push($deadline, &$summary, $only = '') {
 
 	// While the shop moves to another base currency the queue waits: a price
 	// may still be the old base's figure. Also until the accounting records
@@ -105,7 +150,7 @@ function mp_sync_push($deadline, &$summary) {
 		// stock changes without starving them.
 		$next = db_item("SELECT account_id
 			FROM marketplace_sync_queue
-			WHERE (status = 'waiting') AND (run_after <= UNIX_TIMESTAMP())
+			WHERE (status = 'waiting') AND (run_after <= UNIX_TIMESTAMP())" . $only . "
 			ORDER BY priority ASC, id ASC
 			LIMIT 1");
 
@@ -891,13 +936,13 @@ function mp_listing_update_batch_size() {
 
 /* --------------------------------------------------------------- polling */
 
-function mp_sync_poll($deadline, &$summary) {
+function mp_sync_poll($deadline, &$summary, $only = '') {
 
 	while (microtime(true) < $deadline) {
 
 		$next = db_item("SELECT account_id, remote_task_id
 			FROM marketplace_sync_queue
-			WHERE (status = 'sent') AND (remote_task_id != '') AND (run_after <= UNIX_TIMESTAMP())
+			WHERE (status = 'sent') AND (remote_task_id != '') AND (run_after <= UNIX_TIMESTAMP())" . $only . "
 			ORDER BY run_after ASC, id ASC
 			LIMIT 1");
 
@@ -941,6 +986,7 @@ function mp_sync_poll($deadline, &$summary) {
 			// thousand takes minutes rather than seconds.
 			db("UPDATE marketplace_sync_queue
 				SET attempts = attempts + 1,
+					last_error = '',
 					run_after = UNIX_TIMESTAMP() + " . (int)mp_sync_poll_delay($task_id) . ",
 					updated_timestamp = UNIX_TIMESTAMP()
 				WHERE (remote_task_id = '" . e($task_id) . "') AND (status = 'sent')");
@@ -1473,11 +1519,30 @@ function mp_sync_listing_window($ids, $start, $size) {
 // that failed halfway through leaves it where it was, so the next pass asks for
 // the same window again - which is safe, because the importer refuses a package
 // it has already seen.
-function mp_sync_orders($deadline, &$summary) {
+//
+// $silent and $of_silent name the round (mp_sync_run()). Several silent
+// accounts take turns, the one that failed longest ago first.
+function mp_sync_orders($deadline, &$summary, $silent = array(), $of_silent = false) {
 
 	$accounts = mp_accounts('', 'active');
 
+	if ($of_silent) {
+
+		usort($accounts, function ($a, $b) {
+
+			return ((int)$a['last_failure'] - (int)$b['last_failure']) ?: ((int)$a['id'] - (int)$b['id']);
+
+		});
+
+	}
+
 	foreach ($accounts as $account) {
+
+		if (in_array((int)$account['id'], $silent, true) !== $of_silent) {
+
+			continue;
+
+		}
 
 		if (microtime(true) >= $deadline) {
 
