@@ -1014,43 +1014,84 @@ function erp_account_data_names_only($data)
 }
 
 /**
- * A new account's fields with the empty e-mail, phone and address filled from
- * its contact.
+ * A new account's fields with the ones left empty filled from its contact:
+ * e-mail, phone, address and country, tax number and tax office.
  *
- * The address moves as a whole and brings its country, so it is taken only
- * when every part was left empty, and not when it stands in another country
- * than the one a typed tax number was checked for.
+ * A contact's value is held to what the form asks of a typed one. The viewer
+ * may not have been shown it, so one that is refused stays out instead of
+ * stopping the save; for the tax number $left_out says why, without the
+ * number or the account that has it.
  *
- * @param array $data        Fields for erp_account_save()
- * @param int   $contact_id  0 for none
+ * The address moves as a whole and is taken only when every part was left
+ * empty. Address and tax number belong to a country: the contact's country
+ * comes with them while the form still holds the store's and neither was
+ * typed, and nothing is taken for an account of another country. A tax
+ * office is not put beside another tax number than the contact's.
+ *
+ * @param array  $data        Fields for erp_account_save()
+ * @param int    $contact_id  0 for none
+ * @param string $left_out    Set to the sentence for the next screen when the
+ *                            contact's tax number was not taken, else ''
  * @return array
  */
-function erp_account_data_filled_from_contact($data, $contact_id)
+function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '')
 {
+    $left_out = '';
     $card = ((int) $contact_id > 0) ? erp_account_data_from_contact($contact_id) : null;
 
     if ($card === null) {
         return $data;
     }
 
-    foreach (array('email', 'phone') as $field) {
-        if (trim((string) ($data[$field] ?? '')) === '') {
-            $data[$field] = trim((string) $card[$field]);
-        }
+    $empty = function ($field) use (&$data) {
+        return trim((string) ($data[$field] ?? '')) === '';
+    };
+
+    if ($empty('email') && filter_var(trim((string) $card['email']), FILTER_VALIDATE_EMAIL)) {
+        $data['email'] = trim((string) $card['email']);
+    }
+
+    if ($empty('phone')) {
+        $data['phone'] = trim((string) $card['phone']);
     }
 
     $address = array('address', 'district', 'city', 'state', 'postcode');
-    $text = function ($from) use ($address) {
-        return trim(implode('', array_map(function ($field) use ($from) {
-            return trim((string) ($from[$field] ?? ''));
-        }, $address)));
-    };
-    $same_country = (strtoupper(trim((string) ($data['country_code'] ?? ''))) === $card['country_code']);
+    $no_address = (count(array_filter($address, $empty)) === count($address));
+    $country = strtoupper(trim((string) ($data['country_code'] ?? '')));
 
-    if (($text($data) === '') && ($text($card) !== '') && ($same_country || (trim((string) ($data['tax_number'] ?? '')) === ''))) {
-        foreach (array_merge($address, array('country_code')) as $field) {
-            $data[$field] = $card[$field];
+    if (($country !== $card['country_code']) && (($country === '') || ($country === erp_default_country_code())) && $no_address && $empty('tax_number')
+        && preg_match('/^[A-Z]{2}$/', $card['country_code'])
+        && ((int) db_value("SELECT COUNT(*) FROM countries WHERE code = '" . escape($card['country_code']) . "'") > 0)) {
+        $country = $card['country_code'];
+        $data['country_code'] = $country;
+    }
+
+    $same_country = ($country === $card['country_code']);
+
+    if ($same_country && $no_address) {
+        foreach ($address as $field) {
+            $data[$field] = trim((string) $card[$field]);
         }
+
+        if (function_exists('erp_edoc_postcode_valid') && !erp_edoc_postcode_valid($data['postcode'], $country)) {
+            $data['postcode'] = '';
+        }
+    }
+
+    $tax = erp_tax_number_check($card['tax_number'], $country);
+
+    if ($empty('tax_number') && ($tax['value'] !== '')) {
+        if (!$same_country || ($tax['error'] !== '')) {
+            $left_out = lang('The contact\'s tax number was not filled in: it is not a valid number for the account\'s country. Enter the number on the account.');
+        } elseif (is_array(erp_account_by_tax_number($tax['value'], 0, true))) {
+            $left_out = lang('The contact\'s tax number was not filled in: another account already has it.');
+        } else {
+            $data['tax_number'] = $tax['value'];
+        }
+    }
+
+    if ($same_country && $empty('tax_office') && ($empty('tax_number') || !erp_account_tax_number_changed($card['tax_number'], $data['tax_number']))) {
+        $data['tax_office'] = trim((string) $card['tax_office']);
     }
 
     return $data;
