@@ -363,6 +363,17 @@ function pg_page_copy_relink(array $page_map, array $folder_map = array())
         }
     }
 
+    // A record page now on a copied form came with the comments on the
+    // original form's records, which it can no longer show.
+    $record_pages = array_map('intval', array_column((array) db_items("SELECT page_id FROM form_item_view_pages WHERE page_id IN (" . $copies . ") AND custom_form_page_id IN (" . $copies . ")"), 'page_id'));
+
+    if ($record_pages) {
+        $record_pages = implode(',', $record_pages);
+        db("DELETE FROM comments WHERE page_id IN (" . $record_pages . ") AND item_type = 'submitted_form'");
+        db("DELETE FROM allow_new_comments_for_items WHERE page_id IN (" . $record_pages . ") AND item_type = 'submitted_form'");
+        db("DELETE FROM submitted_form_info WHERE page_id IN (" . $record_pages . ")");
+    }
+
     if (!pg_multi_page_design_ready()) {
         return;
     }
