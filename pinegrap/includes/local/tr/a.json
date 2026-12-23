@@ -2940,6 +2940,7 @@
     "A product that grants private access cannot be part of a bundle.": "Özel erişim veren bir ürün paketin parçası olamaz.",
     "A product that is disabled, out of stock or outside its minimum and maximum when the link is used is left out or adjusted in the cart.": "Bağlantı kullanıldığında devre dışı, stokta olmayan ya da en az ve en çok adedinin dışında kalan bir ürün sepette dışarıda bırakılır veya ayarlanır.",
     "A product that is part of a bundle cannot be a bundle itself.": "Bir paketin parçası olan ürün kendisi paket olamaz.",
+    "A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.": "Kargolanan bir ürün, bir gönderim yönteminin gönderim bölgesi ve o bölgenin bir ülkesi olana kadar sipariş edilemez.",
     "A product was changed": "Bir ürün değiştirildi",
     "A product was deleted, or moved to the Recycle Bin (recycled: true)": "Bir ürün silindi ya da Geri Dönüşüm Kutusu'na taşındı (recycled: true)",
     "A product whose order the visitor pays when sending the form. The record is kept as unpaid until the payment arrives.": "Ziyaretçinin formu gönderirken siparişini ödediği ürün. Kayıt, ödeme gelene kadar ödenmemiş olarak tutulur.",
