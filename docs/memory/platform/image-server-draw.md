@@ -12,7 +12,7 @@ module: image_draw
 - Font files: `data/fonts/<family>-<weight>[i].ttf` (the editor's font folder), else the bundled Roboto in `assets/fonts/roboto/`. Drawing fetches nothing; the job and an agent's save do first (`image-server-draw-font-fetch.md`).
 
 ## How is an svg layer read?
-- Only through ImageMagick's in-process librsvg reader, forced with `setFormat('RSVG')`. Never `SVG` (it starts a delegate, `inkscape`, through `/bin/sh`) nor `MSVG` (ImageMagick's own, draws badly).
+- Only through ImageMagick's in-process librsvg reader, forced with `setFormat('RSVG')`. Never `SVG` (it starts `inkscape` through `/bin/sh`) nor `MSVG` (ImageMagick's own, draws badly).
 - Each layer becomes one SVG of the artboard pixels it touches: the layer's matrix (`M.svgMatrix()` ported, `pg_image_draw_matrix()`) and a clip path of all it draws (`ui/image-editor-svg-picture-frame.md`), then `pg_svg_sanitize()`, which strips a nested `<svg>`.
 - After the sanitizer, `pg_image_draw_svg_plain()` allows only shapes, gradients, clip paths, markers, `use` and style rules with plain selectors: no `<text>`, `<image>`, filter, mask, blend mode, `var()`/`calc()`, at-rule or pseudo-class.
 - Debian/Ubuntu ImageMagick 6 and the project's Alpine image have no RSVG, so svg layers wait for a browser there.
