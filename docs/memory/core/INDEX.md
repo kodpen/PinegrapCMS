@@ -8,7 +8,7 @@
 - account-profile-default-screen.md: The default My Account Profile screen (no page of that type): page id read with a default, labels through lang(), countries named and ordered in the site language (PR #4832)
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
-- affiliate-provider-text-lengths.md: An e-mail address or name longer than its column on the affiliate sign-up form and on a sign-up through Google, Microsoft or Apple: what is refused, what is shortened and why
+- affiliate-provider-text-lengths.md: An e-mail address or name longer than its column on the affiliate sign-up form and on a sign-up through Google, Microsoft or Apple: what is refused and what is shortened
 - ai-prompt-data-blocks.md: Untrusted text set apart in AI prompts, tool answers and the designer's page brief (pg_ai_data_block(), PR #1854, #1953): the marks, forged marks, what is framed
 - ai-prompt-rules.md: The rules block every language-model prompt ends with (pg_ai_prompt_rules(), PR #1124) writer and assistant profiles, the builders, the test that fails for a prompt without it
 - ai-prompt-version.md: pg_ai_prompt_version() (r + 8 hex of the rules' SHA-1), ws_ai_requests.prompt_version (11.0.112, #2829), the insert helper and its scan test, where the version is shown
@@ -99,6 +99,7 @@
 - contact-import-cells.md: Contact importer (import_contacts.php): cells read by pg_import_contact_value() (yes/no, dates, lengths, export guard undone), repeated headings left out, Turkish headings, the screen's hint
 - contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13) [decision: here]
 - contact-import-opt-in.md: The opt-in status on Import Contacts: the switch shown when the file has no Opt In column, a no written to every contact of the address, the consent record, the counts in the result (#17746, #17747) [decision: decisions-made-product-281.md]
+- contact-import-shortened-numbers.md: Import Contacts and a number a spreadsheet shortened to 9,05321E+11 (issue #17998): left empty and named by line, which columns, a row with nothing else, mail_status passed over, first zeros
 - contact-lead-source.md: contacts.lead_source picked from referral_sources on the add/edit contact screens (#3427, decided #3416 3(a)); old free text kept; the same check on the external API (#4043); writers left as they were [decision: decisions-made-product-11.md, decisions-made-workspace-4.md]
 - contact-merge-columns.md: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
@@ -237,7 +238,7 @@
 - mail-transport-webhooks.md: mail_webhook.php — bounce, complaint and delivery reports of the API mail transports into the bounce record; URL key, Mailgun/Resend signatures, replays, SES subscription
 - mail-transports.md: API mail transports beside SMTP (Postmark, Mailgun, Brevo, Resend, Amazon SES): the driver contract, where the account is kept, when email() uses one, its fields in E-mail sending
 - mailchimp-key-kept.md: The Mailchimp API key: never printed on Mailchimp's page of Connections (empty box keeps it), data center checked as a host label, masked in the error log line and mail
-- member-account-by-session-id.md: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, brought up to date once a request (issue #13983)
+- member-account-by-session-id.md: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, brought up to date once a request
 - member-registration-hunt.md: Bug hunt of the public sign-up (registration entrance, registration confirmation, confirm_email_address.php), 2026-12-15: the confirmation screens fixed, what read clean, what was left
 - membership-day-in-get-file.md: Which calendar day ends a membership or private access in get_file.php (site zone set before USER_MEMBER) and in the recurring job (the calendar day before)
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
@@ -354,7 +355,7 @@
 - request-lists-screen-parameters.md: One-value GET and POST parameters sent as a list (x[]=1) are dropped or read only as text on the screens a sandbox probe found; the tests that list them
 - request-parameter-arrays.md: How screens must treat a request parameter that arrives as an array (?id[]=x), missing records, and null passed to escaping helpers
 - reset-link-revoked-on-change.md: A pending password reset or set password link (user.token) is cleared when the password or the e-mail address changes, on the site, Edit User, the users list or the Workspace.
-- rights-changed-while-signed-in-hunt.md: Bug hunt of a person whose rights, role or account change while signed in (2026-12-22): Login as User, waiting sign-ins, renames, deleted accounts' keys; what read clean
+- rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
