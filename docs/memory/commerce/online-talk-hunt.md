@@ -1,11 +1,30 @@
 ---
 name: online-talk-hunt
-description: Bug hunt of an online talk held as a calendar event, from the sign-up to the recording (2026-12-23): who still gets a reminder, the calendar file, what read clean, what was left
+description: Bug hunt of an online talk from the sign-up to the recording (2026-12-23): who still gets a reminder, by campaign or by flow, the calendar file, what was left
 module: calendar_event_changed
 ---
 
 ## Does a person who cancelled still get the reminder?
-- No. The reminders of an event ("Calendar Event Reserved" profiles) are made at the sign-up as one campaign per person, with no order on the row. A cancelled or wholly returned order left them waiting, so a person who had given the place back was reminded the day before and an hour before.
-- When such a message is due, the campaign job asks whether its contact still holds a place on that event's date and cancels it when every order that held one is cancelled, returned or deleted. Nothing is decided at the cancel itself, so an order restored in time loses nothing.
+- No (#19092). The reminders of an event ("Calendar Event Reserved" profiles) are made at the sign-up as one campaign per person, with no order on the row. A cancelled or wholly returned order left them waiting, so a person who had given the place back was reminded.
+- When such a message is due, the campaign job asks whether its contact still holds a place on that event's date (`pg_calendar_event_messages_cancel_given_back()`) and cancels it when every placed order that held one is cancelled or returned. With no order found (a deleted one) the message stays.
+- Nothing is decided at the cancel itself, so an order restored in time loses nothing.
 
-Related: docs/memory/commerce/event-changed-after-sale-hunt.md, docs/memory/commerce/calendar-event-ics.md
+## And when a flow sends the reminder?
+- The converter makes a profile a flow that waits until `{{trigger.start_at}}`. Such a run knew nothing of a later change: it wrote at the old hour, and to people whose order was cancelled or whose date was removed.
+- A moved event moves its open runs (`pg_calendar_event_flow_runs_follow()`, called by `pg_calendar_event_messages_follow()`): the `start_at` the run carries, and a Wait box whose date is exactly `{{trigger.start_at}}`. A box waiting for a time or for a written date keeps its own.
+- The moment has passed but the event is still to come: the box ends now, as a waiting campaign goes at once. The new start has passed too: the wait is left as it was.
+- A moved wait may be longer than the box's 90 days; it is not cut, or the reminder would be lost.
+- The e-mail, SMS and WhatsApp boxes that write to the record's person ask as they send (`ws_flow_reservation_over_line()`): the date is gone, or this order line's place was given back. The box ends done with `sent` 0 and the reason; the run goes on.
+
+## What read clean?
+- Places come back at a cancel only with event tickets on, as decided. An undone check-in cancels the waiting survey. A begun event closes its "before" messages.
+
+## What was left?
+- The calendar file: no zone, no revision, a second UID on the tickets page. Issue #19121.
+- A waiting campaign keeps the text it had at the sign-up, so a join link typed into it stays the old one.
+- A reminder already sent is not sent again for the new date.
+- Not read: the waiting list, the recording's page, the consent of the next invitation, the figures.
+
+Tests: `tests/calendar_event_changed_test.php`.
+
+Related: docs/memory/commerce/event-changed-after-sale-hunt.md, docs/memory/commerce/calendar-event-ics.md, docs/memory/core/campaign-profile-flow-map.md
