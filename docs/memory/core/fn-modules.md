@@ -398,7 +398,7 @@ description: Generated from the module field of the memory files: each includes/
 - `log_notices`: [[log-screens-one-notice]]
 - `look_examples`: [[look-design-examples]], [[look-design-examples-flows]], [[look-design-examples-patterns]], [[look-design-examples-talk]], [[look-mail-patterns]], [[look-rounder-tokens]]
 - `look_list`: [[look-list-title-settings-tile]]
-- `mail`: [[auto-campaign-group-opt-out]], [[campaign-bcc-copy]], [[helper-fixes-2026-11]], [[mail-merge-values-once]], [[mail-page-addresses]], [[mail-route-other-types]], [[mail-transport-failure]], [[phpmailer-embedding]], [[single-email-address-boxes]]
+- `mail`: [[auto-campaign-group-opt-out]], [[campaign-bcc-copy]], [[helper-fixes-2026-11]], [[mail-merge-values-once]], [[mail-page-addresses]], [[mail-route-other-types]], [[mail-single-sends]], [[mail-text-part]], [[mail-transport-failure]], [[phpmailer-embedding]], [[single-email-address-boxes]]
 - `mail_accounts`: [[mail-account-token-hosts]], [[mail-one-account]], [[mail-one-account-hunt]]
 - `mail_bounce_report`: [[mail-bounce-screens]], [[mail-bounce-screens-hunt]]
 - `mail_bounces`: [[mail-bounce-key-spelling]], [[mail-bounce-verp]], [[mail-bounces]], [[mail-bounces-hunt]]
