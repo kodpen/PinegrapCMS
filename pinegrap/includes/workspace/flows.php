@@ -3108,9 +3108,24 @@ function ws_flow_bin($viewer, $flow)
         return $check;
     }
 
+    ws_flow_bin_write($flow, (int) $viewer['id']);
+
+    return $check;
+}
+
+/**
+ * Writes the deletion of a flow: its state, its open runs, its anchor, the
+ * Site Log line and the event. The caller has checked that it may be deleted
+ * (ws_flow_bin(); a paused flow of a deleted account: gone_flows.php).
+ *
+ * @param array $flow ws_flows row
+ * @param int   $by   who deletes it
+ */
+function ws_flow_bin_write($flow, $by)
+{
     $now = time();
 
-    db("UPDATE ws_flows SET status = 'binned', binned_at = '" . $now . "', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . $now . "'
+    db("UPDATE ws_flows SET status = 'binned', binned_at = '" . $now . "', updated_by = '" . (int) $by . "', updated_at = '" . $now . "'
         WHERE id = '" . (int) $flow['id'] . "' AND status <> 'binned'");
 
     // Deleted by this request, not by another one a moment before.
@@ -3122,10 +3137,8 @@ function ws_flow_bin($viewer, $flow)
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was deleted', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
     if ($binned) {
-        ws_flow_announce_changed($flow['id'], 'deleted', (int) $viewer['id']);
+        ws_flow_announce_changed($flow['id'], 'deleted', (int) $by);
     }
-
-    return $check;
 }
 
 /* ---------------------------------------------------------------------------

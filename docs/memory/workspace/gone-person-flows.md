@@ -13,13 +13,15 @@ module: user_write, site_push
 - A disabled account is not changed: `flow-disabled-owner-hunt.md`, `scheduled-disabled-creator.md`.
 
 ## Who is told?
-- The enabled staff of the team (role above User), but not the one who deletes: inbox kind `flows_stopped`, one line per account, the sentence in `ws_scheduled_notices`, the link to the Flows list. It counts on the Flows cell, is read when the list opens, and shows with the Workspace off while flows run.
+- Manager and above who can open the Workspace (`ws_gone_flows_manager()`, architect 2026-12-23), but not the one who deletes: inbox kind `flows_stopped`, one line per account, the sentence in `ws_scheduled_notices`, the link to the Flows list. It counts on the Flows cell, is read when the list opens, and shows with the Workspace off while flows run.
 - The one who deletes reads the same sentence on the Users list, after Edit User's Delete and Delete Selected (one per account). `pg_user_delete()` returns it as plain text; the caller escapes it.
 - "The account of {name} was deleted. Flows taken out of use: 2. Scheduled messages and actions cancelled: 3." A part that is 0 is left out; nothing closed, nothing said. An erasure uses the replaced name.
 - The people are read for each account, not from `ws_team_members()`: its list is kept for the request, and Delete Selected would tell an account it had just deleted.
 
 ## What does the Flows list say?
-- "The owner's account was deleted" under the flow's name (`owner_gone` of `ws_flow_list`, `ws_flow_owners_gone()`), to whoever reaches the flow. Who reaches a paused flow: `workspace-flows-shares.md`.
+- "The owner's account was deleted" under the flow's name (`owner_gone` of `ws_flow_list`, `ws_flow_owners_gone()`), to whoever reaches the flow (`workspace-flows-shares.md`).
+- The same managers also see every other paused flow of a deleted account (`ws_flows_gone_rows()`) as a row that does not open: name, state, the sentence, Delete. `ws_flow_access()` gives them nothing, so rank still opens no flow. The API's list is unchanged.
+- Delete on such a row (`ws_flow_gone_bin()`, asked again on the server) is open to any of them, also on one shared with them. Nobody takes a flow over. A paused flow whose owner is there is a row for its owner and its shares only.
 
 ## What else goes with the account?
 - Its site notifications (`pg_site_push_forget_user()`: queue rows and waits too) and its watched items. Kept: bookings, orders, subscriptions, consent log, chats and prototype comments. A prototype comment with user 0 reads as a visitor's, so its number is not cleared.

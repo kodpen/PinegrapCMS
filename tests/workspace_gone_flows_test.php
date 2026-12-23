@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_shares.php');
+
 if (is_file(PG_FUNCTIONS_DIR . '/includes/workspace/gone_flows.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/gone_flows.php');
 }
@@ -45,6 +47,30 @@ function test_workspace_gone_flows_who_is_told()
 
 	pg_assert_same(array(2, 4), ws_gone_flows_told($team, 9, 1), 'the staff but the one who deletes');
 	pg_assert_same(array(1, 4), ws_gone_flows_told($team, 2, 0), 'never the deleted account');
+}
+
+// A stopped flow of a deleted account is a row for a manager, and for nobody
+// while its owner is there; the inside stays with who reached it.
+function test_workspace_gone_flows_row()
+{
+	$paused = array('id' => 5, 'owner_id' => 9, 'name' => 'Reminder', 'status' => 'paused', 'draft' => '{"nodes":[]}');
+	$manager = array('id' => 2, 'member' => true, 'role' => 2);
+
+	pg_assert_same(true, ws_flow_gone_row($manager, $paused, true), 'a manager sees it');
+	pg_assert_same(true, ws_flow_gone_row(array('role' => 0) + $manager, $paused, true), 'an administrator too');
+	pg_assert_same(false, ws_flow_gone_row(array('role' => 3) + $manager, $paused, true), 'a User does not');
+	pg_assert_same(false, ws_flow_gone_row(array('member' => false) + $manager, $paused, true), 'nor somebody outside the team');
+	pg_assert_same(false, ws_flow_gone_row($manager, $paused, false), 'its owner is there: a row for nobody');
+	pg_assert_same(false, ws_flow_gone_row($manager, array('status' => 'live') + $paused, true), 'only a stopped one');
+
+	pg_assert_same('', ws_flow_access_level(array('owner' => false, 'staff' => true, 'status' => 'paused')), 'the manager does not open it');
+
+	$brief = ws_flow_gone_brief($paused, 3);
+
+	pg_assert_same('', $brief['access'], 'no access is given');
+	pg_assert_same(array('id', 'name', 'status', 'access', 'mine', 'version', 'owner_gone', 'gone_bin', 'last_run'), array_keys($brief), 'nothing of the inside');
+	pg_assert_contains('ws_flow_gone_row(', pg_test_function_source('ws_flow_gone_bin'), 'the deletion asks the same');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php'), 'ws_flows_gone_rows') === false, 'the API list is as it was');
 }
 
 // Both ways an account goes close them before its row goes.

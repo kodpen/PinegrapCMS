@@ -6,9 +6,10 @@
  * runs with its owner's rights, so nobody else takes it over: a live one is
  * switched off as by hand (paused), and its open runs fail at their next box
  * as for any owner who is gone. The scheduled messages and actions that
- * still waited are cancelled then, not left to fail at their hour. The staff
+ * still waited are cancelled then, not left to fail at their hour. The managers
  * of the team get one notification, and whoever deletes reads the same
- * sentence on the screen. A disabled account keeps all of it for its return.
+ * sentence on the screen. The Flows list shows the managers the stopped
+ * flows as rows that do not open, to be deleted there. A disabled account keeps all of it for its return.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -150,7 +151,20 @@ function ws_gone_flows_text($name, $closed)
 }
 
 /**
- * Who hears of it: the staff in the team, but the deleted account and the
+ * Who looks after what a deleted account leaves: Manager and above, able to
+ * open the Workspace. They hear of it, and see its stopped flows in the
+ * Flows list. A disabled account is in no team and signs nobody in. Pure.
+ *
+ * @param array $person member (in the team), role
+ * @return bool
+ */
+function ws_gone_flows_manager($person)
+{
+    return !empty($person['member']) && ((int) ($person['role'] ?? 3) < 3);
+}
+
+/**
+ * Who hears of it: the managers in the team, but the deleted account and the
  * one who deletes it. Pure.
  *
  * @param array[] $team     the people in the team: id, role
@@ -163,7 +177,7 @@ function ws_gone_flows_told($team, $gone_id, $actor_id)
     $told = array();
 
     foreach ((array) $team as $person) {
-        if (((int) $person['role'] < 3) && !in_array((int) $person['id'], array((int) $gone_id, (int) $actor_id), true)) {
+        if (ws_gone_flows_manager(array('member' => true) + $person) && !in_array((int) $person['id'], array((int) $gone_id, (int) $actor_id), true)) {
             $told[] = (int) $person['id'];
         }
     }
@@ -220,4 +234,81 @@ function ws_flow_owners_gone($rows)
     $there = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(',', $ids) . ")"));
 
     return array_fill_keys(array_values(array_diff($ids, $there)), true);
+}
+
+/**
+ * Is this flow one the person sees as a row only: paused, its owner's
+ * account gone, the person a manager? The row says its name and state and
+ * may be deleted; what is inside stays with ws_flow_access(). Pure.
+ *
+ * @param array $viewer
+ * @param array $flow       ws_flows row
+ * @param bool  $owner_gone the owner's account is no longer there
+ * @return bool
+ */
+function ws_flow_gone_row($viewer, $flow, $owner_gone)
+{
+    return $owner_gone && ((string) ($flow['status'] ?? '') === 'paused') && ws_gone_flows_manager($viewer);
+}
+
+/**
+ * The paused flows of deleted accounts, for the panel's Flows list alone.
+ *
+ * @param array $viewer
+ * @return array[] ws_flows rows without draft; none for anybody but a manager
+ */
+function ws_flows_gone_rows($viewer)
+{
+    if (!ws_flows_ready() || !ws_gone_flows_manager($viewer)) {
+        return array();
+    }
+
+    return (array) db_items("SELECT f.id, f.owner_id, f.channel_id, f.name, f.status, f.draft_rev, f.version_id, f.updated_by, f.created_at, f.updated_at, f.binned_at
+        FROM ws_flows f LEFT JOIN user u ON u.user_id = f.owner_id
+        WHERE f.status = 'paused' AND u.user_id IS NULL
+        ORDER BY f.updated_at DESC, f.id DESC
+        LIMIT 1000");
+}
+
+/**
+ * Such a flow as the Flows list draws it for somebody it does not open for:
+ * its name and state, nothing of what is inside. Pure.
+ *
+ * @param array $flow ws_flows row
+ * @param int   $n    the number of its last version
+ * @return array
+ */
+function ws_flow_gone_brief($flow, $n)
+{
+    return array(
+        'id'         => (int) $flow['id'],
+        'name'       => (string) $flow['name'],
+        'status'     => (string) $flow['status'],
+        'access'     => '',
+        'mine'       => false,
+        'version'    => (int) $n,
+        'owner_gone' => true,
+        'gone_bin'   => true,
+        'last_run'   => null,
+    );
+}
+
+/**
+ * Deletes a paused flow of a deleted account for a manager, asked again now.
+ *
+ * @param array $viewer
+ * @param int   $flow_id
+ * @return bool false when it is not such a flow (any more)
+ */
+function ws_flow_gone_bin($viewer, $flow_id)
+{
+    $flow = ws_flow($flow_id);
+
+    if (!is_array($flow) || !ws_flow_gone_row($viewer, $flow, !empty(ws_flow_owners_gone(array($flow))))) {
+        return false;
+    }
+
+    ws_flow_bin_write($flow, (int) $viewer['id']);
+
+    return true;
 }
