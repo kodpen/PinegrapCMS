@@ -669,6 +669,8 @@ function pg_sw_finish_widget_html($html, $scope)
 
     $cut  = false;
     $html = pg_sw_lists_expand($html, $nonce, $scope, $published, $cut);
+    // The sub-item lists' rows have their own ids by now.
+    if ($kind === 'menu_region') $html = pg_mw_open_anchors($html);
     $html = pg_sw_finish_resolve($html, $nonce, $cut);
     $html = pg_sw_attr_resolve($html, $nonce);
     $html = pg_sw_page_link_settle($html, $nonce);

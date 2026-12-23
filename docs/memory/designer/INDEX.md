@@ -207,6 +207,7 @@
 - component-overrides-variants.md: Named variants of a shared component (CO5, #11687): props._variants on its root, props._variant on a place, the site's place marker, the settings list, editing a variant, the place's "Variant" row
 - component-variant-typed-name.md: A component variant found by a typed name (AI assistant, place_component): pg_co_variant() takes any case, Turkish İ, I, i, ı as one letter; drawing a place does not fold
 - content-changes-hunt.md: Bug hunt of the Waiting Content Changes screen (content_changes.php, content_proposals_compare.php, 2026-12-10): five faults fixed, what read clean, what was left
+- content-planned-ahead-hunt.md: Bug hunt of content planned ahead by two people (2026-12-23, #18878): held drafts published at their time, kept lists without the post, Fediverse date, dashboard hour; what read clean, what was left
 - content-proposals-bell.md: Waiting content changes, who is told: the designers' bell line (once an hour per page), the editor's lines on apply, dismiss and stale, and the count above the page list [decision: here]
 - content-proposals-compare-markup.md: Compare on Waiting Content Changes when a text's HTML changes (link address, bold, style), alone or with its words, or past the 600-character cut: differing values never print the same [decision: here]
 - content-proposals-deleted-page.md: An editor's waiting change whose page is deleted or in the Recycle Bin: stale and told on Apply, or refused and still waiting; the count skips a gone page; "Deleted page" in the list (#10219)

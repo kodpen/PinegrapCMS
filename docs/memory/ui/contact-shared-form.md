@@ -25,6 +25,6 @@ description: The contact create and edit screens share includes/forms/contact_fo
 - Test: `tests/contact_form_keyboards_test.php`.
 
 ## How do the Contacts list's bulk opt-in, opt-out and organize work?
-- Opt-In/Opt-Out Selected (`edit_contacts.php` `optin`/`optout`) call `pg_contact_bulk_set_opt_in($user, $ids, '1'|'0')`: every accessible ticked contact and every contact with its address get the status, as `edit_contact.php` does. One write per address (`pg_contact_bulk_opt_in_targets()`, case-insensitive); the notice counts only contacts whose status changed (`pg_contact_bulk_opt_in_changed()`), the address's other rows included.
+- Opt-In/Opt-Out Selected (`edit_contacts.php` `optin`/`optout`) call `pg_contact_bulk_set_opt_in($user, $ids, '1'|'0')`: every accessible ticked contact and all with its address get the status (`core/edit-contact-opt-in-moved.md`). One write per address (`pg_contact_bulk_opt_in_targets()`, case-insensitive); the notice counts only contacts whose status changed (`pg_contact_bulk_opt_in_changed()`), the address's other rows included.
 - Organize Selected skips a posted group id `validate_contact_group_access()` refuses.
 - Test: `tests/contact_bulk_opt_in_test.php`.

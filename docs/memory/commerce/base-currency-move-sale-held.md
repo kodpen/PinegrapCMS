@@ -29,7 +29,7 @@ description: A base currency move holds every new sale until its `settings` part
 
 ## How is the time kept short?
 - `catalogue` and `settings` run right after `balances`, before `orders` and `erp`.
-- The save that starts the move runs the job's first turn in the same request (BC6), and its screen says before the answer that the shop takes no order until its prices are converted.
+- The save that starts the move runs the job for up to 15 seconds in the same request, the prices first (`base-currency-move-door.md`), and its screen says before the answer that the shop takes no order until its prices are converted.
 
 ## What when the move is stuck?
 - Held for more than 15 minutes: an error on System Status and a notification to the shop.
