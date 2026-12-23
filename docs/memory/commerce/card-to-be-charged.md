@@ -7,7 +7,7 @@ module: card_charge, ecommerce, order_list
 ## When does an order read "Card to be charged"?
 - `pg_order_card_uncharged($order)` (`includes/fn/card_charge.php`; SQL twin `pg_order_card_uncharged_sql()`): method Credit/Debit Card, no `transaction_id`, `paid_at` 0, `total` above 0, `type` online, placed since the limit below.
 - That is a store taking cards with no payment gateway: the card is kept for staff to run by hand (`card-data-manual-processing.md`). Before, such an order read Paid and stood under To ship, though nobody had charged it (#18980).
-- `pg_order_payment_not_arrived()` asks it, so the order is under Awaiting payment and out of To ship like an unpaid transfer; sales figures count it as they count one. The buyer reads "Your card has not been charged yet …".
+- `pg_order_payment_not_arrived()` asks it, so the order is under Awaiting payment and out of To ship like an unpaid transfer; sales figures count it as they count one. A review of its products is not a verified purchase until it is paid. The buyer reads "Your card has not been charged yet …" on the receipt and the account's order page (a site's own modified layout prints it only if it has `$payment_confirming_note`).
 - A row must carry `transaction_id`, `order_date`, `paid_at` (and `type`): one that lacks them cannot tell and is not judged.
 
 ## How does the wait end?

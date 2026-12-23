@@ -10,7 +10,7 @@ module: reviews
 
 ## Who may write one, and why?
 - Ticari Reklam Yönetmeliği 28/B (RG 33297, in force 2026-08-01): only buyers review; a review whose purchase was not verified may not be published or used in advertising; a refusal is told to its author.
-- A signed-in customer with a "bought" order holding the item that no review of the item names yet (`pg_review_eligibility()`): status `complete`/`exported`, and not an unpaid bank transfer (`product-review-order.md`) or a card to be charged; cart lines saved for later do not count; a group counts any of its products. Orders by `orders.user_id`, as My Account lists them.
+- A signed-in customer with a "bought" order holding the item that no review of the item names yet (`pg_review_eligibility()`): status `complete`/`exported`, and not an unpaid bank transfer (`product-review-order.md`); cart lines saved for later do not count; a group counts any of its products. Orders by `orders.user_id`, as My Account lists them.
 - One purchase opens one review: the order id is kept in `comments.verified_order_id`, so the next order of the item opens the next review.
 - Refusals (`pg_review_refusal()`): `sign_in`, `not_bought`, `reviewed`, each with its own sentence (`pg_review_refusal_message()`).
 - Staff with edit access to the page are not asked; their comment keeps `verified_order_id = 0` and counts in no rating.
