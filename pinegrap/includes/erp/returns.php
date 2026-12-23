@@ -1035,6 +1035,14 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         return $fail($error);
     }
 
+    // The account before the first plain read, which fixes what the later
+    // ones see: a receipt or a refund as store credit saved meanwhile counts.
+    if (!erp_lock_rows('erp_accounts', array((int) $invoice['account_id']))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
     // Locked, then asked again: two presses of Cancel (two tabs, a resent
     // form) both passed the checks above before either wrote, and each
     // posted its own reversal - the account moved back twice and a return's
@@ -1096,6 +1104,15 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
 
     if (erp_query("UPDATE erp_invoices SET status = 'cancelled', updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'") === false) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // A cancelled order given back as store credit: without its invoice the
+    // refund stands against the order's receipts alone, at their rate.
+    if (!$is_return && ((string) $invoice['direction'] === 'sales') && ((int) $invoice['order_id'] > 0)
+        && !erp_store_credit_catch_up((int) $invoice['order_id'], 0, (int) $created_by)) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
