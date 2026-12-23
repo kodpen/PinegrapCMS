@@ -207,6 +207,7 @@ function test_booking_agenda_source_label()
 {
 	pg_assert_same(lang('Online booking'), pg_booking_agenda_source_label('site'));
 	pg_assert_same(lang('Panel'), pg_booking_agenda_source_label('panel'));
+	pg_assert_same(lang('Meeting link'), pg_booking_agenda_source_label('link'));
 	pg_assert_same(lang('API'), pg_booking_agenda_source_label('api'));
 	pg_assert_same('import', pg_booking_agenda_source_label('import'), 'an unknown value as stored');
 }
@@ -515,4 +516,31 @@ function test_booking_agenda_cancel_tells_customer_until_end()
 	pg_assert_true(pg_booking_cancel_tells_customer($booking, $start + 2700 - 60));
 	pg_assert_true(!pg_booking_cancel_tells_customer($booking, $start + 2700));
 	pg_assert_true(!pg_booking_cancel_tells_customer($booking, $start + 2700 + 60));
+}
+
+// A booking is never drawn without a word on whose it is: a deleted panel
+// account, a member taken off the list.
+function test_booking_agenda_staff_label_and_state()
+{
+	$staff = array(
+		1 => array('id' => 1, 'user_id' => 75, 'name' => '', 'account_enabled' => false),
+		2 => array('id' => 2, 'user_id' => 76, 'name' => 'Mehmet Demir', 'account_enabled' => false),
+		3 => array('id' => 3, 'user_id' => 77, 'name' => 'Zeynep', 'account_enabled' => true),
+	);
+
+	pg_assert_same('Deleted user #75', pg_booking_agenda_staff_label($staff, 1));
+	pg_assert_same('Mehmet Demir', pg_booking_agenda_staff_label($staff, 2));
+	pg_assert_same('Removed staff member', pg_booking_agenda_staff_label($staff, 9));
+
+	pg_assert_same('Panel account deleted', pg_booking_agenda_staff_state($staff, 1));
+	pg_assert_same('Panel account switched off', pg_booking_agenda_staff_state($staff, 2));
+	pg_assert_same('', pg_booking_agenda_staff_state($staff, 3));
+	pg_assert_same('', pg_booking_agenda_staff_state($staff, 9));
+
+	$booking = array('id' => '12', 'staff_id' => '1', 'name' => 'A', 'email' => '', 'phone' => '5', 'start_at' => '1700000000', 'status' => 'confirmed', 'service_name' => 'Check-up');
+	pg_assert_same('Deleted user #75', pg_booking_agenda_list_row($booking, $staff)['cells']['staff']['html'], 'the list names it');
+
+	foreach (array('view_bookings.php', 'edit_booking.php', 'includes/dashboard/v2/cards/bookings.php') as $file) {
+		pg_assert_contains('pg_booking_agenda_staff_label(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
 }
