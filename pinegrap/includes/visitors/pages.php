@@ -55,9 +55,10 @@ function pg_visitors_pages_sort_key($asked, $linked)
 /**
  * The SEO score cell: the number in its band's colour, linked to the page's
  * edit screen (a record's: Edit Submitted Form) where its SEO panel is; a
- * dash when there is no score.
+ * dash when there is no score. No link when the row says the reader cannot
+ * open that screen (pg_visitors_pages_mark_opens()).
  *
- * @param array $row pg_visitor_pages_join() row
+ * @param array $row pg_visitor_pages_join() row, may carry 'opens'
  * @return array pg_visitors_table() cell
  */
 function pg_visitors_pages_score_cell(array $row)
@@ -72,13 +73,71 @@ function pg_visitors_pages_score_cell(array $row)
     }
 
     // A record's row opens the record's own screen, where its SEO panel is.
-    if (!empty($row['record_id'])) {
+    if (($row['opens'] ?? true) === false) {
+        return array('html' => $text, 'sort' => ($row['score'] === null) ? -1 : (int) $row['score']);
+    } elseif (!empty($row['record_id'])) {
         $text = '<a href="edit_submitted_form.php?id=' . (int) $row['record_id'] . '" class="text-decoration-none" title="' . h(lang('SEO Detail')) . '">' . $text . '</a>';
     } elseif ($row['page_id'] > 0) {
         $text = '<a href="edit_page.php?id=' . (int) $row['page_id'] . '" class="text-decoration-none" title="' . h(lang('SEO Detail')) . '">' . $text . '</a>';
     }
 
     return array('html' => $text, 'sort' => ($row['score'] === null) ? -1 : (int) $row['score']);
+}
+
+/**
+ * The rows with 'opens': whether the reader may open the screen the score
+ * links to. Edit Page asks for edit access to the page's folder; Edit
+ * Submitted Form for that on the form's page and for the forms right. Pure.
+ *
+ * @param array    $rows           pg_visitor_pages_join() rows
+ * @param array    $page_folders   page id => folder id
+ * @param array    $record_folders record id => folder id of the form's page
+ * @param callable $can_edit       takes a folder id
+ * @param bool     $manage_forms
+ * @return array
+ */
+function pg_visitors_pages_mark_opens(array $rows, array $page_folders, array $record_folders, $can_edit, $manage_forms)
+{
+    foreach ($rows as $key => $row) {
+        $record_id = (int) ($row['record_id'] ?? 0);
+        $folder_id = ($record_id > 0) ? ($record_folders[$record_id] ?? 0) : ($page_folders[(int) ($row['page_id'] ?? 0)] ?? 0);
+
+        $rows[$key]['opens'] = ((int) $folder_id > 0) && (($record_id === 0) || $manage_forms) && (bool) $can_edit((int) $folder_id);
+    }
+
+    return $rows;
+}
+
+/**
+ * pg_visitors_pages_mark_opens() for the signed-in person; a role above User
+ * opens every row.
+ *
+ * @param array $rows
+ * @param array $user validate_user()
+ * @return array
+ */
+function pg_visitors_pages_opens_for(array $rows, array $user)
+{
+    if ((int) $user['role'] < 3) {
+        return $rows;
+    }
+
+    $ids = function ($column) use ($rows) {
+        return implode(',', array_filter(array_map('intval', array_column($rows, $column)))) ?: '0';
+    };
+    $folders = array('page' => array(), 'record' => array());
+
+    foreach ((array) db_items("SELECT page_id, page_folder FROM page WHERE page_id IN (" . $ids('page_id') . ")") as $page) {
+        $folders['page'][(int) $page['page_id']] = (int) $page['page_folder'];
+    }
+
+    foreach ((array) db_items("SELECT forms.id, page.page_folder FROM forms INNER JOIN page ON page.page_id = forms.page_id WHERE forms.id IN (" . $ids('record_id') . ")") as $record) {
+        $folders['record'][(int) $record['id']] = (int) $record['page_folder'];
+    }
+
+    return pg_visitors_pages_mark_opens($rows, $folders['page'], $folders['record'], function ($folder_id) use ($user) {
+        return pg_folder_edit_access($folder_id, (int) $user['id'], (int) $user['role']) == true;
+    }, $user['manage_forms'] == true);
 }
 
 /**
@@ -261,6 +320,7 @@ function pg_visitors_section_pages(array $period, array $user)
 
     $by = pg_visitors_pages_sort_key(isset($_GET['pages_sort']) ? $_GET['pages_sort'] : '', $google);
     $top = array_slice(pg_visitor_pages_sort($rows, $by), 0, PG_VISITORS_PAGES_TOP, true);
+    $top = pg_visitors_pages_opens_for($top, $user);
 
     $range = prepare_form_data_for_output($from, 'date', false)
         . (($from === $to) ? '' : ' – ' . prepare_form_data_for_output($to, 'date', false));
