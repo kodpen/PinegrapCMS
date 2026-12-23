@@ -1122,6 +1122,18 @@ function ws_inbox_describe($viewer, $row)
         case 'meeting_soon':
             $event = ((int) ($row['event_id'] ?? 0) > 0) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) $row['event_id'] . "'") : null;
 
+            // Read after the meeting, as by somebody back from leave: when
+            // it was, and no call to join.
+            if (is_array($event) && ((int) $event['ends_at'] <= time())) {
+                return array(
+                    'title' => lang(array('string' => 'This meeting is over: {var:1}', 'vars' => mb_substr((string) $event['title'], 0, 150))),
+                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . date('H:i', (int) $event['starts_at']),
+                    'url'   => $base . 'workspace_calendar.php?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'],
+                    'icon'  => 'bi-camera-video',
+                    'join'  => '',
+                );
+            }
+
             return array(
                 'title' => lang(array('string' => 'Starting soon: {var:1}', 'vars' => is_array($event) ? mb_substr((string) $event['title'], 0, 150) : '')),
                 'body'  => is_array($event) ? lang(array('string' => 'At {var:1}. Tap to join.', 'vars' => date('H:i', (int) $event['starts_at']))) : '',
@@ -2070,7 +2082,26 @@ function ws_push_still_relevant($user_id, $inbox_id)
         return false;
     }
 
+    if (ws_push_outdated($row, time())) {
+        return false;
+    }
+
     return ws_inbox_row_visible(ws_rights_for_id($user_id), $row);
+}
+
+/**
+ * Has the moment a banner speaks of gone by while it waited? A meeting's
+ * "Starting soon" held through quiet hours or a leave is not worth waking a
+ * device for once the meeting is over; its line stays in the inbox.
+ *
+ * @param array $row ws_inbox row
+ * @param int   $now
+ * @return bool
+ */
+function ws_push_outdated($row, $now)
+{
+    return ((string) ($row['kind'] ?? '') === 'meeting_soon')
+        && ((int) db_value("SELECT ends_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'") <= (int) $now);
 }
 
 /**

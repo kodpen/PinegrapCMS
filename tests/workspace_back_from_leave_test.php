@@ -133,3 +133,42 @@ function test_workspace_back_from_leave_a_settled_approval_asks_nobody()
 	pg_assert_contains("ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) \$approval['message_id'], array((int) \$viewer['id']))",
 		workspace_back_from_leave_source('includes/workspace/approvals.php', 'ws_approval_decide'));
 }
+
+// A meeting of last week: its unread line says it is over and when it was,
+// offers no Join, and its held banner is not sent.
+function test_workspace_back_from_leave_a_meeting_that_is_over_is_not_starting_soon()
+{
+	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
+date_default_timezone_set("UTC");
+$event = array();
+function pg_schema_has($table, $column = "") { return false; }
+function db_item($sql) { global $event; return (strpos($sql, "ws_events") !== false) ? $event : null; }
+function db_items($sql) { return array(); }
+function db_value($sql) { global $event; return (strpos($sql, "ends_at") !== false) ? $event["ends_at"] : 0; }
+function db_values($sql) { return array(); }
+function ws_person_name($id) { return ""; }
+function ws_day_label($day) { return $day; }
+require $pg_dir . "/includes/workspace/notify.php";
+$row = array("id" => 5, "kind" => "meeting_soon", "actor_id" => 0, "channel_id" => 0, "message_id" => 0, "task_id" => 0, "event_id" => 9, "created_at" => 1);
+$look = function ($starts, $ends) use (&$event, $row) {
+	$event = array("id" => 9, "title" => "Stand-up", "starts_at" => $starts, "ends_at" => $ends, "meeting_url" => "https://meet.example.test/a");
+	return ws_inbox_describe(array("id" => 75, "member" => true), $row) + array("over" => ws_push_outdated($row, time()));
+};
+echo json_encode(array("past" => $look(1767607200, 1767609000), "soon" => $look(time() + 300, time() + 2100), "now" => $look(time() - 60, time() + 600),
+	"other" => ws_push_outdated(array("kind" => "mention") + $row, time())));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('This meeting is over: Stand-up', $run['past']['title'] ?? $run);
+	pg_assert_same('2026-01-05 10:00', $run['past']['body'], 'when it was, nothing to join');
+	pg_assert_same('', $run['past']['join']);
+	pg_assert_same(true, $run['past']['over'], 'its banner is not sent');
+	pg_assert_same('Starting soon: Stand-up', $run['soon']['title']);
+	pg_assert_same('https://meet.example.test/a', $run['soon']['join']);
+	pg_assert_same(array(false, false), array($run['soon']['over'], $run['now']['over']));
+	pg_assert_same('https://meet.example.test/a', $run['now']['join'], 'one going on can still be joined');
+	pg_assert_same(false, $run['other']);
+	pg_assert_contains('ws_push_outdated($row, time())', workspace_back_from_leave_source('includes/workspace/notify.php', 'ws_push_still_relevant'));
+}
