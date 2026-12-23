@@ -387,6 +387,10 @@ function test_workspace_personal_ical_midnight_end()
 	pg_assert_same(array('2026-11-09 22:00', '2026-11-10 00:00'), ws_personal_ical_test_placed(ws_personal_ical_place($grid, array($event('2026-11-09 22:00:00', '2026-11-10 01:00:00')))), 'past midnight it is on both days');
 	pg_assert_same(array('2026-11-10 00:00'), ws_personal_ical_test_placed(ws_personal_ical_place($grid, array($event('2026-11-10 00:00:00', '2026-11-10 00:00:00')))), 'a moment at midnight stays on its day');
 
+	$night = ws_personal_ical_place($grid, array($event('2026-11-09 22:00:00', '2026-11-10 01:00:00')));
+	pg_assert_same(array(false, true), array($night['2026-11-09']['events'][0]['continues'], $night['2026-11-10']['events'][0]['continues']), 'the later day says it began before');
+	pg_assert_same(array('2026-11-09', '2026-11-10'), array($night['2026-11-10']['events'][0]['first'], $night['2026-11-10']['events'][0]['last']));
+
 	$day_start = strtotime('2026-11-10 00:00:00');
 	$day_end = strtotime('2026-11-11 00:00:00');
 	pg_assert_false(ws_personal_ical_touches($event('2026-11-09 22:00:00', '2026-11-10 00:00:00'), $day_start, $day_end), 'the Today card leaves out yesterday\'s event ending at midnight');
