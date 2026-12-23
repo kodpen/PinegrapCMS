@@ -15112,70 +15112,83 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    // In the currency the order was charged in, as its receipt named it.
-    $amount_str   = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
     $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
-
-    $subject = lang(array(
-        'string' => 'Your order #{var:1} has been cancelled',
-        'vars'   => array($order_number),
-    ));
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about
     // payment money: an order that owes card money alone has its own.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
     $parts = pg_order_cancel_parts_of($order);
-    $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
-        return pg_order_money($order, $cents);
-    });
 
-    $refund_paragraph = '';
-    if ($refund_status === 'refunded') {
-        $refund_paragraph = '<p style="margin:0 0 12px;">'
-            . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
-            . '</p>';
-    } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
-        && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
-        $refund_paragraph = '<p style="margin:0 0 12px;">'
-            . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
-            . '</p>';
-    }
+    // The caller's row does not carry the language the customer ordered in.
+    $language = array('legal_acceptance' => pg_schema_has('orders', 'legal_acceptance')
+        ? db_value("SELECT legal_acceptance FROM orders WHERE id = '" . $order_id . "'")
+        : null);
 
-    $reason_paragraph = '';
-    if ($reason !== '') {
-        $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
-    }
+    // Staff cancel from the panel: the mail speaks the customer's language,
+    // not theirs.
+    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $parts) {
+        // In the currency the order was charged in, as its receipt named it.
+        $amount_str = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
 
-    $amount_paragraph = '';
-    if ($amount_str !== '') {
-        $amount_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Order Total')) . ':</strong> ' . h($amount_str) . '</p>';
-    }
-
-    $body = '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
-        . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
-        . '<h2 style="margin:0 0 16px;font-size:18px;color:#b02a37;">' . h(lang('Order Cancelled')) . '</h2>'
-        . '<p style="margin:0 0 12px;">' . h(lang('Hello')) . ($customer !== '' ? ' ' . h($customer) : '') . ',</p>'
-        . '<p style="margin:0 0 12px;">'
-        . h(lang(array(
-            'string' => 'Your order #{var:1} has been cancelled.',
+        $subject = lang(array(
+            'string' => 'Your order #{var:1} has been cancelled',
             'vars'   => array($order_number),
-        ))) . '</p>'
-        . $amount_paragraph
-        . $reason_paragraph
-        . $refund_paragraph
-        . $parts_rows
-        . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
-        . '</div></body></html>';
+        ));
+
+        $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
+            return pg_order_money($order, $cents);
+        });
+
+        $refund_paragraph = '';
+        if ($refund_status === 'refunded') {
+            $refund_paragraph = '<p style="margin:0 0 12px;">'
+                . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
+                . '</p>';
+        } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
+            && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
+            $refund_paragraph = '<p style="margin:0 0 12px;">'
+                . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
+                . '</p>';
+        }
+
+        $reason_paragraph = '';
+        if ($reason !== '') {
+            $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
+        }
+
+        $amount_paragraph = '';
+        if ($amount_str !== '') {
+            $amount_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Order Total')) . ':</strong> ' . h($amount_str) . '</p>';
+        }
+
+        $body = '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
+            . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
+            . '<h2 style="margin:0 0 16px;font-size:18px;color:#b02a37;">' . h(lang('Order Cancelled')) . '</h2>'
+            . '<p style="margin:0 0 12px;">' . h(lang('Hello')) . ($customer !== '' ? ' ' . h($customer) : '') . ',</p>'
+            . '<p style="margin:0 0 12px;">'
+            . h(lang(array(
+                'string' => 'Your order #{var:1} has been cancelled.',
+                'vars'   => array($order_number),
+            ))) . '</p>'
+            . $amount_paragraph
+            . $reason_paragraph
+            . $refund_paragraph
+            . $parts_rows
+            . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
+            . '</div></body></html>';
+
+        return array('subject' => $subject, 'body' => $body);
+    });
 
     return email(array(
         'to'                 => $to,
         'to_name'            => $customer,
         'from_name'          => $from_name,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => $subject,
+        'subject'            => $mail['subject'],
         'format'             => 'html',
-        'body'               => $body,
+        'body'               => $mail['body'],
         'type'               => 'system',
         // A bulk cancel would wait on the mail server once per order.
         'source'             => 'order:' . $order_id,
