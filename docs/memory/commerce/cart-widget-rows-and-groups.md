@@ -26,7 +26,7 @@ description: Cart widget row types (donation, offer gift, normal), pending offer
 - `has_shipping_charge` is not the express order's `has_shipping_cost`, which there means "the cart needs shipping".
 - Both starter layouts (`_pg_st_cart_summary()`, `style_designer.src.js`) carry the row after Tax.
 - A saved layout with `__cart_total` and no `__cart_shipping` anywhere gets one at render, right before the row of the Total: `pg_cart_add_shipping_row()` copies its Subtotal row, else draws the starter's. Nothing is saved; a layout that holds the token, hidden or not, stays as it is.
-- Before, a cart reopened after the shipping step showed a Total higher than its rows (#18946).
+- Before, a cart reopened after the shipping step showed a Total higher than its rows (#18946, fixed by #19009).
 - A cost gone stale after the cart changed is still shown; the Checkout button's check decides.
 
 ## How are group heading bands built?
