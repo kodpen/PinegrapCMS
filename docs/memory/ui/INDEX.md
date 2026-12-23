@@ -635,6 +635,7 @@
 - image-editor-subject-brushes.md: The Artifact Canvas's Keep and Remove brushes on a selected subject (E28b, #6889): strokes as hard labels of a new cut, and the guided-filter soft edge of the layers made from it
 - image-editor-subject.md: The Artifact Canvas's Select subject (E28a, #6841): own GrabCut and Boykov-Kolmogorov max-flow in a worker, the start box, the subject op in doc.selection [decision: here]
 - image-editor-svg-motion.md: Motion in a saved SVG (AN10): layer groups pgm-n, the numbers M.svgMotion() sends, the @keyframes style the server writes, reduced motion, what reopening keeps [decision: decisions-made-product-15.md]
+- image-editor-svg-picture-frame.md: How large the picture of an svg layer is in a save, in the editor and on the server: the box grown by strokes, line ends, markers, filters and letters; an imported SVG clipped to its own frame
 - image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root or prefixed to reach use copies, what it refuses
 - image-editor-svg.md: The Artifact Canvas's SVG files: opened as layers on a transparent artboard, saved as SVG through the allowlist sanitizer pg_svg_sanitize()
 - image-editor-tabler.md: Tabler Icons beside Bootstrap Icons in the Artifact Canvas's Sticker tool (AC12): the set switch, the shipped file and its MIT licence, the svg path layer, its colour and stroke width
