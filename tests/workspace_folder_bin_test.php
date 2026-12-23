@@ -148,7 +148,6 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_API_PANEL', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', 'time');
 $GLOBALS['pdo'] = $pdo;
 $GLOBALS['log'] = array();
 $GLOBALS['stuck'] = false;
@@ -165,7 +164,8 @@ function pg_log_lang($text) { return lang($text); }
 function db($sql) {
 	// A move the database does not make.
 	if ($GLOBALS['stuck'] && preg_match('/UPDATE folder\s+SET\s+folder_parent/', $sql)) { return false; }
-	$GLOBALS['pdo']->exec($sql);
+	// SQLite has no UNIX_TIMESTAMP(), and PDO::sqliteCreateFunction() is deprecated from PHP 8.5.
+	$GLOBALS['pdo']->exec(str_replace('UNIX_TIMESTAMP()', (string) time(), $sql));
 	return true;
 }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
