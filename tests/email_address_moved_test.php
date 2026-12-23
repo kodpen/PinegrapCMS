@@ -74,7 +74,7 @@ function test_email_keep_opt_out_wins()
 function test_staff_address_change_keeps_the_address_opted_out()
 {
 	$edit = _email_moved_source('edit_contact.php');
-	pg_assert_contains("if (pg_email_given(\$stored_contact['email_address'] ?? '', \$_POST['email_address']) && !pg_email_opt_in_answered(\$stored_contact['opt_in'] ?? 0, \$columns['opt_in'])) { pg_email_keep_opt_out((int) \$contact_id, \$_POST['email_address']); } else { pg_contact_form_sync_opt_in(", $edit, 'Edit Contact');
+	pg_assert_contains("} elseif (pg_email_given(\$stored_contact['email_address'] ?? '', \$_POST['email_address'])) { pg_email_keep_opt_out((int) \$contact_id, \$_POST['email_address']); }", $edit, 'Edit Contact, the switch left alone');
 
 	$list = _email_moved_source('includes/fn/contact_list_edit.php');
 	pg_assert_contains("if (\$field === 'opt_in') { pg_contact_form_sync_opt_in(", $list, 'the list passes on a switched opt-in');

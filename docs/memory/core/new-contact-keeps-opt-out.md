@@ -20,8 +20,8 @@ module: email_address_moved
 - Cannot meet one: an address typed into Create Campaign and the shop import (`includes/import/write_contact.php`) add a contact only when no contact has the address.
 - Chat and bookings add no contact.
 
-## What was left?
-- Edit Contact gives its "Opt-In Status" to every contact of the address on each save (`pg_contact_form_sync_opt_in()`), also when the switch was not moved: a contact that starts at 0 beside a subscribed one switches that one off there.
+## Does Edit Contact pass a new contact's 0 on?
+- No: a save that did not move "Opt-In Status" writes no status (`edit-contact-opt-in-moved.md`).
 
 Test: `tests/new_contact_opt_out_test.php`, `tests/opt_in_not_asked_test.php`.
 
