@@ -147,6 +147,47 @@ function test_office_three_people_leaving_the_page_asks()
 	pg_assert_contains('!(fileEdit && (fileEdit.saving || fileEditDirty()))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the file window');
 }
 
+// A file renamed or written over while a save was being built.
+function test_office_three_people_save_meets_a_file_moved_meanwhile()
+{
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	$directory = sys_get_temp_dir() . '/pgo3p_' . bin2hex(random_bytes(6));
+	mkdir($directory);
+	$path = $directory . '/fiyat.xlsx';
+	$fail = function ($code) { return array('ok' => false, 'code' => $code); };
+	$write = function ($meanwhile) use ($path) {
+		return function ($zip, $spool) use ($meanwhile) {
+			$meanwhile();
+			return array('ok' => true, 'parts' => array('docProps/extra.xml' => $spool('<a/>')), 'changed' => 1);
+		};
+	};
+
+	file_put_contents($path, pg_office_new_bytes('xlsx'));
+	$saved = pg_office_save_package($path, pg_office_version($path), $directory, $fail, $write(function () {}));
+	pg_assert_true($saved['ok'], 'an untouched file is saved');
+
+	$other = 'written by somebody else';
+	$saved = pg_office_save_package($path, pg_office_version($path), $directory, $fail, $write(function () use ($path, $other) { file_put_contents($path, $other); }));
+	pg_assert_same('changed', $saved['code'], 'written over meanwhile');
+	pg_assert_same($other, file_get_contents($path), 'the other file stays');
+
+	file_put_contents($path, pg_office_new_bytes('xlsx'));
+	$moved = $directory . '/yeni.xlsx';
+	$saved = pg_office_save_package($path, pg_office_version($path), $directory, $fail, $write(function () use ($path, $moved) { rename($path, $moved); }));
+	pg_assert_same('changed', $saved['code'], 'renamed meanwhile');
+	pg_assert_true(!file_exists($path), 'no second file under the old name');
+
+	foreach (glob($directory . '/*') as $left) {
+		pg_assert_same($moved, $left, 'nothing else is left behind');
+		unlink($left);
+	}
+
+	rmdir($directory);
+}
+
 // A save whose answer was lost is sent again as the same save: neither a
 // second copy in the channel nor "changed after you opened it" for one's own.
 function test_office_three_people_lost_answer_is_not_a_second_save()
