@@ -182,7 +182,7 @@ function test_tax_rate_boxes_keep_the_comma_typed()
 		pg_assert_same(0, preg_match('/^(?:' . $match[1] . ')$/', $typed), $typed . ' is stopped at the box');
 	}
 
-	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rate', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut') as $file => $name) {
+	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rate', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut', 'product_builder.php' => 'tax_rate') as $file => $name) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same(1, preg_match('/<input <?\??[^<>]*pg_tax_rate_box_attributes\(\)[^<]*name="' . $name . '"/', $source), $file . ' draws the shared box');
 	}
@@ -239,4 +239,35 @@ function test_order_refund_amount_keeps_the_comma_typed()
 	$refusal = strpos($source, '} elseif (!is_numeric($typed_refund_amount)) {');
 	pg_assert_true($refusal !== false, 'an unreadable amount is refused');
 	pg_assert_true($refusal < strpos($source, "pg_payment_call(\$refund_driver, 'refund'", $refusal), 'before the payment service is asked');
+}
+
+// The rows of the variant table on Create Product: "12,50" was saved as
+// 1.250,00. A row is filled in the panel's format, and what is written in it
+// is read back as the same price by the script and by the save.
+function test_variant_prices_keep_the_comma_typed()
+{
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'));
+
+	pg_assert_same(1, preg_match("/'<input ([^\n]*)class=\"form-control pg-pb-v-price\"/", $source, $match), 'the box is found');
+	pg_assert_contains('type="text"', $match[1], 'it keeps the comma typed in it');
+	pg_assert_contains('inputmode="decimal"', $match[1], 'it opens the decimal keyboard');
+	pg_assert_same(0, preg_match('/(?:\$price\.val\(|price = )\([^\n]*toFixed\(2\);/', $source), 'no row is filled with a point of its own');
+
+	$functions = '';
+
+	foreach (array('priceToNumber', 'typedPrice', 'matrixPrice') as $name) {
+		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match), $name . '() is found');
+		$functions .= $match[0] . "\n";
+	}
+
+	$run = 'var cfg = {moneySeparators: {decimal: ",", thousands: "."}};' . $functions
+		. 'var tr = [typedPrice(12.5), matrixPrice("1.234,56"), matrixPrice("1.250"), matrixPrice(""), priceToNumber(typedPrice(1234.5))];'
+		. 'cfg = {}; console.log(JSON.stringify(tr.concat([typedPrice(12.5), matrixPrice("1,234.56")])));';
+	$answer = typed_number_boxes_js($run);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('12,50', '1234,56', '1250,00', '0', 1234.5, '12.50', '1234.56'), $answer);
 }

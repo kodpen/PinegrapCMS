@@ -2681,7 +2681,7 @@
         if (!activeRules) {
 
             if ($row.attr('data-price-auto') === '1') {
-                $price.val((base / 100).toFixed(2));
+                $price.val(typedPrice(base / 100));
                 $row.removeAttr('data-price-auto');
             }
 
@@ -2698,7 +2698,7 @@
 
         var result = pgPriceRuleCompute(base, activeRules, $row.data('combo') || []);
 
-        $price.val((result.cents / 100).toFixed(2));
+        $price.val(typedPrice(result.cents / 100));
         $row.attr('data-price-auto', '1');
         $manual.addClass('d-none').removeClass('d-inline-flex');
 
@@ -2954,7 +2954,7 @@
         var price;
 
         if (priced) {
-            price = (priced.cents / 100).toFixed(2);
+            price = typedPrice(priced.cents / 100);
         } else if ((saved.price !== undefined) && !(saved.priceAuto && !activeRules)) {
             price = saved.price;
         } else {
@@ -3001,13 +3001,14 @@
             '<td class="d-block lg:d-table-cell align-middle">' +
             cellLabel(label('Unit Price')) +
             '<div class="input-group input-group-sm">' +
-            '<input type="number" step="0.01" min="0" class="form-control pg-pb-v-price" value="' + esc(price) + '"' + cellName('Unit Price', combo) + ' />' +
+            '<input type="text" inputmode="decimal" autocomplete="off" class="form-control pg-pb-v-price" value="' + esc(price) + '"' + cellName('Unit Price', combo) + ' />' +
             /* Not escaped: the currency symbol is a setting, and for most
                non-Latin currencies it is stored as an HTML entity ("&#8378;"
                for the lira). Escaping it prints the entity instead of the
                symbol. Every legacy screen outputs it raw. */
             '<span class="input-group-text">' + symbol + '</span>' +
             '</div>' +
+            '<div class="invalid-feedback"></div>' +
             /* What the rules did to this row, or that the operator overrode
                them. Both stay hidden while there are no rules. */
             '<div class="small mt-1 pg-pb-v-formula' +
@@ -3243,14 +3244,24 @@
         return parseFloat(value);
     }
 
-    /* The product price as a matrix row's number box takes it (1234.56): the
-       price box writes it in the panel language (1.234,56 on a Turkish
-       panel), which a number box refuses and leaves empty. */
+    /* An amount as a matrix row's price box shows it: two decimals, the
+       panel's decimal mark, no grouping (1234,56 on a Turkish panel).
+       priceToNumber() here and pg_pb_price_to_cents() on the save read it
+       back as the same amount. */
+    function typedPrice(amount) {
+
+        var seps = cfg.moneySeparators || { decimal: '.', thousands: ',' };
+
+        return amount.toFixed(2).replace('.', seps.decimal);
+    }
+
+    /* The product price as a matrix row starts with it: the price box groups
+       thousands (1.234,56), a row does not. */
     function matrixPrice(value) {
 
         var number = priceToNumber(value);
 
-        return isNaN(number) ? '0' : number.toFixed(2);
+        return isNaN(number) ? '0' : typedPrice(number);
     }
 
     /* Formatted the way prepare_amount() formats, because that is what the
@@ -4045,14 +4056,67 @@
 
         var $feedback = $field.siblings('.invalid-feedback');
 
+        /* Under an input group the sentence follows the group, out of reach
+           of the rule that shows it, so it is shown by class. */
+        if (!$feedback.length) {
+            $feedback = $field.closest('.input-group').siblings('.invalid-feedback').addClass('d-block');
+        }
+
         if ($feedback.length && message) {
             $feedback.text(message);
         }
     }
 
     $(document).on('input change', '.is-invalid', function () {
-        $(this).removeClass('is-invalid');
+        $(this).removeClass('is-invalid').closest('.input-group').siblings('.invalid-feedback').removeClass('d-block');
     });
+
+    /* Why a row's price cannot be stored, as a label key, '' when it can:
+       the twin of pg_pb_variant_prices_problem() in product_builder.php. */
+    function rowPriceProblem(value) {
+
+        value = String(value === undefined || value === null ? '' : value).trim();
+
+        if (value === '') {
+            return '';
+        }
+
+        if (/^-/.test(value) && /[1-9]/.test(value)) {
+            return 'price_negative';
+        }
+
+        if (!/[0-9]/.test(value) || /[0-9][^0-9.,\s]+[0-9]/.test(value)) {
+            return 'price_not_number';
+        }
+
+        return (Math.round(priceToNumber(value) * 100) > 2147483647) ? 'price_too_large' : '';
+    }
+
+    /* Whether a bundle discount can be stored: the twin of
+       pg_pb_bundle_discount_problem() in product_builder.php. */
+    function discountReadable(value) {
+
+        value = String(value === undefined || value === null ? '' : value).trim();
+
+        if (value === '') {
+            return true;
+        }
+
+        value = value.replace(/^\s*%|%\s*$/, '').trim().replace(/,/g, '.');
+
+        return /^\+?([0-9]+\.?[0-9]*|\.[0-9]+)$/.test(value) && (parseFloat(value) <= 100);
+    }
+
+    /* Stop a save at a field: "Go back" from the server's refusal would come
+       back without the variant rows, which only the script draws. */
+    function stopSubmit(event, $field, message) {
+
+        event.preventDefault();
+        markInvalid($field, message);
+        $field[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $field.trigger('focus');
+        return false;
+    }
 
     /* ---------------------------------------------------------- serialise */
 
@@ -4258,6 +4322,25 @@
             blankRow[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
             blankRow.trigger('focus');
             return false;
+        }
+
+        var priceProblem = '';
+        var $badPrice    = $('#pg_pb_matrix .pg-pb-v-price').filter(function () {
+            priceProblem = priceProblem || rowPriceProblem($(this).val());
+            return rowPriceProblem($(this).val()) !== '';
+        }).first();
+
+        if ($badPrice.length) {
+            return stopSubmit(event, $badPrice, label(priceProblem));
+        }
+
+        /* The discount counts only while the bundle is on and its price is
+           the sum of its products; the box is hidden otherwise. */
+        var $discount = $('#bundle_discount');
+
+        if ($discount.length && $('#bundle').prop('checked') && ($('#bundle_pricing').val() === 'sum') &&
+            !discountReadable($discount.val())) {
+            return stopSubmit(event, $discount, '');
         }
 
         $('#variants_json').val(JSON.stringify(collectVariants()));
