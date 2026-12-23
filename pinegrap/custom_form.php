@@ -951,6 +951,15 @@ if ($liveform->check_form_errors() == false) {
 
                     if ($field['contact_field'] == 'opt_in') {
                         $contact_opt_in_asked = $field_asked;
+
+                        // A 0 out of a field the visitor did not see is no
+                        // answer, unless staff filled the field in.
+                        if (
+                            pg_contact_unasked_ready()
+                            && ($field_asked || (($field['office_use_only'] == 1) && $office_use_only) || ((int) $liveform->get_field_value($field['id']) === 1))
+                        ) {
+                            $sql_update_contact .= "opt_in_unasked = '0', ";
+                        }
                     }
                 }
             }

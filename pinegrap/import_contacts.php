@@ -315,8 +315,11 @@ if (!$_POST) {
     // Rows changed or skipped, as array(line, reason).
     $problems = array();
 
+    // Without the column only the switch answers: off, nobody was asked.
+    $asked_opt_in = pg_contact_opt_in_columns($opt_in_agreed === '1', true, $opt_in_agreed);
+
     // The insert's values for one row, its problems added to $problems.
-    $contact_values = function ($row, $line) use ($column_names, $columns, $column_lengths, $opt_in_key, $opt_in_agreed, &$problems) {
+    $contact_values = function ($row, $line) use ($column_names, $columns, $column_lengths, $opt_in_key, $asked_opt_in, &$problems) {
         $data_list = '';
 
         foreach ($column_names as $key => $column) {
@@ -339,7 +342,7 @@ if (!$_POST) {
         }
 
         if ($opt_in_key === false) {
-            $data_list .= "'" . pg_contact_import_opt_in(false, '', $opt_in_agreed)['value'] . "', ";
+            $data_list .= "'" . implode("', '", $asked_opt_in) . "', ";
         }
 
         return $data_list;
@@ -356,7 +359,7 @@ if (!$_POST) {
         $column_list .= "$value, ";
     }
     if ($opt_in_key === false) {
-        $column_list .= 'opt_in, ';
+        $column_list .= implode(', ', array_keys($asked_opt_in)) . ', ';
     }
     $column_list .= 'user, timestamp';
     
@@ -479,12 +482,12 @@ if (!$_POST) {
                     // if e-mail address exists
                     if (isset($email_address_key) && ($row[$email_address_key] != '')) {
                         // check to see if contact should be opted out
-                        $query = "SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = ?) AND (id != ?)";
+                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = ?) AND (id != ?)";
                         $result = db_q($query, array((string) $row[$email_address_key], (string) $contact_id)) or output_error('Query failed.');
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
-                            $query = "UPDATE contacts SET opt_in = 0 WHERE (id = ?) AND (opt_in = 1)";
+                            $query = "UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE (id = ?) AND (opt_in = 1)";
                             $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
                             $kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));
                         }

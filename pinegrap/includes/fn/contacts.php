@@ -685,7 +685,7 @@ function pg_contact_merge_optional_columns(array $present)
 {
     $columns = array();
 
-    foreach (array('iys_email_status', 'iys_sms_status') as $column) {
+    foreach (array('iys_email_status', 'iys_sms_status', 'opt_in_unasked') as $column) {
         if (!empty($present[$column])) {
             $columns[] = $column;
         }
@@ -1317,6 +1317,7 @@ function pg_contact_merge_schema_columns()
     return array(
         'iys_email_status' => pg_schema_has('contacts', 'iys_email_status'),
         'iys_sms_status'   => pg_schema_has('contacts', 'iys_sms_status'),
+        'opt_in_unasked'   => pg_contact_unasked_ready(),
     );
 }
 
@@ -1623,29 +1624,21 @@ function merge_contacts($contacts, &$refused = array())
                 }
                 // sort the orphans to merge array by last modified
                 array_multisort($orphans_to_merge_sort_order, SORT_DESC, $orphans_to_merge);
-                // loop through orphans to merge to get the child's new opt in status,
-                // and increment the merged contacts counter
-                foreach ($orphans_to_merge as $orphan_to_merge) {
-                    // if the child's new opt in status is not already set to opt out,
-                    // and if this orphan's opt in status is set to opt out then set the child's new opt in status to be opt out
-                    if (($child['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
-                        $child['opt_in'] = 0;
-                    }
-                    // increment the merged contacts counter, this number will be used when outputting a notice to the user
-                    $merged_contacts_counter++;
-                }
+                // the child's new opt-in status, a refusal of any of them first
+                $opt_in = pg_contact_merged_opt_in(array_merge(array($child), $orphans_to_merge));
+                // the merged contacts counter is used when outputting a notice to the user
+                $merged_contacts_counter += count($orphans_to_merge);
                 // The child's blank columns take the merged contacts' values
                 // (newest first), as in the branch without an account below:
                 // the merged rows are deleted, so a phone, tax id or picture
                 // only they held would be lost.
-                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'timestamp', 'user'));
+                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'opt_in_unasked', 'timestamp', 'user'));
                 // if the newest orphan is newer than the child then update the timestamp and last modified user
                 if ($orphans_to_merge[0]['timestamp'] > $child['timestamp']) {
                     $child['timestamp'] = $orphans_to_merge[0]['timestamp'];
                     $child['user'] = $orphans_to_merge[0]['user'];
                 }
-                pg_contact_merge_write($child['id'], array_column($orphans_to_merge, 'id'), $child_filled + array(
-                    'opt_in'    => $child['opt_in'],
+                pg_contact_merge_write($child['id'], array_column($orphans_to_merge, 'id'), $child_filled + $opt_in + array(
                     'timestamp' => $child['timestamp'],
                     'user'      => $child['user'],
                 ));
@@ -1689,19 +1682,12 @@ function merge_contacts($contacts, &$refused = array())
                 // the first value of the other orphans (newest first). An
                 // integer column at 0 counts as blank, so the picture's
                 // file_id is carried as well.
-                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'timestamp'));
-                // loop through orphans to merge to get the remaining orphan's new opt in status,
-                // and increment the merged contacts counter
-                foreach ($orphans_to_merge as $orphan_to_merge) {
-                    // get the remaining orphans new opt in status
-                    if (($remaining_orphan['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
-                        $remaining_orphan['opt_in'] = 0;
-                    }
-                    // increment the merged contacts counter, this number will be used when outputting a notice to the user
-                    $merged_contacts_counter++;
-                }
-                pg_contact_merge_write($remaining_orphan['id'], array_column($orphans_to_merge, 'id'), $remaining_orphans_fields_to_update + array(
-                    'opt_in'    => $remaining_orphan['opt_in'],
+                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'opt_in_unasked', 'timestamp'));
+                // the remaining orphan's new opt-in status, a refusal of any of them first
+                $opt_in = pg_contact_merged_opt_in(array_merge(array($remaining_orphan), $orphans_to_merge));
+                // the merged contacts counter is used when outputting a notice to the user
+                $merged_contacts_counter += count($orphans_to_merge);
+                pg_contact_merge_write($remaining_orphan['id'], array_column($orphans_to_merge, 'id'), $remaining_orphans_fields_to_update + $opt_in + array(
                     'timestamp' => $remaining_orphan['timestamp'],
                 ));
             }
@@ -2169,8 +2155,16 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     } else {
         // The form asks for no opt-in, so the new contact starts opted out; the
         // other contacts of the address keep theirs.
-        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, opt_in, file_id, user, timestamp)
-            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . pg_consent_contact_opt_in(false, true, 0) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
+        db("INSERT INTO contacts
+            SET
+                first_name = '" . e($first) . "',
+                last_name = '" . e($last) . "',
+                mobile_phone = '" . e($phone) . "',
+                email_address = '" . e((string) $user['user_email']) . "',
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                file_id = '" . $file_id . "',
+                user = '" . $user_id . "',
+                timestamp = UNIX_TIMESTAMP()");
 
         $contact_id = (int) mysqli_insert_id(db::$con);
 

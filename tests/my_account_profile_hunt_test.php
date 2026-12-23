@@ -49,7 +49,7 @@ function test_my_account_profile_new_contact_has_the_account_address()
 	$insert = substr($insert, 0, strpos($insert, 'pg_audience_door_join'));
 
 	pg_assert_contains('email_address = ?', $insert, 'the account address is written');
-	pg_assert_contains('opt_in = ?', $insert, 'the opt-in is written, not left to the column default 1');
+	pg_assert_contains('array_keys($pg_opt_in)', $insert, 'the opt-in is written, not left to the column default 1');
 	pg_assert_contains('pg_announce_contact_created(', $insert, 'the new contact is announced');
 	pg_assert_contains('user_email', substr($source, 0, strpos($source, 'INSERT INTO contacts')), 'the account address is read');
 }
@@ -58,11 +58,15 @@ function test_my_account_profile_new_contact_has_the_account_address()
 // already has on its other contacts (one status an address), else none.
 function test_my_account_profile_new_contact_opt_in()
 {
-	pg_assert_same('0', pg_my_account_profile_new_contact_opt_in(null), 'no other contact: not opted in');
-	pg_assert_same('0', pg_my_account_profile_new_contact_opt_in(false), 'no row: not opted in');
-	pg_assert_same('0', pg_my_account_profile_new_contact_opt_in('0'), 'the address opted out');
-	pg_assert_same('1', pg_my_account_profile_new_contact_opt_in('1'), 'the address opted in');
-	pg_assert_same('1', pg_my_account_profile_new_contact_opt_in(1), 'an integer status');
+	$opt_in = function ($refused, $opted_in) {
+		return pg_my_account_profile_new_contact_opt_in($refused, $opted_in)['opt_in'];
+	};
+
+	pg_assert_same('0', $opt_in(null, null), 'no other contact: not opted in');
+	pg_assert_same('0', $opt_in(0, 0), 'only contacts nobody asked: not opted in');
+	pg_assert_same('0', $opt_in('1', '0'), 'the address opted out');
+	pg_assert_same('0', $opt_in('1', '2'), 'a refusal wins');
+	pg_assert_same('1', $opt_in('0', '1'), 'the address opted in');
 }
 
 // A post from the default screen or a page's custom layout (no pg_controls)

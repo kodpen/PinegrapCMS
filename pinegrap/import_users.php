@@ -1059,8 +1059,8 @@ if (!$_POST) {
 
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
-        if (db_value("SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
-            db("UPDATE contacts SET opt_in = 0 WHERE id = '$contact_id'");
+        if (db_value("SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
+            db("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE id = '$contact_id'");
 
             if ($opted_in) {
                 $kept_opted_out++;

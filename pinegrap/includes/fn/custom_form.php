@@ -346,7 +346,7 @@ function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
  * @param bool $is_new            the submission created the contact
  * @param bool $opt_in_asked      a field bound to opt_in was on the form
  * @param bool $sign_up_list      the form's group has e-mail subscription on
- * @param bool $address_opted_out another contact with the address has opt_in 0
+ * @param bool $address_opted_out another contact with the address refused
  * @return bool
  */
 function pg_cf_new_contact_keeps_opt_out($is_new, $opt_in_asked, $sign_up_list, $address_opted_out)
@@ -386,13 +386,13 @@ function pg_cf_new_contact_keep_opt_out($contact_id, $opt_in_asked, $form_group_
         WHERE
             (email_address = '" . e($email) . "')
             AND (id != '" . $contact_id . "')
-            AND (opt_in = 0)") > 0;
+            AND " . pg_contact_refused_sql()) > 0;
 
     if (!pg_cf_new_contact_keeps_opt_out(true, $opt_in_asked, $sign_up_list, $address_opted_out)) {
         return false;
     }
 
-    db("UPDATE contacts SET opt_in = '0' WHERE id = '" . $contact_id . "'");
+    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE id = '" . $contact_id . "'");
 
     return true;
 }
