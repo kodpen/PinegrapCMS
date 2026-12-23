@@ -111,3 +111,20 @@ function test_course_blocks_js_pressed_button_keeps_the_focus()
 	pg_assert_same(array(false, '', false, false), $res[2], 'the marks go with the lock');
 	pg_assert_same(array(false, '', false, false), $res[3]);
 }
+
+// A lesson taken out of the course or off the site while a member has it open
+// is said so, and a draft lesson has a badge of its own.
+function test_course_blocks_js_lesson_not_available()
+{
+	$labels = pg_course_blocks_labels();
+	pg_assert_true(isset($labels['Gone'], $labels['Away']), 'both have their words');
+
+	$res = course_blocks_js_test_node('var L = {Gone: "gone", Away: "away", Failed: "failed", Open: "open"};'
+		. ' out = [C.refusal(L, {error: "lesson"}, 404), C.refusal(L, {error: "off"}, 404), C.stateText(L, {state: "away"})];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('gone', 'failed', 'away'), $res);
+}

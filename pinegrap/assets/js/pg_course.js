@@ -72,11 +72,13 @@
     }
 
     // The words a refused press shows. A member whose session ended is
-    // asked to sign in again and one whose access ended is told so: trying
-    // again cannot help either of them.
+    // asked to sign in again, one whose access ended is told so, and so is one
+    // whose lesson was taken out of the course or off the site while they had
+    // it open: trying again cannot help any of them.
     function refusal(labels, answer, status) {
         var error = answer && answer.error;
         if (error === 'quiz') return text(labels, 'Quiz', answer.need);
+        if (error === 'lesson') return text(labels, 'Gone');
         if (error === 'closed') return text(labels, 'Closed');
         if (error === 'sign_in' || status === 401) return text(labels, 'Sign in');
         if (error === 'access') return text(labels, 'Access');
