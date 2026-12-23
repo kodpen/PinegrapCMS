@@ -5371,8 +5371,9 @@ function _pg_member_apply_tokens($rendered, $values)
 // dropped and the word is printed as a notice on the form's own liveform,
 // so it lands exactly where errors would have. $sections are the widget's
 // section names, $tokens its link tokens; both are emptied so nothing is
-// left pointing at a sign-in the visitor no longer needs.
-function _pg_member_render_signed_in(&$tree, $form, $form_name, $send_to, $page_url, $sections, $tokens, $values)
+// left pointing at a sign-in the visitor no longer needs. $body is what the
+// widget has for a signed-in visitor, printed after the messages.
+function _pg_member_render_signed_in(&$tree, $form, $form_name, $send_to, $page_url, $sections, $tokens, $values, $body = '')
 {
     $software   = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '');
     // The token lets logout.php sign the member out at once instead of asking
@@ -5395,6 +5396,7 @@ function _pg_member_render_signed_in(&$tree, $form, $form_name, $send_to, $page_
     _pg_member_drop_empty_links($tree, $empty_tokens);
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, $form_name);
+    _pg_inject_html_after_messages($tree, $body);
 
     $rendered = trim(_render_tree_node($tree, 0, 0));
     $form->remove();
@@ -10362,12 +10364,18 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
 
     // Signed in: the form would open a second account. The notice an
     // activation just left prints with it; an editor still sees the form.
+    // An account without a running membership links one by member number.
     if ($mode !== 'edit' && _pg_member_session_signed_in()) {
+        $link_form = '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
+        if (!pg_preview_as_viewer()['preview'] && (USER_MEMBER != true) && pg_membership_link_visitor()) {
+            $link_form = '<div class="mb-4">' . pg_membership_link_screen($lf, h($software . '/membership_entrance.php'), $send_to, 'custom', $page_url, $widget_id) . '</div>';
+        }
         return _pg_member_render_signed_in($tree, $lf, 'membership_entrance', $send_to, $page_url,
             array('password_rules', 'google_signup', 'login_link'),
             array('__login_url', '__google_signup_url'),
             array('__site_name' => h($site_name), '__member_id_label' => h($id_label), '__login_url' => h($login_url),
-                  '__opt_in_label' => h(defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '')));
+                  '__opt_in_label' => h(defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '')), $link_form);
     }
 
     // Back from Google with no account: say what is left to do, prefill what
