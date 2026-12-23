@@ -1881,18 +1881,22 @@ function get_shipping_methods($properties) {
                 $items[$key]['shipping_methods'][] = $shipping_method_id;
             }
             
-            // if $smallest_transit_for_order_items has not been set yet or this order item has the smallest transit,
-            // update smallest transit and remember order item that has the smallest transit
-            if ((isset($smallest_transit_for_order_items) == false) || ($largest_transit_for_order_item < $smallest_transit_for_order_items)) {
-                $smallest_transit_for_order_items = $largest_transit_for_order_item;
-                $order_item_with_smallest_transit = $key;
-            }
+            $items[$key]['largest_transit'] = $largest_transit_for_order_item;
             
             /* end: get valid shipping methods for order item and find largest base transit days */
         }
         
-        // valid shipping methods are all valid shipping methods for order item with smallest largest transit
-        $shipping_methods = $items[$order_item_with_smallest_transit]['shipping_methods'];
+        // the methods of the order item with the smallest largest transit, or none when an order item has no method at all
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+        $forced_methods = pg_forced_shipping_methods($items);
+        $shipping_methods = $forced_methods['shipping_methods'];
+
+        if ($forced_methods['unserved'] !== null) {
+            return array(
+                'status' => 'error',
+                'code' => 'line_without_method',
+                'message' => pg_forced_shipping_unserved_text($items[$forced_methods['unserved']]));
+        }
     }
 
     /* end: if necessary, work out issue with no intersecting shipping methods being found for all products */

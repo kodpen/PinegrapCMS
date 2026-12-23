@@ -159,7 +159,7 @@ function test_form_saved_once_add_comment_asks_before_it_writes()
 	pg_assert_true($ask !== false, 'asks');
 	pg_assert_true($ask > strpos($source, 'validate_token_field()'), 'after the form token');
 
-	foreach (array('validate_captcha_answer(', 'pg_review_eligibility(', 'pg_file_copy_new(', '"INSERT INTO comments (', 'email(array(') as $step) {
+	foreach (array('validate_captcha_answer(', 'pg_review_eligibility(', 'pg_photo_copy_new(', '"INSERT INTO comments (', 'email(array(') as $step) {
 		pg_assert_true($ask < strpos($source, $step), 'before ' . $step);
 	}
 }

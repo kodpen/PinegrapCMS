@@ -334,6 +334,7 @@ function test_record_new_values_number()
 	);
 
 	pg_assert_same(array(7 => '12.5', 8 => '7', 9 => 'ten'), pg_rec_new_values($asked, array(7 => '12,5', 8 => ' 7 ', 9 => 'ten')), 'a comma and spaces as the screen writes them; a word left to the writer\'s check');
+	pg_assert_same(array(7 => '1234.56', 8 => '1234.56', 9 => ''), pg_rec_new_values($asked, array(7 => '1.234,56', 8 => '1,234.56', 9 => '')), 'thousands left out, as the item\'s screen does');
 }
 
 // A collection without a Title field (or with no field at all): the server

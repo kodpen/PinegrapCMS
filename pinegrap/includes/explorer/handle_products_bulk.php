@@ -866,7 +866,8 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         // line did not come across, so a bulk change was the one way
         // to move a price that never reached n11.
         if (
-            (($bulk_price_method !== '') || ($bulk_quantity_mode !== '') || ($bulk_inventory !== '') || ($bulk_enabled !== ''))
+            (($bulk_price_method !== '') || ($bulk_quantity_mode !== '') || ($bulk_inventory !== '') || ($bulk_enabled !== '')
+                || ($bulk_tax_sql !== ''))
             && function_exists('pg_marketplace_product_changed')
         ) {
             pg_marketplace_product_changed($product_id);

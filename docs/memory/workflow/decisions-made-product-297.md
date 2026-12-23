@@ -28,6 +28,6 @@ description: Decisions made, product part 297 (2026-12-23, architect): a gone ow
 
 ## What does the contact import do with a member's end date it cannot read? (architect, 2026-12-23)
 - A member row whose end date is filled but cannot be read is not imported, and the result list says why. `2020/12/31` and a date with a time are read. A blank cell still means no end. Rows imported before are not repaired.
-- When a recurring payment ends, every contact of the member number is closed through the function the order cancel uses (`commerce/order-cancel-membership-days.md`); a membership with no end is not touched.
+- What a recurring payment's end does to the membership: `decisions-made-product-298.md`.
 
 Related: docs/memory/commerce/membership-expired-activation.md, docs/memory/workflow/decisions-made-product-26.md

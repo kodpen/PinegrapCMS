@@ -154,6 +154,68 @@ function erp_invoice_form_has_withholding($lines)
 }
 
 /**
+ * The lines the editor sent in one field, back as the list lines[n][field]
+ * posts.
+ *
+ * A line has some thirteen fields, so an order of about eighty lines passed
+ * PHP's max_input_vars (1,000 by default) and PHP dropped the lines past it
+ * without a word. erp_invoice_editor.js sends the lines as one JSON field,
+ * lines_packed. Pure.
+ *
+ * @param mixed $packed
+ * @return array|null  null when nothing readable was packed
+ */
+function erp_invoice_form_lines_unpack($packed)
+{
+    if (!is_string($packed) || (trim($packed) === '')) {
+        return null;
+    }
+
+    $lines = json_decode($packed, true);
+
+    return is_array($lines) ? array_values($lines) : null;
+}
+
+/**
+ * Put the packed lines of the posted form where its plain lines go in the
+ * session form, once.
+ *
+ * @param liveform $liveform
+ * @return void
+ */
+function erp_invoice_form_take_packed($liveform)
+{
+    $lines = erp_invoice_form_lines_unpack($liveform->get_field_value('lines_packed'));
+
+    if ($lines !== null) {
+        $liveform->assign_field_value('lines', $lines);
+        $liveform->assign_field_value('lines_packed', '');
+    }
+}
+
+/**
+ * Whether the server took only the first part of the posted editor form.
+ *
+ * A form sent without the script names every field of every line; when PHP
+ * stops at max_input_vars, the lines_end mark drawn behind the lines is
+ * missing. Packed lines that cannot be read count as cut too: they are not
+ * the same as no lines. Pure.
+ *
+ * @param array $post  $_POST
+ * @return bool
+ */
+function erp_invoice_form_cut($post)
+{
+    $packed = $post['lines_packed'] ?? '';
+
+    if (($packed !== '') && (erp_invoice_form_lines_unpack($packed) === null)) {
+        return true;
+    }
+
+    return isset($post['lines']) && !isset($post['lines_end']);
+}
+
+/**
  * The rows to show: what was posted when the form came back refused,
  * otherwise the stored lines, otherwise blank rows.
  *
@@ -163,6 +225,7 @@ function erp_invoice_form_has_withholding($lines)
  */
 function erp_invoice_form_lines($liveform, $stored_rows = array())
 {
+    erp_invoice_form_take_packed($liveform);
     $posted = $liveform->get_field_value('lines');
     $rows = array();
 
@@ -676,6 +739,8 @@ function erp_invoice_form_cards($liveform, $options = array())
                     <tbody data-erp-lines>' . $output_rows . '</tbody>
                 </table>
             </div>
+            <input type="hidden" name="lines_packed" value="" />
+            <input type="hidden" name="lines_end" value="1" />
             <div class="form-text fg-emphasis-warning d-none" data-erp-reprice-note role="status" aria-live="polite"></div>
             <template data-erp-line-template>' . $output_template . '</template>
             <div class="form-text" id="erp_lines_columns_hint">' . ($is_order ? '' : lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Campaign %'), lang('The store\'s campaign on the product, applied before the typed discount. Clear it to sell at the list price.')))) . ' ') . lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Discount %'), $is_order ? lang('The discount the supplier gives on the line.') : lang('Your discount, applied on what the campaign leaves.')))) . '</div>
@@ -841,7 +906,7 @@ function erp_invoice_form_rate_auto($box, $stored, $currency)
  */
 function erp_invoice_form_single_fields()
 {
-    return array('direction', 'account_id', 'currency', 'exchange_rate', 'issue_date', 'due_date', 'supplier_invoice_no', 'supplier_invoice_date', 'notes');
+    return array('direction', 'account_id', 'currency', 'exchange_rate', 'issue_date', 'due_date', 'supplier_invoice_no', 'supplier_invoice_date', 'notes', 'lines_packed');
 }
 
 /**
@@ -857,6 +922,9 @@ function erp_invoice_form_single_fields()
  * rate the draft took from the history follows the issue date
  * (erp_invoice_form_rate()).
  *
+ * A form the server took only a part of (erp_invoice_form_cut()) ends the
+ * request with an error page and saves nothing.
+ *
  * @param liveform   $liveform
  * @param array      $user
  * @param array|null $stored  The stored draft, quote or purchase order; null for a new one
@@ -864,6 +932,15 @@ function erp_invoice_form_single_fields()
  */
 function erp_invoice_form_read($liveform, $user, $stored = null)
 {
+    // The cut lines are not kept in the session: the form would come back
+    // with them, looking whole. The browser's own page still has them all.
+    if (erp_invoice_form_cut($_POST)) {
+        $liveform->remove_form();
+        output_error(lang('The server did not accept the whole form, so nothing was saved. Save it with fewer lines, or ask the server administrator to raise the max_input_vars PHP setting in the php.ini file.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    erp_invoice_form_take_packed($liveform);
+
     $fail = function ($field, $message) {
         return array('success' => false, 'data' => array(), 'field' => $field, 'error' => $message, 'rate_missing' => false);
     };

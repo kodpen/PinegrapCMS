@@ -143,7 +143,8 @@ function pg_rec_new_values($asked, $values)
             // Stored as the item's screen stores it ('12,5' as '12.5'), so
             // it sorts and filters as the number; the writer's own check
             // refuses what is no number.
-            $number = pg_coll_number_value($value);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+            $number = pg_submitted_form_import_number($value);
             $out[$id] = ($number === null) ? $value : $number;
         } else {
             $out[$id] = (($field['control'] === 'text') && (($field['type'] ?? '') !== 'text area')) ? trim($value) : $value;

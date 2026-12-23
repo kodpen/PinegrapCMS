@@ -21,7 +21,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 ## How does New purchase order work?
 - The side card "Order per supplier" has one form per supplier with products in the shown list whose quantity is above 0, one more form per 200 products (`ERP_MANUAL_MAX_LINES`, what one order holds; `erp_stock_plan_supplier_orders()`): POST to `add_erp_purchase_order.php` with the token, `plan_fill=1`, `account_id` and `quantities[<product id>]`.
 - That post only fills the form: the editor opens on the supplier with one line per product at the plan's quantity and the last purchase price (`erp_purchase_order_plan_quantities()`, `erp_purchase_order_rows_for_products($ids, $quantities)`); nothing is saved or sent until the person saves it. A form left in the session is replaced.
-- The minimum stock screen keeps its GET `products[]`, quantities back to the minimum.
+- Minimum stock's press: `erp-document-lines-one-field.md`.
 
 ## The account card's Lead time?
 - "Lead time (days)" on the account card (add and edit), shown once `erp_accounts.lead_days` exists; 0–365, empty or 0 is not set. It is P6's fallback after the measured median.

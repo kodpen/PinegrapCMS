@@ -411,13 +411,14 @@ function pg_local_order_payment_unrecorded_warning($pay_method, $can_cash, $tota
 /**
  * Everything a completion checks before it writes: an order with lines, the
  * stock (another till may have sold the last units since they were added),
- * cash received short of the total, and a split payment's parts. A dry run
+ * the total the screen showed, cash received short of the total, and a split
+ * payment's parts. A dry run
  * stops after it.
  *
  * @param array $user
  * @param int   $order_id  the incomplete order, 0 while the lines are not written yet
  * @param array $lines     local_sale_lines($order_id), or pg_local_order_lines() of the rows to be written
- * @param array $input     pay_method, pay_till, received (kuruş), pay_parts
+ * @param array $input     pay_method, pay_till, received (kuruş), pay_parts, shown_total (kuruş; '' when no screen showed one)
  * @return array  local_sale_ok() with split (the parts, or null), or a refusal
  */
 function pg_local_order_check($user, $order_id, $lines, $input)
@@ -449,11 +450,23 @@ function pg_local_order_check($user, $order_id, $lines, $input)
         return local_sale_fail($message, array('line_errors' => $line_errors));
     }
 
+    // The lines take the price and the tax rate of now, so a change made
+    // while the cart was open moves the total: the operator asks the buyer
+    // for the new one before the money is recorded. The answer draws the
+    // cart again, and the next press completes it.
+    $shown_total = (string) ($input['shown_total'] ?? '');
+    $total = (int) local_sale_totals($lines)['gross'];
+
+    if (($shown_total !== '') && ((int) $shown_total !== $total)) {
+        return local_sale_fail(lang(array(
+            'string' => 'The total was {var:1} and is {var:2} now: a price or a tax rate changed. Check the cart and complete the sale again.',
+            'vars' => array(local_sale_money_text((int) $shown_total), local_sale_money_text($total)))), array('code' => 'total', 'level' => 'warning'));
+    }
+
     // Cash received short of the total is refused before the sale is
     // claimed: the receipt is written for the whole total, so the till would
     // record money that is not in the drawer. An empty box is the whole total.
     $pay_method_in = (string) ($input['pay_method'] ?? '');
-    $total = (int) local_sale_totals($lines)['gross'];
     $short = local_sale_cash_short($pay_method_in, (int) ($input['received'] ?? 0), $total);
 
     if ($short > 0) {

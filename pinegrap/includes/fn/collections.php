@@ -660,9 +660,13 @@ function pg_coll_reference_ok($value, $codes)
 
 /**
  * The attributes a control of a field's kind is drawn with: a number field
- * takes decimal numbers, an image field offers pg_coll_image_types() and
- * shows the chosen picture (pg_cf_validation_script()). A
- * reference is drawn by its choices instead (pg_coll_reference_options()).
+ * is a text box with the decimal keyboard (a number box drops the decimal
+ * mark the browser's language does not use), whose data-pg-number is the
+ * page's decimal mark (pg_form_rules.js holds the box to a drawn min and max
+ * with it), an image field offers
+ * pg_coll_image_types() and shows the chosen picture
+ * (pg_cf_validation_script()). A reference is drawn by its choices instead
+ * (pg_coll_reference_options()).
  *
  * @param string $kind
  * @param string $type
@@ -672,7 +676,10 @@ function pg_coll_input_attrs($kind, $type)
 {
     $kind = pg_coll_field_kind($kind, $type);
     if ($kind === 'number') {
-        return array('type' => 'number', 'step' => 'any', 'inputmode' => 'decimal');
+        return array(
+            'type' => 'text', 'inputmode' => 'decimal', 'autocomplete' => 'off',
+            'data-pg-number' => pg_number_separators()['decimal'],
+        );
     }
     if ($kind === 'image') {
         return array('accept' => implode(',', array_values(array_unique(pg_coll_image_types()))), 'data-pg-image-preview' => '');
@@ -895,7 +902,10 @@ function pg_coll_check_field($liveform, $field, $kinds)
     }
 
     if ($kind === 'number') {
-        $number = pg_coll_number_value(is_array($value) ? '' : (string)$value);
+        // The browser hands the number over as it was typed, so its marks are
+        // read by the site's language, as an imported cell's are.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+        $number = pg_submitted_form_import_number(is_array($value) ? '' : (string)$value);
         if ($number === null) {
             $liveform->mark_error($field['id'], lang(array('string' => 'Please enter a number for {var:1}', 'vars' => $label)));
         } elseif ($number !== (string)$value) {
