@@ -240,13 +240,47 @@ function pg_minimum_order_posted($value)
 }
 
 /**
+ * The map in the new base while or after the shop moves to it: an amount the
+ * copy taken at the opening has is converted, another was saved since. Pure.
+ *
+ * @param array        $map   group id => minor units, as it is now
+ * @param array        $copy  the same as it was at the opening
+ * @param float|string $rate  units of the new base for one of the old
+ * @param string       $code  the new base's code
+ * @return array group id => minor units
+ */
+function pg_minimum_order_moved($map, $copy, $rate, $code)
+{
+    foreach ((array) $map as $group_id => $amount) {
+        if (isset($copy[$group_id]) && ((int) $copy[$group_id] === (int) $amount)) {
+            $map[$group_id] = pg_base_move_amount($amount, $rate, $code);
+        }
+    }
+
+    return (array) $map;
+}
+
+/**
+ * The stored map in the base this request counts in.
+ *
+ * @return array group id => minor units
+ */
+function pg_minimum_order_stored()
+{
+    $copy = pg_base_move_settings_copy(PG_MINIMUM_ORDER_SETTING);
+    $map = pg_minimum_order_read(pg_config_text(PG_MINIMUM_ORDER_SETTING));
+
+    return ($copy === null) ? $map : pg_minimum_order_moved($map, pg_minimum_order_read($copy['text']), $copy['rate'], $copy['code']);
+}
+
+/**
  * The map of the groups that still exist.
  *
  * @return array group id => minor units
  */
 function pg_minimum_order_map()
 {
-    $map = pg_minimum_order_read(pg_config_text(PG_MINIMUM_ORDER_SETTING));
+    $map = pg_minimum_order_stored();
 
     if (empty($map)) {
         return array();
@@ -263,7 +297,7 @@ function pg_minimum_order_map()
  */
 function pg_minimum_order_of_group($group_id)
 {
-    return (int) (pg_minimum_order_read(pg_config_text(PG_MINIMUM_ORDER_SETTING))[(int) $group_id] ?? 0);
+    return (int) (pg_minimum_order_stored()[(int) $group_id] ?? 0);
 }
 
 /**

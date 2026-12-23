@@ -395,8 +395,9 @@ function pg_referral_settings()
 
     // Both amounts are still of the old base while the shop moves to another
     // one and the settings are not through.
-    $moved = pg_base_move_settings_rate();
-    $money = function ($name) use ($number, $moved) {
+    $money = function ($name) use ($number) {
+        $moved = pg_base_move_settings_rate($name);
+
         return ($moved === '') ? $number($name) : pg_base_move_amount($number($name), $moved, BASE_CURRENCY_CODE);
     };
 

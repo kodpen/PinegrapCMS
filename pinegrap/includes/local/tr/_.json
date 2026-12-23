@@ -2654,6 +2654,7 @@
     "{var:1} set the topic: {var:2}": "{var:1} konuyu belirledi: {var:2}",
     "{var:1} set the wakes: {var:2}": "{var:1} uyandırmaları ayarladı: {var:2}",
     "{var:1} set {var:2} to {var:3}": "{var:1}, {var:2} görevini “{var:3}” durumuna aldı",
+    "{var:1} settings are too long to be written by this job and stayed as they were: look at quote templates, dashboard goals, contact group rules and minimum order amounts.": "{var:1} ayar bu görevin yazamayacağı kadar uzun olduğu için olduğu gibi kaldı: teklif şablonlarına, gösterge paneli hedeflerine, kişi grubu kurallarına ve en düşük sipariş tutarlarına bakın.",
     "{var:1} setting{suffix:1} named a contact group of the source site; set to no contact group.": "{var:1} ayar kaynak sitenin bir kişi grubunu gösteriyordu; kişi grubu yok olarak ayarlandı.",
     "{var:1} setting{suffix:1} named a product group, calendar or product of the source site; left not set.": "{var:1} ayar kaynak sitenin bir ürün grubunu, takvimini veya ürününü gösteriyordu; boş bırakıldı.",
     "{var:1} shared a flow with you": "{var:1} sizinle bir akış paylaştı",

@@ -544,16 +544,13 @@ function pg_base_move_erp_fx(array $move, array $batch)
 }
 
 /**
- * The part's line of the Site Log, kept in the ERP's audit trail too.
+ * The tables as the Site Log names them.
  *
- * @param array $move
- * @param array $counts  table => rows; fx is 1 when foreign currency was
- *                       switched on
- * @return string
+ * @return array  table => name
  */
-function pg_base_move_erp_log(array $move, array $counts)
+function pg_base_move_erp_names()
 {
-    $names = array(
+    return array(
         'erp_cash_accounts' => lang('Tills'),
         'erp_cash_transactions' => lang('Till movements'),
         'erp_invoices' => lang('Invoices'),
@@ -571,6 +568,50 @@ function pg_base_move_erp_log(array $move, array $counts)
         'erp_reconciliation_log' => lang('Reconciliation letters'),
         'erp_accounts' => lang('Accounts'),
     );
+}
+
+/**
+ * How many records the part would write now, for the question before a move.
+ * Reads only.
+ *
+ * @return array  table => rows
+ */
+function pg_base_move_erp_ahead()
+{
+    $counts = array();
+
+    foreach (pg_base_move_erp_tables() as $table => $about) {
+        if (!pg_schema_has($table)) {
+            continue;
+        }
+
+        $where = empty($about['code']) ? array() : array("currency = ''");
+
+        if (!empty($about['rate'])) {
+            $where[] = "exchange_rate > 0";
+        }
+
+        foreach (array_merge($about['plain'] ?? array(), $about['unit'] ?? array()) as $column) {
+            $where[] = $column . " <> 0";
+        }
+
+        $counts[$table] = (int) db_value("SELECT COUNT(*) FROM " . $table . " WHERE " . implode(' OR ', $where));
+    }
+
+    return array_filter($counts);
+}
+
+/**
+ * The part's line of the Site Log, kept in the ERP's audit trail too.
+ *
+ * @param array $move
+ * @param array $counts  table => rows; fx is 1 when foreign currency was
+ *                       switched on
+ * @return string
+ */
+function pg_base_move_erp_log(array $move, array $counts)
+{
+    $names = pg_base_move_erp_names();
     $told = array();
 
     foreach ($names as $table => $name) {
