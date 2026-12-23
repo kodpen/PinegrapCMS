@@ -339,6 +339,7 @@
 - guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions [decision: here]
 - guest-shipment-lookup.md: Guest parcel lookup (track_shipment.php, PR #2116): order number + billing e-mail, neutral not-found answer, shipping fields only, how operators place it; limits in guest-shipment-lookup-limits [decision: decisions-made-product-176.md]
 - guest-typed-address.md: The shipping address a guest typed for an order stays in the checkout's forms after the sign-in (#18208): pg_checkout_saved_address(), the note in the session, when the address book is used again
+- header-cart-total-after-price.md: The header's cart region and the Cart Link widget show the same total as the cart under them after a product's price changed: both are drawn once the page has priced the cart
 - import-decimal-cells.md: Product, contact and user imports read weight, dimensions, commission rate limit and affiliate commission rate with either decimal separator, as the screens do
 - import-products-hunt.md: Import Products bug hunt (2026-12-06, PR #14076): long rows, backslash cells, contact group access, spaced codes, rows without a code, .xlsx without cell references
 - installment-boxes-custom-layout.md: The instalment boxes (.installment_box, Iyzipay) of old custom checkout layouts: script in frontend.src.js, works where the browser refuses storage (#18039), how to try it on a sandbox

@@ -568,6 +568,7 @@
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
 - spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
+- starter-blog-players.md: Starter design's blog: a post's Vimeo, YouTube or SoundCloud player comes from the ID fields of Blog Form and the frame in the page's layout, not from an iframe in the Media field
 - starter-focus-and-link-names.md: Starter design and the keyboard — the :focus-visible ring of its themes, the aria-label of its icon-only links and boxes; what a running site gets
 - starter-header-menu.md: The starter design's own header menu by touch, mouse and keyboard (#18449): the classes toggle-sub and sub-closed, the menu button, Escape, Pop-up and Accordion menus in it, what a running site gets
 - starter-keyboard-stops.md: Form list view drops a link whose fields came out blank; the starter design's sliders give the keyboard only the slides that show, and stand still while the focus is in them
