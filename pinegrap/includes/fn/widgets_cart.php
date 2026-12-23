@@ -5192,6 +5192,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
     if (!is_array($rows) || empty($rows)) return '';
 
     $discounted = function_exists('get_discounted_product_prices') ? get_discounted_product_prices() : array();
+    pg_market_prices_read($rows);
     $multi_recipient = (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true)
                     && (defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE == 'multi-recipient');
 
@@ -5219,7 +5220,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
         $text = ((string)$r['name'] !== '' ? (string)$r['name'] . ' - ' : '') . (string)$r['short_description'];
         if ($selection_type != 'donation' && function_exists('prepare_price_for_output')) {
             $has_disc = isset($discounted[$id]);
-            $text .= ' (' . prepare_price_for_output($r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
+            $text .= ' (' . pg_product_price_output($id, $r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
         }
         if (($r['inventory'] == 1) && ($r['inventory_quantity'] == 0)
             && ((string)$r['out_of_stock_message'] !== '') && ((string)$r['out_of_stock_message'] !== '<p></p>')) {
