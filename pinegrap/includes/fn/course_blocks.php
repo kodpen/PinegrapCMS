@@ -145,24 +145,6 @@ function pg_course_blocks_inject($content, $page_id, $settings = null, $src = nu
 }
 
 /**
- * Whether a lesson's quiz lets it be done: no quiz (a needed score of 0),
- * or a completed submission scored at or above the needed score. Pure.
- *
- * @param int|null $best the member's best score of a completed submission,
- *                       null for none
- * @param int      $need the lesson's needed score (quiz_pass_score)
- * @return bool
- */
-function pg_course_quiz_passed($best, $need)
-{
-    if ((int) $need <= 0) {
-        return true;
-    }
-
-    return ($best !== null) && ((int) $best >= (int) $need);
-}
-
-/**
  * Why a press of "Mark as done" is refused, or null when it may write.
  * Checked in this order: the method, the origin, the switch and tables,
  * the rate, a signed-in member, the token, the lesson (a lesson whose page

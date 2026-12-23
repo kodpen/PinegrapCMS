@@ -7328,6 +7328,96 @@ function pg_cf_quiz_score($fields, $values, $hidden = array(), $options = array(
 }
 
 /**
+ * Whether a submission passed: the one rule for the result a quiz form
+ * shows, what the form gives and the quiz a course lesson asks. A needed
+ * score of 0 (no quiz, or no pass percentage) lets everybody pass. Pure.
+ *
+ * @param int|null $score the score of a completed submission, null for none
+ * @param int      $need  the score needed, in percent
+ * @return bool
+ */
+function pg_cf_quiz_passed($score, $need)
+{
+    if ((int) $need <= 0) {
+        return true;
+    }
+
+    return ($score !== null) && ((int) $score >= (int) $need);
+}
+
+/**
+ * Whether a contact comes from submissions of a quiz that did not pass: it
+ * was made by at least one, and by none that passed. Pure.
+ *
+ * @param array $makers the submissions that made the contact (quiz_score)
+ * @param int   $need   the form's pass percentage, 0 for none
+ * @return bool
+ */
+function pg_cf_quiz_only_failed($makers, $need)
+{
+    foreach ((array) $makers as $maker) {
+        if (pg_cf_quiz_passed($maker['quiz_score'], $need)) {
+            return false;
+        }
+    }
+
+    return (bool) $makers;
+}
+
+/**
+ * Whether an e-mail address is a contact already, for an offer given to new
+ * or to existing contacts. A contact that only a failed submission of the
+ * same quiz made does not count, so failing first changes nothing for the
+ * submission that passes. The audit trail tells which submission made a
+ * contact; without its line the contact counts.
+ *
+ * @param string $email_address
+ * @param int    $page_id the form's page
+ * @param int    $need    the form's pass percentage, 0 for none
+ * @return bool
+ */
+function pg_cf_quiz_address_known($email_address, $page_id, $need)
+{
+    $contacts = (array) db_items("SELECT id FROM contacts WHERE email_address = '" . e($email_address) . "'");
+
+    if (((int) $need <= 0) || !pg_audit_ready()) {
+        return (bool) $contacts;
+    }
+
+    foreach ($contacts as $contact) {
+        // The contact is made within the request that stored the submission.
+        $makers = (array) db_items(
+            "SELECT forms.quiz_score FROM audit_log
+            INNER JOIN forms ON (forms.contact_id = audit_log.entity_id)
+                AND (audit_log.created_at BETWEEN forms.submitted_timestamp AND forms.submitted_timestamp + 60)
+            WHERE (audit_log.entity_type = 'contact')
+                AND (audit_log.entity_id = '" . (int) $contact['id'] . "')
+                AND (audit_log.action = 'create')
+                AND (audit_log.source = 'site')
+                AND (forms.page_id = '" . (int) $page_id . "')
+                AND (forms.complete = '1')");
+
+        if (!pg_cf_quiz_only_failed($makers, $need)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether any field is a question with a correct answer
+ * (pg_cf_quiz_asks()); without one every submission scores 100. Pure.
+ *
+ * @param array $fields form_fields rows (type, quiz_question, quiz_answer)
+ * @return bool
+ */
+function pg_cf_quiz_has_question($fields)
+{
+    return (bool) array_filter((array) $fields, 'pg_cf_quiz_asks');
+}
+
+/**
  * Whether a field is a question that can be answered right: it is marked as
  * one, is no upload or signature and has a correct answer. Check boxes need
  * none: the right answer may be to leave them empty. Pure.
