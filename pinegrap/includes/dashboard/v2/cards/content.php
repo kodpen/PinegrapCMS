@@ -80,7 +80,9 @@ function pg_dashboard_v2_card_content($user, $period, $compare)
             'text'  => ($title !== '') ? $title : (string) $row['page_name'],
             'state' => $state,
             'chip'  => ($state === 'scheduled')
-                ? get_absolute_time(array('timestamp' => (int) $row['publish_at'], 'format' => 'plain_text', 'size' => 'short'))
+                // The site's clock, as Page Settings and the page's own
+                // panel name the plan, not the reader's time zone.
+                ? get_absolute_time(array('timestamp' => (int) $row['publish_at'], 'format' => 'plain_text', 'size' => 'short', 'timezone_type' => 'site'))
                 : $states[$state],
             'note'  => ($state === 'scheduled')
                 ? $states['scheduled']

@@ -528,8 +528,10 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             for ($i = 0; $i <= PG_DASHBOARD_V2_PIPELINE_POINTS; $i++) {
                 $week[] = $stop + (int) round(7 * 86400 * $i / PG_DASHBOARD_V2_PIPELINE_POINTS);
             }
+            // A page in the Recycle Bin keeps its time and does not go live
+            // (pg_page_schedule_run()).
             return pg_dashboard_v2_pipeline_box($key, lang('Going live'),
-                pg_dashboard_v2_pipeline_spans('page', 'publish_at', 'AND publish_at < ' . (int) $week[PG_DASHBOARD_V2_PIPELINE_POINTS], $week),
+                pg_dashboard_v2_pipeline_spans('page', 'publish_at', 'AND publish_at < ' . (int) $week[PG_DASHBOARD_V2_PIPELINE_POINTS] . pg_designer_not_binned_sql('page_folder'), $week),
                 lang('Pages set to publish this week'), 'view_pages.php');
     }
 
