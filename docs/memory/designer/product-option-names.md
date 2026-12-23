@@ -1,0 +1,26 @@
+---
+name: product-option-names
+description: Product page options for a screen reader (#18300): names of the attribute controls and the recipient list, the variant picked said in a status region, the no-match notice
+module: widgets_catalog
+---
+
+## What names an attribute's control?
+- `_civ_expand_variant_attr_markers()` (`includes/fn/widgets_catalog.php`): the list style has the id `pg_civ_attr_<attribute>` and its `<label>` a `for`. The radio, button group and button list styles are `role="radiogroup"` with `aria-labelledby` naming the label's id `pg_civ_attr_<attribute>_label`.
+- A design that places the attributes twice gets `_2`, `_3` … at the end of these ids in the later copies.
+- The canvas twin `_sdVariantAttrHtml()` (`style_designer.src.js`) prints the same, byte for byte: change both.
+
+## What names the recipient list?
+- `aria-label` "Recipient" on the select the `recipient_select` binding becomes; the caption above it is a paragraph of the design. An `aria-label` or `aria-labelledby` the design gives the node is kept instead.
+
+## What is said when a variant is picked?
+- `pg_civ_variants.js` puts one empty `role="status"` at the end of the product form when it starts, and fills it after a pick: the short description (else the Product ID / SKU), the price to pay (`price_text` of the payload, plain text) and "Out of stock".
+- Nothing is said for the page as it was drawn. The background refresh says the variant again only when its stock differs from the payload's.
+
+## Where does "No products match this selection." show?
+- At the end of the attribute's block (`[data-pg-civ-attr-wrap]`), or of the picker the widget adds by itself, with `role="alert"`. It goes with the next choice, also when that choice is "Select...".
+- Symptom before: Add to Cart was dimmed with no reason. The notice was put inside the `<select>` itself, and a list draws nothing put inside it; with radios or buttons it went into their hidden mirror list.
+
+## What holds it?
+- `tests/product_option_names_test.php`, `tests/civ_variants_text_test.php` (under Node), `tests/catalog_detail_closed_blocks_test.php` (the twin).
+
+Related: docs/memory/designer/widget-accessible-names.md, docs/memory/designer/variant-switch-text-values.md, docs/memory/designer/catalog-detail-variant-price-blocks.md
