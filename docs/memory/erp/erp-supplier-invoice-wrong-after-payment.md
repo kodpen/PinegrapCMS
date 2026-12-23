@@ -23,4 +23,4 @@ description: A supplier's invoice found wrong after it was paid, followed from t
 - #18854 and #18845: a move larger than the stock, and its cancel.
 - The issues opened by this hunt: a supplier's refund at another rate, goods given back after some were sold and entered again, and a cent of VAT over returns in parts.
 
-Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md
+Related: docs/memory/erp/erp-fx-square-account.md (a supplier's refund at another rate), docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md
