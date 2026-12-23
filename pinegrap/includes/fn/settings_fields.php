@@ -277,9 +277,16 @@ function pg_settings_fields_write(array $values, $user_id)
         $sets[] = "last_modified_user_id = '" . (int) $user_id . "'";
         $sets[] = 'last_modified_timestamp = UNIX_TIMESTAMP()';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+        $company_before = pg_company_identity();
+
         if (db("UPDATE config SET " . implode(', ', $sets)) === false) {
             return array('ok' => false, 'error' => lang('The setting could not be saved.'));
         }
+
+        // What the software stored with the old name and address follows, as
+        // after the General screen's save.
+        pg_company_renamed($company_before);
     }
 
     foreach ($texts as $key => $value) {

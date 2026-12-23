@@ -11,7 +11,7 @@ module: order_list
 - Below 768 px the bar is the two rows of `.pg-toolbar-rows` (#13286, `ui/screen-toolbar-phone-rows.md`): Add Order alone in `.pg-toolbar-head`; Export, Import Tracking Numbers, the period navigator and the end group on the scrolling `.pg-toolbar-tools` row, the rule hidden. Each row's controls sit in a bare `.pg-toolbar-part` (no `-at-N`: the markup is already the wide order). It was five rows, 215 px at 360; now 89 px. The status select keeps its 200 px cap there.
 
 ## What is the figure strip?
-- Today's four figures (Total Sales Amount Online, Total Sales Amount and Orders of the current filter, Refund Pending) as cells of one card, `.pg-figure-strip` (`ui/look-figure-cards.md`), each sparkline at its value's right. Refund Pending above zero is `.is-bad`.
+- Today's four figures (Total Sales Amount Online, Total Sales Amount and Orders of the current filter, Refund Pending) as cells of one card, `.pg-figure-strip` (`ui/look-figure-cards.md`), each sparkline at its value's right, or under it where the cell has no room (`ui/tablet-narrow-row-room.md`). Refund Pending above zero is `.is-bad`.
 - The board drew no sparkline in the strip; the plan's words keep them, and they were kept (OL1).
 - The two filtered figures carry their change against the period before, of the same length (`pg_order_list_previous_period()`, `pg_order_list_change_html()`): "+12%" teal, "−8%" rose, "0%" plain, nothing when the period before had none. One query over the list's own filters with the period swapped (`$orders_previous_sql`).
 

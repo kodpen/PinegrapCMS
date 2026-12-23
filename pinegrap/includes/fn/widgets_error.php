@@ -37,6 +37,28 @@ function pg_sw_error_context($message = null, $code = null)
     return $stored;
 }
 
+// The software's message as HTML for the ^^__error_message^^ token: its words
+// alone, and of its links only those marked `pg-error-link`, which lead on
+// from this very message (an ended membership's to the account page and to
+// the order) and which no link of the widget stands in for. Pure.
+function pg_sw_error_message_html($message)
+{
+    $text = function ($html) {
+        return h(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8')));
+    };
+    // Text, a link's address and its words by turns.
+    $parts = preg_split('~<a class="pg-error-link" href="([^"<>]*)">(.*?)</a>~s', (string)$message, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $html = '';
+    foreach ($parts as $i => $part) {
+        if ($i % 3 === 1) {
+            $html .= '<a class="pg-error-link" href="' . h(html_entity_decode($part, ENT_QUOTES, 'UTF-8')) . '">' . trim($text($parts[$i + 1])) . '</a>';
+        } elseif ($i % 3 === 0) {
+            $html .= $text($part);
+        }
+    }
+    return trim($html);
+}
+
 // The designed page carrying an error page widget that draws the site's
 // error screens, or 0. get_error_screen() draws it without an access check,
 // for every visitor, so only a page in a public folder counts: a design
@@ -221,8 +243,8 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
 
     // The message is built by the software (output_error() callers), often
     // with a "go back" link around it. The widget has its own links, so the
-    // words are kept and the markup is not.
-    $message = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($message), ENT_QUOTES, 'UTF-8')));
+    // words are kept and the markup is not, but for the message's own link.
+    $message = pg_sw_error_message_html($message);
 
     $home_url = defined('PATH') ? PATH : '/';
     $back_url = _pg_err_back_url();
@@ -238,7 +260,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
 
     return _pg_member_apply_tokens($rendered, array(
         '__error_code'    => ($code >= 400) ? (string)$code : '',
-        '__error_message' => h($message),
+        '__error_message' => $message,
         '__requested_url' => h(pg_sw_error_requested_url(
             function_exists('pg_seo_rendering') && pg_seo_rendering(),
             (isset($_GET['page']) && is_string($_GET['page'])) ? $_GET['page'] : '',

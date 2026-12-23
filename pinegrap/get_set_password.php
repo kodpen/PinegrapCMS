@@ -115,6 +115,7 @@ function get_set_password($properties) {
         }
 
         $form->set('new_password', 'required', true);
+        $form->set('new_password', 'autocomplete', 'new-password');
 
         if (PASSWORD_HINT) {
             $form->set('password_hint', 'maxlength', 100);
@@ -175,6 +176,14 @@ function get_set_password($properties) {
                 </form>');
 
         } else {
+            // The same username field for a page's layout, which prints
+            // $system inside its form. Hidden without a class: the site's
+            // own theme need not know Bootstrap's.
+            if (is_array($user)) {
+                $system .= '
+            <input type="text" id="set_password_username" style="position:absolute;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none" value="' . h($user['email'] ?: $user['username']) . '" autocomplete="username" readonly tabindex="-1" aria-hidden="true">';
+            }
+
             $output = render_layout(array(
                 'page_id' => $page_id,
                 'page_type' => 'set password',

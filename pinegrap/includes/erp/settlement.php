@@ -633,19 +633,41 @@ function erp_gift_card_credits($invoice_id)
 
 /**
  * The payment money of an order that refunds turned into store credit, as the
- * account carries it (doc_type store_credit on any of the order's documents).
+ * account carries it: doc_type store_credit on any of the order's documents,
+ * store_credit_order on the order itself (erp_store_credit_order_given()),
+ * whose exchange difference counts in the base value alone.
  *
  * @param int $order_id
- * @return array amount (the documents' currency), base
+ * @param int $account_id only what this account carries, 0 for all
+ * @return array amount (the order's currency), base
  */
-function erp_store_credit_posted($order_id)
+function erp_store_credit_posted($order_id, $account_id = 0)
 {
-    $row = ((int) $order_id > 0) ? db_item("SELECT COALESCE(SUM(t.amount), 0) AS amount, COALESCE(SUM(t.amount_base), 0) AS base
+    $order_id = (int) $order_id;
+    $row = ($order_id > 0) ? db_item("SELECT
+            COALESCE(SUM(CASE WHEN t.kind = 'fx_diff' THEN 0 ELSE t.amount END), 0) AS amount,
+            COALESCE(SUM(CASE WHEN t.direction = 'debit' THEN t.amount_base ELSE -t.amount_base END), 0) AS base
         FROM erp_account_transactions t
-        INNER JOIN erp_invoices i ON t.doc_id = i.id
-        WHERE t.doc_type = 'store_credit' AND t.direction = 'debit' AND i.order_id = '" . (int) $order_id . "'") : null;
+        WHERE ((t.doc_type = 'store_credit' AND t.direction = 'debit' AND t.doc_id IN (SELECT i.id FROM erp_invoices i WHERE i.order_id = '" . $order_id . "'))
+            OR (t.doc_type = 'store_credit_order' AND t.doc_id = '" . $order_id . "'))"
+          . (((int) $account_id > 0) ? " AND t.account_id = '" . (int) $account_id . "'" : '')) : null;
 
     return array('amount' => (int) ($row['amount'] ?? 0), 'base' => (int) ($row['base'] ?? 0));
+}
+
+/**
+ * The payment money the order's refunds gave as store credit: a return's
+ * (return_credit) and a cancelled order's (credit). Read past the
+ * transaction's snapshot: the refund may have been written while this request
+ * waited for the account.
+ *
+ * @param int $order_id
+ * @return int minor units of the order's currency
+ */
+function erp_store_credit_refunded($order_id)
+{
+    return (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds
+        WHERE order_id = '" . (int) $order_id . "' AND refund_type IN ('return_credit', 'credit') LOCK IN SHARE MODE");
 }
 
 /**
@@ -737,12 +759,9 @@ function erp_store_credit_given($data)
     }
 
     $posted = erp_store_credit_posted((int) $invoice['order_id']);
-    // Read past the transaction's snapshot: the refund may have been written
-    // while this request waited for the account.
     $given = isset($data['payment'])
         ? $posted['amount'] + (int) $data['payment']
-        : (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds
-            WHERE order_id = '" . (int) $invoice['order_id'] . "' AND refund_type = 'return_credit' LOCK IN SHARE MODE");
+        : erp_store_credit_refunded((int) $invoice['order_id']);
 
     if ($given > $posted['amount']) {
         $money = erp_store_credit_order_money($invoice);
@@ -779,10 +798,217 @@ function erp_store_credit_given($data)
 }
 
 /**
- * Put on the account the payment money an order's returns gave as store
- * credit before its receipt was recorded. Called inside the transaction that
- * records or allocates the receipt; nothing to do for an order without such a
- * refund or without a standing invoice.
+ * What a cancelled order's refund as store credit puts on one account when no
+ * invoice of the order stands: the payment money given and not there yet, up
+ * to what is left of the order's money, at the order's rate. Once all of that
+ * money is turned round, what the rate did between the order and its receipts
+ * is the exchange difference (above 0: a debit). Pure.
+ *
+ * @param int   $wanted payment money given and on no account yet
+ * @param array $money  in, in_base, out, out_base (the order's receipts and
+ *                      payments), posted, posted_base (erp_store_credit_posted())
+ * @param float $rate   the order's
+ * @return array amount (the order's currency), base, difference (base)
+ */
+function erp_store_credit_order_due($wanted, $money, $rate)
+{
+    $left = (int) $money['in'] - (int) $money['out'] - (int) $money['posted'];
+    $amount = max(0, min((int) $wanted, $left));
+    $base = (int) erp_to_base($amount, (float) $rate);
+    $closed = ($left === $amount) && (($amount > 0) || ((int) $money['posted'] > 0));
+
+    return array(
+        'amount' => $amount,
+        'base' => $base,
+        'difference' => $closed ? (int) $money['in_base'] - (int) $money['out_base'] - (int) $money['posted_base'] - $base : 0,
+    );
+}
+
+/**
+ * The order's money per account when no invoice of the order stands: its
+ * receipts, less what of them is allocated to other invoices, and its
+ * payments back. Cancelled ones are left out.
+ *
+ * @param int    $order_id
+ * @param string $currency the order's
+ * @param float  $rate     the order's, for money in another currency
+ * @return array account id => in, in_base, out, out_base
+ */
+function erp_store_credit_receipts($order_id, $currency, $rate)
+{
+    $money = array();
+
+    if (!erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
+        return $money;
+    }
+
+    foreach ((array) db_items("SELECT c.account_id, c.direction, c.currency,
+            c.amount - COALESCE(s.amount, 0) AS amount, c.amount_base - COALESCE(s.amount_base, 0) AS amount_base
+        FROM erp_cash_transactions c
+        LEFT JOIN (SELECT t.doc_id, SUM(a.amount) AS amount, SUM(a.amount_base) AS amount_base
+            FROM erp_cash_transactions o
+            INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = o.id
+            INNER JOIN erp_settlements a ON a.account_txn_id = t.id
+            WHERE o.order_id = '" . (int) $order_id . "'
+            GROUP BY t.doc_id) s ON s.doc_id = c.id AND c.doc_type = 'collection'
+        WHERE c.order_id = '" . (int) $order_id . "' AND c.account_id > 0
+          AND ((c.direction = 'in' AND c.doc_type = 'collection') OR (c.direction = 'out' AND c.doc_type = 'payment'))
+          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
+        ORDER BY c.id ASC") as $row) {
+        $account_id = (int) $row['account_id'];
+        $side = ((string) $row['direction'] === 'in') ? 'in' : 'out';
+        $money += array($account_id => array('in' => 0, 'in_base' => 0, 'out' => 0, 'out_base' => 0));
+        $money[$account_id][$side] += (strtoupper(trim((string) $row['currency'])) === $currency)
+            ? (int) $row['amount'] : (int) round((int) $row['amount_base'] / $rate);
+        $money[$account_id][$side . '_base'] += (int) $row['amount_base'];
+    }
+
+    return $money;
+}
+
+/**
+ * The accounts a cancelled order's refund as store credit may post to, for
+ * the caller to lock before its transaction reads anything: its invoice's,
+ * its receipts' and the one its invoice would be written to.
+ *
+ * @param array $order orders row
+ * @return int[]
+ */
+function erp_store_credit_order_accounts($order)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+    $accounts = array(erp_order_invoice_account_id($order));
+
+    foreach ((array) db_items("SELECT account_id FROM erp_invoices
+        WHERE order_id = '" . $order_id . "' AND direction = 'sales' AND doc_type = 'invoice'") as $row) {
+        $accounts[] = (int) $row['account_id'];
+    }
+
+    foreach (erp_overdue_column_exists('erp_cash_transactions', 'order_id') ? (array) db_items("SELECT DISTINCT account_id
+        FROM erp_cash_transactions WHERE order_id = '" . $order_id . "'") : array() as $row) {
+        $accounts[] = (int) $row['account_id'];
+    }
+
+    return array_values(array_unique(array_filter($accounts)));
+}
+
+/**
+ * Put a cancelled order's refund given as store credit on the customer's
+ * account when no invoice of the order stands (never issued, or cancelled).
+ *
+ * The gift card part left with the invoice (erp_unsettle_gift_card()) or
+ * never came, so only the payment part is turned round, on the accounts the
+ * order's receipts are on. The entries name the order, in its currency at
+ * its rate, as its invoice would have been.
+ *
+ * Runs inside the caller's transaction.
+ *
+ * @param array    $order      orders row
+ * @param int|null $payment    payment money being given now; null: what the
+ *                             order's refunds gave and no account carries yet
+ * @param int      $created_by
+ * @return bool
+ */
+function erp_store_credit_order_given($order, $payment = null, $created_by = 0)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+
+    if (!erp_lock_rows('erp_accounts', erp_store_credit_order_accounts($order))) {
+        return false;
+    }
+
+    $document = erp_order_invoice_currency($order, erp_base_currency());
+
+    // No rate, no invoice and no store credit either (pg_order_card_rate()).
+    if ((float) $document['rate'] <= 0) {
+        return true;
+    }
+
+    $posted = erp_store_credit_posted($order_id);
+    $wanted = ($payment !== null) ? max(0, (int) $payment) : max(0, erp_store_credit_refunded($order_id) - $posted['amount']);
+    $label = lang(array('string' => 'Order #{var:1}', 'vars' => (string) $order['order_number']));
+
+    foreach (erp_store_credit_receipts($order_id, $document['currency'], (float) $document['rate']) as $account_id => $money) {
+        $there = erp_store_credit_posted($order_id, $account_id);
+        $due = erp_store_credit_order_due($wanted, $money + array('posted' => $there['amount'], 'posted_base' => $there['base']), (float) $document['rate']);
+        $wanted -= $due['amount'];
+        $shared = array(
+            'account_id' => $account_id,
+            'doc_date' => date('Y-m-d'),
+            'doc_type' => 'store_credit_order',
+            'doc_id' => $order_id,
+            'created_by' => (int) $created_by,
+        );
+
+        if (($due['amount'] > 0) && (erp_account_post($shared + array(
+            'kind' => 'adjustment',
+            'direction' => 'debit',
+            'amount' => $due['amount'],
+            'currency' => $document['currency'],
+            'exchange_rate' => (float) $document['rate'],
+            'exchange_rate_date' => ($document['rate_date'] !== '') ? $document['rate_date'] : date('Y-m-d'),
+            'exchange_rate_source' => $document['source'],
+            'amount_base' => $due['base'],
+            'description' => $label . ' - ' . lang('Store credit'),
+        )) === false)) {
+            return false;
+        }
+
+        if (($due['difference'] !== 0) && erp_fx_auto_diff() && (erp_account_post($shared + array(
+            'kind' => 'fx_diff',
+            'direction' => ($due['difference'] > 0) ? 'debit' : 'credit',
+            'amount' => abs($due['difference']),
+            'currency' => erp_base_currency(),
+            'exchange_rate' => 1,
+            'exchange_rate_source' => 'base',
+            'amount_base' => abs($due['difference']),
+            'description' => lang(array('string' => 'Exchange difference on {var:1}', 'vars' => $label)),
+        )) === false)) {
+            return false;
+        }
+
+        if (!erp_account_refresh_balance($account_id)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Put a cancelled order's refund on the account as it is given: against its
+ * invoice while that stands, else against the order's own receipts. Runs
+ * inside the caller's transaction, which has locked the accounts
+ * (erp_store_credit_order_accounts()).
+ *
+ * @param array $order      orders row
+ * @param int   $gift_card  minor units of the order's currency
+ * @param int   $payment
+ * @param int   $created_by
+ * @return bool
+ */
+function erp_store_credit_cancelled_given($order, $gift_card, $payment, $created_by = 0)
+{
+    $invoice_id = erp_invoice_for_order((int) $order['id']);
+
+    if ($invoice_id <= 0) {
+        return erp_store_credit_order_given($order, $payment, $created_by);
+    }
+
+    return erp_store_credit_given(array(
+        'invoice_id' => $invoice_id,
+        'gift_card' => $gift_card,
+        'payment' => $payment,
+        'created_by' => (int) $created_by,
+    ));
+}
+
+/**
+ * Put on the account the payment money an order's refunds gave as store
+ * credit and the account does not carry yet. Called inside the transaction
+ * that records or allocates a receipt, or cancels the invoice of a cancelled
+ * order. Nothing to do for an order without such a refund, nor for one that
+ * is not cancelled and has no standing invoice: its next invoice writes it.
  *
  * @param int $order_id   0: the order of the invoice
  * @param int $invoice_id the invoice the money went to, 0 for none
@@ -802,22 +1028,30 @@ function erp_store_credit_catch_up($order_id, $invoice_id, $created_by = 0)
     }
 
     $invoice_id = erp_invoice_for_order($order_id);
+    $order = null;
 
     if ($invoice_id <= 0) {
-        return true;
+        $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' AND status = 'cancelled' LIMIT 1");
+
+        if (!is_array($order)) {
+            return true;
+        }
     }
 
     // The account before the refund rows, as the refund takes them: the other
     // way round each could wait for the other.
-    if (!erp_lock_rows('erp_accounts', array((int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
+    if (!erp_lock_rows('erp_accounts', is_array($order) ? erp_store_credit_order_accounts($order)
+        : array((int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
         return false;
     }
 
-    if ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type = 'return_credit' LOCK IN SHARE MODE") === 0) {
+    if (erp_store_credit_refunded($order_id) <= 0) {
         return true;
     }
 
-    return erp_store_credit_given(array('invoice_id' => $invoice_id, 'created_by' => (int) $created_by));
+    return is_array($order)
+        ? erp_store_credit_order_given($order, null, (int) $created_by)
+        : erp_store_credit_given(array('invoice_id' => $invoice_id, 'created_by' => (int) $created_by));
 }
 
 /**
@@ -1069,7 +1303,7 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
     $invoice_id = (int) $settlement['invoice_id'];
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The invoice before its allocation, as every other step takes them.
@@ -1108,7 +1342,7 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
  */
 function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
 {
-    if (strtoupper(trim((string) $currency)) === erp_base_currency()) {
+    if (erp_document_in_base(array('currency' => $currency, 'exchange_rate' => db_value("SELECT exchange_rate FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
         return true;
     }
 
@@ -1249,7 +1483,7 @@ function erp_settlement_allocate($data)
     $cash_account_id = (int) db_value("SELECT cash_account_id FROM erp_cash_transactions WHERE id = '" . $till_id . "' LIMIT 1");
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The till before its movement (erp_lock_rows()): a receipt being saved
@@ -1321,7 +1555,7 @@ function erp_settlement_allocate($data)
 
     // A foreign invoice that is paid off now carries the gap between what was
     // invoiced and what was collected in the base currency.
-    if (($currency !== $base) && erp_fx_auto_diff()) {
+    if (erp_fx_auto_diff()) {
         $status_now = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
         if (($status_now === 'paid') && !erp_fx_post_difference($invoice, $created_by)) {
             $error = erp_db_error();

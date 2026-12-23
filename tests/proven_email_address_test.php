@@ -37,28 +37,57 @@ function test_proven_email_address_needs_account_and_address()
 	pg_assert_same('', pg_proven_email_address(5, null), 'null address');
 }
 
-// A record filter on the viewer's e-mail address compares with the proven
-// one. An address that is not proven matches no record, whichever way the
-// filter asks for a match.
-function test_proven_email_viewer_filter()
+// A record filter on the viewer matches only when the viewer is known: with
+// nobody signed in, an account without an address or an address that is not
+// proven it matches no record, whichever way the filter asks for a match.
+function test_viewer_filter_needs_viewer()
 {
-	pg_assert_same('a@example.com', pg_filter_viewer_email('a@example.com', 'a@example.com'), 'proven');
-	pg_assert_same('', pg_filter_viewer_email('', ''), 'nobody signed in, as before');
+	pg_assert_same('a@example.com', pg_filter_viewer_value('a@example.com'), 'a proven address');
+	pg_assert_same('jane', pg_filter_viewer_value('jane'), 'a signed-in username');
+	pg_assert_same('0', pg_filter_viewer_value('0'), 'a value that only looks empty');
 
-	$value = pg_filter_viewer_email('a@example.com', '');
+	foreach (array('', '   ', null) as $blank) {
+		$value = pg_filter_viewer_value($blank);
 
-	pg_assert_same(pg_filter_unproven_value(), $value, 'not proven: the value of this request');
-	pg_assert_same(1, preg_match('/^unproven-[0-9a-f]{32}$/', $value), 'made at random, not a fixed text');
+		pg_assert_same(pg_filter_unknown_viewer(), $value, 'not known: the value of this request');
+		pg_assert_same(1, preg_match('/^unknown-viewer-[0-9a-f]{32}$/', $value), 'made at random, not a fixed text');
 
-	foreach (array('contains', 'is equal to', 'is less than', 'is less than or equal to', 'is greater than', 'is greater than or equal to') as $operator) {
-		pg_assert_same('(TRUE = FALSE)', prepare_sql_operation($operator, 'x', $value), $operator . ' matches no record');
-	}
+		foreach (array('contains', 'is equal to', 'is less than', 'is less than or equal to', 'is greater than', 'is greater than or equal to') as $operator) {
+			pg_assert_same('(TRUE = FALSE)', prepare_sql_operation($operator, 'x', $value), $operator . ' matches no record');
+		}
 
-	foreach (array('is not equal to', 'does not contain') as $operator) {
-		pg_assert_same('(TRUE = TRUE)', prepare_sql_operation($operator, 'x', $value), $operator . ' is true for every record');
+		foreach (array('is not equal to', 'does not contain') as $operator) {
+			pg_assert_same('(TRUE = TRUE)', prepare_sql_operation($operator, 'x', $value), $operator . ' is true for every record');
+		}
 	}
 
 	pg_assert_same("IFNULL(x, '') = 'a@example.com'", prepare_sql_operation('is equal to', 'x', 'a@example.com'), 'any other value compares as before');
+	pg_assert_same("IFNULL(x, '') = ''", prepare_sql_operation('is equal to', 'x', ''), 'a filter on an empty field compares as before');
+}
+
+// Both dynamic values with nobody signed in, and signed in. The panel's
+// reports keep what they read.
+function test_viewer_filter_dynamic_values()
+{
+	$had = array_key_exists('sessionusername', $_SESSION ?? array());
+	$old = $had ? $_SESSION['sessionusername'] : null;
+
+	unset($_SESSION['sessionusername']);
+	pg_assert_same(pg_filter_unknown_viewer(), get_dynamic_value('viewer'), 'signed out');
+	pg_assert_same(pg_filter_unknown_viewer(), get_dynamic_value('viewers email address'), 'signed out, address');
+	pg_assert_same('', pg_report_dynamic_value('viewer', '', 'username'), 'a report, signed out');
+	pg_assert_same('', pg_report_dynamic_value('viewers email address', '', 'email address'), 'a report, signed out, address');
+	pg_assert_same(date('Y-m-d'), get_dynamic_value('current date'), 'a date value');
+
+	$_SESSION['sessionusername'] = 'jane';
+	pg_assert_same('jane', get_dynamic_value('viewer'), 'signed in');
+	pg_assert_same('jane', pg_report_dynamic_value('viewer', '', 'username'), 'a report, signed in');
+
+	if ($had) {
+		$_SESSION['sessionusername'] = $old;
+	} else {
+		unset($_SESSION['sessionusername']);
+	}
 }
 
 // The filter's address comes from the one measure; the panel's reports keep
@@ -67,6 +96,17 @@ function test_proven_email_viewer_filter_source()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 
-	pg_assert_contains("return pg_filter_viewer_email(\$viewer['email_address'], pg_proven_email_address(\$viewer['id'], \$viewer['email_address']));", $source, 'record filters');
+	pg_assert_contains("return pg_filter_viewer_value(pg_proven_email_address(\$viewer['id'], \$viewer['email_address']));", $source, 'record filters');
 	pg_assert_contains("return pg_filter_viewer_account()['email_address'];", $source, 'reports');
+}
+
+// The search index is drawn with no visitor: a classic list that compares a
+// field with the viewer gives it no record, as in the sitemap.
+function test_viewer_filter_left_out_of_index_and_sitemap()
+{
+	foreach (array('update_search_index.php', 'get_sitemap_info.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('if (pg_sitemap_legacy_filters_compare_viewer($filters)) {', $source, $file);
+	}
 }

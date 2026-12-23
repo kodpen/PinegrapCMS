@@ -205,6 +205,27 @@ function pg_market_prices_count_market($market_id)
 }
 
 /**
+ * How many of these products have a fixed price in any market.
+ *
+ * @param int[] $product_ids
+ * @return int
+ */
+function pg_market_prices_count_products(array $product_ids)
+{
+    if (!$product_ids || !pg_market_prices_ready()) {
+        return 0;
+    }
+
+    $count = 0;
+
+    foreach (array_chunk(array_map('intval', $product_ids), 1000) as $ids) {
+        $count += (int) db_value("SELECT COUNT(DISTINCT product_id) FROM market_prices WHERE product_id IN (" . implode(',', $ids) . ")");
+    }
+
+    return $count;
+}
+
+/**
  * Reads one typed price: '' is none (null), an amount is minor units,
  * anything else is refused (false). Pure but for the import's reader.
  *

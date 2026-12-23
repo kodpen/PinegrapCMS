@@ -200,11 +200,11 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 </tr>
                 <tr>
                     <td>' . lang('Address 1') . '*</td>
-                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_1', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_1', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td>' . lang('Address 2') . '</td>
-                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_2', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'text', 'name'=>'address_2', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td><label for="city">' . lang('City') . '*</label></td>

@@ -99,6 +99,7 @@ if (!$_POST) {
                                         ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . (($custom_form_empty !== '') ? '<div class="form-text">' . h($custom_form_empty) . '</div>' : '') . '
                                     </div>
                                 </div>
+                                <div role="status"><div class="alert theme-primary py-3 px-5 small my-3" id="submitted_form_import_dates" hidden><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(pg_import_cell_date_order_text()) . '</div></div>
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -159,6 +160,7 @@ if (!$_POST) {
                     showForm();
                 })();
             </script>
+            ' . pg_submitted_form_import_dates_script() . '
         </div>
     </div>
 </main>' .
@@ -168,6 +170,11 @@ if (!$_POST) {
     $liveform->clear_notices();
 
 } else {
+    // The form asks about the chosen file before the import, in JSON.
+    if (isset($_POST['read_dates'])) {
+        pg_submitted_form_import_answer_dates();
+    }
+
     validate_token_field();
     
     $liveform->add_fields_to_session();
@@ -233,90 +240,16 @@ if (!$_POST) {
         // get column names from first row of CSV file
         $columns = pg_submitted_form_import_row($handle, $separator) ?: array();
 
-        $fields = array();
-        // Headings that name no field of the form, named in the result.
-        $unknown_headings = array();
-        // Headings of a field an earlier column already fills, left out.
-        $repeated_headings = array();
-        // Headings of a rows field: its codes would make the record take
-        // over another record's rows, so the column is left out.
-        $rows_headings = array();
+        // Which column fills which field, and the headings left out: those
+        // that name no field, a field an earlier column fills, a rows field.
         $rows_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
-        $mapped_field_ids = array();
+        $map = pg_submitted_form_import_map((int) $custom_form_page_id, $columns, $rows_kinds);
+        $fields = $map['fields'];
+        $unknown_headings = $map['unknown'];
+        $repeated_headings = $map['repeated'];
+        $rows_headings = $map['rows'];
+        $status_key = $map['status_key'];
 
-        // A file the export wrote starts with the record's own columns
-        // (status, reference code…): they fill no field, even one of the same
-        // name, and the status column says whether the record is complete.
-        $fixed_columns = pg_submitted_form_import_fixed_columns($columns);
-        $status_key = $fixed_columns ? array_search('status', pg_submitted_form_export_columns(), true) : false;
-
-        // loop through all column field names in order to determine which columns have valid field names
-        foreach ($columns as $key => $field_name) {
-            if ($key < $fixed_columns) {
-                continue;
-            }
-
-            // A space after the separator ("name, city") is no part of the
-            // field's name: the column was left out.
-            $field_name = trim((string) $field_name);
-
-            // get field id from field name if a field exists
-            $query =
-                "SELECT
-                    id,
-                    name,
-                    type,
-                    wysiwyg,
-                    multiple
-                FROM form_fields
-                WHERE
-                    (page_id = ?)
-                    AND (name = ?)
-                ORDER BY id";
-            $result = db_q($query, array((string) $custom_form_page_id, (string) $field_name)) or output_error('Query failed.');
-
-            // The name matches by the column's collation (no case, no
-            // diacritics): a 'klasör' heading must fill the 'klasör' field,
-            // not a 'klasor' field read first. An information block is
-            // filled by no column.
-            $matches = array();
-            while ($match = mysqli_fetch_assoc($result)) {
-                $matches[] = $match;
-            }
-            $row = pg_submitted_form_import_field($matches, $field_name);
-
-            // One column fills a field: a second column of the same field
-            // would add its value next to the first one's.
-            if ($row && pg_coll_is_rows_field($row['id'], $rows_kinds)) {
-                $rows_headings[] = $field_name;
-
-            } elseif ($row && isset($mapped_field_ids[$row['id']])) {
-                $repeated_headings[] = $field_name;
-
-            // if a field was found, then add to fields array
-            } elseif ($row) {
-                $field_id = $row['id'];
-                $mapped_field_ids[$field_id] = true;
-                
-                // A check box group's or multiple pick list's option values
-                // keep an option holding a comma one item.
-                $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list')) ? pg_submitted_form_option_values($field_id) : array();
-
-                $fields[] =
-                    array(
-                        'options' => $options,
-                        'id' => $field_id,
-                        'name' => $row['name'],
-                        'type' => $row['type'],
-                        'wysiwyg' => $row['wysiwyg'],
-                        'multiple' => $row['multiple'],
-                        'key' => $key
-                    );
-            } else {
-                $unknown_headings[] = $field_name;
-            }
-        }
-        
         $imported_submitted_forms = 0;
         // File-upload cells that resolve to no file the user may attach and
         // date or time cells that cannot be read, as array(line, reason); a

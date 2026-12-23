@@ -410,6 +410,12 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
             return $refuse(lang('The change could not be saved.'), 'failed');
         }
 
+        // The account's coming bookings are mailed at its new address.
+        if ($field === 'email') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+            pg_email_move_bookings($user_id, $stored['email'], $change['value']);
+        }
+
         if ($was_in_team && !pg_user_ws_in_team($user_id)) {
             ws_channels_user_left_team($user_id, (int) $user['id']);
         }

@@ -11,7 +11,7 @@ module: auth
 
 ## Which forms were changed with it?
 - `includes/templates/login.php`, `change_password.php` and `change_password_system.php` (`change_password.php` checks the current password with the same `validate_login()`): the field took only an address.
-- The membership entrance's login form (`includes/templates/membership_entrance.php`, both system layouts in `get_membership_entrance.php`) and the installer's lock screen (`includes/install/states.php`): already text, but labelled "Email".
+- The membership entrance's login form (`includes/templates/membership_entrance.php`, both system layouts in `get_membership_entrance.php`) and the installer's lock screen (`includes/install/states.php`): already text, but labelled "Email"; its default card (`pg_membership_entrance_default_cards()`) followed in #18161.
 - The two Change Password templates print every label through `lang()`; they were English on a Turkish site.
 - Already right: `get_login.php`, the login region, the registration entrance, the sign-in question screen, the designer's Login and Change Password widgets' starting layouts.
 

@@ -162,6 +162,26 @@ function test_volunteer_message_fills_the_names_or_takes_the_standard_text()
 	pg_assert_true(strpos($message['body'], 'Ada') !== false, 'the standard text names the volunteer');
 }
 
+// A volunteer without a first name leaves no space before the comma, in the
+// standard text and in the programme's own; {name} stays in the Set-up form.
+function test_volunteer_message_without_a_name()
+{
+	foreach (array('welcome', 'call', 'reminder', 'thanks') as $kind) {
+		$message = pg_volunteer_message(array(), $kind, array('name' => ' ', 'programme' => 'Food bank'));
+		pg_assert_same(0, strpos($message['body'], "Hello,\n\n"), $kind);
+	}
+
+	$own = array('welcome' => array('subject' => 'Welcome {name}!', 'body' => "Dear {name},\nsee you at {programme}."));
+	$message = pg_volunteer_message($own, 'welcome', array('name' => '', 'programme' => 'Food bank'));
+	pg_assert_same('Welcome!', $message['subject']);
+	pg_assert_same("Dear,\nsee you at Food bank.", $message['body']);
+
+	$message = pg_volunteer_message($own, 'welcome', array('name' => 'Ada', 'programme' => 'Food bank'));
+	pg_assert_same('Welcome Ada!', $message['subject']);
+	$message = pg_volunteer_message(array(), 'welcome', array('name' => '{name}', 'programme' => '{programme}'));
+	pg_assert_same(0, strpos($message['body'], "Hello {name},\n\n"), 'the placeholder of the Set-up form');
+}
+
 function test_volunteer_roles_live_drops_deleted_courses_from_trainings()
 {
 	$roles = array(

@@ -119,7 +119,7 @@ function test_order_access_bell_row()
 	$row = array('action' => 'access_waits', 'title' => '10<b>', 'order_id' => '9', 'target_user_id' => 0);
 	$display = pg_notification_display($row);
 
-	pg_assert_same(lang(array('string' => 'Folder access waits #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
+	pg_assert_same(lang(array('string' => 'Access waits #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
 	pg_assert_same(lang('Give the access by hand; the order says why.'), $display['brief']);
 	pg_assert_same('view_order.php?id=9', $display['url'], 'opens the order');
 	pg_assert_same('access_waits', $display['action']);
@@ -144,9 +144,23 @@ function test_order_access_checkout_line_is_drawn()
 	pg_assert_same(2, substr_count($widget, ". \$_eo_access_line\n"), 'the widget, designed and plain');
 	pg_assert_contains("\$d['access_account_line']", order_access_account_test_source('includes/fn/widgets_order_preview.php'), 'the order preview widget');
 
-	pg_assert_same('', pg_order_access_checkout_line(5, true), 'signed in');
 	pg_assert_same('', pg_order_access_checkout_line(0, false), 'no cart');
-	pg_assert_contains('role="status"', pg_order_access_checkout_line_html());
+}
+
+// Before paying, a visitor with an account is asked to sign in: an order made
+// signed out joins only an account whose address was verified.
+function test_order_access_checkout_line_asks_to_sign_in()
+{
+	$opened = h(lang('An account will be opened for the e-mail address you enter, so that you can reach what you buy.'));
+	$folder = pg_order_access_checkout_line_html(true, false, '/login?send_to=%2Fcheckout&a=1');
+	$membership = pg_order_access_checkout_line_html(false, true, '/login');
+
+	pg_assert_contains('role="status"', $folder);
+	pg_assert_contains($opened, $folder);
+	pg_assert_contains('<a href="/login?send_to=%2Fcheckout&amp;a=1">', $folder, 'the way to sign in, back to the checkout');
+	pg_assert_contains('<a href="/login">', $membership, 'a renewal too');
+	pg_assert_same(false, strpos($membership, $opened), 'membership days alone open no account');
+	pg_assert_same('', pg_order_access_checkout_line_html(false, false, '/login'), 'nothing of the kind in the cart');
 }
 
 // The order screen names the folders, escaped, and the reason.
@@ -160,4 +174,121 @@ function test_order_access_waiting_html()
 	pg_assert_contains('A &lt;b&gt;, Course', $unproven);
 	pg_assert_same(false, strpos($unproven, '<b>'), 'escaped');
 	pg_assert_true($unproven !== $none, 'each reason has its words');
+}
+
+// A signed-out renewal of a member whose address was never proven: the days
+// reach the contact made at checkout, so the order waits like a folder does.
+function test_order_access_membership_waits()
+{
+	$sells = array(array('membership_renewal' => '365', 'quantity' => '2'), array('membership_renewal' => '0', 'quantity' => '1'));
+
+	pg_assert_same(2, pg_order_access_membership_units($sells));
+	pg_assert_same(0, pg_order_access_membership_units(array(array('membership_renewal' => '365', 'quantity' => 0))), 'refunded in full');
+	pg_assert_same(true, pg_order_access_waits('', $sells), 'a guest order');
+	pg_assert_same(false, pg_order_access_waits('17', $sells), 'an account got it');
+
+	$bought = array('member_id' => 'NEW', 'expiration_date' => '2027-12-23');
+
+	pg_assert_same(true, pg_order_access_membership_missing($bought, null), 'the account has no contact');
+	pg_assert_same(true, pg_order_access_membership_missing($bought, array('member_id' => '', 'expiration_date' => '0000-00-00')), 'no membership');
+	pg_assert_same(true, pg_order_access_membership_missing($bought, array('member_id' => 'OLD', 'expiration_date' => '2027-01-06')), 'ends sooner');
+	pg_assert_same(false, pg_order_access_membership_missing($bought, array('member_id' => 'OLD', 'expiration_date' => '2027-12-23')), 'staff gave it');
+	pg_assert_same(false, pg_order_access_membership_missing($bought, array('member_id' => 'OLD', 'expiration_date' => '0000-00-00')), 'a lifetime');
+	pg_assert_same(true, pg_order_access_membership_missing(array('member_id' => 'NEW', 'expiration_date' => '0000-00-00'), $bought), 'a lifetime bought');
+	pg_assert_same(false, pg_order_access_membership_missing(array('member_id' => '', 'expiration_date' => ''), null), 'the order gave none');
+}
+
+// The order screen says each thing that waits in its own words.
+function test_order_access_membership_waiting_html()
+{
+	$membership = pg_order_access_waiting_html(array('folders' => array(), 'membership' => true, 'reason' => 'unproven', 'user_id' => 17));
+	$both = pg_order_access_waiting_html(array('folders' => array(7 => 'Course'), 'membership' => true, 'reason' => 'unproven', 'user_id' => 17));
+
+	pg_assert_contains(h(lang('Membership waits')), $membership);
+	pg_assert_same(false, strpos($membership, h(lang('Folder access waits'))), 'no folder');
+	pg_assert_same(2, substr_count($both, 'role="alert"'));
+}
+
+// A signed-in customer reads which products would give nothing new.
+function test_order_access_held()
+{
+	$line = function ($id, $folder, $days) {
+		return array('product_id' => $id, 'quantity' => '1', 'short_description' => 'P' . $id, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => $days);
+	};
+
+	pg_assert_same(array(), pg_order_access_held_names(array($line(1, 7, 0)), array(), false), 'not held, or held until a date');
+	pg_assert_same(array('P1'), pg_order_access_held_names(array($line(1, 7, 0), $line(1, 7, 0), $line(2, 8, 0)), array('7'), false), 'held without an end, named once');
+	pg_assert_same(array(), pg_order_access_held_names(array($line(3, 0, 365)), array('7'), false), 'a membership with an end');
+	pg_assert_same(array('P3'), pg_order_access_held_names(array($line(3, 0, 365)), array(), true), 'a lifetime member');
+	pg_assert_same(array(), pg_order_access_held_names(array($line(4, 7, 365)), array('7'), false), 'the days are new');
+	pg_assert_same(array(), pg_order_access_held_names(array($line(5, 0, 0)), array('7'), true), 'sells neither');
+
+	pg_assert_same('', pg_order_access_checkout_line_html(false, false, '', array()));
+	pg_assert_contains('A &lt;b&gt;, B', pg_order_access_checkout_line_html(false, false, '', array('A <b>', 'B')));
+}
+
+// A closed page says since when, and leads to the order that sold it.
+function test_order_access_ended_html()
+{
+	$date = prepare_form_data_for_output('2026-11-30', 'date', false);
+
+	$folder = pg_order_access_ended_html('2026-11-30', '1002', '/view-order?id=4&a=1');
+	pg_assert_contains($date, $folder);
+	pg_assert_contains('<a class="pg-error-link" href="/view-order?id=4&amp;a=1">', $folder, 'the link a designed error page keeps');
+	pg_assert_contains('1002', $folder);
+
+	pg_assert_same(h(lang('Your access to this page has ended.')), pg_order_access_ended_html('0000-00-00', '', ''), 'no date, no order: no empty link');
+}
+
+// My Account lists the bought access with its last day, still open that day.
+function test_order_access_bought_rows()
+{
+	$row = function ($end) {
+		return array('id' => '1', 'name' => 'Exam', 'expiration_date' => $end);
+	};
+	$date = prepare_form_data_for_output('2026-12-23', 'date', false);
+
+	pg_assert_same(array(
+		array('name' => 'Exam', 'until' => '', 'ended' => false),
+		array('name' => 'Exam', 'until' => $date, 'ended' => false),
+	), pg_order_access_bought_rows(array($row('0000-00-00'), $row('2026-12-23')), '2026-12-23'));
+	pg_assert_same(true, pg_order_access_bought_rows(array($row('2026-12-23')), '2026-12-24')[0]['ended']);
+
+	pg_assert_same(lang('No end date'), pg_order_access_bought_until(array('until' => '', 'ended' => false)));
+	pg_assert_same(lang(array('string' => 'Ended on {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => true)));
+	pg_assert_same(lang(array('string' => 'Open until {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => false)));
+
+	foreach (array('my_account.php', 'my_account_system.php') as $template) {
+		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/includes/templates/' . $template), $template);
+	}
+}
+
+// The receipt: one sentence in place of the messages of what waits, whatever
+// the reason; the other products keep theirs. A cancelled order keeps none.
+function test_order_access_receipt_texts()
+{
+	$line = function ($product_id, $folder, $days = '0') {
+		return array('product_id' => $product_id, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => $days);
+	};
+
+	$lines = array($line('3', '0'), $line('5', '7'), $line('6', '7'), $line('8', '9'), $line('4', '0', '365'), $line('5', '7'));
+	$nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
+	$sentence = '<p>What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.</p>';
+
+	pg_assert_same(array(), pg_order_access_receipt_texts($lines, $nothing, false), 'nothing waits');
+
+	foreach (array('unproven', 'none') as $reason) {
+		pg_assert_same(array(5 => $sentence, 6 => ''), pg_order_access_receipt_texts($lines, array('folders' => array(7 => 'eBook'), 'reason' => $reason) + $nothing, false), 'the folder that waits, once');
+	}
+
+	pg_assert_same(array(4 => $sentence), pg_order_access_receipt_texts($lines, array('membership' => true) + $nothing, false), 'membership');
+	pg_assert_same(array(3 => '<p>This order was cancelled.</p>', 5 => '', 6 => '', 8 => '', 4 => ''), pg_order_access_receipt_texts($lines, $nothing, true), 'cancelled');
+}
+
+// All the places a buyer reads the messages ask the same function.
+function test_order_access_receipt_places()
+{
+	foreach (array('get_order_receipt.php' => 2, 'get_view_order_screen_content.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $path => $places) {
+		pg_assert_same($places, substr_count(order_access_account_test_source($path), 'pg_order_access_receipt_messages($order_id)'), $path);
+	}
 }

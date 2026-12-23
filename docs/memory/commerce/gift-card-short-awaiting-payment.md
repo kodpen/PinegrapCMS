@@ -6,7 +6,7 @@ module: ecommerce, order_completion
 
 ## What happens when the gift cards give less than asked at completion?
 - Owner (2026-12-15): the order waits as awaiting payment ("Ödeme bekleniyor olarak beklesin", schema decision 69). It is accepted, stays `complete`, and the "Gift card error" mail to the store stays.
-- `pg_order_complete_gift_cards()` computes the shortfall with `pg_order_gift_card_short_amount($required, $redeemed)` (pure, minor units, never below 0), writes it to `orders.gift_card_short` (2026.11.0, step 11.0.325, `INT UNSIGNED` default 0) and returns it. Every card counts the same: this system's cards, store credit, Givex.
+- `pg_order_complete_gift_cards()` computes the shortfall with `pg_order_gift_card_short_amount($required, $redeemed)` (pure, minor units, never below 0), writes it to `orders.gift_card_short` (2026.11.0, step 11.0.325, `INT UNSIGNED` default 0) and returns it. Cards, store credit and Givex count alike; a base move's rounding does not wait (`base-currency-move-card-rounding.md`).
 - Architect (2026-12-15): `paid_at` is never set to 0 for it. The service's money arrived; the cancel plan, refunds, callbacks and `job.php` read `paid_at` unchanged.
 
 ## How is the wait read?

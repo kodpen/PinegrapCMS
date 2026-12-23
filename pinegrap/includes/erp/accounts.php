@@ -658,7 +658,7 @@ function erp_account_open($data)
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     $posted = erp_account_post(array(
@@ -1136,13 +1136,14 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
     $results = array();
 
     foreach ($rows as $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-        $company = trim((string) $row['company']);
+        // With 'names' the row holds no e-mail address, so the name of a
+        // contact that has nothing else is its number.
+        $name = pg_contact_heading_name($row);
 
         $result = array(
             'id' => (int) $row['id'],
-            'name' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . (int) $row['id'])),
-            'company' => $company,
+            'name' => ($name !== '') ? $name : ('#' . (int) $row['id']),
+            'company' => trim((string) $row['company']),
             'account_id' => (int) $row['account_id'],
         );
 

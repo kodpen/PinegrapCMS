@@ -263,12 +263,7 @@ function pg_email_unsubscribe($email)
         if (!$person || ((int) $person['contact_id'] <= 0)) {
             $person = array(
                 'user_id' => $person ? (int) $person['user_id'] : 0,
-                'contact_id' => (int) db_value(
-                    "SELECT id
-                    FROM contacts
-                    WHERE email_address = '" . e($target) . "'
-                    ORDER BY id
-                    LIMIT 1"));
+                'contact_id' => pg_contact_of_address($target));
         }
 
         // The refusal goes to the consent log once: a repeated press finds it
@@ -284,9 +279,81 @@ function pg_email_unsubscribe($email)
 }
 
 /**
- * The address of a preferences link this site signed while no contact has
- * that address: the person changed it, or the contact was merged or deleted.
- * '' for every other link.
+ * Whether an audit line shows a contact leaving an address: it had the
+ * address before, and after it another one, none, or was deleted. Pure.
+ *
+ * @param mixed  $rows  audit_log rows of contacts: before_json, after_json
+ * @param string $email
+ * @return bool
+ */
+function pg_email_left_in($rows, $email)
+{
+    $address = function ($json) {
+        $side = json_decode((string) $json, true);
+
+        return (is_array($side) && is_string($side['email_address'] ?? null)) ? mb_strtolower(trim($side['email_address']), 'UTF-8') : '';
+    };
+
+    $email = mb_strtolower(trim((string) $email), 'UTF-8');
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if (($email !== '') && ($address($row['before_json'] ?? '') === $email) && ($address($row['after_json'] ?? '') !== $email)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the audit log saw a contact leave an address, whoever made the
+ * change. No without the audit table.
+ *
+ * @param string $email
+ * @return bool
+ */
+function pg_email_left($email)
+{
+    return pg_audit_ready() && pg_email_left_in(
+        db_items(
+            "SELECT before_json, after_json
+            FROM audit_log
+            WHERE
+                (entity_type = 'contact')
+                AND (action IN ('update', 'delete'))
+                AND (before_json LIKE '%" . e(escape_like((string) $email)) . "%')"),
+        $email);
+}
+
+/**
+ * The contact whose preferences a link opens, 0 when it opens only the
+ * unsubscribe card. The whole page is for the person the e-mail was sent to:
+ * a link that carries its contact opens while that contact has the address.
+ * One that carries none (a mail without a contact, a link sent before links
+ * carried it) opens for the contact of the address, unless the audit log saw
+ * a contact leave the address: the mail may have been that one's. The caller
+ * has checked the signature over $email.
+ *
+ * @param string $email     the address of the link
+ * @param string $signature the link's sig
+ * @return int
+ */
+function pg_email_link_contact($email, $signature)
+{
+    $contact_id = pg_email_preferences_signature_contact(trim((string) $signature));
+
+    if ($contact_id > 0) {
+        return (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e((string) $email) . "')");
+    }
+
+    $contact_id = pg_contact_of_address($email);
+
+    return (($contact_id > 0) && pg_email_left($email)) ? 0 : $contact_id;
+}
+
+/**
+ * The address of a preferences link this site signed that opens only the
+ * unsubscribe card (pg_email_link_contact()). '' for every other link.
  *
  * @param mixed $id        the link's id
  * @param mixed $signature the link's sig
@@ -304,14 +371,15 @@ function pg_email_link_left($id, $signature)
         return '';
     }
 
-    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) ? '' : $email;
+    return (pg_email_link_contact($email, $signature) > 0) ? '' : $email;
 }
 
 /**
- * The card's content for such a link: a button that unsubscribes the person
- * at the address they have now, or the answer after it. An old link may have
- * been forwarded, so neither says whether the address was changed or the
- * contact deleted, and no other address is named.
+ * The card's content for such a link: a button that unsubscribes as the
+ * one-click unsubscribe of the same e-mail does, or the answer after it. An
+ * old link may have been forwarded, so neither says whether the address was
+ * changed, the contact deleted or the address given to another contact, and
+ * no other address is named.
  *
  * @param string $email     the address of the link
  * @param string $id        the link's id
@@ -330,8 +398,8 @@ function pg_email_link_left_html($email, $id, $signature, $done)
             <p class="mb-0">' . $sign_in . '</p>';
     }
 
-    return '<p>' . h(lang(array('string' => '{var:1} is no longer on our mailing lists.', 'vars' => array($email)))) . '</p>
-        <p>' . h(lang('If you changed your e-mail address on this site and still get our e-mails, press the button to unsubscribe.')) . '</p>
+    return '<p>' . h(lang(array('string' => 'This link no longer opens the e-mail preferences of {var:1}.', 'vars' => array($email)))) . '</p>
+        <p>' . h(lang('If you still get our e-mails, press the button to unsubscribe.')) . '</p>
         <form method="post" action="' . h($software . '/email_preferences.php') . '" class="my-5">
             ' . get_token_field() . '
             <input type="hidden" name="id" value="' . h($id) . '">

@@ -275,7 +275,7 @@ function test_stock_taken_restore_line()
 // says how much; the restore takes it again. The API passes its option on.
 function test_stock_taken_cancel_and_restore_call_the_put_back()
 {
-	$cancel = stock_taken_test_function('includes/fn/ecommerce.php', 'process_order_cancellation');
+	$cancel = stock_taken_test_function('includes/fn/ecommerce.php', 'process_order_cancellation_locked');
 	$update = strpos($cancel, "status              = 'cancelled'");
 	$put_back = strpos($cancel, 'pg_order_stock_put_back(');
 
@@ -285,7 +285,7 @@ function test_stock_taken_cancel_and_restore_call_the_put_back()
 	pg_assert_contains('pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))', $cancel);
 	pg_assert_contains("'stock_put_back' => \$stock_put_back", $cancel);
 
-	pg_assert_contains("pg_order_stock_take_again(\$order_id, 'panel')", stock_taken_test_function('includes/fn/ecommerce.php', 'pg_order_restore_cancelled'));
+	pg_assert_contains("pg_order_stock_take_again(\$order_id, 'panel')", stock_taken_test_function('includes/fn/ecommerce.php', 'pg_order_restore_cancelled_locked'));
 
 	$api = stock_taken_test_function('includes/api/resources/orders.php', 'api_orders_update');
 	pg_assert_contains("isset(\$params['put_stock_back']) ? (bool)\$params['put_stock_back'] : null", $api);

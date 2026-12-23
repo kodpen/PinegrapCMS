@@ -58,6 +58,13 @@ function get_change_password($properties) {
     $form->set('new_password', 'required', true);
     $form->set('new_password_verify', 'required', true);
 
+    // For the browser and password managers, on a site's own copy of the
+    // layout too: which box takes the saved password and which the new one.
+    $form->set('email_address', 'autocomplete', 'username');
+    $form->set('current_password', 'autocomplete', 'current-password');
+    $form->set('new_password', 'autocomplete', 'new-password');
+    $form->set('new_password_verify', 'autocomplete', 'new-password');
+
     if (PASSWORD_HINT) {
         $form->set('password_hint', 'maxlength', 100);
     }

@@ -142,3 +142,26 @@ function test_shop_off_view_order_has_no_reorder_or_retrieve()
 	$shop = strpos($account, "\n    if (ECOMMERCE) {");
 	pg_assert_true(($shop !== false) && ($shop < strpos($account, "\$complete_orders = db_items(")), 'My Account reads the orders only while the shop is on');
 }
+
+// The designer's receipt while the shop is off: the order this session has
+// just completed and no other, without the parts whose endpoints refuse.
+function test_shop_off_designed_receipt_draws_the_order_just_placed()
+{
+	pg_assert_true(pg_shop_off_order_drawn(812, 812, false), 'the order just placed');
+	pg_assert_true(pg_shop_off_order_drawn('812', '812', false), 'the ids as text');
+	pg_assert_false(pg_shop_off_order_drawn(813, 812, false), 'another order');
+	pg_assert_false(pg_shop_off_order_drawn(812, 0, false), 'a session that completed none');
+	pg_assert_false(pg_shop_off_order_drawn(0, 0, false), 'no order asked for');
+	pg_assert_true(pg_shop_off_order_drawn(813, 0, true), 'the shop on: the widget\'s own access rule decides');
+
+	$view = pg_test_function_source('_render_system_widget_order_view');
+	$check = strpos($view, "if (!pg_shop_off_order_drawn(\$order_id, (\$email_order_id > 0) ? \$email_order_id : (\$_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';");
+	pg_assert_true($check !== false, 'the widget asks, for the receipt e-mail with the order it is sent for: it goes out before the session names the order');
+	pg_assert_true($check > strpos($view, "\$order_id = (int)\$_GET['id'];"), 'once the order is known');
+	pg_assert_true($check < strpos($view, 'FROM orders'), 'before the order is read');
+	pg_assert_false(strpos($view, 'ECOMMERCE !== true') !== false, 'no earlier way out');
+	pg_assert_contains('if (!$is_owner && !$just_completed && !$is_receipt_mail) {', $view, 'the access rule');
+	pg_assert_contains('$can_print_invoice = (!$shop_off && ', $view, 'no invoice button');
+	pg_assert_contains('$_ov_cancel_allowed = !$shop_off && ', $view, 'no cancel form');
+	pg_assert_contains('$_ov_returns      = (!$shop_off && ', $view, 'no return form');
+}

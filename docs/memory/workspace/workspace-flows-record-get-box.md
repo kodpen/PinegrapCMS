@@ -15,7 +15,7 @@ description: The Read a record box of flows (record_get): kinds and fields, the 
 
 ## What does it give?
 - `record_id`, `found` (1 or 0), then the kind's fields (`ws_flow_record_get_outputs()`): money, numbers and yes/no typed number, the rest text.
-- `ws_step_record_get_data()` (pure): money as units with two decimals (`ws_flow_record_get_money()`, "12.50"), a unix time as `Y-m-d H:i`, a DATE's zero date as '', yes as '1', a form's text answers one "name: answer" a line. `ws_step_result_data()` keeps every field as text (decimals survive), `record_id`/`found` as numbers.
+- `ws_step_record_get_data()` (pure): money as units with two decimals (`ws_flow_record_get_money()`, "12.50"), a unix time as `Y-m-d H:i`, a DATE's zero date as '', yes as '1', a form's answers one "name: answer" a line (choices, check boxes and dates too, `ws_flow_form_answers_named()`; no file or signature; typed answers alone hid a chosen topic, #18663). `ws_step_result_data()` keeps every field as text (decimals survive), `record_id`/`found` as numbers.
 - Never a field: card digits, cardholder, a booking's manage token, an IP address (asserted by the test).
 
 ## Who reads what?

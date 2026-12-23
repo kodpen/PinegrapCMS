@@ -109,6 +109,45 @@ function pg_explorer_bulk_price_value($method, $value)
     return $value;
 }
 
+// What a bulk price change did, for its result and the Site Log: the way it
+// went and the amount typed, so a wrong one can be found and worked back.
+// $method is the Catalog Manager's word or the products list's number
+// (pg_bulk_price_change()): 1 and 3 lower, 2 and 4 raise; $value is minor
+// units for an amount, else the percentage.
+function pg_products_mass_price_note($method, $value)
+{
+    $method = (string) $method;
+    $numbers = array('1' => 'decrease', '2' => 'increase', '3' => 'decrease_percent', '4' => 'increase_percent');
+    $method = isset($numbers[$method]) ? $numbers[$method] : $method;
+
+    if (($method === 'increase_percent') || ($method === 'decrease_percent')) {
+        // As many places as were typed, none for a whole one.
+        $places = 0;
+
+        while (($places < 4) && (abs(round((float) $value, $places) - (float) $value) > 0.00001)) {
+            $places++;
+        }
+
+        $amount = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number((float) $value, $places))));
+    } else {
+        $amount = pg_order_log_currency_symbol() . pg_format_number(((float) $value) / 100, 2);
+    }
+
+    return (strpos($method, 'increase') === 0)
+        ? lang(array('string' => 'price raised by {var:1}', 'vars' => array($amount)))
+        : lang(array('string' => 'price lowered by {var:1}', 'vars' => array($amount)));
+}
+
+// The sentence for the changed products that also have a price fixed in a
+// market (pg_market_prices_count_products()), which no bulk change moves; ''
+// for none.
+function pg_products_mass_market_price_text($count)
+{
+    return ((int) $count > 0)
+        ? lang(array('string' => 'Products that also have a fixed price in a market: {var:1}. That price did not change; change it on the product screen, under Prices by market.', 'vars' => array((int) $count)))
+        : '';
+}
+
 // The value of the product list's Modify Selected price change, read as the
 // Catalog Manager reads it (pg_explorer_bulk_price_value()): methods 1 and 2
 // are an amount, returned in minor units, so 1.250 on a Turkish panel is
@@ -603,6 +642,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     $updated = 0;
     $quantity_changed = 0;
     $price_changed = 0;
+    $price_changed_ids = array();
     $price_skipped = 0;
     $price_too_large = 0;
     $quantity_too_large = 0;
@@ -698,6 +738,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         if ($price_written) {
             $sql_parts[] = "price = '" . e($new_price) . "'";
             $price_changed++;
+            $price_changed_ids[] = (int) $product_id;
         }
 
         if ($quantity_written) {
@@ -888,7 +929,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     }
 
     if ($price_changed > 0) {
-        $notes[] = lang('price changed');
+        $notes[] = pg_products_mass_price_note($bulk_price_method, $bulk_price_value);
     }
 
     if ($bulk_inventory !== '') {
@@ -937,6 +978,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
     if ($bulk_barcodes) {
         $message .= ' ' . lang(array('string' => '{var:1} barcode(s) assigned.', 'vars' => array($barcodes_assigned)));
+    }
+
+    $market_price_text = pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids));
+
+    if ($market_price_text !== '') {
+        $message .= ' ' . $market_price_text;
     }
 
     if ($price_skipped > 0) {

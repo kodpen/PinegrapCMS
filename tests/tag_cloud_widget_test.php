@@ -31,6 +31,15 @@ function test_tag_cloud_widget_rows()
 	pg_assert_same('9', $rows[2]['__tag_count'], 'the count');
 }
 
+function test_tag_cloud_widget_rows_in_the_alphabet()
+{
+	if (class_exists('Collator')) {
+		$rows = pg_tcw_rows(array(array('keyword' => 'zarf', 'count' => 3), array('keyword' => 'çanta', 'count' => 2), array('keyword' => 'Bardak', 'count' => 2), array('keyword' => 'şapka', 'count' => 1)), 'p');
+		pg_assert_same(array('Bardak', 'çanta', 'şapka', 'zarf'), array_column($rows, '__tag_name'));
+		pg_assert_same(array('150', '150', '100', '200'), array_column($rows, '__tag_size'), 'each with its own size');
+	}
+}
+
 function test_tag_cloud_widget_rows_edges()
 {
 	$same = pg_tcw_rows(array(array('keyword' => 'a', 'count' => 3), array('keyword' => 'b', 'count' => 3)), 'p');

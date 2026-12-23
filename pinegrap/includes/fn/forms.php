@@ -1799,6 +1799,57 @@ function validate_email_address($email_address)
         return false;
     }
 }
+/**
+ * The letters a refused e-mail address cannot be written with, each once, in
+ * the order typed: "ı" for yıldız@example.com. '' when the address is valid,
+ * when the text is not one address (a name, a sentence) or when something
+ * other than a letter is wrong. The address is never changed: which letter
+ * was meant is a guess. Pure.
+ *
+ * @param mixed $email_address
+ * @return string
+ */
+function pg_email_address_refused_letters($email_address)
+{
+    if (!is_string($email_address)) {
+        return '';
+    }
+
+    $email_address = trim($email_address);
+
+    if (!preg_match('/^[^\s@]+@[^\s@]+$/uD', $email_address) || validate_email_address($email_address)) {
+        return '';
+    }
+
+    preg_match_all('/\p{L}\p{M}*/u', $email_address, $letters);
+
+    return implode(', ', array_unique(preg_grep('/[^\x00-\x7F]/', $letters[0])));
+}
+/**
+ * A form's own error sentence with those letters named after it, as HTML.
+ * It comes back as it is when no letter is at fault, when it is empty or
+ * when it names them already.
+ *
+ * @param string $message
+ * @param mixed  $email_address what the field holds
+ * @return string
+ */
+function pg_email_address_error_text($message, $email_address)
+{
+    $letters = ((string) $message === '') ? '' : pg_email_address_refused_letters($email_address);
+
+    if ($letters === '') {
+        return $message;
+    }
+
+    $named = lang(array('string' => 'Not allowed in an e-mail address: {var:1}', 'vars' => h($letters)));
+
+    if (strpos($message, $named) !== false) {
+        return $message;
+    }
+
+    return $message . (preg_match('/[.!?:]\s*$/D', $message) ? ' ' : '. ') . $named;
+}
 // Hour, minute and second of a 24-hour time (H:MM or HH:MM, seconds
 // optional, as <input type="time"> posts it), or null when the text is not
 // one. Surrounding white space is allowed, other text is not.
@@ -1900,7 +1951,7 @@ function pg_product_form_value_error(array $field, $value, array $option_values)
         }
 
         if (($type === 'email address') && !validate_email_address($text)) {
-            return lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => $label));
+            return pg_email_address_error_text(lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => $label)), $text);
         }
 
         if (($type === 'time') && !validate_time($text)) {
@@ -4453,9 +4504,9 @@ function pg_form_list_view_filter_value_for_screen($value, $type)
 // This function is used by form list view to create sql for filters.
 function prepare_sql_operation($operator, $operand_1, $operand_2)
 {
-    // An e-mail address that is not proven matches no record: only the two
-    // operators that ask for a difference are true.
-    if ((string) $operand_2 === pg_filter_unproven_value()) {
+    // A viewer who is not known matches no record: only the two operators
+    // that ask for a difference are true.
+    if ((string) $operand_2 === pg_filter_unknown_viewer()) {
         return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
     }
     $quote = '';
@@ -4507,26 +4558,26 @@ function pg_filter_viewer_account()
     }
     return $account;
 }
-// What stands in a record filter for an e-mail address that is not proven: a
-// value made for this request. prepare_sql_operation() knows it and matches
-// no record with it.
-function pg_filter_unproven_value()
+// What stands in a record filter for a viewer who is not known: a value made
+// for this request. prepare_sql_operation() knows it and matches no record
+// with it.
+function pg_filter_unknown_viewer()
 {
     static $value = null;
     if ($value === null) {
-        $value = 'unproven-' . bin2hex(random_bytes(16));
+        $value = 'unknown-viewer-' . bin2hex(random_bytes(16));
     }
     return $value;
 }
-// The value a record filter compares with for "viewer's e-mail address": the
-// proven address, pg_filter_unproven_value() when it is not proven, and ''
-// without an address.
-function pg_filter_viewer_email($stored, $proven)
+// The value a record filter on the viewer compares with: the username or the
+// proven e-mail address, pg_filter_unknown_viewer() when it is blank (nobody
+// signed in, no address, or one that is not proven).
+function pg_filter_viewer_value($value)
 {
-    if ((trim((string) $stored) !== '') && ((string) $proven === '')) {
-        return pg_filter_unproven_value();
+    if (trim((string) $value) === '') {
+        return pg_filter_unknown_viewer();
     }
-    return (string) $proven;
+    return (string) $value;
 }
 // this function is used by form list view to convert a dynamic value to a static value
 function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
@@ -4545,11 +4596,11 @@ function get_dynamic_value($dynamic_value, $dynamic_value_attribute = '')
             return date('Y-m-d H:i:s', time() - (86400 * $dynamic_value_attribute));
             break;
         case 'viewer':
-            return isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '';
+            return pg_filter_viewer_value($_SESSION['sessionusername'] ?? '');
             break;
         case 'viewers email address':
             $viewer = pg_filter_viewer_account();
-            return pg_filter_viewer_email($viewer['email_address'], pg_proven_email_address($viewer['id'], $viewer['email_address']));
+            return pg_filter_viewer_value(pg_proven_email_address($viewer['id'], $viewer['email_address']));
             break;
     }
 }
@@ -4567,7 +4618,10 @@ function pg_report_dynamic_value($dynamic_value, $dynamic_value_attribute, $fiel
         return date('Y-m-d', strtotime('-' . (int) $dynamic_value_attribute . ' days', $now));
     }
     // A report lists orders and visits for staff, not a form's records: the
-    // stored address, proven or not.
+    // username as it is and the stored address, proven or not.
+    if ($dynamic_value === 'viewer') {
+        return (string) ($_SESSION['sessionusername'] ?? '');
+    }
     if ($dynamic_value === 'viewers email address') {
         return pg_filter_viewer_account()['email_address'];
     }

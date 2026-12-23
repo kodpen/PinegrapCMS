@@ -605,25 +605,6 @@ function pg_explorer_copy_child_ids($children, $hidden)
 // Archives: the backup browser, zip creation and zip extraction.
 require_once(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php');
 
-// A contact's display name, assembled the way view_users.php assembles it:
-// the nickname when there is one, otherwise salutation, first, last, suffix.
-function pg_explorer_contact_name($row)
-{
-    if ((string) $row['contact_nickname'] != '') {
-        return (string) $row['contact_nickname'];
-    }
-
-    $parts = array();
-
-    foreach (array('contact_salutation', 'contact_first_name', 'contact_last_name', 'contact_suffix') as $field) {
-        if ((string) $row[$field] != '') {
-            $parts[] = (string) $row[$field];
-        }
-    }
-
-    return implode(' ', $parts);
-}
-
 // Backup entries: folders first, then newest first inside each group.
 function pg_explorer_compare_backup_entries($a, $b)
 {

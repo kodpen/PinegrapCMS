@@ -10,6 +10,11 @@ module: widgets_catalog
 - Classic pages get the same type as before: their HTML is unchanged byte for byte.
 - Page-thread comments stored on such a page earlier no longer show; they stay in Comment Moderation.
 
+## What does it show for a product that is gone or switched off?
+- `pg_comment_catalog_item_state()` (`fn/comments.php`) on every page that reads as catalog or catalog detail: `missing` (the address names nothing, 404) prints no block; `off` (switched off, 410) keeps the comments, with no form, sign-in invitation, "Add" link or watcher area, for staff too. Staff keep the Allow / Do Not Allow button. The page opened without an item is not affected (#18453).
+- The Comments widget of a designed page asks the same question (`$item_off` in `widgets_comments.php`): comments and the closed message, no form, invitation or watching; the staff's button still shows the thread's own setting (#18576).
+- `add_comment.php` still takes a comment on a switched-off product (a form opened before).
+
 ## When is its frame left out, and which frame?
 - `_render_system_widget_catalog_item_view()` asks `_pg_civ_comments_block_will_draw($page_id)` (pure `pg_civ_comments_block_draws()`): comments on (the Preview's unsaved settings too) and no thread comments widget on the page (a recent list does not count). No page id (e-mail, unsaved Preview): the tree stays.
 - When it will not draw, `_pg_civ_drop_comments_frame()` runs before the visibility marks and the split: a) the tab pane around the block, its trigger (`data-bs-target` or `href` `#<pane id>`) and the trigger's li / nav-item; the first tab and pane left open when the removed one was open; b) else the parent holding only headings beside it (the gallery starters' "Reviews" section); c) else the region.

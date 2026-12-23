@@ -9,7 +9,7 @@ A proposal for the architect, not a decision.
 ## What is the same and built more than once?
 - The tied contact as a card: one now, the "Connected records" card ([[connected-records-card]]).
 - Reading the ties: `pg_person_records()` ([[person-records-read]]; the Workspace, Edit Contact, Edit User and the ERP use it).
-- A contact's name: `pg_contact_heading_name()` (`includes/fn/contacts.php`), `ws_contact_ref_text()` and `ws_flow_contact_name()` with the same order (name, company, e-mail); `erp_contact_search()` ends in "#id" instead of the e-mail, `pg_explorer_contact_name()` starts with the nickname. Reason: not found.
+- A contact's name: one now, `pg_contact_heading_name()` ([[contact-one-name]]).
 - The photo: `pg_contact_form_photo_facts()` reads `file_id`, then `image`, as `pg_person_contact_photo()` does.
 - The user-open rule is `pg_can_open_user()`, written again by hand in `ws_person_edit_url()` (`includes/workspace/people.php`).
 
@@ -24,7 +24,7 @@ A proposal for the architect, not a decision.
 1. One read, `pg_person_records($type, $id, $viewer)`: contact, users, accounts and what the viewer may see of each, from any of the three and with more than one tie. Built: [[person-records-read]].
 2. One card "Connected records" on Edit Contact, Edit User, Edit Account and the ERP drawer. Built: [[connected-records-card]].
 3. One "contact of this e-mail address" function with one pick rule. One step; it changes which record is found.
-4. One contact name: `pg_contact_heading_name()` wins, being used by most lists. Small.
+4. One contact name: `pg_contact_heading_name()`. Built: [[contact-one-name]].
 5. One photo read, with the issue above. Small.
 - Not proposed: one table, copying fields between the records, a card for a guest while nothing ties it.
 

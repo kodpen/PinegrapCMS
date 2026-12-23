@@ -710,7 +710,7 @@ if ($liveform->check_form_errors() == false) {
             (string) $file_name,
             (string) pg_cf_upload_folder($field['upload_folder_id']),
             (string) $file_extension,
-            (string) $_FILES[$field['id']]['size'],
+            (string) (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
             (int) $user_id)) or output_error('Query failed.');
 
         $placed_uploads[$field['id']] = array('id' => mysqli_insert_id(db::$con), 'name' => $file_name);

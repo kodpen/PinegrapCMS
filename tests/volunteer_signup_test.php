@@ -181,7 +181,7 @@ function test_volunteer_greeting_without_a_name()
 	pg_assert_same('Hello,', pg_volunteer_greeting(''));
 	pg_assert_same('Hello,', pg_volunteer_greeting(null));
 
-	foreach (array('pg_volunteer_link_send', 'pg_volunteer_document_notices_run') as $function) {
+	foreach (array('pg_volunteer_link_send', 'pg_volunteer_document_notices_run', 'pg_volunteer_shift_remove') as $function) {
 		pg_assert_contains('pg_volunteer_greeting(', pg_test_function_source($function), $function);
 	}
 }

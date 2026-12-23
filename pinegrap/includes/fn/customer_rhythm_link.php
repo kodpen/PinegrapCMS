@@ -218,8 +218,9 @@ function pg_customer_rhythm_link_cart($signature)
 
 /**
  * Puts an open link's products into the visitor's cart at today's prices.
- * A second send into the same cart adds nothing; a cart that took none of
- * the products is refused and not remembered.
+ * A second send into the same cart adds only the products it has no line of
+ * (one that was out of stock the first time); a cart that took none of the
+ * products is refused and not remembered.
  *
  * @param array $parsed  pg_customer_rhythm_link_parse(), state open
  * @return array  ok, error, added, again
@@ -228,11 +229,16 @@ function pg_customer_rhythm_link_apply($parsed)
 {
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
-    if (($cart > 0) && (pg_customer_rhythm_link_cart($parsed['s']) === $cart)) {
-        return array('ok' => true, 'error' => '', 'added' => 0, 'again' => true);
-    }
-
+    $again = (($cart > 0) && (pg_customer_rhythm_link_cart($parsed['s']) === $cart));
     $plan = pg_customer_rhythm_link_plan($parsed);
+
+    if ($again) {
+        $plan['add'] = pg_cart_quote_plan_missing($plan['add'], pg_cart_quote_cart_products($cart));
+
+        if (!$plan['add']) {
+            return array('ok' => true, 'error' => '', 'added' => 0, 'again' => true);
+        }
+    }
 
     if (!$plan['add']) {
         return array('ok' => false, 'error' => lang('None of these products can be ordered now.'), 'added' => 0, 'again' => false);
@@ -260,7 +266,7 @@ function pg_customer_rhythm_link_apply($parsed)
     $remembered = (isset($_SESSION['ecommerce']['rhythm_links']) && is_array($_SESSION['ecommerce']['rhythm_links'])) ? $_SESSION['ecommerce']['rhythm_links'] : array();
     $_SESSION['ecommerce']['rhythm_links'] = pg_customer_rhythm_link_remember($remembered, $parsed['s'], (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $added);
 
-    return array('ok' => true, 'error' => '', 'added' => $added, 'again' => false);
+    return array('ok' => true, 'error' => '', 'added' => $added, 'again' => $again);
 }
 
 /**

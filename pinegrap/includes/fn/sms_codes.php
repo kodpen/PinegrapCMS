@@ -511,7 +511,7 @@ function pg_sms_cod_field_html()
         . 'var texts=' . json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';'
         . 'if(!form)return;'
         . 'var input=box.querySelector("[name=sms_code]"),status=box.querySelector("[data-pg-sms-cod-status]"),button=box.querySelector("[data-pg-sms-cod-send]");'
-        . 'function method(){var p=form.querySelector("input[name=payment_method]:checked")||form.querySelector("input[type=hidden][name=payment_method]");return p?p.value:"";}'
+        . 'function method(){var p=form.querySelector("input[name=payment_method]:checked")||form.querySelector("input[type=hidden][name=payment_method]");return (p&&!p.disabled)?p.value:"";}'
         . 'function sync(){var on=(method()==="Offline Payment");box.hidden=!on;input.required=on;}'
         . 'form.addEventListener("change",function(e){if(e.target&&e.target.name==="payment_method")sync();});'
         . 'window.addEventListener("pageshow",sync);sync();'

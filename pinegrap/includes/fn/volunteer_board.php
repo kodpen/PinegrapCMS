@@ -232,7 +232,7 @@ function pg_volunteer_board_days(array $shifts, $monday, $place = '')
     }
 
     usort($shifts, function ($a, $b) {
-        return strcmp($a['start'] . '|' . $a['place'], $b['start'] . '|' . $b['place']);
+        return strcmp($a['start'], $b['start']) ?: pg_geo_label_compare($a['place'], $b['place']);
     });
 
     foreach ($shifts as $shift) {
@@ -255,7 +255,7 @@ function pg_volunteer_board_days(array $shifts, $monday, $place = '')
 function pg_volunteer_board_places(array $shifts)
 {
     $places = array_values(array_unique(array_filter(array_map('strval', array_column($shifts, 'place')), 'strlen')));
-    sort($places);
+    usort($places, 'pg_geo_label_compare');
 
     return $places;
 }
@@ -523,7 +523,7 @@ function pg_volunteer_shift_remove(array $programme, array $shift)
             $told = array_diff($told, array((int) $signup['volunteer_id']));
             _pg_volunteer_mail((string) $signup['email_address'], array(
                 'subject' => strtr(lang('{programme}: a shift was cancelled'), array('{programme}' => $programme['name'])),
-                'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{name}' => (string) $signup['first_name'], '{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
+                'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . strtr(lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
             ));
         }
     }

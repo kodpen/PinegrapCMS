@@ -105,6 +105,13 @@ function pg_product_list_filters()
             'where' => pg_product_out_of_stock_where()),
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+    $filters['no_picture_products'] = array(
+        'label' => lang('On Sale Without a Picture'),
+        'description' => lang('Products on sale that have no picture of their own, or only a placeholder.'),
+        'where' => pg_product_on_sale_no_picture_where());
+
     // Offered only while the site runs a low-stock line: with none, nothing
     // runs low (the dashboard's "Running low" reads the same condition).
     $threshold = pg_product_stock_threshold();
@@ -211,7 +218,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
 
         // A custom field with no label has no column.
@@ -226,7 +233,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes = array_merge($codes, array('weight', 'pwp', 'swp', 'dim', 'cont_req', 'prep', 'free_ship', 'extra_ship', 'allowed_zones', 'disallowed_zones'));
     }
 
-    if ($in(array('all_products', 'donation_products', 'membership_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes[] = 'recurring_payment';
     }
 

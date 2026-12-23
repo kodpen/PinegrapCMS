@@ -1563,9 +1563,12 @@ pg_page_shell([
             The form column. The summary sits beside it rather than above
             it, because a wide screen spent on one column of full-width
             cards reads as spread out - the decision is in CLAUDE.md and
-            the pattern is the one the product editor uses.
+            the pattern is the one the product editor uses. The columns
+            part from xl up, not from lg: the lines have eight or nine
+            columns, and in two thirds of a turned tablet the amounts would
+            lie past the edge of the card.
         -->
-        <div class="col-12 lg:col-8 2xl:col-9 order-1">
+        <div class="col-12 xl:col-8 2xl:col-9 order-1">
 
             ' . $output_reminders . '
 
@@ -1717,7 +1720,7 @@ pg_page_shell([
             after the form column in source order so a narrow screen puts it
             below the document rather than in front of it.
         -->
-        <div class="col-12 lg:col-4 2xl:col-3 order-2">
+        <div class="col-12 xl:col-4 2xl:col-3 order-2">
             <div class="position-sticky" style="top:3.3rem;">
                 <div class="card my-7">
                     <div class="card-header bg-reset border-0 pg-title-section">

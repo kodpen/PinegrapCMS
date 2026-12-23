@@ -54,7 +54,12 @@ if (!defined('REQUEST_URL')) {
 // the due ones are charged and each paid renewal becomes an order
 // (includes/fn/subscription_renewal.php). First, so a legacy gateway that
 // stops the job below never holds them up.
-pg_subscription_renewals_run(time());
+// A paid renewal writes the amount of its recurring commission profile: while
+// the shop moves to another base currency the profiles are converted first,
+// else the next run charges.
+if (pg_base_move_settle('recurring_commission_profiles')) {
+    pg_subscription_renewals_run(time());
+}
 
 // A subscription the customer cancelled runs until the end of the period
 // already paid, then ends here (includes/fn/subscriptions_account.php).
@@ -107,8 +112,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
             user.user_email as email_address,
             user.user_home as user_send_to_page_id,
             contacts.id as contact_id,
-            contacts.member_id,
-            contacts.expiration_date
+            contacts.member_id
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         LEFT JOIN orders ON order_items.order_id = orders.id
@@ -190,28 +194,13 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
             
             // if actions should be performed
             if ($recurring_profile['recurring_profile_disabled_perform_actions'] == 1) {
-                // if membership should be expired,
-                // and a contact was found
-                // and there is a member id
-                // and membership has not already been expired
-                // then expire membership, by setting expiration date to previous date
-                if (
-                    ($recurring_profile['recurring_profile_disabled_expire_membership'] == 1)
-                    && ($recurring_profile['contact_id'])
-                    && ($recurring_profile['member_id'] != '')
-                    &&
-                    (
-                        ($recurring_profile['expiration_date'] == '0000-00-00')
-                        || ($recurring_profile['expiration_date'] >= $current_date)
-                    )
-                ) {
-                    $audit_before = pg_audit_fetch('contacts', (int) $recurring_profile['contact_id']);
-                    $query = "UPDATE contacts SET expiration_date = ? WHERE id = ?";
-                    $result = db_q($query, array((string) $previous_date, (string) $recurring_profile['contact_id'])) or pg_db_failed();
-                    pg_audit_record('update', 'contacts', (int) $recurring_profile['contact_id'], $audit_before);
+                // if membership should be expired, then it ends for every contact
+                // on the member id, whatever the line sold; the function an
+                // order's cancellation closes a membership with writes it
+                if ($recurring_profile['recurring_profile_disabled_expire_membership'] == 1) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
                     
-                    // update number of expired memberships
-                    $number_of_expired_memberships++;
+                    $number_of_expired_memberships += pg_order_membership_payment_ended($recurring_profile['contact_id'], $recurring_profile['member_id']);
                 }
                 
                 // if product grants private access,

@@ -4910,7 +4910,9 @@ function pg_order_complete_key_code($key_code, $actor)
  * taken): the shortfall (pg_order_gift_card_short_amount()) is written to
  * orders.gift_card_short, which holds the order as awaiting payment until
  * the store records it (pg_order_gift_card_short_paid()), and is logged and
- * e-mailed to the store. paid_at is not touched.
+ * e-mailed to the store. paid_at is not touched. A shortfall that is only
+ * the rounding of a move to another base currency counts as given
+ * (pg_base_move_card_short_settle()).
  *
  * @param int    $order_id
  * @param string $order_number
@@ -4921,6 +4923,14 @@ function pg_order_complete_key_code($key_code, $actor)
  */
 function pg_order_complete_gift_cards($order_id, $order_number, $required_amount, $actor, $log_user)
 {
+    // A card's balance is in the base currency, the order's amounts in the
+    // order's: each card pays at the order's rate (pg_order_card_take()) and
+    // gives up the base amount that part is worth. Without a known rate the
+    // submit refused the cards already; here they would pay nothing.
+    // Asked before the cards are read: while the shop moves to another base
+    // currency it converts them and the balance the order remembers of each.
+    $card_rate = pg_order_card_rate_for($order_id);
+
     $result = db_q(
         "SELECT
             id,
@@ -4941,15 +4951,10 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
     $current_redemption_amount = 0;
 
-    // A card's balance is in the base currency, the order's amounts in the
-    // order's: each card pays at the order's rate (pg_order_card_take()) and
-    // gives up the base amount that part is worth. Without a known rate the
-    // submit refused the cards already; here they would pay nothing.
-    $card_rate = pg_order_card_rate_for($order_id);
-
     // Errors are rare (the balances were checked earlier in the checkout),
     // but a network failure or a concurrent order is possible.
     $gift_card_errors = array();
+    $uses = array();
 
     foreach ($applied_gift_cards as $applied_gift_card) {
         // Enough was redeemed already: this card is not needed.
@@ -5045,11 +5050,14 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
                     array((string) $amount, (string) $new_balance, (string) $applied_gift_card['id'])) or output_error('Query failed.');
 
                 $current_redemption_amount = $current_redemption_amount + $amount;
-
-                // A customer's store credit announces what the order took.
-                if (((int) ($gift_card['user_id'] ?? 0) > 0) && ($amount > 0)) {
-                    pg_credit_announce('credit.used', (int) $gift_card['id'], array('order_id' => (int) $order_id, 'amount_used' => (int) $taken));
-                }
+                $uses[] = array(
+                    'applied_id' => (int) $applied_gift_card['id'],
+                    'card_id' => (int) $gift_card['id'],
+                    'taken' => (int) $taken,
+                    'left' => (int) $new_balance,
+                    'amount' => (int) $amount,
+                    'credit' => ((int) ($gift_card['user_id'] ?? 0) > 0),
+                );
             }
 
         // A Givex gift card: the service takes the amount.
@@ -5096,6 +5104,26 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
     }
 
     $short = pg_order_gift_card_short_amount($required_amount, $current_redemption_amount);
+
+    // Every card gave what was asked of it and the shortfall is only the
+    // rounding of a balance converted to another base currency: the order is
+    // paid.
+    if (($short > 0) && ($gift_card_errors === array()) && ($uses !== array())) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
+        $settled = pg_base_move_card_short_settle($order_id, $order_number, $short, $uses, $actor);
+
+        if ($settled !== null) {
+            $uses = $settled;
+            $short = 0;
+        }
+    }
+
+    // A customer's store credit announces what the order took.
+    foreach ($uses as $use) {
+        if ($use['credit'] && ($use['amount'] > 0)) {
+            pg_credit_announce('credit.used', $use['card_id'], array('order_id' => (int) $order_id, 'amount_used' => $use['taken']));
+        }
+    }
 
     if ($short <= 0) {
         return 0;
@@ -5406,7 +5434,12 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
         : null;
     $charged = is_array($charged) ? $charged : array();
 
-    $commission = pg_order_commission_base($commission, $charged);
+    // A request that began before the shop moved to another base currency
+    // still counts in the old one; the commission is kept in the new.
+    $old = pg_base_move_old_request();
+    $base = ($old === null) ? null : $old['new'];
+
+    $commission = pg_order_commission_base($commission, $charged, $base);
 
     if ($commission > 0) {
         db_q(
@@ -5441,7 +5474,7 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
             continue;
         }
 
-        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged);
+        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged, $base);
 
         db_q(
             "INSERT INTO recurring_commission_profiles (

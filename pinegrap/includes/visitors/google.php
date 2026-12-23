@@ -115,7 +115,7 @@ function pg_visitors_google_opportunities(array $queries, $site_ctr, $limit = PG
     }
 
     $by_impressions = function ($a, $b) {
-        return ((int) $b['impressions'] - (int) $a['impressions']) ?: strcmp((string) $a['name'], (string) $b['name']);
+        return ((int) $b['impressions'] - (int) $a['impressions']) ?: pg_geo_label_compare($a['name'], $b['name']);
     };
 
     usort($low, $by_impressions);

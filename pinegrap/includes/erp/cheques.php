@@ -528,7 +528,7 @@ function erp_cheque_create($data, $user_id)
     $description = trim($kinds[$kind] . ' ' . $serial) . ' · ' . lang(array('string' => 'due {var:1}', 'vars' => prepare_form_data_for_output($due_date, 'date', false)));
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $posted = erp_post_receipt(array(
@@ -889,7 +889,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
     $invoice_ids = is_array($opened) ? array_column(erp_txn_settlements((int) $opened['ledger_id']), 'invoice_id') : array();
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Claimed first: a second click, or a second screen, takes no step.

@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
+
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
 // Tracking numbers and deliveries go through the shipment write path
@@ -109,6 +111,8 @@ function update_order($request) {
 
     $order['recipients'] = array();
 
+    $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
+
     foreach ($request['order']['recipients'] as $recipient_request) {
 
         $recipient = db_item(
@@ -122,6 +126,16 @@ function update_order($request) {
         if ($recipient['order_id'] != $order['id']) {
             return error_response('The recipient does not belong to that order.');
         }
+
+        // What the address held before this save, to tell a correction by.
+        $stored_ship_date = (string) $recipient['ship_date'];
+        $stored_delivery_date = (string) $recipient['delivery_date'];
+
+        // The time the goods left, when this save states it.
+        $stated_ship_time = isset($recipient_request['ship_date'])
+            ? pg_shipment_correction_ship_time($stored_ship_date, (string) $recipient_request['ship_date'], time())
+            : 0;
+        $parcel_added = false;
 
         // If the request contains a shipped override, then remember that. This allows an email to
         // be sent to customer, even if there is no tracking code (foreign address).  This overrides
@@ -182,13 +196,14 @@ function update_order($request) {
         if (isset($recipient_request['tracking_numbers'])) {
 
             $kept_numbers = array();
+            $stored_parcels = pg_shipment_correction_rows($recipient['id']);
 
             foreach ((array) $recipient_request['tracking_numbers'] as $entry) {
 
                 // A number, or array('number' => ..., 'carrier' => ...) when the
                 // caller chose the parcel's carrier ('' is "Automatic": the
                 // carrier the shipping method names, or none).
-                $opts = array('source' => $source);
+                $opts = array('source' => $source, 'shipped_at' => $stated_ship_time);
 
                 if (is_array($entry)) {
 
@@ -229,6 +244,7 @@ function update_order($request) {
                     // and an integration is told about it whether or not the
                     // customer is.
                     $recipient['new_tracking_number'] = true;
+                    $parcel_added = true;
                 }
 
                 // The spelling the row keeps (pg_shipment_record()), so the
@@ -241,6 +257,25 @@ function update_order($request) {
             // Delete old tracking numbers that were not included in this request.
             pg_shipment_prune($recipient['id'], $kept_numbers,
                 isset($recipient_request['tracking_numbers_shown']) ? (array) $recipient_request['tracking_numbers_shown'] : null);
+
+            // A number corrected after the goods arrived is no new shipment to
+            // tell the customer about, unless the caller says to.
+            if (pg_shipment_correction_number_write($recipient['id'], $stored_parcels, $stored_delivery_date, $stated_ship_time)
+                && !isset($recipient_request['shipped'])) {
+                unset($recipient['shipped']);
+            }
+        }
+
+        // A ship date corrected moves the parcels it was about. With a number
+        // added in the same save it is the day that one left.
+        if (($stated_ship_time > 0) && !$parcel_added) {
+            pg_shipment_correction_shipped_write($recipient['id'], $stored_ship_date, $stated_ship_time);
+        }
+
+        // A delivery date corrected or cleared also corrects the parcels that
+        // hold it, those of a number corrected in the same save included.
+        if (isset($recipient_request['delivery_date'])) {
+            pg_shipment_correction_delivery_write($recipient['id'], $stored_delivery_date, (string) $recipient_request['delivery_date']);
         }
 
         // If there are items in the request, then deal with updating shipped qty for them.
@@ -303,6 +338,13 @@ function update_order($request) {
         WHERE id = '" . e($order['id']) . "'");
 
     log_activity(lang(array('string' => 'Shipping info for order ({var:1}) was updated.', 'vars' => array($order['order_number']))));
+
+    // Who changed which date, number or quantity, from what. A save that
+    // changed none leaves no line.
+    if ($audit_before !== null) {
+        pg_audit('update', 'order', (int) $order['id'], $audit_before,
+            pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+    }
 
     // The event, once per address that gained a number. Announced here rather
     // than in the screen and the endpoint separately: order.shipped has to mean

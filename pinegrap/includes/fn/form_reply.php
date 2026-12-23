@@ -457,6 +457,50 @@ function pg_form_reply_rows($submitted_form_id)
 }
 
 /**
+ * The newest reply another person sent after the card was drawn, so that two
+ * people who opened the same submission do not both answer it unknowingly.
+ * Pure.
+ *
+ * @param array $rows    pg_form_reply_rows(), newest first
+ * @param mixed $seen    the id of the newest reply the card showed, '0' for
+ *                       none; anything but a number says nothing
+ * @param int   $user_id the person who answers now
+ * @return array|null the reply's row, null for none
+ */
+function pg_form_reply_newer(array $rows, $seen, $user_id)
+{
+    if (!is_scalar($seen) || !preg_match('/^[0-9]+$/', (string) $seen)) {
+        return null;
+    }
+
+    foreach ($rows as $row) {
+        if (((int) $row['id'] > (int) $seen) && ((int) $row['created_user_id'] !== (int) $user_id)) {
+            return $row;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Who sent a reply: the account's name now, else the one stored when the
+ * reply was written (the account was deleted), else Unknown.
+ *
+ * @param array $row one of pg_form_reply_rows()
+ * @return string plain text
+ */
+function pg_form_reply_who(array $row)
+{
+    $who = (string) ($row['created_username'] ?? '');
+
+    if ($who !== '') {
+        return $who;
+    }
+
+    return ((string) ($row['name'] ?? '') !== '') ? (string) $row['name'] : lang('Unknown');
+}
+
+/**
  * The longest reply the card takes, in characters.
  *
  * @return int
@@ -671,6 +715,14 @@ function pg_form_reply_card($state)
     $error = (string) ($state['error'] ?? '');
     $form = '';
 
+    // The newest reply shown, posted back: a colleague's reply sent since is
+    // shown before this one goes (pg_form_reply_newer()).
+    $seen = 0;
+
+    foreach ((array) ($state['rows'] ?? array()) as $row) {
+        $seen = max($seen, (int) ($row['id'] ?? 0));
+    }
+
     if ($address === '') {
         $body = '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
     } elseif ($conversation_url !== '') {
@@ -683,16 +735,11 @@ function pg_form_reply_card($state)
             . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
             . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
             . '<button type="submit" form="pg_form_reply" name="reply_send" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Send reply')) . '</button></div>';
-        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"></form>';
+        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="reply_seen" value="' . $seen . '"></form>';
     }
 
     foreach ((array) ($state['rows'] ?? array()) as $index => $row) {
-        // The account's name now, else the one stored when the reply was
-        // written (the account was deleted), else Unknown.
-        $who = (string) ($row['created_username'] ?? '');
-        if ($who === '') {
-            $who = ((string) ($row['name'] ?? '') !== '') ? (string) $row['name'] : lang('Unknown');
-        }
+        $who = pg_form_reply_who($row);
 
         $body .= '<div class="' . (($index === 0) ? 'mt-4 pt-4 border-top' : 'mt-3 pt-3 border-top') . '">'
             . '<div class="d-flex flex-wrap justify-content-between gap-2"><span class="pg-text-2 text-break">' . h($who) . '</span>'

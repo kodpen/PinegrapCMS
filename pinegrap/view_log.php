@@ -25,6 +25,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_merged.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $liveform = new liveform('view_log');
 
 $candidates = pg_site_log_error_files();
@@ -213,10 +214,6 @@ if (!$_POST) {
     }
 
     $list_page = pg_list_table_page($list_source, array(), null);
-
-    if ($list_page === false) {
-        output_error('Query failed.');
-    }
 
     // Quick date range shortcuts.  The advanced filter panel needs six dropdowns for the
     // most common ranges, so the ranges people actually use are exposed as one click links.
@@ -409,7 +406,7 @@ if (!$_POST) {
             <div class="col-12">
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
-                ' . $liveform->output_notices() . '
+                ' . $liveform->output_notices() . pg_log_unread_notice($list_page === false) . '
                 ' . pg_screen_toolbar(array(
                     'secondary' => $output_control_buttons,
                     'search'  => array(
@@ -427,7 +424,7 @@ if (!$_POST) {
                 )) . '
                 ' . $output_advanced_filters . '
                 ' . $output_toolbar . '
-                ' . pg_list_table_html($list_source, $list_page, lang('Site Log')) . '
+                ' . (($list_page === false) ? pg_log_unread_list() : pg_list_table_html($list_source, $list_page, lang('Site Log'))) . '
                 ' . $output_js_errors . '
             </div>
         </div>

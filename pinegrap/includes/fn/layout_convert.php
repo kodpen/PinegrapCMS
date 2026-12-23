@@ -1747,6 +1747,9 @@ function _pg_lc_view_order_map($none)
         'OUTPUT_SOFTWARE_DIRECTORY' => 'none',
         '$order_id' => 'token:__order_id',
         'get_token_query_string_field()' => 'none',
+        // The stock template's plural headings: the widget's lists hold many.
+        "h(count(\$recipient['shipping_tracking_numbers']) > 1 ? lang('Tracking Numbers') : lang('Tracking Number'))" => 'text:Tracking Numbers',
+        "h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))" => 'text:Gift Cards',
     );
     foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'country') as $part) {
         $echo['h($billing_' . $part . ')'] = 'token:__billing_' . $part;

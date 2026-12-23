@@ -3111,7 +3111,7 @@ function pg_sw_record_staff_preview_page_url($row)
     if (!pg_sw_record_staff_preview($state, true, function () use ($form_page_id) {
         return pg_sw_can_edit_submitted_forms($form_page_id);
     })) return '';
-    return pg_sw_record_url($page['page_name'], (string)$row['reference_code'], (string)($row['address_name'] ?? ''), pg_sw_form_pretty_urls($form_page_id));
+    return pg_sw_record_url($page['page_name'], (string)$row['reference_code'], (string)($row['address_name'] ?? ''), pg_sw_record_named_on_page($page['page_id'], $form_page_id));
 }
 
 // The Submitted Form screen's "View on the page" button (new tab), '' for
@@ -3892,7 +3892,7 @@ function pg_sw_route_record_address($page_id, $segment)
         // hidden. A visitor with access keeps the redirect. Registration and
         // guest folders pass (second argument): anyone gets in by signing up
         // or choosing guest, and the 301 lets the detail page ask for that.
-        $detail_page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . $detail_page_id . "' LIMIT 1");
+        $detail_page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . $detail_page_id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
         $detail_page_name = is_array($detail_page) ? (string)$detail_page['page_name'] : '';
         if ($detail_page_name === '') continue;
         if (!pg_preview_as_view_access($detail_page['page_folder'], true)) continue;
@@ -3906,7 +3906,8 @@ function pg_sw_route_record_address($page_id, $segment)
         // answer would tell which names exist.
         if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($detail_view['cfg']), $record['id'], $detail_page_id)) continue;
         // Under the language directory the visitor came in with (/en/...).
-        return pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
+        return pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'],
+            pg_sw_record_named_on_page($detail_page_id, $form_page_id), defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
     }
     return '';
 }
@@ -3938,10 +3939,24 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
     return pg_sw_record_url($page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
 }
 
+// The name of a page a widget's setting chose, for a link to it: '' when the
+// page is gone or in the Recycle Bin, where its parked name answers 410. Read
+// once per request, as pg_page_name_for_link().
+function pg_sw_live_page_name($page_id)
+{
+    static $names = array();
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return '';
+    if (!isset($names[$page_id])) {
+        $names[$page_id] = (string)db_value("SELECT page_name FROM page WHERE page_id = '" . $page_id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
+    }
+    return $names[$page_id];
+}
+
 // The address a list links each record to: the detail page's, resolved once
 // per render and kept for the request (several lists of a page often share
 // one). A detail page that shows another form gives no address (its
-// widget would not find the record). Returns array('page_name' => '' when
+// widget would not find the record), nor does one in the Recycle Bin. Returns array('page_name' => '' when
 // there is none, 'pretty' => bool).
 function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
 {
@@ -3961,7 +3976,7 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
                  ON form_item_view_pages.page_id = page.page_id
                 AND form_item_view_pages.collection = 'a'
                 AND form_item_view_pages.custom_form_page_id = '" . $custom_form_page_id . "'
-         WHERE page.page_id = '" . $detail_page_id . "'
+         WHERE page.page_id = '" . $detail_page_id . "'" . pg_designer_not_binned_sql('page.page_folder') . "
          LIMIT 1"
     );
     $classic = ($name !== '');
@@ -3970,12 +3985,12 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
     if (!$classic && pg_sw_page_widget($detail_page_id, 'form_item_view', function ($c) use ($custom_form_page_id) {
         return pg_sw_form_widget_form_page_id($c) === $custom_form_page_id;
     })) {
-        $name = pg_page_name_for_link($detail_page_id);
+        $name = pg_sw_live_page_name($detail_page_id);
     }
     $out['page_name'] = $name;
     // A classic detail page answers only ?r= under its own name; its pretty
     // address is the classic list page's (get_page.php).
-    $out['pretty'] = ($name !== '' && !$classic && pg_sw_form_pretty_urls($custom_form_page_id));
+    $out['pretty'] = ($name !== '' && !$classic && pg_sw_record_named_on_page($detail_page_id, $custom_form_page_id));
     return $targets[$key] = $out;
 }
 
@@ -4188,7 +4203,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
 
     // With pretty URLs on, the segment names the record (the router turned
     // it into ?r=): the page does not answer 404 for it as an unread one.
-    if ($email_record_id === 0 && pg_sw_request_segment() !== '' && pg_sw_form_pretty_urls($custom_form_page_id)) {
+    // Beside a catalog widget that reads it, that widget answers for it.
+    if ($email_record_id === 0 && pg_sw_request_segment() !== '' && pg_sw_record_named_on_page(_pg_sw_current_page_id(), $custom_form_page_id)) {
         pg_sw_segment_read(true);
     }
 
@@ -4241,10 +4257,10 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             // Strip trailing /<group>/... segments — keep only the page slug itself
             $first_slash = mb_strpos($page_slug, '/');
             if ($first_slash !== false) $page_slug = mb_substr($page_slug, 0, $first_slash);
-            // The record's own address: its name when the form has pretty
-            // URLs on (pg_sw_route_record_address() answers it on this page).
+            // The record's own address: its name when this page answers for
+            // it (pg_sw_route_record_address()), else its reference code.
             $self_url = $found_and_allowed
-                ? pg_sw_record_url($page_slug, $form_row['reference_code'], $form_row['address_name'], pg_sw_form_pretty_urls($custom_form_page_id))
+                ? pg_sw_record_url($page_slug, $form_row['reference_code'], $form_row['address_name'], pg_sw_record_named_on_page(_pg_sw_current_page_id(), $custom_form_page_id))
                 : PATH . encode_url_path($page_slug);
         }
     }
@@ -4930,9 +4946,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         $detail_page_name = '';
         $detail_form_id   = 0;
         if ($detail_page_id > 0) {
-            $detail_page_name = (string)db_value(
-                "SELECT page_name FROM page WHERE page_id = '" . e($detail_page_id) . "' LIMIT 1"
-            );
+            $detail_page_name = pg_sw_live_page_name($detail_page_id);
             $detail_widget = pg_sw_page_widget($detail_page_id, 'form_item_view');
             if ($detail_widget) $detail_form_id = pg_sw_form_widget_form_page_id($detail_widget['cfg']);
         }
@@ -4976,7 +4990,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 $detail_url = '#';
                 if ($detail_page_name !== '') {
                     $sr_pretty  = ($detail_form_id > 0) && ((int)$sr['page_id'] === $detail_form_id)
-                                  && pg_sw_form_pretty_urls($detail_form_id);
+                                  && pg_sw_record_named_on_page($detail_page_id, $detail_form_id);
                     $detail_url = pg_sw_record_url($detail_page_name, $sr['reference_code'], $sr['address_name'], $sr_pretty, $output_base);
                 }
 
@@ -5417,7 +5431,12 @@ function _pg_member_controls($tree)
 function _pg_member_fill_from_form(&$tree, $form, $skip = array())
 {
     // The controls the refused attempt failed on are marked, passwords too.
-    if (method_exists($form, 'field_error_texts')) pg_form_mark_invalid_controls($tree, $form->field_error_texts());
+    // The layout's autofocus goes to the first of them, which names the reason.
+    if (method_exists($form, 'field_error_texts')) {
+        $errors = $form->field_error_texts();
+        pg_form_focus_refused_control($tree, $errors);
+        pg_form_mark_invalid_controls($tree, $errors);
+    }
     foreach (_pg_member_controls($tree) as $c) {
         if (in_array($c['name'], $skip, true)) continue;
         if (!$form->field_in_session($c['name'])) continue;
@@ -5484,12 +5503,72 @@ function pg_member_widget_published($type)
     return $cache[$type];
 }
 
+// The name a member form's control is called by in a message: the text of the
+// label tied to it, without its required mark, else its aria-label, else ''.
+function _pg_member_control_label($tree, $node)
+{
+    $attrs = _pg_cf_node_attrs($node);
+    $id = isset($node['props']['id']) ? (string)$node['props']['id'] : (string)($attrs['id'] ?? '');
+    $find = function ($n) use (&$find, $id) {
+        if (!is_array($n)) return '';
+        if (strtolower((string)($n['props']['tag'] ?? '')) === 'label' && (string)(_pg_cf_node_attrs($n)['for'] ?? '') === $id) {
+            return trim(_pg_cf_node_text($n), " \t*:");
+        }
+        foreach ((!empty($n['children']) && is_array($n['children'])) ? $n['children'] : array() as $c) {
+            $text = $find($c);
+            if ($text !== '') return $text;
+        }
+        return '';
+    };
+    $label = ($id !== '') ? $find($tree) : '';
+    return ($label !== '') ? $label : trim((string)($attrs['aria-label'] ?? ''));
+}
+
+// Marks the controls of a member form whose text is longer than the contact
+// column they are bound to: the session is not strict, so the end of the text
+// would be cut without a word. Only what the visitor types is held to the
+// column, as on a custom form (pg_cf_contact_width()). The columns the
+// handler fills itself are left to its own checks (pg_member_text_lengths()).
+// $lengths: contacts column => length, null to read them.
+function pg_member_contact_lengths($tree, $form, $type, $lengths = null)
+{
+    $own = array('image', 'first_name', 'last_name', 'email_address', 'opt_in');
+    if ((string)$type === 'membership') array_push($own, 'member_id', 'expiration_date');
+
+    foreach (_pg_member_controls($tree) as $c) {
+        if (in_array($c['contact_field'], $own, true) || !$form->field_in_session($c['name'])
+            || $form->check_field_error($c['name'])) continue;
+
+        $tag = strtolower((string)$c['node']['props']['tag']);
+        if ($tag === 'textarea') {
+            $kind = 'text area';
+        } elseif ($tag === 'input' && !in_array($c['type'], array('checkbox', 'radio', 'hidden', 'file'), true)) {
+            $kind = 'text box';
+        } else {
+            continue;
+        }
+
+        $field = array('type' => $kind, 'contact_field' => $c['contact_field']);
+        $width = pg_cf_contact_width($field, $lengths);
+        if ($width <= 0) continue;
+
+        $label = _pg_member_control_label($tree, $c['node']);
+        if ($label === '') $label = (string)(pg_cf_contact_fields()[$c['contact_field']] ?? $c['name']);
+
+        $value = $form->get_field_value($c['name']);
+        if (is_array($value)) $value = implode(', ', array_map('strval', $value));
+        $error = pg_cf_answer_length_error($field + array('label' => $label), $value, $width);
+        if ($error !== null) $form->mark_error($c['name'], $error);
+    }
+}
+
 // The entrance scripts' extras for a post that came from a member widget
 // (registration or membership): the address-book columns its contact-bound
 // controls fill, read from the widget's own tree (the visitor names the
 // widget, the tree names the columns), and the contact group the widget
-// chose. $type is the widget type the caller serves; another type's id is
-// ignored.
+// chose. An answer too long for its column is marked on $form, which the
+// handler then refuses. $type is the widget type the caller serves; another
+// type's id is ignored.
 function pg_member_widget_register_opts($widget_id, $form, $type = 'registration')
 {
     $opts = array('contact_fields' => array());
@@ -5507,6 +5586,7 @@ function pg_member_widget_register_opts($widget_id, $form, $type = 'registration
         if (!pg_cf_contact_column($c['contact_field']) || !$form->field_in_session($c['name'])) continue;
         $opts['contact_fields'][$c['contact_field']] = $form->get_field_value($c['name']);
     }
+    pg_member_contact_lengths($tree, $form, $type);
     if (!empty($cfg['contact_group_id']) && (int)$cfg['contact_group_id'] > 0) {
         $opts['contact_group_id'] = (int)$cfg['contact_group_id'];
     }
@@ -5569,7 +5649,7 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     // index.php keeps the email and blanks the password; the messages node
     // prints the error and then consumes the form, so read first.
     $submitted = $lf->field_in_session('token');
-    _pg_member_fill_control($tree, 'email', (string)$lf->get_field_value('email'));
+    _pg_member_fill_from_form($tree, $lf, array('password', 'remember_me'));
 
     // Remember me: the site setting first, then the widget's own switch.
     // Checked by default when the visitor asked for it last time (legacy
@@ -5954,7 +6034,8 @@ function pg_sw_auto_catalog_detail_page()
     return $picked;
 }
 
-// Name of the page product links open: the configured page, else the one
+// Name of the page product links open: the configured page unless it is gone
+// or in the Recycle Bin, else the one
 // pg_sw_auto_catalog_detail_page() picks. '' when the site has none. A bare
 // /<product-slug> does not resolve, so the lists, the cart and the checkout
 // all ask here instead of falling back to it.
@@ -5962,7 +6043,7 @@ function pg_sw_catalog_detail_page_name($page_id = 0)
 {
     $page_id = (int)$page_id;
     if ($page_id > 0) {
-        $name = pg_page_name_for_link($page_id);
+        $name = pg_sw_live_page_name($page_id);
         if ($name !== '') return $name;
     }
     $auto = pg_sw_auto_catalog_detail_page();
@@ -6458,14 +6539,14 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
 
     // Where an item links: the record page is its own detail page; a list
     // links to its detail page when that page is bound to the same form.
-    // A record of a form with pretty URLs on links by its name.
+    // A record links by its name where that page answers for it.
     $detail_page_name = '';
     $detail_page_id   = 0;
     $detail_pretty    = false;
     if ($feed['type'] === 'form_item_view') {
         $detail_page_name = $page_name;
         $detail_page_id   = (int)$page_id;
-        $detail_pretty    = pg_sw_form_pretty_urls($form_page_id);
+        $detail_pretty    = pg_sw_record_named_on_page($page_id, $form_page_id);
     } else {
         $detail_target    = pg_sw_list_detail_target(isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0, $form_page_id);
         $detail_page_name = $detail_target['page_name'];
@@ -8110,8 +8191,8 @@ function _pg_sw_search_merge_pages($first, $rest)
 // Whether a list's records may be indexed through its detail page's record
 // view: both widgets show the same records to every visitor
 // (pg_sw_form_widget_public()), and no filter of either compares a field
-// with the viewer. The index run has no visitor, so such a filter reads ''
-// and would match every anonymous record instead of the viewer's own.
+// with the viewer. The index run has no visitor, so such a filter has nobody
+// to compare with and "is not equal to" would let every record through.
 function pg_sw_search_index_eligible($list_cfg, $view_cfg)
 {
     if (!pg_sw_form_widget_public($list_cfg) || !pg_sw_form_widget_public($view_cfg)) return false;
@@ -8120,10 +8201,10 @@ function pg_sw_search_index_eligible($list_cfg, $view_cfg)
 
 // Whether a list of record filters compares a field with the viewer: a
 // filter with a field, no fixed value and the dynamic value 'viewer' or
-// 'viewers email address'. Without a signed-in visitor such a filter reads
-// '' and matches every record sent while signed out, so a render with no
-// visitor of its own (the search index, a list of recent comments drawn for
-// a visitor who is not signed in) must not apply it. Pure.
+// 'viewers email address'. Such a filter shows each visitor other records
+// and has nobody to compare with while nobody is signed in, so a render with
+// no visitor of its own (the search index, a list of recent comments drawn
+// for a visitor who is not signed in) must not apply it. Pure.
 function pg_sw_filters_compare_viewer($filters)
 {
     if (!is_array($filters)) return false;
@@ -9027,17 +9108,17 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
 //
-// Note: requires ECOMMERCE to be active; returns empty if it is off. With no
-// order id, no such order, or an order that is not the visitor's, the widget
-// draws the not-found message with a My Account link and the page answers 404
-// with noindex (pg_sw_item_missing()).
+// Note: while the shop is off (ECOMMERCE) only the order this session has just
+// completed is drawn, without the parts whose endpoints refuse then (cancel,
+// invoice, returns); anything else returns empty. With no order id, no such
+// order, or an order that is not the visitor's, the widget draws the not-found
+// message with a My Account link and the page answers 404 with noindex
+// (pg_sw_item_missing()).
 function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array())
 {
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
-
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return '';
 
     $tree_decoded = json_decode($tree_json, true);
     if (!is_array($tree_decoded)) return '';
@@ -9091,6 +9172,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // history link with ?id=, the legacy view order page's parameter.
         $order_id = (int)$_GET['id'];
     }
+
+    $shop_off = pg_shop_off();
+    // The checkout sends the receipt e-mail before the session names the order
+    // as completed, so the e-mail counts as asking for its own order.
+    if (!pg_shop_off_order_drawn($order_id, ($email_order_id > 0) ? $email_order_id : ($_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';
 
     // No order to show (no id, no such order, or not this visitor's). A tree
     // that places ^^__not_found_message^^ draws its own empty state; any
@@ -9697,10 +9783,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // re-checks ownership server-side). For guest orders the URL still
     // surfaces but the endpoint will refuse access.
     $invoice_print_url = '';
-    if (defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
+    if (!$shop_off && defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
         $invoice_print_url = OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_invoice_print.php?order_id=' . (int)$order['id'];
     }
-    $can_print_invoice = ($current_user_id > 0 && $current_user_id === (int)$order['user_id']);
+    $can_print_invoice = (!$shop_off && $current_user_id > 0 && $current_user_id === (int)$order['user_id']);
 
     // ── Legal documents ───────────────────────────────────────────────
     // The pre-information form, the distance sales contract and the KVKK
@@ -9747,7 +9833,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Designer wires the cancel button under `eo_visible_if='can_cancel'`
     // so when the gate is closed the button + form vanish from the DOM
     // instead of being rendered then disabled.
-    $_ov_cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
+    $_ov_cancel_allowed = !$shop_off && defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
     $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
@@ -9771,7 +9857,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (ECOMMERCE_ORDER_RETURNS_ALLOWED, the goods sent, the window open).
     // Both post to order_return.php, whose answer comes back through this
     // widget's messages node (liveform 'order_receipt').
-    $_ov_returns      = ($is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
+    $_ov_returns      = (!$shop_off && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
     $_ov_return_form  = '';
     $_ov_return_rows  = array('order.returns' => array(), 'order.return_lines' => array(),
                               'order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
@@ -11162,6 +11248,18 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
 }
 
+// Why an event's reservations are closed, for the widget: the event's own "no
+// places left" message, its product's "out of stock" message or both. They
+// are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
+// a design prints them in a paragraph. Pure.
+function pg_sw_calendar_event_closed_message($event)
+{
+    $messages = array();
+    if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
+    if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $messages[] = _pg_rich_text_to_inline($event['out_of_stock_message']);
+    return trim(implode(' ', array_filter($messages, 'strlen')));
+}
+
 // Render a 'calendar_event_view' system widget: one event occurrence, read
 // from ?id= and ?recurrence_number= as the calendar's links write them — the
 // designer's layout filled once, the widget's answer to the legacy
@@ -11177,7 +11275,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
 //   ^^__event_time_range^^, ^^__event_location^^, ^^__event_excerpt^^,
 //   ^^__event_description^^ (HTML), ^^__event_notes^^ (HTML),
 //   ^^__back_url^^ (the calendar the visitor came from),
-//   ^^__reservation_message^^, ^^__not_found_message^^.
+//   ^^__reservation_message^^ (inline HTML), ^^__not_found_message^^.
 // Section: reserve_form. Visibility (eo_visible_if): event_found,
 //   event_not_found, has_location, has_description, has_notes, can_reserve,
 //   has_reservation_message, has_back_url.
@@ -11251,10 +11349,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
                 $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
                     get_token_field(), get_request_uri(), pg_sw_drawn_page_id(), $event_id, $recurrence, $label);
             } else {
-                $msg = array();
-                if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $msg[] = (string)$event['no_remaining_spots_message'];
-                if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $msg[] = (string)$event['out_of_stock_message'];
-                $values['__reservation_message'] = trim(implode(' ', array_filter($msg)));
+                $values['__reservation_message'] = pg_sw_calendar_event_closed_message($event);
                 // A full date offers its waiting list in the reserve form's place.
                 $reserve_form = pg_stock_notify_event_line($event, (int)$recurrence, pg_sw_drawn_page_id(), get_request_uri());
             }
@@ -11292,7 +11387,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     ));
 
     $html = trim(_render_tree_node($tree, 0, 0));
-    $values = pg_sw_escape_token_values($values, array('__event_description', '__event_notes'));
+    $values = pg_sw_escape_token_values($values, array('__event_description', '__event_notes', '__reservation_message'));
     $html = str_replace('<!--pg-loop-slot-->', '', pg_sw_sweep_tokens(_pg_sw_fill_tokens($html, $values, $times)));
     // The pencil on the event, for whoever may edit it.
     if ($shown && pg_sw_edit_chips_on()) {

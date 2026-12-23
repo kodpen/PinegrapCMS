@@ -49,7 +49,7 @@ function test_workspace_notes_delivery_keeps_a_version_and_never_cuts()
 	$start = strpos($source, 'function ws_note_claude_deliver(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
-	pg_assert_contains('ws_note_version_keep($viewer, $note, $sets);', $body, 'a version before the write');
+	pg_assert_contains('ws_note_version_keep($viewer, $note, $sets, 0, 0, true);', $body, 'a version before the write');
 	pg_assert_true(strpos($body, 'ws_note_version_keep(') < strpos($body, 'UPDATE ws_notes SET body'), 'kept before the body changes');
 	pg_assert_contains("ws_blocks_index('note', (int) \$note['id'], \$body, (int) \$note['user_id']);", $body, 'titled blocks indexed');
 	pg_assert_contains('$answer = ws_note_answer_fit($before, $heading, $answer);', $body, 'the answer is what is fitted');

@@ -192,7 +192,7 @@ function pg_application_report_states(array $entries)
     }
 
     uasort($lines, function ($a, $b) {
-        return ($a['round'] - $b['round']) ?: strcmp($a['category'], $b['category']);
+        return ($a['round'] - $b['round']) ?: pg_geo_label_compare($a['category'], $b['category']);
     });
 
     return array_values($lines);

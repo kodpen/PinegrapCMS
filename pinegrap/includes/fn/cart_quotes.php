@@ -260,6 +260,24 @@ function pg_cart_quote_plan(array $lines, array $products)
 }
 
 /**
+ * The lines of a plan whose product has no line in the cart yet: what a link
+ * pressed again adds to the cart it already filled, e.g. a product that was
+ * out of stock the first time. Pure.
+ *
+ * @param array $add      pg_cart_quote_plan()['add'] (product_id, quantity)
+ * @param array $in_cart  ids of the products the cart has a line of
+ * @return array
+ */
+function pg_cart_quote_plan_missing(array $add, array $in_cart)
+{
+    $in_cart = array_map('intval', $in_cart);
+
+    return array_values(array_filter($add, function ($line) use ($in_cart) {
+        return !in_array((int) $line['product_id'], $in_cart, true);
+    }));
+}
+
+/**
  * The contacts the new cart quote screen's customer box may offer, as a
  * condition to append: every contact from the manager role up, only those
  * filed in a contact group given to the person for the user role (3), the
@@ -617,6 +635,17 @@ function pg_cart_quote_products(array $lines)
 }
 
 /**
+ * The products a cart has a line of, saved for later included.
+ *
+ * @param int $order_id
+ * @return array product ids
+ */
+function pg_cart_quote_cart_products($order_id)
+{
+    return (array) db_values("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . (int) $order_id . "'");
+}
+
+/**
  * What the link's page shows: where the quote stands and, while it is open,
  * the products and quantities the cart will get. Nothing about whom the
  * quote was made for. Reads only.
@@ -693,8 +722,9 @@ function pg_cart_quote_error_shown($error, array $view)
  * add_order_item(), then prices the cart and applies the offers as any
  * addition does. The quote remembers the cart (order_id) so its completion
  * marks the quote ordered, and announces cart_quote.applied; a second POST
- * into the same cart adds and announces nothing. A cart that took none of
- * the lines is refused and not remembered.
+ * into the same cart adds only the products it has no line of (one that was
+ * out of stock the first time) and announces nothing. A cart that took none
+ * of the lines is refused and not remembered.
  *
  * @param string $token
  * @return array ok, error, added (lines added), again (the cart already had them)
@@ -716,12 +746,17 @@ function pg_cart_quote_apply($token)
 
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
-    if (($cart > 0) && ((int) $quote['order_id'] === $cart)) {
-        return array('ok' => true, 'error' => '', 'added' => 0, 'again' => true);
-    }
-
+    $again = (($cart > 0) && ((int) $quote['order_id'] === $cart));
     $lines = pg_cart_quote_lines((int) $quote['id']);
     $plan = pg_cart_quote_plan($lines, pg_cart_quote_products($lines));
+
+    if ($again) {
+        $plan['add'] = pg_cart_quote_plan_missing($plan['add'], pg_cart_quote_cart_products($cart));
+
+        if (!$plan['add']) {
+            return array('ok' => true, 'error' => '', 'added' => 0, 'again' => true);
+        }
+    }
 
     if (!$plan['add']) {
         $fail['error'] = lang('None of the products of this cart quote can be ordered now.');
@@ -756,16 +791,16 @@ function pg_cart_quote_apply($token)
         array((string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) time(), (string) (int) $quote['id'])) or output_error(lang('Query failed.'));
 
     // Only a quote still open remembers the cart (one cancelled meanwhile
-    // does not), and only a cart that took a line is announced.
+    // does not), and a cart is announced once, when it first takes a line.
     $remembered = (mysqli_affected_rows(db::$con) > 0);
 
     log_activity(pg_log_lang(array('string' => 'cart quote {var:1} was added to a cart ({var:2} products)', 'vars' => array('#' . (int) $quote['id'], $added))));
 
-    if ($remembered && ($added > 0)) {
+    if ($remembered && !$again) {
         pg_cart_quote_announce('cart_quote.applied', (int) $quote['id'], array('added' => $added));
     }
 
-    return array('ok' => true, 'error' => '', 'added' => $added, 'again' => false);
+    return array('ok' => true, 'error' => '', 'added' => $added, 'again' => $again);
 }
 
 /**
@@ -947,9 +982,9 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
     }
 
     foreach ($rows as $index => $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-
-        $rows[$index]['contact_name'] = ($person !== '') ? $person : trim((string) $row['company']);
+        // The row holds no e-mail address: the list opens with the store's
+        // right alone, and a contact with nothing else goes by its number.
+        $rows[$index]['contact_name'] = pg_contact_heading_name($row);
         // A deleted contact leaves its id on the quote: the list names it so
         // and links nowhere.
         $rows[$index]['contact_found'] = ((int) $row['contact_found'] > 0);

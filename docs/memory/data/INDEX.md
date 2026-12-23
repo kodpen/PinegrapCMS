@@ -6,6 +6,7 @@
 - begins-and-ends-on-a-day-hunt.md: Bug hunt of content that begins and ends on a day (2026-12-23, #18511): page cache over midnight, a shipping method's period, the text of a quote e-mail; what was read clean
 - capital-i-search-term.md: Why older panel searches lowercase the typed term with pg_search_lower() (capital İ and U+0307), and why Find & Replace counts, highlights and replaces with one Unicode matcher.
 - catalog-search-turkish-i.md: Product and product group search (site search, catalog search) folds I, İ, ı and i as one letter through pg_catalog_search_condition(); why, what it reuses, the issue it fixed. [decision: decisions-made-product-170.md]
+- closed-for-a-holiday-hunt.md: Bug hunt of a shop closed for a holiday (30 December to 3 January and one day in the middle of a week): where a closed day is kept, who reads it, what was fixed, what read clean
 - code-lookup-ignorable-characters.md: utf8mb4_unicode_ci weighs NUL, U+0001 and a zero-width space as nothing, so a lookup by a code column that can be empty matched them; the campaign web version checks the code's shape
 - comment-page-copy-columns.md: Which comment columns Duplicate Page writes on the copied comments (stars, store answer, question kind) and why verified_order_id stays 0.
 - comments-author-index.md: comments.idx_author (created_user_id, created_timestamp), 2026.11.0 step 11.0.36: why it exists, what reads it, how the step pauses, how it was checked
@@ -52,7 +53,7 @@
 - duplicate-menu-hunt.md: Bug hunt of Duplicate Menu (duplicate_menu.php, includes/fn/menu_duplicate.php), 2026-12-06, #14025: two faults fixed, what read clean, what was left
 - files-type-column-width.md: files.type is four characters wide, so long extensions are stored cut (webmanifest as webm); the file manager, picker and image editor lists check the name; which views still read the column
 - filter-on-form-data-rows.md: A filter on a submitted form's answers is an EXISTS condition, never a join: a check box group keeps one form_data row per ticked box.
-- form-reply-helpers.md: includes/fn/form_reply.php: the reply mark (a comments row with page_id 0 on a submission), "answered", the write, the read, and the readers of comments that leave replies out
+- form-reply-helpers.md: includes/fn/form_reply.php: the reply mark (a comments row with page_id 0 on a submission), "answered", the write, the read, and the readers of comments that leave replies out [decision: decisions-made-product-303.md]
 - form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test [decision: decisions-made-schema-58.md]
 - innodb-conversion-marker.md: How pg_innodb_convert_table() remembers a MyISAM-to-InnoDB conversion that died, and why an aborted table survives the next table's conversion
 - menu-tree-queries.md: Classic menus (get_menu_content(), get_menu_sequence()) read a menu once per request through pg_menu_tree(): two queries, printing order, children counted across menus, what the output must keep

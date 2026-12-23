@@ -171,7 +171,7 @@ function pg_privacy_centre_transfer_rows(array $transfers, $translate)
     }
 
     usort($rows, function ($a, $b) {
-        return ($a['abroad'] === $b['abroad']) ? strcasecmp($a['name'], $b['name']) : ($a['abroad'] ? -1 : 1);
+        return ($a['abroad'] === $b['abroad']) ? pg_geo_label_compare($a['name'], $b['name']) : ($a['abroad'] ? -1 : 1);
     });
 
     return $rows;
@@ -592,7 +592,7 @@ function pg_privacy_centre_rule_forms(array $pages)
     }
 
     usort($list, function ($a, $b) {
-        return strcasecmp($a['name'], $b['name']);
+        return pg_geo_label_compare($a['name'], $b['name']);
     });
 
     return $list;

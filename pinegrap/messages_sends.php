@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 
 $user = validate_user();
 validate_email_access($user);
@@ -127,14 +128,16 @@ if (isset($_GET['view']) && ($_GET['view'] === 'calendar')) {
     exit();
 }
 $sends_source = pg_messages_sends_list_source($user, array('filters' => $sends_filters), $sends_now);
-$sends_page = ($sends_source !== null) ? pg_list_table_page($sends_source, array(), null) : false;
 
-if ($sends_page === false) {
-    output_error(lang('Query failed.'));
+if ($sends_source === null) {
+    output_error(lang('Access denied'));
 }
+
+$sends_page = pg_list_table_page($sends_source, array(), null);
 
 $sends_counts = pg_messages_sends_tiles($user, $sends_now);
 $sends_figures = array();
+$sends_unread = ($sends_page === false);
 
 foreach (
     array(
@@ -151,7 +154,9 @@ foreach (
         continue;
     }
 
-    $sends_figures[] = pg_report_view_figure($sends_tile[0], pg_format_number($sends_counts[$sends_tile[1]], 0), $sends_tile[2], $sends_tile[3]);
+    $sends_count = $sends_counts[$sends_tile[1]];
+    $sends_unread = $sends_unread || ($sends_count === null);
+    $sends_figures[] = pg_report_view_figure($sends_tile[0], ($sends_count === null) ? '—' : pg_format_number($sends_count, 0), $sends_tile[2], $sends_tile[3]);
 }
 
 // The toolbar as the drawing has it: search, the channel as a segmented
@@ -215,7 +220,7 @@ pg_page_shell(array(
             ' . pg_messages_tab_strip_for('sends', $user) . '
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . pg_log_unread_notice($sends_unread) . '
             ' . pg_screen_toolbar(array(
                 'grow'     => $sends_filters_html,
                 'search'   => pg_list_table_search_box('messages_sends'),
@@ -225,7 +230,7 @@ pg_page_shell(array(
             ' . $sends_state_line . '
             <form action="' . h($sends_self) . '" method="post" class="disable_shortcut" data-pg-sends-loading="' . h(lang('Loading…')) . '" data-pg-sends-failed="' . h(lang('The recipients could not be read.')) . '">
                 ' . get_token_field() . '
-                ' . pg_list_table_html($sends_source, $sends_page, lang('Sends')) . '
+                ' . (($sends_page === false) ? pg_log_unread_list() : pg_list_table_html($sends_source, $sends_page, lang('Sends'))) . '
             </form>
         </div>
     </div>

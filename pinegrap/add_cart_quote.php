@@ -80,19 +80,18 @@ if (!pg_cart_quotes_ready()) {
 }
 
 /**
- * A contact as the customer box names it: the name, or the company, and the
- * e-mail address.
+ * A contact as the customer box names it: its name (pg_contact_heading_name())
+ * and the e-mail address, unless that is the name already.
  *
  * @param array $row contacts row
  * @return string
  */
 function add_cart_quote_contact_text($row)
 {
-    $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-    $name = ($person !== '') ? $person : trim((string) $row['company']);
+    $name = pg_contact_heading_name($row);
     $email = trim((string) $row['email_address']);
 
-    return trim(($name !== '' ? $name : '#' . (int) $row['id']) . (($email !== '') ? ' · ' . $email : ''));
+    return (($name !== '') ? $name : '#' . (int) $row['id']) . ((($email !== '') && ($email !== $name)) ? ' · ' . $email : '');
 }
 
 /**

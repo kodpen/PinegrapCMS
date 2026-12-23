@@ -5,7 +5,7 @@ description: The error page system widget: when it is shown, which block shows f
 
 ## When is the designed error page shown?
 - `output_error()` records the message and the code (`pg_sw_error_context()`); `get_error_screen()` renders the first designed page carrying an `error_page` widget (`pg_sw_error_page_id()`) before the legacy `error` page type. Opened directly, the widget reads as "not found" and the page answers 404.
-- Never for a panel screen's error (a role 0-2 user on a script of the software directory, `pg_error_panel_link()`): `output_error()` draws that in the panel's own frame before it records anything (#9024, `core/error-screen-language-and-status.md`). The starter tree's Not Found block prints no `^^__error_message^^`, so the panel's "Record not found." read as "the page you are looking for may have been moved".
+- Never for a panel screen's error (a role 0-2 user on a script of the software directory, `pg_error_panel_link()`): `output_error()` draws that in the panel's own frame before it records anything (#9024, `core/error-screen-language-and-status.md`).
 
 ## Which page carrying the widget is chosen?
 - `pg_sw_error_page_id()` → `pg_sw_error_page_pick()`: only a page in a **public** folder (`get_access_control_type()`), since `get_error_screen()` draws it for every visitor without an access check; among those a page of the home page's design (`pg_sw_home_style_id()`, the published design) first, else the lowest page id. No such page: the legacy `error` page.
@@ -20,7 +20,7 @@ description: The error page system widget: when it is shown, which block shows f
 - `get_page_content.php` asks `pg_sw_error_title()` before it writes `<title>`: "Down for Maintenance" for a 503, otherwise the page's own title, on the designed and the legacy error page alike. The starter sites title their error page "Page Not Found", which the maintenance screen showed before. 403 and 410 keep the page's title.
 
 ## Which tokens does it fill?
-- `__error_code`, `__error_message` (plain text, markup dropped), `__requested_url` (the visitor's address; in the editor's Preview and the search index pass the page's own, `pg_sw_error_requested_url()`), `__site_name`, `__home_url`, `__back_url`.
+- `__error_code`, `__error_message` (its words, and of its links only each `<a class="pg-error-link">`, `pg_sw_error_message_html()`), `__requested_url` (the visitor's address; in the editor's Preview and the search index pass the page's own, `pg_sw_error_requested_url()`), `__site_name`, `__home_url`, `__back_url`.
 - `__back_url` (`pg_sw_error_back_url()`): the referrer's path when it is on the same host and is not the failing address, compared encoded since IIS hands that address over decoded; else '' and the link drops.
 - Every element bound to `__requested_url` gets `text-break` at render (`pg_sw_error_break_urls()`): a long address pushed the page wider than a phone.
 - Tests: `tests/error_page_test.php`.

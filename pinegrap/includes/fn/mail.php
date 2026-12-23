@@ -75,7 +75,8 @@ function convert_html_to_text($html)
     $content = preg_replace('/(<ol[^>]*>|<\/ol>)/i', "\n\n", $content);
     $content = preg_replace('/<link[^>]*>/i', '', $content);
     $content = preg_replace('/<li[^>]*>/i', "\n*", $content);
-    $content = preg_replace('/<a href="([^"]+)"[^>]*>(.+?)<\/a>/i', '\\2 (\\1)', $content);
+    // The href may follow other attributes: a button's class comes first.
+    $content = preg_replace('/<a\s(?:[^>]*?\s)?href=(["\'])(.+?)\1[^>]*>(.+?)<\/a>/i', '\\3 (\\2)', $content);
     $content = preg_replace('/<hr[^>]*>/i', "\n-------------------------\n", $content);
     $content = preg_replace('/(<table[^>]*>|<\/table>)/i', "\n\n", $content);
     $content = preg_replace('/(<tr[^>]*>|<\/tr>)/i', "\n", $content);
@@ -280,9 +281,15 @@ function pg_email_preferences_id($email_address)
     return base64_encode(str_rot13((string) $email_address));
 }
 
+// The signature over the address, and over the contact the e-mail goes to when
+// there is one: "<contact id>-<mac>" then, so the link opens the whole page
+// only while that contact has the address (pg_email_link_contact()). Without a
+// contact the bare mac, as in the links already in circulation. The signed
+// text of a contact starts with a capital letter, which a lowercased address
+// never does, so neither form passes for the other.
 // Empty when the site has no key: then no anonymous link verifies, which is the
 // safe answer for a site that cannot sign.
-function pg_email_preferences_signature($email_address)
+function pg_email_preferences_signature($email_address, $contact_id = 0)
 {
     $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
 
@@ -290,13 +297,27 @@ function pg_email_preferences_signature($email_address)
         return '';
     }
 
-    return substr(hash_hmac('sha256', strtolower(trim((string) $email_address)), $key), 0, 40);
+    $address = strtolower(trim((string) $email_address));
+    $contact_id = (int) $contact_id;
+
+    if ($contact_id <= 0) {
+        return substr(hash_hmac('sha256', $address, $key), 0, 40);
+    }
+
+    return $contact_id . '-' . substr(hash_hmac('sha256', 'Contact:' . $contact_id . "\n" . $address, $key), 0, 40);
+}
+
+// The contact a signature names, 0 for none. It proves nothing by itself:
+// pg_email_preferences_signature_valid() does.
+function pg_email_preferences_signature_contact($signature)
+{
+    return (is_string($signature) && preg_match('/^([1-9][0-9]{0,9})-[0-9a-f]{40}$/D', $signature, $match)) ? (int) $match[1] : 0;
 }
 
 // hash_equals because the compared value comes from the request.
 function pg_email_preferences_signature_valid($email_address, $signature)
 {
-    $expected = pg_email_preferences_signature($email_address);
+    $expected = pg_email_preferences_signature($email_address, pg_email_preferences_signature_contact($signature));
 
     if (($expected === '') || !is_string($signature) || ($signature === '')) {
         return false;
@@ -306,18 +327,19 @@ function pg_email_preferences_signature_valid($email_address, $signature)
 }
 
 // Query string (without the leading "?") for a link to the screen: id and
-// signature. $separator is "&amp;" when the link is written into HTML.
-function pg_email_preferences_query($email_address, $separator = '&')
+// signature. $contact_id is the contact the e-mail goes to, 0 for none.
+// $separator is "&amp;" when the link is written into HTML.
+function pg_email_preferences_query($email_address, $contact_id = 0, $separator = '&')
 {
-    return 'id=' . urlencode(pg_email_preferences_id($email_address)) . $separator . 'sig=' . pg_email_preferences_signature($email_address);
+    return 'id=' . urlencode(pg_email_preferences_id($email_address)) . $separator . 'sig=' . pg_email_preferences_signature($email_address, $contact_id);
 }
 
 // Stored HTML campaign bodies carry the footer link as
 // "?id=<email_address_id></email_address_id>"; this is what the placeholder is
 // replaced with at send time, so the same footer yields a signed link.
-function pg_email_preferences_placeholder_value($email_address)
+function pg_email_preferences_placeholder_value($email_address, $contact_id = 0)
 {
-    return urlencode(pg_email_preferences_id($email_address)) . '&amp;sig=' . pg_email_preferences_signature($email_address);
+    return urlencode(pg_email_preferences_id($email_address)) . '&amp;sig=' . pg_email_preferences_signature($email_address, $contact_id);
 }
 
 /**
@@ -348,13 +370,14 @@ function pg_email_preferences_url_build($base, $email_address, $signature)
 }
 
 // The preferences link for $email_address on this site, or '' (see
-// pg_email_preferences_url_build()).
-function pg_email_preferences_url($email_address)
+// pg_email_preferences_url_build()). $contact_id is the contact the e-mail
+// goes to, 0 for none.
+function pg_email_preferences_url($email_address, $contact_id = 0)
 {
     return pg_email_preferences_url_build(
         URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY,
         $email_address,
-        pg_email_preferences_signature($email_address));
+        pg_email_preferences_signature($email_address, $contact_id));
 }
 
 // The email preferences form of the default screen (a site without an Email
@@ -2371,7 +2394,7 @@ function pg_mail_campaign_bcc_split(array $properties, array $marks)
     unset($customer['bcc']);
 
     $copy = $customer;
-    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code']);
+    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code'], $copy['contact_id']);
     $copy['to'] = $bcc;
     $copy['to_name'] = '';
     $copy['notify_sender'] = false;
@@ -2712,7 +2735,8 @@ function email($properties)
         if (($type === 'campaign') && isset($properties['purpose']) && ($properties['purpose'] === 'commercial')) {
             $list_unsubscribe_headers = pg_mail_list_unsubscribe_for(
                 is_array($to) ? (string) reset($to) : (string) $to,
-                !empty($reply_to) ? $reply_to : $from_email_address);
+                !empty($reply_to) ? $reply_to : $from_email_address,
+                (int) ($properties['contact_id'] ?? 0));
 
             foreach ($list_unsubscribe_headers as $header_name => $header_value) {
                 $mail->addCustomHeader($header_name, $header_value);

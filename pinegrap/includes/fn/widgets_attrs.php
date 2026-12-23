@@ -309,6 +309,15 @@ function pg_sw_quantity_label($product = '')
     return (string)(($product !== '') ? lang(array('string' => 'Quantity of {var:1}', 'vars' => array($product))) : lang('Quantity'));
 }
 
+// The name of the link that takes a row out of the cart, plain text: "Remove
+// <product> from the cart", so two rows are told apart, or "Remove" where no
+// product is known.
+function pg_sw_remove_label($product = '')
+{
+    $product = trim((string)$product);
+    return (string)(($product !== '') ? lang(array('string' => 'Remove {var:1} from the cart', 'vars' => array($product))) : lang('Remove'));
+}
+
 // The name of a donation's amount box, plain text: "Amount: <product>".
 function pg_sw_amount_label($product = '')
 {

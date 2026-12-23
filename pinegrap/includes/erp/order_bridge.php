@@ -1151,7 +1151,10 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     if (!erp_tx_begin()) {
-        return $fail(erp_notice_key('no_transaction'));
+        $error = erp_tx_error();
+        $key = erp_notice_key_of($error, array(erp_notice_key('no_transaction')));
+
+        return $fail(($key !== '') ? $key : $error);
     }
 
     $numbered = erp_next_number($series, 'sales_invoice', $issue_year);

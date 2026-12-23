@@ -1859,6 +1859,360 @@ function pg_short_link_page_renamed_messages($result, $base = '/')
 }
 
 /**
+ * A short link a save of the languages wrote for an address prefix that is
+ * served no more (pg_short_link_languages_apply()), or null for any other
+ * link. No column marks such a link; it is told by its name and the form of
+ * its target:
+ *
+ *   en   -> /       en/* -> /$1        302, the language is not served
+ *   en   -> /eng/   en/* -> /eng/$1    301, the language has another prefix
+ *
+ * A link with another answer, target or name, or one that closes, is
+ * somebody's own: a link changed by hand is left alone from then on.
+ *
+ * @param array  $link     name, destination_type, url, redirect_code, link_mode, expires_at
+ * @param array  $prefixes The prefixes a target may lead to
+ * @param string $base     The site's base path (PATH)
+ * @return array|null array('name' => prefix, 'pattern' => bool, 'to' => prefix or '' for the site itself)
+ */
+function pg_short_link_language_own($link, $prefixes, $base = '/')
+{
+    if ((string) ($link['destination_type'] ?? '') !== 'url') {
+        return null;
+    }
+
+    if (!in_array((string) ($link['link_mode'] ?? ''), array('', 'permanent'), true) || ((int) ($link['expires_at'] ?? 0) > 0)) {
+        return null;
+    }
+
+    if (preg_match('#^([a-z]{2,8}(?:-[a-z]{2,4})?)(/\*)?$#D', (string) ($link['name'] ?? ''), $parts) !== 1) {
+        return null;
+    }
+
+    $pattern = isset($parts[2]);
+    $targets = array('');
+
+    foreach ((array) $prefixes as $prefix) {
+        $targets[] = (string) $prefix;
+    }
+
+    foreach (array_unique($targets) as $to) {
+        $target = pg_short_link_language_target($to, $pattern, $base);
+
+        if (((string) ($link['url'] ?? '') === $target['url']) && ((int) ($link['redirect_code'] ?? 0) === $target['redirect_code'])) {
+            return array('name' => $parts[1], 'pattern' => $pattern, 'to' => $to);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Where the link of an old language address leads. A short link's /x is read
+ * from the host's root, so the site's base path is part of it.
+ *
+ * @param string $to      The prefix the language has now, '' when it is not served
+ * @param bool   $pattern Whether the link is the one for the addresses under the prefix
+ * @param string $base    The site's base path (PATH)
+ * @return array array('url' => string, 'redirect_code' => 301|302)
+ */
+function pg_short_link_language_target($to, $pattern, $base = '/')
+{
+    $base = rtrim('/' . ltrim((string) $base, '/'), '/') . '/';
+
+    return array(
+        'url' => $base . (($to !== '') ? $to . '/' : '') . ($pattern ? '$1' : ''),
+        'redirect_code' => ($to !== '') ? 301 : 302,
+    );
+}
+
+/**
+ * What a save of the languages does to the short links of old language
+ * addresses. Pure.
+ *
+ * A prefix served before and not after gets two links, one for the language's
+ * home page and one for every address under it. The links written earlier
+ * follow their language, so an old address never goes through a second one;
+ * those whose own name is served again are deleted, since the router cuts a
+ * served prefix before it looks a link up.
+ *
+ * @param array   $before prefix => language code, as served before the save
+ * @param array   $after  prefix => language code, as served after it
+ * @param array   $stored language code => the prefix it was saved with before
+ * @param array[] $links  Short link rows
+ * @param string  $base   The site's base path (PATH)
+ * @return array 'delete' (rows), 'turn' (rows with their new url and
+ *               redirect_code), 'add' (name, url, redirect_code)
+ */
+function pg_short_link_languages_plan($before, $after, $stored, $links, $base = '/')
+{
+    $plan = array('delete' => array(), 'turn' => array(), 'add' => array());
+
+    if ($before === $after) {
+        return $plan;
+    }
+
+    $prefix_of = array_flip($after);
+    $prefixes = array_map('strval', array_merge(array_keys($before), array_keys($after)));
+
+    // The addresses a language that is served again had before.
+    $returned = array();
+
+    foreach ($after as $prefix => $code) {
+        if (!in_array($code, $before, true)) {
+            $returned[strtolower((string) $code)] = (string) $prefix;
+
+            if ((string) ($stored[$code] ?? '') !== '') {
+                $returned[strtolower((string) $stored[$code])] = (string) $prefix;
+            }
+        }
+    }
+
+    // The names the software's links hold after the save.
+    $held = array();
+
+    foreach ((array) $links as $link) {
+        $own = pg_short_link_language_own($link, $prefixes, $base);
+
+        if ($own === null) {
+            continue;
+        }
+
+        if (isset($after[$own['name']])) {
+            $plan['delete'][] = $link;
+            continue;
+        }
+
+        // A link in the recycle bin answers nobody.
+        if (!empty($link['recycled'])) {
+            continue;
+        }
+
+        $held[(string) $link['name']] = true;
+        $to = $own['to'];
+
+        if (isset($before[$own['name']])) {
+            $to = (string) ($prefix_of[$before[$own['name']]] ?? '');
+        } elseif (($to !== '') && isset($before[$to])) {
+            $to = (string) ($prefix_of[$before[$to]] ?? '');
+        } elseif (($to === '') && isset($returned[$own['name']])) {
+            $to = $returned[$own['name']];
+        }
+
+        if ($to !== $own['to']) {
+            $plan['turn'][] = pg_short_link_language_target($to, $own['pattern'], $base) + $link;
+        }
+    }
+
+    foreach ($before as $prefix => $code) {
+        if (isset($after[$prefix])) {
+            continue;
+        }
+
+        foreach (array(false, true) as $pattern) {
+            $name = $prefix . ($pattern ? '/*' : '');
+
+            if (!isset($held[$name])) {
+                $plan['add'][] = array('name' => $name) + pg_short_link_language_target((string) ($prefix_of[$code] ?? ''), $pattern, $base);
+            }
+        }
+    }
+
+    return $plan;
+}
+
+/**
+ * Writes pg_short_link_languages_plan() once the languages are saved: the old
+ * addresses of a language switched off, removed or given another prefix lead
+ * on instead of answering 404. A name a page, a file or another short link
+ * holds is left to it, and each link passes the checks of
+ * pg_short_link_redirect_problem() with the prefixes served from now on.
+ *
+ * @param array $before  prefix => language code, as served before the save
+ * @param array $after   prefix => language code, as served after it
+ * @param array $stored  language code => the prefix it was saved with before
+ * @param int   $user_id
+ * @return array 'written' (links added or turned), 'removed' (links deleted),
+ *               'skipped' (name, why: taken|problem, message)
+ */
+function pg_short_link_languages_apply($before, $after, $stored, $user_id = 0)
+{
+    $out = array('written' => array(), 'removed' => array(), 'skipped' => array());
+
+    if (($before === $after) || !pg_short_link_redirects_ready()) {
+        return $out;
+    }
+
+    $base = defined('PATH') ? PATH : '/';
+    $host = defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '';
+    $modes = pg_short_link_modes_ready();
+    $username = isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '';
+
+    $plan = pg_short_link_languages_plan($before, $after, $stored, pg_short_link_language_rows(), $base);
+
+    foreach ($plan['delete'] as $link) {
+        db("DELETE FROM short_links WHERE id = '" . (int) $link['id'] . "'");
+
+        if (!empty($link['recycled'])) {
+            db("DELETE FROM recycle_bin WHERE (item_type = 'short_link') AND (item_id = '" . (int) $link['id'] . "')");
+            continue;
+        }
+
+        $out['removed'][] = $link;
+        log_activity(lang(array('string' => 'short link ({var:1}) was deleted', 'vars' => $link['name'])), $username);
+    }
+
+    if (!$plan['turn'] && !$plan['add']) {
+        return $out;
+    }
+
+    $prepared = pg_short_link_prepare(pg_short_link_redirect_links());
+
+    // The links turned are checked against each other's new targets.
+    foreach ($plan['turn'] as $link) {
+        pg_short_link_prepared_put($prepared, $link);
+    }
+
+    foreach (array_merge($plan['turn'], $plan['add']) as $link) {
+        $id = isset($link['id']) ? (int) $link['id'] : 0;
+        $name = (string) $link['name'];
+        $link = array('id' => $id, 'destination_type' => 'url') + $link;
+
+        if (($id === 0) && pg_short_link_language_name_taken($name)) {
+            $out['skipped'][] = array('name' => $name, 'why' => 'taken', 'message' => '');
+            continue;
+        }
+
+        $problem = pg_short_link_redirect_problem($link, $prepared, $host, $base, $after);
+
+        if ($problem !== null) {
+            $out['skipped'][] = array('name' => $name, 'why' => 'problem', 'message' => $problem['message']);
+            continue;
+        }
+
+        $columns = "url = '" . e($link['url']) . "',
+            redirect_code = '" . (int) $link['redirect_code'] . "',
+            last_modified_user_id = '" . (int) $user_id . "',
+            last_modified_timestamp = UNIX_TIMESTAMP()";
+
+        if ($id > 0) {
+            db("UPDATE short_links SET " . $columns . " WHERE id = '" . $id . "'");
+        } else {
+            db("INSERT INTO short_links SET
+                name = '" . e($name) . "',
+                destination_type = 'url',
+                is_pattern = '" . (pg_short_link_is_pattern($name) ? 1 : 0) . "',
+                created_user_id = '" . (int) $user_id . "',
+                created_timestamp = UNIX_TIMESTAMP(),
+                " . ($modes ? "link_mode = 'permanent'," : '') . "
+                " . $columns);
+
+            $link['id'] = (int) mysqli_insert_id(db::$con);
+
+            if ($link['id'] <= 0) {
+                continue;
+            }
+
+            pg_short_link_prepared_put($prepared, $link);
+            log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => $name)), $username);
+        }
+
+        $out['written'][] = $link;
+    }
+
+    return $out;
+}
+
+/**
+ * The stored links pg_short_link_language_own() can tell, those in the
+ * recycle bin included: only a link to an address that answers 301 or 302.
+ *
+ * @param array|null $names Only links with one of these names; null for all
+ * @return array[]
+ */
+function pg_short_link_language_rows($names = null)
+{
+    if (!pg_short_link_redirects_ready() || (($names !== null) && !$names)) {
+        return array();
+    }
+
+    $rows = db_items("SELECT id, name, destination_type, url, redirect_code"
+        . (pg_short_link_modes_ready() ? ", link_mode, expires_at" : '')
+        . (pg_schema_has('short_links', 'recycled') ? ", recycled" : '') . "
+        FROM short_links
+        WHERE (destination_type = 'url') AND (redirect_code IN (301, 302))"
+        . (($names !== null) ? " AND (name IN ('" . implode("', '", array_map('e', $names)) . "'))" : '') . "
+        ORDER BY id");
+
+    return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Whether a page, a file or a short link holds the name of a link to add. A
+ * pattern is tried only where nothing else answers, so only another short
+ * link stands in its way.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_short_link_language_name_taken($name)
+{
+    if ((int) db_value("SELECT COUNT(*) FROM short_links WHERE name = '" . e($name) . "'") > 0) {
+        return true;
+    }
+
+    if (pg_short_link_is_pattern($name)) {
+        return false;
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM page WHERE page_name = '" . e($name) . "'") > 0)
+        || ((int) db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($name) . "'") > 0);
+}
+
+/**
+ * What a save says about pg_short_link_languages_apply()'s answer: the links
+ * written, a line for each prefix, and those removed as notes, a link that
+ * could not be written as a warning.
+ *
+ * @param array  $result pg_short_link_languages_apply()
+ * @param string $base   The site's base path (PATH)
+ * @return array array('notes' => string[], 'warnings' => string[])
+ */
+function pg_short_link_languages_messages($result, $base = '/')
+{
+    $out = array('notes' => array(), 'warnings' => array());
+    $base = rtrim('/' . ltrim((string) $base, '/'), '/') . '/';
+    $written = array();
+
+    foreach ((array) ($result['written'] ?? array()) as $link) {
+        $prefix = (string) preg_replace('#/\*$#', '', (string) $link['name']);
+        $to = (string) preg_replace('#\$1$#', '', (string) $link['url']);
+        $written[$prefix . ' ' . $to]['prefix'] = $prefix;
+        $written[$prefix . ' ' . $to]['to'] = $to;
+        $written[$prefix . ' ' . $to]['code'] = (int) $link['redirect_code'];
+        $written[$prefix . ' ' . $to]['names'][] = (string) $link['name'];
+    }
+
+    foreach ($written as $line) {
+        $out['notes'][] = lang(array('string' => 'The old addresses under {var:1} now send visitors to {var:2} ({var:3}). Short links: {var:4}', 'vars' => array($base . $line['prefix'] . '/', $line['to'], $line['code'], implode(', ', $line['names']))));
+    }
+
+    if (!empty($result['removed'])) {
+        $out['notes'][] = lang(array('string' => 'These short links were removed, because a language answers at their addresses now: {var:1}', 'vars' => array(implode(', ', array_column($result['removed'], 'name')))));
+    }
+
+    foreach ((array) ($result['skipped'] ?? array()) as $skipped) {
+        if ($skipped['why'] === 'taken') {
+            $out['warnings'][] = lang(array('string' => 'The old address {var:1} does not send visitors on: another page, a file or a short link uses it now.', 'vars' => array($base . $skipped['name'])));
+        } else {
+            $out['warnings'][] = lang(array('string' => 'The old address {var:1} does not send visitors on: {var:2}', 'vars' => array($base . $skipped['name'], $skipped['message'])));
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The lines of a short link CSV file.
  *
  * Columns: the address (a name, a path or a full old address), where it sends

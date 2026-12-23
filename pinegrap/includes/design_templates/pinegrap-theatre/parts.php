@@ -890,7 +890,7 @@ $box_office_band = function () use ($el, $heading, $para, $link, $container, $ro
 $hours_list = function ($class = '') use ($el, $para, $box_office_hours, $theatre) {
     $rows = array();
     foreach ($box_office_hours as $h) {
-        $rows[] = $el('div', 'd-flex justify-content-between gap-3 py-2 border-bottom', lang('Box Office Hours Row'), array(
+        $rows[] = $el('div', 'd-flex justify-content-between gap-3 py-2 border-bottom tpl-large-wrap', lang('Box Office Hours Row'), array(
             $el('dt', 'fw-semibold', lang('Days'), array(), array('text' => $h['days'])),
             $el('dd', 'pth-price mb-0 text-end', lang('Hours'), array(), array('text' => $h['hours'])),
         ));

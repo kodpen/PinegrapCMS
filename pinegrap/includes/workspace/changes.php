@@ -62,6 +62,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
 // The fields that are moves rather than stored values.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 
+// The line of a product that goes on sale without a picture.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_line.php');
+
 // Who reads a change's values, and what its record is called.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 
@@ -2308,24 +2311,67 @@ function ws_change_recycle_ready()
 }
 
 /**
- * A name as plain text, whole: a text editor's markup goes, any other "<" is
- * part of the name ("Cable <5 m"; pg_product_title_text()). A name is posted
- * in decisions, so what a message would read as a tag ("<@user:5>",
- * "<#task:3>") goes as well, one that closes as another is taken out
- * included. Unescaped. Pure.
+ * A name as plain text, whole. Names are typed as plain text, so "Size <M>"
+ * and "Size <b>" hold no markup. The short description of a product or a
+ * product group alone may carry a text editor's, which goes as everywhere
+ * the catalogue names one (pg_product_title_text()). A name is posted in
+ * decisions, so what a message would read as a tag ("<@user:5>",
+ * "<#task:3>") goes, one that closes as another is taken out included.
+ * Unescaped: h() where it is printed. Pure.
  *
  * @param string|null $value
+ * @param string      $column the column the name is read from
  * @return string
  */
-function ws_change_name_text($value)
+function ws_change_name_text($value, $column = '')
 {
-    $text = pg_product_title_text($value);
+    $text = ((string) $column === 'short_description') ? pg_product_title_text($value) : (string) $value;
 
     do {
         $text = (string) preg_replace('/<[@#!][a-z_]+(?::[0-9]*)?>/i', '', $text, -1, $count);
     } while ($count > 0);
 
     return trim($text);
+}
+
+/**
+ * The value of a field that is shown whole, as its record is named
+ * (ws_change_name_text()): one of the kind's name columns, or a plain text
+ * the kind lists under 'plain' (a product attribute's label). Null for any
+ * other field. Unescaped. Pure.
+ *
+ * @param array      $kind  the kind (ws_change_types())
+ * @param array|null $field ws_change_field()
+ * @param mixed      $value
+ * @return string|null
+ */
+function ws_change_name_value($kind, $field, $value)
+{
+    $column = (string) ($field[3] ?? '');
+
+    if (($column === '') || !in_array($column, array_merge((array) ($kind['names'] ?? array()), (array) ($kind['plain'] ?? array())), true)) {
+        return null;
+    }
+
+    // Only a text editor writes "&amp;" for "&".
+    $value = ($column === 'short_description') ? html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8') : (string) $value;
+
+    return trim((string) preg_replace('/\s+/u', ' ', ws_change_name_text($value, $column)));
+}
+
+/**
+ * Calendars by their names, for a change's card and its line: a message has
+ * no tag for one.
+ *
+ * @param int[] $ids
+ * @return string
+ */
+function ws_change_calendar_names($ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ids));
+    $names = empty($ids) ? array() : (array) db_values("SELECT name FROM calendars WHERE id IN (" . implode(',', $ids) . ") ORDER BY name");
+
+    return implode(', ', array_map('ws_change_name_text', $names));
 }
 
 /**
@@ -2342,7 +2388,7 @@ function ws_change_record_name($type, $row, $kind = null)
     $parts = array();
 
     foreach ($kind['names'] ?? array() as $column) {
-        $value = ws_change_name_text($row[$column] ?? '');
+        $value = ws_change_name_text($row[$column] ?? '', $column);
 
         if ($value === '') {
             continue;
@@ -3265,6 +3311,13 @@ function ws_change_delete_blocked($type, $record)
         return lang('This contact belongs to a user account and is not deleted from here.');
     }
 
+    // The theme the site is drawn with, for desktop or for mobile.
+    if ($type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+        return pg_recycle_live_theme_refusal($record);
+    }
+
     return '';
 }
 
@@ -3918,10 +3971,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             // Calendars by their names; records by their number (the card
             // shows their tags beside).
             if ($field[1] === 'calendar') {
-                $ids = array_filter(array_map('intval', (array) $value));
-                $names = empty($ids) ? array() : (array) db_values("SELECT name FROM calendars WHERE id IN (" . implode(',', $ids) . ") ORDER BY name");
-
-                return implode(', ', $names);
+                return ws_change_calendar_names($value);
             }
 
             // People by their names.
@@ -4025,11 +4075,8 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     // Descriptions may carry markup: the card shows the words. A field that
     // names the record is shown whole, as the record is named.
-    $names = in_array((string) ($field[3] ?? ''), (array) ($types[$type]['names'] ?? array()), true);
-    $text = $names
-        ? ws_change_name_text(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'))
-        : html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $text = trim(preg_replace('/\s+/u', ' ', $text));
+    $text = ws_change_name_value($types[$type] ?? array(), $field, $value)
+        ?? trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
     if ($text === '') {
         return lang('(empty)');
@@ -4052,8 +4099,12 @@ function ws_change_ids_tokens($field, $ids)
         return ws_change_people_names($ids);
     }
 
-    // Labels have no tag: by their names. Contact groups are not named to a
-    // channel.
+    // Labels and calendars have no tag: by their names. Contact groups are
+    // not named to a channel.
+    if ($field[1] === 'calendar') {
+        return ws_change_calendar_names($ids);
+    }
+
     if ($field[1] === 'label') {
         return ws_change_label_names($ids);
     }
@@ -4218,6 +4269,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
                 'warning'      => '',
+                'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
                 'bulk'         => array(
                     'total'    => $bulk['total'],
                     'delete'   => is_array($spec) && (($spec['action'] ?? '') === 'delete'),
@@ -4496,6 +4548,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'hidden'       => !$sees,
             'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
             'warning'      => $warning,
+            'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
             'status'       => (string) $row['status'],
             'error'        => (string) $row['error'],
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
@@ -5907,7 +5960,9 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
             if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
-                return array('ok' => false, 'error' => ($restore_refusal === 'refunded') ? pg_order_restore_refunded_message() : lang('Only cancelled orders can be restored.'), 'id' => 0);
+                $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message());
+
+                return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
         } else {
             // Only while the order still has the status it was read with: a
@@ -5973,6 +6028,41 @@ function ws_change_write_order($viewer, $action, $record, $values)
 }
 
 /**
+ * What goes with a contact whose e-mail address or opt-in was just written,
+ * as Edit Contact's save does it (includes/fn/email_address_moved.php): an
+ * address that opted out stays so for the contact given it, unless the change
+ * switches the opt-in itself, which then holds for the whole address; the
+ * e-mails waiting for their send time go to the new address. The contact's
+ * own audit line is ws_change_write()'s.
+ *
+ * @param int   $contact_id
+ * @param array $stored the contact before the write
+ * @param array $values field => new value
+ * @return void
+ */
+function ws_change_contact_address_kept($contact_id, $stored, $values)
+{
+    if (!array_key_exists('email', $values) && !array_key_exists('opt_in', $values)) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+    $old = (string) ($stored['email_address'] ?? '');
+    $email = array_key_exists('email', $values) ? (string) $values['email'] : $old;
+    $opt_in = array_key_exists('opt_in', $values) ? ($values['opt_in'] ? '1' : '0') : null;
+
+    if (pg_email_given($old, $email) && !pg_email_opt_in_answered($stored['opt_in'] ?? 0, $opt_in)) {
+        pg_email_keep_opt_out($contact_id, $email);
+    } elseif ($opt_in !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+        pg_contact_form_sync_opt_in($contact_id, $email, $opt_in);
+    }
+
+    pg_email_move_waiting_mail($old, $email);
+}
+
+/**
  * @param array      $viewer
  * @param string     $action
  * @param array|null $record
@@ -6031,9 +6121,14 @@ function ws_change_write_contact($viewer, $action, $record, $values)
 
     db("UPDATE contacts SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
+    // A later end date on an ended membership brings the contact back into the
+    // membership group, as the contact form's save does.
+    pg_membership_restart_join((int) $record['id'], $record, array_merge($record, $values));
+
     ws_change_log(lang(array('string' => 'Contact ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (int) $record['id'])));
 
     $email = (string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $record['id'] . "'");
+    ws_change_contact_address_kept((int) $record['id'], (array) $record, $values);
 
     pg_announce('customer.updated', array('id' => (int) $record['id'], 'email' => $email));
 
@@ -6731,6 +6826,10 @@ function ws_change_write_user($viewer, $action, $record, $values)
         db("UPDATE user SET " . pg_user_reset_link_clear_sql((string) $values['email']) . " user_email = '" . e($values['email']) . "', user_user = '" . (int) $viewer['id'] . "', user_timestamp = UNIX_TIMESTAMP()
             WHERE user_id = '" . (int) $record['id'] . "' LIMIT 1");
 
+        // The account's coming bookings are mailed at its new address.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+        pg_email_move_bookings((int) $record['id'], $record['user_email'] ?? '', $values['email']);
+
         ws_change_log(lang(array(
             'string' => 'The e-mail address of user ({var:1}) was changed in the Workspace, on Claude\'s proposal.',
             'vars'   => array((string) $record['user_username']),
@@ -7160,6 +7259,9 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
             }
         }
 
+        // Translate on save, as the event screen does.
+        pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
+
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was added in the Workspace, on Claude\'s proposal.', 'vars' => (string) $set['name'])));
 
         return array('ok' => true, 'error' => '', 'id' => $id);
@@ -7172,8 +7274,18 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         $parts[] = $column . " = '" . e($value) . "'";
     }
 
+    // The reminders that wait for the event go with it to its new time.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
+
     db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $id . "' LIMIT 1");
+
+    pg_calendar_event_messages_follow($id, $waiting_messages);
+
+    // Translate on save, as the event screen does.
+    pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
 
     ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
@@ -7309,8 +7421,9 @@ function ws_change_write_task_note($viewer, $action, $record, $values)
 function ws_change_write_note($viewer, $action, $record, $values)
 {
     // Its version is kept and the others who keep it are told, as on the
-    // notes screen.
-    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values));
+    // notes screen; the text is the assistant's whole new one, so what the
+    // note held is kept even when the person saved it a moment ago.
+    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values) + array('keep_before' => 1));
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);

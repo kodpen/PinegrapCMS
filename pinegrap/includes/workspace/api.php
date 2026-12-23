@@ -2220,7 +2220,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_note_versions_list',
             'returns'     => array('list' => 'WorkspaceNoteVersion'),
             'summary'     => 'The earlier versions of a note',
-            'description' => 'The states a note had before it was changed, the latest first, for whoever may read the note: when that state was saved (saved_at, to the minute) and by whom, its title and its length in characters (size). A state is kept when the note is changed after a pause, when somebody else changes it, or when a change takes away much of it; only the latest ones are kept. text and body are null in the listing; GET /workspace/notes/{id}/versions/{version_id} carries them.',
+            'description' => 'The states a note had before it was changed, the latest first, for whoever may read the note: when that state was saved (saved_at, to the minute) and by whom, its title and its length in characters (size). A state is kept when the note is changed after a pause, when somebody else changes it, when a change takes away much of it, or when a change brings back the text of an earlier version; only the latest ones are kept. text and body are null in the listing; GET /workspace/notes/{id}/versions/{version_id} carries them.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2234,7 +2234,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_note_versions_get',
             'returns'     => 'WorkspaceNoteVersion',
             'summary'     => 'One earlier version of a note, with its text',
-            'description' => 'text is that state of the note with every tag spelled out and every figure worked out, as the reader would see it today; body keeps it as written. Putting a version back is done on the notes screen.',
+            'description' => 'text is that state of the note with every tag spelled out and every figure worked out, as the reader would see it today; body keeps it as written. To put it back, send its title and body to POST /workspace/notes/{id}: what the note held until then is kept as a version.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -2720,7 +2720,7 @@ function ws_api_routes()
             'returns'     => array('list' => 'WorkspacePlanRow', 'agent_channels' => 'integer'),
             'summary'     => 'The planning board',
             'description' => 'One row per person, one entry per day: minutes planned, capacity, load in percent, leave and holidays. A day lists its task ids (tasks), the task entries drawn (task_items) and its plan items (events). unscheduled counts the person\'s open tasks with no start or due date. Only the people the owner may see on the board: everyone for a board holder, else the owner and the departments they lead. Agent channels\' tasks are left out unless agent_channels says include or only; agent_channels beside data counts the agent channels the owner may read.',
-            'details'     => 'task_items: the day\'s share of minutes; due on the last day of the task\'s window; upcoming for a projected copy of a repeating task, under the series task\'s id, with its repeat label, the day it was moved from and the task number it waits for while the newest copy is overdue. events: meetings, leave, holidays and others with their minutes that day. Agent channels are those with agent_channel on GET /workspace/channels.',
+            'details'     => 'task_items: the day\'s share of minutes; due on the last day of the task\'s window; upcoming for a projected copy of a repeating task, under the series task\'s id, with its repeat label, the day it was moved from and the task number it waits for while the newest copy is overdue. events: meetings, leave, holidays and others with their minutes that day; time (HH:MM) on the item\'s first day only, empty on its later days and for a whole-day item. Agent channels are those with agent_channel on GET /workspace/channels.',
             'params'      => array(
                 array('name' => 'from', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD. Monday of this week when left out.'),
                 array('name' => 'days', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 31, 'default' => 7),

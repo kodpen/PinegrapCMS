@@ -288,7 +288,7 @@ function pg_lead_interest_topics(array $rows, array $folders, $now, $half_life_d
     $topics = array_values($topics);
     usort($topics, function ($a, $b) {
         if ($a['weight'] == $b['weight']) {
-            return strcmp($a['name'], $b['name']);
+            return pg_geo_label_compare($a['name'], $b['name']);
         }
 
         return ($a['weight'] < $b['weight']) ? 1 : -1;

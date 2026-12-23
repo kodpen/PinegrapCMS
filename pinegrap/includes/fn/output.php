@@ -67,7 +67,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     // (pg_error_panel_screen()), and a second define() is a warning.
     if (defined('DB_CONNECTED') && !defined('CUSTOM_CSS')) {
         $query = "SELECT custom_css FROM config";
-        $result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+        $result = mysqli_query(db::$con, $query) or pg_db_failed();
         $row = mysqli_fetch_assoc($result);
         define('CUSTOM_CSS', $row['custom_css']);
     }

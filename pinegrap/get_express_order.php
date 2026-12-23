@@ -341,24 +341,8 @@ function get_express_order_content($properties) {
 
             // If the user is logged in and not ghosting, then check address book for recipient data.
             if (USER_LOGGED_IN and !$ghost) {
-                $address_book = db_item(
-                    "SELECT
-                        salutation,
-                        first_name,
-                        last_name,
-                        company,
-                        address_1,
-                        address_2,
-                        city,
-                        state,
-                        zip_code,
-                        country,
-                        address_type,
-                        phone_number
-                    FROM address_book
-                    WHERE
-                        user = '" . e(USER_ID) . "'
-                        AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+                $address_book = pg_checkout_saved_address((int) $recipient['id'], (string) $recipient['ship_to_name'], (int) USER_ID);
             }
 
             // If an address book entry was found, then use that data to prefill
@@ -1348,7 +1332,7 @@ function get_express_order_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -1365,7 +1349,7 @@ function get_express_order_content($properties) {
                     
                     // Destructive action link; see the same line in
                     // get_shopping_cart.php.
-                    $output_remove = '<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_item_from_cart.php?order_item_id=' . $order_item_id . '&screen=express_order&send_to=' . h(urlencode(REQUEST_URL)) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button">X</a>';
+                    $output_remove = '<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_item_from_cart.php?order_item_id=' . $order_item_id . '&screen=express_order&send_to=' . h(urlencode(REQUEST_URL)) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button" title="' . h(lang('Remove')) . '" aria-label="' . h(pg_sw_remove_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '">X</a>';
                     
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
@@ -5080,7 +5064,7 @@ function get_express_order_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
                     }
 
                     // If this item is a donation, then prepare donation amount field.

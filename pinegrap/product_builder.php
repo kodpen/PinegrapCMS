@@ -1790,6 +1790,10 @@ function pg_pb_create_product($product, $relations = array())
  *     'name'         => string, the thing that was created
  *   )
  *
+ * A set opened under the top of the catalogue because its parent is gone or
+ * in the Recycle Bin is told by a notice, queued here for the screen the save
+ * lands on.
+ *
  * @return array
  */
 /**
@@ -1949,6 +1953,11 @@ function pg_pb_save_new_product()
 
         if ($created['errors']) {
             output_error(h($created['errors'][0]['message']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        if ($created['parent_note'] !== '') {
+            $landing = new liveform(!empty($_POST['product_form']) ? 'view_fields' : 'edit_product_group');
+            $landing->add_notice(h($created['parent_note']));
         }
 
         return array(
@@ -9176,6 +9185,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         $stock = ($field === 'inventory_quantity');
+        $audit_before = pg_audit_fetch('products', $product_id);
 
         pg_pb_update_row('products', $change, 'id', $product_id, $stock ? array('inventory_quantity' => (int) $current['inventory_quantity']) : array());
 
@@ -9184,6 +9194,8 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             return pg_pb_quick_stock_changed_answer(
                 db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'"));
         }
+
+        pg_audit_record('update', 'products', $product_id, $audit_before);
 
         if ($field === 'price') {
             pg_price_history_record($product_id, 'panel');

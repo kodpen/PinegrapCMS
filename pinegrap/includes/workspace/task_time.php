@@ -1004,7 +1004,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     $tax_rate = (float) parse_tax_rate($typed_tax_rate);
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Locked until the draft's id is on them: a second request for the same

@@ -5,7 +5,7 @@ description: pg_catalog_variant_set_create(): input array, shared check, prices 
 
 ## What writes a variant set?
 - `pg_catalog_variant_set_create($data, $user, $opts)` in `includes/fn/ecommerce.php`: one 'select' group (`pg_pb_create_group()`), one product per row filed only in it (`pg_pb_create_product()`, which starts each price history), each row's barcode (`pg_pb_apply_barcode()`), then the rules kept on the group (`pg_variant_price_rules_store()`).
-- Returns `group_id`, `product_ids`, `name` (short description, else name) and `errors`; nothing is written when `errors` is not empty.
+- Returns `group_id`, `product_ids`, `name` (short description, else name), `parent_note` ([[product-group-open-parent]]) and `errors`; nothing is written when `errors` is not empty.
 - `$data`: the group's fields (name, descriptions, details, parent_id, enabled, code, keywords, images, address_name, title, meta_description, attribute_meta, form*), `common` (the columns every variant shares), zone_ids, `price_base` and the variant prices in integer minor units, `price_rules` (canonical or null), `variants` (rows shaped as `pg_pb_decode_variants()` gives them).
 - `$user`: null keeps `USER_ID`; an array with id or a user id stamps the group and products. `$opts`: ai_fields, submit_form (absent: `$_POST`), barcode_auto (absent: the screen's switch), price_source.
 

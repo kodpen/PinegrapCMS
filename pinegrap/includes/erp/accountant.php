@@ -203,7 +203,7 @@ function erp_accountant_period_label($from, $to)
  */
 function erp_accountant_base($kurus, $invoice)
 {
-    if (strtoupper((string) $invoice['currency']) === erp_base_currency()) {
+    if (erp_document_in_base($invoice)) {
         return (int) $kurus;
     }
 
@@ -439,7 +439,7 @@ function erp_accountant_collect($from, $to, $options = array())
             $figures['withholding'],
             $figures['total'],
             strtoupper((string) $document['currency']),
-            (strtoupper((string) $document['currency']) === $base) ? '' : (float) $document['exchange_rate'],
+            erp_document_in_base($document) ? '' : (float) $document['exchange_rate'],
             $figures['total_base'],
             $words['status'][(string) $document['status']] ?? (string) $document['status'],
         ));
@@ -821,8 +821,14 @@ function erp_accountant_collect($from, $to, $options = array())
         array('', array('v' => $to, 't' => 'date')),
         array(lang('Prepared'), date('Y-m-d H:i')),
         array(lang('Base currency'), $base),
-        array(),
     );
+    $moved = pg_base_move_erp_note($from, $base, pg_base_move_decode((string) pg_base_move_read()));
+
+    if ($moved !== '') {
+        $summary_rows[] = array(lang('Converted figures'), $moved);
+    }
+
+    $summary_rows[] = array();
 
     foreach ($kind_labels as $key => $label) {
         $summary_rows[] = $heading($label);
@@ -1389,6 +1395,11 @@ function erp_accountant_build($from, $to, $options = array())
 
     if (!erp_accountant_ready()) {
         return $fail(lang('The accountant pack comes with the software update; run the update to use it.'));
+    }
+
+    // A pack is kept as it is built, so never from half-converted figures.
+    if (($refusal = pg_base_move_erp_refusal()) !== '') {
+        return $fail($refusal);
     }
 
     if (!class_exists('ZipArchive')) {

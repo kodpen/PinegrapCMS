@@ -244,3 +244,32 @@ function test_user_list_role_names()
 	pg_assert_same(lang('Administrator'), get_role_name(0));
 	pg_assert_same(null, get_role_name(7));
 }
+
+// A phone number typed in groups is one word where the list has a phone
+// search column; everywhere else the words stay as they were.
+function test_list_search_terms_keep_a_phone_number_whole()
+{
+	$cases = array(
+		'+90 532 000 00 01' => array('+90 532 000 00 01'),
+		'0532 000 00 00' => array('0532 000 00 00'),
+		'(0532) 000 - 00 - 01' => array('(0532) 000 - 00 - 01'),
+		'+90 5320000001' => array('+90 5320000001'),
+		'0 5320000001' => array('0 5320000001'),
+		'Ali 0532 000 00 01 Veli' => array('Ali', '0532 000 00 01', 'Veli'),
+		'+90 532 000 00 01 +90 533 000 00 02' => array('+90 532 000 00 01', '+90 533 000 00 02'),
+		"0532\xC2\xA0000\xC2\xA000\xC2\xA001" => array('0532 000 00 01'),
+		// Not one number: a part of one, a postcode beside a number, two numbers.
+		'0532 000' => array('0532', '000'),
+		'34000 2125550000' => array('34000', '2125550000'),
+		'05320000001 05330000002' => array('05320000001', '05330000002'),
+		'red shoe 42' => array('red', 'shoe', '42'),
+		'"0532 000" 00 01' => array('0532 000', '00', '01'),
+		'!0532 000 00 01' => array('!0532', '000', '00', '01'),
+	);
+
+	foreach ($cases as $typed => $terms) {
+		pg_assert_same($terms, pg_list_search_terms((string) $typed, true), (string) $typed);
+	}
+
+	pg_assert_same(array('+90', '532', '000', '00', '01'), pg_list_search_terms('+90 532 000 00 01'), 'a list without a phone column');
+}

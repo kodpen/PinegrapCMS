@@ -594,7 +594,9 @@ function pg_delivery_problems_carriers()
         $carriers[(string) $row['carrier']] = pg_delivery_problem_carrier_name((string) $row['carrier']);
     }
 
-    asort($carriers);
+    uasort($carriers, function ($a, $b) {
+        return pg_geo_label_compare($a, $b);
+    });
 
     return $carriers;
 }

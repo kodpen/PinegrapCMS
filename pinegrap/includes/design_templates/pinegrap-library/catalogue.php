@@ -383,8 +383,10 @@ $catalogue_widgets['item_detail'] = array(
                     $col(array(
                         $el('aside', 'card border-0 shadow-sm', lang('Reserve Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $para(lang('Where it is now'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
-                                $el('p', 'fs-5 fw-semibold mb-3', lang('Availability'), array(), array_merge(array('text' => $item_availability($item_sample_key)), $bind('availability'))),
+                                $el('div', 'pg-hide-if-empty', lang('Availability'), array(
+                                    $para(lang('Where it is now'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
+                                    $el('p', 'pg-field-value fs-5 fw-semibold mb-3', lang('Availability'), array(), array_merge(array('text' => $item_availability($item_sample_key)), $bind('availability'))),
+                                )),
                                 $para(lang('Reserve it and collect it at the branch you choose. We tell you in your account when it is ready.'), 'small text-body-secondary mb-3'),
                                 // Opens the reservation with this title
                                 // chosen (?title=).

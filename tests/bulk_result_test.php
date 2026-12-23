@@ -75,7 +75,7 @@ function test_bulk_result_rows_gone_since_the_list_was_drawn()
 	pg_assert_same('', pg_bulk_result_gone_text('{"ids":["4"]}', array(4)));
 	pg_assert_contains('3', pg_bulk_result_gone_text('{"ids":["4","5","6"]}', array()));
 
-	foreach (array('edit_contacts.php', 'edit_products.php', 'edit_pages.php', 'delete_submitted_forms.php', 'content_review_action.php') as $file) {
+	foreach (array('delete_users.php', 'edit_contacts.php', 'edit_products.php', 'edit_pages.php', 'delete_submitted_forms.php', 'content_review_action.php') as $file) {
 		pg_assert_contains("pg_bulk_result_gone_text(\$_POST['selection'] ?? ''", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }

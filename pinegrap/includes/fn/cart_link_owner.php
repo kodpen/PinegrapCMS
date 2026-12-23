@@ -57,6 +57,9 @@ function pg_cart_link_take_over($order_id)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+    pg_guest_addresses_from_link($order_id);
+
     $logged_in = defined('USER_LOGGED_IN') && USER_LOGGED_IN;
 
     $own = $logged_in && defined('USER_ID') && ((int) USER_ID > 0) && ((int) $order['user_id'] === (int) USER_ID);

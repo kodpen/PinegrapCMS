@@ -800,8 +800,12 @@ function erp_order_flow_money($order, $invoice)
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
     // until a refund has been recorded from here. An invoice of 0.00 took
-    // no money, so a credit on the account belongs to other sales.
-    if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)) {
+    // no money, so a credit on the account belongs to other sales. A
+    // cancelled order given back as store credit owes nothing more: paying
+    // the account's credit out as well would refund it twice.
+    if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)
+        && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
+            WHERE order_id = '" . $order_id . "' AND refund_type = 'credit'") > 0))) {
         $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
             FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
         $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit);
@@ -1249,12 +1253,13 @@ function erp_order_flow_card($order_id, $state = null)
 
 /**
  * An order as a picker lists it: its number and who bought. An order that
- * carries no billing name is known by its contact, else by the e-mail
- * address; with none of them the number stands alone. Plain text.
+ * carries no billing name is known by its contact, else by the account named
+ * on it, else by the e-mail address; with none of them the number stands
+ * alone. Plain text.
  *
  * @param array $order order_number, billing_company, billing_first_name,
  *                     billing_last_name, billing_email_address,
- *                     contact_company, contact_name
+ *                     contact_company, contact_name, account_title
  * @return string
  */
 function erp_order_picker_label($order)
@@ -1262,7 +1267,7 @@ function erp_order_picker_label($order)
     $person = trim(($order['billing_first_name'] ?? '') . ' ' . ($order['billing_last_name'] ?? ''));
     $who = '';
 
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $order['contact_name'] ?? '', $order['billing_email_address'] ?? '') as $name) {
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $order['contact_name'] ?? '', $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
         if (trim((string) $name) !== '') {
             $who = trim((string) $name);
             break;

@@ -761,7 +761,7 @@ function ws_memory_groups($entries)
             return ($a === '') - ($b === '');
         }
 
-        return strcmp((string) $a, (string) $b);
+        return pg_geo_label_compare($a, $b);
     });
 
     return array_values($groups);

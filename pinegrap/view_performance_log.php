@@ -30,6 +30,7 @@ validate_area_access($user, 'manager');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $liveform = new liveform('view_performance_log');
 
 // ---- Filters ---------------------------------------------------------------
@@ -165,10 +166,7 @@ if (!$table_exists) {
         'heading_description' => h(lang('Per-request runtime metrics recorded after each response is flushed to the client.')),
     ));
     echo '<main id="content" class="container-fluid">
-        <div class="alert theme-warning my-7">
-            <i class="bi bi-exclamation-triangle me-3"></i>'
-            . lang('The performance tables do not exist yet. Please run the software upgrade to create them.')
-        . '</div>
+        ' . pg_log_missing_table_notice(lang('The performance tables do not exist yet. Please run the software upgrade to create them.')) . '
     </main>';
     echo output_footer();
     exit;
@@ -257,9 +255,7 @@ $recent_slow_query =
 $recent_slow_result = mysqli_query(db::$con, $recent_slow_query);
 
 // One notice for both reads, so it is worked out after the second.
-$unread_notice = ($unread || !$recent_slow_result)
-    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
-    : '';
+$unread_notice = pg_log_unread_notice($unread || !$recent_slow_result);
 
 // ---- Render helpers --------------------------------------------------------
 

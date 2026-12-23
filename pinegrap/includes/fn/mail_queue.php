@@ -1137,10 +1137,11 @@ function pg_mail_list_unsubscribe_headers($mailto, $url)
 // The headers for one recipient. The URL carries the same id and signature
 // as the preferences link in the footer, so a site without ENCRYPTION_KEY -
 // which cannot sign - sends no header rather than a link that cannot work,
-// and neither does an empty address or one without "@".
-function pg_mail_list_unsubscribe_for($email_address, $mailto)
+// and neither does an empty address or one without "@". $contact_id is the
+// contact the message goes to, 0 for none.
+function pg_mail_list_unsubscribe_for($email_address, $mailto, $contact_id = 0)
 {
-    $url = pg_email_preferences_url($email_address);
+    $url = pg_email_preferences_url($email_address, $contact_id);
 
     if ($url === '') {
         return array();

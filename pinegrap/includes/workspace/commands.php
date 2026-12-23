@@ -5778,6 +5778,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
             'lines'      => $saved['lines'],
             'message_id' => $saved['decision_id'],
             'record'     => array('type' => $type, 'id' => $saved['id'], 'name' => $saved['name']),
+            'picture'    => $saved['picture'],
         );
     }
 
@@ -5833,7 +5834,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
 
         // Records the workspace tags (product groups) as chips; calendars,
         // which it does not, by their names.
-        if (($field[0] === 'ids') && isset($types[(string) $field[1]])) {
+        if (($field[0] === 'ids') && !empty($types[(string) $field[1]]['tag'])) {
             $chips = '';
 
             foreach (ws_refs_resolve($viewer, ws_tokens(ws_change_ids_tokens($field, $item['to']))) as $ref) {
@@ -5862,6 +5863,7 @@ function ws_command_create_card($viewer, $channel, $type, $fields, $options)
             'rows'    => $rows,
             // A kind with no on-sale switch (a contact) draws no tick.
             'on_sale' => $switch ? (string) $types[$type]['fields']['enabled'][2] : '',
+            'picture' => ($type === 'product') ? ws_picture_line_new_text() : '',
             'missing' => array(),
         ),
         // The drawer's new mode, filled with the same values ("All fields"),

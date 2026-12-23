@@ -18,7 +18,8 @@ description: Starter design and the keyboard — the :focus-visible ring of its 
 ## How do the icon links get their name?
 - `aria-label` on the `<a>` in the dump's `cregion` and `style` rows: "Search", "My conversations", and the service's name ("Facebook", "YouTube"). The header search box and the footer's mailing list box (`layouts/472.php`) repeat their placeholder as `aria-label`.
 - Plain English, no `lang()`: this sample site is English for every install language (`install-baseline-path.md`). A site made from the baseline has none of these pages.
-- A new icon-only link in a region needs one too: `tests/starter_focus_names_test.php` fails without it.
+- The blog cards' Twitter and Facebook links are named the same way; they lead to `#` like the header's and footer's, for the owner to fill. A picture that is all a link holds has an `alt` text (blog photo post, eBook and ticket offers, album pictures; #18578).
+- A new icon-only or picture-only link in a region, a list layout or a post needs one too: `tests/starter_focus_names_test.php` fails without it.
 
 ## Does a running site get them?
 - No. It keeps its own copies of the theme files, regions and layouts, which the owner may have edited; there is no upgrade step.

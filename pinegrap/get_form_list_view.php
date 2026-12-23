@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_list_links.php');
+
 function get_form_list_view($properties) {
 
     $page_id  = $properties['page_id'];
@@ -3092,6 +3094,9 @@ function get_form_list_view($properties) {
                 }
             }
 
+            // A link that holds only fields is not printed when they come out blank.
+            $form['content'] = pg_form_list_mark_field_links($form['content']);
+
             // get all variables so they can be replaced with data
             preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $form['content'], $variables, PREG_SET_ORDER);
 
@@ -3275,6 +3280,8 @@ function get_form_list_view($properties) {
                     $form['content'] = preg_replace('/' . preg_quote($whole_string, '/') . '/', addcslashes($data, '\\$'), $form['content'], 1);
                 }
             }
+
+            $form['content'] = pg_form_list_drop_blank_links($form['content']);
 
             // Update forms array so it contains updated content and etc.
             $forms[$key] = $form;

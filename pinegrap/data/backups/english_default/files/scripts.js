@@ -126,7 +126,9 @@ $(document).ready(function() {
     	    $('.slider-thumb-controls').flexslider({
         	    animation: "slide",
         	    controlNav: "thumbnails",
-        	    directionNav: true
+        	    directionNav: true,
+        	    init: slider_keyboard,
+        	    after: slider_keyboard
     	    });
     	}
         $('.software_catalog_detail .slides img').css("visibility","visible").hide().fadeIn('slow'); // show image after reinit
@@ -604,16 +606,20 @@ $(document).ready(function() {
     if ($.fn.flexslider) {
         if( $('div.edit_mode').length ) {
     	    $('.slider-all-controls').flexslider({
-            	slideshow: false
+            	slideshow: false,
+            	init: slider_keyboard,
+            	after: slider_keyboard
         	});
         } else {
         	$('.slider-all-controls').flexslider({
+            	init: slider_keyboard,
             	start: function(slider){
                 	if(slider.find('.slides li:first-child').find('.fs-vid-background video').length){
                    	slider.find('.slides li:first-child').find('.fs-vid-background video').get(0).play(); 
                 	}
             	},
             	after: function(slider){
+                	slider_keyboard(slider);
                 	if(slider.find('.fs-vid-background video').length){
                     	if(slider.find('li:not(.flex-active-slide)').find('.fs-vid-background video').length){
                         	slider.find('li:not(.flex-active-slide)').find('.fs-vid-background video').get(0).pause();
@@ -628,10 +634,14 @@ $(document).ready(function() {
     
         $('.slider-paging-controls').flexslider({
             animation: "slide",
-            directionNav: false
+            directionNav: false,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
         $('.slider-arrow-controls').flexslider({
-            controlNav: false
+            controlNav: false,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
         $('.slider-thumb-controls .slides li').each(function() {
             var imgSrc = $(this).find('img').attr('src');
@@ -640,7 +650,9 @@ $(document).ready(function() {
         $('.slider-thumb-controls').flexslider({
             animation: "slide",
             controlNav: "thumbnails",
-            directionNav: true
+            directionNav: true,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
     }
 
@@ -657,7 +669,9 @@ $(document).ready(function() {
             slideshow: true,
             slideshowSpeed: 3000,
             directionNav: false,
-            controlNav: false
+            controlNav: false,
+            init: slider_keyboard,
+            after: slider_keyboard
         });
     }
     
@@ -1037,6 +1051,52 @@ $(window).load(function() {
 
 
 }); 
+
+// The keyboard stays on what a slider shows (FlexSlider's init and after): the
+// slides that wait, and the copies a sliding one keeps at its two ends, are
+// inert, as FlexSlider only makes them transparent or moves them out of sight.
+// The slider stands still while the focus is in it, so the slide the visitor
+// is on is not taken away; it goes on when the focus leaves, unless a control
+// of the slider was used, which ends the show as before.
+function slider_keyboard(slider) {
+    var first = slider.currentSlide;
+    var shown = 1;
+
+    // The logo row shows several slides and moves by a few of them.
+    if (slider.vars.itemWidth > 0) {
+        shown = Math.max(1, slider.visible);
+        first = Math.max(0, Math.min(first * slider.move, slider.count - shown));
+    }
+
+    slider.slides.each(function(index) {
+        this.inert = index < first || index >= first + shown;
+    });
+    slider.find('.clone').each(function() {
+        this.inert = true;
+    });
+
+    if (slider.keyboard_bound) {
+        return;
+    }
+
+    slider.keyboard_bound = true;
+
+    var held = false;
+
+    slider.on('focusin', function() {
+        if (slider.playing) {
+            slider.pause();
+            held = true;
+        }
+    }).on('click', function() {
+        held = false;
+    }).on('focusout', function(e) {
+        if (held && !(e.relatedTarget && this.contains(e.relatedTarget))) {
+            held = false;
+            slider.play();
+        }
+    });
+}
 
 function updateNav() {
 

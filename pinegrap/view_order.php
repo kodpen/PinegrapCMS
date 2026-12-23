@@ -191,6 +191,10 @@ if (!$_POST) {
     // arrived, the gift card part the cards really gave), read before $row is
     // reused below.
     $refund_owed = pg_order_cancel_refund_owed($row);
+    // What of it gift cards and store credit paid, for the refund banner and
+    // the cancel box; null when no card is owed anything.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+    $order_card_parts = ($refund_owed['gift_card'] > 0) ? pg_order_cancel_parts_of($row) : null;
 
     // Captured here with the rest of the order fields, and deliberately NOT
     // read from $row where the refund banner is built further down: $row is
@@ -318,6 +322,9 @@ if (!$_POST) {
     $order_money = pg_order_money_symbol($row);
     $order_amount = function ($amount) use ($order_money) {
         return pg_format_money($amount, $order_money['symbol'], $order_money['suffix']);
+    };
+    $order_cents = function ($cents) use ($order_amount) {
+        return $order_amount($cents / 100);
     };
     $http_referer = $row['http_referer'];
     $user_id = $row['user_id'];
@@ -2273,10 +2280,10 @@ if (!$_POST) {
     }
     // What the cards really gave, less what a return gave back of it: a card
     // that failed at checkout paid nothing and is owed nothing.
-    if ($refund_owed['gift_card'] > 0) {
-        $refund_instructions .= '<div class="small">' . lang(array(
-            'string' => 'Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.',
-            'vars'   => array($order_amount($refund_owed['gift_card'] / 100)))) . '</div>';
+    if ($order_card_parts !== null) {
+        foreach (pg_order_cancel_parts_lines($order_card_parts, $order_cents, false) as $refund_card_line) {
+            $refund_instructions .= '<div class="small">' . lang($refund_card_line) . '</div>';
+        }
     }
 
     if (in_array($refund_state, array('manual_required', 'failed', 'pending'), true)) {
@@ -2404,6 +2411,16 @@ if (!$_POST) {
         // of a cancel with no box (pg_order_cancel_stock_switch()).
         $cancel_stock_switch = pg_order_cancel_stock_switch(pg_order_stock_put_back_units($cancel_order_id), _order_has_shipped($cancel_order_id), $order_is_local);
 
+        // The cancelled order's "Mark refund as processed" gives what is owed
+        // as store credit, on the same terms as there. A voided payment
+        // leaves no refund to mark, so the box does not name it then.
+        $cancel_credit_offer = '';
+        if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void')
+            && (pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id)) !== null)
+            && pg_credit_refund_possible($order_customer_id)) {
+            $cancel_credit_offer = $order_cents($refund_owed['total']);
+        }
+
         // The invoice is the ERP's, and cancelling the order leaves it alone:
         // an official document is taken back with a return, not deleted. The
         // operator is told here, before, and the card offers the steps after.
@@ -2413,6 +2430,8 @@ if (!$_POST) {
             'driver_label' => h(pg_payment_driver_label($cancel_driver)),
             'refunded_text' => $order_amount($cancel_payment_plan['refunded'] / 100),
             'remaining_text' => $order_amount($cancel_payment_plan['remaining'] / 100),
+            'card_lines' => ($order_card_parts === null) ? array() : pg_order_cancel_parts_lines($order_card_parts, $order_cents, true),
+            'credit_offer' => $cancel_credit_offer,
             'mails' => $cancel_mails,
             'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
             'commissions' => $cancel_commissions,
@@ -3089,9 +3108,13 @@ if (!$_POST) {
         }
 
         if ($cancelled_gift_card_cents > 0) {
-            $liveform->add_notice(lang(array(
-                'string' => 'Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.',
-                'vars'   => array(pg_format_money(pg_order_gift_card_owed_base($cancelled_order_row, $cancelled_gift_card_cents) / 100, BASE_CURRENCY_SYMBOL)))));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+            $cancelled_money = function ($cents) use ($cancelled_order_row) {
+                return h(pg_order_money($cancelled_order_row, $cents));
+            };
+            foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($cancelled_order_row), $cancelled_money, false) as $cancelled_line) {
+                $liveform->add_notice(lang($cancelled_line));
+            }
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3255,13 +3278,18 @@ if (!$_POST) {
         // gift cards paid is still flagged, as on every cancellation). An
         // order another request cancelled meanwhile answers 'already'.
         if ($new_refunded_total >= (int)$order_row['total']) {
-            process_order_cancellation(
+            $response = process_order_cancellation(
                 $order_id,
                 lang('The full amount was refunded.'),
                 true,                                           // admin context (page is admin-gated)
                 (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
                 false                                           // no void: the money is back already
             );
+
+            // Another cancellation or a restore did not end in time.
+            if ($response['status'] == 'busy') {
+                $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
+            }
         }
 
         // One line for the refund, the cancellation it caused included.
@@ -3432,11 +3460,13 @@ if (!$_POST) {
         // Status, the cancellation bookkeeping, an unfinished refund flag and
         // the gift cards the cancellation expired: one path with the external
         // API's status change (pg_order_restore_cancelled()). False when
-        // another request restored the order in the meantime, or when its
-        // money went back in full ($restore_refusal 'refunded').
+        // another request restored the order in the meantime, when its
+        // money went back in full ($restore_refusal 'refunded'), or when a
+        // cancellation or a restore under way did not end in time ('busy').
         $restore_refusal = '';
         if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
-            $liveform->mark_error('_error', ($restore_refusal === 'refunded') ? h(pg_order_restore_refunded_message()) : lang('Only cancelled orders can be restored.'));
+            $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message());
+            $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 

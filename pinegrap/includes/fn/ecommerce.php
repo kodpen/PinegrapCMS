@@ -1009,10 +1009,10 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
 
         FROM offer_actions
 
-        LEFT JOIN products ON offer_actions.add_product_product_id = products.id
+        " . pg_offer_gift_product_join_sql('products') . "
 
         WHERE offer_actions.id = '" . e($offer_action_id) . "'"));
-    // The action no longer adds anything, or the product is gone.
+    // The action no longer adds anything, or the product is gone or off sale.
     if (!$action || !$action['add_product_product_id'] || !$action['add_product_quantity'] || ($action['product_name'] === NULL)) {
         return true;
     }
@@ -2937,6 +2937,10 @@ function update_order_item_prices()
 
                 order_items.offer_id,
 
+                order_items.price,
+
+                " . (pg_schema_has('order_items', 'saved_for_later') ? 'order_items.saved_for_later' : '0') . " AS saved,
+
                 order_items.product_name,
 
                 order_items.ship_to_id,
@@ -2968,6 +2972,9 @@ function update_order_item_prices()
     // The signed-in member's agreed prices (pg_erp_member_prices()): an item
     // no offer has touched costs that member their price, not the list price.
     $member_prices = pg_erp_member_prices();
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    $comparable = pg_cart_priced_as($order_id)
+        && !pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
     // loop through all order items
     foreach ($order_items as $key => $value) {
         // If a product was found for the order item and the product is enabled,
@@ -2987,15 +2994,19 @@ function update_order_item_prices()
             if (($order_items[$key]['offer_id'] == 0) && ($order_items[$key]['product_selection_type'] != 'donation')) {
                 // A member's agreed price is in base and spent at the
                 // cart's rate; a list price is converted as the market rounds.
-                $price = isset($member_prices[(int) $order_items[$key]['product_id']])
+                $agreed = isset($member_prices[(int) $order_items[$key]['product_id']]);
+                $price = $agreed
                     ? pg_market_cart_amount($member_prices[(int) $order_items[$key]['product_id']]['price'])
                     : pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']);
-                $query = "UPDATE order_items
-
-                         SET price = ?
-
-                         WHERE id = ?";
-                $result = db_q($query, array((string) $price, (string) $order_items[$key]['id'])) or output_error(lang('Query failed.'));
+                $list_price = $agreed ? pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']) : $price;
+                // A price the shop changed is told on the next cart or
+                // checkout page, before the shopper pays it.
+                if (pg_cart_line_price_moved(array('product_price' => $list_price) + $order_items[$key], $price, $agreed, $comparable)) {
+                    pg_cart_price_change_keep($order_id, $order_items[$key]['id'], $order_items[$key], $order_items[$key]['price'], $price);
+                }
+                if ((string) $order_items[$key]['price'] !== (string) $price) {
+                    db_q("UPDATE order_items SET price = ? WHERE id = ?", array((string) $price, (string) $order_items[$key]['id'])) or output_error(lang('Query failed.'));
+                }
             }
             // Otherwise a product was not found for order item (an admin recently deleted product),
             // or product is now disabled, so remove order item from cart.
@@ -4108,6 +4119,64 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
 }
 
 /**
+ * The parent a new product group is really opened under: the one asked for,
+ * or the top of the catalogue when that one is gone or is in the Recycle Bin.
+ * A live group under such a parent is in neither the catalogue tree nor the
+ * bin. The measure is the group screens' (pg_product_group_form_parent_ok()),
+ * asked over the parent's row as it is now: pg_catalog_group_map() is kept
+ * for the request and does not hold a group made in it.
+ *
+ * @param int $parent_id 0 stays 0
+ * @return array id; reason ('' for the parent asked for, else 'gone' or
+ *               'binned') and binned_id as pg_catalog_restore_target() gives
+ *               them; live and binned, the groups its sentence names
+ */
+function pg_catalog_open_parent($parent_id)
+{
+    $parent_id = (int) $parent_id;
+    $open = array('id' => $parent_id, 'reason' => '', 'binned_id' => 0, 'live' => array(), 'binned' => array());
+
+    if ($parent_id <= 0) {
+        return $open;
+    }
+
+    // The bin's filter loads the Catalog Manager's functions, which the
+    // measure walks the groups with.
+    $live_sql = pg_catalog_bin_live_sql('product_groups');
+
+    if (!function_exists('pg_product_group_form_parent_ok')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+    }
+
+    $row_sql = "SELECT id, name, parent_id FROM product_groups WHERE id = '";
+    $parent = db_item($row_sql . $parent_id . "'" . $live_sql);
+    $open['live'] = is_array($parent) ? array($parent_id => $parent) : array();
+
+    if (pg_product_group_form_parent_ok($open['live'], 0, $parent_id, 0)) {
+        return $open;
+    }
+
+    $top_id = pg_catalog_group_top_id();
+    $top = db_item($row_sql . $top_id . "'" . $live_sql);
+
+    // No live top to open it under: the parent asked for is kept, as a
+    // restore keeps it.
+    if (!is_array($top)) {
+        return $open;
+    }
+
+    $binned = db_item($row_sql . $parent_id . "'");
+
+    return array(
+        'id'        => $top_id,
+        'reason'    => is_array($binned) ? 'binned' : 'gone',
+        'binned_id' => is_array($binned) ? $parent_id : 0,
+        'live'      => array($top_id => $top),
+        'binned'    => is_array($binned) ? array($parent_id => $binned) : array(),
+    );
+}
+
+/**
  * A variant set: one 'select' product group (pg_pb_create_group()) and one
  * product per variant filed in it (pg_pb_create_product(), which starts each
  * price history), the rows' barcodes, then the price rules kept with the
@@ -4133,7 +4202,9 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
  *                    absent: $_POST), barcode_auto (absent: the screen's
  *                    switch), price_source (pg_price_history_sources())
  * @return array group_id, product_ids, name, errors (pg_catalog_variant_set_check();
- *               nothing is written when there are any)
+ *               nothing is written when there are any), parent_note (plain
+ *               text: the sentence for a set opened under the top because
+ *               its parent is gone or in the bin, else '')
  */
 function pg_catalog_variant_set_create($data, $user = null, $opts = array())
 {
@@ -4142,7 +4213,7 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
     $errors = pg_catalog_variant_set_check($data);
 
     if ($errors) {
-        return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => $errors);
+        return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => $errors, 'parent_note' => '');
     }
 
     if (!function_exists('pg_pb_create_group')) {
@@ -4168,9 +4239,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
     }
 
     // No parent named: under the top of the catalogue, never a second root.
-    $group['parent_id'] = pg_catalog_group_parent_id(isset($group['parent_id']) ? $group['parent_id'] : 0, function () {
+    $open = pg_catalog_open_parent(pg_catalog_group_parent_id(isset($group['parent_id']) ? $group['parent_id'] : 0, function () {
         return pg_catalog_group_top_id();
-    });
+    }));
+    $group['parent_id'] = $open['id'];
 
     if ($user_id !== null) {
         $group['user'] = $user_id;
@@ -4208,7 +4280,8 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_variant_price_rules_store($group_id, $data['price_rules'], $data['price_base']);
     }
 
-    return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array());
+    return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array(),
+        'parent_note' => ($open['reason'] !== '') ? pg_catalog_restore_note($name, $open, $open['live'], $open['binned']) : '');
 }
 
 /**
@@ -4863,7 +4936,8 @@ function pg_import_affiliate_code_taken($code)
 
 /**
  * The contact of one Import Users row, read as Import Contacts reads its
- * cells: each column through pg_import_contact_value() with its length and
+ * cells: each column through pg_contact_import_value()
+ * (includes/fn/contact_import.php, loaded by the screen) with its length and
  * heading, the affiliate code through pg_import_affiliate_code(). The
  * username column belongs to the account and is left out. Before, the
  * importer kept only the values, so a cut cell, an unknown yes/no, an
@@ -4887,7 +4961,7 @@ function pg_user_import_contact_row($row, $column_names, $columns, $column_lengt
         }
 
         $heading = trim((string) ($columns[$key] ?? $column));
-        $read = pg_import_contact_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, $heading);
+        $read = pg_contact_import_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, $heading);
 
         if ($read['problem'] !== '') {
             $problems[] = $read['problem'];
@@ -6526,20 +6600,110 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
     ));
 }
 
+/**
+ * The SQL condition on the orders table for the earlier orders of one
+ * customer, as the offers' "new customer" and "per customer" conditions
+ * count them. A member's are the account's orders and the guest orders
+ * given with the account's e-mail address; a guest's are the guest orders
+ * given with the same address. '' for nobody in particular. Pure.
+ *
+ * Addresses are compared folded as pg_referral_fold_email() folds them: the
+ * column's collation ignores letter case, the +tag and the Gmail dots are
+ * taken off here. The LIKE prefixes in front only narrow the search, so that
+ * the index on billing_email_address is read and not the whole table; for
+ * Gmail they cover one dot between any of the first four characters.
+ *
+ * @param int    $user_id the account, 0 for a guest
+ * @param string $email   the account's address, or the guest's billing address
+ * @return string
+ */
+function pg_offer_customer_orders_sql($user_id, $email)
+{
+    $user_id = (int) $user_id;
+    $email = trim((string) $email);
+    $who = ($user_id > 0) ? "(orders.user_id = '" . $user_id . "')" : '';
+    if ($email === '') {
+        return $who;
+    }
+    $folded = (strpos($email, '@') === false) ? '' : pg_referral_fold_email($email);
+    if ($folded === '') {
+        // Nothing to fold: compared as it is written.
+        $address = "(orders.billing_email_address = '" . e($email) . "')";
+    } else {
+        $at = strrpos($folded, '@');
+        $local = substr($folded, 0, $at);
+        $domain = substr($folded, $at + 1);
+        $gmail = ($domain === 'gmail.com');
+        if ($gmail) {
+            $starts = array(mb_substr($local, 0, 1, 'UTF-8'));
+            for ($i = 1; $i < min(4, mb_strlen($local, 'UTF-8')); $i++) {
+                $char = mb_substr($local, $i, 1, 'UTF-8');
+                $longer = array();
+                foreach ($starts as $start) {
+                    $longer[] = $start . $char;
+                    $longer[] = $start . '.' . $char;
+                }
+                $starts = $longer;
+            }
+        } else {
+            $starts = array($local . '@' . $domain, $local . '+');
+        }
+        $likes = array();
+        foreach ($starts as $start) {
+            $likes[] = "(orders.billing_email_address LIKE '" . e(escape_like($start)) . "%')";
+        }
+        $local_sql = "SUBSTRING_INDEX(SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', 1), '+', 1)";
+        if ($gmail) {
+            $local_sql = "REPLACE(" . $local_sql . ", '.', '')";
+        }
+        $address = "(" . implode(' OR ', $likes) . ")"
+            . " AND (" . $local_sql . " = '" . e($local) . "')"
+            . " AND (SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', -1) IN (" . ($gmail ? "'gmail.com', 'googlemail.com'" : "'" . e($domain) . "'") . "))";
+    }
+    $guest_orders = "((orders.user_id = '0') AND " . $address . ")";
+    return ($who === '') ? $guest_orders : "(" . $who . " OR " . $guest_orders . ")";
+}
+
+// pg_offer_customer_orders_sql() for the shopper in front of us: the signed-in
+// account, or the billing address on the cart. The address is read on every
+// call, because a request can write it to the cart between two checks. The
+// guest view (pg_offer_guest_view()) has no account and no cart, so it is
+// nobody in particular.
+function pg_offer_current_customer_orders_sql()
+{
+    static $account_emails = array();
+    if (pg_offer_guest_view()) {
+        return '';
+    }
+    $user_id = (defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
+    if ($user_id) {
+        if (!isset($account_emails[$user_id])) {
+            $account_emails[$user_id] = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . e($user_id) . "'");
+        }
+        return pg_offer_customer_orders_sql($user_id, $account_emails[$user_id]);
+    }
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    if ($order_id <= 0) {
+        return '';
+    }
+    return pg_offer_customer_orders_sql(0, (string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . e($order_id) . "'"));
+}
+
 function pg_offer_customer_conditions_met($offer_id)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
-    // The guest view (pg_offer_guest_view()) has its own answers: the same
-    // request can ask for the visitor in front of it as well.
-    $key = $offer_id . (pg_offer_guest_view() ? ':guest' : '');
-    if (isset($answers[$key])) {
-        return $answers[$key];
-    }
     $conditions = pg_offer_conditions($offer_id);
     if (!$conditions) {
-        $answers[$key] = true;
         return true;
+    }
+    // An answer belongs to the customer it was worked out for: the same
+    // request can ask for the guest view (pg_offer_guest_view()) and for the
+    // visitor in front of it, before and after the cart has an address.
+    $customer_orders = pg_offer_current_customer_orders_sql();
+    $key = $offer_id . ':' . $customer_orders;
+    if (isset($answers[$key])) {
+        return $answers[$key];
     }
     $user_id = (!pg_offer_guest_view() && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
     $met = true;
@@ -6547,20 +6711,19 @@ function pg_offer_customer_conditions_met($offer_id)
         switch ($condition['type']) {
             case 'new customer':
                 $mode = ($condition['text_value'] != '') ? $condition['text_value'] : 'no_orders';
-                $no_orders = true;
+                // A cancelled or unfinished order is not a purchase, so it
+                // does not spend the customer's "new" status.
+                $no_orders = ($customer_orders === '') || !db_value("SELECT orders.id FROM orders
+
+                    WHERE
+
+                        " . $customer_orders . "
+
+                        AND (orders.status IN ('complete', 'exported'))
+
+                    LIMIT 1");
                 $registered_recently = false;
                 if ($user_id) {
-                    // A cancelled or unfinished order is not a purchase, so it
-                    // does not spend the customer's "new" status.
-                    $no_orders = !db_value("SELECT id FROM orders
-
-                        WHERE
-
-                            (user_id = '" . e($user_id) . "')
-
-                            AND (status IN ('complete', 'exported'))
-
-                        LIMIT 1");
                     $created = (int) db_value("SELECT user_created FROM user WHERE user_id = '" . e($user_id) . "'");
                     $days = ((int) $condition['int_value'] > 0) ? (int) $condition['int_value'] : 30;
                     $registered_recently = ($created > 0) && ($created >= (time() - ($days * 86400)));
@@ -6619,15 +6782,16 @@ function pg_offer_customer_conditions_met($offer_id)
 // written whether the offer came from a typed code, a key code or by itself -
 // which is what the limit is meant to catch.
 //
-// The shopper is the account when there is one, and the billing address on the
-// order otherwise; a visitor who is neither signed in nor has given an address
-// yet cannot be recognised, and the per-customer limit does not hold them back.
+// The shopper's orders are pg_offer_current_customer_orders_sql(); a visitor
+// who is neither signed in nor has given an address yet cannot be recognised,
+// and the per-customer limit does not hold them back.
 // Finished orders do not change while a request runs, so this is read once.
 function pg_offer_usage_counts($offer_id)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
-    $key = $offer_id . (pg_offer_guest_view() ? ':guest' : '');
+    $who = pg_offer_current_customer_orders_sql();
+    $key = $offer_id . ':' . $who;
     if (isset($answers[$key])) {
         return $answers[$key];
     }
@@ -6644,24 +6808,6 @@ function pg_offer_usage_counts($offer_id)
     $counts = array('total' => 0, 'customer' => 0);
     $counts['total'] = (int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . $used);
 
-    $who = '';
-    // The guest view (pg_offer_guest_view()) has no account and no cart, so
-    // it is nobody in particular.
-    $guest = pg_offer_guest_view();
-    $user_id = (!$guest && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
-    if ($user_id) {
-        $who = "(orders.user_id = '" . e($user_id) . "')";
-    } else {
-        // No account: the billing address of the cart in hand is the only
-        // thing that ties this visitor to an earlier order.
-        $order_id = $guest ? 0 : (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-        if ($order_id > 0) {
-            $email = trim((string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . e($order_id) . "'"));
-            if ($email != '') {
-                $who = "(orders.user_id = '0') AND (orders.billing_email_address = '" . e($email) . "')";
-            }
-        }
-    }
     if ($who != '') {
         $counts['customer'] = (int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . $used . " AND " . $who);
     }
@@ -6807,6 +6953,21 @@ function pg_order_offer_use_check($order_id)
         return 'changed';
     }
     return 'ok';
+}
+
+/**
+ * The join an 'add product' result reads its gift with: a product that was
+ * deleted, switched off or put in the Recycle Bin (which switches it off)
+ * comes back empty, so the offer gives nothing. The cart takes the line of a
+ * product that is not on sale off with a notice; an offer that still gave it
+ * put the line back, and the notice with it, on every pass. Pure.
+ *
+ * @param string $alias the name the query reads the product under
+ * @return string
+ */
+function pg_offer_gift_product_join_sql($alias)
+{
+    return "LEFT JOIN products AS " . $alias . " ON (" . $alias . ".id = offer_actions.add_product_product_id) AND (" . $alias . ".enabled = 1)";
 }
 
 /**
@@ -7919,7 +8080,7 @@ function apply_offers_to_cart()
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            LEFT JOIN products AS add_products ON offer_actions.add_product_product_id = add_products.id
+            " . pg_offer_gift_product_join_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -8712,7 +8873,7 @@ function get_best_offer_id($offer_code, $scope = '')
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            LEFT JOIN products AS add_products ON offer_actions.add_product_product_id = add_products.id
+            " . pg_offer_gift_product_join_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -9203,7 +9364,7 @@ function add_pending_offers($liveform, $redirect = true)
 
                     LEFT JOIN offers ON offers_offer_actions_xref.offer_id = offers.id
 
-                    LEFT JOIN products AS add_products ON offer_actions.add_product_product_id = add_products.id
+                    " . pg_offer_gift_product_join_sql('add_products') . "
 
                     WHERE
 
@@ -10856,6 +11017,10 @@ function check_quantity($liveform)
     pg_cart_take_unshipped_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     foreach (pg_cart_unshipped_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $unshipped_notice) {
         $liveform->add_notice($unshipped_notice);
+    }
+    // The same for a line whose price the shop changed, up or down.
+    foreach (pg_cart_price_change_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $price_notice) {
+        $liveform->add_notice($price_notice);
     }
     // Get order items that have a minimum or maximum quantity.
     $order_items = db_items("SELECT
@@ -13492,8 +13657,13 @@ function get_protected_shipping_method_filter()
  *      orders.refund_status / refunded_at / refund_reference when the 2026.1.27
  *      migration has run; otherwise silently skips the columns.
  *
- * Returns associative array:
- *   ['status' => 'success'|'already'|'shipped'|'not_found'|'error',
+ * All of it runs under the order's cancel lock (pg_order_cancel_lock()), as a
+ * Restore does: a restore between the status write and the later steps found
+ * nothing to give back, and they were then taken from an order complete again.
+ *
+ * Returns associative array ('busy': the lock could not be had, nothing was
+ * written):
+ *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'error',
  *    'message' => 'human-readable string for the operator/log',
  *    'refund_status' => '' | 'pending' | 'refunded' | 'failed' | 'manual_required',
  *    'order_id' => (int)]
@@ -13524,6 +13694,61 @@ function get_protected_shipping_method_filter()
  *               but 'success')
  */
 function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
+{
+    $order_id = (int) $order_id;
+
+    if (!pg_order_cancel_lock($order_id)) {
+        return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
+    }
+
+    try {
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+}
+
+// The name of the lock a cancellation and a Restore of one order run under
+// (process_order_cancellation(), pg_order_restore_cancelled()). GET_LOCK names
+// belong to the whole database server, so the name carries the database
+// ($database is database@host; null = the connection's). The other locks these
+// two take (the payment refund lock, a referral's, an event date's places) are
+// always taken inside this one: nothing that holds one of them may start a
+// cancellation or a restore, or two requests could each wait for the other.
+// Pure when $database is given.
+function pg_order_cancel_lock_name($order_id, $database = null)
+{
+    if ($database === null) {
+        $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    }
+
+    return 'pg_cancel_' . md5((string) $database) . '_' . (int) $order_id;
+}
+
+// Takes the order's cancel lock, waiting up to 10 seconds for a cancellation
+// or a restore under way. False when it could not be had. A request that ends
+// lets it go as well.
+function pg_order_cancel_lock($order_id)
+{
+    return (int) db_value("SELECT GET_LOCK('" . e(pg_order_cancel_lock_name($order_id)) . "', 10)") === 1;
+}
+
+// Lets the order's cancel lock go.
+function pg_order_cancel_unlock($order_id)
+{
+    db_value("SELECT RELEASE_LOCK('" . e(pg_order_cancel_lock_name($order_id)) . "')");
+}
+
+// What a cancellation or a restore answers when the order's cancel lock could
+// not be had: nothing was written.
+function pg_order_cancel_busy_message()
+{
+    return lang('This order is being cancelled or restored at this moment, so nothing was changed. Wait a moment and try again.');
+}
+
+// The cancellation itself, the order's cancel lock held. Only
+// process_order_cancellation() calls it.
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14255,9 +14480,45 @@ function pg_order_restore_refunded_message()
 // work. Returns false when the order was not cancelled (or is not there), or
 // when its money went back in full (pg_order_restore_refused()): then
 // $refusal is 'refunded' and nothing is written, and the caller answers with
-// pg_order_restore_refunded_message(). The caller records the audit row and
+// pg_order_restore_refunded_message(). Runs under the order's cancel lock, so
+// a cancellation under way ends first; when the lock cannot be had $refusal is
+// 'busy', nothing is written, and the caller answers with
+// pg_order_cancel_busy_message(). The caller records the audit row and
 // announces the status change.
 function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null)
+{
+    $order_id = (int) $order_id;
+    $refusal  = '';
+    $locked   = pg_order_cancel_lock($order_id);
+    $decision = pg_order_restore_decision($locked, $locked ? db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") : null);
+
+    if ($decision === 'busy') {
+        $refusal = 'busy';
+        return false;
+    }
+
+    try {
+        return ($decision === 'restore') && pg_order_restore_cancelled_locked($order_id, $status, $refusal);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+}
+
+// What a restore does, by the order's status as read under the cancel lock:
+// 'busy' without the lock (no status is trusted then), 'restore' for a
+// cancelled order, 'refuse' for any other. Pure.
+function pg_order_restore_decision($locked, $status)
+{
+    if (!$locked) {
+        return 'busy';
+    }
+
+    return ((string) $status === 'cancelled') ? 'restore' : 'refuse';
+}
+
+// The restore itself, the order's cancel lock held. Only
+// pg_order_restore_cancelled() calls it.
+function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$refusal = null)
 {
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
@@ -14844,12 +15105,22 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         'vars'   => array($order_number),
     ));
 
+    // What was given back before and what gift cards and store credit paid,
+    // from the function the cancel box reads. The manual sentence is about
+    // payment money: an order that owes card money alone has its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+    $parts = pg_order_cancel_parts_of($order);
+    $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
+        return pg_order_money($order, $cents);
+    });
+
     $refund_paragraph = '';
     if ($refund_status === 'refunded') {
         $refund_paragraph = '<p style="margin:0 0 12px;">'
             . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
             . '</p>';
-    } elseif ($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending') {
+    } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
+        && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
         $refund_paragraph = '<p style="margin:0 0 12px;">'
             . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
             . '</p>';
@@ -14877,6 +15148,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         . $amount_paragraph
         . $reason_paragraph
         . $refund_paragraph
+        . $parts_rows
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
         . '</div></body></html>';
 
