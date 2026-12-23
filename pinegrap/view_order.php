@@ -745,7 +745,7 @@ if (!$_POST) {
                     ' . lang('Custom Billing Information') . '
                 </h2>
                 <div class="card-body">
-                    <table>' . $output_custom_billing_form . '</table>
+                    <table>' . pg_order_long_words_breakable($output_custom_billing_form) . '</table>
                 </div>
             </div>';
     }
@@ -1664,7 +1664,7 @@ if (!$_POST) {
                         }
                         
                         $output_forms .=
-                            pg_order_view_line_part($output_legend_content, '<table>' . get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend') . '</table>');
+                            pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
                     }
                 }
                 
@@ -1955,7 +1955,7 @@ if (!$_POST) {
                     }
                     
                     $output_forms .=
-                        pg_order_view_line_part($output_legend_content, '<table>' . get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend') . '</table>');
+                        pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
                 }
             }
             
