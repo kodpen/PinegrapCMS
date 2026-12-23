@@ -234,3 +234,30 @@ echo json_encode(array_map("ws_notice_replaces_unread", array("task_reminder", "
 		pg_assert_same(array(true, true, false, false, false), $run);
 	}
 }
+
+// The request's own line, read or not, says how it ended once it is settled,
+// and the bell offers no "Approve" for it.
+function test_workspace_back_from_leave_a_settled_request_says_how_it_ended()
+{
+	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
+$approval = array();
+function db_item($sql) { global $approval; return $approval; }
+function ws_approvals_ready() { return true; }
+eval("?>" . str_replace("function ws_approvals_ready(", "function ws_approvals_ready_file(", (string) file_get_contents($pg_dir . "/includes/workspace/approvals.php")));
+$look = function ($kind, $closed_at, $outcome) use (&$approval) {
+	$approval = array("id" => 3, "title" => "Price list", "closed_at" => $closed_at, "closes_at" => 0, "outcome" => $outcome);
+	return ws_approval_inbox_describe(array("id" => 75), array("kind" => $kind, "message_id" => 5, "channel_id" => 1, "actor_id" => 76), "Mert", "/");
+};
+echo json_encode(array("open" => $look("approval_requested", 0, ""), "approved" => $look("approval_requested", 9, "approved"), "expired" => $look("approval_reminder", 9, "expired")));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('Mert asks you to approve', $run['open']['title'] ?? $run);
+	pg_assert_same(false, !empty($run['open']['settled']));
+	pg_assert_same('Approved: Price list', $run['approved']['title']);
+	pg_assert_same(true, $run['approved']['settled'] ?? false);
+	pg_assert_same('Expired without a decision: Price list', $run['expired']['title']);
+	pg_assert_contains("!empty(\$described['settled']) ? 'approval_decided'", workspace_back_from_leave_source('includes/workspace/notify.php', 'ws_bell_describe'));
+}

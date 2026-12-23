@@ -1905,7 +1905,9 @@ function ws_bell_describe($inbox_id, $user_id)
 
     $described = ws_inbox_describe($viewer, $row);
     $described['url'] = ws_inbox_join_url($viewer, $row, $described['url']);
-    $kind = (string) ($row['kind'] ?? '');
+    // An approval request settled meanwhile asks for nothing: it reads, and is
+    // filtered and drawn, as the line that says how it ended.
+    $kind = !empty($described['settled']) ? 'approval_decided' : (string) ($row['kind'] ?? '');
     $short = ws_bell_title($kind, (string) ($described['who'] ?? ''), $described['place'] ?? null);
 
     return array(
