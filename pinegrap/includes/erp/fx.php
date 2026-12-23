@@ -90,6 +90,93 @@ function erp_fx_money_currency($row, $fx_on = null)
 }
 
 /**
+ * Whether one allocation took home money off an invoice in another currency
+ * at the same figure: 95.20 USD off an invoice of 95.20 EUR.
+ *
+ * Receipts were recorded so with foreign currencies off. Both currencies are
+ * read as they were booked then, whatever the switch says now: a row at rate 1
+ * is home money under any code. The home value of the allocation is compared
+ * with the figure, so money that was converted does not count. Pure.
+ *
+ * @param array $row  invoice_currency, invoice_rate, money_currency, money_rate,
+ *                    money_type (the ledger row's doc_type), amount,
+ *                    amount_base, reversal_id (the receipt's cancellation, 0
+ *                    for none)
+ * @return bool
+ */
+function erp_fx_same_figure_settlement($row)
+{
+    if (((int) ($row['reversal_id'] ?? 0) > 0) || !in_array((string) ($row['money_type'] ?? ''), array('collection', 'payment'), true)) {
+        return false;
+    }
+
+    $base = erp_base_currency();
+    $amount = (int) ($row['amount'] ?? 0);
+
+    return ($amount > 0)
+        && ($amount === (int) ($row['amount_base'] ?? 0))
+        && (erp_fx_money_currency(array('currency' => $row['money_currency'] ?? '', 'exchange_rate' => $row['money_rate'] ?? null), false) === $base)
+        && (erp_fx_money_currency(array('currency' => $row['invoice_currency'] ?? '', 'exchange_rate' => $row['invoice_rate'] ?? null), false) !== $base);
+}
+
+/**
+ * The invoices behind the allocations that count, each once, and the date of
+ * the earliest receipt among them: the period lock keeps a receipt dated on
+ * or before it from being cancelled. Pure.
+ *
+ * @param array $rows  as erp_fx_same_figure_settlement(), with invoice_id and doc_date
+ * @return array ['ids' => int[], 'first_date' => 'Y-m-d' or '']
+ */
+function erp_fx_same_figure_summary($rows)
+{
+    $ids = array();
+    $first_date = '';
+
+    foreach ((array) $rows as $row) {
+        if (!erp_fx_same_figure_settlement($row)) {
+            continue;
+        }
+
+        $ids[(int) $row['invoice_id']] = (int) $row['invoice_id'];
+        $date = (string) $row['doc_date'];
+
+        if (($first_date === '') || ($date < $first_date)) {
+            $first_date = $date;
+        }
+    }
+
+    return array('ids' => array_values($ids), 'first_date' => $first_date);
+}
+
+/**
+ * The invoices closed with the same figure in the home currency. Only reads.
+ *
+ * The invoice list asks at every opening, so the joins keep this order: the
+ * invoices in another currency first, usually few or none, then only their
+ * allocations and ledger rows. Left to itself the optimizer starts from the
+ * ledger and joins every row of it, about ten times slower.
+ *
+ * @return array  erp_fx_same_figure_summary()
+ */
+function erp_fx_same_figure_invoices()
+{
+    $base = escape(erp_base_currency());
+
+    return erp_fx_same_figure_summary(db_items("SELECT STRAIGHT_JOIN s.invoice_id, s.amount, s.amount_base, t.doc_date,
+            i.currency AS invoice_currency, i.exchange_rate AS invoice_rate,
+            t.currency AS money_currency, t.exchange_rate AS money_rate, t.doc_type AS money_type,
+            (SELECT c.id FROM erp_cash_transactions c
+                WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id LIMIT 1) AS reversal_id
+        FROM erp_invoices i
+        INNER JOIN erp_settlements s ON s.invoice_id = i.id AND s.amount = s.amount_base
+        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
+        WHERE i.currency NOT IN ('" . $base . "', '')
+          AND i.exchange_rate <> 1
+          AND t.doc_type IN ('collection', 'payment')
+          AND (t.currency IN ('" . $base . "', '') OR t.exchange_rate = 1)"));
+}
+
+/**
  * The currencies the store lists, code => name.
  *
  * @return array

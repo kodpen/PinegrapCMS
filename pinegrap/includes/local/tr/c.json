@@ -3172,6 +3172,7 @@
     "Closed training ground": "Kapalı eğitim alanı",
     "Closed unanswered": "Cevapsız kapandı",
     "Closed unanswered.": "Yanıtlanmadan kapandı.",
+    "Closed with money of another currency": "Başka para birimiyle kapatılanlar",
     "Closed without a decision": "Karar verilmeden kapandı",
     "Closed without a decision: {var:1}": "Karar verilmeden kapandı: {var:1}",
     "Closed {var:1}": "Kapandı · {var:1}",

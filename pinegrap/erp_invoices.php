@@ -54,7 +54,7 @@ $edoc_bulk = ($edoc_provider !== '') && !$readonly;
 // The address this screen was opened at, rebuilt from the values it knows,
 // so a bulk action comes back to the same view.
 $self_query = array();
-foreach (array('filter', 'direction', 'account_id', 'bucket', 'as_of', 'edoc') as $self_key) {
+foreach (array('filter', 'direction', 'account_id', 'bucket', 'as_of', 'edoc', 'closed') as $self_key) {
     if (isset($_GET[$self_key]) && is_string($_GET[$self_key]) && ($_GET[$self_key] !== '')) {
         $self_query[$self_key] = (string) $_GET[$self_key];
     }
@@ -242,6 +242,33 @@ if ($filter !== '') {
 if ($edoc_filter !== '') {
     $conditions[] = erp_edoc_filter_sql($edoc_filter, 'i');
     $parts[] = lang('e-Document') . ': ' . $edoc_filters[$edoc_filter]['label'];
+}
+
+// Invoices once closed with the same figure in the home currency: the row
+// above the list names them, and the view below narrows the list to them.
+// Nothing is corrected here.
+$same_figure = erp_fx_same_figure_invoices();
+$same_figure_view = (($_GET['closed'] ?? '') === 'other_currency');
+
+if ($same_figure_view) {
+    $conditions[] = 'i.id IN (' . (empty($same_figure['ids']) ? '0' : implode(',', $same_figure['ids'])) . ')';
+    $parts[] = lang('Closed with money of another currency');
+}
+
+$output_same_figure = '';
+
+if (!empty($same_figure['ids'])) {
+    $output_same_figure = '
+            <div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 my-7">
+                <span class="d-flex gap-3 flex-grow-1" style="flex-basis:16rem"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>' . h(lang(array(
+                    'string' => 'Invoices in another currency that were closed with the same figure in {var:1}: {var:2}. The account and the till do not show what they are worth. To put one right, cancel its receipt or payment, then record it again in the invoice\'s currency.',
+                    'vars' => array(erp_base_currency(), pg_format_number(count($same_figure['ids']), 0)),
+                ))) . (erp_locked($same_figure['first_date']) ? ' ' . h(lang(array(
+                    'string' => 'The books are locked up to {var:1}, and a receipt or payment dated in that period cannot be cancelled: ask whoever keeps the books to move the lock back first.',
+                    'vars' => array(prepare_form_data_for_output(erp_lock_date(), 'date', false)),
+                ))) : '') . '</span></span>' . ($same_figure_view ? '' : '
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h('erp_invoices.php?' . http_build_query(array('closed' => 'other_currency'))) . '"><i class="bi bi-funnel me-1" aria-hidden="true"></i>' . lang('Show these invoices') . '</a>') . '
+            </div>';
 }
 
 $where = !empty($conditions) ? (' WHERE ' . implode(' AND ', $conditions)) : '';
@@ -513,7 +540,7 @@ $output_toolbar = pg_screen_toolbar(array(
     'secondary' => array($output_tools_menu),
     // A kept bucket would force the due-date view back to "Open", so "All"
     // could never be picked; every other part of the view is kept.
-    'search' => array(pg_list_table_search_box('erp_invoices'), pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of')))),
+    'search' => array(pg_list_table_search_box('erp_invoices'), pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of', 'closed')))),
 ));
 
 // The list named to the assistant: what the filter note shows; the search
@@ -537,6 +564,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . $output_same_figure . '
             ' . $output_filter_note . '
             ' . ($edoc_bulk ? '<form id="erp_edoc_bulk" method="post" action="' . h($self_url) . '">' . get_token_field() : '') . '
             <div class="card my-7">

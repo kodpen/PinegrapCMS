@@ -246,3 +246,99 @@ function pg_cart_next_page_path($page_id)
 
     return PATH;
 }
+
+/**
+ * Where the cart's Remove link sends the shopper from the shipping method
+ * step, once the removed line was the last of its recipient: the next
+ * recipient's address, the express order page they came from, billing
+ * information or, with that filled in, the order preview. The pages are the
+ * ones the session keeps; one that was deleted or lies in the Recycle Bin is
+ * replaced as the checkout's own steps do. An empty cart, or a site without
+ * such a page: the cart.
+ *
+ * @param array $kept             $_SESSION['ecommerce']
+ * @param int   $next_ship_to_id  the next recipient to ask, 0 for none
+ * @param bool  $has_items        whether the cart still holds a line
+ * @param bool  $billing_complete
+ * @return string a path on this site
+ */
+function pg_cart_remove_next_url($kept, $next_ship_to_id, $has_items, $billing_complete)
+{
+    $ids = array();
+
+    foreach (array('shopping_cart', 'shipping_address_and_arrival', 'billing_information', 'order_preview', 'express_order') as $step) {
+        $ids[$step] = (int) ($kept[$step . '_page_id'] ?? 0);
+    }
+
+    $found_id = 0;
+    $query = '';
+
+    if ((int) $next_ship_to_id > 0) {
+        $found_id = pg_checkout_next_page_id('shopping_cart_shipping', $ids['shopping_cart'], $ids['shipping_address_and_arrival']);
+
+        // An express order page takes every recipient itself.
+        if (($found_id > 0) && !pg_checkout_page_is_express($found_id)) {
+            $query = '?ship_to_id=' . (int) $next_ship_to_id;
+        }
+    } elseif (pg_live_page_name($ids['express_order']) !== '') {
+        $found_id = $ids['express_order'];
+    } elseif ($has_items) {
+        if ($billing_complete && ($ids['express_order'] <= 0)) {
+            $found_id = pg_checkout_next_page_id('billing_information', $ids['billing_information'], $ids['order_preview']);
+        }
+
+        // A missing express order page is replaced by another one first.
+        if ($found_id <= 0) {
+            $found_id = pg_checkout_next_page_id('shopping_cart', $ids['shopping_cart'], $ids['express_order'] ?: $ids['billing_information']);
+        }
+    }
+
+    $name = ($found_id > 0) ? pg_live_page_name($found_id) : '';
+
+    if ($name !== '') {
+        return PATH . encode_url_path($name) . $query;
+    }
+
+    return pg_sw_cart_url() ?: PATH;
+}
+
+/**
+ * Where the Remove link goes back to: the page it stood on, or the cart when
+ * that was the cart or express order page the session keeps and it has been
+ * deleted or put in the Recycle Bin since. An address that names another
+ * page is followed as it is.
+ *
+ * @param mixed $send_to the address of the link's page
+ * @param mixed $screen  'shopping_cart', 'express_order' or 'shipping_method'
+ * @param array $kept    $_SESSION['ecommerce']
+ * @return string a path on this site
+ */
+function pg_cart_remove_back_path($send_to, $screen, $kept)
+{
+    $path = pg_safe_redirect_path($send_to);
+    $kept_id = (($screen === 'shopping_cart') || ($screen === 'express_order')) ? (int) ($kept[$screen . '_page_id'] ?? 0) : 0;
+
+    if (($kept_id <= 0) || (pg_live_page_name($kept_id) !== '')) {
+        return $path;
+    }
+
+    $name = rawurldecode((string) strtok($path, '?#'));
+    $name = trim((strpos($name, PATH) === 0) ? substr($name, strlen(PATH)) : $name, '/');
+
+    if ($name === '') {
+        return $path;
+    }
+
+    // An item's address goes on after its page's name.
+    while ($name !== '') {
+        $page_id = (int) db_value("SELECT page_id FROM page WHERE page_name = '" . e($name) . "' LIMIT 1");
+
+        if (($page_id > 0) && (pg_live_page_name($page_id) !== '')) {
+            return $path;
+        }
+
+        $name = (string) substr($name, 0, (int) strrpos($name, '/'));
+    }
+
+    return pg_sw_cart_url() ?: PATH;
+}

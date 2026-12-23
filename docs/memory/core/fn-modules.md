@@ -71,7 +71,7 @@ description: Generated from the module field of the memory files: each includes/
 - `audit`: [[audit-cut-openings]], [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
 - `audit_list`: [[audit-log-paging]], [[audit-log-screens-hunt]]
 - `audit_rules`: [[audit-rule-registry]]
-- `audit_view`: [[audit-trail-screen]], [[audit-trail-settings-name]]
+- `audit_view`: [[audit-log-export-whole]], [[audit-trail-screen]], [[audit-trail-settings-name]]
 - `auth`: [[account-email-proven]], [[account-email-proven-reset-link]], [[cross-site-json-requests]], [[default-page-type-screens]], [[default-visitor-pages-hunt]], [[developer-lock-hunt]], [[device-limit-and-session-sign-out]], [[email-block-list-sign-in]], [[erp-link-rights]], [[filtered-folder-picker-path]], [[link-rights]], [[list-row-names]], [[login-as-sign-out]], [[member-account-by-session-id]], [[member-registration-hunt]], [[password-min-length]], [[password-pages-hunt]], [[refused-form-reason]], [[rights-changed-while-signed-in-hunt]], [[settings-folder-pickers]], [[sign-in-account-field]], [[sign-in-one-message]], [[sign-in-page-recycle-bin]], [[sign-in-sessions-hunt]], [[sign-up-text-lengths]], [[user-disabled]], [[visitor-account-pages-hunt]]
 - `auto_dialog_counts`: [[auto-dialog-counts]]
 - `auto_dialogs`: [[api-design-dialogs-regions]], [[auto-dialog-content]], [[auto-dialog-open-settings]], [[auto-dialog-pop-ups]], [[auto-dialogs-hunt]]
