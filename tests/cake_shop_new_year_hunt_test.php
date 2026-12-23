@@ -121,3 +121,11 @@ function test_cake_shop_the_shipping_report_counts_a_deleted_products_lines()
 	pg_assert_true(strpos($source, 'products.id IS NOT NULL') === false, 'its lines are still to be made and sent');
 	pg_assert_true(strpos($source, 'pg_shipping_report_line_product(') !== false, 'the report names each line through it');
 }
+
+function test_cake_shop_the_buyers_order_view_names_the_pickup_place()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_view_order_screen_content.php');
+
+	pg_assert_true(strpos($source, "pg_stock_pickup_describe(\$shipping_method_id, \$row['shipping_method_description'] ?? '', true, false)") !== false, 'the system layout, as the receipt does');
+	pg_assert_true(strpos($source, "pg_stock_pickup_describe(\$ship_to['shipping_method_id'], \$ship_to['shipping_method_description'], false, false)") !== false, 'the custom layout, which escapes it');
+}

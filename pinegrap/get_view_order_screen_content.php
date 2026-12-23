@@ -362,7 +362,7 @@ function get_view_order_screen_body($properties)
                 $shipping_method_id = $row['shipping_method_id'] ?? '';
                 $shipping_method_code = $row['shipping_method_code'] ?? '';
                 $shipping_method_name = $row['shipping_method_name'] ?? '';
-                $shipping_method_description = $row['shipping_method_description'] ?? '';
+                $shipping_method_description = pg_stock_pickup_describe($shipping_method_id, $row['shipping_method_description'] ?? '', true, false);
                 $shipping_cost = ($row['shipping_cost'] ?? 0) / 100;
                 $original_shipping_cost = ($row['original_shipping_cost'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'] ?? '';
@@ -1803,8 +1803,10 @@ function get_view_order_screen_body($properties)
 
         // Each country named in the visitor's language from the stored code,
         // also when the country was deleted after the order.
+        // The pickup place follows the method's description, as on the receipt.
         foreach ($ship_tos as $key => $ship_to) {
             $ship_tos[$key]['country'] = pg_geo_country_label_site($ship_to['country']);
+            $ship_tos[$key]['shipping_method_description'] = pg_stock_pickup_describe($ship_to['shipping_method_id'], $ship_to['shipping_method_description'], false, false);
         }
 
         $recipients = array_merge($recipients, $ship_tos);

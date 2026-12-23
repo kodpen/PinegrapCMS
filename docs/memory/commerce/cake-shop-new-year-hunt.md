@@ -12,6 +12,7 @@ module: stock_pickup, order_completion, store_lookups
 - A method offered until its shipping cut-off was refused on Continue and Purchase when the preparation days did not fit: `check_shipping_method()` (`shipping.php`) asked the delivery date although `get_shipping_methods()` had not. A cut-off still ahead decides alone now, in both.
 - A pickup place closed on the requested day (excluded transit date) was offered and accepted for it, as a delivery that may come earlier is. `pg_stock_pickup_closed_on()` is asked wherever a method is offered or checked; a cut-off set for that day and method still wins.
 - The receipt, its plain-text mail and the customer's order view lost the Requested Arrival Date once the shop deleted that arrival date; their custom layouts already lost it when no arrival date was offered any more. `pg_order_arrival_shown()` (`includes/fn/order_completion.php`) prints the typed day, a fixed arrival date's name, and the day kept on the order when the row is gone.
+- The customer's order view (built-in and custom layout) named the pickup method without the place the receipt names; it asks `pg_stock_pickup_describe()` now.
 - The Shipping Report left out the lines of a deleted product (`shipping-report.md`).
 - Tests: `tests/cake_shop_new_year_hunt_test.php`.
 
@@ -22,6 +23,7 @@ module: stock_pickup, order_completion, store_lookups
 
 ## What was left?
 - `submit_order.php` does not check the day and the cut-off again: a cut-off that passes while the order preview is open still lets the order in (#19297).
+- The designed order view (`includes/fn/widgets.php`) was not checked for the pickup place: other open PRs hold the file.
 - A method's unticked shipping weekday does not close a pickup place on that weekday, and an own delivery may be asked for an excluded date.
 - The product has no limit of orders a day, no pickup hour, no "ready for pickup" status or mail and no kitchen list by the text on the cake.
 

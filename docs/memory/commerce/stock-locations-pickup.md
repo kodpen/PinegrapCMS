@@ -21,10 +21,10 @@ module: stock_pickup
 - A site without locations: the filter answers the list unchanged without a query.
 
 ## Where is the place named?
-- `pg_stock_pickup_describe($method_id, $description, $html, $enabled_only)` adds "Pickup at: <name>, <address on one line>" after the method's description: checkout lists, `get_order_receipt.php` and `get_order_preview.php` (system layout escaped, custom layout arrays plain because the templates escape), `get_order_receipt_in_plain_text.php` (so the order confirmation mails carry it).
+- `pg_stock_pickup_describe($method_id, $description, $html, $enabled_only)` adds "Pickup at: <name>, <address on one line>" after the method's description: checkout lists, `get_order_receipt.php` and `get_order_preview.php` (system layout escaped, custom layout arrays plain because the templates escape), `get_order_receipt_in_plain_text.php` (the confirmation mails) and `get_view_order_screen_content.php` (#19282).
 - `view_order.php` shows it under the shipping method link.
 - The checkout names enabled locations only; a placed order's receipts, order screen and `^^pickup_place^^` pass `$enabled_only` false, so a location turned off since stays named. The place is read from the method today: a method moved or deleted changes it on old orders.
-- order_shipped gets `^^pickup_place^^` (`pg_stock_pickup_mail_fields()`, empty for a delivery). There is no ready-for-pickup status: a pickup order marked shipped gets the shipped mail's text until a later plan adds its own mail.
+- order_shipped gets `^^pickup_place^^` (`pg_stock_pickup_mail_fields()`, empty for a delivery). There is no ready-for-pickup status: a pickup order marked shipped gets the shipped mail's text.
 
 ## What guards it?
 - `tests/stock_pickup_test.php`: the location pick, the cart cover, the place text and escaping, the saved columns and forged ids, the options, source pins of every caller. `stock_pickup_zone_rate_test.php`: the free rate. `stock_pickup_hunt_test.php`: holds, turned-off places, the list without the column, the quick edit's locked rates. Not run in a browser.
