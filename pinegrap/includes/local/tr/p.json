@@ -1528,6 +1528,7 @@
     "Pickup at a location": "Bir konumda teslim alma",
     "Pickup booked: {var:1}, {var:2}": "Kurye çağrıldı: {var:1}, {var:2}",
     "Pickup or delivery": "Teslim alma ya da gönderim",
+    "Pickup orders waiting at {var:1}: {var:2}.": "{var:1} konumunda teslim alınmayı bekleyen sipariş: {var:2}.",
     "Picnic area": "Piknik alanı",
     "Picnic by the savanna": "Savanın yanında piknik",
     "Picture": "Görsel",

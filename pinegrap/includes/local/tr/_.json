@@ -2734,6 +2734,7 @@
     "{var:1} steps": "{var:1} adım",
     "{var:1} steps jump back on the page.": "{var:1} adım sayfada geri atlıyor.",
     "{var:1} still calls {var:2} ({var:3}): a designer changes it in the trial's copy.": "{var:1} hâlâ {var:2} çağırıyor ({var:3}): bir tasarımcı bunu denemenin kopyasında değiştirir.",
+    "{var:1} still holds stock: {var:2} product(s), {var:3} unit(s) in total.": "{var:1} konumunda hâlâ stok var: {var:2} ürün, toplam {var:3} adet.",
     "{var:1} stopped": "{var:1} durmuş",
     "{var:1} stopped sharing this channel with {var:2}": "{var:1}, bu kanalı {var:2} ile paylaşmayı bıraktı",
     "{var:1} stopped sharing {var:2}": "{var:1}, {var:2} öğesinin paylaşımını durdurdu",

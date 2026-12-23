@@ -70,6 +70,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             $liveform->mark_error($stock_locations_field, $stock_locations_text);
         }
 
+        // A location turned off while something is still there is asked about.
+        foreach (pg_stock_locations_off_errors($stock_locations_plan, pg_stock_locations(), $_POST) as $stock_locations_field => $stock_locations_text) {
+            $liveform->mark_error($stock_locations_field, h($stock_locations_text));
+            $stock_locations_plan['errors'][$stock_locations_field] = 'holds';
+        }
+
         if ($stock_locations_plan['errors']) {
             return;
         }
