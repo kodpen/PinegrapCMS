@@ -28,6 +28,11 @@ pg_upload_refuse_discarded_body();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
 validate_token_field();
+
+// Before anything is written: what a member sends while an update's
+// database steps have not run is kept, not stored.
+pg_upgrade_member_post_gate('shopping_cart.php');
+
 require_cookies();
 initialize_order();
 
@@ -585,7 +590,7 @@ foreach ($order_items as $order_item) {
                     type,
                     required,
                     upload_folder_id,
-                    rules,
+                    " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . ",
                     wysiwyg,
                     multiple
                 FROM form_fields

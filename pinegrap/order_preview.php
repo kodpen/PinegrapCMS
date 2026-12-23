@@ -37,6 +37,9 @@ if ($is_gateway_return) {
 
 if (!$is_gateway_return) {
     validate_token_field();
+    // Before anything is written: what a member sends while an update's
+    // database steps have not run is kept, not stored.
+    pg_upgrade_member_post_gate('order_preview.php');
 
     // The 3-D Secure and PayPal returns are cross-site POSTs; re-issue the
     // session cookie with SameSite=None (HttpOnly, Secure on https) so they

@@ -313,16 +313,281 @@ function pg_upgrade_holds_member($pending, $signed_in, $staff)
  */
 function pg_upgrade_member_gate()
 {
-    if (!pg_upgrade_holds_member(pg_schema_upgrade_pending(), isset($_SESSION['sessionusername']), pg_user_has_panel_access())) {
+    if (!pg_upgrade_member_waits()) {
         return;
     }
 
+    pg_upgrade_member_answer(h(pg_upgrade_visitor_message()));
+}
+
+/**
+ * Whether this request is a signed-in member's or shopper's while the
+ * update's database steps have not run (pg_upgrade_holds_member()).
+ *
+ * @return bool
+ */
+function pg_upgrade_member_waits()
+{
+    return pg_schema_upgrade_pending()
+        && pg_upgrade_holds_member(true, isset($_SESSION['sessionusername']), pg_user_has_panel_access());
+}
+
+/**
+ * Answers a waiting member with a 503 and Retry-After and ends the request.
+ *
+ * @param string $message HTML
+ * @return void
+ */
+function pg_upgrade_member_answer($message)
+{
     if (!headers_sent()) {
         header('Retry-After: 60');
         header('Cache-Control: no-store');
     }
 
-    output_error(h(pg_upgrade_visitor_message()), 503);
+    output_error($message, 503);
+}
+
+/**
+ * The liveform a site script's page is drawn from, for the scripts whose
+ * post is kept while the update's database steps have not run; '' for every
+ * other script, and for a site form that names no page. Pure.
+ *
+ * @param string $script file name of the script posted to
+ * @param array  $post   $_POST
+ * @return string
+ */
+function pg_upgrade_post_form($script, array $post)
+{
+    $orders = array(
+        'shopping_cart.php' => 'shopping_cart',
+        'express_order.php' => 'express_order',
+        'order_preview.php' => 'order_preview',
+    );
+
+    if (isset($orders[$script])) {
+        return $orders[$script];
+    }
+
+    $page_id = $post['page_id'] ?? '';
+
+    return (($script === 'custom_form.php') && is_string($page_id) && preg_match('/^[1-9][0-9]*$/D', $page_id)) ? $page_id : '';
+}
+
+/**
+ * What becomes of a posted field while a member's post is kept: 'card' and
+ * 'drop' never reach the session (card details; passwords, one-use answers
+ * and the form token), 'keep' does. Pure.
+ *
+ * @param string $name
+ * @return string 'card', 'drop' or 'keep'
+ */
+function pg_upgrade_post_field_kind($name)
+{
+    $name = strtolower((string) $name);
+
+    if (preg_match('/^(card_number|card_verification_number|cardholder|expiration|expiration_month|expiration_year|payment_token|payment_blik_code|cvv|cvc)$/D', $name)) {
+        return 'card';
+    }
+
+    if (preg_match('/password|passcode|passwd/', $name)
+        || in_array($name, array('token', 'captcha_submitted_answer', 'captcha_validation', 'pg_form_issued'), true)) {
+        return 'drop';
+    }
+
+    return 'keep';
+}
+
+/**
+ * Keeps what was posted in the session fields of $form, where a refused
+ * submit keeps it too, so the form's page shows it once when it is opened
+ * again. The fields that may not be kept are taken out of the request first;
+ * what an earlier submit left in the session is cleared by
+ * add_fields_to_session().
+ *
+ * @param string $form liveform name
+ * @return array card (bool): card details had been typed
+ */
+function pg_upgrade_keep_post($form)
+{
+    require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+    $card = false;
+
+    foreach ($_REQUEST as $name => $value) {
+        $kind = pg_upgrade_post_field_kind($name);
+
+        if ($kind === 'keep') {
+            continue;
+        }
+
+        if (($kind === 'card') && is_string($value) && (trim($value) !== '')) {
+            $card = true;
+        }
+
+        unset($_REQUEST[$name], $_POST[$name]);
+    }
+
+    $liveform = new liveform($form);
+    $liveform->add_fields_to_session();
+
+    return array('card' => $card);
+}
+
+/**
+ * Whether a file came with the post. Pure.
+ *
+ * @param array $files $_FILES
+ * @return bool
+ */
+function pg_upgrade_post_has_file(array $files)
+{
+    foreach ($files as $file) {
+        foreach ((array) ($file['name'] ?? '') as $name) {
+            if (is_string($name) && ($name !== '')) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a cart's lines were sent with another quantity or donation amount
+ * than they hold. The cart screens always draw a line's own figures, so what
+ * was typed over them does not come back with the other fields. Pure.
+ *
+ * @param array $lines      the cart's lines: id, quantity, added_by_offer, amount (price in the visitor's currency)
+ * @param mixed $quantities $_POST['quantity'], line id => value
+ * @param mixed $donations  $_POST['donations'], line id => value
+ * @param array|null $separators pg_number_separators(); null reads the site's
+ * @return bool
+ */
+function pg_upgrade_cart_figures_changed(array $lines, $quantities, $donations, $separators = null)
+{
+    if (pg_express_order_quantities_changed($lines, $quantities, $separators)) {
+        return true;
+    }
+
+    foreach (is_array($donations) ? $lines : array() as $line) {
+        $typed = $donations[$line['id']] ?? null;
+
+        if (is_string($typed) && (abs((float) pg_parse_amount($typed) - (float) $line['amount']) >= 0.005)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * pg_upgrade_cart_figures_changed() of this request and the session's order.
+ *
+ * @return bool
+ */
+function pg_upgrade_post_changes_cart()
+{
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    if (($order_id < 1) || (!isset($_POST['quantity']) && !isset($_POST['donations']))) {
+        return false;
+    }
+
+    $lines = db_items("SELECT id, quantity, added_by_offer, price FROM order_items WHERE order_id = '" . $order_id . "'") ?: array();
+
+    foreach ($lines as $index => $line) {
+        $lines[$index]['amount'] = pg_visitor_amount($line['price'] / 100);
+    }
+
+    return pg_upgrade_cart_figures_changed($lines, $_POST['quantity'] ?? null, $_POST['donations'] ?? null);
+}
+
+/**
+ * What a member reads whose post was kept, as HTML. It prints nothing that
+ * was typed and carries no form: the values wait in the session.
+ *
+ * @param string $url   the page the form is on, '' when it is not known
+ * @param bool   $order an order was about to be placed or paid
+ * @param bool   $card  card details had been typed
+ * @param bool   $file  a file had been chosen
+ * @param bool   $cart  a cart line's quantity or amount had been changed
+ * @return string
+ */
+function pg_upgrade_post_notice($url, $order, $card, $file, $cart)
+{
+    $lines = array(h(pg_upgrade_visitor_message()));
+
+    if ($order) {
+        $lines[] = h(lang('No order was placed and no payment was taken.'));
+    }
+
+    $lines[] = h(lang('What you filled in was not sent, but it is kept. In a few minutes, open the page again, check it and send it.'));
+
+    if ($cart) {
+        $lines[] = h(lang('Quantities and amounts changed in the cart are not kept, please enter them again.'));
+    }
+
+    if ($card) {
+        $lines[] = h(lang('Card details are not kept, please enter them again.'));
+    }
+
+    if ($file) {
+        $lines[] = h(lang('Files are not kept, please choose them again.'));
+    }
+
+    if ($url !== '') {
+        $lines[] = '<a href="' . h($url) . '">' . h(lang('Open the page again')) . '</a>';
+    }
+
+    // A designed error page prints the words without the markup: the line
+    // break keeps the sentences apart there.
+    return implode("<br>\n", $lines);
+}
+
+/**
+ * Between an update's files and its database steps, a member's cart,
+ * checkout or site form is not stored: code for the new tables could stop
+ * halfway through an order. What was typed is kept in the session and the
+ * member is asked to send it again; the form token stays valid, as the
+ * session does. Called after the token check and before the script writes
+ * anything, so the second submit gives one record. Returns for everybody
+ * else, and for a script whose post is not kept.
+ *
+ * @param string $script file name of the script posted to
+ * @return void
+ */
+function pg_upgrade_member_post_gate($script)
+{
+    if (!pg_upgrade_member_waits() || (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST')) {
+        return;
+    }
+
+    $form = pg_upgrade_post_form($script, $_POST);
+
+    if ($form === '') {
+        return;
+    }
+
+    $page_id = $_POST['page_id'] ?? '';
+    $page_name = (is_string($page_id) && ctype_digit($page_id)) ? (string) get_page_name($page_id) : '';
+    $url = ($page_name === '') ? '' : PATH . encode_url_path($page_name);
+
+    // A site form names the address it was drawn at: a form placed on another
+    // page, or a page opened with a query.
+    if (($script === 'custom_form.php') && isset($_POST['send_to']) && is_string($_POST['send_to']) && ($_POST['send_to'] !== '')) {
+        $url = pg_safe_redirect_path($_POST['send_to'], $url);
+    }
+
+    $kept = pg_upgrade_keep_post($form);
+
+    pg_upgrade_member_answer(pg_upgrade_post_notice(
+        $url,
+        in_array($form, array('express_order', 'order_preview'), true),
+        $kept['card'],
+        pg_upgrade_post_has_file($_FILES),
+        in_array($form, array('shopping_cart', 'express_order'), true) && pg_upgrade_post_changes_cart()
+    ));
 }
 
 /**

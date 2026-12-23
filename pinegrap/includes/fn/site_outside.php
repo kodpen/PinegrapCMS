@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Which address the work this site keeps outside itself belongs to: the
- * uploaded files in the object store and the calendars written in people's
- * own accounts. A backup restored at another address carries the same
+ * uploaded files in the object store, the remote backup copies and the
+ * calendars written in people's own accounts. A backup restored at another address carries the same
  * accounts, and from the database a copy cannot be told from a site that
  * moved. So after a change of address nothing is written or deleted there
  * until an administrator says that the site itself moved.
@@ -126,7 +126,7 @@ function pg_outside_waits()
 
 /**
  * Whether anything is kept outside: a store that is set up, files in one, a
- * calendar written. Counted by row, not opened: a restored site may lack
+ * calendar written, a remote backup copy in a place two sites would share. Counted by row, not opened: a restored site may lack
  * the key that opens its credentials.
  *
  * @return bool
@@ -153,7 +153,15 @@ function pg_outside_used()
         }
     }
 
-    return false;
+    if (!pg_schema_has('config', 'backup_remote_type')) {
+        return false;
+    }
+
+    // Read here: pg_backup_settings() keeps what it read before a restore.
+    $row = db_item("SELECT backup_remote_type, backup_remote_settings FROM config");
+    $type = is_array($row) ? pg_backup_remote_type($row['backup_remote_type']) : '';
+
+    return ($type !== '') && pg_backup_remote_shared($type, pg_backup_remote_decode((string) $row['backup_remote_settings'])[$type]);
 }
 
 /**
@@ -186,7 +194,7 @@ function pg_outside_moved($old_host, $old_path, $new_host, $new_path)
  */
 function pg_outside_line($owner)
 {
-    return lang(array('string' => 'The file storage and the calendars written in people\'s own accounts still belong to {var:1}, so nothing is sent or deleted there. If the site itself moved, say so under Site address in Site Settings > General; if this is a copy, leave it.', 'vars' => array($owner)));
+    return lang(array('string' => 'The file storage, the remote backup copies and the calendars written in people\'s own accounts still belong to {var:1}, so nothing is sent or deleted there. If the site itself moved, say so under Site address in Site Settings > General; if this is a copy, leave it.', 'vars' => array($owner)));
 }
 
 /**
