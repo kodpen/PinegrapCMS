@@ -535,10 +535,10 @@ function ws_step_post_box_settlement($written, $publish)
     }
 
     return array('ok' => $error === '', 'text' => $text, 'data' => array(
-        'title'   => $title,
-        'link'    => (string) ($written['panel'] ?? ''),
+        'title' => $title,
+        'link' => (string) ($written['panel'] ?? ''),
         'address' => $live ? $address : '',
-        'live'    => $live ? 1 : 0,
+        'live' => $live ? 1 : 0,
         'post_id' => (int) ($post['id'] ?? 0),
     ));
 }
