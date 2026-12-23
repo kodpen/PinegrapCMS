@@ -159,6 +159,20 @@ function test_page_type_pane_wiring()
 	pg_assert_true(strpos($js, '_sdPageTypeSync(p);') !== false, 'the pill follows the page on screen');
 }
 
+// The pane's heading names the page's type also when its settings are
+// refused; it kept the name of the page looked at before.
+function test_page_type_pane_refusal_names_the_type()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$body = substr($source, strpos($source, 'function pg_page_type_pane_request('));
+	pg_assert_same(4, substr_count($body, '\'page_type_name\' => $type_name'), 'module off, no right, no settings, the fields');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$load = substr($js, strpos($js, 'function _sdPageTypeLoad('), 2500);
+	$name = strpos($load, 'data.page_type_name');
+	pg_assert_true($name !== false && $name < strpos($load, 'failed(data && data.message)'), 'the name is written before a refusal is drawn');
+}
+
 function test_page_type_posted()
 {
 	pg_assert_same('catalog', pg_page_type_posted('catalog', 'standard'), 'a known type');

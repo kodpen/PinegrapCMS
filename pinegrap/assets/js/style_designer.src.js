@@ -72845,6 +72845,8 @@ const StyleDesigner = (function () {
             box.inert = false;
             box.innerHTML = '';
             _sdPageTypeLinks([]);
+            var name = document.getElementById('sd-page-type-name');
+            if (name) name.textContent = '—';
             var status = document.getElementById('sd-page-type-status');
             if (status) status.textContent = '';
             var save = document.getElementById('sd-page-type-save');
@@ -72874,11 +72876,12 @@ const StyleDesigner = (function () {
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (_sdPageType.pageId !== p.page_id) return;
+                // Also for a type that has no settings to show.
+                var name = document.getElementById('sd-page-type-name');
+                if (name) name.textContent = (data && data.page_type_name) || '—';
                 if (!data || !data.ok) { failed(data && data.message); return; }
                 box.inert = false;
                 _sdPageType.pageType = String(data.page_type || '');
-                var name = document.getElementById('sd-page-type-name');
-                if (name) name.textContent = data.page_type_name || p.page_type;
                 // jQuery runs the scripts the fields carry with them.
                 if (window.jQuery) window.jQuery(box).html(data.html || '');
                 else box.innerHTML = data.html || '';
@@ -72942,7 +72945,7 @@ const StyleDesigner = (function () {
         box.inert = true;
         _sdPageType.busy = true;
         _sdButtonBusy(save, true);
-        if (status) status.textContent = '';
+        if (status) status.textContent = _sdT('Saving…');
         var done = function (ok, message) {
             _sdPageType.busy = false;
             _sdButtonBusy(save, false);

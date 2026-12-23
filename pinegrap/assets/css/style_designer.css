@@ -8174,6 +8174,10 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
    pane is open, so a pane switch never moves the buttons, and only the
    pane scrolls: every flex item of that chain carries min-height: 0. */
 .sd-settings-content { background: #1e2127; color: #c9d1d9; border: 1px solid #30363d; }
+/* A page picker field of the Page Type pane: its own ground is taken from the
+   panel's root, which is white in the light scheme, under this window's light
+   letters. */
+.sd-settings-content .pg-pfield-box { background-color: var(--sd-input-bg); }
 .sd-settings-header,
 .sd-settings-footer { flex-shrink: 0; border-color: #30363d; }
 .sd-settings-main { display: flex; flex: 1 1 auto; min-height: 0; padding: 0; overflow: hidden; }

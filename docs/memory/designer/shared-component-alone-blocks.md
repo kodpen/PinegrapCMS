@@ -17,8 +17,9 @@ description: A block placed while a shared component is open on its own goes int
 - A refused change leaves no undo step. A system widget is asked first (`_sdComponentRefuses()`), as placing one creates its row on the server.
 - Parts of a detail widget placed outside it ("PARTS ANYWHERE") are not offered here: there is no page to put them on.
 
-## What is left?
-- The Assistant's `place()` looks for a block's parent in the tab's tree only: a block meant for the inside of a section added in the same change lands at the component's end, not in that section.
+## How does the Assistant find a section it has just added?
+- The section left the tab's tree for the component's, maybe under a new id, before its blocks are placed. `apply()` keeps the proposal's nodes by the id it gave them (`_sdAiBlocks`), and `_sdAiBlockOf(id, root)` looks in the tab's tree, then there (#18183).
+- Blocks, library entries, pictures, lists bound to a collection and values moved to variables all ask it. A new kind of place does too, never `findNodeById(…, tree)` alone.
 
 ## How is it tested?
 - `tests/designer_component_alone_blocks_test.php` runs the functions under Node.
