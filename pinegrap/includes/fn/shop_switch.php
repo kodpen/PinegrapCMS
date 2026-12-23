@@ -82,8 +82,10 @@ function pg_shop_choices(array $options, array $shop, $stored, $on = null)
 
 /**
  * Whether a classic page has no feed because the shop is switched off: the
- * Order Form page's feed lists the products the page sells. Pure with $on
- * given.
+ * feed of an Order Form, Catalog or Catalog Detail page lists the products
+ * the page draws only while the shop is on. The page's head leaves out its
+ * product data (structured data, the item's title, description and share
+ * picture) by the same rule. Pure with $on given.
  *
  * @param string    $page_type the page's type
  * @param bool|null $on        null reads the site's switch
@@ -91,7 +93,7 @@ function pg_shop_choices(array $options, array $shop, $stored, $on = null)
  */
 function pg_shop_off_page_feed($page_type, $on = null)
 {
-    return ((string) $page_type === 'order form') && pg_shop_off($on);
+    return in_array((string) $page_type, array('order form', 'catalog', 'catalog detail'), true) && pg_shop_off($on);
 }
 
 /**
