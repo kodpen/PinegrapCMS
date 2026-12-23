@@ -124,3 +124,30 @@ function test_shipment_correction_number_only_for_one_exchanged()
 		pg_assert_same(null, pg_shipment_correction_number(array(array('status' => $status) + $old), array($new), '2026-12-16'), $status);
 	}
 }
+
+// Only a date the save changes to a day that has come says when goods left.
+function test_shipment_correction_ship_time()
+{
+	$now = shipment_correction_test_now();
+
+	pg_assert_same(strtotime('2026-12-15 12:00:00'), pg_shipment_correction_ship_time('2026-12-24', '2026-12-15', $now));
+	pg_assert_same($now, pg_shipment_correction_ship_time('0000-00-00', '2026-12-23', $now));
+
+	foreach (array('2026-12-15', '', '0000-00-00', '2026-12-24') as $after) {
+		pg_assert_same(0, pg_shipment_correction_ship_time('2026-12-15', $after, $now), $after);
+	}
+}
+
+function test_shipment_correction_ship_date_moves_its_own_parcels()
+{
+	$noon = strtotime('2026-12-15 12:00:00');
+	$saved = strtotime('2026-12-20 09:30:00');
+	$stated = array('id' => 5, 'shipped_at' => $noon, 'created_at' => $saved);
+	$unstated = array('id' => 6, 'shipped_at' => $saved, 'created_at' => $saved);
+
+	pg_assert_same(array(5), pg_shipment_correction_shipped(array($stated), '2026-12-15'));
+	pg_assert_same(array(6), pg_shipment_correction_shipped(array($unstated), '2026-12-24'), 'nobody stated its day');
+	pg_assert_same(array(5), pg_shipment_correction_shipped(array($stated, $unstated), '2026-12-15'), 'the later parcel keeps its day');
+	pg_assert_same(array(), pg_shipment_correction_shipped(array($stated), '2026-12-17'));
+	pg_assert_same(array(), pg_shipment_correction_shipped(array(array('shipped_at' => 0) + $stated), ''));
+}

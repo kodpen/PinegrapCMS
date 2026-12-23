@@ -126,7 +126,14 @@ function update_order($request) {
         }
 
         // What the address held before this save, to tell a correction by.
+        $stored_ship_date = (string) $recipient['ship_date'];
         $stored_delivery_date = (string) $recipient['delivery_date'];
+
+        // The time the goods left, when this save states it.
+        $stated_ship_time = isset($recipient_request['ship_date'])
+            ? pg_shipment_correction_ship_time($stored_ship_date, (string) $recipient_request['ship_date'], time())
+            : 0;
+        $parcel_added = false;
 
         // If the request contains a shipped override, then remember that. This allows an email to
         // be sent to customer, even if there is no tracking code (foreign address).  This overrides
@@ -194,7 +201,7 @@ function update_order($request) {
                 // A number, or array('number' => ..., 'carrier' => ...) when the
                 // caller chose the parcel's carrier ('' is "Automatic": the
                 // carrier the shipping method names, or none).
-                $opts = array('source' => $source);
+                $opts = array('source' => $source, 'shipped_at' => $stated_ship_time);
 
                 if (is_array($entry)) {
 
@@ -235,6 +242,7 @@ function update_order($request) {
                     // and an integration is told about it whether or not the
                     // customer is.
                     $recipient['new_tracking_number'] = true;
+                    $parcel_added = true;
                 }
 
                 // The spelling the row keeps (pg_shipment_record()), so the
@@ -250,10 +258,16 @@ function update_order($request) {
 
             // A number corrected after the goods arrived is no new shipment to
             // tell the customer about, unless the caller says to.
-            if (pg_shipment_correction_number_write($recipient['id'], $stored_parcels, $stored_delivery_date)
+            if (pg_shipment_correction_number_write($recipient['id'], $stored_parcels, $stored_delivery_date, $stated_ship_time)
                 && !isset($recipient_request['shipped'])) {
                 unset($recipient['shipped']);
             }
+        }
+
+        // A ship date corrected moves the parcels it was about. With a number
+        // added in the same save it is the day that one left.
+        if (($stated_ship_time > 0) && !$parcel_added) {
+            pg_shipment_correction_shipped_write($recipient['id'], $stored_ship_date, $stated_ship_time);
         }
 
         // A delivery date corrected or cleared also corrects the parcels that

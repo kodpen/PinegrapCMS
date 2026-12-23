@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a correction made on an order's shipping details does to the parcels
- * the first entry was recorded on: the delivery date and the tracking number.
- * Used by update_order() only, so the order screen, the API, the Workspace and the imports follow
+ * the first entry was recorded on: the delivery date, the tracking number and
+ * the ship date. Used by update_order() only, so the order screen, the API, the Workspace and the imports follow
  * one rule. A time a carrier reported is never moved by a typed day.
  *
  * Loaded by update_order.php, not by functions.php.
@@ -174,9 +174,12 @@ function pg_shipment_correction_number($before, $after, $delivery_date)
  * @param  int    $ship_to_id
  * @param  array  $before        pg_shipment_correction_rows() before the save
  * @param  string $delivery_date the address's delivery date before the save
+ * @param  int    $shipped_at    pg_shipment_correction_ship_time() of the
+ *                               save: a ship date it states wins over the
+ *                               one the old number had
  * @return bool true when the corrected number's parcel had already arrived
  */
-function pg_shipment_correction_number_write($ship_to_id, $before, $delivery_date)
+function pg_shipment_correction_number_write($ship_to_id, $before, $delivery_date, $shipped_at = 0)
 {
     if (!$before) {
         return false;
@@ -189,7 +192,7 @@ function pg_shipment_correction_number_write($ship_to_id, $before, $delivery_dat
     }
 
     // A row from before the time was kept has none to hand over.
-    if ($kept['shipped_at'] > 0) {
+    if (($kept['shipped_at'] > 0) && ((int) $shipped_at === 0)) {
         db("UPDATE shipping_tracking_numbers SET shipped_at = '" . $kept['shipped_at'] . "' WHERE id = '" . $kept['id'] . "'");
     }
 
@@ -202,4 +205,71 @@ function pg_shipment_correction_number_write($ship_to_id, $before, $delivery_dat
         WHERE (id = '" . $kept['id'] . "') AND (delivered_at = 0)");
 
     return true;
+}
+
+/**
+ * The time a save states the goods left: the ship date it enters or changes,
+ * when that day has come; 0 for none. Pure.
+ *
+ * The date an address already holds is checkout's estimate until someone
+ * changes it, and a day to come is one still, so neither says when a parcel
+ * left.
+ *
+ * @param  string $before the ship date before the save
+ * @param  string $after  the ship date the save writes
+ * @param  int    $now    unix time
+ * @return int
+ */
+function pg_shipment_correction_ship_time($before, $after, $now)
+{
+    $after = pg_shipment_date($after);
+
+    if (($after === '') || ($after === pg_shipment_date($before)) || ($after > date('Y-m-d', (int) $now))) {
+        return 0;
+    }
+
+    return pg_shipment_day_time($after, $now);
+}
+
+/**
+ * The parcels a corrected ship date moves: those that left on the day the
+ * address held before, and an address's only parcel when its time is just
+ * the moment its number was saved, which nobody stated. A parcel of several
+ * that left on another day keeps it. Pure.
+ *
+ * @param  array  $rows   pg_shipment_correction_rows()
+ * @param  string $before the ship date before the save
+ * @return array parcel ids
+ */
+function pg_shipment_correction_shipped($rows, $before)
+{
+    $rows = (array) $rows;
+    $before = pg_shipment_date($before);
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $shipped_at = (int) $row['shipped_at'];
+
+        if (($shipped_at > 0) && ((date('Y-m-d', $shipped_at) === $before)
+            || ((count($rows) === 1) && ($shipped_at === (int) $row['created_at'])))) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Writes pg_shipment_correction_shipped() for an address.
+ *
+ * @param  int    $ship_to_id
+ * @param  string $before     the ship date before the save
+ * @param  int    $shipped_at pg_shipment_correction_ship_time() of the save
+ * @return void
+ */
+function pg_shipment_correction_shipped_write($ship_to_id, $before, $shipped_at)
+{
+    foreach (pg_shipment_correction_shipped(pg_shipment_correction_rows($ship_to_id), $before) as $id) {
+        db("UPDATE shipping_tracking_numbers SET shipped_at = '" . (int) $shipped_at . "' WHERE id = '" . $id . "'");
+    }
 }

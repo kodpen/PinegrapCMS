@@ -18,4 +18,9 @@ module: shipment_correction
 - Now one number out and one in within a save is a correction (`pg_shipment_correction_number()`): the new row keeps the day it left and the delivery staff entered. A delivery a carrier reported was about the wrong number and is dropped. After an arrival no second e-mail goes out unless the caller sends `shipped`; `order.shipped` is still announced with the new number.
 - Several exchanged at once, or the number of a parcel that came back or met a problem (`returned`, `exception`), begin anew.
 
+## What does the ship date say about a parcel's shipped_at?
+- Before, a number was always "shipped now": a ship date typed for last week, or corrected later, never reached `shipped_at`, so the timeline, the API, the shipment lookup and the delivery tower disagreed with the order screen.
+- Now a ship date the save changes to a day that has come (`pg_shipment_correction_ship_time()`) is the time of the numbers added in it. With no number added it moves the parcels that left on the old date, and an address's only parcel when its time was just the save of its number (`pg_shipment_correction_shipped()`).
+- An unchanged date is no statement (it starts as checkout's estimate): a number added then is shipped now. Cleared or a day to come leaves `shipped_at`.
+
 Related: docs/memory/commerce/shipment-write-path.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md
