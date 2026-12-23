@@ -31,6 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The move to another base currency (its orders' part loads on demand).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move.php');
 
+// What a new sale does while the shop moves.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_sale.php');
+
 // Seconds of a general job tick the fill of the older marketplace orders may
 // use.
 define('PG_ORDER_CURRENCY_FILL_SECONDS', 5);

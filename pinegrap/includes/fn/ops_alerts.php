@@ -208,6 +208,17 @@ function pg_ops_alert_codes()
             'url'   => 'view_products.php',
             'group' => 'sales',
         ),
+        // The move to another base currency has not converted the prices, so
+        // the shop takes no order (pg_base_move_sale_tell()); told once a
+        // move, its subject being the move's moment.
+        'base_move_stuck' => array(
+            'label'  => lang('The shop takes no order until its prices are converted'),
+            'type'   => 'error',
+            'url'    => pg_base_move_sale_url(),
+            'group'  => 'shop',
+            'holds'  => 'base_move',
+            'window' => 315360000,
+        ),
         'return_spike' => array(
             'label' => lang('Returns of a product rose'),
             'type'  => 'warning',
@@ -779,7 +790,7 @@ function pg_ops_alert_visible($code, $role, $commerce_on)
 
 /**
  * Whether an alert is about the shop's orders and parcels (the catalogue's
- * sales and shipping groups) rather than the software. Pure but for the
+ * sales, shipping and shop groups) rather than the software. Pure but for the
  * catalogue.
  *
  * @param string $code
@@ -790,7 +801,7 @@ function pg_ops_alert_about_shop($code)
     $codes = pg_ops_alert_codes();
     $group = $codes[(string) $code]['group'] ?? '';
 
-    return ($group === 'sales') || ($group === 'shipping');
+    return in_array($group, array('sales', 'shipping', 'shop'), true);
 }
 
 /**
@@ -2789,6 +2800,9 @@ function pg_ops_alert_sources()
         'accounting_sync' => 'pg_ops_alerts_check_accounting_sync',
         // Orders stopped and payment broken (includes/fn/sales_watch.php).
         'sales'       => 'pg_sales_watch_check',
+        // A move to another base currency that holds new sales
+        // (includes/fn/base_move_sale.php).
+        'base_move'   => 'pg_base_move_sale_tell',
         // A price error that sells (includes/fn/sales_watch.php).
         'sales_price' => 'pg_sales_watch_price_check',
         // The return spike, once a night (includes/fn/sales_watch_returns.php).

@@ -226,6 +226,12 @@ if (
     exit();
 }
 
+// Nothing is sold while the shop's prices are carried over to another base currency.
+if (pg_base_move_sale_refuse($liveform)) {
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+    exit();
+}
+
 // we have checked for all errors, so now we may proceed with adding order item to order
 initialize_order();
 
