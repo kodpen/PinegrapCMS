@@ -53,6 +53,23 @@ function site_dark_page_ratio($text, $ground, $opacity = 1.0)
 	return max($light) / min($light);
 }
 
+function test_site_dark_page_reduced_price_reads()
+{
+	$css = site_dark_page_css();
+	$dark = site_dark_page_mode('dark');
+
+	pg_assert_contains('.pg-price-current { color: var(--pg-price-now, #198754); }', $css, 'the price now');
+	pg_assert_contains('.pg-price-original { color: var(--pg-price-was, #dc3545);', $css, 'the price before');
+
+	foreach (array('now' => array('success', 1.0), 'was' => array('danger', 0.85)) as $name => $role) {
+		pg_assert_true(preg_match('/--pg-price-' . $name . ': var\(--bs-' . $role[0] . '-text-emphasis, (#[0-9a-f]{6})\);/', $dark, $match) === 1, $name . ' follows the palette on a dark page');
+		pg_assert_true(site_dark_page_ratio($match[1], '#212529', $role[1]) >= 4.5, $name . ' reads on a dark page');
+	}
+
+	// A light section inside a dark page.
+	pg_assert_contains('--pg-price-now: #198754; --pg-price-was: #dc3545;', site_dark_page_mode('light'), 'a light part keeps its colours');
+}
+
 // Stripe draws its labels in a frame of its own, near black on nothing.
 // Skipped without Node.
 function test_site_dark_page_card_fields_take_the_mode()

@@ -108,6 +108,20 @@ a[data-fancybox] img,
     text-align: center;
 }
 
+/* ── Text colours in dark mode ───────────────────────────────────────── */
+/* The colours of a white page read 2.9:1 to 3.4:1 on a dark one. A light
+   section inside a dark page keeps them, and so does paper. */
+@media screen {
+    [data-bs-theme=dark] {
+        --pg-price-now: var(--bs-success-text-emphasis, #75b798);
+        --pg-price-was: var(--bs-danger-text-emphasis, #ea868f);
+    }
+    [data-bs-theme=light] {
+        --pg-price-now: #198754;
+        --pg-price-was: #dc3545;
+    }
+}
+
 /* ── Unified price block — discount strike-through ───────────────────── */
 /* Used by _pg_format_price_with_discount() across catalog cards, cart    */
 /* rows, product detail, and cross-sell — same visual language for prices */
@@ -123,10 +137,10 @@ a[data-fancybox] img,
     font-weight: 600;
 }
 .pg-price-block.has-discount .pg-price-current {
-    color: #198754;          /* Bootstrap success green for the discount */
+    color: var(--pg-price-now, #198754);          /* Bootstrap success green for the discount */
 }
 .pg-price-block .pg-price-original {
-    color: #dc3545;          /* Bootstrap danger red for the strike */
+    color: var(--pg-price-was, #dc3545);          /* Bootstrap danger red for the strike */
     text-decoration: line-through;
     font-weight: 400;
     opacity: 0.85;
