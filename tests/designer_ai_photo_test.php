@@ -174,3 +174,37 @@ function test_designer_ai_photo_illustration_guide()
 	pg_assert_contains('no filter, mask or blend mode', $svg, 'the server draws it alone');
 	pg_assert_false(strpos($tools['place_photo']['description'], 'Illustration:') !== false, 'a photo needs none of it');
 }
+
+/** What pg_site_banner_state() answers on a server that draws, for a person who may. */
+function _designer_ai_photo_state($changes = array())
+{
+	return $changes + array('ai' => '', 'ready' => true, 'reason' => '', 'assistants' => true, 'versions' => true, 'draws' => true);
+}
+
+/**
+ * A server that cannot draw says so whatever place the call names, and the
+ * request's first message says it before a tool is called.
+ */
+function test_designer_ai_photo_cannot_draw_said_first()
+{
+	$tree = _designer_ai_photo_tree();
+	$cannot = _designer_ai_photo_state(array('draws' => false));
+	$places = array(
+		'a heading'        => array('node' => 'sd_3'),
+		'no such element'  => array('node' => 'sd_9'),
+		'a picture'        => array('node' => 'sd_2'),
+	);
+
+	foreach ($places as $label => $place) {
+		$answer = pg_design_ai_photo_call($tree, $place + array('op' => 'draw_illustration', 'svg' => _designer_ai_photo_svg()), array(), array(), $cannot);
+		pg_assert_contains('This server cannot draw a canvas picture.', $answer['error'], $label);
+		pg_assert_contains('find_photos', $answer['error'], $label . ': the free photo is offered');
+	}
+
+	$line = pg_design_ai_photo_start_line(array(), $cannot);
+	pg_assert_contains('This server cannot draw a canvas picture.', $line);
+	pg_assert_contains('find_photos', $line);
+	pg_assert_contains('propose nothing', $line);
+	pg_assert_same('', pg_design_ai_photo_start_line(array(), _designer_ai_photo_state()), 'a server that draws has nothing to say');
+	pg_assert_same(2, substr_count(pg_test_function_source('pg_design_ai_start'), '$page) . $drawing'), 'both first messages carry it');
+}

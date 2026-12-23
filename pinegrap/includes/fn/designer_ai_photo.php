@@ -115,24 +115,62 @@ function pg_design_ai_photo_op($tree, $op)
 }
 
 /**
+ * The line of a request's first message when Pinegrap AI may not draw for
+ * the asker, '' when it may: the first answer to "draw a picture" then says
+ * why, before anything is proposed for the drawing.
+ *
+ * @param array      $asker
+ * @param array|null $state pg_site_banner_state(); null to ask it
+ * @return string
+ */
+function pg_design_ai_photo_start_line($asker, $state = null)
+{
+    $refusal = pg_design_ai_photo_refusal(($state === null) ? pg_site_banner_state($asker) : $state);
+
+    return ($refusal === '') ? '' : 'Pinegrap AI may not draw a picture here: ' . $refusal
+        . ' When the request is to draw one, propose nothing for it, no image and no place for one: the answer says this reason first, in the language of the request, and offers a free photo (find_photos) instead.';
+}
+
+/**
+ * A tool call of this file checked before it joins the proposal: first the
+ * right to draw, so a server that cannot draw says so whatever place the
+ * call names; then the place, on the page as the earlier calls leave it;
+ * then the photo's source or the drawing.
+ *
+ * @param array      $tree    the tree the request is answered on
+ * @param array      $op      pg_design_ai_photo_tool_op()
+ * @param array      $earlier the page's operations so far
+ * @param array      $asker
+ * @param array|null $state   pg_site_banner_state(); null to ask it
+ * @return array the operation, or error
+ */
+function pg_design_ai_photo_call($tree, $op, $earlier, $asker, $state = null)
+{
+    if ($op['op'] === 'draw_illustration') {
+        $refusal = pg_design_ai_photo_refusal(($state === null) ? pg_site_banner_state($asker) : $state);
+
+        if ($refusal !== '') {
+            return array('error' => 'Pinegrap AI may not draw here: ' . $refusal . ' Say so to the person in these words, propose no image in its place, and offer a free photo (find_photos).');
+        }
+    }
+
+    $checked = pg_design_ai_apply_ops($tree, array_merge(array_values((array) $earlier), array($op)));
+
+    return $checked['ok'] ? pg_design_ai_photo_ready($op, $earlier) : array('error' => $checked['error']);
+}
+
+/**
  * What a call is told before it joins the proposal: a photo is read again
  * from its source, so its title, credit and size are the source's own; a
- * drawing is refused while Pinegrap AI may not draw for the asker.
+ * drawing has to be one the canvas can hold.
  *
  * @param array $op      the call's operation
  * @param array $earlier the page's operations so far
- * @param array $asker
  * @return array the operation, or error
  */
-function pg_design_ai_photo_ready($op, $earlier, $asker)
+function pg_design_ai_photo_ready($op, $earlier)
 {
     if ($op['op'] === 'draw_illustration') {
-        $refusal = pg_design_ai_photo_refusal(pg_site_banner_state($asker));
-
-        if ($refusal !== '') {
-            return array('error' => 'Pinegrap AI may not draw here: ' . $refusal . ' Say so to the person in these words, and offer a free photo (find_photos).');
-        }
-
         $made = ws_canvas_from_svg(pg_site_banner_svg($op['svg'] ?? ''), '', false);
 
         return ($made['error'] === '') ? $op : array('error' => ws_canvas_from_svg_error_text($made['error']));
