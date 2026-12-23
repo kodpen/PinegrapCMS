@@ -617,6 +617,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_banner`: [[site-banner]]
 - `site_brief`: [[describe-start]]
 - `site_capability`: [[assistant-add-capability]], [[site-plan-capabilities]], [[site-run-booking-words]], [[site-run-capabilities]]
+- `site_copy`: [[site-copy-warning]]
 - `site_datetime`: [[pg-datepicker-first-day]], [[site-date-required-marks]], [[site-datetime-loader]], [[site-datetime-popup-in-modal]]
 - `site_held`: [[site-run-held-pages]]
 - `site_icon`: [[app-manifest-name-icon]], [[site-icon]], [[site-icon-hunt]]
