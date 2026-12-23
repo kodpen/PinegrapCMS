@@ -1397,6 +1397,7 @@
     "Remove this canvas placement (the widget definition is kept)": "Bu canvas yerleşimini kaldır (widget tanımı korunur)",
     "Remove this canvas placement?": "Bu canvas yerleşimi kaldırılsın mı?",
     "Remove this condition": "Bu koşulu kaldır",
+    "Remove this date?": "Bu tarih kaldırılsın mı?",
     "Remove this item from the plan?": "Bu kayıt plandan kaldırılsın mı?",
     "Remove this link and delete its webhook from the repository?": "Bu bağlantı kaldırılsın ve webhook'u depodan silinsin mi?",
     "Remove this link from the panel's footer?": "Bu bağlantı panelin alt bilgisinden kaldırılsın mı?",
