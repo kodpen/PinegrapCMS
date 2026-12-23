@@ -10,6 +10,7 @@ module: order_view
 - Totals rows: `pg_order_print_totals()`, gift card and instalment charge included (#7203: they did not add up).
 - Lines: `pg_order_print_lines()` (pure) splits them with `pg_order_line_charged_today()` on the order date. The table above the totals holds the charged lines, whose totals make up `orders.subtotal`; recurring lines starting later go under Recurring Payments with their start date (#11434: they were in the one table and the lines came to more than the subtotal).
 - Addresses: the city line is `pg_legal_document_city_line()`, so a province equal to the city prints once and the recipient's district stands before the city (#11434).
+- It opens in the visitor's language (`pg_tr_visitor_scripts()`) and names a product by its translation; under 600 px a screen rule keeps the Total column on the card (#18483).
 - No dependency: HTML print-CSS is a deliberate choice for this endpoint and the signature receipt; the customer prints from the browser. `order_invoice_print.php` and the signature receipt do NOT use dompdf.
 - The ERP invoice is the exception (2026-09-17): it needs server-side PDF (attached to email, archived, base for e-archive rendering) with an admin-editable template, so `includes/dompdf/` is embedded (docs/memory/erp/erp-invoice-document-pdf.md).
 
