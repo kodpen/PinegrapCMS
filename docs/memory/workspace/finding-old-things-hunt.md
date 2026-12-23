@@ -4,7 +4,7 @@ description: Bug hunt of finding something two years old in the Workspace (PR #1
 ---
 
 ## Which situation was played?
-- On a sandbox: two years, 50,000 messages in eight channels (two archived, one private to one person), 5,000 files, 3,000 tasks (2,700 finished), 500 notes, 1,000 decisions, a colleague whose account is disabled, a file in the Recycle Bin, one deleted for good, a cleared conversation.
+- On a sandbox: two years, 50,000 messages in eight channels (two archived, one private to one person), 5,000 files, 3,000 tasks (2,700 finished), 500 notes, 1,000 decisions, a colleague whose account is disabled, a file deleted for good, a cleared conversation.
 - The single screens have hunts of their own: `workspace-search-hunt.md`, `channel-year-old-hunt.md`, `channel-pin-archive-hunt.md`, `timeline-hunt.md`.
 
 ## What was fixed?
@@ -24,7 +24,7 @@ description: Bug hunt of finding something two years old in the Workspace (PR #1
 - Turkish letters in both cases, `%` and `_`, an accent written as two signs, a link's words and its address, a message in an archived channel, a date with its year.
 - A jump to a message two years back and reading on both ways; a link after the channel was archived; a channel, task or note that is not there says so.
 - The export by dates; My highlights and its pages; a note's versions (the newest 30, by decision); a disabled writer keeps the name, a deleted one reads "Former member".
-- A found file that is in the Recycle Bin opens; one deleted for good opens its message.
+- A found file that was deleted for good opens its message. One in the Recycle Bin was not tried.
 
 ## What was left?
 - The words are looked for as one phrase in the order typed; a mentioned person's name, "12500" for "12.500", a writer and dates are not searched: #19227.
