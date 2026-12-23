@@ -1,6 +1,6 @@
 ---
 name: order-long-words
-description: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18506)
+description: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 module: order_view
 ---
 
