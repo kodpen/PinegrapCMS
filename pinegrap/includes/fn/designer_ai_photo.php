@@ -348,7 +348,7 @@ function pg_design_ai_photo_tools()
             'name'        => 'draw_illustration',
             'description' => 'Draw an illustration of your own for a picture element of the page, as one SVG on the Artifact Canvas; when applied it is drawn as a picture and saved in the site\'s Photos folder. Only when a drawing is asked for or no photo fits; for a chosen file or a colour with words over it use draw_picture.',
             'parameters'  => array('type' => 'object', 'properties' => (object) ($place + array(
-                'svg'  => array('type' => 'string', 'description' => 'One <svg xmlns="http://www.w3.org/2000/svg"> with width and height in pixels (the element\'s shape, such as 1600 by 900), flat shapes and gradients that fill it, no scripts, no outside addresses, no text elements, at most 60 elements.'),
+                'svg'  => array('type' => 'string', 'description' => 'One <svg xmlns="http://www.w3.org/2000/svg"> with width and height in pixels (the element\'s shape, such as 1600 by 900), flat shapes and gradients that fill it, no scripts, no outside addresses, no text elements, at most 120 elements.'),
                 'name' => array('type' => 'string', 'description' => 'The file\'s name, a few words.'),
             )), 'required' => array('page_id', 'node', 'svg')),
         )),
