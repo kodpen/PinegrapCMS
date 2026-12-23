@@ -1,6 +1,7 @@
 ---
 name: guest-becomes-member-hunt
 description: Bug hunt of a guest who later becomes a member with the same e-mail address (2026-12-23): what the new account takes over, what stays with the contact, what read clean, what was left
+module: email_preference_lists
 ---
 
 ## What does an account opened later take over from the person's time as a guest?
@@ -13,9 +14,10 @@ description: Bug hunt of a guest who later becomes a member with the same e-mail
 - What reads by contact sees them apart: the ERP account (`erp_account_for_contact()`), the Workspace customer card and an audience rule on orders. A member who bought only as a guest is "has not bought" there.
 - An account made in Create User has no contact until My Account Profile is saved or staff link one.
 
-## What of a membership bought as a guest?
-- Seen with product M20 and auto-registration off: the order's contact gets the member ID (the order's reference code) and the end date; no account is opened, because the product names no private folder (`order-access-account.md`). The receipt page does not show the member ID.
-- The Membership entrance opens an account on that contact with the member ID and the last name. An account registered before with that address stays without the membership: members' pages refuse it, and the entrance refuses the address as in use. Staff link the account to the contact.
+## What did it fix?
+- Saving Email Preferences unchanged took the address off the lists joined as a guest (#18653): the page read the account's own contact, the save wrote every contact of the address.
+- Now `pg_email_lists_shown()` (`includes/fn/email_preference_lists.php`) reads the boxes for the page, the designed widget and the save: over every contact of the address when the account's address is proven, else over the own contact only.
+- Another contact of the address takes only an answer that was changed (`pg_email_list_answer_for()`); the own contact keeps its refusal as before.
 
 ## What read clean?
 - Registration with other capitals, auto-registration at the checkout, Create User for an address that has guest orders, the first save of My Account Profile (the most careful e-mail answer of the address is kept).
@@ -24,7 +26,6 @@ description: Bug hunt of a guest who later becomes a member with the same e-mail
 ## What was left, and why?
 - Issue #18651: a per-customer usage limit counts a member's own orders or a guest's, never both.
 - Issue #18652: a "new customer" offer never looks at a guest's earlier orders. Both are in `includes/fn/ecommerce.php`, which other work held.
-- Issue #18653: saving Email Preferences unchanged takes the address off lists joined as a guest. It waits for #18629, which changes the same files.
 - Not walked with real rows: a booking, a stock notice, a review and an ERP account of such a person (read in the code), and Import Users.
 
 Related: docs/memory/commerce/sign-in-half-way-hunt.md, docs/memory/commerce/order-completion-account.md, docs/memory/core/member-registration-hunt.md, docs/memory/core/person-records-merge-census.md
