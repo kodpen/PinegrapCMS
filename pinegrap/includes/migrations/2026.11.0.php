@@ -331,6 +331,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_screen_read_indexes();    // 11.0.342
 	upgrade_2026_11_0_block_rule_fixes_earlier(); // 11.0.343
 	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
+	upgrade_2026_11_0_address_line_widths();    // 11.0.345
 
 }
 
@@ -11761,5 +11762,116 @@ function upgrade_2026_11_0_erp_returns_index() {
 	install_add_index('erp_invoices', 'idx_parent_invoice', 'INDEX idx_parent_invoice (parent_invoice_id, doc_type, status, grand_total)');
 
 	install_note(lang('The returns of an ERP invoice are read through an index of their own. No record is changed.'));
+
+}
+
+// 11.0.345 - Address 1 and Address 2 of the orders, the recipients, the
+// address book and the contacts hold 255 characters: a street address longer
+// than the old 50 had to be split by hand. Ten columns, one ALTER a table, so
+// each table is rebuilt once at most. Each column keeps its own collation (and
+// with it its character set), NULL, default and comment, read from the table.
+// None of them is in an index. A column already that wide, or made a TEXT, is
+// passed. pg_address_line_length() answers 255 once all ten are in place.
+function upgrade_2026_11_0_address_line_widths() {
+
+	$tables = array(
+		'orders'       => array('billing_address_1', 'billing_address_2'),
+		'ship_tos'     => array('address_1', 'address_2'),
+		'address_book' => array('address_1', 'address_2'),
+		'contacts'     => array('business_address_1', 'business_address_2', 'home_address_1', 'home_address_2'),
+	);
+
+	foreach ($tables as $table => $names) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		$columns = array();
+
+		foreach ((array) db_items("SHOW FULL COLUMNS FROM " . install_quote_name($table) . " WHERE Field IN ('" . implode("', '", $names) . "')") as $row) {
+
+			$columns[(string) $row['Field']] = $row;
+
+		}
+
+		$changes = array();
+
+		foreach ($names as $name) {
+
+			if (!isset($columns[$name])) {
+
+				install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
+
+				continue;
+
+			}
+
+			$column = $columns[$name];
+
+			if (!preg_match('/^varchar\((\d+)\)/i', (string) $column['Type'], $width) || ((int) $width[1] >= 255)) {
+
+				install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $column['Type'] . ')')));
+
+				continue;
+
+			}
+
+			$definition = 'VARCHAR(255)';
+
+			if ((string) $column['Collation'] !== '') {
+
+				$definition .= ' COLLATE ' . $column['Collation'];
+
+			}
+
+			$nullable = (strtoupper((string) $column['Null']) === 'YES');
+
+			$definition .= $nullable ? ' NULL' : ' NOT NULL';
+
+			// No default on a NOT NULL column stays no default.
+			if ($column['Default'] !== null) {
+
+				$definition .= " DEFAULT '" . e($column['Default']) . "'";
+
+			} elseif ($nullable) {
+
+				$definition .= ' DEFAULT NULL';
+
+			}
+
+			if ((string) ($column['Comment'] ?? '') !== '') {
+
+				$definition .= " COMMENT '" . e($column['Comment']) . "'";
+
+			}
+
+			$changes[$name] = 'MODIFY ' . install_quote_name($name) . ' ' . $definition;
+
+		}
+
+		if (count($changes) == 0) {
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The longer address lines of {var:1} follow in the next pass', 'vars' => $table)));
+
+		}
+
+		db("ALTER TABLE " . install_quote_name($table) . " " . implode(', ', $changes));
+
+		install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . '.' . implode(', ', array_keys($changes)))));
+
+	}
+
+	install_note(lang('Address 1 and Address 2 of the orders, the recipients, the address book and the contacts hold up to 255 characters. No record is changed.'));
 
 }

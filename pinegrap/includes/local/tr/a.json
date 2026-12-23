@@ -5853,6 +5853,7 @@
     "Address (lines; HTML)": "Adres (satırlar; HTML)",
     "Address (one line)": "Adres (tek satır)",
     "Address 1": "Adres 1",
+    "Address 1 and Address 2 of the orders, the recipients, the address book and the contacts hold up to 255 characters. No record is changed.": "Siparişlerin, alıcıların, adres defterinin ve kişilerin Adres 1 ve Adres 2 alanları 255 karaktere kadar yazı alır. Hiçbir kayıt değiştirilmez.",
     "Address 1 is required.": "Adres 1 alanı zorunludur.",
     "Address 2": "Adres 2",
     "Address Autocomplete": "Adres Otomatik Tamamlama",
