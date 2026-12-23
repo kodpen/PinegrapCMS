@@ -1,6 +1,6 @@
 ---
 name: checkout-on-account-custom-layout
-description: "Put it on my account" on the express order and order preview pages with a custom layout: the $on_account variable, when it counts as a method, what an older own layout file has to add (#18746, PR #18779)
+description: "Put it on my account" on checkout pages with a custom layout: the $on_account variable, when it counts, what an older layout file has to add (#18746, PR #18779)
 module: checkout_on_account
 ---
 
