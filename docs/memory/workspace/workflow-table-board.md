@@ -10,6 +10,7 @@ description: Board view of a workflow table (T2, #2994): rows as cards by a stat
 
 ## How is the board read?
 - `GET …&board_json=1&by=COL[&all=1]` answers `ws_wtable_board()` (pure, `includes/workspace/wtable_board.php`): one column per choice in the column's order, then "No status" for rows with no or a removed choice (shown only when a row is in it). 100 cards a column (`WS_WTABLE_BOARD_CARDS`), `more` counts the rest; the component's "more" button reads with `all=1`. The whole table is read (`ws_wtable_rows()`, bounded by the 5000-row limit).
+- `held` is every row of the column: its head and the phone's column select count it (#18900; before, they counted the cards, 100 at most). In the script it is `column.rest`, kept out of "Show more" of the tasks (`partNode()`).
 
 ## Does the board keep the filter?
 - Yes (#16037; before, the head hid "Filter" on the Board and the board read every row, so a filtered table showed all rows with no sign). The read carries the query bar's `q`, `join`, `sort`, `dir`; `ws_wtable_board_rows()` keeps the rows the filter keeps before `ws_wtable_board()` groups them, so a column's count is the rows shown. A query that does not fit the table: every row, and the warning line under the head.
