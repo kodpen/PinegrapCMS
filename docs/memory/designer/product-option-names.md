@@ -20,6 +20,9 @@ module: widgets_catalog
 - At the end of the attribute's block (`[data-pg-civ-attr-wrap]`), or of the picker the widget adds by itself, with `role="alert"`. It goes with the next choice, also when that choice is "Select...".
 - Symptom before: with the attributes placed by the design, Add to Cart was dimmed with no reason. The notice went into the `<select>` itself (the hidden mirror list of radios and buttons), which draws nothing put inside it: 0 x 0 px in Chromium. In the widget's own picker it was seen but not said.
 
+## Which button is lit?
+- Only the option picked: a pick moves `.active` between the labels of the button styles. The server puts it on the option drawn first, and before, that button stayed lit beside the one picked.
+
 ## What holds it?
 - `tests/product_option_names_test.php`, `tests/civ_variants_text_test.php` (under Node), `tests/catalog_detail_closed_blocks_test.php` (the twin).
 

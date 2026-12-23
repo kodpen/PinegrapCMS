@@ -85,10 +85,13 @@ function civ_variants_text_test_variant($id, $option)
 // the value: the binding, the tag and its kids, each a text or an element
 // with tag, attrs and kids), 'picks' (the options picked one after the
 // other, '72' by default) and 'placed' (true: the select stands in the block
-// of a Variant Attribute node, with no picker around it). Prints what each element was given after the
+// of a Variant Attribute node, with no picker around it) and 'buttons' (true:
+// buttons for the options 71 and 72 stand beside the select, 71 lit as the
+// server draws it, and the picks are made on them). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
 // refresh; a rich element also its markup; what the status region says and
-// the notice, with the class of the element holding it. Null when there is
+// the notice, with the class of the element holding it; which buttons are
+// lit. Null when there is
 // no Node.
 function civ_variants_text_test_run($replies, $options = array())
 {
@@ -256,6 +259,13 @@ var form = body.appendChild(new El('form', { 'data-pg-civ-form': '1' }));
 var picker = PLACED ? form : form.appendChild(new El('div', { 'class': 'pg-civ-variant-picker', 'data-pg-civ-group-id': '5' }));
 var wrap = picker.appendChild(new El('div', { 'class': 'pg-civ-variant-attr-wrap', 'data-pg-civ-attr-wrap': '7' }));
 var select = wrap.appendChild(new El('select', { 'class': 'pg-civ-variant-attr', 'data-pg-civ-attr': '7' }));
+var radios = {};
+if (BUTTONS) ['71', '72'].forEach(function (oid) {
+	var r = wrap.appendChild(new El('input', { type: 'radio', 'class': 'btn-check pg-civ-variant-attr-radio', id: 'o_' + oid, 'data-pg-civ-attr-mirror': '7' }));
+	r.type = 'radio'; r.id = 'o_' + oid; r.value = oid; r.checked = oid === '71';
+	r.label = wrap.appendChild(new El('label', { 'class': 'btn' + (r.checked ? ' active' : ''), 'for': r.id }));
+	radios[oid] = r;
+});
 var button = form.appendChild(new El('button', { type: 'submit' }));
 button.form = form;
 var bound = {};
@@ -307,6 +317,7 @@ function look() {
 	});
 	var status = form.querySelectorAll('[role="status"]');
 	seen.regions = status.length;
+	seen.lit = Object.keys(radios).filter(function (oid) { return radios[oid].label.classList.contains('active'); });
 	seen.said = status.length ? status[0].textContent : null;
 	var notice = form.querySelector('.pg-civ-picker-notice');
 	seen.notice = notice ? [notice.parentNode.className, notice.getAttribute('role'), notice.textContent] : null;
@@ -320,8 +331,13 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 	out.load = look();
 	out.steps = [];
 	for (var i = 0; i < PICKS.length; i++) {
-		select.value = String(PICKS[i]);
-		(select.listeners.change || []).forEach(function (fn) { fn({}); });
+		if (BUTTONS) {
+			Object.keys(radios).forEach(function (oid) { radios[oid].checked = oid === String(PICKS[i]); });
+			radios[PICKS[i]].dispatchEvent(new FakeEvent('change'));
+		} else {
+			select.value = String(PICKS[i]);
+			(select.listeners.change || []).forEach(function (fn) { fn({}); });
+		}
 		var step = { pick: look() };
 		await tick(); await tick();
 		step.refresh = look();
@@ -339,6 +355,7 @@ JS;
 	$script = strtr($script, array(
 		'BINDINGS' => json_encode(civ_variants_text_test_bindings()),
 		'RICH'     => json_encode(isset($options['rich']) ? $options['rich'] : array(), JSON_UNESCAPED_UNICODE),
+		'BUTTONS'  => !empty($options['buttons']) ? 'true' : 'false',
 		'PLACED'   => !empty($options['placed']) ? 'true' : 'false',
 		'PICKS'    => json_encode(isset($options['picks']) ? $options['picks'] : array('72')),
 		'REPLIES'  => json_encode($replies, JSON_UNESCAPED_UNICODE),
@@ -605,6 +622,23 @@ function test_civ_variants_shows_the_no_match_notice()
 		pg_assert_same(array($holder, 'alert', 'Nothing fits.'), $r['steps'][3]['pick']['notice']);
 		pg_assert_same(null, $r['steps'][4]['pick']['notice'], 'a product fits again');
 	}
+}
+
+// Drawn as buttons, only the option picked is lit: the one the server drew
+// lit goes out.
+function test_civ_variants_lights_only_the_button_picked()
+{
+	$r = civ_variants_text_test_run(array(), array('buttons' => true, 'picks' => array('72', '71')));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+	pg_assert_same(array('71'), $r['load']['lit']);
+	pg_assert_same(array('72'), $r['steps'][0]['pick']['lit']);
+	pg_assert_same(array('71'), $r['steps'][1]['pick']['lit']);
+	pg_assert_same(array(1, 2, 1), $r['asked'], 'the picks reached the hidden list');
 }
 
 // The price the page and the payload show: the strike-through block while

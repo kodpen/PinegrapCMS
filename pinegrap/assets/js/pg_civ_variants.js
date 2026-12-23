@@ -215,18 +215,15 @@
             r.addEventListener('change', function () {
                 var aid = r.getAttribute('data-pg-civ-attr-mirror');
                 if (!aid) return;
-                // Single-pick checkboxes — uncheck siblings.
-                if (r.type === 'checkbox') {
-                    var grp = scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]');
-                    grp.forEach(function (other) {
-                        if (other !== r) other.checked = false;
-                        // Also clear .active on labels (Bootstrap btn-check styling).
-                        var lbl = scopeForm.querySelector('label[for="' + other.id + '"]');
-                        if (lbl) lbl.classList.toggle('active', other.checked);
-                    });
-                    var ownLbl = scopeForm.querySelector('label[for="' + r.id + '"]');
-                    if (ownLbl) ownLbl.classList.toggle('active', r.checked);
-                }
+                // One option at a time: the others of the attribute are
+                // unchecked, and only the label of the one picked keeps
+                // .active, which the server put on the option drawn first
+                // (a button stays lit by it, checked or not).
+                scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (other) {
+                    if (other !== r) other.checked = false;
+                    var lbl = scopeForm.querySelector('label[for="' + other.id + '"]');
+                    if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', other.checked);
+                });
                 // Mirror value to the hidden select.
                 var mirror = scopeForm.querySelector('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]');
                 if (mirror) {
