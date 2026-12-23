@@ -115,3 +115,19 @@ function test_order_nothing_to_pay_gets_its_automatic_label()
 	pg_assert_false(strpos($query, 'orders.paid_at') !== false, 'the query reads that moment alone');
 	pg_assert_contains('pg_order_gift_card_short_none_sql(', $query, 'a part the gift cards left unpaid still waits');
 }
+
+// Who got it for nothing may review it, whatever way of paying was chosen
+// before the total became 0.
+function test_order_nothing_to_pay_may_be_reviewed()
+{
+	$db = _order_nothing_to_pay_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$bought = _order_nothing_to_pay_ids($db, pg_review_bought_sql());
+	pg_assert_true(in_array(1, $bought, true) && in_array(2, $bought, true), 'free orders');
+	pg_assert_false(in_array(4, $bought, true), 'an unpaid transfer is not bought yet');
+}
