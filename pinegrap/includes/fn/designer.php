@@ -2502,6 +2502,29 @@ function pg_designer_home_stays_note($names)
 }
 
 /**
+ * What the notice of "Put on the site" says about the drafts that stayed
+ * drafts: the reasons of the first two, then how many more there are. Pure
+ * but for lang().
+ *
+ * @param int   $held    how many stayed drafts
+ * @param array $reasons a sentence for each (pg_designer_design_set_draft())
+ * @return string '' when none did
+ */
+function pg_designer_held_note($held, $reasons)
+{
+    $parts = array_slice(array_values(array_filter(array_map('strval', (array)$reasons), 'strlen')), 0, 2);
+    $more  = (int)$held - count($parts);
+
+    if ($more === 1) {
+        $parts[] = lang('One more draft stays off the site.');
+    } elseif ($more > 1) {
+        $parts[] = str_replace('{var}', (string)$more, lang('{var} more drafts stay off the site.'));
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
  * Every page of a design taken off the site, or every draft of it put back
  * on (the designs list): the move the editor's save makes for one page
  * (pg_designer_save_page()) - into the private drafts folder with the folder
@@ -2514,13 +2537,14 @@ function pg_designer_home_stays_note($names)
  * @param bool  $on   true: off the site; false: on it
  * @param array $user
  * @return array ok, error, changed, home (pages kept on the site as the home page),
- *               home_names (their names), held (drafts a prototype link holds
- *               until they are approved)
+ *               home_names (their names), held (drafts that stayed drafts because
+ *               an experiment, a release bundle or a prototype link holds them),
+ *               reasons (why, one sentence for each of them)
  */
 function pg_designer_design_set_draft($style_id, $on, $user)
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0);
+    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0, 'reasons' => array());
 
     if (!pg_page_draft_ready()) {
         $out['error'] = lang('Drafts are not available on this site yet.');
@@ -2565,9 +2589,19 @@ function pg_designer_design_set_draft($style_id, $on, $user)
             log_activity(lang(array('string' => 'page ({var:1}) was taken off the site as a draft', 'vars' => array($r['page_name']))), $who);
         } else {
             if (!$draft) continue;
-            // A draft waiting for a prototype link's approval stays a draft.
+            // A draft an open experiment or release bundle holds stays a
+            // draft, as a save that would publish it is refused.
+            $hold = function_exists('pg_experiment_variant_hold_message')
+                ? pg_experiment_variant_hold_message($pid, (string)$r['page_name']) : '';
+            if ($hold !== '') { $out['held']++; $out['reasons'][] = $hold; continue; }
             $audit_before = pg_audit_fetch('page', $pid);
-            if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) { $out['held']++; continue; }
+            // So does one waiting for a prototype link's approval.
+            if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) {
+                $out['held']++;
+                $out['reasons'][] = function_exists('pg_proto_approval_hold_message')
+                    ? pg_proto_approval_hold_message($pid, (string)$r['page_name']) : '';
+                continue;
+            }
             pg_audit_record('update', 'page', $pid, $audit_before);
             log_activity(lang(array('string' => 'page ({var:1}) was published', 'vars' => array($r['page_name']))), $who);
         }
