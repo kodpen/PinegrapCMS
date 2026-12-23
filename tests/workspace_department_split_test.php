@@ -65,3 +65,16 @@ console.log(JSON.stringify([run({ id: 1, name: "Old" }, ["0", "2"]), run({ id: 2
 	pg_assert_same(array('0', 2), $result[1] ?? null, 'one in use is left to the form');
 	pg_assert_same(array('0', 2), $result[2] ?? null, 'a task of no department stays so');
 }
+
+function test_workspace_department_split_own_department()
+{
+	$row = function ($id, $primary, $archived) {
+		return array('department_id' => (string) $id, 'is_primary' => (string) $primary, 'archived' => (string) $archived);
+	};
+
+	pg_assert_same(2, ws_settings_own_department_pick(array($row(2, 0, 0))), 'moved: the one left is theirs');
+	pg_assert_same(3, ws_settings_own_department_pick(array($row(1, 1, 1), $row(3, 0, 0), $row(2, 0, 0))), 'the archived one gives way to the first in use');
+	pg_assert_same(0, ws_settings_own_department_pick(array($row(1, 0, 0), $row(2, 1, 0))), 'a choice stays');
+	pg_assert_same(0, ws_settings_own_department_pick(array($row(1, 1, 1))), 'nothing else to pass on to');
+	pg_assert_same(0, ws_settings_own_department_pick(array()), 'in no department');
+}

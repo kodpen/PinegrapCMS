@@ -280,6 +280,9 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     $primary = array_map('intval', (array) ($input['primary'] ?? array()));
     $members = array_values(array_unique(array_intersect(array_merge(array_map('intval', (array) ($input['members'] ?? array())), $leads, $primary), $team_ids)));
 
+    // Whoever is taken out here may have had it as their own.
+    $before = array_map('intval', (array) db_values("SELECT user_id FROM ws_department_members WHERE department_id = '" . $department_id . "'"));
+
     // Only the rows of the people in the team are replaced: the drawer lists
     // no one else, and somebody taken out of the team keeps their departments
     // for the day they are brought back.
@@ -306,6 +309,8 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
         db("INSERT INTO ws_department_members (department_id, user_id, is_lead, is_primary)
             VALUES ('" . $department_id . "', '" . $member_id . "', '" . (in_array($member_id, $leads, true) ? 1 : 0) . "', '" . ($is_primary ? 1 : 0) . "')");
     }
+
+    ws_settings_own_departments_settle(array_merge($before, $members));
 
     // Nobody is taken out of the channel here: a conversation someone was
     // in stays theirs to leave.
@@ -344,6 +349,73 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     log_activity(lang(array('string' => 'workspace department ({var:1}) was saved', 'vars' => $name)), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('department_id' => $department_id, 'warning' => $warning);
+}
+
+/**
+ * The department to mark as a person's own when none in use is: the first in
+ * use they are in, so that somebody taken out of their own department, or
+ * whose own went to the archive, is counted in the one they moved to; with
+ * none in use, the first they are in unless one is marked. Pure.
+ *
+ * @param array[] $rows their ws_department_members rows in the departments'
+ *                      order: department_id, is_primary, archived
+ * @return int the department to mark, 0 to leave them as they are
+ */
+function ws_settings_own_department_pick($rows)
+{
+    $first = 0;
+    $first_in_use = 0;
+    $marked = false;
+
+    foreach ((array) $rows as $row) {
+        $in_use = ((int) $row['archived'] === 0);
+        $own = ((int) $row['is_primary'] === 1);
+
+        if ($own && $in_use) {
+            return 0;
+        }
+
+        $marked = $marked || $own;
+        $first = $first ?: (int) $row['department_id'];
+        $first_in_use = $first_in_use ?: ($in_use ? (int) $row['department_id'] : 0);
+    }
+
+    return $first_in_use ?: ($marked ? 0 : $first);
+}
+
+/**
+ * Gives each of these people a department of their own again after a
+ * department's people changed or it went to the archive
+ * (ws_settings_own_department_pick()).
+ *
+ * @param int[] $user_ids
+ * @return void
+ */
+function ws_settings_own_departments_settle($user_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+
+    if (empty($ids)) {
+        return;
+    }
+
+    $rows = array();
+
+    foreach ((array) db_items("SELECT m.user_id, m.department_id, m.is_primary, d.archived
+        FROM ws_department_members m
+        INNER JOIN ws_departments d ON d.id = m.department_id
+        WHERE m.user_id IN (" . implode(',', $ids) . ")
+        ORDER BY d.sort, d.name, d.id") as $row) {
+        $rows[(int) $row['user_id']][] = $row;
+    }
+
+    foreach ($rows as $user_id => $own) {
+        $department_id = ws_settings_own_department_pick($own);
+
+        if ($department_id > 0) {
+            db("UPDATE ws_department_members SET is_primary = (department_id = '" . $department_id . "') WHERE user_id = '" . (int) $user_id . "'");
+        }
+    }
 }
 
 /**
@@ -408,6 +480,10 @@ function ws_settings_department_archive($department_id)
     }
 
     db("UPDATE ws_departments SET archived = '" . ($archive ? 1 : 0) . "' WHERE id = '" . (int) $department['id'] . "'");
+
+    if ($archive) {
+        ws_settings_own_departments_settle(ws_settings_department_primary_ids((int) $department['id']));
+    }
 
     log_activity($archive
         ? lang(array('string' => 'workspace department ({var:1}) was archived', 'vars' => $department['name']))
