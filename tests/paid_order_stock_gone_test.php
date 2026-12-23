@@ -71,3 +71,26 @@ function test_paid_order_completion_hands_the_places_to_the_bell()
 	pg_assert_contains('pg_reservation_spots_short($place_takes)', $lines, 'one bell line for the order');
 	pg_assert_contains("(int) \$line['number_of_initial_spots'], \$had)", pg_test_function_source('pg_order_complete_line_reservation'), 'read under the date\'s lock');
 }
+
+function test_paid_order_cart_page_opened_meanwhile_cuts_nothing()
+{
+	foreach (array('check_inventory', 'check_reservations') as $check) {
+		$source = pg_test_function_source($check);
+		pg_assert_same(1, preg_match('/\\{\\s*if \\(pg_cart_checks_wait\\(\\)\\) \\{\\s*return;/', $source), $check . '() starts with the wait');
+	}
+
+	$session = $_SESSION['ecommerce'] ?? null;
+	$method = $_SERVER['REQUEST_METHOD'] ?? null;
+	$_SESSION['ecommerce'] = array('payment_state' => array('stripe' => array('order_id' => 7)));
+
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	pg_assert_true(pg_cart_checks_wait(), 'a cart page looked at while the payment is open');
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+	pg_assert_false(pg_cart_checks_wait(), 'a submit is checked');
+	$_SESSION['ecommerce'] = array();
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	pg_assert_false(pg_cart_checks_wait(), 'no payment: the cart is checked as ever');
+
+	$_SESSION['ecommerce'] = $session;
+	$_SERVER['REQUEST_METHOD'] = $method;
+}

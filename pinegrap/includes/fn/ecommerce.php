@@ -10951,12 +10951,30 @@ function pg_cart_add_stock_refusal($product, $quantity)
     return ((int) $quantity > $stock) ? 'short' : '';
 }
 
-// create function for checking if order items are still valid based on inventory levels
-// $count_holds false leaves other checkouts' stock holds out: a payment's
-// return checks the stock as it stands, since the payment may already be
-// taken (includes/fn/stock_holds.php).
-function check_inventory($liveform, $count_holds = true)
+/**
+ * Whether the checks of stock and event places leave the cart as it is: the
+ * order is being paid (pg_cart_payment_waits()). A cart page opened in
+ * another tab meanwhile would take off a line that is already paid for, and
+ * the order would then be refused on the return and on the payment service's
+ * message. The next submit checks again.
+ *
+ * @return bool
+ */
+function pg_cart_checks_wait()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+
+    return pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
+}
+
+// create function for checking if order items are still valid based on inventory levels
+// while the order is being paid no line is cut (pg_cart_checks_wait())
+function check_inventory($liveform)
+{
+    if (pg_cart_checks_wait()) {
+        return;
+    }
+
     // A cart with a bundle is checked against one stock pool, so a component
     // in a bundle and bought alone counts once (includes/fn/bundles.php).
     if (pg_bundles_ready()) {
@@ -10965,7 +10983,7 @@ function check_inventory($liveform, $count_holds = true)
             "SELECT DISTINCT order_items.product_id FROM order_items WHERE (order_items.order_id = '" . $cart_order_id . "')" . pg_order_item_active_sql()));
 
         if ($bundle_ids) {
-            pg_bundle_check_inventory($liveform, $cart_order_id, $bundle_ids, $count_holds);
+            pg_bundle_check_inventory($liveform, $cart_order_id, $bundle_ids);
             return;
         }
     }
@@ -11013,7 +11031,7 @@ function check_inventory($liveform, $count_holds = true)
     // Units other checkouts hold for their payment are not free for this
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.
-    $held = $count_holds ? pg_stock_hold_held_for(array_column($products, 'id'), $stock_location_id, $cart_order_id) : array();
+    $held = pg_stock_hold_held_for(array_column($products, 'id'), $stock_location_id, $cart_order_id);
     // loop through products in order to check inventory for order items
     foreach ($products as $product) {
         $at_location = pg_stock_quantity_at($product['id'], $stock_location_id, $product['inventory_quantity']);
@@ -11111,6 +11129,10 @@ function check_inventory($liveform, $count_holds = true)
 // create function for checking if calendar event reservations are still valid and available for all order items in order
 function check_reservations($liveform)
 {
+    if (pg_cart_checks_wait()) {
+        return;
+    }
+
     // if calendars is enabled in the site settings, then proceed with checking reservations
     if (CALENDARS == true) {
         // get all calendar event reservation order items in order to verify that they are still valid

@@ -13,10 +13,17 @@ module: reservation_spots, stock_sales
 ## Which submits are still checked?
 - Every one with no payment on the way: the first submit, invoice, cash on delivery, a free order. A line the stock or a date does not cover is cut or removed with its notice.
 
+## What if the shopper opens the cart while paying?
+- A cart or checkout page only looked at while the payment is open cuts nothing for stock or places (`pg_cart_checks_wait()`, by `pg_cart_payment_waits()`); a submit checks again. Before, the page took the paid line off and the return and the message both refused the order.
+
 ## What does the team read?
 - The one `oversold` bell line of the order (`order-oversold-warning.md`), to the same people. For places: "Sold beyond places #<number>", "Event places: 4 asked, there were 3"; an order short of both keeps the stock's title and says both.
 - The figures are summed over the dates that were short. A date's first line says what it had, so two lines of 2 on a date with 3 left read 4 asked, 3 (`pg_reservation_spots_short()`).
 - `pg_reservation_spots_write()` hands back what the date had, read under the date's lock (`$had`). The bell row keeps it in `order_total` as "products/asked/there were" (`pg_stock_oversold_counts()`); a stock-only line is the plain number it always was.
+
+## What was left?
+- The order screen does not say how many places were asked and how many there were: no column keeps it, and staff can delete the bell line. The owner is asked (poll 372).
+- A cancel or a refunded return, with event tickets on, gives back every place asked, also those the order never got. Waits for the same answer.
 
 Tests: `tests/paid_order_stock_gone_test.php`. Run on a sandbox with a stand-in Stripe service, not with a real one.
 
