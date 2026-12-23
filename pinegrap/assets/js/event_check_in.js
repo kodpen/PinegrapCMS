@@ -125,13 +125,18 @@
 
     // The last guest's answer goes the moment the next ticket is sent: left
     // on a slow connection it lets the next guest in as "Valid ticket".
-    function showChecking() {
+    function showNote(state, title, detail, tone) {
         var pill = document.getElementById('check_in_answer_pill');
 
-        pill.className = 'pg-pill pg-tone-gray';
-        pill.textContent = '…';
-        document.getElementById('check_in_answer_title').textContent = texts.checking;
-        document.getElementById('check_in_answer_detail').textContent = '';
+        // Said once, not on every frame of the camera.
+        if (!answer.classList.contains('d-none') && (document.getElementById('check_in_answer_title').textContent === title)) {
+            return;
+        }
+
+        pill.className = 'pg-pill pg-tone-' + tone;
+        pill.textContent = state;
+        document.getElementById('check_in_answer_title').textContent = title;
+        document.getElementById('check_in_answer_detail').textContent = detail;
         answer.classList.remove('d-none');
         lastTicketId = 0;
 
@@ -189,7 +194,7 @@
         }
 
         busy = true;
-        showChecking();
+        showNote('…', texts.checking, '', 'gray');
 
         // An answer that comes after the pick changed belongs to the old
         // pick: it and its counts are not drawn under the new one.
@@ -229,19 +234,72 @@
         showHint('');
     }
 
+    // The different ticket codes the helper sees: the camera's picture is cut
+    // to a square on the screen, and a code outside it is not shown.
+    function codesInView(found) {
+        var width = video.videoWidth || 0;
+        var height = video.videoHeight || 0;
+        var side = Math.min(width, height);
+        var seen = [];
+
+        found.forEach(function (one) {
+            var box = one.boundingBox;
+
+            if (box && side && ((Math.abs(box.x + box.width / 2 - width / 2) > side / 2) || (Math.abs(box.y + box.height / 2 - height / 2) > side / 2))) {
+                return;
+            }
+
+            var code = codeFrom(one.rawValue);
+
+            if (seen.indexOf(code) === -1) {
+                seen.push(code);
+            }
+        });
+
+        return seen;
+    }
+
+    // The tickets page shows every code of an order: which of them this
+    // guest came with is theirs to show. The answer of a ticket read just
+    // now stays while the next one slides into view.
+    function showSeveral(codes, now) {
+        if (hint.textContent !== texts.several) {
+            showHint(texts.several);
+        }
+
+        if (busy || ((codes.indexOf(lastCode) !== -1) && (now - lastSeenAt <= 2000))) {
+            lastSeenAt = now;
+
+            return;
+        }
+
+        showNote(texts.undone, texts.several, texts.several_help, 'amber');
+    }
+
     function readFrame() {
         if (!reading) {
             return;
         }
 
-        detector.detect(video).then(function (codes) {
+        detector.detect(video).then(function (found) {
             var now = Date.now();
+            var codes = codesInView(found);
 
             if (!codes.length) {
                 return;
             }
 
-            var code = codeFrom(codes[0].rawValue);
+            if (codes.length > 1) {
+                showSeveral(codes, now);
+
+                return;
+            }
+
+            if (hint.textContent === texts.several) {
+                showHint(texts.aim);
+            }
+
+            var code = codes[0];
 
             // One showing of a ticket is read once, however long it is held;
             // out of view for two seconds, it is shown again.

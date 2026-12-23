@@ -143,3 +143,47 @@ JS
 
 	pg_assert_same(array(array(1, 'failed'), array(2, 'Valid ticket')), $again, 'after no answer it is read again while still in view');
 }
+
+// The tickets page shows every code of the order: a guest showing it had
+// whichever codes the camera met checked in, and the friend who came later
+// with one of them was refused.
+function test_event_door_several_codes_in_view_are_not_read()
+{
+	$run = event_door_test_run(<<<'JS'
+door.server(function (v) { return (v.request === 'scan') ? door.valid(1) : { ok: true }; });
+await door.camera();
+door.see(['AAAA-AAAA-AAAA', 'BBBB-BBBB-BBBB']);
+await door.wait(400);
+door.see(['BBBB-BBBB-BBBB', 'AAAA-AAAA-AAAA']);
+await door.wait(400);
+const both = [door.sent.length, door.says(), door.el('answer_detail').textContent];
+door.see(['AAAA-AAAA-AAAA', 'AAAA-AAAA-AAAA']);
+await door.wait(400);
+const one = [door.sent.length, door.says()];
+door.see(['AAAA-AAAA-AAAA', 'BBBB-BBBB-BBBB']);
+await door.wait(400);
+return { both: both, one: one, beside: [door.sent.length, door.says(), door.el('hint').textContent] };
+JS
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 'several', 'several_help'), $run['both'], 'two tickets in view: neither is checked in');
+	pg_assert_same(array(1, 'Valid ticket'), $run['one'], 'one ticket alone is read');
+	pg_assert_same(array(1, 'Valid ticket', 'several'), $run['beside'], 'the next code beside the one just read leaves its answer and says so under the camera');
+
+	$edge = event_door_test_run(<<<'JS'
+door.server(function (v) { return (v.request === 'scan') ? door.valid(1) : { ok: true }; });
+door.el('video').videoWidth = 1280;
+door.el('video').videoHeight = 720;
+await door.camera();
+door.see([{ rawValue: 'AAAA-AAAA-AAAA', boundingBox: { x: 40, y: 300, width: 100, height: 100 } }, { rawValue: 'BBBB-BBBB-BBBB', boundingBox: { x: 600, y: 300, width: 100, height: 100 } }]);
+await door.wait(400);
+return door.sent.map(function (v) { return v.code; });
+JS
+	);
+
+	pg_assert_same(array('BBBB-BBBB-BBBB'), $edge, 'a code outside the square the helper sees is left alone');
+}
