@@ -1088,19 +1088,19 @@ function pg_record_revision_history_page($rows, $before_no)
 /**
  * The History section of an item's edit screen: its revisions (who, when,
  * source) with Compare and Load, and the comparison of one revision with
- * the current values when asked for.
+ * the current values when asked for. The address's history_before pages
+ * back: only revisions below that number.
  *
  * @param int    $form_id
  * @param int    $page_id
  * @param int    $compare_no the revision to compare, 0 for none
  * @param string $send_to    the page the screen goes back to, '' for none
- * @param int    $before_no  only revisions below this number, 0 for the newest
  * @return string HTML
  */
-function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $send_to, $before_no = 0)
+function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $send_to)
 {
     $form_id   = (int) $form_id;
-    $before_no = max(0, (int) $before_no);
+    $before_no = is_scalar($_GET['history_before'] ?? null) ? max(0, (int) $_GET['history_before']) : 0;
     $rows    = db_items(
         "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, user.user_username
          FROM record_revisions
