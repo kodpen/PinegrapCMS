@@ -200,8 +200,9 @@ function test_order_sent_already_html()
 	pg_assert_contains('pg_order_sent_already_html(', file_get_contents(PG_FUNCTIONS_DIR . '/pack.php'));
 }
 
-// An import and an API shipment read an address's numbers and write the list
-// back whole: both under the order's lock, or one drops the other's number.
+// An import reads an address's numbers and writes the list back whole: it and
+// the API's shipment take the order's lock, or a number recorded meanwhile is
+// dropped.
 function test_order_ship_mark_lock_holds_import_and_api()
 {
 	foreach (array(
