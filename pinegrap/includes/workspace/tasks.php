@@ -444,7 +444,10 @@ function ws_task_detail($viewer, $task)
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
 
     $detail['channel'] = ($channel && ws_can_read_channel($viewer, $channel))
-        ? array('id' => (int) $channel['id'], 'name' => $channel['name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $task['source_message_id'])
+        ? array('id' => (int) $channel['id'], 'name' => $channel['name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $task['source_message_id'],
+            // A file is posted into the channel: none where the reader may
+            // not write (an archived channel).
+            'can_post' => ws_can_post_channel($viewer, $channel))
         : null;
 
     $department = ((int) $task['department_id'] > 0) ? ws_department($task['department_id']) : null;

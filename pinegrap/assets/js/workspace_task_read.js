@@ -1744,7 +1744,7 @@
         img.alt = '';
         part.appendChild(img);
 
-        if (ctx.editable && window.PGWsTaskCover && ctx.task.channel) {
+        if (ctx.editable && window.PGWsTaskCover && mayPost(ctx.task)) {
             var change = h.button('ws-tr-cover-change', h.t('tr_change_cover'), 'bi-image');
 
             change.setAttribute('data-ws-tr-key', 'cover');
@@ -1798,6 +1798,12 @@
         return all;
     }
 
+    // A file of a task is posted into its channel: offered only where the
+    // reader may write in it (not in an archived one).
+    function mayPost(task) {
+        return !!(task.channel && task.channel.can_post);
+    }
+
     // ── "Add to the task" ────────────────────────────────────────────────
 
     // What the page can add here, for who may change the task; addTiles()
@@ -1814,8 +1820,8 @@
         return {
             people: true,
             labels: !!ctx.pickers.labels,
-            cover: !!(window.PGWsTaskCover && task.channel && task.files),
-            file: !!(task.channel && task.files),
+            cover: !!(window.PGWsTaskCover && mayPost(task) && task.files),
+            file: !!(mayPost(task) && task.files),
             checklist: !!(task.work && task.checklist),
             start: true,
             remind: !!ctx.pickers.remind,
@@ -2668,7 +2674,7 @@
             var files = filesPart(ctx);
             var add = null;
 
-            if (ctx.editable && task.channel) {
+            if (ctx.editable && mayPost(task)) {
                 add = partLink(ctx, t('tr_add'), 'bi-plus-lg', function () { chooseFile(ctx); });
                 add.setAttribute('data-ws-tr-key', 'files');
             }

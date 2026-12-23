@@ -173,3 +173,12 @@ PHP
 		pg_assert_same(array('told' => array(7), 'reminded' => 1), $run, json_encode($run));
 	}
 }
+
+function test_workspace_project_task_page_offers_no_file_where_none_may_be_posted()
+{
+	pg_assert_contains("'can_post' => ws_can_post_channel(\$viewer, \$channel)", workspace_project_story_test_source('ws_task_detail'));
+	pg_assert_contains("ws_can_post_channel(\$viewer, ws_channel(\$task['channel_id']))", workspace_project_story_test_source('ws_subtask_list_parts'));
+
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	pg_assert_same(5, substr_count($script, 'mayPost('), 'the cover, its change, the file tile and the Files link ask it');
+}
