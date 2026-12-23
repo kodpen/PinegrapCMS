@@ -11241,6 +11241,18 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
 }
 
+// Why an event's reservations are closed, for the widget: the event's own "no
+// places left" message, its product's "out of stock" message or both. They
+// are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
+// a design prints them in a paragraph. Pure.
+function pg_sw_calendar_event_closed_message($event)
+{
+    $messages = array();
+    if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
+    if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $messages[] = _pg_rich_text_to_inline($event['out_of_stock_message']);
+    return trim(implode(' ', array_filter($messages, 'strlen')));
+}
+
 // Render a 'calendar_event_view' system widget: one event occurrence, read
 // from ?id= and ?recurrence_number= as the calendar's links write them — the
 // designer's layout filled once, the widget's answer to the legacy
@@ -11256,7 +11268,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
 //   ^^__event_time_range^^, ^^__event_location^^, ^^__event_excerpt^^,
 //   ^^__event_description^^ (HTML), ^^__event_notes^^ (HTML),
 //   ^^__back_url^^ (the calendar the visitor came from),
-//   ^^__reservation_message^^, ^^__not_found_message^^.
+//   ^^__reservation_message^^ (inline HTML), ^^__not_found_message^^.
 // Section: reserve_form. Visibility (eo_visible_if): event_found,
 //   event_not_found, has_location, has_description, has_notes, can_reserve,
 //   has_reservation_message, has_back_url.
@@ -11330,10 +11342,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
                 $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
                     get_token_field(), get_request_uri(), pg_sw_drawn_page_id(), $event_id, $recurrence, $label);
             } else {
-                $msg = array();
-                if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $msg[] = (string)$event['no_remaining_spots_message'];
-                if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $msg[] = (string)$event['out_of_stock_message'];
-                $values['__reservation_message'] = trim(implode(' ', array_filter($msg)));
+                $values['__reservation_message'] = pg_sw_calendar_event_closed_message($event);
                 // A full date offers its waiting list in the reserve form's place.
                 $reserve_form = pg_stock_notify_event_line($event, (int)$recurrence, pg_sw_drawn_page_id(), get_request_uri());
             }
@@ -11371,7 +11380,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     ));
 
     $html = trim(_render_tree_node($tree, 0, 0));
-    $values = pg_sw_escape_token_values($values, array('__event_description', '__event_notes'));
+    $values = pg_sw_escape_token_values($values, array('__event_description', '__event_notes', '__reservation_message'));
     $html = str_replace('<!--pg-loop-slot-->', '', pg_sw_sweep_tokens(_pg_sw_fill_tokens($html, $values, $times)));
     // The pencil on the event, for whoever may edit it.
     if ($shown && pg_sw_edit_chips_on()) {
