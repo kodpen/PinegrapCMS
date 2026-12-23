@@ -265,6 +265,12 @@ function pg_sa_flags($has_recipient, $multi_recipient, $has_arrival_dates, $has_
  * several addresses (the checkout: each recipient and the billing address)
  * switches each pair on its own; the label moves to the one shown.
  *
+ * A browser or a password manager fills the state and the country together:
+ * a state that arrived within a second before the country, or while no
+ * country was picked, is kept and chosen in the new pick list by its code or
+ * its name, and one written into the text box after the pick list took over
+ * is chosen there. A state of the country left behind is still emptied.
+ *
  * @param string $form_id
  * @param array  $states   country code => list of [code, name]
  * @param array  $zip      country codes that require a zip code
@@ -284,14 +290,21 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         . 'if(!c)return;'
         . 'function lab(from,to){if(!from||!to||!from.id||!to.id)return;'
         .   'f.querySelectorAll("label[for=\""+from.id+"\"]").forEach(function(x){x.htmlFor=to.id;});}'
-        . 'function sync(first){var s=d.states[c.value];'
-        .   'if(l&&s){var keep=first?(l.value||(t?t.value:"")):"";l.innerHTML="";l.appendChild(new Option("",""));'
-        .     's.forEach(function(r){l.appendChild(new Option(r[1],r[0]));});l.value=keep;'
+        . 'var cur=c.value,at=0;'
+        . 'function fold(v){return String(v||"").replace(/[\u0130I\u0131]/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}'
+        . 'function pick(v){var i,o=l.options;for(i=0;i<o.length;i++)if(o[i].value===v)return v;'
+        .   'for(i=0;i<o.length;i++)if(v&&(fold(o[i].text)===fold(v)||fold(o[i].value)===fold(v)))return o[i].value;return "";}'
+        . 'function sync(first){var s=d.states[c.value],on=l&&l.name?l:t,v=on?on.value:"",'
+        .   'keep=first?((l&&l.value)||(t?t.value:"")):(c.value===cur||(on===t&&(cur===""||Date.now()-at<1000))?v:"");cur=c.value;'
+        .   'if(l&&s){l.innerHTML="";l.appendChild(new Option("",""));'
+        .     's.forEach(function(r){l.appendChild(new Option(r[1],r[0]));});l.value=pick(keep);'
         .     'l.name=d.name;l.hidden=false;l.required=c.required;'
         .     'if(t){t.name="";t.hidden=true;t.required=false;lab(t,l);}}'
-        .   'else if(t){if(!first)t.value="";t.name=d.name;t.hidden=false;'
+        .   'else if(t){if(!first)t.value=keep;t.name=d.name;t.hidden=false;'
         .     'if(l){l.name="";l.hidden=true;l.required=false;lab(l,t);}}'
         .   'if(z)z.required=c.required&&d.zip.indexOf(c.value)!==-1;}'
+        . 'if(t)["input","change"].forEach(function(y){t.addEventListener(y,function(){if(y==="input")at=Date.now();'
+        .   'if(!l||!l.name||!t.value)return;var k=pick(t.value);if(k!==""&&k!==l.value){l.value=k;l.dispatchEvent(new Event("change",{bubbles:true}));}});});'
         . 'c.addEventListener("change",function(){sync(false);});sync(true);'
         . 'f.addEventListener("change",function(e){var m=e.target&&e.target.name&&/^custom_arrival_date_(\d+)$/.exec(e.target.name);'
         .   'if(!m||!e.target.value)return;var r=f.querySelector("input[name=arrival_date][value=\""+m[1]+"\"]");if(r)r.checked=true;});'

@@ -1533,6 +1533,10 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
         if ($field['required'] and (($field['type'] != 'check box') or (count($options) == 1))) {
             $required = 'true';
         }
+        // What the browser may fill in by itself: on a custom or billing form,
+        // which asks for the visitor's own details.
+        $autocomplete = in_array($form_type, array('custom', 'billing'), true)
+            ? pg_cf_autocomplete($field['type'], $field['contact_field'] ?? '') : '';
         // prepare to output field
         switch ($field['type']) {
             case 'text box':
@@ -1570,6 +1574,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                         <td>' . $liveform->output_field(array(
                                 'type' => $type,
                                 'name' => $html_field_name,
+                                'autocomplete' => $autocomplete,
                                 'value' => $default_value,
                                 'size' => $field['size'],
                                 'maxlength' => $field['maxlength'],
@@ -1657,6 +1662,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                         <td style="vertical-align: top">' . $liveform->output_field(array(
                                 'type' => 'select',
                                 'name' => $html_field_name,
+                                'autocomplete' => $autocomplete,
                                 'value' => $default_value,
                                 'options' => $pick_list_options,
                                 'size' => $field['size'],
