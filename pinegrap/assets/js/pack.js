@@ -126,12 +126,15 @@
     }
 
     // A closed pack: its pill (Packed, or Short), what followed as rows,
-    // and "Next order" in focus.
+    // and "Next order" in focus. What the buyer wrote stays under it: a
+    // parcel of one product closes before its card is written.
     function drawDone(rows, short) {
         var card = document.createElement('div');
         var pill = document.createElement('span');
         var list = document.createElement('ul');
         var next = document.createElement('a');
+        var notes = root.querySelectorAll('[data-pg-pack-note]');
+        var lines = document.createElement('ul');
 
         stopCamera();
         card.className = 'pg-card pg-look-pad';
@@ -174,6 +177,17 @@
 
         root.textContent = '';
         root.appendChild(card);
+        lines.className = 'pg-pack-lines';
+
+        Array.prototype.forEach.call(notes, function (note) {
+            (note.tagName === 'LI' ? lines : root).appendChild(note);
+        });
+
+        if (notes.length) {
+            card.classList.add('mb-4');
+            root.appendChild(lines);
+        }
+
         next.focus();
     }
 

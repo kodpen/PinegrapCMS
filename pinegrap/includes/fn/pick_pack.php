@@ -923,8 +923,15 @@ function pg_pack_lines_build(array $items, $stored)
             continue;
         }
 
+        $item_id = (int) (isset($item['item_id']) ? $item['item_id'] : 0);
+
         if ($id > 0 && isset($at[$id])) {
             $lines[$at[$id]]['quantity'] += $quantity;
+
+            if ($item_id > 0 && !in_array($item_id, $lines[$at[$id]]['items'], true)) {
+                $lines[$at[$id]]['items'][] = $item_id;
+            }
+
             continue;
         }
 
@@ -937,6 +944,7 @@ function pg_pack_lines_build(array $items, $stored)
             'code' => (string) (isset($item['code']) ? $item['code'] : ''),
             'options' => isset($item['options']) ? (array) $item['options'] : array(),
             'image' => (string) (isset($item['image']) ? $item['image'] : ''),
+            'items' => ($item_id > 0) ? array($item_id) : array(),
         );
 
         if ($id > 0) {

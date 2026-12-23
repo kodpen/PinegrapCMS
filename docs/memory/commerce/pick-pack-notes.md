@@ -5,9 +5,9 @@ module: pack
 ---
 
 ## What does the packer see of what the buyer wrote?
-- "Written for this parcel": a card right under the scan card with this recipient's shipping form answers (a gift note), whole, with their line ends. No answer, no card.
+- "Buyer's note": a card right under the scan card with this recipient's shipping form answers (a gift note), whole, with their line ends. No answer, no card.
 - A product form's answers stand in the line they belong to, under its name and count; a line answered more than once numbers them "1 of 2". Two order lines of one product are one pack line, so both lines' answers are in it; a bundle's answers are in its first component's line.
-- An amber pill beside the unit count leads to them, so a phone's first screen holds the scan field and the word that something is written.
+- An amber pill "Read the buyer's note" beside the unit count leads to them, so a phone's first screen holds the scan field and the word that something is written.
 - Before, neither was read: who packed from the screen without printing the slip sent a present without its card.
 
 ## What stays after the last scan?

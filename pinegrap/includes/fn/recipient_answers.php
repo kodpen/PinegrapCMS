@@ -49,7 +49,7 @@ function pg_recipient_answers_rows($ship_to_id)
  * named as it was stored with the answer.
  *
  * @param array $rows as pg_recipient_answers_rows() returns them
- * @return array rows of label, data, type
+ * @return array rows of label, data, type, file_name ('' for no file)
  */
 function pg_recipient_answers_join($rows)
 {
@@ -68,6 +68,7 @@ function pg_recipient_answers_join($rows)
 
         if (isset($answers[$key])) {
             $answers[$key]['data'] .= ', ' . $data;
+            $answers[$key]['file_name'] = '';
             continue;
         }
 
@@ -77,6 +78,7 @@ function pg_recipient_answers_join($rows)
             'label' => ($label !== '') ? $label : (string) ($row['name'] ?? ''),
             'data'  => $data,
             'type'  => (string) ($row['type'] ?? ''),
+            'file_name' => (string) ($row['file_name'] ?? ''),
         );
     }
 
@@ -133,13 +135,16 @@ function pg_recipient_city_line($district, $city)
  *
  * @param int|string $ship_to_id
  * @return array order_item_id, product_name, quantity_number, form_field_id,
- *               data, name, type, label ('' for a deleted field)
+ *               data, name, type, label ('' for a deleted field), file_name
+ *               (NULL when the answer holds no file)
  */
 function pg_recipient_line_rows($ship_to_id)
 {
     if ((int) $ship_to_id <= 0) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
     $rows = db_items(
         "SELECT
@@ -150,7 +155,8 @@ function pg_recipient_line_rows($ship_to_id)
             form_data.data,
             " . pg_form_data_name_sql() . " AS name,
             form_data.type,
-            COALESCE(form_fields.label, '') AS label
+            COALESCE(form_fields.label, '') AS label,
+            " . pg_pfu_order_file_name_sql() . " AS file_name
         FROM order_items
         INNER JOIN form_data ON form_data.order_item_id = order_items.id
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -197,4 +203,42 @@ function pg_recipient_line_notes($rows)
     }
 
     return $notes;
+}
+
+/**
+ * The product form answers by order line and piece, for a screen that shows
+ * them beside the line.
+ *
+ * @param array $rows as pg_recipient_line_rows() returns them
+ * @return array order_item_id => 'count' (the highest piece answered) and
+ *               'forms' (piece => pg_recipient_answers_join() rows, a piece
+ *               left empty is not there); a line with no answer is not there
+ */
+function pg_recipient_line_forms($rows)
+{
+    $pieces = array();
+
+    foreach ((array) $rows as $row) {
+        $pieces[(int) $row['order_item_id']][max(1, (int) $row['quantity_number'])][] = $row;
+    }
+
+    $lines = array();
+
+    foreach ($pieces as $item_id => $forms) {
+        $line = array('count' => max(array_keys($forms)), 'forms' => array());
+
+        foreach ($forms as $number => $form_rows) {
+            $answers = pg_recipient_answers_join($form_rows);
+
+            if ($answers) {
+                $line['forms'][$number] = $answers;
+            }
+        }
+
+        if ($line['forms']) {
+            $lines[$item_id] = $line;
+        }
+    }
+
+    return $lines;
 }
