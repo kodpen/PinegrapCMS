@@ -3265,6 +3265,13 @@ function ws_change_delete_blocked($type, $record)
         return lang('This contact belongs to a user account and is not deleted from here.');
     }
 
+    // The theme the site is drawn with, for desktop or for mobile.
+    if ($type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+        return pg_recycle_live_theme_refusal($record);
+    }
+
     return '';
 }
 
