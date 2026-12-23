@@ -183,3 +183,14 @@ function test_container_boxes_keep_the_comma_typed()
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_container.php');
 	pg_assert_same(2, substr_count($edit, "str_replace('.', \$decimal, (string)"), 'the stored figures show the panel\'s decimal mark');
 }
+
+// "2,5" key codes were joined into 25, and a Turkish "1.500" was refused.
+function test_key_code_quantity_is_read_as_the_panel_groups()
+{
+	$separators = pg_number_separators();
+	pg_assert_same(1500, pg_key_code_form_quantity('1' . $separators['thousands'] . '500'), 'a grouped thousand');
+	pg_assert_same(0, pg_key_code_form_quantity('2,5'), 'a fraction is no quantity');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_key_code.php');
+	pg_assert_same(1, preg_match("/'type' => 'text',\s+'id' => 'quantity'/", $source), 'the box keeps what is typed');
+}
