@@ -34,7 +34,7 @@ function test_comment_delete_selected_on_the_list()
 	pg_assert_contains('action="delete_comments.php" method="post"', $list);
 	pg_assert_contains('get_token_field()', $list);
 	pg_assert_contains('<input type="hidden" name="selection">', $list);
-	pg_assert_contains('value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="', $list);
+	pg_assert_contains('value="Delete Selected" class="pg-button pg-button-ghost pg-button-sm is-deleting" data-confirm-content="', $list);
 	pg_assert_contains('JSON.stringify(event.detail.payload)', $list);
 }
 

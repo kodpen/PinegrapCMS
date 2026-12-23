@@ -226,7 +226,7 @@ print
             <form name="form" action="delete_comments.php" method="post" class="disable_shortcut">
                 ' . get_token_field() . '
                 <input type="hidden" name="selection">
-                ' . pg_list_table_html($list['source'], $list['page'], lang('Comments'), '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h(lang(array('string' => 'WARNING: Selected {var:1} will be permanently deleted.', 'vars' => array(lang('comments'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>') . '
+                ' . pg_list_table_html($list['source'], $list['page'], lang('Comments'), '<button type="button" value="Delete Selected" class="pg-button pg-button-ghost pg-button-sm is-deleting" data-confirm-content="' . h(lang(array('string' => 'WARNING: Selected {var:1} will be permanently deleted.', 'vars' => array(lang('comments'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>') . '
             </form>
         </div>
     </div>
