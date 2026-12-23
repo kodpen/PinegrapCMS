@@ -9846,7 +9846,7 @@
     "The version before the bundle is no longer kept in the page's History.": "La versión anterior al conjunto ya no se conserva en el Historial de la página.",
     "The version before this edit has no picture yet. Try again in a moment.": "La versión anterior a esta edición aún no tiene imagen. Inténtelo de nuevo en un momento.",
     "The version in the database ({var:1}) is not part of this package, so the upgrade is not offered. Correct the version in the config table, or install the site again.": "La versión de la base de datos ({var:1}) no forma parte de este paquete, así que no se ofrece la actualización. Corrija la versión en la tabla config o instale el sitio de nuevo.",
-    "The version is back in the note. Undo takes it back again.": "La versión está de vuelta en la nota. Deshacer la retira otra vez.",
+    "The version is back in the note. What it replaced is among the earlier versions.": "La versión está de vuelta en la nota. Lo que reemplazó está entre las versiones anteriores.",
     "The version is back.": "La versión está de vuelta.",
     "The version of the app and the device you use, with a screenshot if it helps.": "La versión de la aplicación y el dispositivo que usa, con una captura de pantalla si ayuda.",
     "The version of the app it applies to": "La versión de la aplicación a la que se aplica",
