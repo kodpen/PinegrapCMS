@@ -86364,6 +86364,10 @@ const StyleDesigner = (function () {
         var worn = _sdThemeWornLook();
         if (doc.documentElement.getAttribute('data-pg-look') !== worn) doc.documentElement.setAttribute('data-pg-look', worn);
         var want = _sdThemeAssets();
+        // Without the bridge the inks of a dark page have a file of their own;
+        // linked whatever the mode, since the canvas can be turned dark.
+        var th = _sdThemes();
+        if (!want.length && th && th.darkText && _sdUsesBootstrap()) want.push({ id: 'pg-dark-text', url: th.darkText });
         var sig = want.map(function (a) { return a.id + '|' + (a.url || ('css:' + a.css.length + ':' + a.css.slice(-80))); }).join(';');
         var anchor = null;
         Array.prototype.forEach.call(doc.head.querySelectorAll('link[rel="stylesheet"]'), function (l) {
@@ -87298,6 +87302,11 @@ const StyleDesigner = (function () {
         // The look and the palette follow the last Bootstrap link: the
         // framework's here, or the assets panel's Bootstrap row below.
         var _pvTheme = _sdThemeHeadHtml('        ');
+        // Without them, the inks of a dark page, as on the canvas (_sdThemeApply()).
+        var _pvThemes = _sdThemes();
+        if (!_pvTheme && _pvThemes && _pvThemes.darkText && _sdUsesBootstrap()) {
+            _pvTheme = '        <link rel="stylesheet" id="pg-dark-text" href="' + _thAttr(_pvThemes.darkText) + '">';
+        }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
             (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
