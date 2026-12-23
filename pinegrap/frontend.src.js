@@ -4290,6 +4290,20 @@ var software = {
 
         purchase_now_button.attr('data-label', label);
 
+        // A page without a card number field (only offline payment, an outside payment page,
+        // a gift card) has no payment card fields to require.
+        function require_card_fields(required) {
+
+            if (!payment_card) {
+                return;
+            }
+
+            card_number.prop('required', required);
+            expiration.prop('required', required);
+            cardholder.prop('required', required);
+            card_verification_number.prop('required', required);
+        }
+
         function update() {
 
             // First check for a value from a hidden payment method field, in case there are no
@@ -4306,16 +4320,7 @@ var software = {
 
                 software_$('.credit_debit_card').slideDown();
 
-                card_number.prop('required', true);
-                expiration.prop('required', true);
-
-                if (cardholder.length) {
-                    cardholder.prop('required', true);
-                }
-
-                if (card_verification_number.length) {
-                    card_verification_number.prop('required', true);
-                }
+                require_card_fields(true);
 
                 // If a surcharge is enabled, then add it.
                 if (software_$('.surcharge_row').length) {
@@ -4332,16 +4337,7 @@ var software = {
 
                 software_$('.credit_debit_card').slideUp();
 
-                card_number.prop('required', false);
-                expiration.prop('required', false);
-
-                if (cardholder.length) {
-                    cardholder.prop('required', false);
-                }
-
-                if (card_verification_number.length) {
-                    card_verification_number.prop('required', false);
-                }
+                require_card_fields(false);
 
                 // If a surcharge is enabled, then remove it.
                 if (software_$('.surcharge_row').length) {
