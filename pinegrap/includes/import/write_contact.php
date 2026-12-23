@@ -6,7 +6,8 @@
  * importers.php), used by the Shopify, Squarespace and Wix contacts files.
  *
  * - An address an existing contact holds is not written again: the item is
- *   skipped and named, the existing contact is left as it is.
+ *   skipped and named, the existing contact is left as it is but for a no
+ *   to marketing e-mail in the row (pg_import_skipped_contact()).
  * - opt_in is what the export says the person accepted, and a consent log
  *   line (source "import") records it, granted or refused, as exported.
  * - Each tag is a contact group, found by name or made; a group filled by
@@ -115,6 +116,7 @@ function pg_import_contact_from_columns($columns, $pairs)
 
     $data['email_address'] = mb_strtolower($data['email_address']);
     $data['opt_in'] = pg_import_contact_subscribed($cell('opt_in'));
+    $data['opt_out'] = pg_import_contact_unsubscribed($cell('opt_in'));
     $labels = $cell('tags');
     $data['tags'] = array_values(array_unique(array_filter(array_map('trim', explode((strpos($labels, ';') !== false) ? ';' : ',', $labels)), 'strlen')));
 
@@ -132,6 +134,18 @@ function pg_import_contact_from_columns($columns, $pairs)
 function pg_import_contact_subscribed($cell)
 {
     return in_array(mb_strtolower(trim((string) $cell)), array('subscribed', 'yes', 'true', '1'), true);
+}
+
+/**
+ * Whether a subscription cell says no: "Unsubscribed", no, false or 0. An
+ * empty cell, never subscribed, not set and pending are no answer. Pure.
+ *
+ * @param string $cell
+ * @return bool
+ */
+function pg_import_contact_unsubscribed($cell)
+{
+    return in_array(mb_strtolower(trim((string) $cell)), array('unsubscribed', 'no', 'false', '0'), true);
 }
 
 /**
@@ -270,6 +284,64 @@ function pg_import_write_contact($item, $import)
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows(array($contact_id)));
 
     return array('result' => 'made', 'id' => $contact_id, 'reason' => '');
+}
+
+/**
+ * What a skipped row still says: its no to marketing e-mail opts out the
+ * contacts of the address, as Import Contacts and Import Users do, since the
+ * site would go on mailing somebody who refused. It counts once: a no an
+ * import has recorded for the address already is not news, so the same file
+ * uploaded again takes nobody off who has subscribed since.
+ *
+ * @param array $item
+ * @param array $import
+ * @return string the sentence for the report, '' when nobody was opted out
+ */
+function pg_import_skipped_contact($item, $import)
+{
+    $data = (array) ($item['data'] ?? array());
+
+    if (isset($data['columns']) && is_array($data['columns'])) {
+        $data = pg_import_contact_from_columns($data['columns'], pg_import_contact_pairs((array) ($import['mapping'] ?? array())));
+    }
+
+    $address = pg_import_contact_values($data, pg_import_contact_lengths())['email_address'];
+
+    if (empty($data['opt_out']) || ($address === '')) {
+        return '';
+    }
+
+    $token = pg_privacy_person_token($address);
+
+    if (($token !== '') && pg_consent_log_ready() && ((int) db_value("SELECT COUNT(*) FROM consent_log
+        WHERE person_token = '" . e($token) . "' AND channel = 'email' AND purpose = 'marketing' AND status = 'refused' AND source = 'import'") > 0)) {
+        return '';
+    }
+
+    $contact_id = pg_contact_of_address($address);
+
+    if ($contact_id <= 0) {
+        return '';
+    }
+
+    if (!function_exists('pg_contact_import_refuse_address')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+    }
+
+    $changed = pg_contact_import_refuse_address($address, 0, array());
+
+    pg_consent_log_record(array(
+        'channel'    => 'email',
+        'purpose'    => 'marketing',
+        'status'     => 'refused',
+        'source'     => 'import',
+        'email'      => $address,
+        'contact_id' => $contact_id,
+        'ip'         => '',
+        'user_agent' => '',
+    ));
+
+    return $changed ? lang('The file says no to marketing e-mail, so the contact was opted out.') : '';
 }
 
 /**
