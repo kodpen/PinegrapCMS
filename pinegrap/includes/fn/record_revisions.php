@@ -913,6 +913,40 @@ function pg_record_revision_file_names($value_sets)
 }
 
 /**
+ * How many fields a revision holds an answer for that the form no longer
+ * has: nothing can show or restore those. Pure.
+ *
+ * @param array $fields form_fields rows: id
+ * @param array $values pg_record_revision_decode() of the revision
+ * @return int
+ */
+function pg_record_revision_removed_fields($fields, $values)
+{
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        $ids[(string) (int) $field['id']] = true;
+    }
+
+    return count(array_filter(array_diff_key((array) $values, $ids)));
+}
+
+/**
+ * The sentence for the answers of fields the form no longer has, '' for none.
+ *
+ * @param int $count pg_record_revision_removed_fields()
+ * @return string
+ */
+function pg_record_revision_removed_fields_text($count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return lang(array('string' => 'This revision also holds answers to fields the form no longer has ({var:1}). They cannot be brought back.', 'vars' => array((int) $count)));
+}
+
+/**
  * Fills the edit form with a revision's values (fields the revision has no
  * value for are emptied; files and signatures are left to the save) and
  * returns what the screen says about the fields that are not filled.
@@ -957,6 +991,12 @@ function pg_record_revision_load($liveform, $form_id, $page_id, $revision, $fill
         } elseif ($status === 'kept') {
             $notes[] = lang(array('string' => '{var:1}: not restored, the current value stays.', 'vars' => array(h($label))));
         }
+    }
+
+    $removed = pg_record_revision_removed_fields_text(pg_record_revision_removed_fields($fields, $values));
+
+    if ($removed !== '') {
+        $notes[] = $removed;
     }
 
     // A rows field's list goes to its rows editor, as far as its rows exist.
@@ -1116,7 +1156,10 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
     $record  = json_decode((string) $revision['record_json'], true);
     $now     = (string) db_value("SELECT address_name FROM forms WHERE id = '" . (int) $form_id . "' LIMIT 1");
 
-    $rows = pg_record_revision_compare(pg_record_revision_form_fields($page_id), $values, $current);
+    $fields  = pg_record_revision_form_fields($page_id);
+    $removed = pg_record_revision_removed_fields_text(pg_record_revision_removed_fields($fields, $values));
+
+    $rows = pg_record_revision_compare($fields, $values, $current);
 
     array_unshift($rows, array(
         'label'    => lang('Address Name'),
@@ -1153,6 +1196,7 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
                 <tbody>' . $out . '</tbody>
             </table>
         </div>
+        ' . (($removed !== '') ? '<p class="pg-text-2">' . $removed . '</p>' : '') . '
         <a class="pg-button pg-button-quiet" href="' . h($base . '&revision=' . $no) . '">' . lang(array('string' => 'Load revision {var:1}', 'vars' => array($no))) . '</a>';
 }
 

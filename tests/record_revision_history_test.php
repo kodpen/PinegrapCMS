@@ -116,3 +116,15 @@ function test_record_revision_history_value_text()
 	$text = pg_record_revision_value_text(array(str_repeat('ç', 400)), array());
 	pg_assert_same(301, mb_strlen($text), 'cut at 300 characters and an ellipsis');
 }
+
+// The answers a revision holds for fields the form no longer has are counted,
+// so the loaded form says they do not come back.
+function test_record_revision_history_removed_fields()
+{
+	$fields = _record_revision_history_fields();
+	$values = array('3' => array('Old'), '77' => array('red'), '78' => array(array('file_id' => 9)));
+
+	pg_assert_same(2, pg_record_revision_removed_fields($fields, $values));
+	pg_assert_same(0, pg_record_revision_removed_fields($fields, array('3' => array('Old'))));
+	pg_assert_same(0, pg_record_revision_removed_fields($fields, array('77' => array())), 'no answer, nothing lost');
+}
