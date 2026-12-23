@@ -2835,7 +2835,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // best sellers and the payment methods under it, read when it opens
     // (view_orders.php?summary=1). Open or closed is the person's, kept in
     // the browser as the list's columns are.
+    // Paper leaves the button bar out, and the period with it: a line only
+    // paper shows names it above the figures.
     $output_order_stats = '
+                <p class="d-none pg-print-block mb-3">' . h(lang('Period')) . ': ' . $output_date_range_time . '</p>
                 <section class="pg-card pg-figure-strip" aria-label="' . h(lang('Figures')) . '">'
                     . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')
                     . $strip_cell($filter_totals, h(lang('Total Sales Amount')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_total', '', $change_total)

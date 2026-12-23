@@ -99,3 +99,13 @@ function test_month_figures_online_total_says_all_time()
 	$orders = _month_figures_source('view_orders.php');
 	pg_assert_contains("\$strip_cell(\$online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')", $orders, 'all time, in its label');
 }
+
+// The period stands in the button bar, which paper leaves out.
+function test_month_figures_printed_orders_list_names_its_period()
+{
+	$orders = _month_figures_source('view_orders.php');
+	$start = strpos($orders, '$output_order_stats = \'');
+	$end = strpos($orders, '<section class="pg-card pg-figure-strip"', (int) $start);
+	pg_assert_contains('<p class="d-none pg-print-block', substr($orders, (int) $start, (int) $end - (int) $start), 'a line for paper above the figures');
+	pg_assert_contains("lang('Period')) . ': ' . \$output_date_range_time", substr($orders, (int) $start, (int) $end - (int) $start), 'the period as the button bar names it');
+}
