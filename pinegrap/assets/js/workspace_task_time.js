@@ -565,19 +565,26 @@
 
                 data.invoices.forEach(function (invoice) {
                     var line = h.el('div', 'ws-task-time-row');
-                    var label = h.el(invoice.url ? 'a' : 'span', 'ws-grow', invoice.label);
+                    var main = h.el('div', 'ws-grow');
+                    var label = h.el(invoice.url ? 'a' : 'span', '', invoice.label);
 
                     if (invoice.url) {
                         label.href = invoice.url;
                     }
 
-                    line.appendChild(label);
+                    main.appendChild(label);
+
+                    if (invoice.note) {
+                        main.appendChild(h.el('div', 'small fg-secondary', invoice.note));
+                    }
+
+                    line.appendChild(main);
                     line.appendChild(h.el('span', 'ws-task-time-amount', invoice.time_label));
 
                     if (invoice.can_unlink) {
                         var unlink = h.button('pg-icon-button pg-icon-button-sm', '', 'bi-link-45deg', h.t('tt_unlink'));
                         unlink.addEventListener('click', function () {
-                            h.ask(h.t('tt_unlink_confirm'), h.t('tt_unlink'), true).then(function (yes) {
+                            h.ask(invoice.confirm, h.t('tt_unlink'), true).then(function (yes) {
                                 if (!yes) {
                                     return;
                                 }

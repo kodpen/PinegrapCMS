@@ -896,17 +896,13 @@ function ws_task_time_channel($viewer, $user, $channel)
     foreach ((array) db_items("SELECT tt.invoice_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes " . $from . " AND tt.invoice_id > 0 GROUP BY tt.invoice_id ORDER BY tt.invoice_id DESC LIMIT 20") as $row) {
         $invoice = db_item("SELECT id, status, full_number FROM erp_invoices WHERE id = '" . (int) $row['invoice_id'] . "'");
 
-        if (!is_array($invoice)) {
-            $state = lang('Deleted');
-        } elseif ((string) $invoice['status'] === 'draft') {
-            $state = lang('Draft');
-        } else {
-            $state = (string) $invoice['full_number'];
-        }
+        $state = ws_task_time_invoice_state($invoice);
 
         $invoices[] = array(
             'id'         => (int) $row['invoice_id'],
-            'label'      => lang(array('string' => 'Invoice #{var:1} · {var:2}', 'vars' => array((int) $row['invoice_id'], $state))),
+            'label'      => lang(array('string' => 'Invoice #{var:1} · {var:2}', 'vars' => array((int) $row['invoice_id'], $state['label']))),
+            'note'       => $state['note'],
+            'confirm'    => $state['confirm'],
             'entries'    => (int) $row['entries'],
             'minutes'    => (int) $row['minutes'],
             'time_label' => ws_task_time_label($row['minutes']),
@@ -931,6 +927,44 @@ function ws_task_time_channel($viewer, $user, $channel)
         'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
         'today'          => date('Y-m-d'),
         'month_start'    => date('Y-m-01'),
+    );
+}
+
+/**
+ * What the card says of an invoice time went on: its state, a note where
+ * the time waits for the tie to be undone (the invoice was cancelled or its
+ * draft deleted, so nobody is billed for it and "Unbilled" does not count
+ * it), and the question asked before the tie is undone. Pure.
+ *
+ * @param array|null $invoice erp_invoices row (status, full_number)
+ * @return array label, note, confirm
+ */
+function ws_task_time_invoice_state($invoice)
+{
+    $status = is_array($invoice) ? (string) $invoice['status'] : '';
+
+    if ($status === 'draft') {
+        return array(
+            'label'   => lang('Draft'),
+            'note'    => '',
+            'confirm' => lang('Undo the tie of this time to the draft? The draft keeps its lines: delete it, or the same time can be billed twice.'),
+        );
+    }
+
+    $gone = ($status === '') || ($status === 'cancelled');
+
+    if ($status === '') {
+        $label = lang('Deleted');
+    } elseif ($status === 'cancelled') {
+        $label = lang(array('string' => '{var:1} cancelled', 'vars' => (string) $invoice['full_number']));
+    } else {
+        $label = (string) $invoice['full_number'];
+    }
+
+    return array(
+        'label'   => $label,
+        'note'    => $gone ? lang('This time is not billed. Undo the tie to invoice it again.') : '',
+        'confirm' => lang('Undo the tie of this time to the invoice? The time can be invoiced again.'),
     );
 }
 
@@ -1489,7 +1523,6 @@ function ws_task_time_js_strings()
         'tt_by_person'       => lang('By person'),
         'tt_invoices'        => lang('On invoices'),
         'tt_unlink'          => lang('Undo the tie'),
-        'tt_unlink_confirm'  => lang('Undo the tie of this time to the invoice? The time can be invoiced again.'),
         'tt_unlinked'        => lang('The tie was undone.'),
         'tt_invoice'         => lang('Create an invoice draft'),
         'tt_invoice_help'    => lang('The unbilled billable time between the two days, one line per task, the hours as the quantity. The draft is not issued.'),

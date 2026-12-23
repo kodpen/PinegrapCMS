@@ -42,3 +42,29 @@ function test_hourly_consultant_hours_keep_the_stored_places()
 		pg_assert_same(erp_quantity_round($minutes / 60), ws_task_time_hours($minutes), $minutes . ' minutes');
 	}
 }
+
+// A cancelled invoice kept its number alone on the card, as one that stands,
+// while its hours were counted neither as unbilled nor on a bill.
+function test_hourly_consultant_card_says_an_invoice_is_cancelled()
+{
+	$issued = ws_task_time_invoice_state(array('status' => 'issued', 'full_number' => 'PGF2026000000001'));
+	$cancelled = ws_task_time_invoice_state(array('status' => 'cancelled', 'full_number' => 'PGF2026000000001'));
+
+	pg_assert_same('PGF2026000000001', $issued['label']);
+	pg_assert_same('', $issued['note']);
+	pg_assert_same(lang(array('string' => '{var:1} cancelled', 'vars' => 'PGF2026000000001')), $cancelled['label']);
+	pg_assert_true($cancelled['note'] !== '', 'the hours wait for the tie to be undone');
+	pg_assert_same($cancelled['note'], ws_task_time_invoice_state(null)['note'], 'a deleted draft');
+	pg_assert_same('', ws_task_time_invoice_state(array('status' => 'draft', 'full_number' => ''))['note']);
+}
+
+// Undone while the draft stands, the same hours can go on a second draft and
+// both can be issued: the question says so for a draft, and only for one.
+function test_hourly_consultant_undoing_a_drafts_tie_warns()
+{
+	$draft = ws_task_time_invoice_state(array('status' => 'draft', 'full_number' => ''));
+	$cancelled = ws_task_time_invoice_state(array('status' => 'cancelled', 'full_number' => 'PGF1'));
+
+	pg_assert_true($draft['confirm'] !== $cancelled['confirm']);
+	pg_assert_same($cancelled['confirm'], ws_task_time_invoice_state(null)['confirm']);
+}
