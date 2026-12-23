@@ -12,7 +12,8 @@ module: files
 ## What was wrong before?
 - On a full disk the part that fitted stayed in `data/files` under the name, with no record: it took up the last room and no screen listed it (#18054, #18055).
 
-## Which doors do not use it?
-- The File Manager's own upload (`handle_upload.php`), a folder paste (`pg_explorer_copy_folder()`), the SVG conversion of the file window and the API's upload: a failed INSERT there leaves the file. Their copies are whole or absent.
+## Which other doors write the row through it?
+- The File Manager's own upload (`handle_upload.php`), a folder paste (`pg_explorer_copy_folder()`), the copy an SVG conversion makes in the file window (`handle_file_window.php`) and the API's `POST /files`. A folder paste names the file it could not record and goes on with the rest.
+- Before, a failed INSERT there ended the request with the file on the disk and no record.
 
 Tests: `tests/file_store_whole_test.php`. Related: docs/memory/platform/disk-full-hunt.md
