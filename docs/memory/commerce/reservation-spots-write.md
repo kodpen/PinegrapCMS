@@ -20,6 +20,6 @@ module: reservation_spots
 - `pg_reservation_spots_recount()`: the event's initial places less what the date's lines in placed, non-cancelled orders hold. A line holds the places it got (`places_taken`), every place asked when that is NULL, less what its refunded returns opened. Edit Event's changed size (`calendar_event_changed.php`) reads the same recount.
 - The write reads the initial places from the event itself; a caller need not pass them. An event that is gone has no recount: the smallest row counts.
 - The status and the refund are stored before the places move, so the recount already has a cancel and a refund in it. An order taking or restored is left out of it and its places are taken after.
-- Before: the recount took off the places asked, and a cancel, refund or restore passed no initial places, so such a date counted from 0 and showed only the places just given back, or none after a restore.
+- Before (PR #18777): the recount took off the places asked and forgot refunds; a cancel, refund or restore passed no initial places, so such a date showed only the places just given back, or none after a restore (whose line then kept `places_taken` 0); a new order was taken off twice.
 
 Related: docs/memory/commerce/order-completion-stock-and-spots.md, docs/memory/commerce/event-tickets-waiting-list.md
