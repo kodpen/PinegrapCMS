@@ -82,6 +82,44 @@ function test_closed_for_a_holiday_quiet_reads_whole_days_only()
 	pg_assert_contains('ws_quiet_hours_off_dates($user_id, $now)', pg_test_function_source('ws_quiet_hours_delay'), 'every push asks it');
 }
 
+function test_closed_for_a_holiday_digest_working_days()
+{
+	$off = closed_for_a_holiday_test_days();
+	$day_off = function ($date) use ($off) {
+		return (isset($off[$date]) || ((int) date('N', strtotime($date)) > 5)) ? 'closed' : '';
+	};
+	$paid = mktime(10, 0, 0, 12, 29, 2026);
+
+	pg_assert_same(0, ws_digest_sheet_working_days($paid, mktime(9, 0, 0, 1, 4, 2027), $day_off), 'paid on the last open day: nothing has passed on the first one');
+	pg_assert_same(2, ws_digest_sheet_working_days($paid, mktime(9, 0, 0, 1, 7, 2027), $day_off), 'Monday and Tuesday; the Wednesday is closed');
+
+	// The one midnight of the queries agrees with the count on every day.
+	for ($day = 4; $day <= 12; $day++) {
+		$now = mktime(9, 0, 0, 1, $day, 2027);
+		$before = ws_digest_sheet_two_working_days($now, $day_off);
+
+		for ($back = 0; $back <= 20; $back++) {
+			$since = mktime(10, 0, 0, 1, $day - $back, 2027);
+			pg_assert_same(ws_digest_sheet_working_days($since, $now, $day_off) > 2, $since < $before, date('Y-m-d', $since) . ' on ' . date('Y-m-d', $now));
+		}
+	}
+}
+
+// A week of its own counts too, and a site closed all year ends the search.
+function test_closed_for_a_holiday_digest_week_and_long_closure()
+{
+	$monday = mktime(9, 0, 0, 12, 21, 2026);
+	$sundays = function ($date) {
+		return ((int) date('N', strtotime($date)) === 7) ? 'Sunday' : '';
+	};
+
+	pg_assert_same(1, ws_digest_sheet_working_days(mktime(9, 0, 0, 12, 18, 2026), $monday, $sundays), 'Saturday is worked');
+	pg_assert_true(ws_digest_sheet_two_working_days($monday, function () {
+		return 'closed';
+	}) < $monday - 30 * 86400, 'no working day at all: no order of the last month is late');
+	pg_assert_contains("'day_off'    => 'ws_day_off'", pg_test_function_source('ws_digest_sheet_orders'), 'the sheet asks the site\'s own week and holidays');
+}
+
 // The starts of a day as clock times, for one member of staff.
 function closed_for_a_holiday_test_slots($service, $staff, $day, $events)
 {
