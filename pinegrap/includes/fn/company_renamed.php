@@ -161,6 +161,14 @@ function pg_company_renamed_stored($old, $new)
         if (db_q('UPDATE email_campaign_profiles SET from_name = ? WHERE BINARY from_name = ?', array($new_name, $old_name))) {
             $done['profiles'] = max(0, (int) mysqli_affected_rows(db::$con));
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_feeds.php');
+        $feeds = pg_product_feed_settings_parse((string) db_value('SELECT product_feeds FROM config'));
+
+        if ($feeds['seller_name'] === trim($old['organization_name'])) {
+            $feeds['seller_name'] = $new['organization_name'];
+            $done['feeds'] = pg_product_feed_settings_save($feeds);
+        }
     }
 
     return $done;
@@ -245,6 +253,10 @@ function pg_company_renamed($old)
 
     if ($done['profiles'] > 0) {
         $said['notices'][] = lang(array('string' => '{var:1} campaign profile(s) now send under the new organization name.', 'vars' => array(number_format($done['profiles']))));
+    }
+
+    if ($done['feeds']) {
+        $said['notices'][] = lang('The product feeds now name the new organization as the seller.');
     }
 
     return $said;
