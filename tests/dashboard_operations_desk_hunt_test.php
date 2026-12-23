@@ -118,10 +118,10 @@ function dashboard_operations_desk_hunt_test_paid_kept(array $orders)
 	}
 
 	$db = new PDO('sqlite::memory:');
-	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0)");
+	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 1000)");
 
 	foreach ($orders as $id => $order) {
-		$db->prepare('INSERT INTO orders VALUES (?, ?, ?)')->execute(array($id, $order[0], $order[1]));
+		$db->prepare('INSERT INTO orders (id, payment_method, paid_at) VALUES (?, ?, ?)')->execute(array($id, $order[0], $order[1]));
 	}
 
 	$st = $db->query('SELECT orders.id FROM orders WHERE (1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true) . ' ORDER BY orders.id');
@@ -179,10 +179,10 @@ function dashboard_operations_desk_hunt_test_cod_kept(array $orders, $cod_on, $o
 	}
 
 	$db = new PDO('sqlite::memory:');
-	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0, erp_on_account INT NOT NULL DEFAULT 0)");
+	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0, erp_on_account INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 1000)");
 
 	foreach ($orders as $id => $order) {
-		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?)')->execute(array($id, $order[0], $order[1], $order[2]));
+		$db->prepare('INSERT INTO orders (id, payment_method, paid_at, erp_on_account) VALUES (?, ?, ?, ?)')->execute(array($id, $order[0], $order[1], $order[2]));
 	}
 
 	$st = $db->query('SELECT orders.id FROM orders WHERE (1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true, $cod_on, $on_account_known) . ' ORDER BY orders.id');

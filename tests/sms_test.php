@@ -63,6 +63,31 @@ function test_sms_number_reads_turkish_forms()
 	}
 }
 
+// A number copied from a phone's contact card or a web page carries direction
+// marks and typographic dashes nobody sees; the country code is also typed
+// without its plus, before the trunk zero.
+function test_sms_number_reads_pasted_forms()
+{
+	$forms = array(
+		'left-to-right embedding' => "\xE2\x80\xAA+90 532 123 45 67\xE2\x80\xAC",
+		'isolate'                 => "\xE2\x81\xA8+90 532 123 45 67\xE2\x81\xA9",
+		'left-to-right mark'      => "\xE2\x80\x8E0532 123 45 67",
+		'zero-width space'        => "0532\xE2\x80\x8B1234567",
+		'byte order mark'         => "\xEF\xBB\xBF05321234567",
+		'no-break hyphen'         => "0532\xE2\x80\x91123\xE2\x80\x9145\xE2\x80\x9167",
+		'en dash'                 => "0532\xE2\x80\x93123\xE2\x80\x9345\xE2\x80\x9367",
+		'minus sign'              => "0532\xE2\x88\x92123 45 67",
+		'90 and the trunk zero'   => '90 0532 123 45 67',
+	);
+
+	foreach ($forms as $name => $typed) {
+		pg_assert_same('905321234567', pg_sms_number($typed), $name);
+		pg_assert_true(in_array(str_replace(pg_sms_number_separators(), '', $typed), pg_sms_number_variants('905321234567'), true), $name . ' is found by the lookup');
+	}
+
+	pg_assert_same('', pg_sms_number("\xE2\x80\xAA\xE2\x80\xAC"), 'marks alone are no number');
+}
+
 // Other countries need their code; national forms are read as Turkish only.
 function test_sms_number_international_needs_its_code()
 {

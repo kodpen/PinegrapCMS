@@ -174,6 +174,7 @@ $editor = array(
         'tierDuplicate'          => lang('Two tiers cannot start at the same amount.'),
         'amountMax'              => lang('An amount can be at most {var:1}.'),
         'numberMax'              => lang('A number can be at most {var:1}.'),
+        'numberWhole'            => lang('Enter a whole number.'),
         'selectMethod'           => lang('Please select at least one shipping method.'),
         'enterDates'             => lang('Please enter a start date and an end date.'),
         'dateOrder'              => lang('The end date must not be before the start date.'),

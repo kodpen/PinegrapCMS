@@ -5,8 +5,8 @@
  * A marketplace account's Pricing tab and a listing's own price
  * (2026.11.0): the tab's fields read into marketplace_price_rules rows,
  * whether a save moves the prices, and the one-time requeue a price-moving
- * save asks for, done by the general job in batches instead of in the
- * request; a listing's own price and strategy in marketplace_price_state.
+ * save or a change of the shop's tax asks for, done by the general job in
+ * batches instead of in the request; a listing's own price and strategy in marketplace_price_state.
  *
  * The functions above the "readers and writers" line are pure.
  *
@@ -316,6 +316,65 @@ function mp_pricing_requeue_step($state, $account_id, $at, $last_id, $through)
 }
 
 /**
+ * The shop's tax as the prices sent hold it, for comparing: '' while the
+ * shop charges none, else the store country's rate. Pure.
+ *
+ * @param array $state  mp_shop_tax_state()
+ * @return string
+ */
+function mp_pricing_tax_key($state)
+{
+    if (empty($state['enabled'])) {
+        return '';
+    }
+
+    return (!isset($state['zone_rate']) || ($state['zone_rate'] === false))
+        ? 'none' : number_format((float) $state['zone_rate'], 3, '.', '');
+}
+
+/**
+ * Whether the columns of a product import file hold a product's tax: a
+ * marketplace is sent the price with the tax and the rate, so a file that
+ * changes either changes what it is sent. Pure.
+ *
+ * @param array $column_names the file's column names
+ * @return bool
+ */
+function mp_pricing_tax_columns($column_names)
+{
+    return (bool) array_intersect(array('tax_rate', 'taxable'), (array) $column_names);
+}
+
+/**
+ * The accounts whose listings hold another tax than the shop charges now,
+ * and the taxes to remember. An account met for the first time is only
+ * remembered; one that is not in the list (paused, or sending no prices)
+ * keeps the tax it was last sent, so it is found when it sends again. Pure.
+ *
+ * @param array  $known        account id => mp_pricing_tax_key() last sent
+ * @param int[]  $account_ids  the accounts sending prices now
+ * @param string $key          mp_pricing_tax_key() now
+ * @return array array(account ids to send again, the taxes to remember)
+ */
+function mp_pricing_tax_moved($known, $account_ids, $key)
+{
+    $known = is_array($known) ? $known : array();
+    $moved = array();
+
+    foreach ((array) $account_ids as $account_id) {
+        $id = (string) (int) $account_id;
+
+        if (isset($known[$id]) && ((string) $known[$id] !== (string) $key)) {
+            $moved[] = (int) $account_id;
+        }
+
+        $known[$id] = (string) $key;
+    }
+
+    return array($moved, $known);
+}
+
+/**
  * The strategies a marketplace offers, strategy => label. Win and Grow
  * while winning work from a buybox read, which Trendyol answers; every
  * other marketplace (n11) keeps the rules' price.
@@ -559,6 +618,48 @@ function mp_pricing_requeue_request($account_id)
     return mp_pricing_requeue_update(function ($state) use ($account_id) {
         return mp_pricing_requeue_mark($state, $account_id, time());
     });
+}
+
+/**
+ * Ask for the listings again of every account whose prices were sent with
+ * another tax than the shop charges now. A tax zone's rate, its countries,
+ * the store's country and the Tax switch all move the price with tax inside
+ * (mp_product_price()) without any product being saved, and are written by
+ * several screens; so the general job compares instead of each writer
+ * telling it.
+ *
+ * @return int  the accounts asked for
+ */
+function mp_pricing_requeue_tax_check()
+{
+    if (!mp_pricing_ready()) {
+        return 0;
+    }
+
+    $accounts = db_values("SELECT id FROM marketplace_accounts WHERE (status = 'active') AND (push_price = 1)");
+
+    if (!$accounts) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/connectors/base.php');
+
+    $file = PG_FUNCTIONS_DIR . '/data/temp/mp_pricing_tax.json';
+    $known = @json_decode((string) @file_get_contents($file), true);
+    list($moved, $now) = mp_pricing_tax_moved($known, $accounts, mp_pricing_tax_key(mp_shop_tax_state()));
+
+    foreach ($moved as $account_id) {
+        if (!mp_pricing_requeue_request($account_id)) {
+            // Not remembered, so the next tick asks again.
+            return 0;
+        }
+    }
+
+    if ($now !== $known) {
+        @file_put_contents($file, json_encode($now), LOCK_EX);
+    }
+
+    return count($moved);
 }
 
 /**

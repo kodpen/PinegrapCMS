@@ -19,4 +19,4 @@ module: picture_translation, picture_server_draw
 
 ## What is left?
 - A Restore of an animation's version writes a version of source `restore`, so the file no longer reads as an animation (`pg_picture_tr_version_kind()`): its words are read at rest and a language may be drawn as a still. The fix belongs to the Versions drawer (`includes/fn/image_editor.php`), not this hunt.
-- A source rotated, optimized or uploaded over outside the editor keeps its drawn languages shown until the daily prune (`picture-text-translation-store.md`).
+- A source turned by the File Manager's own Rotate, or optimized, keeps its drawn languages shown until the daily prune (`picture-text-translation-store.md`). The picture menu's Rotate drops them at once (`pg_file_rotate_quarter()`).

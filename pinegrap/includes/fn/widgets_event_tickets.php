@@ -17,12 +17,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 /** The most orders the my account tickets section lists. */
 define('PG_EVENT_TICKETS_ACCOUNT_LIMIT', 50);
 
 /**
  * The signed-in member's orders that hold tickets, newest first, with how
- * many each holds, how many are still valid and the events' names.
+ * many each holds, how many are still valid (a date no longer on the
+ * calendar is not) and the events' names.
  *
  * @param int $user_id
  * @return array rows of id, order_number, order_date, tickets, valid, titles
@@ -33,7 +36,7 @@ function pg_event_tickets_account_rows($user_id)
         return array();
     }
 
-    return (array) db_items(
+    $rows = (array) db_items(
         "SELECT
             orders.id,
             orders.order_number,
@@ -52,6 +55,54 @@ function pg_event_tickets_account_rows($user_id)
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC
         LIMIT " . PG_EVENT_TICKETS_ACCOUNT_LIMIT);
+
+    if (!$rows) {
+        return array();
+    }
+
+    $groups = (array) db_items(
+        "SELECT order_id, calendar_event_id, recurrence_number, COUNT(*) AS n
+        FROM event_tickets
+        WHERE (order_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . "))
+            AND (calendar_event_id > 0)
+            AND (state = 'valid')
+        GROUP BY order_id, calendar_event_id, recurrence_number");
+
+    return pg_event_tickets_account_without_gone($rows, $groups, 'pg_calendar_event_date_gone_now');
+}
+
+/**
+ * The account rows with the tickets of dates no longer on the calendar
+ * taken out of the valid count. Pure; whether a date is gone is handed in.
+ *
+ * @param array    $rows   rows of id and valid
+ * @param array    $groups the valid tickets by order_id, calendar_event_id,
+ *                         recurrence_number, with their count n
+ * @param callable $gone   function (int $event_id, int $number): bool
+ * @return array
+ */
+function pg_event_tickets_account_without_gone(array $rows, array $groups, $gone)
+{
+    $asked = array();
+    $lost = array();
+
+    foreach ($groups as $group) {
+        $pair = (int) $group['calendar_event_id'] . '-' . (int) $group['recurrence_number'];
+
+        if (!isset($asked[$pair])) {
+            $asked[$pair] = (bool) call_user_func($gone, (int) $group['calendar_event_id'], (int) $group['recurrence_number']);
+        }
+
+        if ($asked[$pair]) {
+            $lost[(int) $group['order_id']] = ($lost[(int) $group['order_id']] ?? 0) + (int) $group['n'];
+        }
+    }
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['valid'] = max(0, (int) $row['valid'] - ($lost[(int) $row['id']] ?? 0));
+    }
+
+    return $rows;
 }
 
 /**

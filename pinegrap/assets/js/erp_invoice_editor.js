@@ -1624,6 +1624,35 @@
         });
     }
 
+    // The lines are sent as one field, lines_packed (read back by
+    // erp_invoice_form_lines_unpack()): a line has some thirteen fields, and
+    // past PHP's max_input_vars the server dropped the rest of a long
+    // document's lines. A browser without the formdata event sends the fields
+    // as they are; the lines_end mark then tells the server a cut form.
+    if (editorForm && editorForm.querySelector('[name="lines_packed"]')) {
+        editorForm.addEventListener('formdata', function (event) {
+            var packed = [];
+            var places = {};
+            var names = [];
+            event.formData.forEach(function (value, name) {
+                var match = /^lines\[(\d+)\]\[(\w+)\]$/.exec(name);
+                if (!match) {
+                    return;
+                }
+                if (!Object.prototype.hasOwnProperty.call(places, match[1])) {
+                    places[match[1]] = packed.length;
+                    packed.push({});
+                }
+                packed[places[match[1]]][match[2]] = value;
+                names.push(name);
+            });
+            names.forEach(function (name) {
+                event.formData.delete(name);
+            });
+            event.formData.set('lines_packed', JSON.stringify(packed));
+        });
+    }
+
     document.addEventListener('click', function (event) {
         if (!event.target.closest('[data-erp-product-results], .erp-product-search')) {
             closeResults();
