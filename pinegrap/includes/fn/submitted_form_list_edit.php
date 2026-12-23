@@ -251,9 +251,10 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
  * @param int    $id    forms.id
  * @param string $field a pg_submitted_form_quick_edit_columns() field
  * @param string $value pg_list_edit_request()'s value
+ * @param mixed  $list_tab the key of the page's filters (includes/fn/list_tab.php)
  * @return array the answer for pg_list_edit_reply()
  */
-function pg_submitted_form_quick_update(array $user, $id, $field, $value)
+function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_tab = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
@@ -351,8 +352,9 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
         $value = pg_submitted_form_quick_value($field, $form);
     }
 
-    // The row as the list draws it: the edited cell and Last Modified.
-    $source = pg_submitted_form_list_source($user, array());
+    // The row as the list draws it, by the filters its page shows: the edited
+    // cell and Last Modified.
+    $source = pg_submitted_form_list_source($user, array('list_tab' => $list_tab));
     $row = $source ? pg_list_table_record_row($source, $id) : null;
     $now = ($field === 'status') ? (($value === '1') ? '1' : '0') : $value;
     $answer = array('ok' => true, 'value' => $now)

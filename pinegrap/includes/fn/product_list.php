@@ -1200,7 +1200,7 @@ function pg_product_list_source($user, $params)
             return pg_product_list_rows($view, $records, $choices);
         },
         'params_out' => array('filter' => $view['filter']),
-        'edit' => array('url' => 'view_products.php', 'columns' => $quick_edit),
+        'edit' => array('url' => 'view_products.php?filter=' . rawurlencode($view['filter']), 'columns' => $quick_edit),
         'edit_on' => (is_array($params) && !empty($params['quick'])),
     ));
 }
