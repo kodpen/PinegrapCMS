@@ -420,7 +420,7 @@ foreach ($fields as $field_key => $field) {
             && ($liveform->get_field_value($field['id']) != '')
             && (pg_signature_png_from_data_url($liveform->get_field_value($field['id'])) === false)
         ) {
-            $liveform->mark_error($field['id'], lang('The signature could not be read. Please clear the box and sign again.'));
+            $liveform->mark_error($field['id'], pg_signature_refusal_message($liveform->get_field_value($field['id'])));
         }
 
         // A file the web server would run or read as its own settings is
