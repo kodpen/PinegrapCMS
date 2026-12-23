@@ -6684,6 +6684,9 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
 
             if (($action === 'add') && !in_array($product_id, $members, true)) {
                 db("INSERT INTO products_groups_xref (product, product_group, sort_order) VALUES ('" . $product_id . "', '" . $id . "', '0')");
+
+                // A variant added to a set gets the set's form.
+                pg_variant_set_form_joined($id, array($product_id));
             }
 
             if (($action === 'remove') && in_array($product_id, $members, true)) {

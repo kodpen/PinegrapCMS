@@ -172,7 +172,12 @@ if ($_POST) {
 
     $audit_before = pg_audit_fetch('products', $product_id);
 
+    $groups_before = pg_pb_product_group_ids($product_id);
+
     $result = pg_pb_update_product($product_id);
+
+    // A variant set joined through the group box gives the product its form.
+    pg_variant_set_form_joined_groups($product_id, $groups_before);
 
     pg_audit_record('update', 'products', $product_id, $audit_before);
 
