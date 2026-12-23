@@ -400,7 +400,7 @@ function get_order_receipt_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+                        $output_product_price = pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -2072,7 +2072,7 @@ function get_order_receipt_content($properties) {
 
                 // If this item is not a donation then prepare price.
                 if ($item['selection_type'] != 'donation') {
-                    $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+                    $item['price_info'] = pg_order_line_price_output($item['product_price'] * 100, $item['price'] * 100, $item['discounted'], 'html');
                 }
 
                 $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');

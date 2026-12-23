@@ -18,6 +18,18 @@
 
 function get_view_order_screen_content($properties)
 {
+    // An order kept in another currency than the base prints in it, as
+    // charged, not converted into the visitor's currency.
+    $order_id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
+    $display = pg_order_display_begin($order_id);
+    $output = get_view_order_screen_body($properties);
+    pg_order_display_end($display);
+
+    return $output;
+}
+
+function get_view_order_screen_body($properties)
+{
     // The id is used in SQL, session comparisons and links below, so keep it an
     // integer. An id sent as an array counts as not given (it would read as order 1).
     $order_id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
@@ -492,7 +504,7 @@ function get_view_order_screen_content($properties)
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+                        $output_product_price = pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -1589,7 +1601,7 @@ function get_view_order_screen_content($properties)
 
         // If the visitor's currency is different from the base currency,
         // then show actual base currency amount and disclaimer because the base currency will be charged.
-        if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+        if (pg_order_display_converts()) {
             $output_unconverted_total = '* <span style="white-space: nowrap">(' . prepare_amount($grand_total) . ' ' . h(BASE_CURRENCY_CODE) . ')</span>';
 
             $base_currency_name = pg_base_currency_label();
@@ -2237,7 +2249,7 @@ function get_view_order_screen_content($properties)
 
                 // If this item is not a donation then prepare price.
                 if ($item['selection_type'] != 'donation') {
-                    $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+                    $item['price_info'] = pg_order_line_price_output($item['product_price'] * 100, $item['price'] * 100, $item['discounted'], 'html');
                 }
 
                 $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2421,7 +2433,7 @@ function get_view_order_screen_content($properties)
         // If the visitor's currency is different from the base currency,
         // then show actual base currency amount and disclaimer
         // because the base currency will be charged.
-        if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+        if (pg_order_display_converts()) {
             $base_currency_total_info = '<span style="white-space: nowrap">' . prepare_amount($total) . ' ' . h(BASE_CURRENCY_CODE) . '</span>';
 
             $base_currency_name = pg_base_currency_label();
@@ -2710,8 +2722,8 @@ function get_view_order_screen_content($properties)
             'auto_registration_password' => $auto_registration_password,
             'auto_registration_set_password_url' => $auto_registration_set_password_url,
             'auto_registration_for_customer' => $auto_registration_for_customer,
-            'currency_symbol' => VISITOR_CURRENCY_SYMBOL,
-            'currency_code' => VISITOR_CURRENCY_CODE_FOR_OUTPUT,
+            'currency_symbol' => pg_visitor_currency_parts()['symbol'],
+            'currency_code' => pg_visitor_currency_parts()['suffix'],
             'currency' => $currency,
             'currency_attributes' => $currency_attributes,
             'currencies' => $currencies,

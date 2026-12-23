@@ -798,6 +798,47 @@ function pg_order_display_end($before)
 }
 
 /**
+ * The price an order page strikes through beside a line an offer lowered:
+ * the product's price, null when there is none to print and the line's own
+ * price stands alone. products.price is a base figure and an order keeps no
+ * other, so an order in another currency has none. Pure.
+ *
+ * @param int|float|string $product_minor products.price
+ * @param int|float|string $line_minor    order_items.price
+ * @param bool             $discounted    an offer lowered the line
+ * @param bool             $own_currency  the order is kept in another currency than the base
+ * @return int|null
+ */
+function pg_order_line_was_minor_for($product_minor, $line_minor, $discounted, $own_currency)
+{
+    if (!$discounted || $own_currency) {
+        return null;
+    }
+
+    return (int) round((float) $product_minor);
+}
+
+/**
+ * A placed order's line price as its pages print it, inside
+ * pg_order_display_begin(): the price before the offer and the line's.
+ *
+ * @param int|float|string $product_minor
+ * @param int|float|string $line_minor
+ * @param bool             $discounted
+ * @param string           $format        html or plain_text
+ * @param bool             $entity        whether the symbol may be an entity
+ * @return string
+ */
+function pg_order_line_price_output($product_minor, $line_minor, $discounted, $format, $entity = true)
+{
+    $display = pg_order_display();
+    $base = pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $was = pg_order_line_was_minor_for($product_minor, $line_minor, $discounted, ($display !== null) && ($display['code'] !== $base));
+
+    return prepare_price_for_output(($was === null) ? $line_minor : $was, $was !== null, $line_minor, $format, true, $entity);
+}
+
+/**
  * Whether a site's order screen converts its amounts into the visitor's
  * currency, and so adds the base total charged beside them: never while an
  * order kept in its own currency is drawn.
