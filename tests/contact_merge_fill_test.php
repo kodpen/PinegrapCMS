@@ -197,3 +197,49 @@ function test_contact_merge_deletes_last()
 
 	pg_assert_contains('pg_contact_merge_addressed(pg_contact_merge_reread($contacts))', pg_test_function_source('merge_contacts'), 'the rows are read again under the lock');
 }
+
+// A commission names its affiliate by the code, not by a contact id, so a
+// merge may drop a code only when nothing was earned with it and no link with
+// it earns.
+function test_contact_merge_keeps_two_earning_affiliates_apart()
+{
+	$row = function ($id, $approved, $code) {
+		return array('id' => $id, 'affiliate_approved' => $approved, 'affiliate_code' => $code);
+	};
+	$none = $row(1, '0', '');
+	$approved = $row(2, '1', 'AAA');
+	$other = $row(3, '1', 'BBB');
+	$waiting = $row(4, '0', 'CCC');
+
+	pg_assert_true(pg_contact_merge_affiliate_code_lost(array($approved, $other), array()), 'two approved affiliates, no commission yet: a link with either code earns');
+	pg_assert_true(pg_contact_merge_affiliate_code_lost(array($approved, $none, $other), array()), 'a third contact without a code changes nothing');
+	pg_assert_true(pg_contact_merge_affiliate_code_lost(array($approved, $waiting), array('CCC')), 'a code no longer approved that has commissions');
+	pg_assert_true(pg_contact_merge_affiliate_code_lost(array($waiting, $row(5, '0', 'DDD')), array('ccc')), 'two codes, neither approved, one with commissions');
+	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($approved, $waiting), array('AAA')), 'a waiting code that earned nothing gives way to the approved one');
+	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($waiting, $row(5, '0', 'DDD')), array()), 'two waiting codes');
+	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($approved, $none), array('AAA')), 'one affiliate keeps the code');
+	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($waiting, $none), array('CCC')), 'one code goes on to the contact that stays');
+	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($approved, $row(5, '1', ' aaa ')), array('AAA')), 'the same code twice is one code');
+	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($none, $row(5, '1', '')), array()), 'approved without a code is no affiliate');
+
+	pg_assert_same(2, substr_count(pg_test_function_source('merge_contacts'), 'pg_contact_merge_refused('), 'both branches ask before they merge');
+}
+
+// Both screens that merge say with one text what was merged and why a group
+// was left.
+function test_contact_merge_notice_says_why_a_group_was_left()
+{
+	$erp = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has a current account.', 'vars' => '1'));
+	$affiliate = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has an affiliate code of its own.', 'vars' => '2'));
+	$merged = lang(array('string' => '{var:1} contact(s) have been merged successfully.', 'vars' => '3'));
+	$account = lang('No contacts were merged. Contacts tied to User accounts cannot be merged.');
+
+	pg_assert_same($merged, pg_contact_merge_notice(3, array()), 'only merged');
+	pg_assert_same($merged . ' ' . $affiliate, pg_contact_merge_notice(3, array('affiliate' => 2)), 'merged, and two groups left');
+	pg_assert_same($account, pg_contact_merge_notice(0, array()), 'nothing merged, no group left for a reason');
+	pg_assert_same($erp . ' ' . $affiliate, pg_contact_merge_notice(0, array('erp' => 1, 'affiliate' => 2)), 'nothing merged: the reasons alone, not the user account');
+
+	foreach (array('view_contacts.php', 'edit_contacts.php') as $screen) {
+		pg_assert_contains('pg_contact_merge_notice($number_of_merged_contacts, $refused_groups)', pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen), $screen . ' writes the shared notice');
+	}
+}

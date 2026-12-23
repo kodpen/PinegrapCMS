@@ -1,6 +1,6 @@
 ---
 name: contact-merge-hunt
-description: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (two affiliates, old links)
+description: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (old links, a second member ID)
 module: contacts
 ---
 
@@ -16,12 +16,12 @@ module: contacts
 ## What read clean?
 - Every table with a contact id is a holder (`core/contact-holders.md`): orders, forms, quotes, bookings, volunteers, Workspace flows, tasks and table cells. None has a unique key the move breaks.
 - Reward points, store credit, gift cards and referral codes go by the user account, whose contact always stays; two contacts with an account each are both left.
-- More than one ERP account in a group: not merged, with a notice. Three contacts merge as two do.
+- More than one ERP account, or a second affiliate code that earns, in a group: not merged, with a notice (`core/contact-merge-refused.md`). Three contacts merge as two do.
 
 ## What is left?
-- Two approved affiliates merged: the merged code's commissions and links find no contact any more (open `bug` issue).
+- The member ID of the shorter membership goes: a member without an account can no longer activate one with that number, only with the one that stays.
 - A link to a merged contact answers 404, though the Audit Trail's merge line holds `merged_ids`.
 - A second phone, note or address the kept contact has its own of stays only in the Audit Trail's delete line.
 - Contact ids inside the JSON settings of scheduled Workspace actions were not checked.
 
-Related: docs/memory/core/contact-merge-columns.md, docs/memory/core/contact-holders.md
+Related: docs/memory/core/contact-merge-columns.md, docs/memory/core/contact-holders.md, docs/memory/core/contact-merge-refused.md
