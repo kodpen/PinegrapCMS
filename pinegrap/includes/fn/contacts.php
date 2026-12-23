@@ -699,28 +699,46 @@ function pg_contact_merge_membership_reach(array $row)
 }
 
 /**
- * The membership a merge writes: the member id with its own dates of the
- * contact whose membership runs longest, so a merge never shortens what the
- * person had. The contact that stays keeps its own on a tie. An empty date
- * beside a member id is a lifetime membership, not a blank to fill. Pure.
+ * An affiliate registration's standing, to compare two of them: 2 approved
+ * with a code, 1 a code waiting for approval, 0 none. Pure.
  *
- * @param array $keep
- * @param array $merged newest first
+ * @param array $row affiliate_code, affiliate_approved
+ * @return int
+ */
+function pg_contact_merge_affiliate_standing(array $row)
+{
+    if (trim((string) ($row['affiliate_code'] ?? '')) === '') {
+        return 0;
+    }
+
+    return ((int) ($row['affiliate_approved'] ?? 0) === 1) ? 2 : 1;
+}
+
+/**
+ * Columns a merge writes from the one contact that ranks highest, all of
+ * them together: a membership's id with its own dates, an affiliate code
+ * with its own approval and rate. The contact that stays keeps its own on a
+ * tie. Pure.
+ *
+ * @param array    $keep
+ * @param array    $merged  newest first
+ * @param array    $columns
+ * @param callable $rank    row => int
  * @return array column => value, only the columns that change
  */
-function pg_contact_merge_membership(array $keep, array $merged)
+function pg_contact_merge_ranked(array $keep, array $merged, array $columns, $rank)
 {
     $best = $keep;
 
     foreach ($merged as $row) {
-        if (pg_contact_merge_membership_reach($row) > pg_contact_merge_membership_reach($best)) {
+        if (call_user_func($rank, $row) > call_user_func($rank, $best)) {
             $best = $row;
         }
     }
 
     $changed = array();
 
-    foreach (array('member_id', 'expiration_date', 'warning_expiration_date') as $column) {
+    foreach ($columns as $column) {
         if (array_key_exists($column, $keep) && array_key_exists($column, $best) && ((string) $best[$column] !== (string) $keep[$column])) {
             $changed[$column] = (string) $best[$column];
         }
@@ -730,9 +748,77 @@ function pg_contact_merge_membership(array $keep, array $merged)
 }
 
 /**
+ * Columns that describe one thing, such as an address: blanks are filled
+ * only from a contact that says the same thing, that is, no column has a
+ * value in both that differs. Filled one by one, a street of one address got
+ * the flat, city or post code of another. $weak names the column that alone
+ * says nothing (the country a form fills in by itself, a tax office without
+ * a number): with nothing else there, the first contact that has more gives
+ * the whole set. Pure.
+ *
+ * @param array  $keep
+ * @param array  $merged  newest first
+ * @param array  $columns
+ * @param string $weak    one of $columns
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_set(array $keep, array $merged, array $columns, $weak)
+{
+    $columns = array_values(array_intersect($columns, array_keys($keep)));
+    $set = array();
+
+    foreach ($columns as $column) {
+        $set[$column] = (string) $keep[$column];
+    }
+
+    $says = function (array $row) use ($columns, $weak) {
+        foreach ($columns as $column) {
+            if (($column !== $weak) && !pg_contact_merge_value_blank($row[$column] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    foreach ($merged as $row) {
+        $whole = !$says($set) && $says($row);
+
+        foreach ($whole ? array() : $columns as $column) {
+            $value = $row[$column] ?? null;
+
+            if (!pg_contact_merge_value_blank($set[$column]) && !pg_contact_merge_value_blank($value)
+                && (mb_strtolower(trim($set[$column])) !== mb_strtolower(trim((string) $value)))) {
+                continue 2;
+            }
+        }
+
+        foreach ($columns as $column) {
+            if ($whole || pg_contact_merge_value_blank($set[$column])) {
+                $set[$column] = (string) ($row[$column] ?? '');
+            }
+        }
+    }
+
+    $changed = array();
+
+    foreach ($columns as $column) {
+        if ($set[$column] !== (string) $keep[$column]) {
+            $changed[$column] = $set[$column];
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * The columns a merge writes to the contact that stays: its blank columns
  * from the merged contacts (pg_contact_merge_filled_columns()), and the
- * columns that only mean something together, taken together. Pure.
+ * columns that only mean something together, taken together: the membership
+ * that runs longest (a merge never shortens what the person had, and an
+ * empty date beside a member id is a membership without an end), the
+ * affiliate registration with the best standing, the picture's address with
+ * its file, each address and the tax number with its office. Pure.
  *
  * @param array $keep
  * @param array $merged  newest first
@@ -741,10 +827,28 @@ function pg_contact_merge_membership(array $keep, array $merged)
  */
 function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
 {
-    $together = array('member_id', 'expiration_date', 'warning_expiration_date');
+    $membership = array('member_id', 'expiration_date', 'warning_expiration_date');
+    $affiliate = array('affiliate_approved', 'affiliate_name', 'affiliate_code', 'affiliate_commission_rate');
+    $picture = array('image', 'file_id');
+    $sets = array('tax_office' => array('tax_number', 'tax_office'));
 
-    return pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together))
-        + pg_contact_merge_membership($keep, $merged);
+    foreach (array('business', 'home') as $kind) {
+        $sets[$kind . '_country'] = array($kind . '_address_1', $kind . '_address_2', $kind . '_city', $kind . '_state', $kind . '_country', $kind . '_zip_code');
+    }
+
+    $changed = pg_contact_merge_ranked($keep, $merged, $membership, 'pg_contact_merge_membership_reach')
+        + pg_contact_merge_ranked($keep, $merged, $affiliate, 'pg_contact_merge_affiliate_standing')
+        + pg_contact_merge_ranked($keep, $merged, $picture, function (array $row) {
+            return (pg_contact_merge_value_blank($row['image'] ?? null) && pg_contact_merge_value_blank($row['file_id'] ?? null)) ? 0 : 1;
+        });
+    $together = array_merge($membership, $affiliate, $picture);
+
+    foreach ($sets as $weak => $columns) {
+        $changed += pg_contact_merge_set($keep, $merged, $columns, $weak);
+        $together = array_merge($together, $columns);
+    }
+
+    return $changed + pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together));
 }
 
 /**

@@ -129,3 +129,44 @@ function test_contact_merge_never_shortens_a_membership()
 	pg_assert_same(array('member_id' => 'M9', 'expiration_date' => '0000-00-00'), pg_contact_merge_columns($row('', '2020-01-01'), array($row('M9', '0000-00-00')), array()), 'a date without a member id is no membership');
 	pg_assert_same(array('member_id' => 'M3', 'expiration_date' => '2028-01-01'), pg_contact_merge_columns($row('', '0000-00-00'), array($row('M2', '2026-01-01'), $row('M3', '2028-01-01')), array()), 'the longest of three');
 }
+
+function test_contact_merge_never_mixes_two_addresses()
+{
+	$row = function ($street, $flat, $city, $country, $zip) {
+		return array('home_address_1' => $street, 'home_address_2' => $flat, 'home_city' => $city, 'home_country' => $country, 'home_zip_code' => $zip);
+	};
+	$other = $row('Moda Cad. 9', 'Flat 9', 'Istanbul', 'Turkey', '34710');
+
+	pg_assert_same(array(), pg_contact_merge_columns($row('Atatürk Blv. 1', '', 'Ankara', 'Turkey', ''), array($other), array()), 'another address gives no flat and no post code');
+	pg_assert_same(array('home_address_2' => 'Flat 9', 'home_zip_code' => '34710'), pg_contact_merge_columns($row('moda cad. 9', '', 'Istanbul', '', ''), array(array('home_country' => '') + $other), array()), 'the same address fills its blanks');
+	pg_assert_same($other, pg_contact_merge_columns($row('', '', '', 'United States', ''), array($row('', '', '', '', ''), $other), array()), 'a country alone is no address: the whole one comes');
+	pg_assert_same(array('home_address_1' => 'Moda Cad. 9'), pg_contact_merge_columns($row('', '', '', '', ''), array($row('Moda Cad. 9', '', '', '', ''), $row('Other St. 2', '', 'Izmir', '', '35000')), array()), 'a third contact\'s address does not fill the second\'s');
+}
+
+function test_contact_merge_keeps_a_tax_number_with_its_office()
+{
+	$row = function ($number, $office) {
+		return array('tax_number' => $number, 'tax_office' => $office);
+	};
+
+	pg_assert_same(array(), pg_contact_merge_columns($row('111', ''), array($row('222', 'Kadıköy')), array()), 'the office of another number is not taken');
+	pg_assert_same(array('tax_office' => 'Kadıköy'), pg_contact_merge_columns($row('111', ''), array($row('111', 'Kadıköy')), array()), 'the office of the same number is');
+	pg_assert_same($row('222', 'Kadıköy'), pg_contact_merge_columns($row('', 'Çankaya'), array($row('222', 'Kadıköy')), array()), 'an office without a number gives way to a number with its own');
+}
+
+function test_contact_merge_takes_an_affiliate_registration_whole()
+{
+	$row = function ($approved, $name, $code, $rate) {
+		return array('affiliate_approved' => $approved, 'affiliate_name' => $name, 'affiliate_code' => $code, 'affiliate_commission_rate' => $rate);
+	};
+
+	pg_assert_same($row('1', 'Shop B', 'BBB', '10.00'), pg_contact_merge_columns($row('0', '', 'AAA', '5.00'), array($row('1', 'Shop B', 'BBB', '10.00')), array()), 'an approved code wins over a waiting one, which is not approved by the merge');
+	pg_assert_same(array(), pg_contact_merge_columns($row('1', '', 'AAA', '0.00'), array($row('1', 'Shop B', 'BBB', '10.00')), array()), 'an approved affiliate keeps the own name and rate');
+	pg_assert_same(array('affiliate_name' => 'Shop B', 'affiliate_code' => 'BBB', 'affiliate_commission_rate' => '10.00'), pg_contact_merge_columns($row('0', '', '', '0.00'), array($row('0', 'Shop B', 'BBB', '10.00')), array()), 'a registration comes to a contact without one');
+}
+
+function test_contact_merge_keeps_a_picture_with_its_file()
+{
+	pg_assert_same(array(), pg_contact_merge_columns(array('image' => 'a.jpg', 'file_id' => '0'), array(array('image' => 'b.jpg', 'file_id' => '7')), array()), 'the file of another picture is not taken');
+	pg_assert_same(array('image' => 'b.jpg', 'file_id' => '7'), pg_contact_merge_columns(array('image' => '', 'file_id' => '0'), array(array('image' => 'b.jpg', 'file_id' => '7')), array()), 'a contact without a picture gets it whole');
+}
