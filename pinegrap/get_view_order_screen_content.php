@@ -1267,6 +1267,11 @@ function get_view_order_screen_body($properties)
                 </fieldset>';
         }
 
+        // Nothing was bought yet, or the order was cancelled.
+        if (!pg_order_page_messages_shown($status)) {
+            $output_order_receipt_messages = '';
+        }
+
         // format subtotal, tax, and total
         $subtotal = $subtotal;
 
@@ -2679,6 +2684,11 @@ function get_view_order_screen_body($properties)
                 $currencies = array();
             }
         }
+        // Nothing was bought yet, or the order was cancelled.
+        if (!pg_order_page_messages_shown($status)) {
+            $order_receipt_messages = array();
+        }
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages(),

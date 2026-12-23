@@ -168,3 +168,17 @@ function pg_order_page_state_html($order, $money = null)
     return '<div class="order_state alert ' . ($cancelled ? 'alert-warning' : 'alert-info') . '" role="status" style="margin-bottom: 15px">'
         . implode('<br />', $lines) . '</div>';
 }
+
+/**
+ * Whether My Account's order page prints the products' order receipt
+ * messages. They are written for a purchase that was made ("Thank you",
+ * "Download now"): a cart has none yet, and of a cancelled order
+ * pg_order_page_state_html() says what became of it. Pure.
+ *
+ * @param string $status orders.status
+ * @return bool
+ */
+function pg_order_page_messages_shown($status)
+{
+    return !in_array((string) $status, array('incomplete', 'cancelled'), true);
+}

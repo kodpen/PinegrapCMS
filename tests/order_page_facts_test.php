@@ -104,3 +104,14 @@ function test_order_page_draws_the_state_above_both_layouts()
 		pg_assert_contains("'" . $column . "'", $source, $column . ' is read once the schema has it');
 	}
 }
+
+function test_order_page_receipt_messages_wait_for_the_purchase()
+{
+	pg_assert_same(false, pg_order_page_messages_shown('incomplete'), 'nothing is bought yet');
+	pg_assert_same(false, pg_order_page_messages_shown('cancelled'), 'the notice above says it');
+	pg_assert_same(true, pg_order_page_messages_shown('complete'), 'a placed order');
+	pg_assert_same(true, pg_order_page_messages_shown('exported'), 'a placed order');
+
+	$source = order_page_facts_test_source('get_view_order_screen_content.php');
+	pg_assert_same(2, substr_count($source, 'pg_order_page_messages_shown($status)'), 'both layouts ask it');
+}
