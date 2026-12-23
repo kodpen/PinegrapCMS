@@ -261,3 +261,9 @@ function test_outside_translator_a_record_keeps_the_translated_earlier_wording()
 	pg_assert_contains('pg_tr_translated_ids(', $body, 'which wordings were translated');
 	pg_assert_contains('pg_tr_use_previous_id(', $body, 'the rule of the pages');
 }
+
+function test_outside_translator_the_out_of_stock_message_is_offered()
+{
+	pg_assert_true(in_array('out_of_stock_message', pg_tr_catalog_text_fields('product'), true), 'a product');
+	pg_assert_true(!in_array('out_of_stock_message', pg_tr_catalog_text_fields('product_group'), true), 'not a group');
+}

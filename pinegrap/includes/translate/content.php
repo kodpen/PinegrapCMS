@@ -1368,6 +1368,25 @@ function pg_tr_catalog_seo_kinds()
 }
 
 /**
+ * The columns of a product or a product group that hold words a visitor
+ * reads, in the order the Translations screen lists them. A group has no
+ * out of stock message.
+ *
+ * @param string $owner_type product | product_group
+ * @return string[]
+ */
+function pg_tr_catalog_text_fields($owner_type)
+{
+    $fields = array('short_description', 'full_description', 'details', 'keywords', 'title', 'meta_description');
+
+    if ($owner_type === 'product') {
+        $fields[] = 'out_of_stock_message';
+    }
+
+    return $fields;
+}
+
+/**
  * The segments of the enabled products, product groups or offers, or of the
  * one with $owner_id (none when it is disabled or gone).
  *
@@ -1409,7 +1428,7 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     }
 
     $table = $tables[$owner_type];
-    $fields = array_values(array_filter(array('short_description', 'full_description', 'details', 'keywords', 'title', 'meta_description'), function ($field) use ($table) {
+    $fields = array_values(array_filter(pg_tr_catalog_text_fields($owner_type), function ($field) use ($table) {
         return pg_tr_has_column($table, $field);
     }));
 
