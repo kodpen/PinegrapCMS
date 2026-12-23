@@ -248,7 +248,7 @@ function ws_ai_parity_writes()
             'workspace.flow_runs.step_skip'     => 'owed:a failed box of a run tried again or skipped',
         ),
         'mail' => array(
-            'workspace.mail_conversations.update'        => 'owed:a conversation closed, given to somebody or given a priority',
+            'workspace.mail_conversations.update'        => 'propose_change:mail_state',
             'workspace.mail_conversations.reply'         => 'propose_change:mail_reply',
             'workspace.mail_drafts.create'               => 'propose_change:mail_reply',
             'workspace.mail_conversations.read'          => 'owed:a conversation marked read',

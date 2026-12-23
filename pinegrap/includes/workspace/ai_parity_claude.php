@@ -163,6 +163,7 @@ function ws_ai_parity_kinds()
         'table_row'            => 'workspace.table_rows.create',
         'file'                 => 'files.update',
         'flow_state'           => 'workspace.flows.pause',
+        'mail_state'           => 'workspace.mail_conversations.update',
         'mail_reply'           => 'workspace.mail_conversations.reply',
         'memory'               => 'workspace.memory.create',
         'product'              => 'products.update',

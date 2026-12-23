@@ -13,7 +13,7 @@ description: The parity register both ways: each Pinegrap AI tool, change kind, 
 - A route or a tool; `owed:<what a person would miss>` where the side has nothing; `left_out:<file under docs/memory>` where it is kept out on purpose. In the MCP list the reason's file stands alone.
 - A row says what is true in the code. It never says how to reach something.
 - The owed rows together: `grep -n "'owed:" pinegrap/includes/workspace/ai_parity_*.php`.
-- An owed row is work for the architect to plan or to leave out with a reason; a row covered in part (a channel's topic alone) is owed and says which part is there.
+- An owed row is work for the architect to plan or to leave out with a reason; a row of which only a small part is there (a channel's topic alone) is owed and says so. A tool that lacks one field of its route still stands: `mail_state` sets no priority.
 
 ## What does a new route, tool or kind need?
 - One line in one list. The test prints the line and the list it goes into. A `_post` twin needs none: it stands with its route.
