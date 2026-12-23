@@ -881,6 +881,99 @@ function pg_experiment_sheet_delete($experiment)
 }
 
 /**
+ * Whether a live page's design is another one than when its variant was made.
+ * Pure.
+ *
+ * @param array $revisions tree_hash and created_at of the page's revisions,
+ *                         oldest first
+ * @param int   $since     when the variant was made
+ * @return int when the page last changed, 0 when it did not change since
+ */
+function pg_experiment_live_changed_at($revisions, $since)
+{
+    $base = null;
+    $last = null;
+
+    foreach ((array) $revisions as $revision) {
+        if (((int) $revision['created_at'] <= (int) $since) || ($base === null)) {
+            $base = $revision;
+        }
+
+        $last = $revision;
+    }
+
+    return (($last !== null) && ((string) $last['tree_hash'] !== (string) $base['tree_hash'])) ? (int) $last['created_at'] : 0;
+}
+
+/**
+ * When the live page of an experiment was last changed after a variant was
+ * made: the variant does not have that change, and publishing it would take
+ * it off the site. A draft older than the experiment counts from the day it
+ * became a draft.
+ *
+ * @param array $experiment
+ * @param int   $draft_page_id
+ * @return int a unix time, 0 for no change
+ */
+function pg_experiment_sheet_changed_at($experiment, $draft_page_id)
+{
+    if (((int) $draft_page_id <= 0) || !pg_page_revisions_ready()) {
+        return 0;
+    }
+
+    $drafted = pg_page_draft_ready() ? (int) db_value("SELECT drafted_at FROM page_drafts WHERE page_id = '" . (int) $draft_page_id . "' LIMIT 1") : 0;
+    $made = (int) $experiment['created_at'];
+
+    return pg_experiment_live_changed_at(
+        db_items("SELECT tree_hash, created_at FROM page_revisions WHERE page_id = '" . (int) $experiment['page_id'] . "' ORDER BY revision_no"),
+        ($drafted > 0) ? min($drafted, $made) : $made);
+}
+
+/**
+ * The question before "Publish the winner", and whether its yes also
+ * replaces what changed on the live page since the variant was made.
+ *
+ * @param array $experiment
+ * @param int   $draft_page_id 0 for the live page
+ * @return array question, replace (the form's hidden field, '' for none),
+ *               changed (the sentence for the screen, '' for none)
+ */
+function pg_experiment_sheet_winner_question($experiment, $draft_page_id)
+{
+    if ((int) $draft_page_id <= 0) {
+        return array('question' => lang('End the experiment and keep the live page as it is?'), 'replace' => '', 'changed' => '');
+    }
+
+    $changed = pg_experiment_sheet_changed_at($experiment, $draft_page_id);
+    $question = lang('Publish this variant\'s design on the live page and end the experiment?');
+
+    if ($changed <= 0) {
+        return array('question' => $question, 'replace' => '', 'changed' => '');
+    }
+
+    $text = pg_experiment_sheet_changed_text($changed);
+
+    return array(
+        'question' => $text . "\n\n" . $question,
+        'changed' => $text,
+        'replace' => '<input type="hidden" name="replace" value="' . $changed . '">',
+    );
+}
+
+/**
+ * What a change of the live page means for the variant.
+ *
+ * @param int $changed pg_experiment_sheet_changed_at()
+ * @return string
+ */
+function pg_experiment_sheet_changed_text($changed)
+{
+    return lang(array(
+        'string' => 'The live page was changed after this variant was made (last on {var:1}). The variant does not have those changes; publishing it replaces them.',
+        'vars' => array(get_absolute_time(array('timestamp' => (int) $changed, 'timezone_type' => 'site', 'size' => 'short', 'format' => 'plain_text')))));
+}
+
+/**
  * Publishes the winner and ends the experiment. For the live page (a) the
  * experiment only ends; for a variant its tree is saved into the live page
  * through pg_designer_save_page(), refused while somebody has the live page
@@ -890,9 +983,12 @@ function pg_experiment_sheet_delete($experiment)
  * @param array  $experiment pg_experiment_sheet_get()
  * @param string $key        the winning variant key
  * @param array  $user
+ * @param int    $replace    the live page's change the person was shown
+ *                           (pg_experiment_sheet_changed_at()); a later one
+ *                           is not replaced unasked
  * @return array ok, error
  */
-function pg_experiment_sheet_publish_winner($experiment, $key, $user)
+function pg_experiment_sheet_publish_winner($experiment, $key, $user, $replace = 0)
 {
     if (!in_array('publish_winner', pg_experiment_sheet_actions($experiment['status']), true) || !pg_experiment_key_valid($key)) {
         return array('ok' => false, 'error' => lang('The experiment cannot make that change now.'));
@@ -916,6 +1012,13 @@ function pg_experiment_sheet_publish_winner($experiment, $key, $user)
 
         if (!pg_collab_may_edit_page('', $live['page_id'])) {
             return array('ok' => false, 'error' => lang('Somebody has this page open in the Page Design Studio. Try again when they are done.'));
+        }
+
+        $changed = pg_experiment_sheet_changed_at($experiment, $variant['draft_page_id']);
+
+        if ($changed > (int) $replace) {
+            return array('ok' => false, 'error' => pg_experiment_sheet_changed_text($changed) . ' '
+                . lang('Nothing was published. Press Publish the winner again to replace them.'));
         }
 
         $tree = (string) db_value("SELECT page_tree_json FROM page WHERE page_id = '" . (int) $variant['draft_page_id'] . "' LIMIT 1");
