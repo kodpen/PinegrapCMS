@@ -1,20 +1,25 @@
 ---
 name: product-builder-back
-description: "Create Product after a refused save: Go back (or Back) brings the ticked options, variant rows and price rules again from the hidden field #pg_pb_kept (product_builder.js)"
+description: "Create Product after a refused save: Go back (or Back) brings the ticked options, variant rows and price rules again from the hidden textarea #pg_pb_kept (product_builder.js)"
 ---
 
-## Why does Create Product come back whole after a refused save?
+## Why does Create Product come back whole after a refused save? (#18787)
 - A refusal only the server makes (`pg_pb_validate_product_post()`: an SKU in use, a barcode, a quantity limit) is an error page with "Go back". The browser loads the screen again and gives the text boxes their values, but the option ticks carry `autocomplete="off"` and the variant rows are drawn by `assets/js/product_builder.js`.
-- So the form's submit handler writes them into the hidden field `#pg_pb_kept`, and the script's first run reads it (`takeKept()`). The field has no name: it is never posted.
+- So the form's submit handler writes them into `#pg_pb_kept` (`keptState()`), a hidden textarea without a name: it is never posted. The `pageshow` handler reads it: `readKept()`, `takeKept()`, `renderMatrix()`, `takeKeptRecurring()`.
 - Symptom before (issue #18730): the SKU box was filled, no option was ticked and every row had to be typed again.
 
+## Why a textarea, and why on pageshow?
+- Chromium gives `type="hidden"` inputs nothing back; a textarea, hidden or nameless too, gets its text. It does so after the scripts and `DOMContentLoaded`, before `pageshow`: a first run of the script reads an empty field.
+- A switch the browser puts back sends no event, so its panel stays closed; the handler sends `change` for every `collapse-switcher` that differs from the page as drawn.
+
 ## What is kept?
-- The order of the attribute cards, the ticked options, each attribute's Default Option, the price rules as typed, and per row the SKU, name, price, stock, pictures, GTIN, barcode, its recurring boxes, and whether it was typed by hand.
+- The order of the attribute cards, the ticked options, each attribute's Default Option, the price rules as typed, and per row the SKU, name, price, stock, pictures, GTIN, barcode, its recurring boxes, and whether it was typed by hand. Edit Product's option ticks come back the same way.
 - An option deleted meanwhile is left out; its rows go with it.
+- Not kept: pictures just chosen in the Pictures card and products just added to the Bundle card (issue #18791).
 
 ## When is nothing brought back?
-- On a Create Product opened anew: the browser gives a field its value back only for the same entry of its history, so the field is empty and the screen too.
+- On a Create Product opened anew, and in Chromium after a reload: the browser gives a field its value back only for the same entry of its history.
 - When the variants switch came back off.
-- When the browser keeps the whole page (back-forward cache), the script does not run again and nothing has to be brought back.
+- When the browser keeps the whole page (back-forward cache, `event.persisted`): the rows are still there; only the finished submit is forgotten, so leaving asks again.
 
 Related: docs/memory/commerce/product-builder-hunt.md, docs/memory/commerce/product-bundle-card-states.md

@@ -4107,8 +4107,8 @@
         return /^\+?([0-9]+\.?[0-9]*|\.[0-9]+)$/.test(value) && (parseFloat(value) <= 100);
     }
 
-    /* Stop a save at a field: "Go back" from the server's refusal would come
-       back without the variant rows, which only the script draws. */
+    /* Stop a save at a field, so the operator is told beside it rather than
+       on the server's error page. */
     function stopSubmit(event, $field, message) {
 
         event.preventDefault();
@@ -4222,6 +4222,111 @@
         });
 
         return meta;
+    }
+
+    /* ------------------------------------------- back after a refusal */
+
+    /* A save the server refuses ends on an error page, and Back loads this
+       screen again. The browser gives the text boxes their values, but not
+       the option ticks (autocomplete="off") nor anything drawn here, so the
+       submit writes those into #pg_pb_kept, a hidden textarea the browser
+       gives back with the rest. On a screen opened anew the field is empty. */
+    function keptState() {
+
+        captureTypedValues();
+
+        var recurring = {};
+
+        if (recurringIsOn()) {
+            $('#pg_pb_matrix .pg-pb-variant').each(function () {
+                var $row = $(this);
+                var $adv = $('#pg_pb_matrix .pg-pb-adv-row[data-pg-pb-adv="' + $row.attr('data-pg-pb-adv') + '"]');
+
+                recurring[$row.data('combo-key')] = {
+                    editable: $adv.find('.pg-pb-v-editable').is(':checked'),
+                    payments: $adv.find('.pg-pb-v-payments').val(),
+                    period:   $adv.find('.pg-pb-v-period').val(),
+                    start:    $adv.find('.pg-pb-v-start').val()
+                };
+            });
+        }
+
+        return {
+            cards: $('.pg-pb-attribute').map(function () {
+                return {
+                    id:       String($(this).data('attr-id')),
+                    fallback: $(this).find('.pg-pb-attr-default').val() || '',
+                    options:  $(this).find('.pg-pb-option:checked').map(function () { return this.value; }).get()
+                };
+            }).get(),
+            rules:     priceRuleState,
+            rows:      typedValues,
+            recurring: recurring
+        };
+    }
+
+    /* The kept state as the hidden field holds it, null when there is none
+       or it cannot be read. */
+    function readKept(text) {
+
+        var kept = null;
+
+        try {
+            kept = JSON.parse(text || 'null');
+        } catch (e) {}
+
+        return (kept && Array.isArray(kept.cards) && kept.rules && kept.rows && kept.recurring) ? kept : null;
+    }
+
+    /* Before the matrix is drawn again: the cards in their order, the
+       ticks, and what renderMatrix() draws the rules and the rows from. */
+    function takeKept(kept) {
+
+        /* From the last to the first, each put at the top: a card made in
+           the meantime stays below them. */
+        $.each(kept.cards.slice().reverse(), function (i, card) {
+
+            var $card = $('.pg-pb-attribute').filter(function () {
+                return String($(this).data('attr-id')) === card.id;
+            });
+
+            $card.prependTo('#pg_pb_attributes');
+
+            $card.find('.pg-pb-option').each(function () {
+                this.checked = card.options.indexOf(this.value) !== -1;
+            });
+
+            /* The browser fills nameless selects by their place in the page,
+               which the order of the cards changes. */
+            $card.find('.pg-pb-attr-default option').each(function () {
+                this.selected = this.value === card.fallback;
+            });
+        });
+
+        priceRuleState = kept.rules;
+        typedValues    = kept.rows;
+    }
+
+    /* After it: the recurring boxes, which a render starts from the main
+       form. */
+    function takeKeptRecurring(kept) {
+
+        $('#pg_pb_matrix .pg-pb-variant').each(function () {
+
+            var $row  = $(this);
+            var saved = kept.recurring[$row.data('combo-key')];
+
+            if (!saved) {
+                return;
+            }
+
+            var $adv = $('#pg_pb_matrix .pg-pb-adv-row[data-pg-pb-adv="' + $row.attr('data-pg-pb-adv') + '"]');
+
+            $adv.find('.pg-pb-v-editable').prop('checked', saved.editable);
+            $adv.find('.pg-pb-v-payments').val(saved.payments);
+            $adv.find('.pg-pb-v-period').val(saved.period);
+            $adv.find('.pg-pb-v-start').val(saved.start);
+        });
     }
 
     /* ------------------------------------------------- unsaved changes */
@@ -4357,6 +4462,7 @@
         var submitRules      = (cartesian(submitDimensions).length > 1) ? collectPriceRules(submitDimensions) : null;
 
         $('#variant_price_rules').val(submitRules ? JSON.stringify(submitRules) : '');
+        $('#pg_pb_kept').val(JSON.stringify(keptState()));
 
         return true;
     });
@@ -4467,6 +4573,33 @@
 
     $(function () {
         pbSnapshot = pbState();
+    });
+
+    /* The browser fills the fields after the scripts have run, before this
+       event. A page it kept whole (persisted) still has its rows; only the
+       submit it left with is over, so leaving asks again. */
+    window.addEventListener('pageshow', function (event) {
+
+        if (event.persisted) {
+            pbSubmit = null;
+            return;
+        }
+
+        /* A switch the browser put back sent no event, so its panel still
+           stands as the page was drawn. */
+        $form.find('input.collapse-switcher').filter(function () {
+            return this.checked !== this.defaultChecked;
+        }).trigger('change');
+
+        /* With the variants switch off no tick may stand behind its closed
+           panel (see its change handler above). */
+        var kept = $('#pg_pb_has_variants').is(':checked') ? readKept($('#pg_pb_kept').val()) : null;
+
+        if (kept) {
+            takeKept(kept);
+            renderMatrix();
+            takeKeptRecurring(kept);
+        }
     });
 
     window.addEventListener('beforeunload', function (event) {
