@@ -748,12 +748,17 @@ function pg_eo_item_layout_values($item, $event = array())
 function pg_eo_layout_flags($items, $totals)
 {
     $cents = function ($key) use ($totals) { return (int)($totals[$key] ?? 0); };
+    $paid_again = false;
+    foreach ((array)$items as $item) {
+        if (!empty($item['recurring']) && (int)($item['price'] ?? 0) > 0) $paid_again = true;
+    }
     $cart = pg_cart_layout_flags($items, $cents('discount'), !empty($totals['offer_code']), (string)($totals['currency_code'] ?? ''));
     $_eo_vis_ctx = array(
         'has_no_recurring_products' => !$cart['has_recurring_products'],
         // The subtotal repeats the total unless a line comes between them.
         'has_subtotal_line'         => ($cents('discount') + $cents('tax') + $cents('shipping') + $cents('gift_card')) > 0,
-        'has_payment'               => $cents('total') > 0,
+        // A line paid again later needs a method at a total of 0 too.
+        'has_payment'               => $cents('total') > 0 || $paid_again,
     ) + $cart;
     return $_eo_vis_ctx;
 }
@@ -2997,7 +3002,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     $methods = pg_payment_checkout_methods(array('card_brands' => true));
     if (pg_erp_open_account_option() !== null)                                                    $methods[] = 'On Account';
     if (empty($methods)) {
-        return '<div class="alert alert-warning mb-0">' . h(lang('No payment methods are configured. Please contact the site administrator.')) . '</div>';
+        return _eo_payment_box_html('<div class="alert alert-warning mb-0">' . h(lang('No payment methods are configured. Please contact the site administrator.')) . '</div>');
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3005,9 +3010,9 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     // section by their script (the tree's card inputs are then not used).
     $hosted = in_array('Credit/Debit Card', $methods, true) ? (string) $hosted_card_html : '';
     if (count($methods) === 1) {
-        return '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
+        return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . $hosted;
+             . $hosted);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3019,65 +3024,26 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    // Idempotent CC-fields toggle JS — three responsibilities:
-    //   1. on `change` of any payment_method radio → toggle CC fields visibility
-    //   2. on DOMContentLoaded → run the toggle ONCE so a stale "Offline
-    //      Payment" radio (e.g. visitor refreshed after submit failure with
-    //      Offline picked) doesn't show stale card inputs alongside it
-    //   3. on `pageshow` (bfcache restore) → re-sync, since DOMContentLoaded
-    //      doesn't fire when the browser restores from back/forward cache
-    /*
-     * ── REQUIRED TOGGLE ────────────────────────────────────────────────
-     * Browser HTML5 validation can't focus a hidden `required` input,
-     * so the form refuses to submit "silently" (no console error visible
-     * to non-devs, just nothing happens when clicking Siparişi Tamamla).
-     *
-     * New trees are authored with `data-pg-cc-required="1"` (no real
-     * `required` attr); we flip to real `required` only when the CC
-     * block is actually visible.
-     *
-     * Existing saved trees (created before this fix) still have raw
-     * `required` on the CC inputs — the `migrate()` step below detects
-     * any inputs inside .pg-eo-cc-fields that have `required` without
-     * the `data-pg-cc-required` marker and converts them: stamps the
-     * marker, then lets the normal syncRequired flow add `required`
-     * back ONLY when CC is the active payment method. One-shot per
-     * input via the marker → idempotent across event bursts.
-     */
-    $html .= '<script>(function(){'
-          . 'if(window.__pgEoCcInit)return;window.__pgEoCcInit=1;'
-          . 'function migrate(cc){'
-          .   'cc.querySelectorAll("input[required]:not([data-pg-cc-required])").forEach(function(el){'
-          .     'el.setAttribute("data-pg-cc-required","1");'
-          .     'el.removeAttribute("required");'
-          .   '});'
-          . '}'
-          . 'function syncCc(form){'
-          .   'if(!form)return;'
-          .   'var cc=form.querySelector("[data-pg-eo-cc-fields]");if(!cc)return;'
-          .   'migrate(cc);'
-          .   'var picked=form.querySelector("input[name=\'payment_method\']:checked");'
-          .   'var v=picked?picked.value:"";'
-          .   'var visible=(v==="Credit/Debit Card");'
-          .   'cc.style.display=visible?"":"none";'
-          .   'cc.querySelectorAll("[data-pg-cc-required]").forEach(function(el){'
-          .     'if(visible){el.setAttribute("required","");}'
-          .     'else{el.removeAttribute("required");}'
-          .   '});'
-          . '}'
-          . 'function syncAll(){'
-          .   'document.querySelectorAll("form[data-pg-eo-form]").forEach(syncCc);'
-          . '}'
-          . 'document.addEventListener("change",function(e){'
-          .   'var t=e.target;if(!t||t.name!=="payment_method")return;'
-          .   'syncCc(t.closest("form"));'
-          . '});'
-          . 'if(document.readyState==="loading"){'
-          .   'document.addEventListener("DOMContentLoaded",syncAll);'
-          . '}else{syncAll();}'
-          . 'window.addEventListener("pageshow",syncAll);'
-          . '})();</script>';
-    return $html . $hosted;
+    return _eo_payment_box_html($html . $hosted);
+}
+
+/**
+ * The payment methods in the box the page's script shows while there is
+ * something to pay (syncPayment() in _eo_render_widget_js()), and the line
+ * that stands in its place at a total of 0. An order with a line paid again
+ * later asks for a method at a total of 0 too, as submit_order() does.
+ *
+ * @param string $methods_html
+ * @return string
+ */
+function _eo_payment_box_html($methods_html)
+{
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $hosted = pg_payment_hosted_card_driver() !== '';
+
+    return '<div data-pg-eo-methods="1"' . ($recurring ? ' data-pg-eo-recurring="1"' : '') . ($hosted ? ' data-pg-eo-hosted="1"' : '') . '>'
+         . $methods_html . '</div>'
+         . '<div class="alert alert-info mb-0" data-pg-eo-nothing-due="1" style="display:none">' . h(lang('No payment is required for this order.')) . '</div>';
 }
 
 /**
@@ -3786,9 +3752,9 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
     }
 
     if (empty($methods)) {
-        return '<div class="alert alert-warning mb-0">'
+        return _eo_payment_box_html('<div class="alert alert-warning mb-0">'
              . h(lang('No payment methods are configured. Please contact the site administrator.'))
-             . '</div>';
+             . '</div>');
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -3816,10 +3782,10 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
+    $html = _eo_payment_box_html($html);
 
-    // Card fields — visible whenever Credit/Debit Card is the active or only
-    // method. JS toggles the wrapper when the visitor switches radios; for
-    // Phase 1 we keep it simple: always visible if CC is selected on render.
+    // Card fields — drawn when the card is the method picked; the page's
+    // script follows the choice and the total from there (syncPayment()).
     if (in_array('Credit/Debit Card', $methods, true)) {
         $cc_visible = ($sel_method === 'Credit/Debit Card');
         $html .= '<div class="pg-eo-cc-fields" data-pg-eo-cc-fields="1"'
@@ -3899,49 +3865,6 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
 
         $html .= '</div>';
         }
-
-        // Tiny radio→cc-fields toggle JS. Idempotent global init so multiple
-        // express order widgets on a page register only once. Same script
-        // block also wires the installment fetcher (debounced BIN → AJAX →
-        // radio list) when the operator has enabled Iyzipay installments.
-        // ALSO toggles the `required` attribute on `[data-pg-cc-required]`
-        // inputs so hidden CC fields don\'t silently block form submission
-        // when the visitor picks a non-CC payment method (Offline / PayPal).
-        /*
-         * Initial-sync block handles the case where a radio is already
-         * pre-selected (POST-back) or the form is restored from bfcache.
-         */
-        $html .= '<script>(function(){'
-              .   'if(window.__pgEoCcInit)return;window.__pgEoCcInit=1;'
-              .   'function syncRequired(cc,visible){'
-              .     'cc.querySelectorAll("[data-pg-cc-required]").forEach(function(el){'
-              .       'if(visible){el.setAttribute("required","");}'
-              .       'else{el.removeAttribute("required");}'
-              .     '});'
-              .   '}'
-              .   'document.addEventListener("change",function(e){'
-              .     'var t=e.target;'
-              .     'if(!t||t.name!=="payment_method")return;'
-              .     'var f=t.closest("form");if(!f)return;'
-              .     'var cc=f.querySelector("[data-pg-eo-cc-fields]");if(!cc)return;'
-              .     'var visible=(t.value==="Credit/Debit Card");'
-              .     'cc.style.display=visible?"":"none";'
-              .     'syncRequired(cc,visible);'
-              .   '});'
-              .   'function initial(){'
-              .     'document.querySelectorAll("form[data-pg-eo-form]").forEach(function(f){'
-              .       'var cc=f.querySelector("[data-pg-eo-cc-fields]");if(!cc)return;'
-              .       'var p=f.querySelector("input[name=\'payment_method\']:checked");'
-              .       'var visible=p&&p.value==="Credit/Debit Card";'
-              .       'cc.style.display=visible?"":"none";'
-              .       'syncRequired(cc,visible);'
-              .     '});'
-              .   '}'
-              .   'if(document.readyState==="loading"){'
-              .     'document.addEventListener("DOMContentLoaded",initial);'
-              .   '}else{initial();}'
-              .   'window.addEventListener("pageshow",initial);'
-              . '})();</script>';
 
         if ($is_iyzipay_gateway && $max_installments >= 2) {
             // Installment fetcher — debounced, scoped per-form so multiple
@@ -4281,7 +4204,8 @@ function _eo_prefill_billing_boxes($lf, $order)
 // ── Helper: prefill shipping_<rid>_* fields from saved sources ──────────────
 // Source priority (legacy get_express_order.php:289+ port):
 //   1. Visitor's just-edited value (already in liveform) → keep
-//   2. address_book row matching (user_id, ship_to_name)  ← PREFERRED
+//   2. address_book row matching (user_id, ship_to_name)  ← PREFERRED, except
+//      over an address typed before the sign-in (pg_checkout_saved_address())
 //   3. ship_tos columns from this order
 //   4. countries.default_selected for country fallback
 function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
@@ -4298,16 +4222,8 @@ function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
         $address_book = (array)pg_preview_as_sample_recipient((string)$recipient['ship_to_name']);
     } elseif ($viewer['signed_in'] && !$ghost && $viewer['id'] > 0
         && !empty($recipient['ship_to_name'])) {
-        $address_book = db_item(
-            "SELECT salutation, first_name, last_name, company,
-                    address_1, address_2, city, state, zip_code, country,
-                    address_type, phone_number
-             FROM address_book
-             WHERE user = '" . $viewer['id'] . "'
-               AND ship_to_name = '" . e((string)$recipient['ship_to_name']) . "'
-             LIMIT 1"
-        );
-        if (!is_array($address_book)) $address_book = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+        $address_book = (array)pg_checkout_saved_address($rid, (string)$recipient['ship_to_name'], (int)$viewer['id']);
     }
 
     $source = $address_book ? $address_book : $recipient;
@@ -5217,6 +5133,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        syncPayment();
         // A method picked on the page is not stored yet: it is counted
         // again on the new baselines.
         redrawShipping();
@@ -5237,7 +5154,52 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             || form.querySelector('input[type="hidden"][name="payment_method"]');
         return !p || p.value === 'Credit/Debit Card';
     }
+    // ── Payment methods and card fields ────────────────────────────────────
+    // The card fields show, and are required, only while the order is paid by
+    // card; at a total of 0 no method is asked and none is posted, unless a
+    // line is paid again later (submit_order() asks for one then). Follows
+    // every change of the method and of the total on the page.
+    // A hidden required field would stop the submit with nothing to see, so
+    // the card inputs carry data-pg-cc-required and get the real attribute
+    // here; the plain one of an older saved design is turned into it.
+    var paymentWasDue = true;
+    function syncPayment() {
+        var box = form.querySelector('[data-pg-eo-methods]');
+        if (!box) return;
+        var due = TOTAL_BASE > 0 || box.hasAttribute('data-pg-eo-recurring');
+        var note = form.querySelector('[data-pg-eo-nothing-due]');
+        var inputs = form.querySelectorAll('input[name="payment_method"]');
+        box.style.display = due ? '' : 'none';
+        if (note) note.style.display = due ? 'none' : '';
+        inputs.forEach(function (el) { el.disabled = !due; });
+        var picked = form.querySelector('input[name="payment_method"]:checked')
+            || form.querySelector('input[type="hidden"][name="payment_method"]');
+        // Where the payment service draws the card fields, the site's own
+        // never take a card: they stay hidden while its box is not there.
+        var card = due && !!picked && picked.value === 'Credit/Debit Card'
+            && (!box.hasAttribute('data-pg-eo-hosted') || !!form.querySelector('[data-pg-payment-hosted]'));
+        form.querySelectorAll('[data-pg-eo-cc-fields]').forEach(function (cc) {
+            cc.querySelectorAll('input[required]:not([data-pg-cc-required])').forEach(function (el) {
+                el.setAttribute('data-pg-cc-required', '1');
+            });
+            cc.style.display = card ? '' : 'none';
+            cc.querySelectorAll('[data-pg-cc-required]').forEach(function (el) {
+                if (card) el.setAttribute('required', '');
+                else el.removeAttribute('required');
+            });
+        });
+        // The parts that follow the method by themselves (the service's
+        // fields, the cash-on-delivery code) hear that it came or went.
+        if (due !== paymentWasDue) {
+            paymentWasDue = due;
+            if (inputs.length) inputs[0].dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }
+    // Going back to the page brings the visitor's choice back without an event.
+    window.addEventListener('pageshow', syncPayment);
+
     function showTotalForMethod() {
+        syncPayment();
         if (SURCHARGE_UNITS <= 0) return;
         var card = cardPays();
         drawFigure('surcharge', visitorMoney(TOTAL_CARD - TOTAL_BASE));

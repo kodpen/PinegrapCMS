@@ -124,6 +124,7 @@ function cart_link_reset_billing_calls($order_id, $order = null, $user_id = 0)
 $GLOBALS['calls'] = array();
 function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = array(preg_replace('/\s+/', ' ', trim($sql)), $params); return true; }
 function db_item($sql) { return $GLOBALS['order']; }
+function db_items($sql) { return array(); }
 function pg_vat_order_ready() { return true; }
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php');
 $own = pg_cart_link_take_over($order_id);
