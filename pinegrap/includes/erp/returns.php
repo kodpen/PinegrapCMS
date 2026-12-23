@@ -861,6 +861,15 @@ function erp_invoice_return($data)
     }
 
     $return_id = (int) mysqli_insert_id(db::$con);
+
+    // The customer as the card reads on the day of the return, kept on the
+    // document as an invoice keeps it: the card is edited afterwards.
+    if (!erp_invoice_snapshot_account($return_id, $account_id)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {

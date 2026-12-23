@@ -221,7 +221,7 @@ function erp_accountant_base($kurus, $invoice)
 function erp_accountant_documents($from, $to)
 {
     // The account as the document kept it; a document without that copy
-    // (a return takes the invoice's party) falls back to the live card.
+    // (a return written before returns kept one) falls back to the live card.
     return erp_vat_with_return_rests((array) db_items("SELECT i.*, p.full_number AS parent_number, o.order_number,
             a.title AS live_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office, a.country_code AS live_country_code
         FROM erp_invoices i
