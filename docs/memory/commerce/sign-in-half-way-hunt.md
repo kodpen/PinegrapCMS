@@ -7,7 +7,7 @@ module: cart_sign_in
 ## What does a session keep when another account signs in to it?
 - Only what `pg_session_leave_account()` (`includes/authentication.php`) names: the visit (visitor id, utm, currency), the device token, the sign-in screens' own forms and marks. `pg_session_sign_in()` calls it.
 - A new session key that a sign-in path sets before `pg_session_sign_in()` and reads after it belongs in that list.
-- A guest's session and the same account's go on whole.
+- A guest's session and the same account's go on whole, except the personal fields of the checkout when the order's e-mail is not the account's (`guest-typed-address.md`).
 
 ## When does a guest's cart join the account?
 - At every sign-in, when the order has no account (`pg_order_joins_at_sign_in()`, `includes/fn/cart_sign_in.php`), whatever contact it has: the billing step makes a contact for a guest.
