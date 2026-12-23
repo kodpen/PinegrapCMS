@@ -11981,17 +11981,18 @@ function upgrade_2026_11_0_lost_product_groups() {
 
 		}
 
-		// The column's largest number: past it the groups follow by name.
-		$last = min(65535, $last + 1);
+		$where = " WHERE id = '" . (int) $id . "' AND parent_id = '" . $parent_id . "'" . pg_catalog_live_filter('product_groups');
 
-		db("UPDATE product_groups SET parent_id = '" . (int) $target['id'] . "', sort_order = '" . $last . "', timestamp = UNIX_TIMESTAMP()
-			WHERE id = '" . (int) $id . "' AND parent_id = '" . $parent_id . "'" . pg_catalog_live_filter('product_groups'));
-
-		if (mysqli_affected_rows(db::$con) <= 0) {
+		if ((int) db_value("SELECT COUNT(*) FROM product_groups" . $where) === 0) {
 
 			continue;
 
 		}
+
+		// The column's largest number: past it the groups follow by name.
+		$last = min(65535, $last + 1);
+
+		db("UPDATE product_groups SET parent_id = '" . (int) $target['id'] . "', sort_order = '" . $last . "', timestamp = UNIX_TIMESTAMP()" . $where);
 
 		$names[] = (string) $row['name'];
 
