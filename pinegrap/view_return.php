@@ -523,10 +523,14 @@ if ($refund_plan !== null) {
                                 <input class="radio" type="radio" name="refund_method" id="refund_method_manual" value="manual"' . (($method === 'manual') ? ' checked' : '') . '>
                                 <label class="" for="refund_method_manual">' . h(lang('Record a refund made another way')) . '</label>
                             </div>' . $output_credit_method . '
-                        </div>' . ($by_driver ? '' : '
-                        <p class="small fg-secondary">' . h(lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.')) . '</p>') : '
-                        <input type="hidden" name="refund_method" value="manual">
+                        </div>' : '
+                        <input type="hidden" name="refund_method" value="manual">';
+
+    // Said only where there is payment money to give back another way.
+    if (!$by_driver && !$refund_plan['payment_waiting']) {
+        $output_methods .= '
                         <p class="small fg-secondary">' . h(lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.')) . '</p>';
+    }
 
     // The return invoice opens after the refund only for whoever may use the
     // ERP (the redirect above); anyone else is told it still has to be issued.
@@ -549,7 +553,8 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong></div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . (((int) $refund_plan['gift_card_owed'] > 0) ? '
+                    </div>' . ($refund_plan['payment_waiting'] ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text()) . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['gift_card_owed']))))) . '</p>' : '') . '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '

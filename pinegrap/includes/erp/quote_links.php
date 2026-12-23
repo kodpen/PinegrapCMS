@@ -101,6 +101,19 @@ function erp_quote_link_runs_until(array $quote)
 }
 
 /**
+ * What the page says of a quote past its valid until day.
+ *
+ * @param string $date the day as the page writes it, '' when there is none
+ * @return string
+ */
+function erp_quote_link_expired_text($date)
+{
+    return ((string) $date !== '')
+        ? lang(array('string' => 'This quote was valid until {var:1}. Please ask us for a new one.', 'vars' => (string) $date))
+        : lang('This quote can no longer be accepted through this link.');
+}
+
+/**
  * Where a link stands now, against the quote as it is now.
  *
  *   revoked   a newer link replaced it, or staff took it back
@@ -505,7 +518,9 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
         return array('success' => false, 'error' => $message);
     };
 
-    if (erp_quote_link_for_token($token) === null) {
+    $found = erp_quote_link_for_token($token);
+
+    if ($found === null) {
         return $refuse(lang('This quote can no longer be accepted through this link.'));
     }
 
@@ -518,7 +533,9 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
     // cancel or an invoice pressed in the same instant waits, or is waited
     // for, and the state below is read after it. A move refused all the
     // same rolls everything back, so no signature stays on a quote the
-    // customer was told is closed.
+    // customer was told is closed. The lock is the transaction's first
+    // statement: a plain read before it would fix the snapshot, and a quote
+    // saved while this request waits would be signed by its old lines.
     if (!erp_tx_begin()) {
         return $refuse(lang('Could not start a database transaction.'));
     }
@@ -536,11 +553,11 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
         return array('success' => false, 'error' => $message);
     };
 
-    $link = erp_quote_link_for_token($token);
-    $quote_id = is_array($link) ? (int) $link['quote_id'] : 0;
+    $quote_id = (int) $found['quote_id'];
 
     db("SELECT id FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1 FOR UPDATE");
 
+    $link = erp_quote_link_for_token($token);
     $quote = ($quote_id > 0) ? erp_quote_link_quote($quote_id) : null;
 
     if (($link === null) || ($quote === null) || (erp_quote_link_state($link, $quote, time()) !== 'open')) {

@@ -356,8 +356,31 @@ function test_erp_audit_erase_the_persons_address_in_any_sending_line()
 	pg_assert_same(array(3 => array('description' => 'erp invoice FTR-2 was e-mailed to ' . hash('sha256', 'muhasebe@example.net') . ', ' . $token)), $later['changes'], 'beside a replaced address');
 }
 
-// An address another living record has stays, on the person's own documents
-// too, and its lines are counted once each.
+// On the person's own letters and documents an address another living record
+// has goes too, so no line of theirs is counted as left. A line under a title
+// or a number another account has is not theirs for certain: it keeps the
+// shared address and is counted.
+function test_erp_audit_erase_takes_a_shared_address_from_the_persons_own_lines()
+{
+	erp_audit_erased_address_reset(array(5 => 'Defne Son', 6 => 'Aynı Unvan', 7 => 'Aynı Unvan'), array(
+		'erp_invoices' => array(array(1, 5, 'FTR-1'), array(2, 5, 'FTR-2'), array(3, 7, 'FTR-2')),
+	));
+	PgTestErpAuditErase::log(1, 'erp invoice FTR-1 was e-mailed to ortak@example.com, defne@example.com');
+	PgTestErpAuditErase::log(2, 'erp reconciliation letter for account (Defne Son) was e-mailed to ORTAK@example.com');
+	PgTestErpAuditErase::log(3, 'erp invoice FTR-2 was e-mailed to ortak@example.com');
+	PgTestErpAuditErase::log(4, 'erp reconciliation letter for account (Aynı Unvan) was e-mailed to ortak@example.com');
+
+	$result = erp_audit_erased_address_result(array(5, 6), array('defne@example.com', 'ortak@example.com'), array('ortak@example.com'));
+
+	pg_assert_same(false, strpos($result['changes'][1]['description'] ?? '@', '@'), 'both addresses leave their invoice');
+	pg_assert_same(false, strpos($result['changes'][2]['description'] ?? '@', '@'), 'and their letter');
+	pg_assert_false(isset($result['changes'][3]), 'a number another account has too');
+	pg_assert_false(isset($result['changes'][4]), 'a title two accounts have');
+	pg_assert_same(2, $result['left'], 'only those two are counted');
+}
+
+// On a line that is not the person's own an address another living record has
+// stays, and the line is counted once.
 function test_erp_audit_erase_leaves_a_shared_address()
 {
 	erp_audit_erased_address_reset(array(5 => 'Defne Son'), array('erp_invoices' => array(array(1, 5, 'FTR-1'))));
@@ -369,10 +392,10 @@ function test_erp_audit_erase_leaves_a_shared_address()
 	$result = erp_audit_erased_address_result(array(5), array('defne@example.com', 'ortak@example.com'), array('ortak@example.com'));
 	ksort($result['changes']);
 	pg_assert_same(array(
-		1 => array('description' => 'erp invoice FTR-1 was e-mailed to ortak@example.com, ' . hash('sha256', 'defne@example.com')),
-		3 => array('description' => 'erp reconciliation letter for account (Deleted customer) was e-mailed to ORTAK@example.com'),
-	), $result['changes'], 'the title and the other address go');
-	pg_assert_same(3, $result['left'], 'the lines that keep it');
+		1 => array('description' => 'erp invoice FTR-1 was e-mailed to ' . hash('sha256', 'ortak@example.com') . ', ' . hash('sha256', 'defne@example.com')),
+		3 => array('description' => 'erp reconciliation letter for account (Deleted customer) was e-mailed to ' . hash('sha256', 'ortak@example.com')),
+	), $result['changes'], 'the title and the addresses go from their own lines');
+	pg_assert_same(1, $result['left'], 'the line that keeps it');
 }
 
 // Fields hold one address or several, in any case and with spaces around.

@@ -235,9 +235,9 @@ function create_member_user($data)
     $columns[] = 'user_timestamp';
     $values[]  = 'UNIX_TIMESTAMP()';
 
-    db("INSERT INTO user (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $values) . ")");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
 
-    $new_user_id = (int) mysqli_insert_id(db::$con);
+    $new_user_id = pg_user_insert(implode(', ', $columns), implode(', ', $values));
 
     pg_user_created_stamp($new_user_id);
 
@@ -2023,6 +2023,10 @@ function pg_require_current_schema()
         header('Content-Type: text/plain; charset=utf-8');
         exit('The database has not been upgraded to this version yet. Open install/index.php to run the upgrade.');
     }
+
+    // A member's site form is kept and answered with a notice, not dropped.
+    // The order screens ask the same before they write anything.
+    pg_upgrade_member_post_gate(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')));
 
     // Plain install/index.php, not ?automated_upgrade=true: that flag answers a
     // visitor it cannot recognise with a bare 403, while the plain screen shows

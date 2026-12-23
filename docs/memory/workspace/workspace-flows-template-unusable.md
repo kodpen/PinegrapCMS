@@ -9,7 +9,7 @@ description: A flow template this site cannot run stays in the gallery and the A
 ## How is "cannot be used" decided?
 - `ws_flow_template_needs($graph)` (pure, `flow_templates.php`) reads it from the boxes: `workspace` (`ws_flow_graph_needs_workspace()`), `event:<key>` (the start's event), `metric:<key>` (a count a condition reads, or a text writes as `{{count:<key>}}`: the orders template's `sales_today`; missed until #16948, so a person who could not read it saw the template), `join` (a join start), `ai` (a Pinegrap AI box), `records` (a list page's records box, an e-mail to a contact group).
 - `ws_flow_template_usable($template, $fill)` (pure): `ok`; `hidden` when an event or count the site has is one the person may not read; `off` with the first missing need's code otherwise.
-- Codes and their sentence (`ws_flow_template_unusable_reason()`): workspace, store, erp, ai, records, update ("Update the site to use this template: …", for an event or count of a part not installed yet, a join start before its update).
+- Codes and their sentence (`ws_flow_template_unusable_reason()`): workspace, store, erp, ai, records, form_rows, update ("Update the site to use this template: …", for an event or count of a part not installed yet, a join start before its update).
 - An event or count is the store's or the ERP's by `ws_flow_template_need_module()`; with that module on but the event missing (bookings, reviews, cart quotes: schema-ready checks) the code is update.
 
 ## Which are still left out?

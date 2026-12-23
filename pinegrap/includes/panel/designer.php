@@ -566,7 +566,7 @@ function pg_panel_designer($request, $action)
             break;
 
         // Free photos for the picture bands a "Describe it" run built:
-        // searched on Openverse and kept as files in the "Photos" folder;
+        // searched through the Kodpen API and kept as files in the "Photos" folder;
         // no page is changed until the editor saves.
         case 'site_photos':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');

@@ -20,6 +20,16 @@ function waf_log_screen_test_source()
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_waf_log.php');
 }
 
+// One search box: the address's, which also narrows the figures.
+function test_waf_log_screen_has_one_search_box()
+{
+	$source = waf_log_screen_test_source();
+
+	pg_assert_same(1, substr_count($source, 'type="search"'), 'one box');
+	pg_assert_contains('name="search" id="search"', $source, 'the one the links and mails fill');
+	pg_assert_false(strpos($source, 'data-pg-list-search') !== false, 'no second box over the rows alone');
+}
+
 function test_waf_log_screen_unread_summary_is_no_zero()
 {
 	$source = waf_log_screen_test_source();

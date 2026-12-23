@@ -265,12 +265,14 @@ function get_shipping_address_and_arrival($properties) {
         // get number of recipients for this order
         $number_of_recipients = mysqli_num_rows($result);
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
         // assume that there is not a myself recipient, until we find out otherwise
         $myself_recipient_exists = false;
         
         // loop through recipients in order to check if there is a myself recipient
         while ($row = mysqli_fetch_assoc($result)) {
-            if ($row['ship_to_name'] == 'myself') {
+            if (pg_own_recipient_is($row['ship_to_name'])) {
                 $myself_recipient_exists = true;
                 break;
             }
@@ -278,7 +280,7 @@ function get_shipping_address_and_arrival($properties) {
         
         // if there are multiple recipients, and if there is a myself recipient, and if this recipient is not myself,
         // then do not display the option
-        if (($number_of_recipients > 0) && ($myself_recipient_exists == true) && ($ship_to_name != 'myself')) {
+        if (($number_of_recipients > 0) && ($myself_recipient_exists == true) && !pg_own_recipient_is($ship_to_name)) {
             $shipping_same_as_billing = false;
         }
     }

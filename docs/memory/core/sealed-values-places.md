@@ -21,6 +21,7 @@ description: Every file that seals or opens a value with the site's encryption k
 - `includes/workspace/flow_web_start.php`: `config_text` `ws_flow_web_*`. `includes/workspace/agents.php`: `ws_agents.key_sealed`, `ws_agents.door_secret_sealed`.
 - `includes/workspace/voice.php`: `config_text` `ws_voice_key`, `ws_voice_speech_key`. `includes/workspace/calls_settings.php`: `config_text` `ws_calls_turn_secret`.
 - `includes/file_store_serve.php` opens the storage secret of `connect_apps`.
+- `includes/fn/site_copy.php` keeps none: it opens a few to see which senders work in a copy.
 
 ## Where is the connect form kept?
 - In `connect_apps.secret`: `includes/fn/whatsapp.php`, `includes/fn/mail_webhook.php`, `includes/fn/carrier_webhook.php`, `includes/fn/carrier_labels.php`; read by `includes/fn/captcha.php`.

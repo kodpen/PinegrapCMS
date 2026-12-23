@@ -149,7 +149,7 @@ function pg_design_ai_photo_ready($op, $earlier, $asker)
     $found = ws_canvas_photo_find('openverse', pg_photo_route_id($op['id'] ?? ''), '');
 
     if ($found['error'] !== '') {
-        return array('error' => ($found['error'] === 'missing') ? 'There is no such photo; find_photos gives the ids (source openverse).' : 'The photo source did not answer; try again later.');
+        return array('error' => ($found['error'] === 'missing') ? 'There is no such photo; find_photos gives the ids.' : (($found['error'] === 'busy') ? 'The photo source is busy; try again later.' : 'The photo source did not answer; try again later.'));
     }
 
     return pg_design_ai_photo_filled($op, $found['record']);
@@ -356,7 +356,7 @@ function pg_design_ai_photo_tools()
 }
 
 /**
- * find_photos for a request of the Studio: Openverse alone, whose photos
+ * find_photos for a request of the Studio: the free photos alone, which
  * need no credit on the page.
  *
  * @return array
@@ -365,7 +365,7 @@ function pg_design_ai_photo_find_tool()
 {
     return array('type' => 'function', 'function' => array(
         'name'        => 'find_photos',
-        'description' => 'Search free photos on Openverse (CC0 and public domain). Each photo has an id, its size, author and licence. Put one in a picture element of the page with place_photo.',
+        'description' => 'Search free photos (' . pg_photo_route_source_names() . '), which a page may show without a credit. Each photo has an id, its size, author and licence. Put one in a picture element of the page with place_photo.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'q'    => array('type' => 'string', 'description' => 'One or two common words to search for, in English for the best results: a photo has to match every word.'),
             'page' => array('type' => 'integer', 'description' => 'The page of results. Ask the next page with the q of the answer: the words that found the photos.'),

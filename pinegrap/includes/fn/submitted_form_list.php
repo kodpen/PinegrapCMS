@@ -1467,6 +1467,7 @@ function pg_submitted_form_list_kept_source($user)
     // "Was this helpful?" (includes/fn/kb_votes.php).
     // Narrowed to several pages (a form name), the list shows each row's page.
     $state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $list_tab = pg_list_tab_keep('view_submitted_forms', $state);
     $narrowed = pg_submitted_form_list_narrowed_forms($state);
     $page_column = ($narrowed && (count($narrowed) > 1) && (pg_submitted_form_list_page_pick($state) === ''));
     $columns = pg_submitted_form_list_columns($payment, true, $page_column);
@@ -1526,7 +1527,7 @@ function pg_submitted_form_list_kept_source($user)
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
         'search' => pg_submitted_form_list_search(),
         'levels' => $filter['sort_levels'],
-        'params_out' => array('list_tab' => pg_list_tab_keep('view_submitted_forms', $state)),
+        'params_out' => array('list_tab' => $list_tab),
         // A whole-list selection leaves out the forms submitted after it.
         'created' => 'forms.submitted_timestamp',
         'rows' => function ($records) use ($user, $quick_edit, $kb_votes) {
@@ -1539,7 +1540,7 @@ function pg_submitted_form_list_kept_source($user)
         },
         // The status and the form editor change in place, written by the
         // list's own screen as the submitted form screen writes them.
-        'edit' => array('url' => 'view_submitted_forms.php', 'columns' => $quick_edit),
+        'edit' => array('url' => 'view_submitted_forms.php?list_tab=' . rawurlencode($list_tab), 'columns' => $quick_edit),
     ));
 }
 
