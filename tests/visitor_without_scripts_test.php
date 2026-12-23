@@ -43,3 +43,35 @@ function test_visitor_without_scripts_classic_site()
 		pg_assert_same(substr_count($css, '{'), substr_count($css, '}'), "$file: every block is closed");
 	}
 }
+
+function test_visitor_without_scripts_product_options()
+{
+	$products = array(
+		70 => array(4 => array(10), 5 => array(20)),
+		71 => array(4 => array(11), 5 => array(20)),
+		72 => array(4 => array(11), 5 => array(21)),
+		73 => array(4 => array(12)),
+	);
+	$pick = function ($id, $no_value = 0) {
+		return array('id' => $id, 'no_value' => $no_value);
+	};
+
+	pg_assert_same(72, pg_catalog_chosen_product_id($products, array(4 => $pick(11), 5 => $pick(21))), 'the one with both options');
+	pg_assert_same(0, pg_catalog_chosen_product_id($products, array(4 => $pick(11))), 'two fit: nothing is guessed');
+	pg_assert_same(0, pg_catalog_chosen_product_id($products, array(4 => $pick(10), 5 => $pick(21))), 'none fits');
+	pg_assert_same(0, pg_catalog_chosen_product_id($products, array()), 'nothing chosen');
+	pg_assert_same(73, pg_catalog_chosen_product_id($products, array(4 => $pick(12), 5 => $pick(29, 1))), 'No Thanks picks the product without the attribute');
+	pg_assert_same(0, pg_catalog_chosen_product_id($products, array(4 => $pick(12), 5 => $pick(20))), 'an attribute the product lacks');
+
+	// Refused before a table is read.
+	pg_assert_same(0, pg_catalog_posted_options_product_id(array('attribute_4' => ''), '/shop-product/Office_Chair'), 'a list left empty');
+	pg_assert_same(0, pg_catalog_posted_options_product_id(array('attribute_4' => array('11')), '/shop-product/Office_Chair'), 'an array');
+	pg_assert_same(0, pg_catalog_posted_options_product_id(array('attribute_4' => '11 OR 1=1'), '/shop-product/Office_Chair'), 'not a number');
+	pg_assert_same(0, pg_catalog_posted_options_product_id(array('attribute_4' => '11'), ''), 'no page');
+	pg_assert_same(0, pg_catalog_posted_options_product_id(array('quantity' => '1'), '/shop-product/Office_Chair'), 'no options');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/catalog_detail.php');
+	$fill = strpos($page, 'pg_catalog_posted_options_product_id($_POST');
+	pg_assert_true($fill !== false && $fill < strpos($page, 'FROM products'), 'asked before the product is read, so every check of the sale still follows');
+	pg_assert_contains("if ((string) \$liveform->get_field_value('product_id') === '') {", $page, 'a product the page posted is kept');
+}
