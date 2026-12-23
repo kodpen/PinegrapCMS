@@ -890,6 +890,14 @@ function erp_post_receipt($data)
         }
     }
 
+    // The order's return may have given this money back as store credit
+    // before the receipt was recorded.
+    if ($is_collection && !erp_store_credit_catch_up($order_id, $invoice_id, (int) $shared['created_by'])) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(lang('The receipt was not saved.') . ' ' . $error);
+    }
+
     if (!erp_cash_refresh_balance($cash_account_id) || !erp_account_refresh_balance($account_id)) {
         $error = erp_db_error();
         erp_tx_rollback();

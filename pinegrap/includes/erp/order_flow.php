@@ -746,7 +746,8 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
  *      order's card (order_id) that were not allocated to it;
  * worth: what the sale is still worth - nothing once the invoice is
  *      cancelled, otherwise the invoice less its returns;
- * refunds: payments recorded from the order's card.
+ * refunds: payments recorded from the order's card. Payment money a return
+ *      gave back as store credit is not owed any more either.
  *
  * An invoice cancelled from the card frees its allocations first, so the
  * money that paid it is no longer tied to it. Then the account's credit is
@@ -782,7 +783,8 @@ function erp_order_flow_money($order, $invoice)
             ORDER BY c.doc_date ASC, c.id ASC");
     }
 
-    $paid_back = 0;
+    $store_credit = erp_store_credit_posted($order_id)['base'];
+    $paid_back = $store_credit;
     foreach ($refunds as $refund) {
         $paid_back += (int) $refund['amount_base'];
     }
@@ -802,7 +804,7 @@ function erp_order_flow_money($order, $invoice)
     if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)) {
         $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
             FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
-        $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base']);
+        $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit);
         if ($owed > 0) {
             $in = $owed;
             $guessed = true;
