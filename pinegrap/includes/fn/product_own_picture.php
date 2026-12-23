@@ -95,6 +95,17 @@ function pg_product_pictures_none($names)
 }
 
 /**
+ * The panel's address, which a screen of it is named after; '' where no
+ * request has set it.
+ *
+ * @return string
+ */
+function pg_product_picture_panel_url()
+{
+    return (defined('PATH') && defined('SOFTWARE_DIRECTORY')) ? PATH . SOFTWARE_DIRECTORY . '/' : '';
+}
+
+/**
  * The address of a product's screen at its Pictures card, not escaped.
  *
  * @param int $product_id
@@ -102,7 +113,7 @@ function pg_product_pictures_none($names)
  */
 function pg_product_pictures_url($product_id)
 {
-    return PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . (int) $product_id . '#pg_pb_sec_images';
+    return pg_product_picture_panel_url() . 'edit_product.php?id=' . (int) $product_id . '#pg_pb_sec_images';
 }
 
 /**
@@ -112,7 +123,7 @@ function pg_product_pictures_url($product_id)
  */
 function pg_product_no_picture_list_url()
 {
-    return PATH . SOFTWARE_DIRECTORY . '/view_products.php?filter=no_picture_products';
+    return pg_product_picture_panel_url() . 'view_products.php?filter=no_picture_products';
 }
 
 /**

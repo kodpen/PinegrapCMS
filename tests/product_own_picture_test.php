@@ -35,12 +35,6 @@ require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
-foreach (array('PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap') as $product_own_picture_test_name => $product_own_picture_test_value) {
-	if (!defined($product_own_picture_test_name)) {
-		define($product_own_picture_test_name, $product_own_picture_test_value);
-	}
-}
-
 function test_product_no_picture_sql()
 {
 	$sql = pg_product_no_picture_sql();
