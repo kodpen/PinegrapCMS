@@ -67,7 +67,7 @@ function test_system_info_pi_php_left_the_package()
 	pg_assert_true(in_array('pi.php', pg_clean_up_file_list(), true), 'Clean Up removes one left behind');
 	pg_assert_contains('upgrade_2026_11_0_pi_php_removed();', file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php'), 'the upgrade removes it');
 
-	$router = file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$router = file_get_contents(PG_FUNCTIONS_DIR . '/router.php') . file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/not_installed.php');
 	pg_assert_false(strpos($router, 'pi.php') !== false, 'the error page links no pi.php');
 	pg_assert_contains('pg_system_info_error_checks(', $router, 'it lists the checks instead');
 }

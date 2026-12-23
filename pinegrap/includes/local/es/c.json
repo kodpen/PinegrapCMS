@@ -5842,7 +5842,6 @@
     "config.ecommerce_payment_gateway already knows about Stripe PaymentIntents": "config.ecommerce_payment_gateway ya conoce Stripe PaymentIntents",
     "config.ecommerce_payment_gateway does not exist, skipped": "config.ecommerce_payment_gateway no existe, se omite",
     "config.ecommerce_payment_gateway is not an ENUM, skipped": "config.ecommerce_payment_gateway no es un ENUM, se omite",
-    "config.php is not configured properly. This probably means that the software has not been installed. Please install the software, or configure config.php properly.": "config.php no está configurado correctamente. Probablemente significa que el software no se ha instalado. Instale el software o configure config.php correctamente.",
     "config: every text column is already TEXT": "config: todas las columnas de texto ya son TEXT",
     "config: the widest possible row is now {var:1} of {var:2} bytes on InnoDB ({var:3} count)": "config: la fila más ancha posible es ahora de {var:1} de {var:2} bytes en InnoDB (cuentan {var:3})",
     "confirmation, availability": "confirmación, disponibilidad",
