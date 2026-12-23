@@ -171,6 +171,7 @@ function ws_js_strings()
         'end_date'               => lang('Last day'),
         'end_time'               => lang('End time'),
         'error_generic'          => lang('Something went wrong. Please try again.'),
+        'error_no_answer'        => lang('The site did not answer. Check the connection and try again.'),
         'send_signed_out'        => lang('You are signed out, so the message was not sent. What you wrote stays in the box: sign in again, then send it.'),
         'estimate'               => lang('Estimate'),
         'estimate_help'          => ws_js_template('Left empty, {var:1} is counted.', 1),
@@ -591,7 +592,6 @@ function ws_js_strings()
         'upload_cancel'          => lang('Cancel upload'),
         'upload_cancelled'       => lang('Upload cancelled.'),
         'upload_sent'            => ws_js_template('{var:1} of {var:2}', 2),
-        'upload_failed'          => lang('The request failed. Please try again.'),
         'upload_too_large_server' => lang('The upload is larger than this server accepts in one request.'),
         'upload_leave'           => lang('A job is still running on this screen. If you leave now it stops where it is.'),
         'who'                    => lang('Who'),
@@ -1265,6 +1265,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // The site's own clock, which the time labels are written in.
         'timezone'     => date_default_timezone_get(),
         'today'        => date('Y-m-d'),
+        // The page counts the day on from here (siteDay() in workspace.js).
+        'now'          => time(),
         'board_from'   => ws_screen_board_from(),
         'event_kinds'  => ws_event_kinds(),
         'meetings'     => ws_meetings_ready(),

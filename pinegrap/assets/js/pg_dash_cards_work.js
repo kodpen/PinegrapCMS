@@ -92,6 +92,14 @@
         var title = body.parentNode && body.parentNode.querySelector(".pg-dash-card-title");
 
         if (title && data.title) {
+            // The card's "…" is named after its title ("More for Sales
+            // line") and follows it.
+            var more = body.parentNode.querySelector(".pg-dash-card-menu [aria-label]");
+
+            if (more) {
+                more.setAttribute("aria-label", more.getAttribute("aria-label").replace(title.textContent, function () { return data.title; }));
+            }
+
             title.textContent = data.title;
         }
 

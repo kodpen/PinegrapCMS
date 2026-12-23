@@ -17,5 +17,10 @@ module: carrier_api
 - `pg_carrier_api_call()` fetches once more with `$force` and passes the refused token. Under the lock, a cached token other than the refused one is taken instead of fetching again, so two checkouts refused at the same moment fetch one new token, not two (bug hunt carrier-api, 2026-11-29).
 - "Save and try" on the carrier's page and "Save and test the connection" on the Shipping card force a fetch with no refused token: they always ask the carrier.
 
+## What happens when the carrier does not answer?
+- The first call without an answer, or without a token, ends the carrier for that request: `pg_carrier_api_down()` keeps the reason and `pg_carrier_api_call()` gives it back without calling. A refusal (4xx, 5xx) is about its own request and stops nothing.
+- Why (#18279): `shipping.php` asks for every shipping method and recipient in turn, and each waited 10 seconds for the same closed carrier.
+- Test: `tests/carrier_api_down_test.php`.
+
 Related: docs/memory/ui/connections-shipping-services-page.md
 Tests: `tests/carrier_api_test.php`.

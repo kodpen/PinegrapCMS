@@ -266,6 +266,8 @@ function test_workspace_mail_later_fate_reads_the_writer_as_now()
 	pg_assert_same('leave', ws_mail_later_fate(7, true), 'the writer may still answer there');
 	pg_assert_same('hold', ws_mail_later_fate(7, false), 'taken out of the channel or the room, or off the team');
 	pg_assert_same('hold', ws_mail_later_fate(0, true), 'no writer: an account that is gone');
+	pg_assert_same('hold', ws_mail_later_fate(7, true, true), 'a disabled account keeps its rights but sends nothing');
+	pg_assert_contains('ws_disabled_ids(array((int) $item[\'user_id\']))', pg_test_function_source('ws_mail_later_run'), 'the job asks whether the writer is disabled');
 }
 
 function test_workspace_mail_later_held_people()

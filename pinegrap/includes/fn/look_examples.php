@@ -863,6 +863,13 @@ function pg_look_examples_talk_samples($now)
     $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => date('H:i', $now - 120), 'can_undo' => true)));
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
+    // A message to Kodpen the assistant drafted, for the person to send.
+    if (function_exists('ws_ai_feedback_card')) {
+        $later['feedback'] = ws_ai_feedback_card(3, array('text' => ws_ai_feedback_text(lang('The product list opens slowly after a stock change. Screen: Products.'), 'ai'), 'by' => 'ai', 'state' => 'draft', 'at' => $now), true, function () {
+            return array();
+        });
+    }
+
     $rest = $talk + array(
         'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later),
         'running' => false,

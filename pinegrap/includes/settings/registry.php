@@ -1047,6 +1047,62 @@ function pg_settings_category($key)
 
 
 /**
+ * The hidden field every settings form carries: the release it was drawn in
+ * (pg_settings_form_outdated()).
+ *
+ * @param string $form id of the form, for a field printed outside it
+ * @return string HTML
+ */
+function pg_settings_release_field($form = '')
+{
+    return '<input type="hidden" name="pg_settings_release" value="' . h(pg_code_version()) . '"'
+        . (($form !== '') ? ' form="' . h($form) . '"' : '') . ' />';
+}
+
+
+/**
+ * Whether a posted settings form was drawn by another release.
+ *
+ * A save module stores an empty value for a field it does not find, as an
+ * unticked box is not posted at all. A form opened before an update and saved
+ * after it lacks the settings the update brought, so they were switched off
+ * without a word. A form that names no release comes from one older than the
+ * field. An unreadable version list ('') refuses nothing. Pure.
+ *
+ * @param mixed  $drawn the posted pg_settings_release, null when missing
+ * @param string $now   pg_code_version()
+ * @return bool
+ */
+function pg_settings_form_outdated($drawn, $now)
+{
+    return ((string) $now !== '') && (!is_string($drawn) || ($drawn !== (string) $now));
+}
+
+
+/**
+ * Refuse a save whose form was drawn by another release: nothing is written
+ * and the message says so. Runs before the category's module, in the dialog's
+ * endpoint and in the page path alike.
+ *
+ * @param object $liveform
+ * @param bool   $redrawn the answer is the page drawn again, not the dialog
+ * @return bool true when the save was refused
+ */
+function pg_settings_refuse_outdated($liveform, $redrawn)
+{
+    if (!pg_settings_form_outdated(isset($_POST['pg_settings_release']) ? $_POST['pg_settings_release'] : null, pg_code_version())) {
+        return false;
+    }
+
+    $liveform->add_error($redrawn
+        ? lang('Nothing was saved, because the panel was updated after this page was opened. The settings below are the stored ones: make your changes again and save.')
+        : lang('Nothing was saved, because the panel was updated after this page was opened. Reload the page and make your changes again.'));
+
+    return true;
+}
+
+
+/**
  * Refuse a save that posts a list in a field the cards draw as one value.
  *
  * The save modules read every other field as one value. A list stopped the
@@ -1096,7 +1152,7 @@ function pg_settings_refuse_lists($key, $liveform)
 function pg_settings_typed_values($post)
 {
     $typed = array();
-    $skip  = array('token' => true, 'fake_user' => true, 'submitted_button_field' => true, 'submit_save' => true);
+    $skip  = array('token' => true, 'fake_user' => true, 'submitted_button_field' => true, 'submit_save' => true, 'pg_settings_release' => true);
 
     $walk = function ($name, $value) use (&$walk, &$typed) {
 

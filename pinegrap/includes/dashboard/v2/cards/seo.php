@@ -73,6 +73,18 @@ function pg_dashboard_v2_seo_label($key)
     return array('text' => lang('Not scored or out of date'), 'title' => '');
 }
 
+/**
+ * What the card says when no row is left: that nothing is missing, or, with
+ * nothing scored either, that there is no page to look at. Pure.
+ *
+ * @param float|int|null $score the average score, null when nothing is scored
+ * @return string
+ */
+function pg_dashboard_v2_seo_none($score)
+{
+    return ($score === null) ? lang('There is no page yet.') : lang('Nothing is missing on the pages.');
+}
+
 function pg_dashboard_v2_card_seo($user, $period, $compare)
 {
     if (!pg_dashboard_v2_gate('seo', $user)) {
@@ -133,6 +145,6 @@ function pg_dashboard_v2_card_seo($user, $period, $compare)
         'score'  => $score,
         'label'  => ($score === null) ? '' : lang(array('string' => 'Average SEO score: {var:1} of 100', 'vars' => pg_format_number($score, 0))),
         'rows'   => $rows,
-        'none'   => lang('Nothing is missing on the pages.'),
+        'none'   => pg_dashboard_v2_seo_none($score),
     ));
 }

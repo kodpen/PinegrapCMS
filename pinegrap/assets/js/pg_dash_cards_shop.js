@@ -203,6 +203,9 @@
                         var link = document.createElementNS(SVG, "a");
                         link.setAttribute("href", place.url);
                         link.setAttribute("tabindex", "-1");
+                        // For the pointer: the map itself names each place
+                        // as the arrows step through them, and opens it.
+                        link.setAttribute("aria-hidden", "true");
                         svg.insertBefore(link, paths[place.id]);
                         link.appendChild(paths[place.id]);
                     }

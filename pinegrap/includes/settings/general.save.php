@@ -148,9 +148,21 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.', 'vars' => array(number_format($moved_campaigns))))));
         }
 
+        // The store and people's calendars stay the old address's until an
+        // administrator says the site itself moved.
+        $outside_owner = pg_outside_moved(HOSTNAME_SETTING, PATH, $hostname, PATH);
+
+        if ($outside_owner !== '') {
+            $liveform->add_warning(h(pg_outside_line($outside_owner)));
+        }
+
         foreach (pg_address_move_lines(HOSTNAME_SETTING, pg_address_move_left(HOSTNAME_SETTING, $hostname)) as $moved_line) {
             $liveform->add_warning(h($moved_line));
         }
+    } elseif ((post_value('outside_site_take') === '1') && (pg_outside_other_site() !== '')) {
+        pg_outside_take();
+        log_activity(lang('confirmed that the site moved to this address: its file storage and calendars are written again'), $_SESSION['sessionusername']);
+        $liveform->add_notice(h(lang('The file storage and the calendars are written from this address again.')));
     }
 
     // The site's purpose and whether the set-up card shows: only from an

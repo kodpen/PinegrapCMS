@@ -574,14 +574,10 @@
         return new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) - 1)).toISOString().slice(0, 10);
     }
 
-    function localized(at, h, shape) {
-        var date = new Date(at * 1000);
-
-        try {
-            return date.toLocaleString(h.cfg.locale || undefined, Object.assign({ timeZone: h.cfg.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleString(undefined, shape);
-        }
+    // In the site's date order, clock and time zone; parts as
+    // PGWsDates.text() takes them.
+    function written(at, h, parts) {
+        return window.PGWsDates.text(at, parts, h.cfg.timezone);
     }
 
     // Today, yesterday or an earlier day ('today', 'yesterday', '').
@@ -599,20 +595,16 @@
     // The time of a message on its card: "Today 12:08", "Yesterday 16:20",
     // else the date with the time, the year too in an earlier year.
     function when(at, h) {
-        var time = localized(at, h, { hour: '2-digit', minute: '2-digit' });
+        var time = written(at, h, 'time');
         var near = relativeDay(at, h);
 
         if (near) {
             return h.t('ctl_' + near + '_at', time);
         }
 
-        var shape = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+        var thisYear = dayKey(at, h).slice(0, 4) === dayKey(Date.now() / 1000, h).slice(0, 4);
 
-        if (dayKey(at, h).slice(0, 4) !== dayKey(Date.now() / 1000, h).slice(0, 4)) {
-            shape.year = 'numeric';
-        }
-
-        return localized(at, h, shape);
+        return written(at, h, thisYear ? 'day_and_time' : 'date_and_time');
     }
 
     // A day's date over its column: "Today", "Yesterday" or the day and the
@@ -625,7 +617,7 @@
             return { full: h.t('ctl_' + near), short: '', now: near === 'today' };
         }
 
-        return { full: localized(at, h, { day: 'numeric', month: 'short' }), short: localized(at, h, { day: 'numeric' }), now: false };
+        return { full: written(at, h, 'day'), short: String(parseInt(written(at, h, 'iso').slice(8), 10)), now: false };
     }
 
     // ── Reading ──

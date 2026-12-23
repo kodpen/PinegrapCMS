@@ -29,6 +29,7 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
+- base-currency-move.md: Plan (owner 2026-12-23): changing the base currency of a shop that has sold asks "wrong all along" or "the shop moves"; the move keeps old orders in their currency and converts balances; steps BC1-BC6
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-connect-page.md: Plan claude-site-skills, steps KS8b and KS8c: the address box on pinegrap.com/claude that takes a person to Claude with their own site's address, the answer of the site it reads
@@ -77,6 +78,7 @@
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
+- photo-search-route-rules-2.md: Plan photo-search-route, rules of 2026-12-23: a photo with a required credit goes to a canvas, never to a page; Pixabay on an open canvas; who downloads a copy in the Photos mode
 - photo-search-route-rules.md: Plan photo-search-route: what the software does with the route's answers: who sends which chooser, the fallback and the waits, ids, use, credit, texts, the Photos mode
 - photo-search-route.md: Plan (owner 2026-12-22): a site's free photo searches ask the Kodpen API's photos route, which holds the sources' keys; keyless Openverse only as the fallback; steps PH1-PH5
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason

@@ -153,17 +153,11 @@
         return /^#[0-9a-fA-F]{6}$/.test(String(color || '')) ? String(color) : '';
     }
 
-    // The day of a moment in the reader's language, for a change older than
+    // The day of a moment in the site's date order, for a change older than
     // a week.
     function dayText(kit) {
         return function (seconds) {
-            var date = new Date(seconds * 1000);
-
-            try {
-                return date.toLocaleDateString(kit.cfg.locale || undefined, { timeZone: kit.cfg.timezone || undefined });
-            } catch (error) {
-                return date.toLocaleDateString(kit.cfg.locale || undefined);
-            }
+            return window.PGWsDates.text(seconds, 'date', kit.cfg.timezone);
         };
     }
 

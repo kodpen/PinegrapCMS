@@ -331,7 +331,6 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
         if (!button || !answer || !window.fetch || !window.FormData) {
             return;
         }
-        var form = button.closest("form");
         var number = document.getElementById("tax_number");
         // The digits of the number the answer on screen is about.
         var asked = null;
@@ -362,18 +361,21 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
             field.dispatchEvent(new Event("change", {bubbles: true}));
         };
         button.addEventListener("click", function () {
-            var token = form ? form.querySelector("input[name=token]") : null;
             var body = new FormData();
-            body.append("token", token ? token.value : "");
             body.append("tax_number", number ? number.value : "");
             body.append("account_id", button.getAttribute("data-account-id") || "0");
             button.disabled = true;
             asked = digits(number);
             say(button.getAttribute("data-busy") + "…", false);
-            fetch("erp_taxpayer_lookup.php", {method: "POST", body: body, credentials: "same-origin"})
-                .then(function (response) {
-                    return response.json();
-                })
+            // The token is read as it leaves: the page\'s keeper renews one that
+            // ran out while the card was left open (pg_token_retry.js).
+            window.pgPanelToken.ask(function () {
+                body.set("token", window.software_token);
+                return fetch("erp_taxpayer_lookup.php", {method: "POST", body: body, credentials: "same-origin"})
+                    .then(function (response) {
+                        return response.json();
+                    });
+            })
                 .then(function (data) {
                     // The number was changed while GİB was being asked.
                     if (asked !== digits(number)) {

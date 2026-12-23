@@ -236,8 +236,9 @@ function respond($response)
 // The answer to a request that reached a session check without a signed-in
 // user. A request that sent a user name and password had a wrong one; any
 // other request comes from a panel tab whose session ended (signed out
-// elsewhere, ended from the Sessions screen, or timed out), so it is told to
-// reload and sign in again. The exempt handlers in includes/panel/ use it too.
+// elsewhere, ended from the Sessions screen, or timed out). It is told to sign
+// in from another tab, since a reload would drop what was typed. The exempt
+// handlers in includes/panel/ use it too.
 function panel_login_refusal()
 {
     if (defined('API_USERNAME')) {
@@ -250,7 +251,7 @@ function panel_login_refusal()
     return array(
         'status' => 'error',
         'code' => 'session',
-        'message' => lang('Your session has expired. Reload the page and sign in again.')
+        'message' => lang('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.')
     );
 }
 

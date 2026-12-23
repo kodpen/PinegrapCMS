@@ -76,7 +76,8 @@ function pg_sw_error_page_pick(array $pages, $is_public, $home_style)
 // (0 when it has none): the visibility flags the widget hands to
 // _eo_apply_visibility_bindings().
 //
-// Maintenance mode is the only sender of a 503 (pg_maintenance_gate()). A
+// A 503 is maintenance mode (pg_maintenance_gate()) or an update whose
+// database steps have not run yet (pg_upgrade_member_gate()). A
 // page with a block for it ($maintenance_block) shows maintenance there and
 // not in its "other error" block as well; a page designed before that block
 // existed keeps showing maintenance in its "other error" block, its only

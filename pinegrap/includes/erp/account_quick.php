@@ -154,7 +154,6 @@ function erp_account_quick_modal()
     return '
     <dialog class="dialog pg-dialog-centered" id="erp_account_quick_modal" aria-labelledby="erp_account_quick_title"
          data-url="erp_account_quick.php"
-         data-token="' . h((string) ($_SESSION['software']['token'] ?? '')) . '"
          data-text-failed="' . h(lang('The account could not be opened. Check the connection and try again.')) . '"' . ($lookup
             ? ' data-lookup-url="erp_taxpayer_lookup.php"'
                 . ' data-text-busy="' . h(lang('Querying')) . '"'

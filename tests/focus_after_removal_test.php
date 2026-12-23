@@ -93,3 +93,22 @@ function test_focus_after_removal_first_product_picture()
 	pg_assert_contains("\$items.last().find('.pg-pic-menu').trigger('focus');", $js, 'the picture\'s menu takes the focus of the hidden button');
 	pg_assert_contains("if (add.contains(focused)) {\n                focused.focus();", $js, 'the Add tile keeps the focus when it is moved to the end');
 }
+
+// A Workspace message deleted: its neighbours are read before it goes, and
+// the focus moves once the question has closed.
+function test_focus_after_removal_workspace_message()
+{
+	$js = focus_after_removal_source('assets/js/workspace.js');
+
+	pg_assert_true(strpos($js, "var beside = self.besideMessage(message.id);\n\n                    self.replaceMessage(message);\n                    self.focusAfterDelete([message.id].concat(beside));") !== false, 'the neighbours are read before the message goes');
+	pg_assert_true(strpos($js, "askClosed().then(function () {\n                window.setTimeout(function () {\n                    if (!focusIsLost() || !self.pane) {") !== false, 'after the question, and only when nothing else has the focus');
+}
+
+// A channel's tab is drawn anew when pressed: the new one takes the focus.
+function test_focus_after_removal_workspace_channel_tab()
+{
+	$js = focus_after_removal_source('assets/js/workspace.js');
+
+	pg_assert_true(strpos($js, "var held = tabs.contains(document.activeElement);\n\n                    self.tab = tab[0];\n                    self.drawCenter();") !== false, 'the focus is looked at before the redraw');
+	pg_assert_true(strpos($js, "if (held && focusIsLost()) {") !== false);
+}

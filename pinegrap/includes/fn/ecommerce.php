@@ -2870,6 +2870,7 @@ function pg_order_charged_discount($discount, $subtotal)
 // if product no longer exists or is disabled and also updating order item prices.
 function update_order_item_prices()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
     // The order follows the visitor's market; its lines are priced in it.
     pg_market_cart_sync();
     // get all order items for this order
@@ -2878,6 +2879,16 @@ function update_order_item_prices()
                 order_items.id as id,
 
                 order_items.offer_id,
+
+                order_items.product_name,
+
+                order_items.ship_to_id,
+
+                products.name AS current_name,
+
+                products.short_description,
+
+                products.shippable,
 
                 products.id as product_id,
 
@@ -2905,6 +2916,16 @@ function update_order_item_prices()
         // If a product was found for the order item and the product is enabled,
         // then continue to determine if price needs to be updated.
         if (($order_items[$key]['product_id']) && ($order_items[$key]['product_enabled'] == 1)) {
+            // The order names the product by the item code it has when it is
+            // placed: the packing slip, the shipping export and the ERP read it.
+            if ((string) $order_items[$key]['product_name'] !== (string) $order_items[$key]['current_name']) {
+                db_q("UPDATE order_items SET product_name = ? WHERE id = ?", array((string) $order_items[$key]['current_name'], (string) $order_items[$key]['id']));
+            }
+            // A product that started to ship after it was added needs a
+            // recipient, or the order is placed with no address and no shipping.
+            if (pg_cart_line_needs_recipient(ECOMMERCE_SHIPPING == true, $order_items[$key]['shippable'], $order_items[$key]['ship_to_id'])) {
+                pg_cart_line_give_recipient($order_items[$key]['id']);
+            }
             // if order item was not modified by a special offer and order item is not a donation, update order item price
             if (($order_items[$key]['offer_id'] == 0) && ($order_items[$key]['product_selection_type'] != 'donation')) {
                 // A member's agreed price is in base and spent at the
@@ -2922,6 +2943,7 @@ function update_order_item_prices()
             // Otherwise a product was not found for order item (an admin recently deleted product),
             // or product is now disabled, so remove order item from cart.
         } else {
+            pg_cart_gone_line_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_items[$key]);
             remove_order_item($order_items[$key]['id']);
         }
     }
@@ -10749,6 +10771,14 @@ function pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_of
 
 function check_quantity($liveform)
 {
+    // Every cart and checkout page comes here first: the shopper reads which
+    // lines left the cart because their product can no longer be sold, now or
+    // in an earlier request that priced the cart.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    pg_cart_take_gone_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    foreach (pg_cart_gone_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $gone_notice) {
+        $liveform->add_notice($gone_notice);
+    }
     // Get order items that have a minimum or maximum quantity.
     $order_items = db_items("SELECT
 
@@ -10757,6 +10787,10 @@ function check_quantity($liveform)
             order_items.quantity,
 
             order_items.added_by_offer,
+
+            order_items.ship_to_id,
+
+            ship_tos.complete AS ship_to_complete,
 
             products.minimum_quantity,
 
@@ -10769,6 +10803,8 @@ function check_quantity($liveform)
         FROM order_items
 
         LEFT JOIN products ON order_items.product_id = products.id
+
+        LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
 
         WHERE 
 
@@ -10793,6 +10829,12 @@ function check_quantity($liveform)
         if ($limit['quantity'] < (int) $order_item['quantity']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $limit['quantity']);
+        }
+        // A recipient whose shipping is already chosen is charged for the new
+        // quantity, as after every other quantity the cart changes.
+        if ($order_item['ship_to_id'] && ($order_item['ship_to_complete'] == 1)) {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+            update_shipping_cost_for_ship_to($order_item['ship_to_id']);
         }
         $product_description = '';
         if ($order_item['name'] != '') {
@@ -13559,6 +13601,11 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     // Once, like the steps above; a restore grants it again.
     pg_order_folder_access_cancelled($order);
 
+    // ── Take back the membership days the order's lines sold ───────────
+    // The same rule; a membership with no end is left alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+    pg_order_membership_take_back($order_id);
+
     // ── Void the order's event tickets ─────────────────────────────────
     // One conditional UPDATE; a restore makes them valid again.
     pg_event_tickets_order_cancelled($order_id);
@@ -14159,6 +14206,10 @@ function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal =
 
     // The folder access the cancellation took back.
     pg_order_folder_access_restored($cancelled_order);
+
+    // And the membership days.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+    pg_order_membership_give_again($order_id);
 
     // The event tickets the cancellation voided; the units whose ticket
     // comes back are the ones whose places are taken again.

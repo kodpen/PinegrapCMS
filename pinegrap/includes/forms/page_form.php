@@ -3863,13 +3863,16 @@ function pg_page_form_link_changes(array $stored, array $offered, array $ticked)
  * The records a page type keeps outside its own table: the site search tag
  * cloud of a search results page, and the form list views or calendars a
  * directory or calendar page shows. Only the links the screen offered the
- * user are changed (pg_page_form_link_changes()); the others stay.
+ * user are changed (pg_page_form_link_changes()); the others stay. Called
+ * before the type's own row is written: the tag cloud compares the posted
+ * catalog search with the stored one.
  *
  * @param string $page_type
  * @param int    $page_id
- * @param array  $user  The signed-in user (validate_user())
+ * @param array  $user        The signed-in user (validate_user())
+ * @param array  $properties  The row the caller is about to write for the type
  */
-function pg_page_form_save_type_links($page_type, $page_id, $user)
+function pg_page_form_save_type_links($page_type, $page_id, $user, $properties)
 {
     switch ($page_type) {
         case 'custom form':
@@ -3879,14 +3882,15 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
             // The support request it opens (includes/fn/support_forms.php),
             // checked before by pg_support_form_errors().
             pg_support_form_save($page_id, $_POST, USER_ID);
-            // "Waits for a reply" follows the form name: saved from a screen
-            // that drew the switch, the page's choice goes to the other pages
-            // its form widget shares the name with.
-            if ((($_POST['custom_form_awaits_reply_shown'] ?? '') === '1') && function_exists('pg_cf_awaits_reply_ready') && pg_cf_awaits_reply_ready()) {
+            // "Waits for a reply" follows the form name: the choice this save
+            // writes (in $properties only when the screen drew the switch)
+            // goes to the other pages its form widget shares the name with. A
+            // page without a form row is only now becoming a form.
+            if (isset($properties['awaits_reply'])) {
                 $share = array_diff(pg_cf_page_form_share_pages($page_id), array((int) $page_id));
-                if ($share) {
-                    $stored = db_value("SELECT awaits_reply FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
-                    if ($stored !== null && $stored !== false) pg_cf_awaits_reply_spread_write($stored, $share);
+
+                if ($share && db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
+                    pg_cf_awaits_reply_spread_write($properties['awaits_reply'], $share);
                 }
             }
 
@@ -4372,9 +4376,8 @@ function pg_page_form_page_fields($row, $extras)
 /**
  * The settings of a page's type as the form draws them, by field name: the
  * columns of the type's own table this user's form posts
- * (pg_page_form_type_properties_from_post()), each named after its type. The
- * records a type keeps beside its table (calendars, form list views, the
- * WhatsApp message and support request of a form) are not among them.
+ * (pg_page_form_type_properties_from_post()), each named after its type. What
+ * a type keeps beside its table is in pg_page_form_type_groups().
  *
  * @param string $page_type
  * @param int    $page_id
@@ -4429,6 +4432,129 @@ function pg_page_form_type_stored_fields($page_type, $page_id, $row)
     }
 
     return $fields;
+}
+
+/**
+ * The fields a directory's list of form list views is drawn with: each ticked
+ * one with its name and subject field. A subject field that is gone from the
+ * form is not chosen in its list. Pure.
+ *
+ * @param array $links    Form list view page id => its link row
+ * @param array $offered  pg_page_form_offered_form_list_views()
+ * @return array  Field name => value
+ */
+function pg_page_form_directory_fields($links, $offered)
+{
+    $fields = array();
+
+    foreach ($offered as $form_list_view) {
+        $link = $links[$form_list_view['page_id']] ?? null;
+
+        if ($link === null) {
+            continue;
+        }
+
+        $box = 'form_view_directory_form_list_view_' . $form_list_view['page_id'];
+        $chosen = in_array((string) $link['subject_form_field_id'], array_map('strval', array_column($form_list_view['form_fields'], 'id')), true);
+
+        $fields[$box] = '1';
+        $fields[$box . '_name'] = (string) $link['form_list_view_name'];
+        $fields[$box . '_subject_form_field_id'] = $chosen ? (string) $link['subject_form_field_id'] : '';
+    }
+
+    return $fields;
+}
+
+/**
+ * The settings a page type keeps beside its own table, as the form draws them
+ * now: the calendars of a calendar page, the form list views of a directory,
+ * the WhatsApp message and the support request of a form. Each is one setting
+ * of several fields. The form posts them as JSON in "<group>_was"
+ * (pg_page_form_was_fields()), for pg_page_form_keep_groups(). A list's group
+ * is the name of its boxes without the id, and holds only the ticked ones.
+ *
+ * @param string $page_type
+ * @param int    $page_id
+ * @param array  $user  The signed-in user (validate_user())
+ * @return array  Group => (field name => value)
+ */
+function pg_page_form_type_groups($page_type, $page_id, $user)
+{
+    $page_id = (int) $page_id;
+    $groups = array();
+
+    switch ($page_type) {
+        case 'custom form':
+            $groups['wa_form_card'] = pg_whatsapp_form_opened($page_id);
+            $groups['support_form_card'] = pg_support_form_opened($page_id);
+            break;
+
+        case 'form view directory':
+            $links = array();
+
+            foreach (db_items("SELECT form_list_view_page_id, form_list_view_name, subject_form_field_id FROM form_view_directories_form_list_views_xref WHERE form_view_directory_page_id = '" . $page_id . "'") as $link) {
+                $links[$link['form_list_view_page_id']] = $link;
+            }
+
+            $groups['form_view_directory_form_list_view'] = pg_page_form_directory_fields($links, pg_page_form_offered_form_list_views($user));
+            break;
+
+        case 'calendar view':
+        case 'calendar event view':
+            $box = str_replace(' ', '_', $page_type) . '_calendar';
+            $table = ($page_type == 'calendar view') ? 'calendar_views_calendars_xref' : 'calendar_event_views_calendars_xref';
+            $groups[$box] = array();
+
+            foreach (db_values("SELECT calendars.id FROM $table AS xref INNER JOIN calendars ON calendars.id = xref.calendar_id WHERE xref.page_id = '" . $page_id . "'") as $calendar_id) {
+                if (validate_calendar_access($calendar_id) == true) {
+                    $groups[$box][$box . '_' . $calendar_id] = '1';
+                }
+            }
+
+            break;
+    }
+
+    // A card the form does not draw (null) has nothing to compare.
+    return array_filter($groups, 'is_array');
+}
+
+/**
+ * The posted page form with every group of pg_page_form_type_groups() nobody
+ * changed on the screen set to what is stored now, as
+ * pg_page_form_keep_unmoved() does for a single field. A group with one
+ * changed field or another set of ticked boxes is written as posted, and so
+ * is one a form without its "_was" field posts. Pure.
+ *
+ * @param array $post    The posted form
+ * @param array $stored  pg_page_form_type_groups()
+ * @return array
+ */
+function pg_page_form_keep_groups($post, $stored)
+{
+    foreach ($stored as $group => $fields) {
+        $was = $post[$group . '_was'] ?? null;
+        $was = is_string($was) ? json_decode($was, true) : null;
+
+        if (!is_array($was)) {
+            continue;
+        }
+
+        foreach ($was as $field => $value) {
+            if (!pg_page_form_same_value((string) $field, $post[$field] ?? '', $value)) {
+                continue 2;
+            }
+        }
+
+        foreach ($post as $field => $value) {
+            if (!isset($was[$field]) && !empty($value) && preg_match('/^' . $group . '_\d+$/', (string) $field)) {
+                continue 2;
+            }
+        }
+
+        $post = array_merge(array_diff_key($post, $was), $fields);
+    }
+
+    return $post;
 }
 
 /**

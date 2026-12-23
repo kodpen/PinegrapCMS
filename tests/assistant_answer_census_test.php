@@ -169,7 +169,7 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'canvas' => 'operations run on the open canvas by the answer itself',
 		'asked'  => 'the line the answer replies to',
 	);
-	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links');
+	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links', 'feedback' => 'feedback');
 
 	foreach (array_unique($keys[1]) as $key) {
 		if (isset($not_things[$key])) {

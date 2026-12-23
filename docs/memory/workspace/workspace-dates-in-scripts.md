@@ -1,0 +1,20 @@
+---
+name: workspace-dates-in-scripts
+description: PGWsDates.text() (workspace_dates.js) writes a moment in the site's date order, clock and zone in the Workspace's scripts, the browser twin of pg_short_time_text(); who uses it
+---
+
+## How does a Workspace script write a date in digits?
+- With `window.PGWsDates.text(seconds, parts, zone)` (`assets/js/workspace_dates.js`, in the `workspace` bundle), never `toLocaleString()`. `parts` are those of `pg_short_time_text()`: `date_and_time` (default), `date`, `day` (no year), `day_and_time`, `time`; `iso` is a date field's value (`YYYY-MM-DD`). `zone` is the kit's `cfg.timezone`; a zone the browser does not know falls back to its own.
+- The order and the clock come from `datetimepicker_options` (`get_date_picker_format()`), which `CFG` does not hold. Without it: day first, 24 hours.
+- Symptom (#18242): a month-first, 12-hour site with a Turkish panel read "22.12.2026 12:45" in copied messages and on cards, beside a message time "12/22 12:45 PM".
+
+## Who uses it?
+- Copied messages (`copySelected()`), a rule's last runs in a board's Automations, a page card's versions, a Data table card's "changed" day after a week, My highlights, a channel's Memory (last change, "until"), the conversation timeline.
+- The timeline and the runs wrote the month as a word ("22 Ara"); they now write "22.12" or "12/22" as the message times do, and add the year to an earlier year's time.
+- The date field of a memory entry's form opens with the site's day (`iso`), the zone the server reads it in (`ws_memory_panel_expiry()`). It took the browser's day before, a day off for a reader in another zone.
+
+## What keeps the panel language's order?
+- A day written in words: the line over a day's messages (`dayLineText()`, "Thursday 31 December").
+- `hashMessageWhen()` (`workspace.js`) and `when()` (`workspace_flow.js`) read the same options with code of their own.
+
+Test: `tests/workspace_dates_in_scripts_test.php`.

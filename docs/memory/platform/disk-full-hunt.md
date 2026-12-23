@@ -31,4 +31,4 @@ module: core, files, list_excel
 
 ## What is left?
 - `bug` issues: the CSV imports (#18053), `pg_file_store_upload()` (#18054), a file paste in the File Manager (#18055), a page copy's layout (#18056), sign-in with a full session folder, which says the session has expired (#18057).
-- Not tried: an update's download, a restore, a backup's file copies, and PDF and Word exports on a full disk.
+- Updates, restores, backups and the PDF and Word exports: `disk-full-backup-hunt.md`.

@@ -41,7 +41,7 @@ function pg_event_tickets_account_rows($user_id)
             COUNT(event_tickets.id) AS tickets,
             SUM(event_tickets.state = 'valid') AS valid,
             GROUP_CONCAT(DISTINCT COALESCE(NULLIF(calendar_events.name, ''), NULLIF(products.short_description, ''), NULLIF(products.name, ''), NULLIF(order_items.product_name, ''))
-                ORDER BY event_tickets.order_item_id SEPARATOR ', ') AS titles
+                ORDER BY event_tickets.order_item_id SEPARATOR '\n') AS titles
         FROM orders
         JOIN event_tickets ON event_tickets.order_id = orders.id
         LEFT JOIN calendar_events ON calendar_events.id = event_tickets.calendar_event_id
@@ -52,6 +52,17 @@ function pg_event_tickets_account_rows($user_id)
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC
         LIMIT " . PG_EVENT_TICKETS_ACCOUNT_LIMIT);
+}
+
+/**
+ * The names of an order's events in one line, each in the page's language.
+ *
+ * @param mixed $titles one a line (pg_event_tickets_account_rows())
+ * @return string
+ */
+function pg_event_tickets_account_titles($titles)
+{
+    return implode(', ', array_map('pg_tr_data_text', explode("\n", (string) $titles)));
 }
 
 /**
@@ -86,7 +97,7 @@ function pg_event_tickets_account_view(array $rows, $key, $base, $date_format)
             'date'         => ((int) $row['order_date'] > 0) ? date($date_format, (int) $row['order_date']) : '',
             'count'        => $count,
             'valid'        => $valid,
-            'titles'       => (string) $row['titles'],
+            'titles'       => pg_event_tickets_account_titles($row['titles']),
             'url'          => $base . '?o=' . (int) $row['id'] . '&t=' . $token,
             'count_label'  => lang(array('string' => '{var:1} ticket{suffix:1}', 'vars' => array($count), 'suffix' => ($count === 1) ? '' : 's')),
             'state_label'  => ($valid > 0) ? lang(array('string' => '{var:1} valid', 'vars' => array($valid))) : lang('None valid'),

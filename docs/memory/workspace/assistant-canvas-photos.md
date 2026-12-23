@@ -18,7 +18,7 @@ module: image_editor
 
 ## How does the open canvas place it?
 - The open canvas (`change_canvas`, Claude's canvas-steps): the op becomes an image step with `natural`, `credit`, `alt`, `photo` {source, id} (`ws_canvas_ai_photo_step()`) and the looks it was given (`ws_talk_canvas_photo_step()`).
-- Unsplash keeps `src` (its `urls.regular`) and is counted as a download once. Openverse carries `photo.full`/`thumb`; the canvas reads its pixels as the Photos panel's pick does (a data: picture, kept as the site's file on Save) before the job runs.
+- Unsplash keeps `src` (its `urls.regular`) and is counted as a download once. A free photo carries `photo.full`/`thumb`, on Openverse's host only (`platform/photo-route-copied-photos.md`); the canvas reads its pixels as the Photos panel's pick does (a data: picture, kept as the site's file on Save) before the job runs.
 - `pg_image_editor_assistant.js` carries credit, alt and fileName onto the added layer; a photo it cannot load is a row "Not done: the photo could not be loaded."
 
 ## How does a talk's design place it?

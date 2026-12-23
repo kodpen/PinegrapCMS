@@ -1568,6 +1568,7 @@ function pg_looks_like_zip($bytes)
  *     'missing'   => array   entries that did not land on disk,
  *     'stale'     => array   entries that are on disk but are not the archive's,
  *     'blocked'   => array   entries that could not have been replaced (nothing was placed),
+ *     'busy'      => bool    set, true, when another run was replacing files (nothing was placed),
  *     'copied'    => int     files copied where a rename was refused,
  *     'unchanged' => int     entries already on the disk as the archive has them,
  *     'files'     => array   absolute paths written, in the order written, on success
@@ -1659,11 +1660,24 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     $destination = rtrim($destination, '/\\') . '/';
     $staging_parent = rtrim(isset($options['staging']) ? (string) $options['staging'] : PG_FUNCTIONS_DIR . '/data/temp', '/\\');
 
-    pg_extract_archive_sweep($staging_parent, $destination, array_keys($entries));
-
     if (!is_dir($staging_parent)) {
         @mkdir($staging_parent, 0755, true);
     }
+
+    // One run at a time: the sweep below deletes the new files another run
+    // has waiting next to their targets, which left its update half placed.
+    // Held until this function returns.
+    $lock = pg_extract_archive_lock($staging_parent);
+
+    if ($lock === false) {
+        $zip->close();
+
+        $failure['message'] = lang('Another update is replacing the software files right now, so this one changed nothing. Wait a few minutes, then open the screen again to see whether it is finished.');
+        $failure['busy'] = true;
+        return $failure;
+    }
+
+    pg_extract_archive_sweep($staging_parent, $destination, array_keys($entries));
 
     // Asked before anything is written. disk_free_space is on many hosts'
     // disable_functions list; an unknown answer does not refuse.
@@ -1902,6 +1916,34 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
     }
 
     return array('ok' => true, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'copied' => $failure['copied'], 'unchanged' => $failure['unchanged'], 'files' => $written);
+}
+
+/**
+ * Takes the lock of the run that replaces the software files. It is let go
+ * when the returned handle is closed or freed and when the request ends, so
+ * a killed run leaves none behind.
+ *
+ * @param string $staging_parent no trailing slash
+ * @return resource|false|null the handle; false while another run holds it;
+ *         null where the server cannot lock a file, which stops no update
+ */
+function pg_extract_archive_lock($staging_parent)
+{
+    $handle = @fopen($staging_parent . '/update_files.lock', 'c');
+
+    if (!$handle) {
+        return null;
+    }
+
+    $held = 0;
+
+    if (@flock($handle, LOCK_EX | LOCK_NB, $held)) {
+        return $handle;
+    }
+
+    fclose($handle);
+
+    return $held ? false : null;
 }
 
 /**
@@ -5568,7 +5610,7 @@ function pg_update_backup_pack($work, array $state)
         @mkdir($directory, 0777, true);
     }
 
-    if (!$packed || !@rename($archive, $directory . '/' . $name)) {
+    if (!$packed || !pg_backup_move_in($archive, $directory . '/' . $name)) {
         return lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array($name)));
     }
 
@@ -5730,7 +5772,11 @@ function pg_update_rollback($name)
     pg_backup_delete_tree($work);
 
     if (!$extract['ok']) {
-        pg_update_replacing_clear();
+        // A run refused because of another one leaves the other one's mark.
+        if (empty($extract['busy'])) {
+            pg_update_replacing_clear();
+        }
+
         log_activity(lang(array('string' => 'software rollback extraction failed: {var:1}', 'vars' => array($extract['message']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : 'SYSTEM');
         $result['message'] = $extract['message'];
         return $result;

@@ -111,7 +111,7 @@ echo
                         pg_list_sort_menu('view_users.php', $sort_columns, $sort_levels, $sort_default, array('filter' => $filter)),
                         '<form id="search_form" action="view_users.php" method="get" class="search_form">
                             <div class="input-group input-group-sm w-auto">
-                                <label class="input-group-text material-icons" title="' . lang('Content that viewed') . '" for="filter_select">visibility</label>
+                                <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Content that viewed') . '" for="filter_select">visibility</label>
                                 <select id="filter_select" aria-label="' . h(lang('Content that viewed')) . '" name="filter" class="form-control" title="' . lang('Content that viewed') . '" onchange="submit_form(\'search_form\')">' . get_filter_options($view['filters'], $filter) . '</select>
                             </div>
                         </form>',

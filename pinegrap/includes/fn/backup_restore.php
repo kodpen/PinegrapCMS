@@ -761,7 +761,7 @@ function pg_restore_state_read()
 
 /**
  * @param array $state
- * @return bool
+ * @return bool false when it did not fit: what was recorded before stays
  */
 function pg_restore_state_write(array $state)
 {
@@ -776,6 +776,7 @@ function pg_restore_state_write(array $state)
     $temp = $path . '.' . substr(md5(uniqid('', true)), 0, 8);
 
     if (@file_put_contents($temp, json_encode($state), LOCK_EX) === false) {
+        @unlink($temp);
         return false;
     }
 
@@ -790,6 +791,19 @@ function pg_restore_state_write(array $state)
     }
 
     return true;
+}
+
+
+/**
+ * What a step says when it cannot record where it stands. It stops before it
+ * changes anything then: the next step would start from the old record and
+ * load the same rows a second time.
+ *
+ * @return string
+ */
+function pg_restore_state_error()
+{
+    return lang('The progress of the restore could not be stored in data/temp. Check that the disk is not full and that the web server can write to this folder.');
 }
 
 
@@ -1338,7 +1352,11 @@ function pg_restore_extract_step(array &$state, $heartbeat = null)
 
     $state['running'] = true;
     $state['steps']++;
-    pg_restore_state_write($state);
+
+    if (!pg_restore_state_write($state)) {
+        $answer['error'] = pg_restore_state_error();
+        return $answer;
+    }
 
     foreach (array_merge(array(''), $contents['folders']) as $folder) {
         if (!is_dir($work . '/' . $folder) && !@mkdir($work . '/' . $folder, 0755, true)) {
@@ -1527,9 +1545,16 @@ function pg_restore_step(array &$state, $heartbeat = null)
         $answer['recovered'] = pg_restore_recover($state);
     }
 
+    // This record says a step is at work. A step whose own end cannot be
+    // recorded is then loaded again as a killed one is (pg_restore_recover()).
     $state['running'] = true;
     $state['steps']++;
-    pg_restore_state_write($state);
+
+    if (!pg_restore_state_write($state)) {
+        fclose($handle);
+        $answer['error'] = pg_restore_state_error();
+        return $answer;
+    }
 
     if (fseek($handle, (int) $state['offset']) !== 0) {
         fclose($handle);
@@ -1676,6 +1701,14 @@ function pg_restore_swap(array &$state, array $system_tables)
 
         $loaded = pg_restore_tables($new);
 
+        // The rename went through and could not be recorded afterwards: the
+        // tables the record names are in place, and only the rest is left.
+        $renamed = !$loaded && !empty($state['swap_tables']);
+
+        if ($renamed) {
+            $loaded = (array) $state['swap_tables'];
+        }
+
         // Without its settings row the site would not start, so a dump
         // without the config table is not taken for a site backup.
         if (!in_array('config', $loaded, true)) {
@@ -1691,37 +1724,49 @@ function pg_restore_swap(array &$state, array $system_tables)
             $live[$row[0]] = true;
         }
 
-        foreach (pg_restore_tables($old) as $table) {
-            @mysqli_query(db::$con, 'DROP TABLE IF EXISTS `' . str_replace('`', '``', $old . $table) . '`');
-        }
+        if (!$renamed) {
 
-        $renames = array();
+            $state['swap_tables'] = $loaded;
 
-        foreach ($loaded as $table) {
-            $quoted = str_replace('`', '``', $table);
-
-            if (isset($live[$table])) {
-                $renames[] = '`' . $quoted . '` TO `' . str_replace('`', '``', $old . $table) . '`';
+            if (!pg_restore_state_write($state)) {
+                $answer['error'] = pg_restore_state_error();
+                $answer['retry'] = true;
+                return $answer;
             }
 
-            $renames[] = '`' . str_replace('`', '``', $new . $table) . '` TO `' . $quoted . '`';
-        }
+            foreach (pg_restore_tables($old) as $table) {
+                @mysqli_query(db::$con, 'DROP TABLE IF EXISTS `' . str_replace('`', '``', $old . $table) . '`');
+            }
 
-        // The rename waits for every query of the site that holds one of
-        // these tables; a query that does not let go stops it with an error
-        // instead of leaving the site waiting behind it.
-        @mysqli_query(db::$con, 'SET SESSION lock_wait_timeout = 60');
+            $renames = array();
 
-        // RENAME TABLE renames all of them or none, so a failure leaves the
-        // site as it was and the loaded tables ready for another try.
-        if (!mysqli_query(db::$con, 'RENAME TABLE ' . implode(', ', $renames))) {
-            $answer['error'] = mysqli_error(db::$con);
-            $answer['retry'] = true;
-            return $answer;
+            foreach ($loaded as $table) {
+                $quoted = str_replace('`', '``', $table);
+
+                if (isset($live[$table])) {
+                    $renames[] = '`' . $quoted . '` TO `' . str_replace('`', '``', $old . $table) . '`';
+                }
+
+                $renames[] = '`' . str_replace('`', '``', $new . $table) . '` TO `' . $quoted . '`';
+            }
+
+            // The rename waits for every query of the site that holds one of
+            // these tables; a query that does not let go stops it with an error
+            // instead of leaving the site waiting behind it.
+            @mysqli_query(db::$con, 'SET SESSION lock_wait_timeout = 60');
+
+            // RENAME TABLE renames all of them or none, so a failure leaves the
+            // site as it was and the loaded tables ready for another try.
+            if (!mysqli_query(db::$con, 'RENAME TABLE ' . implode(', ', $renames))) {
+                $answer['error'] = mysqli_error(db::$con);
+                $answer['retry'] = true;
+                return $answer;
+            }
         }
 
         $state['phase'] = 'swapped';
         $state['swapped_tables'] = $loaded;
+        unset($state['swap_tables']);
         pg_restore_state_write($state);
 
         foreach ($system_tables as $table) {

@@ -450,6 +450,9 @@ function pg_event_tickets_page_views(array $order, $base_url)
 
             if ($events[$pair] !== null) {
                 $event = $events[$pair];
+                // This page never passes the translation of a site's page.
+                $event['name'] = pg_tr_data_text($event['name']);
+                $event['place'] = pg_tr_data_text($event['place']);
                 $event['ics_url'] = $base_url . '&ics=' . $pair;
             }
         }
