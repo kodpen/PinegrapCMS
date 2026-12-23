@@ -225,22 +225,29 @@ if ($_GET['r']) {
         if ($action == 'calendar_event_reserved') {
             $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
 
+            // The event was deleted since: its dates are empty below, and the
+            // e-mail says why.
+            if (!$calendar_event) {
+                $calendar_event = array();
+                $body = pg_mail_web_version_event_note($body);
+            }
+
             // Add field for calendar event date and time range.
             $fields[] = array(
                 'name' => 'calendar_event_date_and_time_range',
-                'data' => $calendar_event['date_and_time_range'],
+                'data' => $calendar_event['date_and_time_range'] ?? '',
                 'type' => '');
 
             // Add field for calendar event start date and time.
             $fields[] = array(
                 'name' => 'calendar_event_start_date_and_time',
-                'data' => $calendar_event['start_date_and_time'],
+                'data' => $calendar_event['start_date_and_time'] ?? '',
                 'type' => 'date and time');
 
             // Add field for calendar event end date and time.
             $fields[] = array(
                 'name' => 'calendar_event_end_date_and_time',
-                'data' => $calendar_event['end_date_and_time'],
+                'data' => $calendar_event['end_date_and_time'] ?? '',
                 'type' => 'date and time');
 
         // An abandoned cart's mail names the order, as the send filled it:

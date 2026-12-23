@@ -38,3 +38,37 @@ function test_mail_link_gone_web_version()
 
 	pg_assert_same(3, substr_count($source, 'output_error(pg_mail_web_version_gone_html(), 410);'), 'an unknown code, a missing campaign and a plain text one');
 }
+
+// The e-mail of a place in a deleted event: the site no longer knows its date.
+function test_mail_link_gone_event_note()
+{
+	if (!function_exists('pg_mail_web_version_event_note')) {
+		pg_assert_true(false, 'pg_mail_web_version_event_note() exists');
+
+		return;
+	}
+
+	$dated = '<html><body class="a"><p>See you on ^^calendar_event_start_date_and_time^^</p></body></html>';
+	$noted = pg_mail_web_version_event_note($dated);
+
+	pg_assert_true(strpos($noted, '<html><body class="a"><p ') === 0, 'the note is the first thing in the body');
+	pg_assert_contains('<p>See you on ^^calendar_event_start_date_and_time^^</p></body></html>', $noted, 'the e-mail stays as it was');
+
+	$bare = '<p>^^calendar_event_date_and_time_range^^</p>';
+	pg_assert_true(substr(pg_mail_web_version_event_note($bare), -strlen($bare)) === $bare, 'before an e-mail without a body tag');
+
+	$undated = '<body><p>Thank you for your booking.</p></body>';
+	pg_assert_same($undated, pg_mail_web_version_event_note($undated), 'an e-mail that names no date needs no note');
+}
+
+// A deleted event gives false: its dates are empty, never read off false.
+function test_mail_link_gone_event_dates_are_empty()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_email_campaign.php');
+
+	pg_assert_contains('$body = pg_mail_web_version_event_note($body);', $source, 'the note is added');
+
+	foreach (array('date_and_time_range', 'start_date_and_time', 'end_date_and_time') as $key) {
+		pg_assert_contains("\$calendar_event['" . $key . "'] ?? ''", $source, $key);
+	}
+}

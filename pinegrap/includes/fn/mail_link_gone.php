@@ -29,3 +29,31 @@ function pg_mail_web_version_gone_html()
     return lang('This e-mail is no longer kept on our site, or its link is incomplete.')
         . ' <a href="' . h(defined('PATH') ? PATH : '/') . '">' . lang('Visit the site') . '</a>';
 }
+
+/**
+ * An event e-mail's web version with a note at its top, for an event deleted
+ * since: the dates are read from the calendar when the e-mail is opened, so
+ * the sentence that held them would only show a gap. An e-mail that names no
+ * event date is returned as it is. Pure but for lang().
+ *
+ * @param string $body the e-mail's HTML, its variables not yet replaced
+ * @return string
+ */
+function pg_mail_web_version_event_note($body)
+{
+    $body = (string) $body;
+
+    if (strpos($body, '^^calendar_event_') === false) {
+        return $body;
+    }
+
+    // Styled inline, as the e-mail brings its own styles and none of the site's.
+    $note = '<p style="margin: 0; padding: 12px 16px; background-color: #fff3cd; color: #4d3800; font-family: arial, sans-serif; font-size: 15px; text-align: center">'
+        . h(lang('This event has been removed from our calendar, so its date can no longer be shown here.')) . '</p>';
+
+    if (preg_match('/<body\b[^>]*>/i', $body, $tag, PREG_OFFSET_CAPTURE)) {
+        return substr_replace($body, $note, $tag[0][1] + strlen($tag[0][0]), 0);
+    }
+
+    return $note . $body;
+}
