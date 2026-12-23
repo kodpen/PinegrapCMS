@@ -125,6 +125,7 @@ function _recurring_membership_end_run(array $contacts, array $options = array()
 			function mysqli_query($con, $sql) { return true; }
 			function mysqli_fetch_assoc($result) { return array_shift($GLOBALS["profiles"]); }
 			function pg_subscription_renewals_run($now) {}
+			function pg_base_move_settle($table) { return true; }
 			function curl_init() { return true; }
 			function curl_setopt() {}
 			function curl_errno() { return 0; }
