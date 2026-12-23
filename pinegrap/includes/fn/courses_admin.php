@@ -709,6 +709,22 @@ function pg_course_learners_csv_rows(array $rows)
 }
 
 /**
+ * The stored row each saved lesson keeps. A lesson is its page: a page that
+ * is still in the course keeps its row, and with it every member's done row,
+ * whichever line of the form it came back in (two lines whose pages were
+ * exchanged, or a lesson removed and added again before the save). A stored
+ * row whose page is no longer in the course is in no entry. Pure.
+ *
+ * @param array $old_pages lesson id => page id, as stored
+ * @param array $page_ids  the saved lessons' pages
+ * @return array page id => lesson id
+ */
+function pg_course_lesson_rows(array $old_pages, array $page_ids)
+{
+    return array_intersect_key(array_flip($old_pages), array_flip(array_map('intval', $page_ids)));
+}
+
+/**
  * Saves a course and its lessons. A lesson left out is deleted with its done
  * rows; a page that is another course's lesson is refused and names it.
  *
@@ -750,34 +766,25 @@ function pg_course_save($course_id, array $input, $user_id)
         return array('id' => $course_id, 'errors' => array(lang('The course could not be saved.')));
     }
 
-    // A lesson left out, or one whose page was changed (a different lesson
-    // now, so its done rows go), is deleted first: the page key is unique,
-    // so a page moved to a new row must be free before that row is written.
-    $posted = array();
-
-    foreach ($input['lessons'] as $lesson) {
-        if ($lesson['id'] > 0) {
-            $posted[$lesson['id']] = $lesson['page_id'];
-        }
-    }
-
-    $kept = array();
+    // Rows no posted lesson keeps go first: the page key is unique, so a page
+    // must be free before a new row is written for it.
+    $old_pages = array();
 
     foreach (pg_course_lessons($course_id) as $old) {
-        $old_id = (int) $old['id'];
+        $old_pages[(int) $old['id']] = (int) $old['page_id'];
+    }
 
-        if (isset($posted[$old_id]) && ($posted[$old_id] === (int) $old['page_id'])) {
-            $kept[$old_id] = true;
-        } else {
-            pg_course_lesson_delete($old_id);
-        }
+    $row_ids = pg_course_lesson_rows($old_pages, array_column($input['lessons'], 'page_id'));
+
+    foreach (array_diff(array_keys($old_pages), $row_ids) as $old_id) {
+        pg_course_lesson_delete($old_id);
     }
 
     foreach ($input['lessons'] as $lesson) {
         $fields = array((string) $lesson['page_id'], (string) $lesson['sort_order'], (string) $lesson['open_days'], (string) $lesson['quiz_page_id'], (string) $lesson['quiz_pass_score']);
 
-        if (isset($kept[$lesson['id']])) {
-            db_q("UPDATE course_lesson SET page_id = ?, sort_order = ?, open_days = ?, quiz_page_id = ?, quiz_pass_score = ? WHERE id = ?", array_merge($fields, array((string) $lesson['id'])));
+        if (isset($row_ids[$lesson['page_id']])) {
+            db_q("UPDATE course_lesson SET page_id = ?, sort_order = ?, open_days = ?, quiz_page_id = ?, quiz_pass_score = ? WHERE id = ?", array_merge($fields, array((string) $row_ids[$lesson['page_id']])));
         } else {
             db_q("INSERT INTO course_lesson (page_id, sort_order, open_days, quiz_page_id, quiz_pass_score, course_id) VALUES (?, ?, ?, ?, ?, ?)", array_merge($fields, array((string) $course_id)));
         }

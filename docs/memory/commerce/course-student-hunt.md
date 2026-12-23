@@ -1,6 +1,6 @@
 ---
 name: course-student-hunt
-description: Bug hunt of the courses' student side (architect, 2026-11-20, agent channel message 10214): files read, the lesson outside its folder fixed (#10601), the parent-folder enrolment day left as #10603
+description: Bug hunt of the courses' student side (architect, 2026-11-20): files read, the lesson outside its folder (#10601), the parent-folder enrolment day (#10603), what read clean
 module: courses
 ---
 
@@ -13,7 +13,7 @@ module: courses
 - Fix: `pg_course_member_lessons()` (reader) over the pure `pg_course_lessons_counted()` keeps only lessons whose page sits right in the folder; the gate, the blocks' view, the press and `pg_course_mark_done()` read it. Tests in `tests/courses_test.php`. Such a lesson keeps its row (and the member's done rows) until the Courses screen saves.
 
 ## What became an issue?
-- #10603: a product that grants a parent folder of the course's folder opens the course but is no counting order, so the enrolment day falls back to the first open. Both `pg_course_member_orders()` and the learners list in `pg_course_learners()` (`courses_admin.php`, outside this hunt) match the folder itself only.
+- #10603, fixed by #10623: a product granting a parent of the course's folder was no counting order (`course-enrolment-day.md`).
 
 ## What was read clean?
 - The press's refusal order, token and origin; a press writes only the signed-in member's row (`USER_ID`); two presses or a race write one done row and one completion, and `course.completed` once.

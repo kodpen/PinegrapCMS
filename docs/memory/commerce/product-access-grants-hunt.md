@@ -20,8 +20,7 @@ module: order_completion
 - The product screen, the list's quick edit, duplicating and the export carry the switch, the folder, the days, the start page and the contact group whole; a folder no longer offered stays selected and is named.
 
 ## What was left?
-- An ended access on a subfolder hides a running one on its parent (`pg_folder_private_access()`): issue #17808.
-- An order without an account gives no folder access and tells nobody: issue #17809, needs a decision.
+- Since fixed: an ended access on a subfolder no longer hides a running one on its parent (#17808, `platform/folder-private-access-walk.md`); an order without an account waits for one (#17809, `order-access-account.md`).
 - A cancelled or refunded order keeps the product's contact group and the start page. Its membership days are taken back since #17812: `order-cancel-membership-days.md`.
 - An ended profile ends the membership of its own contact only, not of others with the member id.
 - What is taken back is read from the product as it is now: days or a folder changed after the sale change what a refund takes (no grants table, #7204).

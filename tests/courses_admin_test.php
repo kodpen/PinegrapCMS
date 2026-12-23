@@ -282,3 +282,16 @@ function test_courses_admin_folder_choices_keep_the_stored_folder()
 	pg_assert_contains('Photography', $choices[9], 'the stored folder is named');
 	pg_assert_contains('not private', $choices[9], 'and said to be not private');
 }
+
+// A lesson is its page: exchanging the pages of two lines, or removing a
+// lesson and adding its page again before the save, keeps each page's row and
+// with it what every member has done of it.
+function test_courses_admin_a_page_keeps_its_lesson_row()
+{
+	$stored = array(11 => 41, 12 => 42, 13 => 43);
+
+	pg_assert_same(array(41 => 11, 42 => 12, 43 => 13), pg_course_lesson_rows($stored, array(41, 42, 43)), 'nothing changed');
+	pg_assert_same(array(41 => 11, 42 => 12, 43 => 13), pg_course_lesson_rows($stored, array(42, 41, 43)), 'two lines whose pages were exchanged');
+	pg_assert_same(array(41 => 11, 43 => 13), pg_course_lesson_rows($stored, array(41, 44, 43)), 'a page that left the course keeps no row, a new one has none');
+	pg_assert_same(array(), pg_course_lesson_rows(array(), array(41)), 'a new course');
+}
