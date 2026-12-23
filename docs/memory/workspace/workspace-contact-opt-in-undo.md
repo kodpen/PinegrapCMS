@@ -29,7 +29,7 @@ description: What Undo of an applied contact change does to the e-mail opt-in: t
 ## And the undo of a new contact?
 - The contact is deleted; the others with its address that its creation switched get their value back by the same rules.
 
-## Which new contacts do not keep the opt-out of their address yet?
-- One made from an account without a contact: on Edit User (`edit_user.php`) and with the name saved in `includes/fn/contacts.php`. Both take the column's default, opted in (read in the code).
+## Do contacts made elsewhere keep the opt-out of their address?
+- Yes; every place that adds a contact is listed in `core/new-contact-keeps-opt-out.md`.
 
 Related: docs/memory/core/email-address-moved.md, docs/memory/workspace/agent-risk-tiers.md
