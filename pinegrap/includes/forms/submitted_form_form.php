@@ -350,8 +350,31 @@ function pg_submitted_form_keep_stored($liveform, $field, $shown)
 }
 
 /**
- * The hidden "<field>_was" fields of Edit Submitted Form. A form drawn again
- * after a refused save carries the ones it posted.
+ * The fields a save still leaves as they are stored after the hook code of a
+ * form item view page ran: one whose value the code changed is written.
+ *
+ * @param liveform $liveform
+ * @param array $ids     the ids of the fields left alone
+ * @param array $values  their values before the code ran, in the same order
+ * @return array
+ */
+function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
+{
+    $untouched = array();
+
+    foreach (array_values($ids) as $index => $id) {
+        if ($liveform->get_field_value($id) === $values[$index]) {
+            $untouched[] = $id;
+        }
+    }
+
+    return $untouched;
+}
+
+/**
+ * The hidden "<field>_was" fields of Edit Submitted Form and of a form item
+ * view page's edit form. A form drawn again after a refused save carries the
+ * ones it posted.
  *
  * @param liveform $liveform
  * @param array $names  field ids and names drawn on the screen
@@ -474,8 +497,10 @@ function pg_submitted_form_radio_checked($option, $start)
  * radio group and a multiple pick list: sent back with an error elsewhere,
  * a group missing from the post had no liveform entry and drew its default
  * again, so an unticked default box came back ticked and was saved so. An
- * existing one keeps it on check box groups only, as its save replaces only
- * the fields found in the post and its required checks read the same. Pure.
+ * existing one needs it on a check box group and a multiple pick list: its
+ * save replaces only the fields found in the post, so an emptied one kept
+ * its old choices. A radio group cannot be emptied in a browser; there a
+ * missing one is a question nobody answered. Pure.
  *
  * @param array $field  form_fields row: id, type, multiple
  * @param bool $existing  The submitted form is saved already
@@ -488,7 +513,7 @@ function pg_submitted_form_group_hidden_field($field, $existing)
     if (
         ($type === 'check box')
         || (!$existing && ($type === 'radio button'))
-        || (!$existing && ($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1))
+        || (($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1))
     ) {
         return '<input type="hidden" name="' . h($field['id']) . '" />';
     }
@@ -539,7 +564,7 @@ function pg_submitted_form_start_value($field, $folder_name)
  * A new submitted form ($form_id '') offers the signature pad and a plain
  * upload; an existing one shows its signature (never redrawn), its stored
  * file with replace and delete, and a hidden field before each check box
- * group so an unchecked group still arrives in the post.
+ * group and multiple pick list so an emptied one still arrives in the post.
  *
  * @param liveform $liveform
  * @param array $user
