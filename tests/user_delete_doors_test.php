@@ -4,8 +4,7 @@
  *
  * Deleting an account closes the doors that name it by its id and are
  * opened without signing in: its application keys, its calendar address and
- * its browsers' notifications. MySQL 5.7 hands the highest id out again after
- * a restart, and they would open the new account.
+ * its browsers' notifications.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

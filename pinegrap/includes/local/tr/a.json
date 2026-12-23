@@ -10118,6 +10118,8 @@
     "add-to-staff-directory": "personel-rehberine-ekle",
     "add-to-the-menu": "menuye-ekle",
     "added": "eklendi",
+    "added after the 1 it has": "ürünün şimdiki 1 görselinin arkasına eklenir",
+    "added after the {var:1} it has": "ürünün şimdiki {var:1} görselinin arkasına eklenir",
     "added their own calendar to their Work Calendar": "kendi takvimini İş Takvimine ekledi",
     "added to": "'e eklendi",
     "added to a product group": "ürün grubuna eklendi",
