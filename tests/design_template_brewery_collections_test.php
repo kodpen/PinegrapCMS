@@ -186,7 +186,7 @@ function test_brewery_collections_forms_and_samples()
 	pg_assert_same('title', $event['title']['cf']['rss_field'] ?? '', 'the title is the record\'s title');
 	// The sample events: five from today on, three before today, each on
 	// the day parts.php counts from today; a past event is not featured.
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	$to_come = 0;
 	$ekeys = array_keys($d['events']);
 	foreach ($d['pages']['event_new']['form']['sample_records'] as $n => $r) {

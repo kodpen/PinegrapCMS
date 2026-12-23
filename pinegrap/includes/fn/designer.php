@@ -9004,6 +9004,23 @@ function pg_design_template_thin($tpl)
     return $tpl;
 }
 
+// The moment the shipped templates date their samples from: the time it was
+// first asked for in this request. A template is read in parts and kept
+// (pg_design_template()), so a part that read the clock itself could fall on
+// the other side of midnight and date an event a day off its twin.
+function pg_design_template_now()
+{
+    static $now = null;
+    if ($now === null) $now = time();
+    return $now;
+}
+
+// The day of pg_design_template_now() as Y-m-d, in the default time zone.
+function pg_design_template_today()
+{
+    return date('Y-m-d', pg_design_template_now());
+}
+
 // Runs a template file in a scope of its own: the variables it sets while
 // building its pages (an $id in a loop) cannot overwrite the list above.
 function _pg_tpl_include($file)
