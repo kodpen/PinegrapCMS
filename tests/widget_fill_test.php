@@ -252,8 +252,12 @@ function test_widget_fill_value()
 	pg_assert_same('3 Kasım', pg_sw_fill_value('3 Kasım', 'Y-m-d', array('type' => 'text box', 'data' => '2026-11-03')), 'not a date type');
 	pg_assert_same('', pg_sw_fill_value('', 'Y-m-d', array('type' => 'date', 'data' => '')), 'no date');
 
+	// Relative time is a page's: an e-mail gets the absolute date.
+	$previous = pg_sw_render_context(array('email' => false));
 	$relative = pg_sw_fill_value('3 Kasım', 'relative', $typed);
-	pg_assert_same(prepare_form_data_for_output('2026-11-03', 'date', true, 'relative'), $relative, 'relative: the form views\' tooltip');
+	$expected = prepare_form_data_for_output('2026-11-03', 'date', true, 'relative');
+	pg_sw_render_context($previous);
+	pg_assert_same($expected, $relative, 'relative: the form views\' tooltip');
 	pg_assert_contains('<', $relative, 'relative is HTML');
 }
 
@@ -378,6 +382,7 @@ function test_widget_fill_calendar_event_times_formatted()
 		. "define('DATE_FORMAT', 'day_month');\n"
 		. "define('TIME_FORMAT', 'twenty_four_hours');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_sw_render_context(array('email' => false));\n"
 		. '$t = _pg_sw_calendar_event_times(mktime(14, 0, 0, 10, 5, 2026), mktime(16, 30, 0, 10, 7, 2026));' . "\n"
 		. 'echo json_encode(array(' . "\n"
 		. '  _pg_sw_fill_tokens(\'<b>^^__event_date^^%%d.m.Y H:i%%</b>\', array(\'__event_date\' => \'5 Oct\'), $t),' . "\n"
