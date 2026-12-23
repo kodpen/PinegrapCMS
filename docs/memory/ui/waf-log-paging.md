@@ -14,7 +14,7 @@ module: waf_log_list
 
 ## How is it sorted and searched?
 - Heading clicks and the sort menu (`pg_list_state('view_waf_log')`, column keys = sort codes, `pg_waf_log_list_columns()`): time (the last hit, newest first by default), hits, action, IP, rule, score; ties by `id`, newest first (the driver's `id_order`; `pg_waf_log_list_sort()['order_by']` follows the first level but the driver does not read it). The sort menu sits in the card, outside every form.
-- The driver's search box (`pg_waf_log_list_search_spec()`, shared with the address filter): every word in the address, method, URL, user agent, rule, reference, target or matched text, or the shown action name.
+- The one search box, the address's (`log-screens-one-search.md`; `pg_waf_log_list_search_spec()`): every word in the address, method, URL, user agent, rule, reference, target or matched text, or the shown action name; a `!word` in none of them.
 
 ## Where do Release, Allow, Clear Log and Clear Reports land?
 - On the view they were sent from. `pg_waf_log_list_url($filters)` gives `view_waf_log.php` plus only the non-default filters (period other than 7, a category, a search); the four forms post to it and each handler redirects to it, so the filters come back through `$_GET`. The filters are read above the handlers for this.
