@@ -556,7 +556,7 @@
                 }
                 return '<div class="carousel-item' + act + '">'
                     + '<img src="' + escAttr(url) + '" class="d-block w-100' + zoomCls + '"'
-                    + ' alt="" loading="lazy"' + zoomAttr + '>'
+                    + ' alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
                     + '</div>';
             }).join('');
 
@@ -574,7 +574,7 @@
 
             // Rebuild thumbs (preserve size + active-border style by reading
             // the first existing thumb's inline style). Fancybox-enabled
-            // thumbs use <a data-fancybox> wrap; plain thumbs are bare <img>.
+            // thumbs use <a data-fancybox> wrap; plain thumbs are buttons.
             if (thumbs && gallery.length > 1) {
                 var firstThumb = thumbs.querySelector('.pg-carousel-thumb');
                 var thumbStyle = firstThumb ? firstThumb.getAttribute('style') : 'width:60px;height:60px;object-fit:cover;cursor:pointer';
@@ -595,8 +595,11 @@
                             + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">'
                             + '</a>';
                     }
-                    return '<img src="' + escAttr(url) + '" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
-                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">';
+                    return '<button type="button" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
+                        + ' class="d-flex p-0 border-0 bg-transparent">'
+                        + '<img src="' + escAttr(url) + '"'
+                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy">'
+                        + '</button>';
                 }).join('');
             } else if (thumbs && gallery.length <= 1) {
                 thumbs.innerHTML = '';
