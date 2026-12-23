@@ -13,7 +13,7 @@ module: email_address_moved
 ## Which e-mails sign for a contact?
 - Campaigns by the job, by Send now and in the web version (the recipient row's `contact_id`), a flow's marketing mail (the contact that has the address at the send), the `List-Unsubscribe` address of both, the link on `confirm_email_address.php` after a confirmed change.
 - A form's `^^email_preferences_url^^` and a campaign's plain text test: the contact known, else the address's (`pg_contact_of_recipient()`).
-- The address alone: a campaign recipient typed by hand, and an address no contact has.
+- The address alone: a campaign recipient typed by hand; an address no contact has.
 
 ## What does the link open in the other cases?
 - A card of its own (`pg_email_link_left_html()`), on every site, whichever Email Preferences page the site has.
