@@ -12,6 +12,7 @@ module: sales_watch, reviews, customer_rhythm_pass
 - Sales watch took a lowered suggested amount for a price error and could take the donation off sale (`sales-watch-price.md`).
 - The review request asked givers to review their donation (`product-review-request-email.md`).
 - A regular giver's reorder reminder named the donation, and its link offered nothing (`customer-rhythm-reorder-link.md`).
+- A delivery note was offered and written for a gift of money (`erp/erp-waybill-per-address.md`).
 
 ## What read clean?
 - Every typed form of an amount gave the same sum on the receipt, the order and the Order Report; one double press, one order; 100.00 EUR at 0.8 is 125.00 USD, printed in both.
@@ -25,7 +26,7 @@ module: sales_watch, reviews, customer_rhythm_pass
 - No report splits monthly from one-time gifts, and no e-mail field holds a contact's total of a year.
 
 ## What was left?
-- Issues: #19217 delivery note for a gift, #19218 My Invoices of a paid order, #19219 the subscription's product code shown as its name, #19220 a price of 0.00 in structured data, #19221 donations "without a cost" in Profit and loss.
+- Issues: #19218 My Invoices of a paid order, #19219 the subscription's product code shown as its name, #19220 a price of 0.00 in structured data, #19221 donations "without a cost" in Profit and loss.
 - Not walked: a real card payment, the Charity template's own pages, a mixed cart of gift and goods, the volunteer form (hunted before).
 
 Related: docs/memory/commerce/supporter-gives-hunt.md, docs/memory/commerce/order-discount-donation.md
