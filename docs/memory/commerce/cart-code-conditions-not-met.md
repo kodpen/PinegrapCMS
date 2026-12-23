@@ -1,6 +1,7 @@
 ---
 name: cart-code-conditions-not-met
 description: Designed cart: an offer code (Special Offer Code box) whose offer's conditions are not met is said to be valid, not "applied" (#18973); with Checkout it holds the cart once
+module: cart_offer_code
 ---
 
 ## What does the designed cart say for a code that gives nothing yet?

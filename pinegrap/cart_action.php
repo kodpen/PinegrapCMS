@@ -542,6 +542,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
 // the same way; an untouched box changes nothing.
 $stored_code = ($oid > 0) ? (string)db_value("SELECT special_offer_code FROM orders WHERE id = '$oid'") : '';
 $code = pg_cart_posted_offer_code($_POST, $stored_code);
+$offer_code_taken = '';
 if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])
     || ((isset($_POST['submit_update_cart']) || $checkout) && !pg_offer_codes_same($code, trim($stored_code))))) {
     if ($code === '') {
@@ -558,13 +559,7 @@ if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])
                           ? get_offer_code_for_special_offer_code($code) : '';
         if ($offer_code && pg_special_offer_code_running($code)) {
             db("UPDATE orders SET special_offer_code = '" . e($code) . "' WHERE id = '$oid'");
-            // A notice would hold the visitor on the cart on the way to checkout.
-            if (!$checkout) {
-                $lf->add_notice(lang(array(
-                    'string' => 'Coupon "{var:1}" applied.',
-                    'vars'   => array(h($code))
-                )));
-            }
+            $offer_code_taken = $code;
             $did_mutate = true;
         } else {
             $lf->mark_error('special_offer_code', lang(array(
@@ -777,6 +772,24 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
 if ($did_mutate) {
     update_order_item_prices();
     apply_offers_to_cart();
+}
+
+// ── Say what the code that was taken does ───────────────────────────────
+// Known only now that the offers are worked out. A code whose conditions are
+// not met stays on the order and starts to count once they are; the notice
+// also holds a visitor on the way to checkout, once, as the classic cart does.
+if ($offer_code_taken !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_offer_code.php');
+    $offer_code_not_met = pg_cart_offer_code_not_met($oid, $offer_code_taken);
+    if ($offer_code_not_met !== '') {
+        $lf->add_notice($offer_code_not_met);
+    } elseif (!$checkout) {
+        // This notice would hold the visitor on the cart for nothing.
+        $lf->add_notice(lang(array(
+            'string' => 'Coupon "{var:1}" applied.',
+            'vars'   => array(h($offer_code_taken))
+        )));
+    }
 }
 
 // ── Check the cart once more on the way to checkout ─────────────────────
