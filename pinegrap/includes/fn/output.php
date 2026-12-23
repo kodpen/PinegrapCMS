@@ -1328,6 +1328,8 @@ function pg_settings_workspace_link($anchor = '', $user = null)
  *   keep   names of $_GET values to carry along (a search, another filter);
  *          nothing else is carried, so the filter reads as the links it
  *          replaces, each a fresh address
+ *   hidden name => value pairs the form sends whatever the address holds (the
+ *          list's own filters, pg_list_tab_keep())
  *   label  the select's accessible name, also shown on the left when icon
  *          is given; defaults to "Filter"
  *   icon   a Bootstrap Icons name (without "bi-") drawn on the left
@@ -1360,6 +1362,10 @@ function pg_filter_select($name, $options, $current, $opts = array())
         }
 
         $hidden .= '<input type="hidden" name="' . h($key) . '" value="' . h((string) $_GET[$key]) . '">';
+    }
+
+    foreach ((array) ($opts['hidden'] ?? array()) as $key => $value) {
+        $hidden .= '<input type="hidden" name="' . h((string) $key) . '" value="' . h((string) $value) . '">';
     }
 
     $items = '';
