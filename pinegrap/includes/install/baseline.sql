@@ -2189,7 +2189,8 @@ CREATE TABLE `email_campaigns` (
   KEY `action` (`action`),
   KEY `order_id` (`order_id`),
   KEY `status` (`status`),
-  KEY `created_timestamp` (`created_timestamp`)
+  KEY `created_timestamp` (`created_timestamp`),
+  KEY `start_time` (`start_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `email_recipients` (
   `email_address` varchar(100) NOT NULL DEFAULT '',
