@@ -226,3 +226,20 @@ function test_order_access_held()
 	pg_assert_same('', pg_order_access_held_line_html(array()));
 	pg_assert_contains('A &lt;b&gt;, B', pg_order_access_held_line_html(array('A <b>', 'B')));
 }
+
+// A closed page says since when, and leads to the order that sold it.
+function test_order_access_ended_html()
+{
+	$date = prepare_form_data_for_output('2026-11-30', 'date', false);
+
+	$folder = pg_order_access_ended_html('2026-11-30', '1002', '/view-order?id=4&a=1');
+	pg_assert_contains($date, $folder);
+	pg_assert_contains('<a href="/view-order?id=4&amp;a=1">', $folder);
+	pg_assert_contains('1002', $folder);
+
+	pg_assert_same(h(lang('Your access to this page has ended.')), pg_order_access_ended_html('0000-00-00', '', ''), 'no date, no order: no empty link');
+
+	$membership = pg_order_access_ended_html('2026-11-30', '', '', '/my-account');
+	pg_assert_contains($date, $membership);
+	pg_assert_contains('<a href="/my-account">', $membership);
+}

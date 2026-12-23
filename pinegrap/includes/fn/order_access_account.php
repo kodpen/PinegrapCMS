@@ -525,3 +525,119 @@ function pg_order_access_notify($order_id, $order_number)
         'user'     => 'system',
     ));
 }
+
+/**
+ * What a signed-in visitor reads on a page of a private folder their access
+ * to which has ended: the last day, and the order that sold it.
+ *
+ * @param int $folder_id the page's folder
+ * @param int $user_id
+ * @return string HTML
+ */
+function pg_order_access_ended_message($folder_id, $user_id)
+{
+    // The folder and those above it: a row on any of them opened the page.
+    $folders = array();
+
+    for ($id = (int) $folder_id; ($id > 0) && !isset($folders[$id]);) {
+        $folders[$id] = $id;
+        $id = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $id . "'");
+    }
+
+    if ($folders === array()) {
+        return pg_order_access_ended_html('', '', '');
+    }
+
+    $until = db_value(
+        "SELECT MAX(expiration_date)
+        FROM aclfolder
+        WHERE
+            (aclfolder_user = '" . (int) $user_id . "')
+            AND (aclfolder_folder IN (" . implode(', ', $folders) . "))
+            AND (aclfolder_rights = 1)");
+
+    return pg_order_access_ended_html($until, ...pg_order_access_last_order(
+        $user_id,
+        "(products.grant_private_access = '1') AND (products.private_folder IN (" . implode(', ', $folders) . "))"));
+}
+
+/**
+ * The same for a page that asks for a membership.
+ *
+ * @param mixed $expiration_date the account's membership end, Y-m-d
+ * @param int   $user_id
+ * @return string HTML
+ */
+function pg_order_access_membership_ended_message($expiration_date, $user_id)
+{
+    list($number, $url) = pg_order_access_last_order($user_id, 'products.membership_renewal > 0');
+
+    return pg_order_access_ended_html($expiration_date, $number, $url, pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
+}
+
+/**
+ * The account's newest order holding a product of a kind.
+ *
+ * @param int    $user_id
+ * @param string $product_sql condition on products
+ * @return array order number and address, both '' without an order or a page
+ *               that shows one
+ */
+function pg_order_access_last_order($user_id, $product_sql)
+{
+    $page = (string) get_page_type_url('view order');
+
+    $order = ($page === '') ? null : db_item(
+        "SELECT orders.id, orders.order_number
+        FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (orders.user_id = '" . (int) $user_id . "')
+            AND (orders.status IN ('complete', 'exported'))
+            AND (" . $product_sql . ")
+        ORDER BY orders.order_date DESC, orders.id DESC
+        LIMIT 1");
+
+    return empty($order['id'])
+        ? array('', '')
+        : array((string) $order['order_number'], $page . '?id=' . (int) $order['id']);
+}
+
+/**
+ * The message itself: a membership's when an account address is given, a
+ * folder's otherwise. Pure but for lang() and the site's date format.
+ *
+ * @param mixed  $until        Y-m-d; a date that is no date is left out
+ * @param string $order_number
+ * @param string $order_url    '' for no order
+ * @param string $account_url
+ * @return string HTML
+ */
+function pg_order_access_ended_html($until, $order_number, $order_url, $account_url = '')
+{
+    $date = preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/', (string) $until)
+        ? prepare_form_data_for_output((string) $until, 'date', false)
+        : '';
+
+    if ($account_url !== '') {
+        $text = lang(array('string' => 'This page is for members. Your membership ended on {var:1}.', 'vars' => array($date)));
+    } elseif ($date !== '') {
+        $text = lang(array('string' => 'Your access to this page ended on {var:1}.', 'vars' => array($date)));
+    } else {
+        $text = lang('Your access to this page has ended.');
+    }
+
+    $links = '';
+
+    if ($order_url !== '') {
+        $links .= ' <a href="' . h($order_url) . '">'
+            . h(lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))) . '</a>.';
+    }
+
+    if ($account_url !== '') {
+        $links .= ' <a href="' . h($account_url) . '">' . h(lang('My Account')) . '</a>.';
+    }
+
+    return h($text) . $links;
+}
