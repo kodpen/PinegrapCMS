@@ -419,3 +419,29 @@ function test_menu_item_sort_base_unchanged()
 	pg_assert_true(strpos($content, 'pg_menu_item_sort_base_unchanged(') < strpos($content, 'pg_menu_item_sort_plan($groups'), 'asked before the plan');
 	pg_assert_contains('base: drawnGroups', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php'), 'the screen sends the tree it was drawn with');
 }
+
+// An address typed without its start leads to the same place from every page:
+// "about-us" on /blog/post opened /blog/about-us, "www.example.com" a page
+// of this site.
+function test_menu_item_url_stored_whole()
+{
+	pg_assert_same('/about-us#team', pg_menu_item_url_stored('about-us#team', '/'), 'a page name with an anchor');
+	pg_assert_same('/shop/about-us?x=1', pg_menu_item_url_stored(' about-us?x=1 ', '/shop/'), 'on a site in a folder');
+	pg_assert_same('/brochure.pdf', pg_menu_item_url_stored('brochure.pdf', '/'), 'a file');
+	pg_assert_same('https://www.example.com/a?b=1', pg_menu_item_url_stored('www.example.com/a?b=1', '/'), 'another site without its scheme');
+	pg_assert_same('https://WWW.example.com', pg_menu_item_url_stored('WWW.example.com', '/'), 'in any case');
+
+	foreach (array('', '#top', '?x=1', '/about-us', '{path}about-us', 'https://example.com/', 'mailto:a@example.com', 'tel:+90555', './a', '../a') as $url) {
+		pg_assert_same($url, pg_menu_item_url_stored($url, '/'), var_export($url, true) . ' stays as typed');
+	}
+
+	$long = str_repeat('a', 255);
+	pg_assert_same($long, pg_menu_item_url_stored($long, '/'), 'one the column could not hold stays as typed');
+
+	foreach (array('add_menu_item.php', 'edit_menu_item.php') as $file) {
+		pg_assert_contains("pg_menu_item_url_stored(\$link['link_url'], PATH)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' stores the whole address');
+	}
+	foreach (array('includes/api/resources/menus.php', 'includes/workspace/ai_content_kinds.php') as $file) {
+		pg_assert_contains('pg_menu_item_url_stored(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' stores the whole address');
+	}
+}

@@ -270,6 +270,31 @@ function pg_menu_item_url_problem($url)
 }
 
 /**
+ * A menu item's URL as it is stored, whole: an address typed without its
+ * start ("about-us#team") is one of this site's and gets the site's path,
+ * since a browser reads it against the page shown and "about-us" on
+ * /blog/post opened /blog/about-us; one that starts with "www." is another
+ * site's and gets https://. An anchor, a query, {path}, ./ and ../ stay, and
+ * so does one the column could not hold. Pure.
+ *
+ * @param string $url
+ * @param string $path  the site's path, ending with /
+ * @return string
+ */
+function pg_menu_item_url_stored($url, $path)
+{
+    $url = trim((string) $url);
+
+    if (($url === '') || preg_match('~^(?:[/#?.{]|[a-z][a-z0-9+.-]*:)~i', $url)) {
+        return $url;
+    }
+
+    $whole = ((stripos($url, 'www.') === 0) ? 'https://' : (string) $path) . $url;
+
+    return (mb_strlen($whole, 'UTF-8') > 255) ? $url : $whole;
+}
+
+/**
  * The sort order that puts an item last on its level.
  *
  * @param int|string $menu_id
