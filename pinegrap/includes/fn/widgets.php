@@ -8961,6 +8961,33 @@ function pg_ov_stamp_surcharge_row(&$node)
     unset($child);
 }
 
+// The order view's payment card printed its label over nothing on an order
+// that names no payment method. The outermost node that names the method and
+// no value of anything but the payment gets has_payment_method; a node that
+// already has a condition is left alone.
+function pg_ov_stamp_payment_card(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['eo_visible_if']) && (string)$node['props']['_bindings']['eo_visible_if'] !== '') {
+        return;
+    }
+    preg_match_all('/"(__[a-z0-9_]+)"|\^\^(__[a-z0-9_]+)\^\^/', (string)json_encode($node), $found);
+    $names = array_unique(array_filter(array_merge($found[1], $found[2])));
+    if (!array_intersect($names, array('__payment_method', '__payment_method_pretty'))) return;
+    if (!array_diff($names, array('__payment_method', '__payment_method_pretty', '__card_number_masked', '__card_type',
+        '__transaction_id', '__installment_count', '__installment_charges', '__installment_per_month'))) {
+        if (!isset($node['props']) || !is_array($node['props'])) $node['props'] = array();
+        if (!isset($node['props']['_bindings']) || !is_array($node['props']['_bindings'])) $node['props']['_bindings'] = array();
+        $node['props']['_bindings']['eo_visible_if'] = 'has_payment_method';
+        return;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as &$child) {
+        pg_ov_stamp_payment_card($child);
+    }
+    unset($child);
+}
+
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
 // the PO number, tax exemption, gift card discount and custom fields of
@@ -9548,7 +9575,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Payment method — translate common machine keys to friendly labels.
     // Computed here (rather than later, with $static_values) so it can
     // feed the visibility-binding context below.
-    $payment_method_raw = (string)$order['payment_method'];
+    // An order with nothing to pay names none.
+    $payment_method_raw = pg_order_payment_method_shown($order);
     $payment_method_pretty = $payment_method_raw;
     $pm_pretty_map = array(
         'Credit/Debit Card' => lang('Credit/Debit Card'),
@@ -9964,6 +9992,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             && (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)$order['id'] . "' AND show_shipped_quantity = '1'") > 0;
         $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_ov_layout_flags(array_merge($order, is_array($_ov_more) ? $_ov_more : array()), $_ov_shipped));
     }
+    pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
