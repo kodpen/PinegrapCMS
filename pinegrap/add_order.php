@@ -311,7 +311,8 @@ if ($action !== '') {
    GET: the page
    --------------------------------------------------------- */
 $order_id = local_sale_order_id();
-$lines = local_sale_lines($order_id);
+$lines = local_sale_lines($order_id, local_sale_price_account());
+$agreed_text = local_sale_agreed_text($lines);
 $totals = local_sale_totals($lines);
 $erp_on = local_sale_erp_on();
 $can_erp = local_sale_can_erp($user);
@@ -458,6 +459,7 @@ echo
                             <div class="pg-sale-field">
                                 <span class="form-label" id="pg_sale_customer_label">' . lang('Customer') . '</span>
                                 <div id="pg_sale_customer" aria-labelledby="pg_sale_customer_label">' . local_sale_render_customer($user) . '</div>
+                                <div class="small fg-secondary mt-1" id="pg_sale_agreed"' . (($agreed_text !== '') ? '' : ' hidden') . '>' . h($agreed_text) . '</div>
                             </div>
                         </div>
                     </div>

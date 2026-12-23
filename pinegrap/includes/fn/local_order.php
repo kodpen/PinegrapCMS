@@ -71,6 +71,59 @@ function pg_local_order_lines($rows)
 }
 
 /**
+ * What one counter line costs the account the sale is made to: the agreed
+ * price (its own price for the product, the product's discount or the
+ * account's general one) when it is lower than the list price, else the list
+ * price (erp_storefront_price()). A donation keeps the amount given, a line
+ * an offer wrote or changed the offer's price, a product that is gone the
+ * price it was added at; a gift card is money and sells at its face value.
+ * Pure.
+ *
+ * @param array      $line   price, list_price (products.price, null when the
+ *                           product is gone), selection_type, gift_card,
+ *                           added_by_offer, offer_id
+ * @param array|null $terms  erp_account_price_terms(), null without an account
+ * @return array  price (int), agreed (bool): the account's terms set it
+ */
+function local_sale_line_price($line, $terms)
+{
+    if (!isset($line['list_price'])
+        || ((string) ($line['selection_type'] ?? '') === 'donation')
+        || ((int) ($line['added_by_offer'] ?? 0) !== 0)
+        || ((int) ($line['offer_id'] ?? 0) !== 0)) {
+        return array('price' => (int) $line['price'], 'agreed' => false);
+    }
+
+    $list = (int) $line['list_price'];
+
+    if (!is_array($terms) || ((int) ($line['gift_card'] ?? 0) === 1)) {
+        return array('price' => $list, 'agreed' => false);
+    }
+
+    $pick = erp_storefront_price($list, $terms, null);
+
+    return array('price' => (int) $pick['price'], 'agreed' => ($pick['source'] === 'account'));
+}
+
+/**
+ * Whether an account buys at its own prices at the counter: an active
+ * account that is a customer's, other than the one walk-in sales are billed
+ * to. Pure.
+ *
+ * @param array|null $account     id, kind, status
+ * @param int        $walkin_id   the walk-in account, 0 for none
+ * @return bool
+ */
+function local_sale_account_buys($account, $walkin_id)
+{
+    return is_array($account)
+        && ((int) $account['id'] > 0)
+        && ((int) $account['id'] !== (int) $walkin_id)
+        && ((string) $account['status'] === 'active')
+        && in_array((string) $account['kind'], array('customer', 'both'), true);
+}
+
+/**
  * The customer a sale is recorded for: a contact (with the ERP account it is
  * linked to) or, with the ERP on, an account. null when neither is found.
  *
@@ -512,14 +565,16 @@ function pg_local_order_check($user, $order_id, $lines, $input)
  * @param array      $user      the operator (id, role, ERP rights)
  * @param int        $order_id  the incomplete order holding the lines
  * @param array|null $customer  contact_id, account_id, label; null for a walk-in
- * @param array      $input     pay_method, pay_till, received (kuruş, display only), pay_parts
+ * @param array      $input     pay_method, pay_till, received (kuruş, display only), pay_parts,
+ *                              price_account_id (the account whose agreed
+ *                              prices the lines take; none given, the list)
  * @return array  local_sale_ok() with result, or a refusal; code 'completed'
  *                when the order was no longer incomplete
  */
 function pg_local_order_complete($user, $order_id, $customer, $input)
 {
     $order_id = (int) $order_id;
-    $lines = local_sale_lines($order_id);
+    $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0));
     $checked = pg_local_order_check($user, $order_id, $lines, $input);
 
     if (!$checked['ok']) {
