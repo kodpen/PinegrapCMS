@@ -52,6 +52,7 @@ pg_login_throttle_guard($shipworks_username);
 $user = db_item(
     "SELECT
         user_id AS id,
+        user_username AS username,
         user_role AS role,
         user_manage_ecommerce AS manage_ecommerce,
         user_password,
@@ -182,6 +183,23 @@ switch ($_REQUEST['action'] ?? '') {
     case 'getorders':
         $start_timestamp = strtotime(($_REQUEST['start'] ?? '') . 'Z');
 
+        // A read that fails from here on answers with an error in ShipWorks'
+        // own XML, never with the error page and never with a part of the
+        // orders: output_error() throws and the exception ends here.
+        pg_error_throws(true);
+        set_exception_handler(function ($error) {
+            pg_error_record_throwable($error);
+
+            print
+                '<?xml version="1.0" standalone="yes" ?>
+                <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
+                    <Error>
+                        <Code>7</Code>
+                        <Description>The orders could not be read. Please try again.</Description>
+                    </Error>
+                </ShipWorks>';
+        });
+
         // Get all orders after last modified start timestamp in order to output them,
         // oldest change first: ShipWorks downloads by modified time and carries
         // on from the stamps it was sent.
@@ -215,6 +233,7 @@ switch ($_REQUEST['action'] ?? '') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 
         $output_orders = '';
+        $sent_orders = array();
 
         // Loop through the orders in order to output them.
         foreach ($orders as $order) {
@@ -420,28 +439,31 @@ switch ($_REQUEST['action'] ?? '') {
                         </Order>';
                 }
 
-                // If the status of this order is complete, then update the status to be exported.
-                if ($order['status'] == 'complete') {
-                    db(pg_order_export_mark_sql($order['id']));
-
-                    // The order list's exports write the same line for the
-                    // same move, only when the UPDATE changed the order.
-                    if (mysqli_affected_rows(db::$con) > 0) {
-                        if (function_exists('pg_audit')) {
-                            pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
-                        }
-                    }
-                }
+                // Without the card columns: the feed carries no card data, so
+                // the order keeps what it has stored.
+                $sent_orders[] = array(
+                    'id' => $order['id'],
+                    'order_number' => $order['order_number'],
+                    'status' => $order['status'],
+                );
             }
         }
 
-        print
+        $output_feed =
             '<?xml version="1.0" standalone="yes" ?>
             <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                 <Orders>
                     ' . $output_orders . '
                 </Orders>
             </ShipWorks>';
+
+        pg_error_throws(false);
+        restore_exception_handler();
+
+        // The feed is whole: the complete orders in it become exported.
+        pg_order_export_done($sent_orders, $user['username']);
+
+        print $output_feed;
 
         exit();
             

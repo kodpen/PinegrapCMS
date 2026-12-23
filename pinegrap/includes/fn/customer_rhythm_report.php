@@ -648,7 +648,9 @@ function pg_customer_rhythm_csv_line($record, $now, $currency)
 /**
  * Prints the CSV of a stage's customers (every customer for ''), read in
  * batches by id. Only for a reader who may see names; a role-3 reader
- * gets the names of the contacts in their contact groups only.
+ * gets the names of the contacts in their contact groups only. A slice that
+ * cannot be read ends in pg_db_failed(), so the caller holds the output back
+ * (includes/fn/export_hold.php).
  *
  * @param string $stage
  * @param array  $user
@@ -676,8 +678,9 @@ function pg_customer_rhythm_csv_print($stage, $user)
 
         $result = db_q('SELECT ' . $select . ' FROM ' . $from . ' WHERE ' . $where . ' ORDER BY customer_rhythm.id LIMIT ' . PG_CUSTOMER_RHYTHM_CSV_BATCH, $params);
 
+        // db_q() does not throw: a file that stopped here would look whole.
         if ($result === false) {
-            return;
+            pg_db_failed();
         }
 
         $count = 0;
