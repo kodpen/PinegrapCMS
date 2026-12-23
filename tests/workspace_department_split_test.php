@@ -100,3 +100,19 @@ function test_workspace_department_split_rule_of_a_task()
 	pg_assert_same(array('department_id' => 0, 'wanted' => true), ws_template_pool(array('id' => '4', 'archived' => '1')), 'an archived one is told as nobody found');
 	pg_assert_same(array('department_id' => 0, 'wanted' => true), ws_template_pool(null), 'so is one that is not there');
 }
+
+function test_workspace_department_split_days_off_name_the_archived_department()
+{
+	$departments = array(
+		4 => array('id' => 4, 'name' => 'Sales & support', 'archived' => true),
+		5 => array('id' => 5, 'name' => 'Sales', 'archived' => false),
+	);
+
+	pg_assert_same('Sales &amp; support ' . h(lang('(archived)')), ws_holidays_whom($departments, 4));
+	pg_assert_same('Sales', ws_holidays_whom($departments, 5));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.php');
+
+	pg_assert_contains('ws_holidays_list_rows($ws_departments, $ws_button)', $source, 'the days off are read with every department');
+	pg_assert_contains("ws_holidays_add_fields_html('holiday_add', \$ws_calendar_departments", $source, 'a new one is offered those in use');
+}
