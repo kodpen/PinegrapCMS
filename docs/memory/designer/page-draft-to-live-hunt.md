@@ -1,6 +1,6 @@
 ---
 name: page-draft-to-live-hunt
-description: One page from draft to live with two people: whose title, address, folder, times and draft state stay when a Page Design Studio tab saves a page a colleague changed meanwhile, and which settings a new version's publish puts on the live page
+description: One page from draft to live with two people: whose settings and draft state stay when a tab saves a page a colleague changed, and which settings a new version puts on the live page
 module: page_base_version, page_bundles
 ---
 
