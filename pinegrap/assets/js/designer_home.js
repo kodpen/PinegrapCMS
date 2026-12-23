@@ -830,7 +830,8 @@
             message: message,
             confirmText: off ? say('offYes') : say('on'),
             cancelText: say('no'),
-            variant: off ? 'warning' : 'success'
+            variant: off ? 'warning' : 'success',
+            afterClose: true
         }).then(function (ok) {
             if (!ok) {
                 return;
@@ -867,6 +868,9 @@
                     });
 
                     syncButtons(card);
+                    // The closed dialog gave the focus back to the menu
+                    // button, whose hint would cover the notice on a phone.
+                    hideTooltip(card.querySelector('.sdh-more'));
                     // A draft left off the site is a warning, which stays
                     // until it is closed.
                     toast(res.message, res.held > 0 ? 'warning' : 'success');

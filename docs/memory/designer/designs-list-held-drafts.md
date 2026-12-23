@@ -12,6 +12,7 @@ module: designer
 ## What does the notice say?
 - `pg_designer_held_note()`: the first two reasons, then how many more drafts stay off the site. A design whose drafts are all held says only that, not "Nothing to publish.".
 - The notice is a warning, not a success, when a draft was left (`held` in the answer of `designer/design_publish`, `assets/js/designer_home.js`).
+- The question closes first (`afterClose`), and the ⋯ button's hint is hidden before the notice: the dialog gives the focus back to that button, and on a phone its hint covered the notice's text.
 
 ## What was the symptom?
 - The page of a release bundle went on the site alone, under its own address, before its bundle was published; the bundle's page then read as already on the site.
