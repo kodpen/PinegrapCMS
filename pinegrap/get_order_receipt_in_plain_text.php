@@ -481,9 +481,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     }
                     
                     // store information for payment period
-                    $payment_periods[$recurring_payment_period]['exists'] = true;
-                    $payment_periods[$recurring_payment_period]['subtotal'] += $total_price;
-                    $payment_periods[$recurring_payment_period]['tax'] += $total_tax;
+                    $payment_periods = pg_order_view_period_add($payment_periods, $recurring_payment_period, $total_price, $total_tax);
                 }
                 
                 // if there is an offer applied to this order item and offer has not already been added to applied offers array,
