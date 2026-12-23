@@ -232,3 +232,36 @@ function test_workspace_wtable_year_import_currency()
 	$report = ws_wtable_import_rows_check(array('4' => $euro), array(0 => 4), array(array('10'), array('$10')), 100);
 	pg_assert_same(array(1, 1, array('C4' => 'currency_other')), array($report['rows'], $report['refused_count'], $report['refused'][0]['errors']));
 }
+
+// The conditions of a rollup are written in the new type of the column.
+function test_workspace_wtable_year_rollup_conditions_follow_the_type()
+{
+	$where = function ($from, $to, $value, $op = 'gte') {
+		return ws_wtable_retype_where($from, $to, array(array('column' => 4, 'op' => $op, 'value' => $value), array('column' => 5, 'op' => 'eq', 'value' => '500')));
+	};
+	$number = ws_wtable_year_test_column(4, 'number', array('decimals' => 2));
+	$money = ws_wtable_year_test_column(4, 'money');
+	$three = ws_wtable_year_test_column(4, 'money', array('decimals' => 3));
+
+	pg_assert_same(array('50000', '500'), array_column($where($number, $money, '500'), 'value'), '500 stays 500.00, another column\'s value is left');
+	pg_assert_same('12.5', $where($money, $number, '1250')[0]['value']);
+	pg_assert_same('12500', $where($money, $three, '1250')[0]['value'], 'other decimals');
+	pg_assert_same('', $where($three, $money, '1255')[0]['value'], 'never read as 12.55 when it was 1.255');
+	pg_assert_same('1', $where($number, ws_wtable_year_test_column(4, 'checkbox'), '1', 'eq')[0]['value']);
+	pg_assert_same('many', $where(ws_wtable_year_test_column(4, 'text'), $number, 'many', 'eq')[0]['value'], 'no form in the new type: left, and no longer fits');
+
+	$run = ws_wtable_year_test_run(<<<'PHP'
+$column(4, 'number', array('decimals' => 0));
+$column(20, 'rollup', array('table' => 7, 'link' => 5, 'op' => 'count', 'column' => 0, 'where' => array(array('column' => 4, 'op' => 'gte', 'value' => '500')), 'match' => 'all'), 9);
+$column(21, 'rollup', array('table' => 77, 'link' => 5, 'op' => 'count', 'column' => 0, 'where' => array(array('column' => 4, 'op' => 'gte', 'value' => '500')), 'match' => 'all'), 9);
+$GLOBALS['rows'] = array(1 => array(1, array('4' => 700)));
+$result = ws_wtable_column_retype($viewer, $table, ws_wtable_columns(7)['4'], array('type' => 'money'));
+$out = array($result['ok'], json_decode($GLOBALS['columns'][20]['options'], true)['where'][0]['value'], json_decode($GLOBALS['columns'][21]['options'], true)['where'][0]['value'],
+	count(preg_grep("/UPDATE ws_wtables SET revision.*id = '9'/", $GLOBALS['written'])));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(true, '50000', '500', 1), $run, 'only the rollups over this table, their table told');
+	}
+}
