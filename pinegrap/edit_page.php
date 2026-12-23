@@ -409,6 +409,11 @@ if (!$_POST) {
     $comments_watcher_email_subject = $form_values['comments_watcher_email_subject'];
     $comments_watchers_managed_by_submitter = $form_values['comments_watchers_managed_by_submitter'];
 
+    $page_design_missing = pg_page_form_design_missing(
+        $page_style,
+        ($page_style != 0) ? 0 : get_style($page_folder),
+        pg_schema_has('page', 'page_tree_code') ? (string) db_value("SELECT page_tree_code FROM page WHERE page_id = '" . (int) $page_id . "'") : '');
+
     // if user is above a user role, then prepare to output style and mobile style pick list, because user has access to select style
     if ($user['role'] < 3) {
         $output_style = '<select class="form-control" id="style" name="style">' . select_style($form_values['style']) . '</select>';
@@ -954,6 +959,7 @@ if (!$_POST) {
                                                     ' . $output_mobile_style . '
                                                 </div>
                                                 <div class="col-12 form-text">' . lang('Override Folder\'s Default Page Styles') . '</div>
+                                                ' . ($page_design_missing ? '<div class="col-12 form-text" id="page_design_missing">' . pg_pill(lang('Empty page'), 'warning') . ' ' . h(pg_page_form_design_missing_text()) . '</div>' : '') . '
                                             </div>
                                         </div>
                                     </div>

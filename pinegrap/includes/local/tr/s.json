@@ -7230,6 +7230,7 @@
     "Switch to the new layout": "Yeni yerleşime geç",
     "Switched off": "Kapalı",
     "Switched off until someone switches it on; at most 5 a check and 20 a day, stock never changed.": "Biri yeniden açana kadar kapatılır; denetim başına en çok 5, günde 20 ürün; stok hiç değişmez.",
+    "Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer \"not found\" to visitors and search engines until it is on again. Products and orders are kept.": "Kapatılınca hiçbir şey satın alınamaz: sepet ve ödeme sayfaları boş kalır, ürün adresleri yeniden açılana kadar ziyaretçilere ve arama motorlarına \"bulunamadı\" yanıtı verir. Ürünler ve siparişler saklanır.",
     "Switched off, only the first page of products is listed, without page links.": "Kapatılırsa yalnızca ürünlerin ilk sayfası listelenir, sayfa bağlantıları çıkmaz.",
     "Switched on": "Açık",
     "Switched on but hidden until their settings are complete: {var:1}": "Açık ama ayarları tamamlanana kadar gizli: {var:1}",

@@ -263,9 +263,11 @@ function pg_launch_journey_facts($user, $purpose)
         }
     }
 
-    // Payment: only a shop is asked; the shop switched off takes none.
+    // Payment: a shop is asked, and a site of any purpose with a product on
+    // sale; the shop switched off takes none.
     $facts['shop'] = $shop;
-    if (pg_launch_journey_purpose($purpose) === 'shop') {
+    $facts['shop_sells'] = $shop && (bool) db_value("SELECT 1 FROM products WHERE enabled = 1 LIMIT 1");
+    if ((pg_launch_journey_purpose($purpose) === 'shop') || $facts['shop_sells']) {
         $facts['payments'] = $shop ? pg_launch_journey_payment_facts() : array();
         $facts['gateway_mode'] = defined('ECOMMERCE_PAYMENT_GATEWAY_MODE') ? (string) ECOMMERCE_PAYMENT_GATEWAY_MODE : '';
     }
