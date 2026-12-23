@@ -8,8 +8,9 @@
  * date and time format, the sample address and the tax exempt box blank.
  * These functions write them again from one data file a region
  * (includes/install/regions/<region>.php): Turkish takes tr, every other
- * language default, so each site starts with the rows it started with
- * before the baseline.
+ * language default. The date order and the clock are the language's, not
+ * the region's: a language of the shipped list brings its own
+ * (pg_install_region_config()).
  *
  * A name a region file gives as array('string' => ...) is English and is
  * written through lang() in the site's language; codes, state names and the
@@ -202,6 +203,23 @@ function pg_install_region_problems($data)
     return $problems;
 }
 
+// The config values a new site starts with: the region's, with the date and
+// time format the language has in pg_software_language_catalog(). A language
+// outside that list keeps the region's.
+function pg_install_region_config($config, $language)
+{
+    $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
+    $language = (string) $language;
+
+    foreach (array('date_format', 'time_format') as $column) {
+        if (isset($catalog[$language][$column])) {
+            $config[$column] = $catalog[$language][$column];
+        }
+    }
+
+    return $config;
+}
+
 // The statements that write a region's data into a database loaded from the
 // baseline, its names in the given language.
 function pg_install_region_statements($data, $language)
@@ -326,7 +344,7 @@ function pg_install_region_statements($data, $language)
 
     $set = array();
 
-    foreach ($data['config'] as $column => $value) {
+    foreach (pg_install_region_config($data['config'], $language) as $column => $value) {
         $set[] = $column . ' = ' . $quote($value);
     }
 
