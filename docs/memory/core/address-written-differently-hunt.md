@@ -5,8 +5,8 @@ module: pasted_address
 ---
 
 ## How is a pasted address or number read?
-- `includes/fn/pasted_address.php`: `pg_email_address_pasted()` drops invisible characters (`\p{Cf}`) and edge spaces of any kind and reads İ as I, only when the whole text is then one address; `pg_phone_number_pasted()` also makes long dashes plain; `pg_email_address_from_query()` turns one space before the `@` back into the `+`.
-- Callers: `liveform::add_fields_to_session()` (every form; never a field with `password` in its name; the `+` only for a field with `mail` in its name that came by link), the booking widget, the walk-in queue, ad conversions.
+- `includes/fn/pasted_address.php`: `pg_email_address_pasted()` drops invisible characters (`\p{Cf}`) and edge spaces of any kind and reads İ as I (also the `i` + U+0307 a browser's lower-casing, such as the panel's e-mail mask, makes of it), only when the whole text is then one address; `pg_phone_number_pasted()` also makes long dashes plain; `pg_email_address_from_query()` turns one space before the `@` back into the `+`.
+- Callers: `liveform::add_fields_to_session()` (every form; never a field with `password` in its name; the `+` only for a field with `mail` in its name that came by link), the Add and Edit Contact screens (`pg_contact_form_email()`), the stock notice, the booking widget, the walk-in queue, ad conversions.
 - A dotless ı and a typed space inside an address are not guessed at: the validation refuses them.
 - Symptom: a copied address was refused as not valid with nothing wrong to see.
 

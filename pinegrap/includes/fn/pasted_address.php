@@ -50,7 +50,9 @@ function pg_email_address_pasted($text)
         return $text;
     }
 
-    $address = str_replace('İ', 'I', pg_pasted_text_bare($text));
+    // JavaScript makes İ lower case as an i followed by a combining dot
+    // (U+0307), which the panel's e-mail boxes post.
+    $address = str_replace(array('İ', "i\xCC\x87", "I\xCC\x87"), array('I', 'i', 'I'), pg_pasted_text_bare($text));
 
     return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? $address : $text;
 }

@@ -101,3 +101,16 @@ function test_pasted_address_ad_conversion_keeps_the_country_code()
 	pg_assert_same('4915112345678', pg_ad_conversion_phone_digits("\xE2\x80\xAA+49 151 12345678\xE2\x80\xAC", 'TR'), 'a pasted + is still seen');
 	pg_assert_same('905320000001', pg_ad_conversion_phone_digits('0532 000 00 01', 'TR'));
 }
+
+function test_pasted_address_contact_form_and_stock_notice()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_notify.php');
+
+	$pasted = "\xE2\x80\x8BALİ+x@example.test\xE2\x80\xAC";
+	pg_assert_same('ALI+x@example.test', pg_contact_form_email($pasted));
+	pg_assert_same('ALI+x@example.test', pg_stock_notify_email($pasted));
+	pg_assert_same('ali+x@example.test', pg_contact_form_email("\xE2\x80\x8Bali\xCC\x87+x@example.test\xE2\x80\xAC"), 'the İ a browser script made lower case: i and a combining dot');
+	pg_assert_same('ali', pg_contact_form_email(' ali '), 'not an address: left to be refused');
+	pg_assert_same('', pg_contact_form_email(array('x')));
+}
