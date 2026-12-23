@@ -1,6 +1,7 @@
 ---
 name: social-sign-in-app-browser
 description: "Continue with Google" inside an app's own browser (Instagram, Facebook, TikTok, WeChat …): the page that says to open the phone's browser, how the browser is recognised, which providers refuse
+module: signin_in_app
 ---
 
 ## What does a visitor see?
