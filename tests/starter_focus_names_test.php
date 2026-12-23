@@ -119,3 +119,20 @@ function test_starter_focus_header_and_footer_boxes_have_a_label()
 	// Page 472 (mailing-list-widget) is what the footer shows.
 	pg_assert_contains('placeholder="Your Email" aria-label="Your Email"', (string) pg_test_read_source(pg_test_starter_path('english_default', 'layouts/472.php')), 'the mailing list e-mail box');
 }
+
+// A button takes the focus and a press of Enter or Space; a div with a click
+// handler takes neither.
+function test_starter_focus_menu_button_is_a_button()
+{
+	$rows = starter_focus_rows('cregion') . starter_focus_rows('style');
+	$found = preg_match_all('~<(\w+)\b([^>]*\bmobile-toggle\b[^>]*)>~', $rows, $toggles, PREG_SET_ORDER);
+
+	pg_assert_true($found >= 2, 'the menu buttons are found');
+
+	foreach ($toggles as $toggle) {
+		pg_assert_same('button', $toggle[1], $toggle[0]);
+		pg_assert_contains('type="button"', $toggle[2], 'it sends no form');
+		pg_assert_contains('aria-label="Menu"', $toggle[2], 'it has a name');
+		pg_assert_contains('aria-expanded="false"', $toggle[2], 'it says that the menu is closed');
+	}
+}
