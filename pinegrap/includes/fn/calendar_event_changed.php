@@ -6,7 +6,8 @@
  * reserved date still takes place, the messages that wait for it (the
  * campaign profiles of the "calendar event reserved" action), which move
  * with the event and are cancelled when their date no longer takes place,
- * and the places left on each date when the event is made larger or smaller.
+ * the places left on each date when the event is made larger or smaller, and
+ * what staff read of those who reserved.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -384,4 +385,106 @@ function pg_calendar_event_spots_follow($event_id, array $before, $except = null
     }
 
     return $gained;
+}
+
+/**
+ * The places reserved on the dates that are still to come. Pure; whether a
+ * date is still to come is handed in.
+ *
+ * @param array    $groups  rows of recurrence_number and places
+ * @param callable $to_come function (int $number): bool
+ * @return int
+ */
+function pg_calendar_event_places_to_come(array $groups, $to_come)
+{
+    $places = 0;
+
+    foreach ($groups as $group) {
+        if (((int) $group['places'] > 0) && call_user_func($to_come, (int) $group['recurrence_number'])) {
+            $places += (int) $group['places'];
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * How many places placed orders hold on an event's dates that are still to
+ * come, or on one of them. Shared places are held on date 0 for every date
+ * of the series, so they count for any date of it.
+ *
+ * @param int      $event_id
+ * @param int|null $number one date only
+ * @return int
+ */
+function pg_calendar_event_places_reserved($event_id, $number = null)
+{
+    $event_id = (int) $event_id;
+    $event = get_calendar_event($event_id, 0);
+
+    if (!is_array($event) || (defined('ECOMMERCE') && (ECOMMERCE != true))) {
+        return 0;
+    }
+
+    $shared = ((int) ($event['recurrence'] ?? 0) === 1) && ((int) ($event['separate_reservations'] ?? 0) !== 1);
+
+    if (($number !== null) && !$shared) {
+        $where = " AND (order_items.recurrence_number = '" . max(0, (int) $number) . "')";
+    } else {
+        $where = '';
+    }
+
+    $groups = (array) db_items(
+        "SELECT order_items.recurrence_number, SUM(order_items.quantity) AS places
+        FROM order_items
+        JOIN orders ON orders.id = order_items.order_id
+        WHERE (order_items.calendar_event_id = '" . $event_id . "')
+            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . $where . "
+        GROUP BY order_items.recurrence_number");
+
+    return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number) {
+        if (pg_calendar_event_date_gone_now($event_id, $date)) {
+            return false;
+        }
+
+        $asked = ($shared && ($number !== null)) ? (int) $number : ($shared ? (int) $event['total_recurrence_number'] : $date);
+        $row = get_calendar_event($event_id, $asked);
+
+        return is_array($row) && ((int) strtotime((string) $row['end_date_and_time']) >= time());
+    });
+}
+
+/**
+ * What staff read when an event others have reserved is moved, removed or
+ * deleted. Plain text.
+ *
+ * @param int $places
+ * @return string '' when nobody reserved
+ */
+function pg_calendar_event_reserved_text($places)
+{
+    if ((int) $places <= 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Places reserved here: {var:1}. Those who reserved are not told of the change by themselves: write to them, and refund their orders where needed.',
+        'vars'   => array((int) $places)));
+}
+
+/**
+ * When and where an event takes place, as stored now: two of these that
+ * differ mean the event was moved.
+ *
+ * @param int $event_id
+ * @return string
+ */
+function pg_calendar_event_when_and_where($event_id)
+{
+    return (string) json_encode(db_item(
+        "SELECT start_time, end_time, all_day, location, recurrence, recurrence_number, recurrence_type,
+            recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed,
+            recurrence_day_thu, recurrence_day_fri, recurrence_day_sat, recurrence_month_type
+        FROM calendar_events
+        WHERE id = '" . (int) $event_id . "'"));
 }

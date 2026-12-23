@@ -281,7 +281,7 @@ if (!$_POST) {
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
                             ' . pg_save_bar_return_button() . '
-                            <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('event')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
+                            <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(trim(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('event')))) . ' ' . pg_calendar_event_reserved_text(pg_calendar_event_places_reserved($id)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
                             <button type="submit" id="submit_save" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>
                         </div>
                     </div>
@@ -445,6 +445,8 @@ if (!$_POST) {
         // timed from.
         $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
         $spots_before = pg_calendar_event_spots_settings($liveform->get_field_value('id'));
+        $places_reserved = pg_calendar_event_places_reserved($liveform->get_field_value('id'));
+        $when_and_where = pg_calendar_event_when_and_where($liveform->get_field_value('id'));
 
         // update calendar event
         $query =
@@ -630,6 +632,11 @@ if (!$_POST) {
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('Event'), $liveform->get_field_value('name') ) )), $_SESSION['sessionusername']);
 
 
+        // Those who reserved the event before it moved.
+        $moved_text = ($when_and_where !== pg_calendar_event_when_and_where($liveform->get_field_value('id')))
+            ? h(pg_calendar_event_reserved_text($places_reserved))
+            : '';
+
         // The saved form leaves the session on either way out: left there,
         // the next open showed it instead of the database, and its old
         // number_of_remaining_spots_was refused the next save as stale.
@@ -645,6 +652,10 @@ if (!$_POST) {
             $liveform_calendars = new liveform('calendars');
            
             $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Event') )));
+
+            if ($moved_text !== '') {
+                $liveform_calendars->add_warning($moved_text);
+            }
 
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         }

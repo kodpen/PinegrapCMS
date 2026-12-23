@@ -145,3 +145,31 @@ function test_calendar_event_changed_places_follow_only_a_series_counted_by_date
 	pg_assert_true(strpos($screen, 'pg_calendar_event_spots_settings(') < strpos($screen, 'UPDATE calendar_events'), 'the size is read before the save');
 	pg_assert_true(strpos($screen, 'pg_calendar_event_spots_follow(') > strpos($screen, 'UPDATE calendar_events'), 'and the dates follow after it');
 }
+
+// Removing a date, moving an event and deleting it said nothing of those who
+// had reserved, and nobody writes to them by itself.
+function test_calendar_event_changed_counts_the_places_still_to_come()
+{
+	$groups = array(
+		array('recurrence_number' => 0, 'places' => 5),
+		array('recurrence_number' => 1, 'places' => 3),
+		array('recurrence_number' => 2, 'places' => 2),
+		array('recurrence_number' => 9, 'places' => 7),
+	);
+	$to_come = function ($number) {
+		return in_array($number, array(1, 2), true);
+	};
+
+	pg_assert_same(5, pg_calendar_event_places_to_come($groups, $to_come), 'a date that is over or already gone has nobody to tell');
+	pg_assert_same(0, pg_calendar_event_places_to_come(array(), $to_come), 'nobody reserved');
+}
+
+function test_calendar_event_changed_tells_staff_who_has_reserved()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	$remove = file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
+
+	pg_assert_same(2, substr_count($screen, 'pg_calendar_event_places_reserved('), 'Edit Event says it before Delete and after a move');
+	pg_assert_true(strpos($remove, 'pg_calendar_event_places_reserved(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove counts before the date is gone');
+	pg_assert_contains('add_warning(pg_calendar_event_reserved_text(', $remove, 'and says so');
+}
