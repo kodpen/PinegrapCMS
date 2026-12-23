@@ -84,7 +84,7 @@ if (!$_POST) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                
+                ' . pg_base_move_sale_card($id) . '
                 <form name="form" action="edit_currency.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
@@ -105,7 +105,21 @@ if (!$_POST) {
 
 } else {
     validate_token_field();
-    
+
+    // The next turn of a move that holds the shop's sales; no currency is saved.
+    if (isset($_POST['submit_base_move'])) {
+        $turn = pg_base_move_sale_turn();
+
+        if ($turn['ok']) {
+            $liveform->add_notice(h($turn['message']));
+        } else {
+            $liveform->mark_error('', h($turn['message']));
+        }
+
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id);
+        exit();
+    }
+
     // if currency was selected for delete
     if (isset($_POST['submit_delete']) && ($_POST['submit_delete'] ?? '') === 'Delete') {
         $delete_error = pg_currency_form_delete_error($stored_base);

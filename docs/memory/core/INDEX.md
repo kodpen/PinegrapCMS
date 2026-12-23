@@ -265,6 +265,7 @@
 - names-in-order-second-round.md: Which lists of names were moved from byte order (strcmp, asort, natcasesort) to the language's order in the second round, and which byte orders were looked at and stay
 - names-in-order-third-round.md: Names in the language's order: Entries tab categories, Save to Files folders, pick lists, price rule categories, default sharing image forms; sender name of application programme e-mails
 - new-colleague-hunt.md: Bug hunt of a new colleague's first day on a running site: who lands in the panel, a right with nothing chosen, a raised member's bell, score links, what was read clean and what is left
+- new-contact-keeps-opt-out.md: Every place that adds a contact and its opt-in when the address unsubscribed before: Create Contact on Edit User, the account menu name form, E-mail Preferences, forms, checkout, imports
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
 - opt-in-not-asked.md: What a sign-up or checkout writes to contacts.opt_in when the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]

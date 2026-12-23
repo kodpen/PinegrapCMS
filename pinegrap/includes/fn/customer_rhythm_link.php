@@ -227,6 +227,10 @@ function pg_customer_rhythm_link_cart($signature)
  */
 function pg_customer_rhythm_link_apply($parsed)
 {
+    if (pg_base_move_sale_held()) {
+        return array('ok' => false, 'error' => pg_base_move_sale_text(), 'added' => 0, 'again' => false);
+    }
+
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     $again = (($cart > 0) && (pg_customer_rhythm_link_cart($parsed['s']) === $cart));

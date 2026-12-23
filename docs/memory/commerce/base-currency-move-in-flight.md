@@ -6,7 +6,7 @@ module: base_move_in_flight
 
 ## Which orders does it hold for?
 - One whose amounts were written in the old base and that completes after the move began. The job leaves it out: its order date is later than the move (`base-currency-move-orders.md`).
-- It gets the old code and the move's rate while it completes, never later from the job. The checkout is not stopped (`base-currency-move-rules.md`).
+- It gets the old code and the move's rate while it completes, never later from the job. A payment already started is not stopped; a new submit is held until the prices are converted (`base-currency-move-sale-places.md`).
 
 ## How is it told from an order of the new base?
 Never by a date or by "a payment was started": by what the completing request holds (`includes/fn/base_move_in_flight.php`, pure functions).

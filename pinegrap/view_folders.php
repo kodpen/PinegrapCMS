@@ -2619,7 +2619,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         filters: {},
         current: null,
         breadcrumb: [],
-        items: [],
+        // The shape a listing answers, so a first load that fails still draws
+        // its message and the bar under it.
+        items: { folders: [], pages: [], files: [] },
         ordered: [],
         selection: {},
         lastIndex: -1,
@@ -9752,7 +9754,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 break;
             case 'tree_delete':
                 if (node) {
-                    if (state.recycle.available && !insideBin()) {
+                    // The tree lists no binned folder, so this one is live
+                    // whatever the listing shows, the Recycle Bin included.
+                    if (state.recycle.available) {
                         // A folder that still has content asks for its name
                         // first; an empty one just goes (undo covers it).
                         if (!node.empty) { openDeleteFolderModal(node.id, 'bin'); break; }

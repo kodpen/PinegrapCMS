@@ -663,6 +663,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
 - decisions-made-product-310.md: How does a post written by a flow reach the site? (owner, 2026-12-23, agent channel poll 389, message 5969)
+- decisions-made-product-311.md: Does a "Packing only" user read what the buyer wrote for the parcel? (architect, 2026-12-23, #18784, issue #18731)
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -1084,6 +1085,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-83.md: Does an order line keep how many places it took? (owner, 2026-12-23, agent channel poll 372, message 5667)
 - decisions-made-schema-83.md: Is a delivery note written an address when an order ships to several? (owner, 2026-12-23, agent channel poll 381, message 5738)
 - decisions-made-schema-84.md: Does a product keep the day it was added? (owner, 2026-12-23, agent channel poll 385, message 5919)
+- decisions-made-schema-85.md: Does the sessions table get a column that tells a customer token from a website session? (owner, 2026-12-23, agent channel poll 388, message 5956)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1421,7 +1423,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find
 - commerce/base-currency-move-parts.md: How a part joins the base currency move (BC3 balances, BC4 ERP, BC5 catalogue): its name in the list, the three functions of its module, what a planned write is, batch size, the rounding rule
 - commerce/base-currency-move-rules.md: The base currency move's rules (architect, 2026-12-23): why its door is built last, orders in flight, iyzico refunds, open carts, balances, the rounding of every part, what stays outside
-- commerce/base-currency-move-sale-held.md: A base currency move holds every new sale until its catalogue part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move
+- commerce/base-currency-move-sale-held.md: A base currency move holds every new sale until its `settings` part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move
 - commerce/base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find
 - commerce/base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what
 - commerce/booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers

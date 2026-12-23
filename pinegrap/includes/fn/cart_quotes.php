@@ -744,6 +744,12 @@ function pg_cart_quote_apply($token)
         return $fail;
     }
 
+    if (pg_base_move_sale_held()) {
+        $fail['error'] = pg_base_move_sale_text();
+
+        return $fail;
+    }
+
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     $again = (($cart > 0) && ((int) $quote['order_id'] === $cart));

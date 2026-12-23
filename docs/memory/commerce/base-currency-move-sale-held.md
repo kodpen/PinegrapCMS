@@ -1,6 +1,6 @@
 ---
 name: base-currency-move-sale-held
-description: A base currency move holds every new sale until its catalogue part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move
+description: A base currency move holds every new sale until its `settings` part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move
 ---
 
 ## Why is a new sale held?
@@ -8,7 +8,8 @@ description: A base currency move holds every new sale until its catalogue part 
 - The owner had the prices converted at the move's rate (`workflow/decisions-made-product-293.md`); a sale at a figure not yet converted breaks that. Read in code, not tried: no door opens the move yet.
 
 ## What is the measure?
-- One pure function: the move's record is open and its catalogue part has not ended. Every place below asks it; none keeps a rule of its own.
+- The move's record is open and its part `settings`, which follows `catalogue`, has not ended: the bounds of a form's fee are converted there (architect 2026-12-23). One measure for sales, fees and deposits; no place keeps a rule of its own. While the job has no part `settings` (BC5b) it is `catalogue`.
+- What is sent to a list outside keeps its own measure, `catalogue`.
 
 ## What is held?
 - Add to cart, the order's submit on both checkouts and the express order, an order made through the API or in the panel: every way that takes a price from the catalogue.
@@ -27,7 +28,7 @@ description: A base currency move holds every new sale until its catalogue part 
 - The typed answers and the chosen day and time stay; the payment step is shown again. A source that is gone (the form deleted, the fee removed, the time taken) makes the step invalid, with its reason.
 
 ## How is the time kept short?
-- The catalogue part runs right after `balances`, before `orders` and `erp`.
+- `catalogue` and `settings` run right after `balances`, before `orders` and `erp`.
 - The save that starts the move runs the job's first turn in the same request (BC6), and its screen says before the answer that the shop takes no order until its prices are converted.
 
 ## What when the move is stuck?

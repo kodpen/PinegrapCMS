@@ -86,8 +86,9 @@ function api_local_sale_line_products($lines) {
 // A refusal of pg_local_order_check() or pg_local_order_complete() as the
 // error to answer (pure): a line's reason names its product, the cash
 // shortfall points at received, the split payment's checks at
-// payment_parts. An order number the database would not hand out is no
-// fault of the call: 503, to be tried again.
+// payment_parts. An order number the database would not hand out, or prices
+// being carried over to another base currency, is no fault of the call: 503,
+// to be tried again.
 function api_local_sale_refusal($result, $line_products, $method) {
 
 	if (!empty($result['line_errors'])) {
@@ -101,7 +102,7 @@ function api_local_sale_refusal($result, $line_products, $method) {
 
 	}
 
-	if (($result['code'] ?? '') === 'order_number') {
+	if (in_array($result['code'] ?? '', array('order_number', 'prices_updating'), true)) {
 
 		return array('status' => 503, 'code' => 'service_unavailable', 'field' => null, 'message' => (string)$result['message']);
 
@@ -119,6 +120,13 @@ function api_local_sale_refusal($result, $line_products, $method) {
 function api_local_sale_refuse($result, $line_products, $method) {
 
 	$error = api_local_sale_refusal($result, $line_products, $method);
+
+	// The prices are converted within minutes (pg_base_move_sale_held()).
+	if (($result['code'] ?? '') === 'prices_updating') {
+
+		api_extra_headers('Retry-After', (string)PG_BASE_MOVE_SALE_RETRY);
+
+	}
 
 	api_fail($error['status'], $error['code'], $error['message'], $error['field']);
 
