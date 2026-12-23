@@ -15,7 +15,9 @@
  * set to what was found where the packer asks; "Finish the pack" opens it
  * again. Scans are posted to this file with
  * request=… and answered in JSON (assets/js/pack.js). Manager and up, the
- * orders right or the "Packing only" right; no price, total or e-mail.
+ * orders right or the "Packing only" right; no price, total or e-mail, and
+ * for the latter right alone no e-mail address among the buyer's answers and
+ * no link to a file (pg_pack_rows_shown()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -261,8 +263,9 @@ if ($ship_to_id > 0 && !$address) {
 
     // What the buyer wrote for this parcel: the shipping form's answers in a
     // card of their own, a product form's in its line.
-    $answers = pg_pack_answers_html(pg_recipient_answers_join(pg_recipient_answers_rows($address['ship_to_id'])));
-    $line_forms = pg_pack_line_forms($pack['lines'], pg_recipient_line_forms(pg_recipient_line_rows($address['ship_to_id'])));
+    $sees_orders = pg_pick_user_sees_orders($user);
+    $answers = pg_pack_answers_html(pg_recipient_answers_join(pg_pack_rows_shown(pg_recipient_answers_rows($address['ship_to_id']), $sees_orders)));
+    $line_forms = pg_pack_line_forms($pack['lines'], pg_recipient_line_forms(pg_pack_rows_shown(pg_recipient_line_rows($address['ship_to_id']), $sees_orders)));
     $note = ($answers !== '') ? '
         <section class="pg-kind-card pg-tone-amber mb-4" id="pack_note" data-pg-pack-note aria-labelledby="pack_note_title">
             <div class="pg-kind-head">
