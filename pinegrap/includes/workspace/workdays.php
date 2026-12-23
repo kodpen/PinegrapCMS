@@ -1298,7 +1298,9 @@ function ws_ical_month_day($year, $month, $days, $position)
  * The days a yearly rule gives from its first day up to a last one, or null
  * for a rule this reader does not follow. Read: INTERVAL, COUNT, UNTIL,
  * BYMONTH, BYMONTHDAY and BYDAY with a week number (4TH, -1MO: the fourth
- * Thursday, the last Monday); a date a year does not have (30 February) is
+ * Thursday, the last Monday); a BYMONTHDAY below 0 counts from the month's
+ * end, and one BYSETPOS picks a day of the BYMONTHDAY of one month (29,-1 with
+ * 1: 29 February, or the 28th); a date a year does not have (30 February) is
  * no day (RFC 5545). The first day always counts as the first occurrence.
  *
  * @param string $start Y-m-d
@@ -1308,8 +1310,18 @@ function ws_ical_month_day($year, $month, $days, $position)
  */
 function ws_ical_yearly_dates($start, $rule, $until)
 {
-    if (isset($rule['BYSETPOS']) || isset($rule['BYYEARDAY']) || isset($rule['BYWEEKNO'])) {
+    if (isset($rule['BYYEARDAY']) || isset($rule['BYWEEKNO'])) {
         return null;
+    }
+
+    $position = 0;
+
+    if (isset($rule['BYSETPOS'])) {
+        if (!preg_match('/^[+-]?[1-9][0-9]?$/', $rule['BYSETPOS']) || !isset($rule['BYMONTHDAY']) || (strpos($rule['BYMONTH'] ?? '', ',') !== false)) {
+            return null;
+        }
+
+        $position = (int) $rule['BYSETPOS'];
     }
 
     $weekdays = array('MO' => 1, 'TU' => 2, 'WE' => 3, 'TH' => 4, 'FR' => 5, 'SA' => 6, 'SU' => 7);
@@ -1342,7 +1354,7 @@ function ws_ical_yearly_dates($start, $rule, $until)
     $month_days = array();
 
     foreach (isset($rule['BYMONTHDAY']) ? explode(',', $rule['BYMONTHDAY']) : array(substr($start, 8, 2)) as $month_day) {
-        if (((int) $month_day < 1) || ((int) $month_day > 31)) {
+        if (((int) $month_day === 0) || (abs((int) $month_day) > 31)) {
             return null;
         }
 
@@ -1382,9 +1394,11 @@ function ws_ical_yearly_dates($start, $rule, $until)
                     }
                 }
             } else {
-                foreach ($month_days as $month_day) {
-                    if ($month_day <= $length) {
-                        $in_year[] = sprintf('%04d-%02d-%02d', $year, $month, $month_day);
+                foreach (($position !== 0) ? array($month_days) : array_chunk($month_days, 1) as $days) {
+                    $date = ws_ical_month_day($year, $month, $days, ($position !== 0) ? $position : 1);
+
+                    if ($date !== null) {
+                        $in_year[] = $date;
                     }
                 }
             }
