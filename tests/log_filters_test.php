@@ -55,6 +55,17 @@ function test_log_filters_hidden()
 	pg_assert_contains('value="&quot;&gt;"', pg_log_filters_hidden(array('search' => '">'), $defaults, 'range'), 'escaped');
 }
 
+// The search box of a log's list is the shared one.
+function test_log_screens_share_the_search()
+{
+	foreach (array('view_log.php' => 'view_log', 'view_audit_log.php' => 'view_audit_log') as $file => $list) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains("pg_list_table_search_box('" . $list . "')", $source, $file);
+		pg_assert_false(strpos($source, 'data-pg-list-search') !== false, $file . ': no box by hand');
+	}
+}
+
 // The three screens keep no filter or figure of their own.
 function test_log_screens_share_filters_and_figures()
 {

@@ -156,9 +156,8 @@ function pg_waf_log_list_url(array $filters)
 
 /**
  * The condition of the filters with its values as ? placeholders: the
- * period back from $now, the category, and the search by the table box's
- * rule (pg_waf_log_list_search()), so the toolbar search and the table's own
- * box find the same events.
+ * period back from $now, the category, and the search by the rule of every
+ * list searched on the server (pg_waf_log_list_search()).
  *
  * @param array $filters pg_waf_log_list_filters()'s answer
  * @param int   $now     the time the period ends
@@ -233,16 +232,16 @@ function pg_waf_log_list_sort()
 /**
  * The search box's condition: every word in the address, the method, the
  * URL, the user agent, the rule, the reference, the target or the matched
- * text, or in the name an action is shown under.
+ * text, or in the name an action is shown under; a !word in none of them.
  *
  * @param array $terms pg_list_search_terms()'s answer
- * @return array array('sql', 'params') as pg_list_search_where() answers
+ * @return array array('sql', 'params') as pg_list_table_search_where() answers
  */
 function pg_waf_log_list_search(array $terms)
 {
-    $search = pg_waf_log_list_search_spec();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
-    return pg_list_search_where($terms, $search['columns'], $search['labels']);
+    return pg_list_table_search_where(array('search' => pg_waf_log_list_search_spec()), $terms);
 }
 
 /**
