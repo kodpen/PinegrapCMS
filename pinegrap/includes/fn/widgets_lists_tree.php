@@ -25,7 +25,8 @@
 //   form_record.crumbs    the records above the record, root first, read
 //                         through the field the list names (an article's
 //                         Category, then that category's own field of the
-//                         same name): the breadcrumbs of its page.
+//                         same name, else its one field pointing into its
+//                         own form, its Parent): the breadcrumbs of its page.
 //
 // Only records their form's public record page shows are listed, under
 // that page's filters (pg_ap_record_page()): a draft or a form with no
@@ -178,6 +179,35 @@ function _pg_sw_list_tree_fields($form_page_id, $arg, $in_form)
     return $out;
 }
 
+// The field a path climbs on through when a form above the record has none
+// of the name the list asks for (an article's Category names a category,
+// whose own parent is in Parent): of the form's reference fields the one
+// that names a single record of the form itself. Null with none or with
+// several, where the path ends. $fields: form_fields rows with id, page_id,
+// type, multiple, collection_kind and reference_page_id. Pure.
+function pg_sw_list_tree_own_field($fields)
+{
+    $own = array();
+    foreach ((array)$fields as $f) {
+        if ((int)$f['page_id'] <= 0 || (int)$f['reference_page_id'] !== (int)$f['page_id']) continue;
+        if ((string)$f['type'] === 'check box' || !empty($f['multiple'])) continue;
+        if (pg_coll_field_kind((string)$f['collection_kind'], (string)$f['type']) !== 'reference') continue;
+        $own[] = array('id' => (int)$f['id'], 'page_id' => (int)$f['page_id'], 'reference_page_id' => (int)$f['reference_page_id']);
+    }
+    return (count($own) === 1) ? $own[0] : null;
+}
+
+// pg_sw_list_tree_own_field() of form $form_page_id, its staff fields left
+// out.
+function _pg_sw_list_tree_own_field($form_page_id)
+{
+    if (!function_exists('pg_coll_ready') || !pg_coll_ready()) return null;
+    return pg_sw_list_tree_own_field(db_items(
+        "SELECT id, page_id, type, multiple, collection_kind, reference_page_id
+         FROM form_fields
+         WHERE page_id = '" . (int)$form_page_id . "' AND reference_page_id = '" . (int)$form_page_id . "' AND office_use_only = 0"));
+}
+
 // Records of form $form_page_id its public record page shows, with their
 // value of field $field_id as 'ref' and their Title: $where narrows them
 // (SQL on forms and the joined value fd). Each gets 'page'.
@@ -271,7 +301,8 @@ function _pg_sw_list_tree_children($page_id, $records, $arg, $key)
 
 // The records above record $key of form $page_id through field $arg, root
 // first: its value names a record of the form the field points into, whose
-// own field of that name names the next, at most
+// own field of that name, else the one naming its parent
+// (pg_sw_list_tree_own_field()), names the next, at most
 // pg_sw_list_tree_max_depth() levels up.
 function _pg_sw_list_tree_path($page_id, $key, $arg)
 {
@@ -280,8 +311,8 @@ function _pg_sw_list_tree_path($page_id, $key, $arg)
     $current = (int)$key;
     for ($level = 0; $level < pg_sw_list_tree_max_depth(); $level++) {
         $fields = _pg_sw_list_tree_fields($form, $arg, true);
-        if (!$fields) break;
-        $field = $fields[0];
+        $field  = $fields ? $fields[0] : (($level > 0) ? _pg_sw_list_tree_own_field($form) : null);
+        if (!$field) break;
         $value = db_value("SELECT data FROM form_data WHERE form_id = '$current' AND form_field_id = '" . (int)$field['id'] . "' LIMIT 1");
         $codes = pg_coll_ref_codes((string)$value);
         if (!$codes) break;

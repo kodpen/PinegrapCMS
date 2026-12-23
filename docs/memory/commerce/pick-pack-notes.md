@@ -1,6 +1,6 @@
 ---
 name: pick-pack-notes
-description: The Pack screen shows what the buyer wrote for the parcel (#18731): the shipping form's answers (a gift note) under the scan field, a product form's answers in its line; the pick list has neither
+description: The Pack screen shows what the buyer wrote for the parcel (#18731), the form answers under the scan field and in their line; the packing right alone reads no e-mail address; the pick list has none
 module: pack
 ---
 
@@ -13,6 +13,7 @@ module: pack
 ## What does a user with only the packing right read?
 - Architect (2026-12-23): the buyer's notes for the parcel stay, they are what the packer works with; the right's own row on Edit User says so. The answer of an e-mail address field is not drawn (a parcel with no other answer has no card and no pill), an uploaded file is its name without a link. The orders right reads all of it.
 - `pg_pack_rows_shown($rows, $sees_orders)` (pure) decides, on the readers' rows before they are joined. It goes by `field_type`, the field's own type: `form_data.type` is "standard" for an e-mail field.
+- Architect (2026-12-23): an answer that is as a whole an e-mail address is left out too, whatever its field's type and whether the field still exists (`pg_pack_answer_is_email()`, pure). A note that names an address inside a sentence stays whole: it is what the packer acts on.
 
 ## What stays after the last scan?
 - `drawDone()` (`assets/js/pack.js`) empties the screen for "Packed" and "Next order", but keeps the notes card and the lines with answers under it: a one-product parcel closes on its first scan, before the card is written. A pack opened again after it closed shows them too.

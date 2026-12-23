@@ -511,6 +511,44 @@ function pg_support_form_subject($answer, $form_name, $reference_code)
 }
 
 /**
+ * The answers as a person reads them (pure): a field that points at a
+ * record, a product or a page stores its code or id, which says nothing to
+ * the team or to the customer, so each is named by its label; several in
+ * one answer stay in their order. One that names nothing stays as stored.
+ *
+ * @param array    $rows     form_data rows: form_field_id, data
+ * @param array    $kinds    pg_coll_field_kinds() of the form
+ * @param callable $label_of (kind, code) => label or null
+ *                           (pg_sw_feed_reference_label())
+ * @return array
+ */
+function pg_support_form_rows_labelled(array $rows, array $kinds, $label_of)
+{
+    foreach ($rows as $key => $row) {
+        $kind = $kinds[(int) $row['form_field_id']] ?? null;
+
+        if (!$kind || !in_array($kind['kind'], array('reference', 'product', 'page'), true)) {
+            continue;
+        }
+
+        $labels = array();
+
+        foreach (explode(',', (string) $row['data']) as $code) {
+            $code = trim($code);
+
+            if ($code !== '') {
+                $label = trim((string) call_user_func($label_of, $kind, $code));
+                $labels[] = ($label !== '') ? $label : $code;
+            }
+        }
+
+        $rows[$key]['data'] = implode(', ', $labels);
+    }
+
+    return $rows;
+}
+
+/**
  * The request's text (pure): one line per answered field, a field answered
  * on several lines below its label, a check box group's answers joined,
  * then the record's reference code.
@@ -736,7 +774,10 @@ function pg_support_form_request($page_id, $form_id)
         return 0;
     }
 
-    $rows = (array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id");
+    $rows = pg_support_form_rows_labelled(
+        (array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id"),
+        pg_coll_field_kinds($page_id),
+        'pg_sw_feed_reference_label');
     $answer = function ($field_id) use ($rows) {
         foreach ($rows as $row) {
             if (((int) $row['form_field_id'] === (int) $field_id) && (trim((string) $row['data']) !== '')) {

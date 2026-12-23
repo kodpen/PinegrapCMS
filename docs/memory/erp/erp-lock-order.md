@@ -30,7 +30,7 @@ description: The one order in which ERP writes lock their rows (tills, invoices,
 - Outside a transaction the lock ends with its statement.
 
 ## Who refreshes the balance after an exchange difference?
-- `erp_fx_post_difference()` and `erp_fx_reverse_difference()` themselves. An allocation, or its removal, posts nothing else to the account; before, its balance stayed off by the difference until the next posting.
+- `erp_fx_post_difference()`, `erp_fx_reverse_entries()` and `erp_fx_square_write()` themselves. An allocation, or its removal, posts nothing else to the account; before, its balance stayed off by the difference until the next posting.
 
 ## Where can a deadlock still happen?
 - Not between new drafts, nor the first documents of a new series or year (#17596, `erp-document-numbering.md`).

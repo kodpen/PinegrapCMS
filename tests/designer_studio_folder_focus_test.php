@@ -64,7 +64,7 @@ function _test_studio_focus_preview($folder, $body)
 		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: [], gfFonts: [] }; }'
 		. 'function _sdAssetsInPlay(l) { return l || []; }'
 		. 'function _sdFrameworkInfo() { return { css: "https://cdn.test/b.css", js: "https://cdn.test/b.js" }; }'
-		. 'function _sdThemeHeadHtml() { return ""; } function _sdIconsUrl() { return "https://cdn.test/i.css"; }'
+		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; } function _sdIconsUrl() { return "https://cdn.test/i.css"; }'
 		. 'function _sdIsBootstrapCssHref() { return false; }'
 		. 'function _sdPreviewHarness() { return ""; } function _sdPreviewPlayHarness() { return ""; }'
 		. 'function _sdPageScriptFiles() { return []; } function _sdInsertBeforeBodyEnd(h) { return h; }'

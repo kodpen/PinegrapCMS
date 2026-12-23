@@ -468,6 +468,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'time'        => ws_time_label($row['created_at']),
         'timestamp'   => (int) $row['created_at'],
         'file'        => null,
+        // Its file deleted for good: the name alone, null for any other
+        // message, so file stays a file that is there.
+        'file_gone'   => null,
         'task_id'     => (int) $row['task_id'],
         'task_html'   => '',
         'marked'      => in_array($row['kind'], array('decision', 'note'), true)
@@ -595,7 +598,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
         $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
-        if ($stored !== '') {
+        if ($stored === '') {
+            $payload['file_gone'] = array('name' => (string) $row['file_name']);
+        } else {
             $kind = ws_file_kind($row['file_name']);
 
             // A canvas's picture: shown under its version's address, and

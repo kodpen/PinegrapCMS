@@ -169,6 +169,7 @@ function get_my_account($properties) {
 
     $affiliate = false;
     $affiliate_url = '';
+    $affiliate_note = '';
     $affiliate_pending_total = 0;
     $affiliate_payable_total = 0;
     $affiliate_paid_total = 0;
@@ -181,10 +182,9 @@ function get_my_account($properties) {
 
     // If ecommerce is enabled, then prepare info for that.
     if (ECOMMERCE) {
-        // If affiliate program is enabled and affiliate is approved, prepare affiliate info.
-        if (AFFILIATE_PROGRAM and $affiliate_approved) {
-            $affiliate = true;
-
+        // The affiliate's part: for an approved affiliate, and for one who is
+        // switched off while commissions of their code are still to be paid.
+        if (AFFILIATE_PROGRAM and ($affiliate_approved or pg_affiliate_commissions_are_own(USER_CONTACT_ID, $affiliate_code))) {
             // Create commission instances from recurring profiles, if necessary.
             // While the shop moves to another base currency their amounts are
             // converted first.
@@ -192,8 +192,18 @@ function get_my_account($properties) {
                 update_recurring_commissions();
             }
 
-            $affiliate_url = URL_SCHEME . HOSTNAME_SETTING . PATH . '?a=' . urlencode($affiliate_code);
+            // Read after the recurring ones are written: one due today counts.
+            $affiliate_part = pg_affiliate_account_part(
+                (bool) $affiliate_approved,
+                !$affiliate_approved && pg_affiliate_commission_owed($affiliate_code),
+                pg_affiliate_link(URL_SCHEME, HOSTNAME_SETTING, PATH, $affiliate_code));
 
+            $affiliate = $affiliate_part['shown'];
+            $affiliate_url = $affiliate_part['url'];
+            $affiliate_note = $affiliate_part['note'];
+        }
+
+        if ($affiliate) {
             // If the affiliate commission rate is blank, then the affiliate commission rate
             // is the default commission rate from the site settings.
             if ($affiliate_commission_rate == 0) {
@@ -453,6 +463,7 @@ function get_my_account($properties) {
         'affiliate_name' => $affiliate_name,
         'affiliate_code' => $affiliate_code,
         'affiliate_url' => $affiliate_url,
+        'affiliate_note' => $affiliate_note,
         'affiliate_commission_rate' => $affiliate_commission_rate,
         'affiliate_pending_total' => $affiliate_pending_total,
         'affiliate_payable_total' => $affiliate_payable_total,

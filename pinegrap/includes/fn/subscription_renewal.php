@@ -499,6 +499,56 @@ function pg_subscription_renewal_card_fields($answer, $current, $seal)
 }
 
 /**
+ * The other subscriptions that go to the new card with this one: those charged
+ * to the same old card, when that card is gone from the service or when the
+ * customer opened the card page for them too. Written at once, as at their own
+ * renewal the new card is another subscription's and nothing tells it from the
+ * card of a customer who removed theirs and entered none. Pure but for the
+ * page's question.
+ *
+ * @param array    $others   pg_subscription_cards_elsewhere()
+ * @param string   $card_ref the replaced card, opened
+ * @param bool     $gone     the service no longer has the replaced card
+ * @param callable $opened   whether the card page of a subscription was
+ *                           opened since its last renewal, by its id
+ * @return int[] subscription ids
+ */
+function pg_subscription_renewal_card_followers($others, $card_ref, $gone, $opened)
+{
+    $ids = array();
+
+    foreach (((string) $card_ref !== '') ? $others : array() as $other) {
+        if (((string) $other['card_ref'] === (string) $card_ref) && ($gone || call_user_func($opened, (int) $other['id']))) {
+            $ids[] = (int) $other['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Writes the new card to a subscription that followed another one to it, only
+ * while it is still charged to the replaced card.
+ *
+ * @param int    $id
+ * @param string $from   the replaced card_ref, opened
+ * @param array  $fields pg_subscription_renewal_card_fields()
+ */
+function pg_subscription_renewal_card_follow($id, $from, $fields)
+{
+    $stored = (string) db_value("SELECT card_ref FROM subscriptions WHERE id = '" . e((int) $id) . "'");
+
+    if (($from === '') || (pg_subscription_card_ref_open($stored) !== $from)) {
+        return;
+    }
+
+    db("UPDATE subscriptions
+        SET card_ref = '" . e((string) $fields['card_ref']) . "'"
+            . (isset($fields['card_last4']) ? ", card_last4 = '" . e((string) $fields['card_last4']) . "'" : '') . "
+        WHERE (id = '" . e((int) $id) . "') AND (card_ref = '" . e($stored) . "')");
+}
+
+/**
  * The status a row has after its plan was saved. Pure.
  *
  * @param array $row  the row as read
@@ -529,8 +579,10 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  unreadable (whether the site's key does not open a
  *                  card_ref); card_page_opened (whether the customer opened
  *                  the service's card page since the last renewal) and
- *                  cards_elsewhere (the card_refs of their other running
- *                  subscriptions); today (the product's price and tax rate now)
+ *                  cards_elsewhere (their other running subscriptions with
+ *                  their cards, pg_subscription_cards_elsewhere()); card_follow
+ *                  (writes the new card to one that followed); open (the
+ *                  opposite of seal); today (the product's price and tax rate now)
  *                  for the price notices; settled (whether the affiliates'
  *                  profiles are in the shop's base currency)
  * @return string the outcome, 'skipped' when another run holds the row, it
@@ -615,11 +667,31 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     $driver_row = pg_subscription_driver_row($row);
     $driver_row['order'] = $first['order'];
 
+    if (isset($io['open'])) {
+        $driver_row['card_ref'] = (string) call_user_func($io['open'], $row['card_ref'] ?? '');
+    }
+
+    $page_opened = isset($io['card_page_opened']) ? $io['card_page_opened'] : function ($id) {
+        return false;
+    };
+    $others = isset($io['cards_elsewhere']) ? (array) call_user_func($io['cards_elsewhere'], $row) : array();
+
     // The customer went to the service's card page since the last payment: a
-    // card found beside the stored one is the one they changed to.
-    if (isset($io['card_page_opened']) && call_user_func($io['card_page_opened'], $id)) {
+    // card found beside the stored one is the one they changed to. Those that
+    // change with this one do not hold the replaced card back.
+    if (call_user_func($page_opened, $id)) {
         $driver_row['card_page_opened'] = true;
-        $driver_row['cards_elsewhere'] = isset($io['cards_elsewhere']) ? (array) call_user_func($io['cards_elsewhere'], $row) : array();
+        $following = pg_subscription_renewal_card_followers($others, $driver_row['card_ref'], false, $page_opened);
+    } else {
+        $following = array();
+    }
+
+    $driver_row['cards_elsewhere'] = array();
+
+    foreach ($others as $other) {
+        if (!in_array((int) $other['id'], $following, true)) {
+            $driver_row['cards_elsewhere'][] = (string) $other['card_ref'];
+        }
     }
 
     $answer = call_user_func($io['charge'], $row['driver'], $driver_row);
@@ -640,6 +712,16 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     // order's completion leaves a row that is no longer due, never one that
     // is charged again.
     call_user_func($io['save'], $row, $plan);
+
+    if (isset($plan['fields']['card_ref'], $io['card_follow'])) {
+        if (($answer['raw']['stored_card'] ?? '') === 'gone') {
+            $following = pg_subscription_renewal_card_followers($others, $driver_row['card_ref'], true, $page_opened);
+        }
+
+        foreach ($following as $other_id) {
+            call_user_func($io['card_follow'], $other_id, $driver_row['card_ref'], array_intersect_key($plan['fields'], array('card_ref' => 1, 'card_last4' => 1)));
+        }
+    }
 
     $order_id = ($outcome === 'paid') ? (int) call_user_func($io['write_order'], $row, $first, $answer, $now) : 0;
 
@@ -700,16 +782,9 @@ function pg_subscription_renewal_io()
                 WHERE (subscription_id = '" . e((int) $id) . "') AND (kind IN ('renewed', 'card_update_opened'))
                 ORDER BY id DESC LIMIT 1") === 'card_update_opened';
         },
-        // The cards the customer's other running subscriptions are charged to.
-        'cards_elsewhere' => function ($row) {
-            if ((int) ($row['user_id'] ?? 0) <= 0) {
-                return array();
-            }
-
-            return array_map('pg_subscription_card_ref_open', (array) db_values("SELECT card_ref FROM subscriptions
-                WHERE (user_id = '" . e((int) $row['user_id']) . "') AND (driver = '" . e((string) $row['driver']) . "')
-                    AND (id <> '" . e((int) $row['id']) . "') AND status IN ('active', 'past_due', 'paused')"));
-        },
+        'cards_elsewhere' => 'pg_subscription_cards_elsewhere',
+        'card_follow' => 'pg_subscription_renewal_card_follow',
+        'open' => 'pg_subscription_card_ref_open',
         'first_order' => 'pg_subscription_renewal_first_order',
         'charge' => function ($driver, $driver_row) {
             return pg_payment_call((string) $driver, 'charge_renewal', array($driver_row));

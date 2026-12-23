@@ -422,6 +422,13 @@
         return column.items.length + (column.unread || 0);
     }
 
+    // The count in a column's head: a source's column counts the rows its
+    // answer left out too (more). A channel's Done column does not: there
+    // more is the tasks finished earlier, named by their own button.
+    function columnCount(self, column) {
+        return held(column) + (self.source ? (column.more || 0) : 0);
+    }
+
     // "50 of 340 tasks" and "Show more" for columns that hold more tasks
     // than cards; null when they show them all. key names the button, which
     // keeps the keyboard's focus after the reading it asked for.
@@ -736,12 +743,15 @@
 
         bar.appendChild(auto);
 
-        var add = k.button('pg-button pg-button-fill pg-button-sm ws-cb-new', t('new_task'), 'bi-plus-lg');
+        // None where the reader may not write in the channel.
+        var add = k.mayWriteIn(self.channel) ? k.button('pg-button pg-button-fill pg-button-sm ws-cb-new', t('new_task'), 'bi-plus-lg') : null;
 
-        add.addEventListener('click', function () {
-            k.openTask(0, self.hooks.taskDefaults ? self.hooks.taskDefaults() : {}, reload);
-        });
-        bar.appendChild(add);
+        if (add) {
+            add.addEventListener('click', function () {
+                k.openTask(0, self.hooks.taskDefaults ? self.hooks.taskDefaults() : {}, reload);
+            });
+            bar.appendChild(add);
+        }
 
         // The board's menu "⋯" after "New task" (boardMenuRows()).
         var more = boardMenuButton(self);
@@ -762,6 +772,10 @@
         var head = k.el('div', 'ws-cb-bar-head');
         var tools = k.el('div', 'ws-cb-bar-tools');
         var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        // A part the reader is not offered ("New task") is null.
+        wide = wide.filter(Boolean);
+        headParts = headParts.filter(Boolean);
 
         function arrange() {
             if (!bar.isConnected && bar.parentNode) {
@@ -992,7 +1006,7 @@
         // A table's board on a phone shows one column at a time, picked
         // here; the channel's columns scroll sideways.
         var picker = k.select(columns.map(function (column, index) {
-            return [index, column.title + ' (' + held(column) + ')'];
+            return [index, column.title + ' (' + columnCount(self, column) + ')'];
         }), self.current);
         picker.classList.add('w-auto', 'ws-cb-picker', 'mb-3');
         picker.setAttribute('aria-label', t('cb_column'));
@@ -2373,7 +2387,7 @@
     // Nothing is refused over the limit.
     function stageCount(self, column) {
         var k = kit();
-        var count = held(column);
+        var count = columnCount(self, column);
         var limit = (column.stage && column.stage.takes_limit) ? (column.stage.work_limit || 0) : 0;
         var pill = k.el('span', 'ws-cb-col-count' + ((limit && (count > limit)) ? ' ws-cb-over' : ''), limit ? (count + '/' + limit) : String(count));
 

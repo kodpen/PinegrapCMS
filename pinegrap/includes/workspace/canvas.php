@@ -293,15 +293,34 @@ function ws_canvas_photo_refusal($pictures, $photo, $max_bytes)
  * @param mixed  $doc      decoded as objects; its picture layers are changed
  * @param int    $user_id
  * @param mixed  $pictures the save's pictures
- * @return array kept (bool), pictures: layer id => {id, url}
+ * @return array ws_canvas_kept_answer()
  */
 function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null)
 {
     $saved = ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id);
+    $why = '';
+    pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new', false, 0, $why);
 
+    return ws_canvas_kept_answer($saved, $why);
+}
+
+/**
+ * What a save answers about the canvas's document: whether it was kept, the
+ * code of the reason when not and its sentence, and the pictures kept
+ * beside it. An empty reason says kept, also for a photo's edit, which has
+ * no layers to keep. Pure but for lang().
+ *
+ * @param array  $pictures ws_canvas_pictures_keep()'s answer
+ * @param string $why      pg_image_editor_canvas_keep()'s reason
+ * @return array kept, why, why_text, pictures
+ */
+function ws_canvas_kept_answer($pictures, $why)
+{
     return array(
-        'kept'     => pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new'),
-        'pictures' => (object) $saved,
+        'kept'     => ((string) $why === ''),
+        'why'      => (string) $why,
+        'why_text' => pg_image_editor_canvas_sent_why_text($why),
+        'pictures' => (object) $pictures,
     );
 }
 

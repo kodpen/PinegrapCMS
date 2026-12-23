@@ -6,7 +6,7 @@
  * (includes/workspace/assistant_talk_screen_view.php tells it). One value
  * a line, in this order: the screen's name, the open dialog or drawer, then
  * the screen's headings, a table's visible rows, each field's label and
- * value as typed (unsaved too), buttons and links by label, notices, and
+ * value as typed (unsaved too; a rich text field's words, chips), buttons and links by label, notices, and
  * last the focused element.
  *
  * Never read: a password field, a field or part marked data-pg-secret (a
@@ -105,7 +105,9 @@
                 var field = /^(input|select|textarea)$/.test(tag);
                 var type = field ? String(child.type || "").toLowerCase() : "";
 
-                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child)) {
+                // The mark of a text an assistant wrote says nothing of the
+                // label it stands in.
+                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child) || hasClass(child, "pg-ai-mark")) {
                     return;
                 }
                 if (field) {
@@ -137,6 +139,39 @@
         })(node);
 
         return clean(out.join(""), max);
+    }
+
+    function hasClass(node, name) {
+        return !!(node && node.classList && node.classList.contains(name));
+    }
+
+    // The rich text editor drawn over a text area, or null.
+    function editorOf(field) {
+        var all = (window.CKEDITOR && window.CKEDITOR.instances) ? window.CKEDITOR.instances : {};
+        var editor = (field && /^textarea$/i.test(field.tagName || "")) ? (all[field.id] || all[field.name] || null) : null;
+
+        return (editor && editor.element && editor.element.$ === field) ? editor : null;
+    }
+
+    // What stands on the screen for a field its widget hides: the chips' box,
+    // the rich text editor. The field itself keeps the label and the value.
+    function standIn(field) {
+        var editor = editorOf(field);
+
+        return field.pgChipsBox || ((editor && editor.container) ? editor.container.$ : null);
+    }
+
+    function fieldShown(field) {
+        var box = standIn(field);
+
+        return shown(field) || (!!box && shown(box));
+    }
+
+    // The words of a piece of HTML, nothing of it run or loaded.
+    function htmlWords(html, max) {
+        var body = window.DOMParser ? new DOMParser().parseFromString(String(html || "").replace(/<(br|\/p|\/li|\/h[1-6]|\/div|\/td)\b/gi, " <$1"), "text/html").body : null;
+
+        return clean(body ? body.textContent : "", max);
     }
 
     function secretPart(node) {
@@ -185,6 +220,10 @@
         }
         if (field.isContentEditable && (tag !== "input") && (tag !== "textarea")) {
             return words(field);
+        }
+        // A rich text field says its words, not its markup.
+        if (editorOf(field)) {
+            return htmlWords(editorOf(field).getData());
         }
         if (tag === "select") {
             return Array.prototype.filter.call(field.options, function (option) {
@@ -264,6 +303,10 @@
                 if (node.hidden || (node.getAttribute("aria-hidden") === "true")) {
                     return NodeFilter.FILTER_REJECT;
                 }
+                // A widget over a field: the field says its value itself.
+                if (hasClass(node, "cke") || hasClass(node, "pg-chips")) {
+                    return NodeFilter.FILTER_REJECT;
+                }
                 // A secret part says nothing of itself, its fields included.
                 if (node.hasAttribute("data-pg-secret") && !/^(input|select|textarea)$/.test(tag)) {
                     return NodeFilter.FILTER_REJECT;
@@ -284,7 +327,7 @@
             }
             inTable = null;
 
-            if (!shown(node) && (tag !== "input")) {
+            if ((tag !== "input") && !shown(node) && !standIn(node)) {
                 continue;
             }
 
@@ -306,7 +349,7 @@
             } else if ((tag === "input") || (tag === "select") || (tag === "textarea") || (node.isContentEditable && !node.parentElement.isContentEditable)) {
                 var type = String(node.type || "").toLowerCase();
 
-                if ((type === "hidden") || !shown(node)) {
+                if ((type === "hidden") || !fieldShown(node)) {
                     continue;
                 }
                 var line = fieldLine(node);
@@ -707,7 +750,13 @@
     window.pgAssistantWatch = {
         read: read,
         // The reader's parts, for its tests.
-        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined},
+        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, clean: clean, html: htmlWords},
+        // The same rules for the module that fills the fields
+        // (pg_assistant_fill.js): the open dialogs, the editor over a field
+        // and whether a field is on the screen.
+        dialogs: dialogs,
+        editor: editorOf,
+        fieldShown: fieldShown,
         MAX: MAX,
         EDGE: EDGE,
         picture: {

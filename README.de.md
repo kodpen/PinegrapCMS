@@ -19,6 +19,12 @@ Pinegrap ist aus LiveSite hervorgegangen und wird seit 2017 von Kodpen entwickel
   <img src=".github/readme/editor.webp" width="100%" alt="The visual page editor with the Online Store template open: the page tree on the left, the hero block selected on the canvas, its options on the right">
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/iNKmNeI_vMo">Pinegrap in 85 Sekunden ansehen</a> ·
+  <a href="https://youtu.be/FMUcJ0iMRPk">So ist Pinegrap aufgebaut (15 Minuten)</a> ·
+  <a href="https://youtu.be/xpqrF2ETD6k">Pinegrap AI bei der Arbeit</a>
+</p>
+
 ---
 
 ## Links
@@ -30,6 +36,7 @@ Pinegrap ist aus LiveSite hervorgegangen und wird seit 2017 von Kodpen entwickel
 | **Dokumentation** | [pinegrap.com/introduction](https://pinegrap.com/introduction) |
 | **Änderungsprotokoll** | [pinegrap.com/changelog](https://pinegrap.com/changelog) |
 | **Live-Demo** | [demo.pinegrap.site](https://demo.pinegrap.site) |
+| **Videos** | [pinegrap.com/media](https://pinegrap.com/media) |
 
 ---
 

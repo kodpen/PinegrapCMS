@@ -9,7 +9,7 @@ module: image_editor, image_text_weights
 - Before, it stood at the width of the text before it: the kerning of a pair fell on the letter after the pair. "Tarih" at 52 px, Inter 700: the "a" stood at 34.7 px in place of 30.9.
 - The edges a highlight and a By word / By letter entrance are cut at (`textStops()`) follow the same rule, else a mark would begin inside its letter.
 - An older document with letter spacing, or with a curved text, is drawn a little closer at such pairs when it is next painted. The document itself is not rewritten.
-- The server knows no kerning: it adds up single letters, so "Ta" at 52 px, Inter 700, is 3.8 px wider there (`platform/image-server-draw-fidelity.md`).
+- The server places letters by the same rule, with the pairs it reads from the font file (`platform/image-server-pair-kerning.md`).
 
 ## Which weights may a text have?
 - 300, 400, 500, 600, 700, 800, 900: `TEXT_WEIGHTS` in the model, `pg_image_text_weights()` in `includes/fn/image_text_weights.php` for every PHP list (an agent's write, a split SVG, font pairs, the drawing guide, the faces the server draws). A test holds the two alike.

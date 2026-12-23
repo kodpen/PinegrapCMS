@@ -21,6 +21,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
+
 // The ids of the routes the caller's scopes cover, which decide the topics
 // listed beside start and which tools a topic's text names as callable. Over
 // MCP a caller the money tools are closed to (pg_mcp_caller_money_open(),
@@ -79,7 +81,7 @@ function api_guide_read($params) {
 
 	$route_ids = api_guide_route_ids();
 
-	$answer = pg_agent_guide_answer($registry, pg_agent_guide_listed($registry, $route_ids, $modules), $modules, $topic, $section, $route_ids);
+	$answer = pg_agent_guide_answer($registry, pg_agent_guide_listed($registry, $route_ids, $modules), $modules, $topic, $section, $route_ids, api_missing_caller());
 
 	if ($answer['status'] === 404) {
 

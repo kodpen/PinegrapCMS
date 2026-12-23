@@ -143,7 +143,37 @@ function erp_quote($quote_id)
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
         WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
 
-    return is_array($quote) ? $quote : null;
+    return is_array($quote) ? (erp_quote_rate_origin($quote) + $quote) : null;
+}
+
+/**
+ * Where a quote's stored rate came from and the day it is of. erp_quotes has
+ * no column for either; the form kept with the quote (form_data) names them
+ * for the rate and currency it was saved with. When these are not the stored
+ * ones, the source is unknown ('') and the day is the quote's own.
+ *
+ * Without the source the rate box of an edited quote read as typed by hand:
+ * a quote moved to another day kept the old day's rate (erp_fx_rate_pick()).
+ * Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  exchange_rate_source and exchange_rate_date
+ */
+function erp_quote_rate_origin($quote)
+{
+    $form = json_decode((string) ($quote['form_data'] ?? ''), true);
+    $kept = function ($name) use ($form) {
+        return (is_array($form) && is_scalar($form[$name] ?? null)) ? (string) $form[$name] : '';
+    };
+    $same = ($kept('currency') !== '')
+        && (strtoupper(trim($kept('currency'))) === strtoupper(trim((string) ($quote['currency'] ?? ''))))
+        && erp_rate_same($kept('exchange_rate'), $quote['exchange_rate'] ?? 0);
+    $date = $same ? $kept('exchange_rate_date') : '';
+
+    return array(
+        'exchange_rate_source' => $same ? $kept('exchange_rate_source') : '',
+        'exchange_rate_date' => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1) ? $date : (string) ($quote['issue_date'] ?? ''),
+    );
 }
 
 /**
@@ -186,13 +216,29 @@ function erp_quote_lines($quote)
 }
 
 /**
+ * A quote's lines as they go onto a new document: a product deleted since
+ * the quote was written is let go, and its line keeps its description,
+ * quantity and price (erp_quote_template_lines_known()).
+ *
+ * @param array $lines  From erp_quote_lines()
+ * @return array ['lines' => array, 'dropped' => int lines that lost their product]
+ */
+function erp_quote_lines_known($lines)
+{
+    $ids = array_filter(array_map('intval', array_column($lines, 'product_id')));
+    $known = $ids ? (array) db_values("SELECT id FROM products WHERE id IN (" . implode(', ', array_unique($ids)) . ")") : array();
+
+    return erp_quote_template_lines_known($lines, $known);
+}
+
+/**
  * What a stored quote line shows: its discount, its VAT rate and VAT, and its
  * total after the discount with the VAT added. The amounts were rounded when
  * the quote was saved, so the line totals add up to subtotal - discount + VAT,
  * the totals printed under the lines.
  *
  * @param array $line  A row of erp_quote_lines()
- * @return array  discount, tax_rate (float), tax and total, in minor units
+ * @return array  discount, tax_rate and tax2_rate (float), tax (both taxes) and total, in minor units
  */
 function erp_quote_line_amounts($line)
 {
@@ -202,9 +248,24 @@ function erp_quote_line_amounts($line)
     return array(
         'discount' => $discount,
         'tax_rate' => (float) ($line['tax_rate'] ?? 0),
+        'tax2_rate' => (float) ($line['tax2_rate'] ?? 0),
         'tax' => $tax,
         'total' => (int) ($line['line_total'] ?? 0) - $discount + $tax,
     );
+}
+
+/**
+ * A quote's VAT and its second tax apart: tax_total holds both, and the
+ * invoice and the PDF print them on a line each. Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  tax and tax2, in minor units
+ */
+function erp_quote_tax_split($quote)
+{
+    $tax2 = (int) ($quote['tax2_total'] ?? 0);
+
+    return array('tax' => (int) ($quote['tax_total'] ?? 0) - $tax2, 'tax2' => $tax2);
 }
 
 /**
@@ -552,7 +613,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines($quote);
+    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {
@@ -657,7 +718,7 @@ function erp_quote_document_source($quote)
         'parent_invoice_id' => 0,
         'currency' => (string) $quote['currency'],
         'exchange_rate' => (float) $quote['exchange_rate'],
-        'exchange_rate_date' => (string) $quote['issue_date'],
+        'exchange_rate_date' => (string) ($quote['exchange_rate_date'] ?? $quote['issue_date']),
         'grand_total_base' => (int) $quote['grand_total_base'],
         'is_internet_sale' => 0,
         'payment_method' => '',

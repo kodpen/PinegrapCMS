@@ -449,6 +449,7 @@ function get_search_results($properties) {
                 $featured_items = pg_search_fulltext_items(
                     "SELECT
                         id,
+                        page_id,
                         url,
                         title,
                         description,
@@ -495,6 +496,7 @@ function get_search_results($properties) {
             if ($filter_search_query != '') {
                 $results = pg_search_fulltext_items(
                     "SELECT
+                        page_id,
                         url,
                         title,
                         description,

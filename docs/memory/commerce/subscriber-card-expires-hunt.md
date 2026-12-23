@@ -15,7 +15,7 @@ module: subscription_renewal
 ## Which card does iyzico charge after a change?
 - iyzico's page lets the customer add a card and leave the old one. Before, the old token was found in the wallet and charged at every retry until the subscription ended.
 - Now `card_update_opened` after the last `renewed` event (`$io['card_page_opened']`; both My Account and `subscription_card.php` write it) lets `pg_payment_iyzico_changed_token()` take the one other card, those of the customer's other running subscriptions (`cards_elsewhere`) aside. Two others: none is guessed, the stored card is charged.
-- The replaced card is deleted at iyzico once the new one paid.
+- The replaced card is deleted at iyzico once the new one paid, unless another subscription is charged to it (`subscriptions-iyzico-replaced-card.md`).
 
 ## What does a renewal order's line carry?
 - The first line's payment period and number of payments (`pg_subscription_renewal_schedule_columns()`). Before, the receipt named no period ("Coffee box, , 1 x") and logged PHP warnings.

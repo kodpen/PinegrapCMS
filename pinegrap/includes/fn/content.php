@@ -754,8 +754,9 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
                     pg_speculation_note(array(PATH . encode_url_path($menu_item['link_page_name'])));
                     // else there is not a link page name, so prepare link to URL
                 } else {
-                    $output_link_href = h($menu_item['link_url']);
-                    pg_speculation_note(array($menu_item['link_url']));
+                    $link_url = pg_menu_item_url_whole($menu_item['link_url'], PATH);
+                    $output_link_href = h($link_url);
+                    pg_speculation_note(array($link_url));
                 }
                 // if link should open in a new window, then prepare target
                 if ($menu_item['link_target'] == 'New Window') {
@@ -4436,7 +4437,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         foreach ($conditionals as $conditional) {
             $whole_string = $conditional[0];
             $positive_string = $conditional[1];
-            $negative_string = $conditional[4];
+            $negative_string = $conditional[4] ?? '';
             $field_name = $conditional[2];
             // if field name is reference code and there is another field, use the other field,
             // because we don't want to use reference code for conditional checking

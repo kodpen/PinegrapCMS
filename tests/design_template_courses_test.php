@@ -662,16 +662,19 @@ function test_courses_pages_sell_through_the_shop()
 	}
 }
 
-// A preview draws a listing's card as often as its own limit allows, three
-// times at most.
+// A preview draws a listing's card once a sample product, as many as its own
+// limit allows, three at most.
 function test_courses_preview_draws_one_buy_box()
 {
 	$card = array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'Card'), 'children' => array());
 	$list = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'loop_area', 'props' => array(), 'children' => array($card))));
 	$ref = array('type' => 'shared_ref', 'props' => array('templateWidget' => 'w'), 'children' => array());
+	$products = array();
+	foreach (array('One', 'Two', 'Three', 'Four') as $title) $products[] = array('sku' => $title, 'title' => $title, 'price' => array('USD' => 1));
+	$catalog = array('groups' => array('g' => array('title' => 'G', 'products' => $products)));
 	foreach (array(0 => 3, 1 => 1, 2 => 2, 12 => 3) as $most => $drawn) {
-		$config = array('regionType' => 'catalog_listing') + ($most ? array('max_results' => $most) : array());
-		$tree = _pg_tpl_preview_tree($ref, array('widgets' => array('w' => array('config' => $config, 'tree' => $list))));
+		$config = array('regionType' => 'catalog_listing', 'product_group_id' => '{{product_group:g}}') + ($most ? array('max_results' => $most) : array());
+		$tree = _pg_tpl_preview_tree($ref, array('catalog' => $catalog, 'widgets' => array('w' => array('config' => $config, 'tree' => $list))));
 		pg_assert_same($drawn, count($tree['children']), "max_results $most: $drawn drawn");
 	}
 }

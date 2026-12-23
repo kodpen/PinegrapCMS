@@ -1,7 +1,11 @@
 ---
 name: designer-turkish-terms-2
-description: More Turkish designer words, continued from designer-turkish-terms: Parola (never Şifre) in the account widgets, their Bind Data labels and the account e-mails; tests/designer_password_word_test.php
+description: More Turkish designer words, continued from designer-turkish-terms: Widget (never Bileşen) for a system widget; Parola (never Şifre) in the account widgets, their Bind Data labels, e-mails
 ---
+
+## Which word names a system widget?
+- "Widget" ("Widget'ı sil", "Sistem Widget", "widget'ının"): "Bileşen" is a component (`Components`, `Shared` = "Ortak bileşen"), another tab of the same palette.
+- Symptom fixed (#18936): the question that deletes a widget had the title "Bileşen silinsin mi?" over the button "Widget'ı sil". That question and the notices shown in its place now say widget; other texts still say "bileşen" for a widget and change when their screen is worked on. `tests/designer_palette_search_test.php`.
 
 ## Which word names a password in the designer?
 - "Parola", as in the panel (`core/panel-turkish-terms.md`): "Parolamı değiştir" (My Account link), "Parola Değiştirme Kartı", "Parola Belirleme Kartı", "Parola Formu", "Henüz Parola Yok", "Parolamı Unuttum Bağlantısı" (Sign In tree), "Parolayı Sıfırla" (reset e-mail subject and its placeholder), "parolayla oturum açarken" and "parola yöneticinizden" (Account Security passkey texts).

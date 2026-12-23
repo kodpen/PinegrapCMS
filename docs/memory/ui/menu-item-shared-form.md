@@ -21,6 +21,7 @@ description: The menu item create and edit screens share includes/forms/menu_ite
 
 ## How is a URL stored?
 - Whole, by `pg_menu_item_url_stored($url, PATH)` (#18877; panel, API, Workspace): `about-us#team` gets the site's path, `www.` gets `https://`. `/x`, `#x`, `?x`, `{path}x`, `./x` and full addresses stay.
+- A row stored before stays as it is; every reader makes it whole with `pg_menu_item_url_whole()` (`widgets_lists_menu.php`, #18884): the classic menu, the Menu widget, the API's `url` (`link_url` is the stored text), the Prototype view, the File Manager's "Where used". One that leads right stays letter for letter. No migration, no backfill; the item's form shows what is stored.
 
 ## Which parent and target does a save accept?
 - `pg_menu_item_parent_allowed($menu_id, $item_id, $parent, $lookup)`: 0, or an item of the same menu outside the item's subtree (walks up, max 1000 steps). A posted child as parent stored a cycle that hid the subtree. `pg_menu_item_form_link_target()` keeps only `New Window`, else `Same Window`. Classes over 255 characters are refused.

@@ -131,6 +131,27 @@ function pg_explorer_file_save_theme($request, $user, $file, $extension, $system
     return ((string) $request['theme'] === '1') ? '1' : '0';
 }
 
+// A field the person did not move takes the value the file has now, not the
+// one the window was opened with: a colleague may have renamed, moved or
+// described the file since. The window sends each field as it was opened
+// (name_was, folder_id_was, ...); a field sent without it is saved as sent.
+function pg_explorer_file_save_unmoved($request, $file)
+{
+    $stored = array(
+        'name'        => (string) $file['name'],
+        'folder_id'   => (int) $file['folder'],
+        'description' => (string) $file['description'],
+        'design'      => ($file['design'] == 1) ? '1' : '0');
+
+    foreach ($stored as $field => $value) {
+        if (isset($request[$field], $request[$field . '_was']) && ((string) $request[$field] === (string) $request[$field . '_was'])) {
+            $request[$field] = $value;
+        }
+    }
+
+    return $request;
+}
+
 // Whether a text save would write over a file changed on the disk after the
 // window read it (the code editor in another tab, another designer): the
 // window sends the digest of the text it was given (content_digest), as the
@@ -277,6 +298,8 @@ function pg_explorer_handle_file_save($type, $request, $user)
     if (pg_recycle_is_inside((int) $file['folder'])) {
         respond(array('status' => 'error', 'message' => pg_recycle_binned_message($file['name'], $file_id)));
     }
+
+    $request = pg_explorer_file_save_unmoved($request, $file);
 
     $requested_name = trim(isset($request['name']) ? (string) $request['name'] : $file['name']);
 

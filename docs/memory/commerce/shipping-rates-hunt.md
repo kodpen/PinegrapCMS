@@ -6,7 +6,7 @@ description: Bug hunt of the checkout shipping rate (2026-12-17, #15944): an emp
 ## What did the hunt of 2026-12-17 fix?
 - A recipient whose every line was saved for later kept its method's and zone's base rates in `ship_tos.shipping_cost`, and `submit_order.php` (and the cart widget) summed it. A cart left with a digital line only was charged shipping. Now `update_shipping_cost_for_ship_to()` (`shipping.php`) counts the recipient's active lines first and writes 0 when the count is 0 (a failed count is no empty cart).
 - Express order: `update_shipping_cost_for_ship_to()` marks a recipient incomplete when its live rate cannot be had, but `express_order.php` went on and placed the order at the cost held before (0 for a new recipient). It now reads `complete` again and puts the real-time rate error on the method field.
-- `submit_order()` checked for an incomplete recipient only on a payment's return. It now checks every order preview submit too; the billing check stays on a payment's return only.
+- `submit_order()` checked for an incomplete recipient only on a payment's return. It now checks every order preview submit too; the billing details too since #18935 (`checkout-incomplete-step-page.md`).
 - Tests: `tests/shipping_rates_hunt_test.php` (source checks: the paths need a database).
 
 ## What read clean?

@@ -12,15 +12,15 @@ module: auth
 | Reader | How |
 |---|---|
 | Cookie sign-in, `pg_auth_token_verify()`; a session's own row, `pg_session_token_binding_broken()` and `initialize_user()` | `SELECT *`, then `pg_auth_token_row_is_web()` |
-| My Account's device list, classic (`pg_account_security_section()`) and designed (`widgets_account.php`) | `pg_auth_token_web_sql()` |
 | Device limit: count, eviction, "over the limit" rank | `pg_auth_token_web_sql()` |
-| Sessions screen: list, counts, Lock and Unlock, live notification devices; the sessions on Edit User | `pg_auth_token_web_sql()` |
+| Sessions screen: list, counts, Lock and Unlock, live notification devices | `pg_auth_token_web_sql()` |
 | The browser two-step changes keep signed in (`pg_mfa_revoke_other_sessions()`) | `pg_auth_token_web_sql()` |
 | Possible false positives on the Firewall Log | `pg_auth_token_web_sql()` |
 | Firewall, a staff member's address before a ban: `waf_address_has_staff_sign_in()` | its own `kind = 'web'` |
 
 ## Which take every row of the person?
 - Sign out everywhere, password change and reset, account deletion (`pg_auth_token_revoke_user()`), sign out of one row by its selector, the expired-row sweep, privacy erasure and export.
+- The session lists of My Account (classic and designed) and Edit User: a customer session is a row there, named by its application, never locked, so "Sign out of all devices" and "Sign out all sessions" are drawn for it too.
 - The blocked e-mail list on Settings: it asks who holds a live row in order to end it, so a person with only a customer token is found too.
 - A removed passkey, and a two-step rule that newly covers an account: the rows go whatever their kind.
 - A lock (`pinned`) spares a website session only: `pg_auth_token_unpinned_sql()` lets a row of another kind go even with `pinned = 1`, and `pg_auth_token_pinned()` never calls one locked.
@@ -33,8 +33,7 @@ module: auth
 ## Was it checked on a running site? (#18848)
 - Sandbox, before and after the step (run twice): sign-in with and without "Remember me", the cookie alone, the lists, the device limit (soft and strict), sign out everywhere, password change, account deletion, the firewall's question; after it with `customer` rows put in beside. Tests: `tests/session_row_kind_test.php`.
 
-## What does the customer sign-in step find?
-- "Sign out all sessions" on Edit User and "Sign out of all devices" on My Account are drawn only when a website session is listed: a person who holds nothing but customer tokens needs their rows, or the button, there.
-- `pg_auth_token_verify()` refuses a row of another kind and leaves it untouched: the refresh route needs a check of its own.
+## Who checks a customer row?
+- `pg_auth_token_verify()` refuses it and leaves it untouched; `includes/api/storefront_session.php` has the check of its own (`api/api-storefront-customer-token.md`).
 
 Related: docs/memory/core/session-token-binding.md, docs/memory/core/device-limit-and-session-sign-out.md, docs/memory/waf/waf-offence-fold-and-staff-address.md

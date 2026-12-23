@@ -1673,6 +1673,78 @@ function test_payment_iyzico_renewal_takes_a_card_added_beside_the_old_one()
 	pg_assert_same('ctok-3', pg_payment_iyzico_changed_token($card, array('ctok-1', 'ctok-2', 'ctok-3'), array('ukey-1|ctok-2')));
 }
 
+// Two subscriptions of one customer stand in one wallet: the stored card is
+// gone, the other subscription's card and the new one are left.
+function test_payment_iyzico_renewal_follows_a_replaced_card_beside_another_subscription()
+{
+	$charge = function ($tokens, $changes) {
+		$http = payment_iyzico_test_http(array(
+			'/cardstorage/cards' => payment_iyzico_test_card_list($tokens),
+			'/payment/auth'      => payment_iyzico_test_success(array('paymentId' => '99005', 'fraudStatus' => 1)),
+			'/cardstorage/card'  => payment_iyzico_test_success(),
+		));
+		$answer = pg_payment_answer('charge_renewal', pg_payment_iyzico_charge_renewal_with(payment_iyzico_test_subscription($changes), payment_iyzico_test_settings()));
+
+		return array($http->posts, $answer);
+	};
+	$two = array('ctok-2' => '1111', 'ctok-3' => '4242');
+
+	list($posts, $answer) = $charge($two, array('cards_elsewhere' => array('ukey-1|ctok-2')));
+	pg_assert_same(array('/cardstorage/cards', '/payment/auth'), array_column($posts, 'path'), 'charged, nothing to delete');
+	pg_assert_same('ctok-3', $posts[1]['body']['paymentCard']['cardToken'], 'the card no other subscription is charged to');
+	pg_assert_same('ukey-1|ctok-3', $answer['card_ref']);
+	pg_assert_same('4242', $answer['card_last4']);
+	pg_assert_same('gone', $answer['raw']['stored_card'], 'the caller is told that the stored card left the wallet');
+
+	$plain = array(
+		'the customer removed the card and entered none' => array(array('ctok-2' => '1111'), array('ukey-1|ctok-2')),
+		'every card left is another subscription\'s'      => array($two, array('ukey-1|ctok-2', 'ukey-1|ctok-3')),
+		'two cards nobody is charged to'                 => array($two + array('ctok-4' => '2222'), array('ukey-1|ctok-2')),
+		'another subscription\'s card cannot be read'     => array($two, array('ukey-1|ctok-2', '')),
+		'one card left, and it may be the unreadable one' => array(array('ctok-2' => '1111'), array('')),
+		'no card left'                                   => array(array(), array()),
+	);
+
+	foreach ($plain as $label => $case) {
+		list($posts, $answer) = $charge($case[0], array('cards_elsewhere' => $case[1], 'card_page_opened' => true));
+		pg_assert_same(array('/cardstorage/cards'), array_column($posts, 'path'), $label . ': nothing is charged');
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label);
+		pg_assert_same(lang('The stored card is no longer at the payment service. The customer needs to enter a card again.'), $answer['error'], $label);
+	}
+
+	list($posts, $answer) = $charge(array('ctok-2' => '1111'), array('cards_elsewhere' => array('ukey-9|ctok-2')));
+	pg_assert_same('ctok-2', $posts[1]['body']['paymentCard']['cardToken'], 'a card of another wallet reserves nothing here');
+}
+
+// Beside the stored card nothing is taken while another subscription's card
+// cannot be read, and a card another subscription is charged to is not deleted.
+function test_payment_iyzico_renewal_keeps_what_another_subscription_is_charged_to()
+{
+	$charge = function ($elsewhere) {
+		$http = payment_iyzico_test_http(array(
+			'/cardstorage/cards' => payment_iyzico_test_card_list(array('ctok-1' => '0008', 'ctok-2' => '4242')),
+			'/payment/auth'      => payment_iyzico_test_success(array('paymentId' => '99006', 'fraudStatus' => 1)),
+			'/cardstorage/card'  => payment_iyzico_test_success(),
+		));
+		$answer = pg_payment_answer('charge_renewal', pg_payment_iyzico_charge_renewal_with(
+			payment_iyzico_test_subscription(array('card_page_opened' => true, 'cards_elsewhere' => $elsewhere)), payment_iyzico_test_settings()));
+
+		return array($http->posts, $answer);
+	};
+
+	list($posts, $answer) = $charge(array(''));
+	pg_assert_same('ctok-1', $posts[1]['body']['paymentCard']['cardToken'], 'unreadable: the stored card, none is guessed');
+	pg_assert_same('', $answer['card_ref']);
+	pg_assert_same(2, count($posts));
+
+	list($posts, $answer) = $charge(array('ukey-1|ctok-1'));
+	pg_assert_same('ctok-2', $posts[1]['body']['paymentCard']['cardToken'], 'the card the customer added');
+	pg_assert_same('ukey-1|ctok-2', $answer['card_ref']);
+	pg_assert_same(array('/cardstorage/cards', '/payment/auth'), array_column($posts, 'path'), 'the old card stays: another subscription is charged to it');
+	pg_assert_false(isset($answer['raw']['stored_card']), 'the old card is still there');
+}
+
 function test_payment_iyzico_renewal_refused_and_unclear()
 {
 	payment_iyzico_test_http(array(

@@ -746,17 +746,19 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'calendar_event');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'calendar_event', 'menu');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method, mailing list or calendar event was saved in the panel or through
- * the API: each language set to translate on save whose engine is ready gets a job for that item's pending texts, opened the way a page
- * save opens one (pg_tr_auto_update(): only that item is read again, no
- * engine is called here, an open job of the same scope is not opened
- * twice). A disabled product or offer, a closed service, a contact group
- * that is no mailing list or an event that is over has nothing to translate.
+ * method, mailing list, calendar event or an item of a menu was saved in the
+ * panel, the Workspace or through the API: each language set to translate on
+ * save whose engine is ready gets a job for that item's pending texts (the
+ * whole menu's for one of its items), opened the way a page save opens one
+ * (pg_tr_auto_update(): only that item is read again, no engine is called
+ * here, an open job of the same scope is not opened twice). A disabled product or offer, a closed service, a contact group
+ * that is no mailing list, an event that is over or a menu no page shows has
+ * nothing to translate.
  * The pictures in a product's or group's rich texts wait to be drawn in the
  * other languages from then on (pg_picture_tr_item_saved()), whether a
  * language translates on save or not.
@@ -766,7 +768,7 @@ function pg_tr_saved_owner_types()
  * booking, a reservation, a checkout, a change of their subscriptions).
  *
  * @param string $owner_type one of pg_tr_saved_owner_types()
- * @param int    $owner_id   the item's id; a form's page id
+ * @param int    $owner_id   the item's id; a form's page id; a menu item's menu id
  * @param int    $user_id
  * @return int jobs opened
  */

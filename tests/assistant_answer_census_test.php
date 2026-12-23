@@ -167,6 +167,7 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'leave'  => 'the job\'s leave card, asked before the changes it covers',
 		'go_on'  => '"Go on" of a job, asked in the talk itself',
 		'canvas' => 'operations run on the open canvas by the answer itself',
+		'fill'   => 'values written into the open form by the answer itself, saved by the person',
 		'asked'  => 'the line the answer replies to',
 	);
 	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links', 'feedback' => 'feedback');

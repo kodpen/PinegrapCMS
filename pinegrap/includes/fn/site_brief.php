@@ -377,7 +377,7 @@ function pg_site_brief_texts()
  *
  * @param string $site     the site's name, the first answer for the name
  * @param string $purpose  the set-up card's purpose, '' for none chosen
- * @param string $language the pages' language, by name
+ * @param string $language the pages' language, by its name in the panel's language
  * @return string
  */
 function pg_site_brief_pane($site, $purpose, $language)

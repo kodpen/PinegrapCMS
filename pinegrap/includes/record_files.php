@@ -34,6 +34,8 @@
  * original:
  *
  *   pg_record_file_widget_public()    pg_sw_form_widget_public()
+ *   pg_record_file_view_complete_only()
+ *                                    pg_sw_record_view_complete_only()
  *   pg_record_file_sql_operation()    prepare_sql_operation()
  *   pg_record_file_filter_sql()       pg_sw_form_list_filter_sql() and
  *                                     pg_sw_filter_sql_closed(), for the
@@ -94,6 +96,29 @@ function pg_record_file_widget_public($cfg)
     if ($access !== '' && $access !== 'public') return false;
     if (isset($cfg['regionType']) && $cfg['regionType'] === 'form_item_view') return true;
     return empty($cfg['viewer_filter']);
+}
+
+/**
+ * Whether a record view shows Complete records only: it is not for the
+ * submitter or signed-in visitors and no filter of it compares a field with
+ * the viewer. The rule of pg_sw_record_view_complete_only().
+ *
+ * @param mixed $cfg the widget's system_region_config
+ * @return bool
+ */
+function pg_record_file_view_complete_only($cfg)
+{
+    if (!is_array($cfg)) return true;
+    $access = isset($cfg['access_control']) ? $cfg['access_control'] : 'public';
+    if ($access === 'submitter_only' || $access === 'logged_in') return false;
+    foreach (pg_record_file_merge_filters(array(), $cfg) as $filter) {
+        $field   = isset($filter['field']) ? trim((string)$filter['field']) : '';
+        $value   = isset($filter['value']) ? (string)$filter['value'] : '';
+        $dynamic = isset($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
+        if ($field === '' || $value !== '') continue;
+        if ($dynamic === 'viewer' || $dynamic === 'viewers email address') return false;
+    }
+    return true;
 }
 
 /**
@@ -459,7 +484,7 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
             } else {
                 $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id'))";
             }
-        } elseif ($type === 'file upload') {
+        } elseif ($type === 'file upload' || $type === 'signature') {
             $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
         } else {
             $operand_1 = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
@@ -839,34 +864,34 @@ function pg_record_file_find_detail_view($detail_page_id, $form_page_id, $form_p
 
 /**
  * The query that tells whether the record passes a widget's filter clause
- * (pg_record_file_filter_sql()), or '' when nothing needs asking. A record
- * view shows a record by its address whether it is complete or not, so with
- * no filter it passes. A list shows only complete records (its own query,
- * its feed and the sitemap ask for forms.complete = 1): a record saved for
- * later or set to incomplete is in no list, so the list always asks.
+ * (pg_record_file_filter_sql()), or '' when nothing needs asking. A list and
+ * a public record view show Complete records only, so they always ask; a
+ * record view where people read their own records
+ * (pg_record_file_view_complete_only()) passes with no filter.
  *
- * @param bool  $is_list
+ * @param bool  $complete_only
  * @param array $clause       where (string), closed (bool)
  * @param int   $form_page_id
  * @param int   $form_id
  * @return string
  */
-function pg_record_file_filter_count_sql($is_list, $clause, $form_page_id, $form_id)
+function pg_record_file_filter_count_sql($complete_only, $clause, $form_page_id, $form_id)
 {
     $where = (is_array($clause) && isset($clause['where'])) ? (string)$clause['where'] : '';
-    if (!$is_list && $where === '') return '';
+    if (!$complete_only && $where === '') return '';
     return "SELECT COUNT(*) AS matches FROM forms
          WHERE forms.id = '" . (int)$form_id . "'
            AND forms.page_id = '" . (int)$form_page_id . "'"
-           . ($is_list ? "
+           . ($complete_only ? "
            AND forms.complete = 1" : '') . "
            " . $where;
 }
 
 /**
  * Whether the record passes a widget's filters: 'pass', 'fail' or 'closed'.
- * A record view applies its own (strict); a list applies its detail view's
- * strictly first, then those together with its own, its address filters left
+ * A record view applies its own (strict), and shows only complete records
+ * when it is public (pg_record_file_view_complete_only()); a list applies its
+ * detail view's strictly first, then those together with its own, its address filters left
  * out (pg_sw_list_record_filter_clause() with no request), and shows only
  * complete records. A failed query counts as 'fail'. Widgets with the same
  * filters share one answer for the request.
@@ -882,8 +907,9 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
 {
     static $cache = array();
     $is_list = !(isset($cfg['regionType']) && $cfg['regionType'] === 'form_item_view');
+    $complete_only = $is_list || pg_record_file_view_complete_only($cfg);
     $key = json_encode(array(
-        (int)$form_page_id, (int)$form_id, $is_list,
+        (int)$form_page_id, (int)$form_id, $is_list, $complete_only,
         isset($cfg['filters']) ? $cfg['filters'] : null,
         ($is_list && isset($cfg['detail_page_id'])) ? (int)$cfg['detail_page_id'] : 0,
     ));
@@ -901,7 +927,7 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
     if ($clause['closed']) {
         $verdict = 'closed';
     } else {
-        $sql = pg_record_file_filter_count_sql($is_list, $clause, $form_page_id, $form_id);
+        $sql = pg_record_file_filter_count_sql($complete_only, $clause, $form_page_id, $form_id);
         if ($sql === '') {
             $verdict = 'pass';
         } else {
