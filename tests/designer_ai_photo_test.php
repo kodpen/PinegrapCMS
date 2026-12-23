@@ -208,3 +208,19 @@ function test_designer_ai_photo_cannot_draw_said_first()
 	pg_assert_same('', pg_design_ai_photo_start_line(array(), _designer_ai_photo_state()), 'a server that draws has nothing to say');
 	pg_assert_same(2, substr_count(pg_test_function_source('pg_design_ai_start'), '$page) . $drawing'), 'both first messages carry it');
 }
+
+/** A sample picture on its own is no answer; a section's stays. */
+function test_designer_ai_photo_sample_alone()
+{
+	$sample = '<img src="https://picsum.photos/seed/a/1200/600" alt="Bike">';
+
+	foreach (array($sample, '<div class="text-center">' . $sample . '</div>', '<figure><img src="https://placehold.co/600x400"></figure>') as $html) {
+		pg_assert_true(pg_design_ai_photo_sample_alone($html), $html);
+	}
+
+	foreach (array('<section><h2>Bikes</h2>' . $sample . '</section>', $sample . $sample, '<img src="/files/bike.jpg">', '<p>picsum.photos</p>', '<img alt="Bike">', '') as $html) {
+		pg_assert_false(pg_design_ai_photo_sample_alone($html), $html);
+	}
+
+	pg_assert_contains('pg_design_ai_photo_sample_alone(', pg_test_function_source('pg_design_ai_tool_run'));
+}

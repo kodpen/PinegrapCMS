@@ -115,6 +115,47 @@ function pg_design_ai_photo_op($tree, $op)
 }
 
 /**
+ * Whether markup is one sample picture and nothing else: put on a page by
+ * itself it reads as the picture that was asked for. Pure.
+ *
+ * @param string $html
+ * @return bool
+ */
+function pg_design_ai_photo_sample_alone($html)
+{
+    if (!preg_match('~//(?:[a-z0-9-]+\.)?(?:picsum\.photos|placehold\.co)/~i', (string) $html)) {
+        return false;
+    }
+
+    $dropped = array();
+    $used = array();
+    $nodes = array();
+
+    foreach (pg_design_ai_html_nodes((string) $html, array(), $dropped, $used) as $node) {
+        $nodes[] = $node;
+    }
+
+    $pictures = array();
+
+    while ($nodes) {
+        $node = array_pop($nodes);
+        $props = (array) ($node['props'] ?? array());
+
+        if (_pg_dai_owns_attr($node, 'src')) {
+            $pictures[] = (string) ($props['src'] ?? '');
+        } elseif (($node['type'] === 'content') || (trim(strip_tags((string) ($props['text'] ?? ''))) !== '')) {
+            return false;
+        }
+
+        foreach ((array) ($node['children'] ?? array()) as $child) {
+            $nodes[] = $child;
+        }
+    }
+
+    return (count($pictures) === 1) && preg_match('~^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:picsum\.photos|placehold\.co)/~i', $pictures[0]);
+}
+
+/**
  * The line of a request's first message when Pinegrap AI may not draw for
  * the asker, '' when it may: the first answer to "draw a picture" then says
  * why, before anything is proposed for the drawing.

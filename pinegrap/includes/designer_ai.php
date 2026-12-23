@@ -6404,7 +6404,7 @@ function pg_design_ai_page_prompt_lines($row, $page)
             ? '- Work on the selected element and what is inside it. Leave the rest of the page as it is unless the request says otherwise. Prefer page_set for small changes, page_replace to rework the element.'
             : '- Prefer the smallest change that does what was asked: page_set for small changes, page_replace for one section, page_rewrite only when the request asks to design the page again.',
         '- A look of its own (colours, glow, shadows, gradients) needs page_css: a class you make up draws nothing until page_css defines it.',
-        '- Write real words in the language of the page, never placeholder text. Keep existing images and links unless asked; new images may use https://picsum.photos/1200/600 style addresses.',
+        '- Write real words in the language of the page, never placeholder text. Keep existing images and links unless asked, and add no image nobody asked for. Only a new section made of more than a picture may hold https://picsum.photos/1200/600 style samples, and the answer then says they are samples.',
         '- Answer in the language of the request, briefly, without headings.'
     );
 
@@ -6891,6 +6891,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) === $key) {
             $earlier = $item['ops'];
         }
+    }
+
+    if (in_array($name, array('page_insert', 'page_replace'), true) && pg_design_ai_photo_sample_alone(is_scalar($args['html'] ?? null) ? (string) $args['html'] : '')) {
+        return array('error' => 'A sample picture on its own reads as the picture that was asked for. Add a real one with place_photo or draw_illustration on an image of the page; when neither can, propose no image and say why in the answer. Nothing was changed.', 'nothing_changed' => true);
     }
 
     $drawn = null;
