@@ -843,6 +843,84 @@ function pg_application_entry_record($page_id, $form_id)
 }
 
 /**
+ * What an entry's row should say once its answers changed: its category, and
+ * whether it is eligible with the reasons. An entry let in with a note stays
+ * let in, and a decided one stays as it was decided. Pure.
+ *
+ * @param array  $entry         application_entries row
+ * @param array  $program       decoded
+ * @param array  $answers       pg_application_entry_answers()
+ * @param string $category_name the category field's name, '' for none
+ * @return array the columns that change, column => value
+ */
+function pg_application_entry_rechecked(array $entry, array $program, array $answers, $category_name)
+{
+    $changes = array();
+
+    if ((int) $entry['decision'] !== 0) {
+        return $changes;
+    }
+
+    if ((string) $category_name !== '') {
+        $values = pg_application_answer_values($answers[(string) $category_name] ?? null);
+        $category = $values ? mb_substr($values[0], 0, 100) : '';
+
+        if ($category !== (string) $entry['category']) {
+            $changes['category'] = $category;
+        }
+    }
+
+    if ((int) $entry['eligible'] !== 3) {
+        $check = pg_application_eligibility($program['eligibility'], $answers);
+        $eligible = $check['eligible'] ? 1 : 2;
+        $note = $check['eligible'] ? null : json_encode(array('reasons' => $check['reasons']), JSON_UNESCAPED_UNICODE);
+
+        if (($eligible !== (int) $entry['eligible']) || ($note !== $entry['eligibility_note'])) {
+            $changes['eligible'] = $eligible;
+            $changes['eligibility_note'] = $note;
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * Checks a submission's entry again after its answers were changed, as the
+ * correction link does: without this an entry stayed "Not eligible" for an
+ * answer that had been put right, and in the pool of a category its answer
+ * no longer named. Does nothing for a submission in no programme.
+ *
+ * @param int $form_id forms.id
+ */
+function pg_application_entry_recheck($form_id)
+{
+    $application = pg_application_entry_for_form((int) $form_id);
+
+    if ($application === null) {
+        return;
+    }
+
+    $entry = $application['entry'];
+    $program = $application['program'];
+    $category_name = ($program['category_field_id'] > 0) ? (string) db_value("SELECT name FROM form_fields WHERE id = '" . (int) $program['category_field_id'] . "'") : '';
+    $answers = pg_application_entry_answers(_pg_application_rows("SELECT name, data, file_id FROM form_data WHERE form_id = ? ORDER BY id", array((int) $form_id)));
+    $changes = pg_application_entry_rechecked($entry, $program, $answers, $category_name);
+
+    if (!$changes) {
+        return;
+    }
+
+    $now = $changes + $entry;
+    db_q("UPDATE application_entries SET category = ?, eligible = ?, eligibility_note = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = 0 AND eligible = ?", array(
+        (string) $now['category'], (int) $now['eligible'], $now['eligibility_note'], (int) $entry['id'], (int) $entry['eligible'],
+    ));
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_audit('update', 'application_entry', (int) $entry['id'], array_intersect_key($entry, $changes), $changes);
+    }
+}
+
+/**
  * A submission's entry with its programme, for the submitted form's screen;
  * null when it is in no programme.
  *
