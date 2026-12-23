@@ -277,12 +277,64 @@ function api_order_shipments($order_id) {
 			// screen shows for it; tracking_numbers stays for older clients.
 			'parcels'          => pg_shipment_api_parcels($key, (string)$row['shipping_method_code']),
 			// The carrier labels made for the address, newest first.
-			'labels'           => isset($labels[$key]) ? $labels[$key] : array()
+			'labels'           => isset($labels[$key]) ? $labels[$key] : array(),
+			'answers'          => api_order_shipment_answers($key)
 		);
 
 	}
 
 	return $shipments;
+
+}
+
+// What the buyer wrote on the shipping form for one address, a gift note
+// among it (api_order_shipment_answers_present()).
+function api_order_shipment_answers($ship_to_id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+
+	return api_order_shipment_answers_present(pg_recipient_answers_rows($ship_to_id));
+
+}
+
+// Shipping form answer rows (pg_recipient_answers_rows()) in the shape of a
+// line's answers (api_order_item_answers_present()): one per field, a check
+// box group's values joined by commas. The form is filled in once per address
+// and takes no file, so unit is 1 and file null. It stores a row for a field
+// left empty too; that is no answer. Pure.
+function api_order_shipment_answers_present($rows) {
+
+	$answers = array();
+
+	foreach ((array)$rows as $row) {
+
+		$value = (string)$row['data'];
+
+		if (trim($value) === '') { continue; }
+
+		// The name tells apart rows that hold no field id.
+		$key = (int)$row['form_field_id'] . ':' . (string)$row['name'];
+
+		if (isset($answers[$key])) {
+
+			$answers[$key]['value'] .= ', ' . $value;
+
+			continue;
+
+		}
+
+		$answers[$key] = array(
+			'unit'     => 1,
+			'field_id' => ((int)$row['form_field_id'] > 0) ? (int)$row['form_field_id'] : null,
+			'name'     => (string)$row['name'],
+			'label'    => ((string)$row['label'] !== '') ? (string)$row['label'] : null,
+			'value'    => $value,
+			'file'     => null
+		);
+
+	}
+
+	return array_values($answers);
 
 }
 
@@ -820,6 +872,21 @@ function api_order_item_answers_present($rows, $base_url) {
 	}
 
 	return $lines;
+
+}
+
+// One answer of a line's product form or of a shipment's shipping form,
+// declared for the OpenAPI document.
+function api_order_answer_schema() {
+
+	return array(
+		'unit'     => 'integer',
+		'field_id' => 'integer?',
+		'name'     => 'string',
+		'label'    => 'string?',
+		'value'    => 'string',
+		'file'     => 'OrderItemFile?'
+	);
 
 }
 
@@ -2187,14 +2254,7 @@ function api_order_schema() {
 			'price'          => 'integer',
 			'tax'            => 'integer',
 			'shipping'       => 'integer',
-			'answers'        => array(array(
-				'unit'     => 'integer',
-				'field_id' => 'integer?',
-				'name'     => 'string',
-				'label'    => 'string?',
-				'value'    => 'string',
-				'file'     => 'OrderItemFile?'
-			))
+			'answers'        => array(api_order_answer_schema())
 		)),
 		'shipments' => array(array(
 			'id'   => 'integer',
@@ -2235,7 +2295,8 @@ function api_order_schema() {
 				'shipped_at'   => 'datetime?',
 				'delivered_at' => 'string?'
 			)),
-			'labels' => array(api_order_label_schema())
+			'labels' => array(api_order_label_schema()),
+			'answers' => array(api_order_answer_schema())
 		)),
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
