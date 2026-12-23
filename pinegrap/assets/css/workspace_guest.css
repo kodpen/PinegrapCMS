@@ -1159,6 +1159,7 @@ div.pg-guest-poll-option {
 .pg-guest-canvas-wait-text b,
 .pg-guest-canvas-wait-text span {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 .pg-guest-canvas-wait-text span {

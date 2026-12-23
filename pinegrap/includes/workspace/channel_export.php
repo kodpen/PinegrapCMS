@@ -361,6 +361,10 @@ function ws_channel_export_text($message, $refs, $base)
     if (!empty($message['file']['name'])) {
         $link = '[' . str_replace(array('[', ']'), array('(', ')'), (string) $message['file']['name']) . '](' . str_replace(' ', '%20', ws_channel_export_url($message['file']['url'] ?? '', $base)) . ')';
         $text = ($text === '') ? $link : $text . "\n\n" . $link;
+    } elseif (!empty($message['file_gone']['name'])) {
+        // Deleted for good: its name without an address.
+        $line = str_replace(array('[', ']'), array('(', ')'), (string) $message['file_gone']['name']) . ' — ' . lang('This file was deleted.');
+        $text = ($text === '') ? $line : $text . "\n\n" . $line;
     }
 
     return $text;
@@ -923,6 +927,8 @@ function ws_channel_export_print_message($message, $time_format)
 
     if (!empty($message['file']['name'])) {
         $html .= '<div class="file"><a href="' . h((string) $message['file']['url']) . '">' . h((string) $message['file']['name']) . '</a></div>';
+    } elseif (!empty($message['file_gone']['name'])) {
+        $html .= '<div class="file">' . h((string) $message['file_gone']['name']) . ' — ' . h(lang('This file was deleted.')) . '</div>';
     }
 
     if (!empty($message['task_html'])) {

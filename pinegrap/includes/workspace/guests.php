@@ -1914,6 +1914,8 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             'deleted'   => false,
             'parent'    => null,
             'file'      => null,
+            // Its file deleted for good: its name and the line, null else.
+            'file_gone' => null,
             // The head's id for a file sent with others, 0 alone.
             'file_group' => (int) ($row['file_group'] ?? 0),
             'poll'      => null,
@@ -1956,8 +1958,16 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
         // A file or a picture staff or an agent put in the room, from the
         // guest's own address: the channel's folder opens to its members
         // only. A canvas is its drawn picture; a live page is not a file here.
-        if (ws_guest_file_reached($row, $channel_id, $floor, array_keys($agent_apps), isset($mcp[$id]), isset($pages[(int) $row['file_id']]))
-            && ((string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'") !== '')) {
+        $reached = ws_guest_file_reached($row, $channel_id, $floor, array_keys($agent_apps), isset($mcp[$id]), isset($pages[(int) $row['file_id']]));
+
+        if ($reached && ((string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'") === '')) {
+            // Deleted for good. An agent's .html may have been a live page
+            // this guest was not shown, and its versions went with it: it
+            // is not named.
+            if (!$agent || !pg_guarded_frame_is_page_name((string) $row['file_name'])) {
+                $message['file_gone'] = array('name' => (string) $row['file_name'], 'text' => lang('This file was deleted.'));
+            }
+        } elseif ($reached) {
             $canvas = ws_guest_canvas_view($canvases[(int) $row['file_id']] ?? null);
 
             $message['file'] = array(
@@ -2015,7 +2025,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
 
         // An agent's line with nothing a guest reads is left out, and so is a
         // forward without words: its copies are the team's (forward.php).
-        if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === '') && ($message['poll'] === null) && ($message['file'] === null) && ($message['approval'] === null) && ($message['task'] === null) && ($message['page'] === null)) {
+        if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === '') && ($message['poll'] === null) && ($message['file'] === null) && ($message['file_gone'] === null) && ($message['approval'] === null) && ($message['task'] === null) && ($message['page'] === null)) {
             continue;
         }
 
