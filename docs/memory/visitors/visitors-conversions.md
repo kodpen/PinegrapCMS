@@ -4,7 +4,7 @@ description: The conversions section of the Visitors overview (includes/visitors
 ---
 
 ## What does the section show?
-- Tiles: forms submitted; with `ECOMMERCE` also orders created, checked out, completed, revenue (`order_total`, minor units, shown with `pg_money_text(/100, BASE_CURRENCY_SYMBOL)`) and the conversion rate. Each against the earlier period through `pg_visitors_change()` when comparing is on.
+- Tiles: forms submitted (visits in which a form was sent, said under the figure; Submitted Forms and the dashboard count entries); with `ECOMMERCE` also orders created, checked out, completed, revenue (`order_total`, minor units, shown with `pg_money_text(/100, BASE_CURRENCY_SYMBOL)`) and the conversion rate. Each against the earlier period through `pg_visitors_change()` when comparing is on.
 - Conversion rate = completed orders over visits, in percent, two decimals; no visit gives `–` and "No earlier figure", never 0 %.
 - With commerce on: the order funnel (visits, created, checked out, completed, each with its share of the visits) as `pg_visitors_bars()` beside the chart.
 - With commerce off: forms alone, the chart has the forms line only, no funnel.
