@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+
 function get_view_order_screen_content($properties)
 {
     // An order kept in another currency than the base prints in it, as
@@ -504,7 +506,8 @@ function get_view_order_screen_body($properties)
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'html');
+                        $original_minor = pg_order_line_original($status, $order_date, $product_id, $original_product_price * 100, $product_price * 100, $discounted);
+                        $output_product_price = pg_order_line_price_output($original_minor, $product_price * 100, $original_minor !== null, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -2268,7 +2271,8 @@ function get_view_order_screen_body($properties)
 
                 // If this item is not a donation then prepare price.
                 if ($item['selection_type'] != 'donation') {
-                    $item['price_info'] = pg_order_line_price_output($item['product_price'] * 100, $item['price'] * 100, $item['discounted'], 'html');
+                    $original_minor = pg_order_line_original($status, $order_date, $item['product_id'], $item['product_price'] * 100, $item['price'] * 100, $item['discounted']);
+                    $item['price_info'] = pg_order_line_price_output($original_minor, $item['price'] * 100, $original_minor !== null, 'html');
                 }
 
                 $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
