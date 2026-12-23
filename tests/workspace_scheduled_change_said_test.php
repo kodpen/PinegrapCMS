@@ -94,6 +94,28 @@ function test_workspace_scheduled_change_said_unnamed_record()
 	}
 }
 
+// Of a record that may not be named the changed fields are listed without
+// their values, and a name the change gives it is one of those.
+function test_workspace_scheduled_change_said_unnamed_lists_fields_only()
+{
+	$record = array('id' => 4, 'name' => 'Budget', 'colour' => 'red');
+	$fields = array(array('name' => 'name', 'from' => 'Budget', 'to' => 'Salaries'), array('name' => 'colour', 'from' => 'red', 'to' => 'blue'));
+	$said = _workspace_scheduled_said('note_group', 'update', $fields, $record, false);
+
+	pg_assert_contains('Name · Colour', $said['body']);
+	pg_assert_contains('Name, Colour', $said['text']);
+
+	foreach (array('body', 'text') as $part) {
+		pg_assert_contains('Note group #4', $said[$part]);
+
+		foreach (array('Budget', 'Salaries', 'red', 'blue') as $value) {
+			pg_assert_false(strpos($said[$part], $value) !== false, $value . ' is left out');
+		}
+	}
+
+	pg_assert_contains('“Budget” → “Salaries”', _workspace_scheduled_said('note_group', 'update', $fields, $record)['body'], 'a named one keeps its values');
+}
+
 // A private kind lists its open fields alone, and without one a sentence
 // that holds no values.
 function test_workspace_scheduled_change_said_private_kind()

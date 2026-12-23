@@ -5691,7 +5691,8 @@ function ws_scheduled_start_text($name, $delay, $due)
  * decision (ws_change_decision_text()), which every member of the channel
  * reads: how the record is named, and which values are listed. A deleted
  * record goes by its name and number, by its number alone where it may not
- * be named, holds no name or is of a private kind.
+ * be named, holds no name or is of a private kind. An update of a record that
+ * may not be named lists the changed fields without their values.
  *
  * @param array      $types       ws_change_types()
  * @param string     $type
@@ -5722,8 +5723,26 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
         );
     }
 
-    $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, $named), $record_id, $label);
-    $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named)['lines'];
+    if ($named) {
+        $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
+        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true)['lines'];
+    } else {
+        // A name the change gives is a value too.
+        $name = ws_change_decision_name($kind, $type, '', $record_id);
+        $lines = array();
+
+        foreach ($fields as $item) {
+            $field = ws_change_field($kind, (string) $item['name']);
+
+            if (($field === null) || in_array((string) $item['name'], ws_change_decision_left_out($type, false), true)
+                || (ws_change_decision_private($type) && !in_array((string) $item['name'], ws_change_decision_open($type), true))) {
+                continue;
+            }
+
+            $lines[] = $field[2];
+        }
+    }
+
     $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;
     $plain_lines = preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', implode(', ', $lines));
 
