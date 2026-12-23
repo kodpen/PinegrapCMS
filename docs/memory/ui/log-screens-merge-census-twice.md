@@ -19,7 +19,7 @@ description: Census MC2, the comparison: what the Site Log, Performance Log, Fir
 - Sends has no clear: its rows are waiting mail, not history (read from its buttons; no written reason found).
 
 ## What differs with no reason found?
-- **The period control**: a segmented control with six selects (Site Log), a select that submits on change (Performance), a select with a Filter button (Firewall), `pg_filter_select()` (Sends).
+- **The period control**: a segmented control with two date fields (Site Log), a select that submits on change (Performance), a select with a Filter button (Firewall), `pg_filter_select()` (Sends).
 - **How a search reads**: one phrase (Performance), every word (the driver's).
 - **Who may clear**: Delete All Site Logs only with mass deletion on, administrators included; the other three logs follow one rule and share the button ([[log-screens-one-clear]]).
 - **Sort menu** in the toolbar on the Site and Firewall logs, not on Sends; headings sort on all three.
