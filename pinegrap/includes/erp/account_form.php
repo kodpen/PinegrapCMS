@@ -630,7 +630,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
                     <div class="menu shadow-sm w-100" id="erp_contact_results" data-erp-contact-results></div>
                     <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-erp-contact-status></div>
                     <div class="form-text">' . lang('Orders placed by the linked contact are billed to this account, and the contact screen shows the balance. One contact links to one account.')
-                        . ($creating ? ' ' . lang('E-mail, phone and address left empty are filled in from the contact when the account is created; the tax number is not.') : '') . '</div>
+                        . ($creating ? ' ' . lang('E-mail, phone, address, tax number and tax office left empty are filled in from the contact when the account is created.') : '') . '</div>
                 </div>
                 <div class="col-12 md:col-6 my-3">
                     <div data-erp-contact-summary>' . $output_records . '</div>
@@ -1085,18 +1085,42 @@ function erp_account_vat_outcome(array $check, $refuse_invalid)
  */
 function erp_account_form_check_vat($liveform, $country_code, $stored_number = null, $refuse_invalid = false, $check = null, $store_country = null)
 {
-    $said = array('notice' => '', 'warning' => '');
     $number = trim((string) $liveform->get_field_value('tax_number'));
 
     if (($number === '') || $liveform->check_field_error('tax_number')) {
-        return $said;
+        return array('notice' => '', 'warning' => '');
     }
 
+    $outcome = erp_account_vat_answer($number, $country_code, $stored_number, $refuse_invalid, $check, $store_country);
+
+    if ($outcome['error'] !== '') {
+        $liveform->mark_error('tax_number', $outcome['error']);
+    }
+
+    return array('notice' => $outcome['notice'], 'warning' => $outcome['warning']);
+}
+
+/**
+ * What VIES says about one tax number, for a number that is not on the form
+ * too: the parameters and the cases it is asked in are those of
+ * erp_account_form_check_vat().
+ *
+ * @param string        $number
+ * @param string        $country_code
+ * @param string|null   $stored_number
+ * @param bool          $refuse_invalid
+ * @param callable|null $check
+ * @param string|null   $store_country
+ * @return array{error:string,notice:string,warning:string}
+ */
+function erp_account_vat_answer($number, $country_code, $stored_number = null, $refuse_invalid = false, $check = null, $store_country = null)
+{
+    $nothing = array('error' => '', 'notice' => '', 'warning' => '');
     $country = erp_account_country($country_code);
     $store = ($store_country === null) ? erp_default_country_code() : strtoupper(trim((string) $store_country));
 
     if (!pg_vat_checkout_applies($number, $country, $store)) {
-        return $said;
+        return $nothing;
     }
 
     $key = function ($value) {
@@ -1104,7 +1128,7 @@ function erp_account_form_check_vat($liveform, $country_code, $stored_number = n
     };
 
     if (($stored_number !== null) && ($key($number) === $key($stored_number))) {
-        return $said;
+        return $nothing;
     }
 
     if ($check === null) {
@@ -1113,13 +1137,7 @@ function erp_account_form_check_vat($liveform, $country_code, $stored_number = n
         };
     }
 
-    $outcome = erp_account_vat_outcome((array) $check($number, $country), $refuse_invalid);
-
-    if ($outcome['error'] !== '') {
-        $liveform->mark_error('tax_number', $outcome['error']);
-    }
-
-    return array('notice' => $outcome['notice'], 'warning' => $outcome['warning']);
+    return erp_account_vat_outcome((array) $check($number, $country), $refuse_invalid);
 }
 
 /**

@@ -887,6 +887,7 @@ function pg_volunteer_move(array $programme, array $volunteer, $to, $user_id)
         $message = pg_volunteer_message($programme['texts'], 'welcome', array('name' => (string) $volunteer['first_name'], 'programme' => $programme['name']));
         email(array(
             'to'                 => (string) $volunteer['email_address'],
+            'from_name'          => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
             'subject'            => $message['subject'],
             'format'             => 'plain_text',

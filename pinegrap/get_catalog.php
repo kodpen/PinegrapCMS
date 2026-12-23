@@ -523,6 +523,9 @@ function get_catalog($properties) {
                         
                         // loop through featured items in order to output them
                         foreach ($featured_items as $key => $featured_item) {
+                            // Without a Product Name its Product ID / SKU is the name on the card.
+                            $featured_item['short_description'] = pg_product_store_name($featured_item['short_description'], $featured_item['name']);
+
                             // if this is not the first featured item, then continue to output item (because the first featured item has already been outputted as the top item)
                             if ($key != 0) {
                                 $output_link_start = '';
@@ -683,6 +686,9 @@ function get_catalog($properties) {
                         
                         // loop through new items in order to output them
                         foreach ($new_items as $key => $new_item) {
+                            // Without a Product Name its Product ID / SKU is the name on the card.
+                            $new_item['short_description'] = pg_product_store_name($new_item['short_description'], $new_item['name']);
+
                             // if this is not the first new item or the top item was not a new item, then continue to output item
                             if (($key != 0) || ($top_item_type != 'new')) {
                                 $output_link_start = '';
@@ -970,6 +976,9 @@ function get_catalog($properties) {
             
             // loop through all items in order to prepare output
             foreach ($items as $key => $item) {
+                // Without a Product Name its Product ID / SKU is the name on the card.
+                $item['short_description'] = pg_product_store_name($item['short_description'], $item['name']);
+
                 $item_number = $key + 1;
                 
                 $output_start_row = '';
@@ -1555,6 +1564,9 @@ function get_catalog($properties) {
 
             // Loop through the catalog items in order to prepare more info.
             foreach ($items as $key => $item) {
+                // Without a Product Name its Product ID / SKU is the name on the card.
+                $item['short_description'] = pg_product_store_name($item['short_description'], $item['name']);
+
                 // The price before the discount ('' when none):
                 // reference_label, reference_price (the amount as text) and
                 // reference_price_info (the line the system layout prints).

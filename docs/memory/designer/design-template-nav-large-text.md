@@ -1,6 +1,6 @@
 ---
 name: design-template-nav-large-text
-description: Template headers at a large browser text size (24 px): the open menu wraps by flex-lg-wrap / flex-xl-wrap or by pg_design_template_large_text_nav_css(); which template takes which, what is left
+description: Template headers at a large browser text size (24 px): the open menu wraps by flex-lg-wrap / flex-xl-wrap or by pg_design_template_large_text_nav_css(); which template takes which
 module: designer
 ---
 
@@ -9,7 +9,7 @@ module: designer
 
 ## How does it wrap now?
 - By class: the `ul.navbar-nav` carries `flex-<expand>-wrap` where the links fit in one row at 16 px. In bikeshop (992 to 1,199 px) and playground (768 to 1,199 px) it also ends an overflow at the usual size.
-- By rule: bookshop, filmstudio, gym, hotel, law, library, marina, market, museum, pharmacy, social and store call `pg_design_template_large_text_nav_css('lg'|'xl')` as the first line of their own CSS. Their links break onto a second line inside the row at 16 px in Turkish or English, and the class would move them to a second row there.
+- By rule: bookshop, filmstudio, gym, hotel, launch, law, library, marina, market, museum, pharmacy, skiresort, social and store call `pg_design_template_large_text_nav_css('lg'|'xl')` as the first line of their own CSS. Their links break onto a second line inside the row at 16 px in Turkish or English, and the class would move them to a second row there.
 - news has its own sections bar: its `nav` lost `flex-nowrap`.
 
 ## Why does the rule never hold at 16 px?
@@ -18,12 +18,10 @@ module: designer
 ## Which one does a new template take?
 - The class; the rule only when a link breaks inside the row at 16 px in one of the languages. `tests/design_template_nav_large_text_test.php` asks for one of the two in every header.
 
-## What is left?
-- launch and skiresort have neither yet (their files were held by another PR); the test names them. skiresort runs 10 px over at 1,440 px and 24 px text.
-- social at 1,200 px and 32 px text: the search box beside the menu runs 25 px over.
-- Sections under the header at 24 px text, at 390 and 992 px: `g-lg-5` rows (2 px), the store's campaign offers and others.
+## What about the sections under the header?
+- They have shared rules of their own (`design-template-large-text.md`), which also ended the overflow of social's search box beside the menu (25 px at 1,200 px and 32 px text).
 
 ## How is it measured?
 - `design_preview.php?template=<id>&page=home&still=1` in Chromium started with `--blink-settings=defaultFontSize=24`.
 
-Related: docs/memory/designer/design-template-fit.md, docs/memory/designer/design-template-page-fit.md
+Related: docs/memory/designer/design-template-large-text.md, docs/memory/designer/design-template-fit.md, docs/memory/designer/design-template-page-fit.md

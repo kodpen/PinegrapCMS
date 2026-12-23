@@ -30,6 +30,25 @@ function test_products_import_marketplace_columns()
 	pg_assert_false(pg_products_import_marketplace_columns(array()), 'no columns');
 }
 
+// A marketplace is sent the price with its tax and the rate itself, so a file
+// that changes only the tax queues its products too (import_products.php asks
+// mp_pricing_tax_columns() beside the columns above).
+function test_products_import_tax_columns_queue()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+
+	pg_assert_true(mp_pricing_tax_columns(array('name', 'tax_rate')), 'tax rate');
+	pg_assert_true(mp_pricing_tax_columns(array('taxable', 'name')), 'taxable');
+	pg_assert_false(mp_pricing_tax_columns(array('name', 'short_description')), 'texts only');
+	pg_assert_false(mp_pricing_tax_columns(array()), 'no columns');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	$load = strpos($source, "/includes/fn/marketplace_pricing_settings.php'");
+	$ask = strpos($source, '|| mp_pricing_tax_columns($column_names)');
+
+	pg_assert_true(($load !== false) && ($ask !== false) && ($load < $ask), 'the import does not ask for the tax columns');
+}
+
 // The update path collects the product and the end of the import queues the
 // collected products after the bundles were refreshed (a bundle queues
 // itself in pg_bundle_refresh()).

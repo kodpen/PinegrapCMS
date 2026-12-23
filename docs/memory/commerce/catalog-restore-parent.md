@@ -11,7 +11,7 @@ description: Where a product group restored from the Catalog Manager's Recycle B
 - It counts as live: the handler collects every group the request brings back (`$restoring`) before it places the first one, so the order the items were sent in does not matter.
 
 ## What do the screens say?
-- The bin's list (`bin_entries[…].origin_name`, drawn by the countdown badge's tooltip; the catalogue's details panel has no bin rows): the group it goes under, or "Shop (its parent group Office Supplies is in the Recycle Bin)" / "Shop (its parent group is gone)". A product names none: it keeps its groups.
+- The bin's list (`bin_entries[…].origin_name`, drawn by the countdown badge's tooltip and the details panel's Restores to row): the group it goes under, or "Shop (its parent group Office Supplies is in the Recycle Bin)" / "Shop (its parent group is gone)". A product names none: it keeps its groups.
 - The restore's `message`: the count, then per moved group "Office Chair was put under Shop: its parent group Office Supplies is in the Recycle Bin." Plain text, names raw (the toast uses `textContent`).
 - The list shows only the tops of the binned subtrees, so a group whose direct parent is binned is not in it; the reason `binned` shows there for a group below a live one that sits under a binned one. The restore still meets a binned parent from a second tab, or from Undo of a Delete.
 

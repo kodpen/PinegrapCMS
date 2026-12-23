@@ -40,12 +40,12 @@ function audit_design_file_writers_test_after($source, $needle, $from)
 	return strpos($source, $needle, $from);
 }
 
-// Each INSERT INTO files is followed by a create line before the next INSERT.
-function audit_design_file_writers_test_creates($file, $expected_inserts)
+// Each new row (its INSERT, or pg_file_record_new()) is followed by a create line before the next INSERT.
+function audit_design_file_writers_test_creates($file, $expected_inserts, $writer = 'INSERT INTO files')
 {
 	$source = audit_design_file_writers_test_source($file);
-	$inserts = audit_design_file_writers_test_positions($source, 'INSERT INTO files');
-	pg_assert_same($expected_inserts, count($inserts), $file . ': INSERT INTO files count');
+	$inserts = audit_design_file_writers_test_positions($source, $writer);
+	pg_assert_same($expected_inserts, count($inserts), $file . ': ' . $writer . ' count');
 
 	foreach ($inserts as $i => $insert) {
 		$record = audit_design_file_writers_test_after($source, "pg_audit_record('create', 'files', ", $insert);
@@ -117,7 +117,7 @@ function test_audit_edit_theme_file_records_save_delete_and_deactivation()
 function test_audit_code_editors_record_copy_and_save()
 {
 	foreach (array('edit_javascript.php', 'edit_theme_css.php', 'editor_edit_file.php') as $file) {
-		audit_design_file_writers_test_creates($file, 1);
+		audit_design_file_writers_test_creates($file, 1, 'pg_file_record_new(');
 		$source = audit_design_file_writers_test_source($file);
 		$read = strpos($source, 'pg_audit_fetch_file((int) $id, ');
 		$write = ($read === false) ? false : strpos($source, 'pg_file_write_whole(', $read);
@@ -130,6 +130,6 @@ function test_audit_code_editors_record_copy_and_save()
 
 function test_audit_create_file_records_the_new_file()
 {
-	audit_design_file_writers_test_creates('create_file.php', 1);
+	audit_design_file_writers_test_creates('create_file.php', 1, 'pg_file_record_new(');
 }
 

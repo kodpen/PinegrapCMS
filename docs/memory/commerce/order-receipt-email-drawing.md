@@ -14,7 +14,7 @@ module: order_completion
 
 ## How do amounts, method and country read?
 - Plain text writes a symbol stored as an entity (`&#8378;`) as its character (`pg_plain_text_currency_symbol()`); it used to drop it, so a Turkish shop's plain-text receipt had amounts with no currency.
-- The payment method is `pg_payment_method_label()` (built-in methods through `lang()`, a driver's own label) in the HTML receipt, its layout variable `$payment_method_label` and the plain text; the HTML "Card Type" label goes through `lang()`.
+- The payment method is named only when there is something to pay (`pg_order_payment_method_shown()`: '' for a total of 0 without a priced recurring line); it is `pg_payment_method_label()` (built-in methods through `lang()`, a driver's own label) in the HTML receipt, its layout variable `$payment_method_label` and the plain text; the HTML "Card Type" label goes through `lang()`.
 - Billing and ship-to countries go through `pg_geo_country_label()` in the HTML receipt too ("Türkiye", not the stored "Turkey").
 
 ## How are the shipping and city lines joined?

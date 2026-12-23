@@ -3401,9 +3401,9 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 }
 function require_cookies()
 {
-    // if cookies are required and the visitor has cookies disabled, then output error to the visitor
+    // if cookies are required and the session cookie did not come, then output error to the visitor
     if ((isset($_POST['require_cookies']) == true) && ($_POST['require_cookies'] == 'true') && (isset($_COOKIE[session_name()]) == false)) {
-        output_error(lang('Please enable cookies in your web browser and then <a href="javascript:history.go(-1)">go back</a> and try again.'));
+        output_error(pg_session_refusal_page($_COOKIE));
     }
 }
 function get_query_string_for_page_url($page_type, $item_id, $item_type)

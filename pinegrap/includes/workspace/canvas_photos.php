@@ -6,11 +6,13 @@
  * sources the Artifact Canvas's Import offers: Free photos (Openverse,
  * keyless, CC0 and public domain only) and From Unsplash (where the site's
  * Unsplash access key is set up on Connections, pg_unsplash_key()). The
- * panel asks both from the browser. Here the server searches the free photos
- * through the Kodpen API (photo_route.php), and Openverse itself only while
- * that address is away; Unsplash is asked itself. The sources are asked only
- * on their fixed hosts and with a timeout. The Unsplash key travels in the
- * Authorization header, never in an address, an answer or a log line.
+ * server searches the free photos, for the editor's Photos mode too
+ * (pg_image_editor_action_free_photos()), through the Kodpen API
+ * (photo_route.php), and Openverse itself only while that address is away;
+ * Unsplash is asked itself (its own dialog asks it from the browser). The
+ * sources are asked only on their fixed hosts and with a timeout. The
+ * Unsplash key travels in the Authorization header, never in an address, an
+ * answer or a log line.
  *
  * The records are read as the editor's model reads them (M.openverseRecord(),
  * pgUnsplash.pure.photo()) and a placed photo becomes the layer the editor
@@ -71,8 +73,8 @@ function ws_canvas_photo_host_allowed($url)
     return pg_photo_route_host_allowed($url, array('api.unsplash.com', 'images.unsplash.com'));
 }
 
-// The Openverse API and the licences asked for, as the editor's model has
-// them (OPENVERSE_API, OPENVERSE_LICENCES).
+// The Openverse API and the licences asked for, which the editor's model has
+// words for (OPENVERSE_LICENCES).
 function ws_canvas_photo_openverse_api()
 {
     return 'https://api.openverse.org/v1/images/';
@@ -84,8 +86,8 @@ function ws_canvas_photo_openverse_licences()
 }
 
 /**
- * An Openverse search address, twin of M.openverseListUrl(): CC0 and public
- * domain photographs, twenty a page; '' for an empty search. Pure.
+ * An Openverse search address: CC0 and public domain photographs, twenty a
+ * page; '' for an empty search. Pure.
  *
  * @param mixed $q
  * @param mixed $page
@@ -217,16 +219,22 @@ function ws_canvas_photo_openverse_record($r)
  * A photo of the Kodpen API as a record, whatever its source: its id with
  * the source (pg_photo_route_id()), its addresses as they came, and the
  * names its source and licence are shown by. Null for one the site may not
- * keep a copy of, and for a picture on a host the site does not ask. Pure.
+ * keep a copy of, unless $link takes those shown from their own address, and
+ * for a picture on a host the site does not ask. Pure.
  *
- * @param mixed $p decoded as arrays
+ * @param mixed $p    decoded as arrays
+ * @param bool  $link whether a photo shown from its own address is taken: on
+ *                    images.unsplash.com, the one host an open canvas reads
+ *                    a picture from (corsPicture() of the editor's model)
  * @return array|null ws_canvas_photo_openverse_record()'s, and source,
- *                    sourceName, licenseName, creditRequired (the credit has
- *                    to stand beside the photo)
+ *                    sourceName, licenseName, keep ('copy' or 'link'),
+ *                    creditRequired (the credit has to stand beside the photo)
  */
-function ws_canvas_photo_api_record($p)
+function ws_canvas_photo_api_record($p, $link = false)
 {
-    if (!is_array($p) || (($p['keep'] ?? '') !== 'copy')) {
+    $keep = is_array($p) ? ($p['keep'] ?? '') : '';
+
+    if (($keep !== 'copy') && (!$link || ($keep !== 'link'))) {
         return null;
     }
 
@@ -238,6 +246,11 @@ function ws_canvas_photo_api_record($p)
     $full = $text('full');
 
     if (($id === '') || !ws_canvas_photo_host_allowed($full)) {
+        return null;
+    }
+
+    // Shown from its own address, a photo stands only with its creator's name.
+    if (($keep === 'link') && ((strncmp($full, 'https://images.unsplash.com/', 28) !== 0) || ($text('creator') === ''))) {
         return null;
     }
 
@@ -256,6 +269,7 @@ function ws_canvas_photo_api_record($p)
         'source'         => $source,
         'sourceName'     => $text('source_name') ?: $source,
         'licenseName'    => $text('license_name') ?: $text('license'),
+        'keep'           => $keep,
         'creditRequired' => !empty($p['credit_required']),
     );
 }
@@ -606,15 +620,17 @@ function ws_canvas_photo_api_refusal($asked)
  * @param int           $page
  * @param callable|null $ask pg_photo_route_search() in a test
  * @param callable|null $get ws_canvas_photo_get() in a test
+ * @param string        $chooser 'person' where a person picks: photos shown
+ *                               from their own address are among them
  * @return array error, photos, more
  */
-function ws_canvas_photo_openverse_search($q, $page, $ask = null, $get = null)
+function ws_canvas_photo_openverse_search($q, $page, $ask = null, $get = null, $chooser = 'assistant')
 {
     if (((int) $page > PG_PHOTO_ROUTE_PAGES) || (trim((string) $q) === '')) {
         return array('error' => '', 'photos' => array(), 'more' => false);
     }
 
-    $asked = call_user_func($ask ?? 'pg_photo_route_search', trim((string) $q), (int) $page);
+    $asked = call_user_func($ask ?? 'pg_photo_route_search', trim((string) $q), (int) $page, array(), $chooser);
 
     if ($asked['result'] === 'away') {
         return ws_canvas_photo_search_read('openverse', call_user_func($get ?? 'ws_canvas_photo_get', ws_canvas_photo_openverse_search_url($q, $page)), $page);
@@ -622,7 +638,9 @@ function ws_canvas_photo_openverse_search($q, $page, $ask = null, $get = null)
 
     $error = ws_canvas_photo_api_refusal($asked);
     $list = (($error === '') && is_array($asked['body']['photos'] ?? null)) ? $asked['body']['photos'] : array();
-    $photos = array_values(array_filter(array_map('ws_canvas_photo_api_record', $list)));
+    $photos = array_values(array_filter(array_map(function ($p) use ($chooser) {
+        return ws_canvas_photo_api_record($p, $chooser === 'person');
+    }, $list)));
 
     return array('error' => $error, 'photos' => $photos, 'more' => $photos && !empty($asked['body']['more']) && ((int) $page < PG_PHOTO_ROUTE_PAGES));
 }
@@ -653,10 +671,11 @@ function ws_canvas_photo_search($source, $q, $page, $key)
  * @param string        $id  pg_photo_route_id()'s
  * @param callable|null $ask pg_photo_route_use() in a test
  * @param callable|null $get ws_canvas_photo_get() in a test
+ * @param bool          $link ws_canvas_photo_api_record()'s
  * @return array error, record; a record of the API with again, true: its
  *               addresses are fresh
  */
-function ws_canvas_photo_openverse_find($id, $ask = null, $get = null)
+function ws_canvas_photo_openverse_find($id, $ask = null, $get = null, $link = false)
 {
     if (strpos($id, ':') === false) {
         $got = call_user_func($get ?? 'ws_canvas_photo_get', ws_canvas_photo_openverse_api() . $id . '/');
@@ -666,7 +685,7 @@ function ws_canvas_photo_openverse_find($id, $ask = null, $get = null)
         list($source, $own) = explode(':', $id, 2);
         $asked = call_user_func($ask ?? 'pg_photo_route_use', $source, $own);
         $error = ws_canvas_photo_api_refusal($asked);
-        $record = ($error === '') ? ws_canvas_photo_api_record($asked['body']['photo'] ?? null) : null;
+        $record = ($error === '') ? ws_canvas_photo_api_record($asked['body']['photo'] ?? null, $link) : null;
 
         if ($record) {
             $record['again'] = true;
@@ -798,10 +817,13 @@ function ws_canvas_photo_file_stem($title, $source = 'Openverse')
  * @param int           $cap    the most bytes
  * @param callable|null $ask    pg_photo_route_use() in a test
  * @param callable|null $get    ws_canvas_photo_get() in a test
+ * @param string        $error  set to why the photo could not be read again
+ *                              ('busy', 'down') when no picture came, else ''
  * @return array|null ws_canvas_photo_checked()'s
  */
-function ws_canvas_photo_bytes($record, $cap, $ask = null, $get = null)
+function ws_canvas_photo_bytes($record, $cap, $ask = null, $get = null, &$error = '')
 {
+    $error = '';
     $tried = array();
     $picture = function ($url) use (&$tried, $cap, $get) {
         if (isset($tried[$url])) {
@@ -816,11 +838,29 @@ function ws_canvas_photo_bytes($record, $cap, $ask = null, $get = null)
     $made = $picture($record['full']);
 
     if (($made === null) && isset($record['source']) && empty($record['again'])) {
-        $record = ws_canvas_photo_openverse_find($record['id'], $ask)['record'] ?? $record;
+        $found = ws_canvas_photo_openverse_find($record['id'], $ask);
+        $error = ($found['error'] === 'missing') ? '' : $found['error'];
+        $record = $found['record'] ?? $record;
         $made = $picture($record['full']);
     }
 
-    return $made ?? $picture($record['thumb']);
+    $made = $made ?? $picture($record['thumb']);
+
+    if ($made !== null) {
+        $error = '';
+    }
+
+    return $made;
+}
+
+/**
+ * The most bytes a photo's download may have: the channel's upload size.
+ *
+ * @return int
+ */
+function ws_canvas_photo_cap()
+{
+    return function_exists('ws_upload_max_bytes') ? ws_upload_max_bytes() : 20 * 1024 * 1024;
 }
 
 /**
@@ -830,12 +870,12 @@ function ws_canvas_photo_bytes($record, $cap, $ask = null, $get = null)
  * @param array $record
  * @param int   $folder the canvas file's folder
  * @param array $user
+ * @param string $error ws_canvas_photo_bytes()'s
  * @return array|null id, url, width, height
  */
-function ws_canvas_photo_keep($record, $folder, $user)
+function ws_canvas_photo_keep($record, $folder, $user, &$error = '')
 {
-    $cap = function_exists('ws_upload_max_bytes') ? ws_upload_max_bytes() : 20 * 1024 * 1024;
-    $picture = ws_canvas_photo_bytes($record, $cap);
+    $picture = ws_canvas_photo_bytes($record, ws_canvas_photo_cap(), null, null, $error);
 
     if (($picture === null) || ((int) $folder <= 0)) {
         return null;

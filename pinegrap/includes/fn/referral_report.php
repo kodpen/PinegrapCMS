@@ -256,6 +256,8 @@ function pg_referral_report_rows($start)
         return array();
     }
 
+    pg_base_move_settle('commissions');
+
     $refunded = pg_schema_has('orders', 'refunded_amount') ? 'COALESCE(o.refunded_amount, 0)' : '0';
     $refund_status = pg_schema_has('orders', 'refund_status') ? "COALESCE(o.refund_status, '')" : "''";
     $rows = db_items(

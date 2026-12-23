@@ -1294,6 +1294,24 @@
         };
     }
 
+    // Hours typed with a comma or a point, as the form's own field takes them
+    // ("2,5" is "2.5"); '' for an empty box, null for what is no such number.
+    function typedHours(text) {
+        var match = /^(\d*)(?:[.,](\d*))?$/.exec(String(text).trim());
+
+        if (!match) {
+            return null;
+        }
+
+        if (!match[1] && !match[2]) {
+            return (match[0] === '') ? '' : null;
+        }
+
+        return (match[1] || '0') + (match[2] ? '.' + match[2] : '');
+    }
+
+    // A text box: a number box drops the decimal mark the browser's language
+    // does not use, so "2,5" would arrive as 25.
     function pickEstimate(ctx, box) {
         var h = ctx.h;
         var field = ctx.drawer.fields.estimate;
@@ -1301,17 +1319,38 @@
         var save = h.button('pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check2');
         var row = h.el('div', 'ws-tr-pick-foot');
 
-        hours.type = 'number';
-        hours.min = '0';
-        hours.step = '0.25';
+        var wrong = h.el('div', 'pg-field-help pg-field-error', '');
+
+        hours.type = 'text';
+        hours.inputMode = 'decimal';
+        hours.autocomplete = 'off';
         hours.value = field.value;
         hours.setAttribute('aria-label', h.t('estimate_hours'));
 
+        wrong.id = h.nextId('ws-tr-hours');
+        wrong.setAttribute('role', 'alert');
+
         function write() {
-            field.value = hours.value;
+            var read = typedHours(hours.value);
+
+            if (read === null) {
+                wrong.textContent = h.t('qe_unread', h.t('estimate_hours'));
+                hours.setAttribute('aria-invalid', 'true');
+                hours.setAttribute('aria-describedby', wrong.id);
+                hours.focus();
+                return;
+            }
+
+            field.value = read;
             closePicker(true);
-            saveValue(ctx, 'estimate', hours.value);
+            saveValue(ctx, 'estimate', read);
         }
+
+        hours.addEventListener('input', function () {
+            wrong.textContent = '';
+            hours.removeAttribute('aria-invalid');
+            hours.removeAttribute('aria-describedby');
+        });
 
         hours.addEventListener('keydown', function (event) {
             if ((event.key === 'Enter') && !event.isComposing) {
@@ -1324,6 +1363,7 @@
         row.appendChild(hours);
         row.appendChild(save);
         box.appendChild(row);
+        box.appendChild(wrong);
         box.appendChild(h.el('div', 'pg-text-meta', h.t('estimate_help')));
     }
 

@@ -370,6 +370,93 @@ function ws_folder_create($name, $parent_id, $user_id)
 }
 
 /**
+ * Where a folder the Workspace remembers is now, read afresh: a folder may
+ * have been binned, itself or with a folder above it, or taken out since.
+ *
+ * @param int $folder_id
+ * @return string 'live', 'bin', or 'gone' when its row is no longer there
+ */
+function ws_folder_place($folder_id)
+{
+    $folder_id = (int) $folder_id;
+    $bin_id = (int) pg_recycle_bin_folder_id();
+    $rows = array();
+    $current = $folder_id;
+
+    while (($current > 0) && !isset($rows[$current])) {
+        $row = db_item("SELECT folder_id, folder_parent FROM folder WHERE folder_id = '" . $current . "'");
+
+        if (!is_array($row)) {
+            break;
+        }
+
+        $rows[$current] = $row;
+        $current = (int) $row['folder_parent'];
+    }
+
+    if (!isset($rows[$folder_id])) {
+        return 'gone';
+    }
+
+    return pg_folder_in_bin_chain($rows, $folder_id, $bin_id) ? 'bin' : 'live';
+}
+
+/**
+ * Why the folder a file was to be written into could not be had, for the
+ * answer to who sends the file; '' when nothing went wrong.
+ *
+ * @param string|null $reason set when given
+ * @return string
+ */
+function ws_folder_fault($reason = null)
+{
+    static $fault = '';
+
+    if ($reason !== null) {
+        $fault = (string) $reason;
+    }
+
+    return $fault;
+}
+
+/**
+ * Takes a folder of the Workspace out of the Recycle Bin, for a file that is
+ * written into it. Its number stays, and with it the rule that keeps a direct
+ * message's folder from everybody else. Nothing is written into a folder that
+ * stays in the bin: it would be deleted with it.
+ *
+ * @param int $folder_id
+ * @param int $home_id where it goes when the folder it came from is not there
+ * @param int $user_id
+ * @return int the folder id, 0 when it is still in the bin (ws_folder_fault())
+ */
+function ws_folder_take_out($folder_id, $home_id, $user_id)
+{
+    if (!function_exists('pg_recycle_take_out_folder')) {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+    }
+
+    $user = array(
+        'id'       => (int) $user_id,
+        'username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'"),
+    );
+
+    if (((int) $home_id > 0) && pg_recycle_take_out_folder($folder_id, $home_id, $user)) {
+        return (int) $folder_id;
+    }
+
+    // The Workspace folder's own reason is told before this folder's.
+    if (ws_folder_fault() === '') {
+        ws_folder_fault(lang(array(
+            'string' => 'The file was not saved: its folder {var:1} is in the Recycle Bin and could not be taken out. Restore it in the File Manager.',
+            'vars'   => array(pg_recycle_display_name('folder', $folder_id)),
+        )));
+    }
+
+    return 0;
+}
+
+/**
  * May an existing top-level folder called Workspace become the Workspace
  * folder? Only when no file sits directly in it and every folder below it
  * is a channel's folder or the notes folder: anything else is the site's own.
@@ -385,22 +472,34 @@ function ws_root_folder_reusable($files, $foreign_folders)
 
 /**
  * The "Workspace" folder at the top of the file manager, made when missing
- * and kept private.
+ * and kept private. Only asked when a file is about to be written, so one
+ * that lies in the Recycle Bin is taken out of it.
  *
  * @param int $user_id who is making it, when it is made
- * @return int 0 when the file manager has no top folder
+ * @return int 0 when the file manager has no top folder, or when it could not
+ *             be taken out of the Recycle Bin (ws_folder_fault())
  */
 function ws_root_folder_id($user_id = 0)
 {
     static $cache = null;
 
-    if ($cache !== null) {
+    // A long-running job may outlive the folder's stay outside the bin.
+    if (($cache !== null) && (($cache === 0) || (ws_folder_place($cache) === 'live'))) {
         return $cache;
     }
 
     $stored = (int) db_value("SELECT ws_folder_id FROM config");
+    $place = ws_folder_place($stored);
 
-    if (($stored > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $stored . "'") > 0)) {
+    if ($place === 'bin') {
+        $top = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+
+        if (ws_folder_take_out($stored, $top, $user_id) <= 0) {
+            return 0;
+        }
+    }
+
+    if ($place !== 'gone') {
         db("UPDATE folder SET folder_access_control_type = 'private' WHERE folder_id = '" . $stored . "' AND (folder_access_control_type IS NULL OR folder_access_control_type <> 'private')");
 
         return $cache = $stored;
@@ -448,12 +547,14 @@ function ws_root_folder_id($user_id = 0)
 }
 
 /**
- * A channel's folder; made on its first file.
+ * A channel's folder; made on its first file. One in the Recycle Bin is not
+ * answered to a reader; for a file to be written it is taken out.
  *
  * @param array $channel
  * @param int   $user_id who is making it
  * @param bool  $create
- * @return int 0 when there is none (and none was to be made)
+ * @return int 0 when there is none (and none was to be made), or when it
+ *             could not be taken out of the Recycle Bin (ws_folder_fault())
  */
 function ws_channel_folder_id($channel, $user_id = 0, $create = true)
 {
@@ -463,7 +564,9 @@ function ws_channel_folder_id($channel, $user_id = 0, $create = true)
 
     $folder_id = (int) db_value("SELECT folder_id FROM ws_channels WHERE id = '" . (int) $channel['id'] . "'");
 
-    if (($folder_id > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $folder_id . "'") > 0)) {
+    $place = ws_folder_place($folder_id);
+
+    if ($place === 'live') {
         return $folder_id;
     }
 
@@ -472,6 +575,10 @@ function ws_channel_folder_id($channel, $user_id = 0, $create = true)
     }
 
     $root = ws_root_folder_id($user_id);
+
+    if ($place === 'bin') {
+        return ws_folder_take_out($folder_id, $root, $user_id);
+    }
 
     if ($root <= 0) {
         return 0;
@@ -555,7 +662,8 @@ function ws_folder_revoke($folder_id, $user_ids)
 
 /**
  * Keeps a channel's folder rights in step with who is in the channel, and
- * the folders of the notes shared in it (includes/workspace/notes.php).
+ * the folders of the notes shared in it (includes/workspace/notes.php). A
+ * folder in the Recycle Bin follows too: it comes back with its rights.
  *
  * @param array $channel
  * @param int[] $user_ids
@@ -567,9 +675,9 @@ function ws_channel_folder_access($channel, $user_ids, $in)
         ws_note_channel_sync((int) $channel['id']);
     }
 
-    $folder_id = ws_channel_folder_id($channel, 0, false);
+    $folder_id = ws_folders_ready() ? (int) db_value("SELECT folder_id FROM ws_channels WHERE id = '" . (int) $channel['id'] . "'") : 0;
 
-    if ($folder_id <= 0) {
+    if (ws_folder_place($folder_id) === 'gone') {
         return;
     }
 
@@ -744,7 +852,12 @@ function ws_store_file_bytes($channel, $original_name, $extension, $binary, $use
     // a discussion are people who read the channel, and the file stays when
     // the discussion is gone.
     $folder_channel = (function_exists('ws_thread_parent_channel') && ws_thread_parent_channel($channel)) ? ws_thread_parent_channel($channel) : $channel;
+    ws_folder_fault('');
     $folder_id = ws_channel_folder_id($folder_channel, (int) $user_id);
+
+    if (($folder_id <= 0) && (ws_folder_fault() !== '')) {
+        return array('ok' => false, 'error' => ws_folder_fault());
+    }
 
     // In a folder the file keeps a name a person can read; without one (the
     // schema not updated yet) it keeps the old channel-marked name.

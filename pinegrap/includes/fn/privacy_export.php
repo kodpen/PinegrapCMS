@@ -1020,7 +1020,7 @@ function pg_privacy_export_collect(array $found)
     if ($order_ids && function_exists('pg_event_tickets_ready') && pg_event_tickets_ready()) {
         $sections['event_tickets'] = _pg_privacy_export_select(
             "SELECT t.id, t.order_id, t.unit, t.calendar_event_id, t.recurrence_number, t.state, t.used_at,
-                o.order_number, p.short_description AS product_name
+                o.order_number, COALESCE(NULLIF(TRIM(p.short_description), ''), p.name) AS product_name
             FROM event_tickets AS t
             LEFT JOIN orders AS o ON o.id = t.order_id
             LEFT JOIN products AS p ON p.id = t.product_id
@@ -1067,7 +1067,7 @@ function pg_privacy_export_collect(array $found)
         if ($quote_ids) {
             $quote_lines = array();
 
-            foreach (db_items("SELECT i.cart_quote_id, i.product_id, p.short_description, i.quantity FROM cart_quote_items AS i LEFT JOIN products AS p ON p.id = i.product_id WHERE " . _pg_privacy_export_in('i.cart_quote_id', $quote_ids) . " ORDER BY i.cart_quote_id, i.id") as $row) {
+            foreach (db_items("SELECT i.cart_quote_id, i.product_id, COALESCE(NULLIF(TRIM(p.short_description), ''), p.name) AS short_description, i.quantity FROM cart_quote_items AS i LEFT JOIN products AS p ON p.id = i.product_id WHERE " . _pg_privacy_export_in('i.cart_quote_id', $quote_ids) . " ORDER BY i.cart_quote_id, i.id") as $row) {
                 $quote_lines[(int) $row['cart_quote_id']][] = $row;
             }
 

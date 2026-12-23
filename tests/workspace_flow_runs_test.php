@@ -642,7 +642,7 @@ function test_workspace_flow_runs_drivers()
 	pg_assert_contains('ws_events_awaited(true)', ws_flow_runs_test_source('ws_flow_step_task'));
 
 	// Deleting a flow ends its open runs.
-	pg_assert_contains('ws_flow_runs_cancel_for_flow(', ws_flow_runs_test_source('ws_flow_bin'));
+	pg_assert_contains('ws_flow_runs_cancel_for_flow(', ws_flow_runs_test_source('ws_flow_bin_write'));
 }
 
 // A request that dies half way never leaves a run nobody looks at again: a

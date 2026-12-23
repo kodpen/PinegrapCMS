@@ -840,15 +840,24 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 
     $params = array_merge($source['from_params'], $params);
     $total = null;
+    $counted = null;
+    $newest = null;
 
     if ($after === null) {
-        $result = db_q('SELECT COUNT(DISTINCT ' . $source['id'] . ') FROM ' . $source['from'] . ' WHERE ' . $where, $params);
+        $counted = time();
+
+        // A list that cannot say when a row was made names the highest id it
+        // counted, so a whole-list selection leaves out the rows made later.
+        $result = db_q('SELECT COUNT(DISTINCT ' . $source['id'] . ')' . (($source['created'] === '') ? ', MAX(' . $source['id'] . ')' : '')
+            . ' FROM ' . $source['from'] . ' WHERE ' . $where, $params);
 
         if (!$result) {
             return false;
         }
 
-        $total = (int) mysqli_fetch_row($result)[0];
+        $count = mysqli_fetch_row($result);
+        $total = (int) $count[0];
+        $newest = isset($count[1]) ? (int) $count[1] : null;
     } else {
         $keyset = pg_list_table_keyset_where($source, $after);
         $where .= ' AND ' . $keyset['sql'];
@@ -870,7 +879,9 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
         return false;
     }
 
-    return pg_list_table_page_answer($source, $result, $limit, $total, ($cursor !== null) && ($after === null));
+    $page = pg_list_table_page_answer($source, $result, $limit, $total, ($cursor !== null) && ($after === null));
+
+    return ($page === false) ? false : $page + array('counted' => $counted, 'newest' => $newest);
 }
 
 /**
@@ -1134,6 +1145,16 @@ function pg_list_table_answer(array $page, array $columns)
 
     if ($page['total'] !== null) {
         $answer['total'] = (int) $page['total'];
+
+        // The moment of the count and its highest id, which a whole-list
+        // selection is held to.
+        if (!empty($page['counted'])) {
+            $answer['now'] = (int) $page['counted'];
+        }
+
+        if (!empty($page['newest'])) {
+            $answer['newest'] = (int) $page['newest'];
+        }
     }
 
     if (!empty($page['restarted'])) {
@@ -1322,7 +1343,8 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ' data-pg-list-next="' . h((string) $page['next']) . '"'
         . ' data-pg-list-total="' . (int) $page['total'] . '"'
         // The server's clock, so a whole-list selection's moment is read on it.
-        . ' data-pg-list-now="' . time() . '"'
+        . ' data-pg-list-now="' . (int) ($page['counted'] ?? time()) . '"'
+        . (!empty($page['newest']) ? ' data-pg-list-newest="' . (int) $page['newest'] . '"' : '')
         . (in_array((string) $source['list'], pg_list_table_no_head_count(), true) ? ' data-pg-list-head-count="0"' : '')
         . ' data-pg-list-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"'
         . ' data-pg-list-texts="' . h((string) json_encode(pg_list_table_texts(), $json)) . '"'
@@ -1415,14 +1437,16 @@ function pg_list_table_ids($value, $max)
  * by one, array('ids' => [...]), or the whole list by its condition,
  * array('condition' => array('search' => the search box, 'params' => the
  * list's parameters), 'except' => ids left out, 'as_of' => Unix time the
- * selection was made). A condition never reaches past its moment: rows
- * created later are not in it.
+ * list's rows were counted, 'up_to' => the highest id counted, sent by a
+ * list without a creation time). A condition never reaches past its moment:
+ * rows created later are not in it.
  *
  * @param mixed $input the decoded request value
  * @param int   $now   the current Unix time
  * @param int   $max   the most ids a list of ids or exceptions may hold
  * @return array|null array('mode' => 'ids', 'ids') or array('mode' =>
- *                    'condition', 'search', 'params', 'except', 'as_of'),
+ *                    'condition', 'search', 'params', 'except', 'as_of',
+ *                    'up_to' when one was sent),
  *                    or null when it is not a selection
  */
 function pg_list_table_selection_parse($input, $now, $max = 10000)
@@ -1450,6 +1474,7 @@ function pg_list_table_selection_parse($input, $now, $max = 10000)
 
     $search = $input['condition']['search'] ?? '';
     $params = $input['condition']['params'] ?? array();
+    $up_to = pg_list_table_ids(array($input['up_to'] ?? null), 1);
 
     return array(
         'mode' => 'condition',
@@ -1457,7 +1482,7 @@ function pg_list_table_selection_parse($input, $now, $max = 10000)
         'params' => is_array($params) ? $params : array(),
         'except' => $except,
         'as_of' => min((int) $as_of, (int) $now),
-    );
+    ) + ($up_to ? array('up_to' => $up_to[0]) : array());
 }
 
 /**
@@ -1501,6 +1526,9 @@ function pg_list_table_selection_where(array $source, array $selection)
     if ($source['created'] !== '') {
         $parts[] = '(' . $source['created'] . ' <= ?)';
         $params[] = $selection['as_of'];
+    } elseif (!empty($selection['up_to'])) {
+        $parts[] = '(' . $source['id'] . ' <= ?)';
+        $params[] = $selection['up_to'];
     }
 
     return array('sql' => $parts ? implode(' AND ', $parts) : '(1 = 1)', 'params' => $params);

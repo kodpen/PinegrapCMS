@@ -516,6 +516,8 @@ if (((string) $liveform->get('glossary_form') === '1') && $liveform->check_form_
     }
 }
 
+// A refused import keeps its tick (translations_action.php).
+$import_as_machine = ((string) $liveform->get('as_machine') === '1');
 $liveform_messages = $liveform->output_errors() . $liveform->output_notices();
 $liveform->remove_form();
 
@@ -1431,7 +1433,7 @@ echo pg_page_shell(array(
                             <div class="form-text">' . lang('A file exported from this screen, with its translation column filled in. Rows are matched by the hash column; a row whose source text has since changed is skipped.') . '</div>
                         </div>
                         <div class="form-field">
-                            <input value="1" class="check" type="checkbox" id="pg_tr_import_machine" name="as_machine"/>
+                            <input value="1" class="check" type="checkbox" id="pg_tr_import_machine" name="as_machine"' . ($import_as_machine ? ' checked="checked"' : '') . '/>
                             <label class="" for="pg_tr_import_machine">' . lang('Import as machine translations (still to be reviewed)') . '</label>
                         </div>
                     </div>

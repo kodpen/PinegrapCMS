@@ -393,14 +393,21 @@ function pg_referral_settings()
         return ctype_digit($value) ? (int) $value : 0;
     };
 
-    $reward = $number('referral_reward');
+    // Both amounts are still of the old base while the shop moves to another
+    // one and the settings are not through.
+    $moved = pg_base_move_settings_rate();
+    $money = function ($name) use ($number, $moved) {
+        return ($moved === '') ? $number($name) : pg_base_move_amount($number($name), $moved, BASE_CURRENCY_CODE);
+    };
+
+    $reward = $money('referral_reward');
 
     return array(
         'on'        => (pg_config_text('referral_on') === '1') && ($reward > 0) && defined('ECOMMERCE') && ECOMMERCE,
         'offer_id'  => $number('referral_offer_id'),
         'reward'    => $reward,
         'days'      => $number('referral_reward_days'),
-        'smallest'  => $number('referral_smallest'),
+        'smallest'  => $money('referral_smallest'),
         'month_cap' => $number('referral_month_cap'),
     );
 }
@@ -681,6 +688,10 @@ function pg_referral_refunded_total($order_id)
  */
 function pg_referral_order_row($order_id)
 {
+    // Its amount is taken off the reward's card or given again: in the base
+    // the card is kept in.
+    pg_base_move_settle('commissions');
+
     $row = db_item(
         "SELECT id, affiliate_code, amount, status, status_before_cancel FROM commissions
         WHERE (order_id = '" . (int) $order_id . "') AND " . pg_referral_row_sql('affiliate_code') . "

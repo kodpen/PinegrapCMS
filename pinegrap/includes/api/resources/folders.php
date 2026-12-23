@@ -1120,6 +1120,21 @@ function api_folders_delete($params) {
 
 	}
 
+	// The Workspace's own folders, and a folder that holds one, stay.
+	if (!function_exists('pg_recycle_workspace_refusal')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+	}
+
+	$workspace_refusal = pg_recycle_workspace_refusal($id);
+
+	if ($workspace_refusal !== '') {
+
+		api_fail(409, 'system_folder_protected', $workspace_refusal);
+
+	}
+
 	$counts = api_folder_counts(array($id));
 
 	if (($counts[$id]['folders'] + $counts[$id]['pages'] + $counts[$id]['files']) > 0) {

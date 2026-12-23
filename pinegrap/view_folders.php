@@ -298,6 +298,7 @@ $explorer_lang = array(
     'loading' => lang('Loading'),
     'more' => lang('More'),
     'request_failed' => lang('The request failed. Please try again.'),
+    'server_busy' => lang('The site is busy right now. Look whether this was carried out, then try again in a few seconds.'),
     'session_expired' => lang('Your session has expired. Please sign in again.'),
     // Shown in the content area when a folder listing cannot be fetched --
     // a gateway or server timeout during a long bulk operation answers with
@@ -2531,6 +2532,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
 <?php echo pg_code_editor_includes() . pg_doc_head_includes(); ?>
 <?php echo get_date_picker_format() . pg_fields_script() . pg_picker_script(); ?>
+<script type="text/javascript" src="<?php echo OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY; ?>/assets/js/workspace_send_key.js?v=<?php echo (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js'); ?>"></script>
 <script type="text/javascript">
 (function () {
     'use strict';
@@ -2870,8 +2872,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // A caller that works through a queue has to hear about this, otherwise the queue
             // stops half way and the screen sits there with a bar that never moves again.
             if (fail) { fail(xhr); return; }
-            toast(L.request_failed, false);
+            toast(failedText(xhr), false);
         });
+    }
+
+    // What a request without a usable answer is told as. A 503 is the server
+    // saying that it, or its database, is away for a moment; the action may
+    // have been carried out before that.
+    function failedText(xhr) {
+        return ((Number(xhr && xhr.status) || 0) === 503) ? L.server_busy : L.request_failed;
     }
 
     function itemKey(item) { return item.kind + ':' + item.id; }
@@ -7384,6 +7393,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item.address_name) { row(L.address, esc(item.address_name)); }
         if (item.modified) { row(L.last_modified, esc(item.modified)); }
 
+        // The group a restore puts a binned group under, and why when that is
+        // not the one it came from. A product names none: it keeps its groups.
+        if (insideCatalogBin()) { row(L.bin_restores_to, esc((state.binEntries[itemKey(item)] || {}).origin_name || '')); }
+
         var groups = '';
 
         if ((item.kind === 'product') && (item.groups) && (item.groups.length > 0)) {
@@ -9631,6 +9644,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         // upload lists them, in a toast that stays.
                         if ((response.status !== 'error') && response.renamed && response.renamed.length > 0) {
                             toast(response.message + ' ' + fmt(L.extracted_renamed, [response.renamed.join(', ')]), true, null, { tone: 'warning', sticky: true });
+                        } else if (response.status === 'partial') {
+                            toast(response.message, true, null, { tone: 'warning', sticky: true });
                         } else {
                             toast(response.message || L.request_failed, response.status !== 'error');
                         }
@@ -9933,11 +9948,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 var ok = (response.status === 'success') || (response.status === 'partial');
 
                 if (ok) { result.applied = true; }
+                if (ok && /_restore$/.test(request.type)) { result.restored = response; }
                 if ((response.status !== 'success') || (Number(response.skipped) > 0)) { result.refused.push(response); }
 
                 next();
-            }, function () {
+            }, function (xhr) {
                 result.lost = true;
+                result.lostText = failedText(xhr);
                 done(result);
             });
         })();
@@ -9946,7 +9963,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // What an undo or a redo came to. It is told as done only when nothing
     // was refused; otherwise the server's reasons are shown, each once.
     function operationToast(result, doneText, partText) {
-        if (result.lost) { toast(L.request_failed, false); return; }
+        if (result.lost) { toast(result.lostText, false); return; }
+
+        // A restore says itself what came back and what was put elsewhere or
+        // renamed, as Restore in the bin does.
+        if ((result.refused.length === 0) && result.restored) { restoreToast(result.restored); return; }
         if (result.refused.length === 0) { toast(doneText); return; }
 
         var reasons = [];
@@ -10000,6 +10021,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return Object.keys(groups).map(function (key) {
             return { target: parseInt(key, 10), items: groups[key] };
         }).concat((binned.length > 0) ? [{ bin: true, items: binned }] : []);
+    }
+
+    // The sent items a move really moved: its answer names them. The others
+    // stayed where they were, and Undo has nothing to do with them.
+    function itemsMoved(items, response) {
+        if (!Array.isArray(response.moved_items)) { return items; }
+
+        return items.filter(function (item) {
+            return response.moved_items.some(function (moved) { return (moved.kind === item.kind) && (String(moved.id) === String(item.id)); });
+        });
     }
 
     function sourceFolderOf(item) {
@@ -10097,16 +10128,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             if (response.status === 'error') { toast(response.message || L.request_failed, false); finish(); return; }
 
-            var groups = moveUndoGroups(items);
+            var groups = moveUndoGroups(itemsMoved(items, response));
 
             var entry = (groups.length > 0)
                 ? pushUndo({
                     undo: { type: 'move-groups', groups: groups },
-                    redo: { type: 'move-groups', groups: [{ target: targetId, items: plainItems }] }
+                    redo: { type: 'move-groups', groups: [{ target: targetId, items: itemsMoved(plainItems, response) }] }
                 })
                 : null;
 
-            undoToast(response.message || L.moved, entry);
+            undoToast(response.message || L.moved, entry, response.status === 'partial');
             reload();
             finish();
         });
@@ -10567,16 +10598,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                 if (response.status === 'error') { toast(response.message || L.request_failed, false); return; }
 
-                var groups = moveUndoGroups(movedItems);
+                var groups = moveUndoGroups(itemsMoved(movedItems, response));
 
                 var entry = (groups.length > 0)
                     ? pushUndo({
                         undo: { type: 'move-groups', groups: groups },
-                        redo: { type: 'move-groups', groups: [{ target: targetFolderId, items: payload }] }
+                        redo: { type: 'move-groups', groups: [{ target: targetFolderId, items: itemsMoved(payload, response) }] }
                     })
                     : null;
 
-                undoToast(response.message || L.moved, entry);
+                undoToast(response.message || L.moved, entry, response.status === 'partial');
                 state.clipboard = null;
                 reload();
             });
@@ -13473,8 +13504,49 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return (status < 400) || (status >= 500);
     }
 
+    // The lost uploads' names, by what was sent (workspace_send_key.js).
+    var uploadKeys = null;
+
+    // Sends one file to explorer_upload under a key of its own. Without an
+    // answer it is sent once more by itself, and the same file sent by hand
+    // within ten minutes goes under the same key: the server answers what it
+    // answered the first time and stores no second file. sign is what makes
+    // two uploads the same one.
+    function sendUpload(sign, payload, done, fail) {
+        uploadKeys = uploadKeys || window.PGWsSendKey.keeper();
+
+        uploadKeys.send(JSON.stringify(sign), function (key) {
+            return new Promise(function (resolve, reject) {
+                api(Object.assign({ type: 'explorer_upload', send_key: key }, payload), function (response) {
+                    // Not the endpoint's JSON, or the first request is still
+                    // being carried out.
+                    if (!response.status || (response.code === 'still_running')) { reject({ lost: true, xhr: null }); return; }
+                    resolve(response);
+                }, function (xhr) {
+                    var answer = uploadAnswerUnder503(xhr);
+
+                    if (answer) { resolve(answer); return; }
+                    reject({ lost: uploadAnswerLost(xhr), xhr: xhr });
+                });
+            });
+        }).then(done, function (error) { fail(error.xhr); });
+    }
+
+    // The upload's own answer when it came as a 503: the database connection
+    // was lost at its end, yet it says whether the file was stored. Null for
+    // the server's general "busy" answer, which knows nothing of the file.
+    function uploadAnswerUnder503(xhr) {
+        var answer = null;
+
+        if ((Number(xhr && xhr.status) || 0) !== 503) { return null; }
+
+        try { answer = JSON.parse(xhr.responseText); } catch (e) { return null; }
+
+        return (answer && answer.status && !answer.error) ? answer : null;
+    }
+
     // One notice for everything a queue sent and got no answer for. It stays
-    // until it is closed: sending the same file again would make a second one.
+    // until it is closed.
     function lostUploadsToast(names) {
         if (names.length === 0) { return; }
 
@@ -13647,8 +13719,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         return;
                     }
 
-                    api({
-                        type: 'explorer_upload',
+                    sendUpload([folderId, file.name, file.size, file.lastModified, options.description || '', !!options.design, !!options.toWebp, !!options.optimize], {
                         target_folder_id: folderId,
                         name: file.name,
                         description: options.description || '',
@@ -13666,10 +13737,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             if ((directory === '') && response.file && response.file.id) { uploadedIds.push(response.file.id); }
                             if (response.file && response.file.name && (response.file.name !== file.name)) { renamedUploads.push(file.name + ' → ' + response.file.name); }
                             if (response.warning) { codecWarnings.push({ name: (response.file && response.file.name) || file.name, text: String(response.warning) }); }
-                        } else if (response.status) {
-                            toast(response.message || L.request_failed, false);
                         } else {
-                            lostNames.push(file.name);
+                            toast(response.message || L.request_failed, false);
                         }
 
                         next();
@@ -17225,8 +17294,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             // A new file beside the drawing, through the upload: its folder's
             // access rules, a free name and the row as for any upload.
-            api({
-                type: 'explorer_upload',
+            // The end of the data differs with the drawing's pixels.
+            sendUpload([file.folder_id, pictureName, data.length, data.slice(-64)], {
                 target_folder_id: file.folder_id,
                 name: pictureName,
                 data: data

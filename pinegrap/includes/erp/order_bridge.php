@@ -678,6 +678,55 @@ function erp_payment_method_labels()
 }
 
 /**
+ * An order's complete recipients with the shipping method each one goes by,
+ * for erp_order_shipment_pick().
+ *
+ * @param int $order_id
+ * @return array rows with ship_date, shipping_method_id, name, carrier_title,
+ *               carrier_vkn
+ */
+function erp_order_shipment_recipients($order_id)
+{
+    return (array) db_items("SELECT ship_tos.ship_date, ship_tos.shipping_method_id,
+            shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn
+        FROM ship_tos
+        LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
+        WHERE ship_tos.order_id = '" . (int) $order_id . "' AND ship_tos.complete = 1
+        ORDER BY ship_tos.id ASC");
+}
+
+/**
+ * Which recipient's ship date and which one's carrier stand for the whole
+ * order (erp_order_shipment()). Pure.
+ *
+ * @param array  $recipients erp_order_shipment_recipients()
+ * @param string $today      Y-m-d
+ * @return array shipped => the row that left first, or null; carrier => the
+ *               row whose shipping method names the carrier, or null
+ */
+function erp_order_shipment_pick(array $recipients, $today)
+{
+    $shipped = null;
+    $with_method = null;
+
+    foreach ($recipients as $recipient) {
+        $ship_date = (string) ($recipient['ship_date'] ?? '');
+        if ($ship_date !== '' && $ship_date !== '0000-00-00' && $ship_date <= $today
+            && ($shipped === null || $ship_date < $shipped['ship_date'])) {
+            $shipped = $recipient;
+        }
+        if ($with_method === null && (int) ($recipient['shipping_method_id'] ?? 0) > 0) {
+            $with_method = $recipient;
+        }
+    }
+
+    return array(
+        'shipped' => $shipped,
+        'carrier' => ($shipped !== null && (int) ($shipped['shipping_method_id'] ?? 0) > 0) ? $shipped : $with_method,
+    );
+}
+
+/**
  * When an order left and who carried it.
  *
  * An order can have several recipients, each with its own ship date and
@@ -701,29 +750,9 @@ function erp_order_shipment($order_id)
 {
     $shipment = array('shipment_date' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
 
-    $recipients = (array) db_items("SELECT ship_tos.ship_date, ship_tos.shipping_method_id,
-            shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn
-        FROM ship_tos
-        LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
-        WHERE ship_tos.order_id = '" . (int) $order_id . "' AND ship_tos.complete = 1
-        ORDER BY ship_tos.id ASC");
-
-    $shipped = null;
-    $with_method = null;
-    $today = date('Y-m-d');
-
-    foreach ($recipients as $recipient) {
-        $ship_date = (string) ($recipient['ship_date'] ?? '');
-        if ($ship_date !== '' && $ship_date !== '0000-00-00' && $ship_date <= $today
-            && ($shipped === null || $ship_date < $shipped['ship_date'])) {
-            $shipped = $recipient;
-        }
-        if ($with_method === null && (int) ($recipient['shipping_method_id'] ?? 0) > 0) {
-            $with_method = $recipient;
-        }
-    }
-
-    $carrier = ($shipped !== null && (int) ($shipped['shipping_method_id'] ?? 0) > 0) ? $shipped : $with_method;
+    $pick = erp_order_shipment_pick(erp_order_shipment_recipients($order_id), date('Y-m-d'));
+    $shipped = $pick['shipped'];
+    $carrier = $pick['carrier'];
 
     if ($shipped !== null) {
         $shipment['shipment_date'] = (string) $shipped['ship_date'];
@@ -1263,6 +1292,25 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         'description' => $numbered['full'] . ' - ' . lang('Gift Card'),
         'created_by' => (int) ($options['created_by'] ?? 0),
     ))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // A return refunded as store credit before the invoice was written: the
+    // gift card part it gave back is no credit of the customer's any more.
+    $given_back = (pg_schema_has('order_refunds', 'notes') && pg_schema_has('order_returns', 'refund_method')) ? (int) db_value("SELECT COALESCE(SUM(f.amount_cents), 0)
+        FROM order_returns r
+        INNER JOIN order_refunds f ON f.order_id = r.order_id AND f.notes = CONCAT('Return request #', r.id)
+        WHERE r.order_id = '" . $order_id . "' AND r.refund_method = 'credit' AND f.refund_type = 'return_gift_card'") : 0;
+
+    if ((($given_back > 0) && !erp_store_credit_given(array(
+            'invoice_id' => $invoice_id,
+            'gift_card' => $given_back,
+            'payment' => 0,
+            'created_by' => (int) ($options['created_by'] ?? 0),
+        )))
+        || !erp_store_credit_catch_up($order_id, $invoice_id, (int) ($options['created_by'] ?? 0))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);

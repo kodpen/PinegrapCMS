@@ -3195,10 +3195,45 @@ function pg_file_rename_setting_changes($values, $old, $new)
 }
 
 /**
- * Keep the site-wide pictures named by a file renamed in the File Manager,
- * the file window or Edit File: the settings store the name, so before this
- * a renamed logo left the site icon, share picture, logo and panel icon
- * pointing at a name no file carries.
+ * The statements that give a renamed file's new name to the products and
+ * product groups showing it, as the cover or as a gallery photo:
+ * table => array(sql, params). The name is compared byte for byte, since
+ * the tables' collation finds "kase.jpg" for "kaşe.jpg". Pure.
+ *
+ * @param string $old
+ * @param string $new
+ * @return array
+ */
+function pg_file_rename_catalog_statements($old, $new)
+{
+    $old = (string) $old;
+    $new = (string) $new;
+    $statements = array();
+
+    if (($old === '') || ($new === '') || ($old === $new)) {
+        return $statements;
+    }
+
+    $columns = array(
+        'products' => 'image_name',
+        'product_groups' => 'image_name',
+        'products_images_xref' => 'file_name',
+        'product_groups_images_xref' => 'file_name',
+    );
+
+    foreach ($columns as $table => $column) {
+        $statements[$table] = array("UPDATE " . $table . " SET " . $column . " = ? WHERE " . $column . " = BINARY ?", array($new, $old));
+    }
+
+    return $statements;
+}
+
+/**
+ * Keep the site-wide pictures and the catalog's photos named by a file
+ * renamed in the File Manager, the file window or Edit File: they store the
+ * name, so before this a renamed logo left the site icon, share picture,
+ * logo and panel icon, and a renamed photo its products, pointing at a name
+ * no file carries.
  *
  * @param string $old  The stored name before the rename
  * @param string $new  The stored name after it
@@ -3230,6 +3265,12 @@ function pg_file_rename_follow_settings($old, $new)
             pg_config_text_save('site_icon', $value);
         } elseif (in_array($name, $columns, true)) {
             db_q("UPDATE config SET " . $name . " = ?", array($value));
+        }
+    }
+
+    foreach (pg_file_rename_catalog_statements($old, $new) as $table => $statement) {
+        if (pg_schema_has($table)) {
+            db_q($statement[0], $statement[1]);
         }
     }
 }

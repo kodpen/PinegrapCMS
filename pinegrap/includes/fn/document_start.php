@@ -391,8 +391,16 @@ function pg_document_start_store($token, $numbers, $stem, $user_id)
             continue;
         }
 
-        db_q("INSERT INTO files (name, folder, description, type, size, user, design, timestamp) VALUES (?, '0', ?, ?, ?, ?, '0', UNIX_TIMESTAMP())",
-            array($name, pg_document_start_store_alt($kept['pictures'], $all), substr($ext, 0, 4), (string) strlen($picture['bytes']), (string) (int) $user_id));
+        $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $name, $name, substr($ext, 0, 4), array(
+            'folder'      => 0,
+            'description' => pg_document_start_store_alt($kept['pictures'], $all),
+            'size'        => strlen($picture['bytes']),
+            'user'        => (int) $user_id,
+            'design'      => '0'));
+
+        if (!$file_id) {
+            continue;
+        }
 
         foreach ($all as $n) {
             $out[$n] = OUTPUT_PATH . $name;

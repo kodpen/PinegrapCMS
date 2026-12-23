@@ -277,3 +277,27 @@ function test_local_order_rights_user()
 	pg_assert_same(2, substr_count($points, 'pg_order_rights_user_id($order)'), 'cancelled and refunded points');
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }
+
+// The tax rate (or a price) changes while the cart is open at the till: the
+// total the operator read out is not the one the sale would be written at.
+function test_local_order_check_refuses_a_total_that_moved()
+{
+	$user = array('id' => 1, 'role' => 0);
+	$lines = array(local_order_test_line(1, 10, 3));
+
+	$moved = pg_local_order_check($user, 9, $lines, array('pay_method' => 'cash', 'received' => 0, 'shown_total' => '3540'));
+	pg_assert_false($moved['ok'], '35.40 was shown, 36.00 would be charged');
+	pg_assert_same('total', $moved['code']);
+	pg_assert_contains('36', $moved['message'], 'the total now is named');
+
+	pg_assert_true(pg_local_order_check($user, 9, $lines, array('pay_method' => 'cash', 'shown_total' => '3600'))['ok'], 'the total shown');
+
+	// POST /orders and the form without the script show no total.
+	pg_assert_true(pg_local_order_check($user, 9, $lines, array('pay_method' => 'cash'))['ok'], 'not given');
+	pg_assert_true(pg_local_order_check($user, 9, $lines, array('pay_method' => 'cash', 'shown_total' => ''))['ok'], 'given empty');
+
+	$root = dirname(__DIR__) . '/pinegrap/';
+	pg_assert_contains("'shown_total' => (string) (\$_POST['shown_total'] ?? '')", (string) file_get_contents($root . 'add_order.php'), 'the screen hands it over');
+	// Read as the request leaves: a scan still on its way moves the total first.
+	pg_assert_contains("body.append('shown_total', state.total);", (string) file_get_contents($root . 'assets/js/add_order.js'), 'the script sends it');
+}

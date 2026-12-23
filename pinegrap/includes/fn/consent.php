@@ -988,15 +988,41 @@ function pg_consent_ui_keys()
 }
 
 /**
+ * Runs a builder whose page goes into an e-mail: pg_consent_inject() adds
+ * nothing meanwhile. In a mail the notice lies over the message, its buttons
+ * do nothing, and its cookie list fills the plain-text part.
+ *
+ * @param callable|null $build null only asks whether a builder runs now
+ * @return mixed what the builder returns; bool for null
+ */
+function pg_consent_without_notice($build = null)
+{
+    static $held = 0;
+
+    if ($build === null) {
+        return $held > 0;
+    }
+
+    $held++;
+
+    try {
+        return $build();
+    } finally {
+        $held--;
+    }
+}
+
+/**
  * The notice and the Consent Mode default added to a visitor page
- * (pg_consent_insert()). Nothing for a crawler.
+ * (pg_consent_insert()). Nothing for a crawler, nor for a page built for an
+ * e-mail (pg_consent_without_notice()).
  *
  * @param string $content
  * @return string
  */
 function pg_consent_inject($content)
 {
-    if (!pg_consent_enabled()) {
+    if (pg_consent_without_notice() || !pg_consent_enabled()) {
         return $content;
     }
 

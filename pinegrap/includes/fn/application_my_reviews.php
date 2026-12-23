@@ -589,6 +589,7 @@ function pg_application_reminders_run($now = null)
 
             email(array(
                 'to'                 => $recipient['to'],
+                'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => $subject,
                 'format'             => 'plain_text',

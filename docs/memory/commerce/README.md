@@ -23,7 +23,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 ## Clusters
 
 - `back-in-*`: 7 files.
-- `base-currency-*`: 16 files; start at `base-currency-overview.md`.
+- `base-currency-*`: 17 files; start at `base-currency-overview.md`.
 - `booking-deposit-*`: 6 files; start at `booking-deposits.md`.
 - `carrier-label-*`: 20 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
@@ -32,10 +32,10 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
-- `express-order-*`: 13 files; start at `express-order-overview.md`.
+- `express-order-*`: 14 files; start at `express-order-overview.md`.
 - `gift-card-*`: 15 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 11 files; start at `order-cancel-overview.md`.
+- `order-cancel-*`: 12 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 11 files; start at `order-completion.md`.
 - `order-report-*`: 7 files.
 - `order-returns-*`: 16 files; start at `order-returns.md`.
@@ -46,7 +46,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `pick-pack-*`: 11 files; start at `pick-pack.md`.
 - `product-bundles-*`: 6 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
-- `product-form-*`: 6 files.
+- `product-form-*`: 7 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 8 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.

@@ -12,7 +12,7 @@ module: launch_journey_path
 - Gate `firstweek`: role 0 and `pg_launch_journey_first_week()` open, i.e. the seven days from the stored `live_at` ("Go live", `ui/launch-journey-go-live.md`). It ends by itself.
 - Head "Day N of 7"; four rows with a pill Waiting, Seen or Problem (`pg_launch_journey_week_card()`): first order or form entry (orders only with the shop on), visitors, first e-mail delivered, alerts.
 - Sources since `live_at`: `pg_dashboard_v2_chip_count()` forms, visits, orders; `mail_outbox` sent (`sent_at`) and failed (`created_at`); `pg_ops_alert_state()['sent']` times. Mail only failed is a Problem; any alert is a Problem; a source not read says "Could not be checked".
-- A mail sent at once without scheduled tasks leaves no queue row, so that row keeps waiting.
+- A mail sent at once without scheduled tasks leaves a queue row only when it was refused, so that row keeps waiting.
 
 ## Who gets Start here, and what rows?
 - Gate `starthere`: role 1 to 3, account new (`user.user_created` within 30 days, `PG_LAUNCH_JOURNEY_NEWCOMER`; 0 is never new, so accounts older than the column get nothing) and `start_here.1` not in `tours_seen`.

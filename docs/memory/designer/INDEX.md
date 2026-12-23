@@ -123,6 +123,7 @@
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
 - collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images
+- collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js
 - collection-pages-hunt.md: Bug hunt of "New collection with pages" (designer, DO23), 2026-12-18: what was fixed, what read clean, what was left
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
 - collection-pages.md: "New collection with pages" (DO23): the Pages window's last row and palette row, the part 'collection', the two steps, how a field is stored, tests and sizes
@@ -240,6 +241,7 @@
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
 - custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
+- custom-form-quiz-gives.md: What a quiz form gives (membership, private access, contact group, offer) goes only to a submission that passed; the one pass rule, failing first, ways that never give [decision: decisions-made-product-283.md]
 - custom-form-quiz-panel-import.md: Quiz Score of a record added with Add Submitted Form or brought in by Import Submitted Forms: when it is scored, the file's quiz_score column, an incomplete row, a second import, what it costs a row
 - custom-form-quiz-several-answers.md: Quiz form's Correct Answer with several lines: the exact set for several choices, any one line for one choice or a typed answer, the order for a Ranking [decision: decisions-made-product-283.md, decisions-made-product-287.md]
 - custom-form-quiz.md: A custom form that is a quiz: which fields are scored, when an answer is right (Turkish letters, Other, a choice's text), when the score is written, what a draft shows
@@ -436,6 +438,7 @@
 - design-template-hotel-theme.md: Hotel template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
 - design-template-hotel.md: Hotel template (pinegrap-hotel): rooms as a collection with rates, booking requests and event enquiries followed from the account, gift cards in the shop, the map, pht- look, tests.
 - design-template-install-gaps.md: What Publish of a design template sets up and leaves undone: features, booking samples, a site's pages ("-2" names, home page), what Delete takes, gaps open (queue, live chat) [decision: decisions-made-product-154.md, decisions-made-product-157.md]
+- design-template-large-text.md: Template sections at a large browser text size (24 px): the shared rules pg_design_template_large_text_css(), the classes tpl-large-wrap and tpl-large-fit, how it is measured, what is left
 - design-template-launch-home.md: Launch template's home and features pages on the Product Launch blocks: builders, sections, motion, the colour picker's swatch classes, what left
 - design-template-launch-pages.md: Launch template's camera, specs and compare pages on the Product Launch blocks: the spec comparison from $spec_groups, the differences-only compare, motion, what was dropped
 - design-template-launch-shop.md: Phone Launch Site template 2.2.1 shop: every price a catalog listing's, a group per model, a picture per accessory, reviews and questions, reference price, parcel lookup
@@ -481,7 +484,7 @@
 - design-template-music-school-museum-features.md: Music, Private School and Museum 2.2.0: favourites, a school tour booked at a free time, place maps, sample events, museum prices from the catalog; why Architecture is unchanged
 - design-template-music-theme.md: Music Artist template 2.1.1: Bebas Neue only under its own look (bold) and with no look, no pill buttons or badges, titles in the look's weight; what keeps a fixed colour
 - design-template-music.md: Music Artist template (pinegrap-music): shows and releases as collections, press kit with a public press folder, booking enquiries, merch and gift cards in the shop, pmu- look, tests.
-- design-template-nav-large-text.md: Template headers at a large browser text size (24 px): the open menu wraps by flex-lg-wrap / flex-xl-wrap or by pg_design_template_large_text_nav_css(); which template takes which, what is left
+- design-template-nav-large-text.md: Template headers at a large browser text size (24 px): the open menu wraps by flex-lg-wrap / flex-xl-wrap or by pg_design_template_large_text_nav_css(); which template takes which
 - design-template-news-features.md: News Portal 1.5.0: My Subscriptions in My Account, the reference price line on the plan cards, recent comments and an ad zone on the front page, and what was left out
 - design-template-news-layout.md: News template page shapes: the lead grid, most read in the article view, newsletter field order, one tip call, band padding, p titles in the drawer, whole tips, byline links.
 - design-template-news-pages.md: News Portal 1.4.0: the front page on News: Trending Topics and Category Columns, motion on the public lists, what stays still, the theme check, the test
@@ -1030,6 +1033,7 @@
 - designer-region-to-shared-component.md: A classic designer region made a designer-only shared component from the designer (R3): PHP blocks as custom_php nodes, placeholders as region nodes, nested refs
 - designer-regions-api-missing-fields.md: api.php get_designer_regions reads missing content and search fields as not sent, so the LiveSite migration's request gets clean JSON (#4722)
 - designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state [decision: here]
+- designer-save-lost-answer.md: Page Design Studio: a Save or Publish whose answer was lost ("Network error") after the server stored it; the next press asks for that answer (send_key, sent_before) and saves only what changed since
 - designer-save-publish-focus.md: Page Design Studio keyboard focus: Save keeps it while it runs and refuses a second press, the Publish window gives it back after a redraw; Preview names a subfolder once
 - designer-save-shortcut.md: Ctrl+S in the visual editor: the one save of the whole design without the Publish sheet, its two listeners, the dialogs that keep their own, and toolbar hints via _sdSetButtonTitle()
 - designer-screen-messages.md: The visual designer screen shows liveform errors, warnings and notices as its own toasts, never as the panel's alert boxes (#4892) [decision: decisions-made-panel-2.md]
@@ -1437,6 +1441,7 @@
 - publish-check-server-hunt.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - quantity-box-name.md: The accessible name of a quantity box (screen reader): product page and cart widgets, order form rows, classic cart, express order and order form layouts; which name wins, what is left (#17779)
 - record-address-beside-product-list.md: Who reads /<page>/<name> on a page with a record view and a product list: pg_sw_record_reads_segment(), the list with group navigation "none" leaves it, a list that opens groups wins (#18309)
+- record-copy-hunt.md: Bug hunt of a record made from a copy (2026-12-23): design copy parts, repeating task parts, product pre-order and upload fields, group names; what read clean
 - record-delete-hunt.md: Bug hunt of what goes with a deleted record (includes/fn/record_files.php, includes/fn/notification_records.php, 2026-12-19): faults fixed, what read clean, what was left
 - record-edit-in-place-canvas-row.md: The canvas row "Edit this record's content" / "Open the record" (RE4, #11690): where it shows, preview_record_open, a click, the bar's link for a product or an event
 - record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what [decision: decisions-made-product-108.md, decisions-made-product-159.md]

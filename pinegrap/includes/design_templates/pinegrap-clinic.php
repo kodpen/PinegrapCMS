@@ -1072,7 +1072,7 @@ $pages = array();
 $quick_action = function ($icon_name, $title, $text, $href) use ($el, $heading, $para, $icon_tile, $col) {
     return $col(array(
         $el('a', 'card h-100 border-0 shadow-sm text-decoration-none link-body-emphasis', $title, array(
-            $el('div', 'card-body d-flex align-items-start gap-3 p-4', lang('Card Body'), array(
+            $el('div', 'card-body d-flex align-items-start gap-3 p-4 tpl-large-wrap', lang('Card Body'), array(
                 $icon_tile($icon_name, 'flex-shrink-0'),
                 $el('div', '', lang('Text'), array(
                     $heading('h2', $title, 'h6 fw-bold mb-1'),
@@ -3827,7 +3827,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.3',
+    'version'     => '1.5.4',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

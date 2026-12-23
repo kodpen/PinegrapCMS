@@ -230,14 +230,18 @@ if (!$_POST) {
 
             // The designed page: a send_to it chose (its next page), else
             // back to itself with the notice its Messages block prints: the
-            // widget's confirmation message or the default sentence. The
-            // legacy screen: the membership confirmation page.
+            // widget's confirmation message or the default sentence, and
+            // that the membership has ended when it has. The legacy screen:
+            // the membership confirmation page.
             if ($return_to !== '') {
                 $done_url = pg_safe_redirect_path(($_POST['send_to'] ?? ''), '/__none__');
                 if ($done_url === '/__none__') {
-                    $liveform->add_notice(pg_member_confirmation_notice(
+                    $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $activated['contact_id'] . "'");
+                    $liveform->add_notice(pg_membership_activated_notice(
                         pg_member_widget_cfg($_POST['pg_widget_id'] ?? 0, 'membership'),
-                        lang('Your membership is active. You are now signed in.')));
+                        $contact['member_id'] ?? '',
+                        $contact['expiration_date'] ?? '',
+                        date('Y-m-d')));
                     $done_url = $return_to;
                 }
                 header('Location: ' . URL_SCHEME . HOSTNAME . $done_url);

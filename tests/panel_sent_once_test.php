@@ -84,10 +84,12 @@ function lost() { var e = new Error("line"); e.lost = true; return Promise.rejec
 
 function test_workspace_send_key_takes_the_servers_actions()
 {
-	$taken = panel_sent_once_test_node('console.log(JSON.stringify(' . json_encode(array_merge(pg_panel_sent_once_actions(), array('ws_sync', 'ws_task_status'))) . '.map(K.takes)));');
+	// The Page Design Studio's save names itself (style_designer.src.js).
+	$actions = array_values(array_diff(pg_panel_sent_once_actions(), array('design_save')));
+	$taken = panel_sent_once_test_node('console.log(JSON.stringify(' . json_encode(array_merge($actions, array('ws_sync', 'ws_task_status'))) . '.map(K.takes)));');
 
 	if ($taken !== null) {
-		pg_assert_same(array_merge(array_fill(0, count(pg_panel_sent_once_actions()), true), array(false, false)), $taken);
+		pg_assert_same(array_merge(array_fill(0, count($actions), true), array(false, false)), $taken);
 	}
 }
 

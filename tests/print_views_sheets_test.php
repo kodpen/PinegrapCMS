@@ -55,7 +55,7 @@ function test_print_views_sheets_rows_kept_on_one_sheet()
 	$rules = array(
 		'print_order.php' => array('tr, .print-order-shipping-card, .print-order-totals { break-inside: avoid; }', 'class="print-order-totals"'),
 		'print_packing_slip.php' => array('tr, fieldset { break-inside: avoid; }'),
-		'order_invoice_print.php' => array('tr,.totals,.addrs{break-inside:avoid}'),
+		'order_invoice_print.php' => array('tr,.totals,.addrs .col{break-inside:avoid}'),
 	);
 
 	foreach ($rules as $path => $needles) {

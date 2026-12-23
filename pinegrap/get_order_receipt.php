@@ -137,7 +137,7 @@ function get_order_receipt_content($properties) {
     $surcharge = $row['surcharge'] / 100;
     $payment_installment = $row['payment_installment'];
     $installment_charges = $row['installment_charges'] / 100;
-    $payment_method = $row['payment_method'];
+    $payment_method = pg_order_payment_method_shown(array('id' => $order_id) + $row);
     $card_type = $row['card_type'];
     $card_number = $row['card_number'];
     $cardholder = $row['cardholder'];
@@ -1564,7 +1564,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                '  . $output . $output_ad_event_id . '
+                '  . pg_order_long_words_breakable($output) . $output_ad_event_id . '
             </div>';
 
     // Otherwise this is a custom layout.
@@ -2563,7 +2563,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                '  . $content . $output_ad_event_id . '
+                '  . pg_order_long_words_breakable($content) . $output_ad_event_id . '
             </div>';
 
     }

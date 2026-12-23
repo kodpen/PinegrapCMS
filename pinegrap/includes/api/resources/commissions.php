@@ -59,7 +59,9 @@ function api_commission_select() {
 // would show at the same moment.
 function api_commissions_catch_up() {
 
-	if (function_exists('update_recurring_commissions') && defined('LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP')) {
+	// While the shop moves to another base currency the amounts are converted
+	// first.
+	if (function_exists('update_recurring_commissions') && defined('LAST_RECURRING_COMMISSION_CHECK_TIMESTAMP') && pg_base_move_settle('recurring_commission_profiles')) {
 
 		update_recurring_commissions();
 

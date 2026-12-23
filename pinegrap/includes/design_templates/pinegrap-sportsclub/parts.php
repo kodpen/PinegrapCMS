@@ -969,7 +969,7 @@ $match_row = function ($sample_key = 'next_first') use ($el, $span, $link, $icon
                 $span($venues[$m['venue']], '', lang('Home or Away'), $bind('venue')),
             )),
         )),
-        $el('div', 'd-flex align-items-center gap-2 flex-shrink-0', lang('Result'), $result),
+        $el('div', 'd-flex align-items-center gap-2 flex-shrink-0 tpl-large-fit tpl-large-wrap', lang('Result'), $result),
     ));
 };
 

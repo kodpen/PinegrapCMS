@@ -105,9 +105,9 @@ function test_workspace_flow_change_events_each_move_once()
 	$moves = array(
 		'ws_flow_save'    => array("ws_flow_announce_changed(\$flow_id, 'made', (int) \$viewer['id']);", 'mysqli_insert_id(db::$con)'),
 		'ws_flow_publish' => array("ws_flow_announce_changed(\$flow_id, 'published', (int) \$viewer['id']);", "UPDATE ws_flows SET status = 'live'"),
-		'ws_flow_pause'   => array("ws_flow_announce_changed(\$flow['id'], 'paused', (int) \$viewer['id']);", 'mysqli_affected_rows(db::$con) < 1'),
+		'ws_flow_pause_write' => array("ws_flow_announce_changed(\$flow['id'], 'paused', (int) \$by);", 'mysqli_affected_rows(db::$con) < 1'),
 		'ws_flow_resume'  => array("ws_flow_announce_changed(\$flow['id'], 'resumed', (int) \$viewer['id']);", 'mysqli_affected_rows(db::$con) < 1'),
-		'ws_flow_bin'     => array("ws_flow_announce_changed(\$flow['id'], 'deleted', (int) \$viewer['id']);", '$binned = ((int) mysqli_affected_rows(db::$con) === 1);'),
+		'ws_flow_bin_write' => array("ws_flow_announce_changed(\$flow['id'], 'deleted', (int) \$by);", '$binned = ((int) mysqli_affected_rows(db::$con) === 1);'),
 	);
 
 	foreach ($moves as $function => $expect) {
@@ -123,7 +123,7 @@ function test_workspace_flow_change_events_each_move_once()
 	// is not told twice.
 	$save = ws_flow_change_events_test_source('ws_flow_save');
 	pg_assert_true(strpos($save, 'ws_flow_announce_changed(') < strpos($save, 'draft_rev = draft_rev + 1'), 'only the new flow');
-	pg_assert_contains('if ($binned) {', ws_flow_change_events_test_source('ws_flow_bin'));
+	pg_assert_contains('if ($binned) {', ws_flow_change_events_test_source('ws_flow_bin_write'));
 
 	// Only this file announces it.
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {

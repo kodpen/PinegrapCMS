@@ -9,7 +9,7 @@ description: Bug hunt of what the panel prints (2026-12-11, PR #15103): printed 
 ## What was fixed?
 - The packing slip printed the order number unescaped. It now goes through `h()`.
 - The packing slip's item heading sat in the body, so a long slip's later sheets had no heading. It is now a `<thead>` (`scope="col"`) and the rows a `<tbody>`.
-- No print view kept a row together across sheets. A print rule now keeps on one sheet: an item row and the slip's form answers (`tr, fieldset`), the printed order's shipping card and totals (`.print-order-shipping-card`, `.print-order-totals`), and the invoice's lines, totals and address block (`tr,.totals,.addrs`).
+- No print view kept a row together across sheets. A print rule now keeps on one sheet: an item row and the slip's form answers (`tr, fieldset`), the printed order's shipping card and totals (`.print-order-shipping-card`, `.print-order-totals`), and the invoice's lines, totals and each address (`tr,.totals,.addrs .col`).
 - The printed order showed the shop's country as its stored code (`TR`). It now prints the name through `pg_order_view_country()`, as the packing slip does.
 - Pinned by `tests/print_views_sheets_test.php`.
 

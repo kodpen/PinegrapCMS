@@ -274,14 +274,15 @@ function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files
 
     $stored_path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    $handle = fopen($stored_path, 'w');
+    // A file row with folder zero is in no folder at all: the file manager and the files screen both
+    // list one folder at a time, so an attachment written that way was on disk and in the table but
+    // nowhere to be seen. The folder comes from the settings, and falls back to the top folder. Asked
+    // before the file is written: a query that fails ends the request and would leave the file behind.
+    $upload_folder_id = pg_default_upload_folder('chat_upload_folder_id');
 
-    if ($handle === false) {
-        return array('error' => lang('Query failed.'));
+    if (!pg_file_write_whole($stored_path, $binary)) {
+        return array('error' => lang('The file could not be saved.'));
     }
-
-    fwrite($handle, $binary);
-    fclose($handle);
 
     // Content validation: a non-image is never accepted as an image; for
     // files, MIME is roughly checked with finfo when available (catches
@@ -327,31 +328,18 @@ function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files
         }
     }
 
-    // A file row with folder zero is in no folder at all: the file manager and the files screen both
-    // list one folder at a time, so an attachment written that way was on disk and in the table but
-    // nowhere to be seen. The folder comes from the settings, and falls back to the top folder.
-    $upload_folder_id = pg_default_upload_folder('chat_upload_folder_id');
+    $file_id = pg_file_record_new($stored_path, $stored_name, $extension, array(
+        'folder'    => (int) $upload_folder_id,
+        'size'      => (int) filesize($stored_path),
+        'user'      => (defined('USER_LOGGED_IN') && USER_LOGGED_IN) ? (int) USER_ID : 0,
+        'design'    => '0',
+        'optimized' => '0'));
 
-    db("INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            user,
-            design,
-            optimized,
-            timestamp)
-        VALUES (
-            '" . e($stored_name) . "',
-            '" . e($upload_folder_id) . "',
-            '" . e($extension) . "',
-            '" . e(filesize($stored_path)) . "',
-            '" . e((defined('USER_LOGGED_IN') && USER_LOGGED_IN) ? (int) USER_ID : 0) . "',
-            '0',
-            '0',
-            UNIX_TIMESTAMP())");
-
-    $file_id = mysqli_insert_id(db::$con);
+    // The stored name is not one the sender knows, so the file is named as
+    // it was sent.
+    if (!$file_id) {
+        return array('error' => pg_file_not_recorded_message(mb_substr($original_name, 0, 120)));
+    }
 
     // Display name: the original name with control characters stripped,
     // shortened.

@@ -12824,11 +12824,13 @@ function pgBindTitlePopovers(scope) {
  * control or inside it hides it. One whose control was redrawn while it
  * showed (the SEO score once its analysis loads) has no control left to
  * hide it, with a mouse either: its box is removed.
+ * A callout a switch folds out (.collapse.popover) is part of the form, not
+ * a hint: no control describes it, and it stays.
  */
 function pgTouchHidesTitlePopovers(event) {
 
     var target = event.target;
-    var shown = document.querySelectorAll('.popover.show[id], .tooltip.show[id]');
+    var shown = document.querySelectorAll('.popover.show[id]:not(.collapse), .tooltip.show[id]');
 
     for (var i = 0; i < shown.length; i++) {
         var tip = shown[i];

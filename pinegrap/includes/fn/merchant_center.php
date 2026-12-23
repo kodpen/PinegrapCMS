@@ -555,6 +555,15 @@ function pg_merchant_product_input($item, $language, $country)
 
     if (isset($item['sale_price']) && ($item['sale_price'] !== null)) {
         $attributes['salePrice'] = pg_merchant_amount($item['sale_price'], $item['currency']);
+
+        // When the offer ends (pg_product_feed_sale_window()): Merchant Center
+        // goes back to the price by itself, not at the next push.
+        if (!empty($item['sale_window'])) {
+            $attributes['salePriceEffectiveDate'] = array(
+                'startTime' => gmdate('Y-m-d\TH:i:s\Z', $item['sale_window'][0]),
+                'endTime'   => gmdate('Y-m-d\TH:i:s\Z', $item['sale_window'][1]),
+            );
+        }
     }
 
     $attributes['availability'] = pg_merchant_availability($item['availability']);

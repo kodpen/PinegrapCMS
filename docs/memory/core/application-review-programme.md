@@ -20,6 +20,8 @@ module: application_programs
 - `custom_form.php` refuses a new entry or a new draft with the programme's `texts.outside` (fallback "This form does not take entries at the moment.").
 - A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it until the close, a forms manager always.
 
+- The status pill says "Planned" before the opening time and "Closed" past the closing time (`pg_application_program_status_pill()`); the stored status stays 1.
+
 ## What happens after the save?
 - A completed submission gets its `application_entries` row in the open programme, whichever path completes it (`application-entry-paths.md`). Eligibility never refuses: a failing entry is saved and marked not eligible.
 

@@ -49,13 +49,13 @@ function test_course_press_refused()
 // (Z9) A quiz lesson is done only at or above its needed score.
 function test_course_quiz_score()
 {
-	pg_assert_true(pg_course_quiz_passed(null, 0), 'no quiz');
-	pg_assert_false(pg_course_quiz_passed(null, 70), 'no completed submission');
-	pg_assert_false(pg_course_quiz_passed(69, 70), 'below the score');
-	pg_assert_true(pg_course_quiz_passed(70, 70), 'at the score');
-	pg_assert_true(pg_course_quiz_passed(100, 70), 'above the score');
-	pg_assert_same(array(403, 'quiz'), _test_course_press(array('quiz_ok' => pg_course_quiz_passed(69, 70))));
-	pg_assert_same(null, _test_course_press(array('quiz_ok' => pg_course_quiz_passed(70, 70))));
+	pg_assert_true(pg_cf_quiz_passed(null, 0), 'no quiz');
+	pg_assert_false(pg_cf_quiz_passed(null, 70), 'no completed submission');
+	pg_assert_false(pg_cf_quiz_passed(69, 70), 'below the score');
+	pg_assert_true(pg_cf_quiz_passed(70, 70), 'at the score');
+	pg_assert_true(pg_cf_quiz_passed(100, 70), 'above the score');
+	pg_assert_same(array(403, 'quiz'), _test_course_press(array('quiz_ok' => pg_cf_quiz_passed(69, 70))));
+	pg_assert_same(null, _test_course_press(array('quiz_ok' => pg_cf_quiz_passed(70, 70))));
 }
 
 // (Z8) Two presses: the first writes the row, the second writes nothing

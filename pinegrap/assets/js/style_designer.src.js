@@ -46981,18 +46981,13 @@ const StyleDesigner = (function () {
 
                     // ── Price filter ─────────────────────────────────────
                     var _priceOn = !!_cfg.price_filter_enabled;
-                    var _priceStep = (_cfg.price_filter_step != null) ? parseInt(_cfg.price_filter_step, 10) : 1;
-                    if (!(_priceStep >= 1)) _priceStep = 1;
                     var _priceSection =
                         row(_sdT('Price filter'),
                             '<label class="sd-prop-switch">' +
                                 '<input type="checkbox" class="sd-sw-inp" id="sd-sw-price-enabled" data-sw-id="' + sid + '"' + (_priceOn ? ' checked' : '') + '>' +
                                 '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                             '</label>'
-                        ) +
-                        (_priceOn ? row(_sdT('Price step'),
-                            '<input type="number" class="form-control form-control-sm" id="sd-sw-price-step" data-sw-id="' + sid + '" value="' + _priceStep + '" min="1" max="10000">'
-                        ) : '');
+                        );
 
                     // ── Stock filter ─────────────────────────────────────
                     var _stockOn = !!_cfg.stock_filter_enabled;
@@ -49914,18 +49909,6 @@ const StyleDesigner = (function () {
                 var on = !!this.checked;
                 _patchSysCfg(sid, function (cfg) { cfg.price_filter_enabled = on; },
                     { afterSave: function () { render(); renderProperties(); } });
-            });
-        }
-        var priceStepEl = document.getElementById('sd-sw-price-step');
-        if (priceStepEl) {
-            priceStepEl.addEventListener('change', function () {
-                var sid = parseInt(this.dataset.swId, 10);
-                if (!sid) return;
-                var v = parseInt(this.value, 10);
-                if (!(v >= 1)) v = 1;
-                if (v > 10000) v = 10000;
-                this.value = v;
-                _patchSysCfg(sid, function (cfg) { cfg.price_filter_step = v; });
             });
         }
 
@@ -55225,13 +55208,12 @@ const StyleDesigner = (function () {
 
     // The price filter form (pg_catalog_price_filter_html()).
     /* @pg-site-output */
-    function _sdCatalogPriceFilterHtml(hidden, min, max, step) {
-        var st = parseInt(step, 10) || 0;
+    function _sdCatalogPriceFilterHtml(hidden, min, max) {
         return '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' + hidden
             + '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>'
-            + '<input type="number" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" min="0" step="' + st + '" style="max-width:100px">'
+            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" style="max-width:100px">'
             + '<span class="text-muted" aria-hidden="true">–</span>'
-            + '<input type="number" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" min="0" step="' + st + '" style="max-width:100px">'
+            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" style="max-width:100px">'
             + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>'
             + '</form>';
     }
@@ -55315,7 +55297,7 @@ const StyleDesigner = (function () {
         if (section === 'filters_offcanvas') {
             if (!c.price_filter_enabled && !c.stock_filter_enabled && !c.show_attribute_filters) return '';
             return _sdCatalogFiltersInnerHtml('pgFilters0', '',
-                c.price_filter_enabled ? _sdCatalogPriceFilterHtml('', '', '', Math.max(1, parseInt(c.price_filter_step, 10) || 1)) : '',
+                c.price_filter_enabled ? _sdCatalogPriceFilterHtml('', '', '') : '',
                 c.stock_filter_enabled ? _sdCatalogStockFilterHtml(0, !!c.stock_filter_default, c.stock_filter_default ? '' : 'stock=1') : '',
                 attrs());
         }
@@ -95918,6 +95900,64 @@ const StyleDesigner = (function () {
         return _loadSnapshots().some(function (one) { return one.id === id; });
     }
 
+    // The shared components a tree places: id => the name it was placed by.
+    function _sdTreeSharedNames(node, acc) {
+        acc = acc || {};
+        if (!node) return acc;
+        if (node.type === 'shared_ref') {
+            var sid = parseInt(node.props && node.props.sharedId, 10) || 0;
+            if (sid > 0) acc[sid] = String((node.props && node.props.sharedName) || '') || ('#' + sid);
+            return acc;
+        }
+        (node.children || []).forEach(function (child) { _sdTreeSharedNames(child, acc); });
+        return acc;
+    }
+
+    // What loading a snapshot does to the shared components, once the ones it
+    // holds are in the cache: `shared` the trees to put back (a component
+    // deleted since has no row to write), `back` the names of those that
+    // differ from what the site has, `gone` the names of the deleted ones its
+    // page places.
+    function _sdSnapshotShared(snap) {
+        var out = { shared: {}, back: [], gone: [] };
+        var here = function (sid) { return !!(_sharedCache[sid] && _sharedCache[sid].tree); };
+        Object.keys(snap.shared || {}).forEach(function (sid) {
+            if (!here(sid)) return;
+            try {
+                if (_sdSharedTreeJSON(JSON.parse(snap.shared[sid])) !== _sdSharedTreeJSON(_sharedCache[sid].tree)) {
+                    out.back.push(_sharedCache[sid].name || ('#' + sid));
+                }
+                out.shared[sid] = snap.shared[sid];
+            } catch (e) {}
+        });
+        var placed = _sdTreeSharedNames(snap.tree);
+        Object.keys(placed).forEach(function (sid) { if (!here(sid)) out.gone.push(placed[sid]); });
+        return out;
+    }
+
+    // The question before a snapshot is loaded: whose design it is when it is
+    // another one's, and what `_sdSnapshotShared()` found.
+    function _sdSnapshotQuestion(snap, shared, designName) {
+        var lines = [_sdT('This will replace your current work. Are you sure?')];
+        if (snap.styleName && designName && snap.styleName !== designName) {
+            lines.push(_sdT('This snapshot was taken in the design "{var}".', snap.styleName));
+        }
+        if (shared.back.length) {
+            lines.push(_sdT('These shared components go back too; once you publish, on every page that shows them: {var}.', shared.back.join(', ')));
+        }
+        if (shared.gone.length) {
+            lines.push(_sdT('Deleted since, so they do not come back: {var}.', shared.gone.join(', ')));
+        }
+        return lines.join('\n\n');
+    }
+
+    // A snapshot the person asked for, said when the browser did not keep it.
+    function _sdSnapshotTake(name) {
+        if (saveSnapshot(name)) return true;
+        sdToast(esc(_sdT('The snapshot was not kept: this browser\'s storage for this site may be full. Delete older snapshots and try again.')), 'error', 0);
+        return false;
+    }
+
     // The Variables tab's input set to a whole model: the next save writes it.
     function _sdVarsInputSet(model) {
         var input = document.getElementById('sd-style-variables');
@@ -96314,7 +96354,7 @@ const StyleDesigner = (function () {
             if (newBtn) newBtn.addEventListener('click', function() {
                 var name = window.prompt(_sdT('Snapshot name:'));
                 if (!name || !name.trim()) return;
-                saveSnapshot(name.trim());
+                _sdSnapshotTake(name.trim());
                 renderList();
             });
 
@@ -96348,24 +96388,36 @@ const StyleDesigner = (function () {
                         ? _readAutosaveAsSnapshot()
                         : _loadSnapshots().filter(function(s) { return s.id === id; })[0];
                     if (!snap) return;
-                    if (!window.confirm(_sdT('This will replace your current work. Are you sure?'))) return;
-                    // saveState() captures the current state (tree + assets
-                    // + shared) so the user can Ctrl+Z back to where they
-                    // were before the snapshot replaced everything.
-                    saveState();
-                    // Restore the captured assets + shared cache BEFORE the
-                    // tree replace, so the first render paints with the
-                    // snapshot's exact styles + components. Missing fields
-                    // (older v1 snapshots) are no-ops — nothing breaks.
-                    if (snap.assets) _restoreAssetFields(snap.assets);
-                    if (snap.shared) _restoreShared(snap.shared);
-                    if (snap.vars) _sdVarsInputSet(snap.vars);
-                    _replaceTreeWithPrefetch(cloneTree(snap.tree), {
-                        selectedNodeId: snap.selectedNodeId || null
-                    });
-                    // A snapshot with its own variables model has put it back.
-                    if (!snap.vars) _sdVarsLoadStep();
-                    closePanel();
+                    var pageKey = _activeKey;
+                    var go = function () {
+                        // Another tab opened while the components were read.
+                        if (_activeKey !== pageKey) return;
+                        var shared = _sdSnapshotShared(snap);
+                        var nameEl = document.querySelector('[name="name"]');
+                        if (!window.confirm(_sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : ''))) return;
+                        // saveState() captures the current state (tree + assets
+                        // + shared) so the user can Ctrl+Z back to where they
+                        // were before the snapshot replaced everything.
+                        saveState();
+                        // Restore the captured assets + shared cache BEFORE the
+                        // tree replace, so the first render paints with the
+                        // snapshot's exact styles + components. Missing fields
+                        // (older v1 snapshots) are no-ops — nothing breaks.
+                        if (snap.assets) _restoreAssetFields(snap.assets);
+                        _restoreShared(shared.shared);
+                        if (snap.vars) _sdVarsInputSet(snap.vars);
+                        _replaceTreeWithPrefetch(cloneTree(snap.tree), {
+                            selectedNodeId: snap.selectedNodeId || null
+                        });
+                        // A snapshot with its own variables model has put it back.
+                        if (!snap.vars) _sdVarsLoadStep();
+                        closePanel();
+                    };
+                    // The question names the components that go back, so those
+                    // this session has not read yet are read first.
+                    var unread = Object.keys(_sdTreeSharedNames(snap.tree)).concat(Object.keys(snap.shared || {}))
+                        .map(Number).filter(function (sid, i, all) { return sid > 0 && !_sharedCache[sid] && all.indexOf(sid) === i; });
+                    prefetchShared(unread, go);
                 });
             });
 
@@ -96440,6 +96492,20 @@ const StyleDesigner = (function () {
         return '';
     }
 
+    // The question before a revision is loaded: its tree alone comes back, and
+    // what the tree needs that was deleted since (pg_page_revision_gone())
+    // does not.
+    function _sdRevisionQuestion(rev) {
+        var lines = [
+            _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
+            _sdT('The page\'s title, description, address and folder, and the content of its shared components, stay as they are now.')
+        ];
+        if (rev.gone && rev.gone.length) {
+            lines.push(_sdT('Deleted since, so they do not come back: {var}.', rev.gone.join(', ')));
+        }
+        return lines.join(' ');
+    }
+
     function _sdRevisionRestore(pageId, no, done) {
         var refusal = _sdRevisionLoadRefusal();
         if (refusal) {
@@ -96464,10 +96530,10 @@ const StyleDesigner = (function () {
             if (typeof window.pgConfirm === 'function') {
                 window.pgConfirm({
                     title: _sdT('Load revision #{var}?', no),
-                    message: _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
+                    message: _sdRevisionQuestion(rev),
                     confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
                 }).then(function (ok) { if (ok) go(); });
-            } else if (window.confirm(_sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'))) {
+            } else if (window.confirm(_sdRevisionQuestion(rev))) {
                 go();
             }
         });
@@ -96942,9 +97008,149 @@ const StyleDesigner = (function () {
         // target CSS file BEFORE prepareFormData runs — that way the file
         // body the form serialises out (and the post-save iframe refresh)
         // already includes the auto-appended rules.
-        _flushPendingOverlays(function () {
-            _saveAjaxImpl(opts, form);
+        var _go = function (saveOpts) {
+            _flushPendingOverlays(function () {
+                _saveAjaxImpl(saveOpts, form);
+            });
+        };
+        if (_sdSaveLost) _sdSaveLostAsk(opts, form, _go);
+        else _go(opts);
+    }
+
+    // ── A save whose answer was lost
+    // The save the server may have stored although its answer never came:
+    // { key, take(data), tell(data, opts) }, null when the last one was
+    // answered. Its key names it to the server (pg_panel_sent_once()).
+    var _sdSaveLost = null;
+
+    // What a save found that way left to do once the later changes are saved:
+    // the edit address of a new design, the page ids by the tabs' old keys
+    // and its messages. Null when there is none.
+    var _sdSaveMove = null;
+
+    function _sdSaveMoveNone() {
+        return { url: '', ids: {}, warnings: [], notes: [] };
+    }
+
+    function _sdSaveKey() {
+        return Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+            return ('0' + byte.toString(16)).slice(-2);
+        }).join('');
+    }
+
+    // Asks the server for the answer that was lost before anything is sent
+    // again. Stored: the tabs take the ids in, and only what was changed
+    // since is saved (go()). Not stored: the save runs as it is now.
+    function _sdSaveLostAsk(opts, form, go) {
+        var lost = _sdSaveLost;
+        var btn = opts.button || document.getElementById('sd-ajax-save');
+        var stop = function (text, ms) {
+            _sdSaveButtonBusy(btn, false);
+            sdToast(text, 'error', ms);
+            if (typeof opts.onError === 'function') opts.onError();
+        };
+        var fd = new FormData();
+        ['token', 'id'].forEach(function (n) {
+            var el = form.querySelector('input[name="' + n + '"]');
+            if (el) fd.append(n, el.value);
         });
+        fd.append('ajax', '1');
+        fd.append('send_key', lost.key);
+        fd.append('sent_before', '1');
+        _sdSaveButtonBusy(btn, true);
+        fetch(form.action, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        }).then(_sdSaveReply).then(function (res) {
+            if (res.data && res.data.code === 'not_stored') {
+                _sdSaveButtonBusy(btn, false);
+                go(opts);
+                return;
+            }
+            if (!res.data || res.data.status !== 'success') {
+                stop('<strong>' + esc(_sdT('It could not be saved:')) + '</strong><br>' + esc(_sdSaveRefusal(res)));
+                return;
+            }
+            _sdSaveLost = null;
+            _sdSaveButtonBusy(btn, false);
+            lost.take(res.data);
+            _sdSharedCatchEdits();
+            if (!isDirty() && !Object.keys(_sharedDirty).length) {
+                lost.tell(res.data, opts);
+                return;
+            }
+            _sdSaveFound(res.data, form);
+            go(_sdSaveOptsRenamed(opts, res.data.pages));
+        }).catch(function () {
+            stop(esc(_sdT('Network error — the changes could not be saved.')), 5000);
+        });
+    }
+
+    // A save found stored, with changes still to save: a new design is saved
+    // as the stored one from here on. What the later save has to tell and to
+    // do for it waits in _sdSaveMove.
+    function _sdSaveFound(data, form) {
+        var was = _sdSaveMove || _sdSaveMoveNone();
+        var ids = Object.assign({}, was.ids);
+        (Array.isArray(data.pages) ? data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) ids[m.key] = m.page_id; });
+        _sdSaveMove = {
+            url: data.redirect_url || was.url,
+            ids: ids,
+            warnings: was.warnings.concat(Array.isArray(data.warnings) ? data.warnings : []),
+            notes: was.notes.concat(Array.isArray(data.notes) ? data.notes : [])
+        };
+        if (!data.redirect_url) return;
+        form.action = data.redirect_url;
+        var id = form.querySelector('input[name="id"]');
+        if (id) id.value = data.style_id;
+    }
+
+    // The options of a save asked for before its new pages got their ids
+    // (`pages`, the answer's): the pages held back go by their new keys, and
+    // the caller is told of every page by the key it knows.
+    function _sdSaveOptsRenamed(opts, pages) {
+        var now = {}, before = {}, out = {};
+        (Array.isArray(pages) ? pages : []).forEach(function (m) {
+            if (!m.key || !(m.page_id > 0)) return;
+            now[m.key] = 'p' + m.page_id;
+            before['p' + m.page_id] = m.key;
+        });
+        Object.keys(opts).forEach(function (k) { out[k] = opts[k]; });
+        if (Array.isArray(opts.hold)) out.hold = opts.hold.map(function (k) { return now[k] || k; });
+        ['successMessage', 'reportSaved', 'onSuccess'].forEach(function (name) {
+            if (typeof opts[name] !== 'function') return;
+            out[name] = function (data) {
+                var told = Object.assign({}, data);
+                if (Array.isArray(data.pages)) {
+                    told.pages = data.pages.map(function (m) { return Object.assign({}, m, { key: before[m.key] || m.key }); });
+                }
+                return opts[name](told);
+            };
+        });
+        return out;
+    }
+    // ── end of a save whose answer was lost
+
+    // The save's answer: its JSON (null when it is not JSON) and its status.
+    function _sdSaveReply(r) {
+        return r.text().then(function (txt) {
+            var data = null;
+            try { data = JSON.parse(txt); } catch (e) {}
+            return { ok: r.ok, status: r.status, data: data, raw: txt };
+        });
+    }
+
+    // Why a save was refused. A 200 that is not the editor's JSON is a
+    // screen the panel drew instead: the session ended (the token check's
+    // page) or the sign-in page, typically after another user signed in here.
+    function _sdSaveRefusal(res) {
+        return (res.data && res.data.message)
+            ? res.data.message
+            : (!res.ok ? _sdT('Server error ({var}).', res.status)
+                       : (res.data ? _sdT('Publishing failed.')
+                                   : _sdT('The server did not answer as the editor expects: your session may have ended, or another user signed in on this browser. Sign in again in another browser tab and save again. If it is still refused, reload the editor and load the Autosave from History.')));
     }
 
     // A save's warnings (a page saved under another name, a form notice not
@@ -97040,6 +97246,84 @@ const StyleDesigner = (function () {
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
+        var _asHold = _pgSaveHold;
+        // A save the server says it never stored goes again under its key.
+        var _asSendKey = _sdSaveLost ? _sdSaveLost.key : _sdSaveKey();
+        _sdSaveLost = null;
+
+        // The answer taken in: new tabs learn their page ids, every baseline
+        // resets, the dirty dots clear. What was changed while the save was
+        // on its way was not in it and stays unsaved.
+        var _take = function (data) {
+            var _asStore = _sdAutosaveStore();
+            if (_asStore) _sdAutosaveForget(_asStore, _asSid, _asPageKeys, _asSaveStart);
+            _pgSaveHold = _asHold;
+            var _changedOn = _pgChangedSince(_asSent);
+            _pgTabsAfterSave(data);
+            _pgKeepUnsaved(_changedOn);
+            _pgSaveHold = {};
+        };
+
+        // What the save did, told on screen and to the caller. `take` is left
+        // out when the answer was taken in before.
+        var _tell = function (data, opts, take) {
+            // successMessage may be worked out from what the server did.
+            var _okMsg = (typeof opts.successMessage === 'function') ? opts.successMessage(data) : opts.successMessage;
+            var _okDur = _okMsg ? 4500 : 2500;
+            var _keptDraft = _asDraft && (Array.isArray(data.pages) ? data.pages : []).some(function (m) { return m && m.key === _asKey && m.draft; });
+            if (!_okMsg && _keptDraft) {
+                _okMsg = _liveToo ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
+                                  : _sdT('Saved. This page is a draft, off the site.');
+                _okDur = _liveToo ? 4500 : 2500;
+            }
+            // The canvas's classic system regions are drawn from the saved pages.
+            _sdLegacyRegionForget();
+            // Update last-modified statusbar label without a full page reload
+            var _lmLabel = document.getElementById('sd-last-modified-label');
+            if (_lmLabel && data.saved_ts && data.saved_by) {
+                var _lmDate = new Date(data.saved_ts * 1000);
+                var _lmStr  = _lmDate.toLocaleString(_sdLocale(), { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+                _lmLabel.textContent = _sdT('Saved {var:1} by {var:2}', [_lmStr, data.saved_by]);
+            }
+            if (take) take(data);
+            var _move = _sdSaveMove || _sdSaveMoveNone();
+            _sdSaveMove = null;
+            var _moveUrl = data.redirect_url || _move.url;
+            var _redir = !!_moveUrl;
+            var _legalMap = Object.assign({}, _move.ids);
+            (Array.isArray(data.pages) ? data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) _legalMap[m.key] = m.page_id; });
+            var _legal = _sdSiteLegalAfterSave(_legalMap, _redir);
+            // opts.reportSaved: the Publish sheet lists the result
+            // itself while it is open, so no toast repeats it. Both come
+            // after the tabs took the reply in: a new page has its id
+            // and a renamed one its new address for "View page".
+            // A first save moves to the edit address 400 ms later (below):
+            // the sheet's result would go with this page, so the success
+            // line and "View page" are carried to the editor it opens, and
+            // the sheet keeps its progress until then.
+            var _ok = null;
+            if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(data))) {
+                _ok = { text: _okMsg || _pgSavedMessage(data), view: _pgSavedViewUrl(_pgActivePage(), data), ms: _okDur };
+                if (!_redir) _sdSavedToast(_ok.text, _ok.view, _ok.ms);
+            }
+            // A content editor's save may start, replace or withdraw a
+            // waiting change: the tabs' marks are read again.
+            if (_sdIsContentLevel()) _pgContentChangesLoad(false);
+            var _warnings = _move.warnings.concat(Array.isArray(data.warnings) ? data.warnings : []);
+            var _notes = _move.notes.concat(Array.isArray(data.notes) ? data.notes : []);
+            // Server may request a redirect (used by add_system_style after creating
+            // a new record so the user lands on the edit page). The warnings and
+            // notes are shown there, since a toast here lives only until the
+            // page goes (a page saved under another address than its tab's).
+            if (_redir) _sdCarrySaveMessages(_warnings, _notes, _ok);
+            else _sdShowSaveMessages(_warnings, _notes);
+            if (typeof opts.onSuccess === 'function') opts.onSuccess(data);
+            // Skip the unload-warn dialog — everything was just saved.
+            if (_redir) {
+                _suppressUnloadWarn = true;
+                _legal.then(function () { setTimeout(function () { window.location.href = _moveUrl; }, 400); });
+            }
+        };
 
         // The button is off for the duration of the request to prevent
         // double-submits on slow connections. Restore on completion.
@@ -97052,6 +97336,7 @@ const StyleDesigner = (function () {
         // path (vs. the delete path).
         if (!fd.has('submit_save')) fd.append('submit_save', 'Save');
         fd.append('ajax', '1');
+        fd.append('send_key', _asSendKey);
 
         // The widget trees first, then the page: the server derives a custom
         // form's fields from the widget tree it finds stored.
@@ -97063,87 +97348,16 @@ const StyleDesigner = (function () {
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
             });
         })
-        .then(function (r) {
-            return r.text().then(function (txt) {
-                var data = null;
-                try { data = JSON.parse(txt); } catch (e) {}
-                return { ok: r.ok, status: r.status, data: data, raw: txt };
-            });
-        })
+        .then(_sdSaveReply)
         .then(function (res) {
             _sdSaveButtonBusy(btn, false);
             if (res.data && res.data.status === 'success') {
-                var _asStore = _sdAutosaveStore();
-                if (_asStore) _sdAutosaveForget(_asStore, _asSid, _asPageKeys, _asSaveStart);
-                // successMessage may be worked out from what the server did.
-                var _okMsg = (typeof opts.successMessage === 'function') ? opts.successMessage(res.data) : opts.successMessage;
-                var _okDur = _okMsg ? 4500 : 2500;
-                var _keptDraft = _asDraft && (Array.isArray(res.data.pages) ? res.data.pages : []).some(function (m) { return m && m.key === _asKey && m.draft; });
-                if (!_okMsg && _keptDraft) {
-                    _okMsg = _liveToo ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
-                                      : _sdT('Saved. This page is a draft, off the site.');
-                    _okDur = _liveToo ? 4500 : 2500;
-                }
-                // The canvas's classic system regions are drawn from the saved pages.
-                _sdLegacyRegionForget();
-                // Update last-modified statusbar label without a full page reload
-                var _lmLabel = document.getElementById('sd-last-modified-label');
-                if (_lmLabel && res.data.saved_ts && res.data.saved_by) {
-                    var _lmDate = new Date(res.data.saved_ts * 1000);
-                    var _lmStr  = _lmDate.toLocaleString(_sdLocale(), { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
-                    _lmLabel.textContent = _sdT('Saved {var:1} by {var:2}', [_lmStr, res.data.saved_by]);
-                }
-                // New tabs learn their page ids, every baseline resets, the
-                // dirty dots clear. What was changed while the save was on
-                // its way was not in it and stays unsaved.
-                var _changedOn = _pgChangedSince(_asSent);
-                _pgTabsAfterSave(res.data);
-                _pgKeepUnsaved(_changedOn);
-                _pgSaveHold = {};
-                var _legalMap = {};
-                (Array.isArray(res.data.pages) ? res.data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) _legalMap[m.key] = m.page_id; });
-                var _legal = _sdSiteLegalAfterSave(_legalMap, !!res.data.redirect_url);
-                // opts.reportSaved: the Publish sheet lists the result
-                // itself while it is open, so no toast repeats it. Both come
-                // after the tabs took the reply in: a new page has its id
-                // and a renamed one its new address for "View page".
-                // A first save moves to the edit address 400 ms later (below):
-                // the sheet's result would go with this page, so the success
-                // line and "View page" are carried to the editor it opens, and
-                // the sheet keeps its progress until then.
-                var _redir = !!res.data.redirect_url;
-                var _ok = null;
-                if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data))) {
-                    _ok = { text: _okMsg || _pgSavedMessage(res.data), view: _pgSavedViewUrl(_pgActivePage(), res.data), ms: _okDur };
-                    if (!_redir) _sdSavedToast(_ok.text, _ok.view, _ok.ms);
-                }
-                // A content editor's save may start, replace or withdraw a
-                // waiting change: the tabs' marks are read again.
-                if (_sdIsContentLevel()) _pgContentChangesLoad(false);
-                var _warnings = Array.isArray(res.data.warnings) ? res.data.warnings : [];
-                var _notes = Array.isArray(res.data.notes) ? res.data.notes : [];
-                // Server may request a redirect (used by add_system_style after creating
-                // a new record so the user lands on the edit page). The warnings and
-                // notes are shown there, since a toast here lives only until the
-                // page goes (a page saved under another address than its tab's).
-                if (_redir) _sdCarrySaveMessages(_warnings, _notes, _ok);
-                else _sdShowSaveMessages(_warnings, _notes);
-                if (typeof opts.onSuccess === 'function') opts.onSuccess(res.data);
-                // Skip the unload-warn dialog — everything was just saved.
-                if (res.data.redirect_url) {
-                    _suppressUnloadWarn = true;
-                    _legal.then(function () { setTimeout(function () { window.location.href = res.data.redirect_url; }, 400); });
-                }
+                _tell(res.data, opts, _take);
                 return;
             }
-            // A 200 that is not the editor's JSON is a screen the panel drew
-            // instead: the session ended (the token check's page) or the
-            // sign-in page, typically after another user signed in here.
-            var msg = (res.data && res.data.message)
-                        ? res.data.message
-                        : (!res.ok ? _sdT('Server error ({var}).', res.status)
-                                   : (res.data ? _sdT('Publishing failed.')
-                                               : _sdT('The server did not answer as the editor expects: your session may have ended, or another user signed in on this browser. Sign in again in another browser tab and save again. If it is still refused, reload the editor and load the Autosave from History.')));
+            // A gateway that gave up says nothing of what the server did.
+            if (!res.data && (res.status === 502 || res.status === 504)) _sdSaveLost = { key: _asSendKey, take: _take, tell: _tell };
+            var msg = _sdSaveRefusal(res);
             // Stays until closed: the message can list many pages and is
             // what the user needs to fix before saving again.
             sdToast('<strong>' + esc(_asDraft ? _sdT('It could not be saved:') : _sdT('It could not be published:')) + '</strong><br>' + esc(msg), 'error');
@@ -97151,6 +97365,7 @@ const StyleDesigner = (function () {
         })
         .catch(function () {
             _sdSaveButtonBusy(btn, false);
+            _sdSaveLost = { key: _asSendKey, take: _take, tell: _tell };
             sdToast(_asDraft ? _sdT('Network error — the changes could not be saved.') : _sdT('Network error — the changes could not be published.'), 'error', 5000);
             _abandon();
         });
@@ -97168,11 +97383,16 @@ const StyleDesigner = (function () {
     // incoming page's set in, so nothing else in the file has to know that
     // more than one page exists.
 
+    // A page's draft state and its times, which a save's answer writes.
+    function _pgStateOf(p) {
+        return { page_draft: p.page_draft, page_publish_at: p.page_publish_at, page_unpublish_at: p.page_unpublish_at };
+    }
+
     // What a save sends, as the dirty checks read it: each page, and the
     // design's own settings.
     function _pgSentMark() {
         _pgReadFieldsIntoPage(_pgActivePage());
-        return { style: _pgStyleJSON(), pages: _pages.map(function (p) { return { page: p, sent: _pgBaselineOf(p) }; }) };
+        return { style: _pgStyleJSON(), pages: _pages.map(function (p) { return { page: p, sent: _pgBaselineOf(p), name: p.page_name, state: _pgStateOf(p) }; }) };
     }
 
     // The pages, and whether the design's settings, that differ now from what
@@ -97182,13 +97402,22 @@ const StyleDesigner = (function () {
         return {
             style: _pgStyleJSON() !== mark.style ? mark.style : null,
             pages: mark.pages.filter(function (m) { return _pages.indexOf(m.page) !== -1 && _pgBaselineOf(m.page) !== m.sent; })
+                             .map(function (m) { return { page: m.page, sent: m.sent, name: m.name, was: m.state, now: _pgStateOf(m.page) }; })
         };
     }
 
-    // Those stay unsaved after the save: their baseline is what was sent.
+    // Those stay unsaved after the save: their baseline is what was sent, the
+    // name on the site too, and a state chosen since is not the answer's.
     function _pgKeepUnsaved(changed) {
         if (changed.style !== null) _styleBaseline = changed.style;
-        changed.pages.forEach(function (m) { m.page.baseline = m.sent; });
+        changed.pages.forEach(function (m) {
+            m.page.baseline = m.sent;
+            if (m.page.page_id > 0) m.page.savedName = m.name;
+            Object.keys(m.now).forEach(function (k) {
+                if (m.now[k] !== m.was[k]) m.page[k] = m.now[k];
+            });
+        });
+        if (changed.pages.length) _pgSyncDraftBox(_pgActivePage());
         if (changed.style !== null || changed.pages.length) _pgTabsRender();
     }
 
@@ -104317,7 +104546,7 @@ const StyleDesigner = (function () {
             (_sdStyleGuideReady() ? { id: 'act_style_guide', label: _sdT('Style guide'), icon: 'bi-journal-richtext', hint: _sdT('Preview'), action: function() { _sdStyleGuideOpen(); } } : null),
             { id: 'act_pages', label: _sdT('Pages'), icon: 'bi-files', hint: 'Ctrl+P', action: function() { _pgPagesOpen(); } },
             (_pgPagesHost().canAdd() ? { id: 'act_new_collection', label: _sdT('New collection with pages'), icon: 'bi-collection', meta: _sdT('Pages'), action: function() { _pgPagesOpen('collection'); } } : null),
-            { id: 'act_snapshot', label: _sdT('Take a Snapshot'), icon: 'bi-camera', action: function() { var n = window.prompt(_sdT('Snapshot name:')); if (n && n.trim()) saveSnapshot(n.trim()); } },
+            { id: 'act_snapshot', label: _sdT('Take a Snapshot'), icon: 'bi-camera', action: function() { var n = window.prompt(_sdT('Snapshot name:')); if (n && n.trim()) _sdSnapshotTake(n.trim()); } },
             // ── Selection ───────────────────────────────────────────
             { id: 'act_select_body', label: _sdT('Select the Body'), icon: 'bi-filetype-html', action: function() {
                 if (!tree) return;

@@ -21,6 +21,7 @@ module: mail_queue
 - Application reminders ignore the answer, but run in the general job, where the queue takes them.
 
 ## What was left?
-- Issues: #18247 (order cancellation, gift card error, Sage and chat e-mails not queued), #18248 (no scheduled job: a refused e-mail is lost untold), #18249 (the failure notice asks the dead server again), #18250 (a refused confirmation uses up the day's one try), #18251 (the API's new user).
+- A refused e-mail with no scheduled job, the notice through a dead server and the day's one confirmation: `core/mail-refused-kept.md`.
+- Issues: #18247 (order cancellation, gift card error, Sage and chat e-mails not queued), #18251 (the API's new user).
 
 Related: docs/memory/core/mail-queue-sending-hunt.md, docs/memory/core/mail-failure-reason.md

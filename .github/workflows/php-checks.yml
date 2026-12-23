@@ -35,6 +35,18 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the runs of its older push. Only
+# "synchronize" cancels: any other event leaves the head where it is, and a
+# cancelled run would stay on that head (docs/memory/workflow/ci-outdated-runs.md).
+# A push to main or development has a group of its own, the run's id: in a
+# shared group GitHub cancels a run that still waits when a newer one joins,
+# whatever cancel-in-progress says. So has a draft, whose jobs are all
+# skipped: its run can start beside the one of "ready_for_review" and must not
+# cancel it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/')) && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
 jobs:
   checks:
     name: lint, consistency checks, unit tests and JS syntax (PHP 8.6, Node 24)
@@ -288,10 +300,12 @@ jobs:
   # wake on it. Skipped in silence while the repository has no
   # PG_WS_SITE / PG_WS_CHANNEL / PG_WS_CI_KEY / PG_WS_CI_SECRET secrets, and
   # it never fails the run: the channel is a convenience, not a gate.
+  # !cancelled(): a failed check is reported, a run cancelled for a newer push
+  # is not, which would read as red.
   channel:
     name: report to the agent channel
     needs: [checks, guards, php71]
-    if: ${{ always() && github.event_name == 'pull_request' && github.base_ref == 'development' && !github.event.pull_request.draft && needs.checks.result != 'skipped' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'development' && !github.event.pull_request.draft && needs.checks.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true

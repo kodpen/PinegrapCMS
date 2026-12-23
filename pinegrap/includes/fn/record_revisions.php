@@ -812,7 +812,8 @@ function pg_record_revision_value_text($list, $file_names, $rich = false)
 }
 
 /**
- * The History section shows the newest revisions of an item, up to this many.
+ * The History section shows an item's revisions this many at a time, the
+ * newest first.
  */
 define('PG_RECORD_REVISION_HISTORY_ROWS', 50);
 
@@ -913,6 +914,40 @@ function pg_record_revision_file_names($value_sets)
 }
 
 /**
+ * How many fields a revision holds an answer for that the form no longer
+ * has: nothing can show or restore those. Pure.
+ *
+ * @param array $fields form_fields rows: id
+ * @param array $values pg_record_revision_decode() of the revision
+ * @return int
+ */
+function pg_record_revision_removed_fields($fields, $values)
+{
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        $ids[(string) (int) $field['id']] = true;
+    }
+
+    return count(array_filter(array_diff_key((array) $values, $ids)));
+}
+
+/**
+ * The sentence for the answers of fields the form no longer has, '' for none.
+ *
+ * @param int $count pg_record_revision_removed_fields()
+ * @return string
+ */
+function pg_record_revision_removed_fields_text($count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return lang(array('string' => 'This revision also holds answers to fields the form no longer has ({var:1}). They cannot be brought back.', 'vars' => array((int) $count)));
+}
+
+/**
  * Fills the edit form with a revision's values (fields the revision has no
  * value for are emptied; files and signatures are left to the save) and
  * returns what the screen says about the fields that are not filled.
@@ -957,6 +992,12 @@ function pg_record_revision_load($liveform, $form_id, $page_id, $revision, $fill
         } elseif ($status === 'kept') {
             $notes[] = lang(array('string' => '{var:1}: not restored, the current value stays.', 'vars' => array(h($label))));
         }
+    }
+
+    $removed = pg_record_revision_removed_fields_text(pg_record_revision_removed_fields($fields, $values));
+
+    if ($removed !== '') {
+        $notes[] = $removed;
     }
 
     // A rows field's list goes to its rows editor, as far as its rows exist.
@@ -1026,9 +1067,29 @@ function pg_record_revision_source_label($source)
 }
 
 /**
+ * One page of the History list. Pure.
+ *
+ * @param array $rows      revision rows, newest first, read with one over the page size
+ * @param int   $before_no the number the page was asked below, 0 for the newest
+ * @return array rows, older (the number the next page is below, 0 when there
+ *               is none), newest (whether the list has newer rows to go back to)
+ */
+function pg_record_revision_history_page($rows, $before_no)
+{
+    list($shown, $more) = pg_page_revisions_page($rows, PG_RECORD_REVISION_HISTORY_ROWS);
+
+    return array(
+        'rows'   => $shown,
+        'older'  => $more ? (int) $shown[count($shown) - 1]['revision_no'] : 0,
+        'newest' => ((int) $before_no > 0),
+    );
+}
+
+/**
  * The History section of an item's edit screen: its revisions (who, when,
  * source) with Compare and Load, and the comparison of one revision with
- * the current values when asked for.
+ * the current values when asked for. The address's history_before pages
+ * back: only revisions below that number.
  *
  * @param int    $form_id
  * @param int    $page_id
@@ -1038,16 +1099,21 @@ function pg_record_revision_source_label($source)
  */
 function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $send_to)
 {
-    $form_id = (int) $form_id;
+    $form_id   = (int) $form_id;
+    $before_no = is_scalar($_GET['history_before'] ?? null) ? max(0, (int) $_GET['history_before']) : 0;
     $rows    = db_items(
         "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, user.user_username
          FROM record_revisions
          LEFT JOIN user ON user.user_id = record_revisions.user_id
-         WHERE record_revisions.form_id = '$form_id'
+         WHERE record_revisions.form_id = '$form_id'"
+            . (($before_no > 0) ? " AND record_revisions.revision_no < '$before_no'" : '') . "
          ORDER BY record_revisions.revision_no DESC
-         LIMIT " . PG_RECORD_REVISION_HISTORY_ROWS);
+         LIMIT " . (PG_RECORD_REVISION_HISTORY_ROWS + 1));
+    $page    = pg_record_revision_history_page($rows, $before_no);
+    $rows    = $page['rows'];
 
     $base = 'edit_submitted_form.php?id=' . $form_id . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : '');
+    $here = $base . (($before_no > 0) ? '&history_before=' . $before_no : '');
     $body = '';
 
     if (!$rows) {
@@ -1064,7 +1130,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                     <td>' . h(($row['user_username'] !== null && $row['user_username'] !== '') ? $row['user_username'] : lang('Unknown')) . '</td>
                     <td>' . h(pg_record_revision_source_label($row['source'])) . '</td>
                     <td class="text-end text-nowrap">
-                        <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>
+                        <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($here . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>
                         <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($base . '&revision=' . $no) . '">' . lang('Load') . '</a>
                     </td>
                 </tr>';
@@ -1083,6 +1149,20 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                     <tbody>' . $list . '</tbody>
                 </table>
             </div>';
+    }
+
+    $links = '';
+
+    if ($page['newest']) {
+        $links .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base) . '#history">' . lang('Show the newest revisions') . '</a>';
+    }
+
+    if ($page['older'] > 0) {
+        $links .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base . '&history_before=' . $page['older']) . '#history">' . lang('Show older revisions') . '</a>';
+    }
+
+    if ($links !== '') {
+        $body .= '<div class="d-flex flex-wrap gap-3 mt-5">' . $links . '</div>';
     }
 
     $revision = ((int) $compare_no > 0) ? pg_record_revision_get($form_id, $compare_no) : null;
@@ -1116,7 +1196,10 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
     $record  = json_decode((string) $revision['record_json'], true);
     $now     = (string) db_value("SELECT address_name FROM forms WHERE id = '" . (int) $form_id . "' LIMIT 1");
 
-    $rows = pg_record_revision_compare(pg_record_revision_form_fields($page_id), $values, $current);
+    $fields  = pg_record_revision_form_fields($page_id);
+    $removed = pg_record_revision_removed_fields_text(pg_record_revision_removed_fields($fields, $values));
+
+    $rows = pg_record_revision_compare($fields, $values, $current);
 
     array_unshift($rows, array(
         'label'    => lang('Address Name'),
@@ -1153,6 +1236,7 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
                 <tbody>' . $out . '</tbody>
             </table>
         </div>
+        ' . (($removed !== '') ? '<p class="pg-text-2">' . $removed . '</p>' : '') . '
         <a class="pg-button pg-button-quiet" href="' . h($base . '&revision=' . $no) . '">' . lang(array('string' => 'Load revision {var:1}', 'vars' => array($no))) . '</a>';
 }
 

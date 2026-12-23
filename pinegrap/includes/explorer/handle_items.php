@@ -243,6 +243,19 @@ function pg_explorer_move_status($moved, $errors)
     return ($moved > 0) ? 'partial' : 'error';
 }
 
+// A move's items as the screen names them, from the handler's rows of kind,
+// id and whether it came out of the bin.
+function pg_explorer_moved_items_answer($moved_items)
+{
+    $items = array();
+
+    foreach ($moved_items as $moved_item) {
+        $items[] = array('kind' => (string) $moved_item[0], 'id' => (int) $moved_item[1]);
+    }
+
+    return $items;
+}
+
 // The tree sidebar's children of one folder, loaded lazily as a branch
 // opens: the folders the person may see, with what the tree draws for each.
 function pg_explorer_handle_tree($type, $request, $user, $folders_that_user_has_access_to)
@@ -369,32 +382,15 @@ function pg_explorer_handle_create_file($type, $request, $user)
 
     $file_extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            design,
-            optimized,
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($parent_id) . "',
-            '" . e($file_extension) . "',
-            '0',
-            '0',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    $file_id = pg_file_record_new($file_path, $name, $file_extension, array(
+        'folder'    => $parent_id,
+        'size'      => 0,
+        'design'    => '0',
+        'optimized' => '0',
+        'user'      => (int) $user['id']));
 
-    $file_id = (int) mysqli_insert_id(db::$con);
-
-    // A file on the disk with no row is on no list and holds its name.
-    if ($file_id <= 0) {
-        @unlink($file_path);
-        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
     }
 
     pg_audit_record('create', 'files', $file_id);
@@ -445,31 +441,15 @@ function pg_explorer_handle_create_office($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
     }
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            design,
-            optimized,
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($parent_id) . "',
-            '" . e($kind) . "',
-            '" . e((int) filesize($file_path)) . "',
-            '0',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    $file_id = pg_file_record_new($file_path, $name, $kind, array(
+        'folder'    => $parent_id,
+        'size'      => (int) filesize($file_path),
+        'design'    => '0',
+        'optimized' => '0',
+        'user'      => (int) $user['id']));
 
-    $file_id = (int) mysqli_insert_id(db::$con);
-
-    if ($file_id <= 0) {
-        @unlink($file_path);
-        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
     }
 
     pg_audit_record('create', 'files', $file_id);
@@ -1059,6 +1039,9 @@ function pg_explorer_handle_move($type, $request, $user)
         'status' => pg_explorer_move_status($moved, $errors),
         'request' => $type,
         'moved' => $moved,
+        // Which of them, for the screen's Undo: an item that was refused, or
+        // was there already, has nothing to go back to.
+        'moved_items' => pg_explorer_moved_items_answer($moved_items),
         'errors' => $errors,
         'message' => $message));
 }

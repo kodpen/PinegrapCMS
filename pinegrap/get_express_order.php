@@ -3844,7 +3844,7 @@ function get_express_order_content($properties) {
                 </form>
                 <div class="cart_link" style="font-size: 90%">
                     ' . lang(array('string' => 'This {var:1} has been saved. To retrieve this {var:1} at a later time, please use this link:', 'vars' => h($shopping_cart_label))) . '<br />
-                    <a href="' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . h(get_page_name($page_id)) . '?r=' . $reference_code . '">' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . h(get_page_name($page_id)) . '?<wbr />r=' . $reference_code . '</a>
+                    <a href="' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . h(_pg_sw_page_base() . get_page_name($page_id)) . '?r=' . $reference_code . '">' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . h(_pg_sw_page_base() . get_page_name($page_id)) . '?<wbr />r=' . $reference_code . '</a>
                 </div>';
         
         // else the number of ship tos is 0, so there are no products in the cart, so output notice
@@ -4789,7 +4789,7 @@ function get_express_order_content($properties) {
                                 `rows`, # Backticks for reserved word.
                                 cols,
                                 information,
-                                rules
+                                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
                             FROM form_fields
                             WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
                             ORDER BY sort_order");
@@ -6148,7 +6148,7 @@ function get_express_order_content($properties) {
                 'time' => $time_fields,
             ));
 
-            $retrieve_order_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($page_id) . '?r=' . $reference_code;
+            $retrieve_order_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . _pg_sw_page_base() . get_page_name($page_id) . '?r=' . $reference_code;
 
             // Remember total so if the total changes after the customer submits the order, we can
             // forward the user back to review the new total.

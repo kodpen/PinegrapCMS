@@ -114,7 +114,8 @@ function pg_dashboard_v2_offer_rows($lists, $today, $limit = 5)
                 $days = lang('Open-ended');
                 $tone = 'good';
             } else {
-                $days = lang(array('string' => '{var:1} day{suffix:1} left', 'vars' => pg_format_number($left, 0), 'suffix' => ($left == 1) ? '' : 's'));
+                // Its last day is still a day it runs on.
+                $days = ($left === 0) ? lang('Ends today') : lang(array('string' => '{var:1} day{suffix:1} left', 'vars' => pg_format_number($left, 0), 'suffix' => ($left == 1) ? '' : 's'));
                 $tone = ($kind === 'expiring') ? (($left <= 3) ? 'bad' : 'warn') : 'good';
             }
 

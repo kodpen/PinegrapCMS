@@ -41,6 +41,10 @@ if (pg_list_edit_requested()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// While the shop moves to another base currency the amounts are converted
+// before they are shown.
+pg_base_move_settle('gift_cards');
+
 $liveform = new liveform('view_gift_cards');
 
 // What an operator can change on the list without opening the gift card.

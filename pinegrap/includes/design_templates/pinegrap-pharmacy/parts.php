@@ -720,7 +720,7 @@ $service_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_ti
                 $icon_tile($s['icon'], 'align-self-start mb-3'),
                 $heading('h3', $s['title'], 'prx-display h4 mb-2'),
                 $para($s['summary'], 'small text-body-secondary mb-3'),
-                $para($service_price($key), 'prx-price fw-bold mb-4'),
+                $para($service_price($key), 'prx-price text-nowrap fw-bold mb-4'),
                 $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
                     $link(lang('Read More'), '{{page:service_' . $key . '}}', 'btn btn-outline-primary'),
                     $service_action($key),

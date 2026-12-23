@@ -2295,6 +2295,65 @@ function pg_shipment_timeline_steps($addresses)
 }
 
 /**
+ * The shipping addresses on the customer's printed invoice
+ * (order_invoice_print.php). An order sent to one address prints it under
+ * "Shipping Address", and its parcel numbers below the totals. With several,
+ * every address is printed under its own number with its own parcels, and
+ * line_label is what a line prints to say where it goes: the number tells two
+ * people with one name apart. Pure.
+ *
+ * @param array $ship_tos rows with id, first_name, last_name, company,
+ *                        address_1, address_2, district, city, state,
+ *                        zip_code, country, phone_number
+ * @param array $parcels  rows with ship_to_id, number
+ * @return array addresses => id => {heading, line_label, lines, parcels};
+ *               parcels => the numbers printed with no address
+ */
+function pg_order_print_addresses(array $ship_tos, array $parcels)
+{
+    $several = (count($ship_tos) > 1);
+    $addresses = array();
+    $loose = array();
+
+    foreach (array_values($ship_tos) as $index => $ship_to) {
+        $name = trim(trim((string) ($ship_to['first_name'] ?? '')) . ' ' . trim((string) ($ship_to['last_name'] ?? '')));
+        $heading = lang('Shipping Address') . ($several ? ' ' . ($index + 1) : '');
+
+        $addresses[(int) $ship_to['id']] = array(
+            'heading'    => $heading,
+            'line_label' => $several ? $heading . (($name !== '') ? ': ' . $name : '') : '',
+            'lines'      => array_values(array_filter(array(
+                $name,
+                (string) ($ship_to['company'] ?? ''),
+                (string) ($ship_to['address_1'] ?? ''),
+                (string) ($ship_to['address_2'] ?? ''),
+                implode(' ', pg_legal_document_city_line($ship_to['zip_code'] ?? '', $ship_to['district'] ?? '', $ship_to['city'] ?? '', $ship_to['state'] ?? '')),
+                pg_order_view_country($ship_to['country'] ?? ''),
+                (string) ($ship_to['phone_number'] ?? ''),
+            ), 'strlen')),
+            'parcels'    => array(),
+        );
+    }
+
+    foreach ($parcels as $parcel) {
+        $number = trim((string) ($parcel['number'] ?? ''));
+        $ship_to_id = (int) ($parcel['ship_to_id'] ?? 0);
+
+        if ($number === '') {
+            continue;
+        }
+
+        if ($several && isset($addresses[$ship_to_id])) {
+            $addresses[$ship_to_id]['parcels'][] = $number;
+        } else {
+            $loose[] = $number;
+        }
+    }
+
+    return array('addresses' => $addresses, 'parcels' => $loose);
+}
+
+/**
  * Why a tracking number cannot be stored, as far as its text goes, or ''.
  * The order screen keeps an address's numbers in one comma-separated field
  * and splits it again on save, so a number with a comma in it would show as

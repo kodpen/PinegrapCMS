@@ -55,7 +55,7 @@ function test_explorer_upload_empty_read_is_not_sent()
 
 	pg_assert_contains("function uploadReadUsable(result) {\n        return (typeof result === 'string') && (result.indexOf('base64,') !== -1);\n    }", $screen);
 	pg_assert_contains("if (!uploadReadUsable(reader.result)) {\n                    failed++;\n                    toast(entry.file.name + ': ' + L.upload_read_failed, false);\n                    next();\n                    return;\n                }\n\n                api({\n                    type: 'explorer_backup_upload',", $screen, 'backups');
-	pg_assert_contains("if (!uploadReadUsable(reader.result)) {\n                        toast(file.name + ': ' + L.upload_read_failed, false);\n                        next();\n                        return;\n                    }\n\n                    api({\n                        type: 'explorer_upload',", $screen, 'folders');
+	pg_assert_contains("if (!uploadReadUsable(reader.result)) {\n                        toast(file.name + ': ' + L.upload_read_failed, false);\n                        next();\n                        return;\n                    }\n\n                    sendUpload([folderId, file.name, file.size,", $screen, 'folders');
 	pg_assert_contains("reader.onerror = function () { failed++; toast(entry.file.name + ': ' + L.upload_read_failed, false); next(); };", $screen, 'a backup read error is said');
 	pg_assert_contains("reader.onerror = function () { toast(file.name + ': ' + L.upload_read_failed, false); next(); };", $screen, 'a folder read error names the read');
 	pg_assert_contains("'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),", $screen);

@@ -1501,12 +1501,15 @@ if (pg_price_history_offer_pass_due()) {
 
 pg_job_part('marketplace_pricing_requeue');
 try {
-// A marketplace account whose price rules changed gets its listings queued
+// A marketplace account whose price rules changed, or whose prices were sent
+// with another tax than the shop charges now, gets its listings queued
 // again, a batch a statement, five seconds a tick until it is through
 // (includes/fn/marketplace_pricing_settings.php). A tick with nothing owed
-// reads one small file.
+// reads two small files, the accounts and the store country's tax rate.
 if (ECOMMERCE) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+
+    mp_pricing_requeue_tax_check();
 
     if (mp_pricing_requeue_due()) {
         mp_pricing_requeue_run(MP_PRICING_REQUEUE_BUDGET);

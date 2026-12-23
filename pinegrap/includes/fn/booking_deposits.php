@@ -250,7 +250,7 @@ function pg_booking_deposit_outcome($row, $now, $free)
 /**
  * The statement that marks the booking of a paid deposit order paid, with
  * what pg_booking_deposit_outcome() decided. Pure. paid_at is written once
- * and only when the order itself is paid (orders.paid_at > 0, as
+ * and only when the order itself is paid (pg_order_payment_settled_sql(), as
  * pg_form_payment_mark_paid_query()); the row must still have the status it
  * was read with.
  *
@@ -285,7 +285,7 @@ function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now, $s
     return array(
         'sql'    => 'UPDATE bookings INNER JOIN orders ON orders.id = bookings.order_id'
             . ' SET ' . $sets[(string) $outcome] . 'bookings.hold_until = 0, bookings.paid_at = ?, bookings.updated_at = ?'
-            . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND orders.paid_at > 0'
+            . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND ' . pg_order_payment_settled_sql()
             . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array($now, $now, $order_id, (string) $from),
     );
