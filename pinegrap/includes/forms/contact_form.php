@@ -1148,10 +1148,17 @@ function pg_contact_form_more_card($values)
         $switch_help = !empty($values['id']) ? '
                                             <div class="pg-field-help" id="affiliate_approved_hint">' . lang('The affiliate\'s offer code closes and opens with this switch, also one closed by hand. Recurring commissions from earlier sales go on.') . '</div>' : '';
 
+        $commissions_note = pg_affiliate_approval_commissions_note($values['affiliate_commission_count'] ?? 0);
+
+        if (($switch_help !== '') && ($commissions_note !== '')) {
+            $switch_help .= '
+                                            <div class="pg-field-help" id="affiliate_commissions_hint">' . h($commissions_note) . '</div>';
+        }
+
         $output .= pg_contact_form_fold('affiliate', lang('Affiliate Information'), 'bi-share', $line, $affiliate_open, '
                                         <div class="col-12 my-1">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (($switch_help !== '') ? ' aria-describedby="affiliate_approved_hint"' : '') . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (($switch_help !== '') ? ' aria-describedby="affiliate_approved_hint' . (($commissions_note !== '') ? ' affiliate_commissions_hint' : '') . '"' : '') . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
                                                 <label class="pg-text-2" for="affiliate_approved">' . lang('Approved') . '</label>
                                             </div>' . $switch_help . '
                                         </div>

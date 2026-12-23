@@ -149,6 +149,11 @@ if (!$_POST) {
 
     $stored_opt_in = $row['opt_in'];
 
+    // Told beside the Approved switch before a contact is approved.
+    if ((AFFILIATE_PROGRAM == true) && ($row['affiliate_approved'] != 1)) {
+        $row['affiliate_commission_count'] = pg_affiliate_commission_count($row['affiliate_code']);
+    }
+
     if ($sent) {
         // The form shows a refused date as typed, not the stored one.
         $row = pg_contact_form_redraw_values($row, $sent);

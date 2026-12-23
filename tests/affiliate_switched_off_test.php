@@ -83,11 +83,32 @@ function test_affiliate_switch_words()
 
 	pg_assert_contains('offer code closes and opens with this switch', $form, 'the words');
 	pg_assert_true($words !== '', 'the words are translated');
-	pg_assert_contains('aria-describedby="affiliate_approved_hint"', $form, 'the switch names them');
+	pg_assert_contains('aria-describedby="affiliate_approved_hint', $form, 'the switch names them');
 }
 
 // The sign-up form gives nobody a code that commissions already name.
 function test_affiliate_sign_up_leaves_a_code_with_commissions()
 {
 	pg_assert_contains("pg_aff_code_earned(\$liveform->get_field_value('affiliate_code'))", _affiliate_switched_off_source('affiliate_sign_up_form.php'), 'asked for a code that is not kept');
+}
+
+// Where the shop approves, it is told how many commissions the code carries.
+function test_affiliate_approval_names_the_commissions_of_the_code()
+{
+	pg_assert_same('', pg_affiliate_approval_commissions_note(0), 'none');
+	pg_assert_contains('3', pg_affiliate_approval_commissions_note(3), 'the count');
+	pg_assert_true(strpos(pg_affiliate_approval_commissions_note(1), '{var') === false, 'one, filled in');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/approve_affiliate_form.php');
+
+	$contact = array('email_address' => 'a@example.test', 'affiliate_code' => 'AYSE10');
+	$note = h(pg_affiliate_approval_commissions_note(3));
+
+	pg_assert_contains($note, pg_approve_affiliate_form_card($contact, false, 3), 'Approve Affiliate says it');
+	pg_assert_true(strpos(pg_approve_affiliate_form_card($contact, false, 0), 'approval_commissions') === false, 'not without commissions');
+	pg_assert_true(strpos(pg_approve_affiliate_form_card($contact, true, 3), 'approval_commissions') === false, 'not once approved');
+
+	pg_assert_contains('pg_affiliate_commission_count($row[\'affiliate_code\'])', _affiliate_switched_off_source('approve_affiliate.php'), 'counted for the screen');
+	pg_assert_contains('pg_affiliate_commission_count($row[\'affiliate_code\'])', _affiliate_switched_off_source('edit_contact.php'), 'counted for Edit Contact');
+	pg_assert_contains("pg_affiliate_approval_commissions_note(\$values['affiliate_commission_count'] ?? 0)", _affiliate_switched_off_source('includes/forms/contact_form.php'), 'Edit Contact says it');
 }

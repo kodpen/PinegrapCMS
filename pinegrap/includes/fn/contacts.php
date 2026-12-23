@@ -2811,6 +2811,42 @@ function pg_affiliate_commission_owed($affiliate_code)
 }
 
 /**
+ * How many commissions name a code, whatever their status.
+ *
+ * @param mixed $affiliate_code contacts.affiliate_code
+ * @return int
+ */
+function pg_affiliate_commission_count($affiliate_code)
+{
+    $affiliate_code = trim((string) $affiliate_code);
+
+    if ($affiliate_code === '') {
+        return 0;
+    }
+
+    $result = db_q("SELECT COUNT(*) AS number FROM commissions WHERE affiliate_code = ?", array($affiliate_code)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    return (int) ($row['number'] ?? 0);
+}
+
+/**
+ * What the staff are told where they approve an affiliate whose code
+ * commissions name already. Pure but for lang().
+ *
+ * @param int $count pg_affiliate_commission_count()
+ * @return string plain text, '' without commissions
+ */
+function pg_affiliate_approval_commissions_note($count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return lang(array('string' => 'Commissions that already name this affiliate code: {var:1}. Approving gives them to this person.', 'vars' => array((string) (int) $count)));
+}
+
+/**
  * The affiliate's part of My Account: whole for an approved affiliate;
  * without the link, and saying so, for one who is switched off while a
  * commission is still to be paid; not shown otherwise. Pure but for lang().

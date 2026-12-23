@@ -26,6 +26,9 @@ module: contacts
 ## What goes on?
 - Recurring commissions of earlier sales, as before. Edit Contact says both under the switch.
 
+## What is the shop told before it approves?
+- Approve Affiliate, and Edit Contact under a switch that is off, say how many commissions name the contact's code and that approving gives them to this person (`pg_affiliate_approval_commissions_note()`); nothing without commissions. Architect (2026-12-23).
+
 ## Which codes may the sign-up form not take?
 - A code that commissions already name, unless it is the applicant's own: `affiliate-sign-up-code.md`.
 
