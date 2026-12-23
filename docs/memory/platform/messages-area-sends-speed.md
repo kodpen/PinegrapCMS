@@ -16,7 +16,11 @@ module: messages_sends
 ## Which day is a manual e-mail campaign listed under?
 - The day it goes out (`pg_messages_sends_campaign_at_sql()`): `start_time`, the site's clock, else the day it was made; never before that day. By the day made alone, one made nine days ago and sent today was missing under 7 days (#18831).
 - A planned one is listed while it waits, on top. One finished by Send now ahead of its send time is dated the day it was made, as Send now stores no time.
-- `email_campaigns.start_time` has no index, so the branch reads every manual campaign by `email_campaign_profile_id = 0`: about 20 ms a batch with 5,000 of them beside 100,000 automatic messages. The automatic branch by its send time needs the index: 700 ms without it (#18850).
+- `email_campaigns.start_time` has no index, so the branch reads every manual campaign by `email_campaign_profile_id = 0`: about 20 ms a batch with 5,000 of them beside 100,000 automatic messages.
+
+## Which day is an automatic campaign's message listed under?
+- The day it goes out, by the same rule: `start_time` when that is after the day it was made (a profile's delay, a gift card for a later day), else the day it was made. By the day made alone, a message with a 14-day delay was missing under 7 days on the day it went out (#18850).
+- Two reads, as one `OR` over both columns leaves the index on a long period: one without a delay by `created_timestamp`, one with a delay by `start_time` (`KEY start_time`). The second read's condition is the first one's negated, so a row is in exactly one.
 
 ## What is still open?
 - Search at that volume: 3.2 s, a LIKE scans every row (the old queue screen took 1.3 s on 500,000).
