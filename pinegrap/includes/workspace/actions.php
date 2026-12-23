@@ -2768,6 +2768,9 @@ function ws_handle_action($action, $request)
                 'new_count'  => (int) ($briefing['new_count'] ?? 0),
                 'newest_id'  => $window['has_newer'] ? (int) db_value("SELECT MAX(id) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "'") : $last_id,
                 'channel'    => ws_channel_detail($viewer, $channel),
+                // The message a discussion is about, which the channel beside
+                // it may not have loaded.
+                'about'      => ws_channel_is_thread($channel) ? ws_thread_about($viewer, $channel) : null,
                 // Polls, agent questions, the check-in and approval requests
                 // still open, over the conversation (open_items.php).
                 'open_items' => ws_channel_open_items($viewer, $channel),

@@ -305,3 +305,17 @@ echo json_encode($out);');
 	pg_assert_contains('WS_CHANNEL_EXPORT_MAX', (string) strstr(pg_test_function_source('ws_channel_export_collect'), 'ws_channel_decisions('), 'the export reads up to its own limit');
 	pg_assert_contains("params.from = next;", workspace_channel_long_test_method('loadList'), 'the tab asks for the next page');
 }
+
+// A discussion opened from the bell, a link or the list says which message
+// it is about though the channel beside it has not loaded that message, and
+// that it was deleted when it was: it repeated the discussion's name.
+function test_workspace_channel_long_discussion_brings_its_message()
+{
+	pg_assert_contains("'about'      => ws_channel_is_thread(\$channel) ? ws_thread_about(\$viewer, \$channel) : null,", pg_test_function_source('ws_handle_action'), 'sent with the discussion');
+	pg_assert_contains("array('hidden_as_deleted' => true)", pg_test_function_source('ws_thread_about'), 'one deleted for oneself reads as deleted');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains('var about = main.findMessage(thread.message_id) || self.about;', $source, 'drawn from the channel, else from the discussion\'s own answer');
+	pg_assert_contains("source.appendChild(el('div', 'small fg-secondary', t('message_deleted')));", $source, 'a deleted one is said in words');
+}

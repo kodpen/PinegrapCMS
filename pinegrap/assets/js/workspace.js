@@ -31648,6 +31648,7 @@
             sinceTs: 0,
             hasMore: false,
             hasNewer: false,
+            about: null,
             tab: 'messages',
             reply: null,
             replyMore: null,
@@ -31941,6 +31942,7 @@
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
                 self.channel = data.channel;
+                self.about = data.about || null;
                 self.messages = data.messages;
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
@@ -32087,7 +32089,7 @@
             }
 
             // The message it talks over, as the channel shows it.
-            var about = main.findMessage(thread.message_id);
+            var about = main.findMessage(thread.message_id) || self.about;
             var source = el('div', 'ws-thread-source');
             var sourceHead = el('div', 'ws-thread-source-head');
 
@@ -32142,7 +32144,7 @@
                     keepThreadSource(folded);
                 });
             } else {
-                source.appendChild(el('div', 'small fg-secondary', channel.name));
+                source.appendChild(el('div', 'small fg-secondary', t('message_deleted')));
             }
 
             center.appendChild(source);
