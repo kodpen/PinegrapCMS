@@ -146,6 +146,10 @@ if (!$_POST) {
     // those of this menu: another menu's item never goes with it.
     $child_count = (int) db_value("SELECT COUNT(*) FROM menu_items WHERE parent_id = '" . (int) $id . "' AND menu_id = '" . (int) $menu_id . "'");
 
+    // Every item under this one as the screen is drawn: Delete asks again
+    // when more came meanwhile.
+    $items_under = implode(',', array_slice(pg_menu_item_subtree_ids($id, pg_menu_item_parents($menu_id)), 1));
+
     print pg_page_shell([
         'title'=> lang('Edit Menu Item'),
         'extra classes'=>'design pg-measure-edit',
@@ -170,6 +174,7 @@ if (!$_POST) {
                     <input type="hidden" name="from" value="' . h(($_GET['from'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="id" value="' . $id . '" />
+                    <input type="hidden" name="items_under" value="' . h($items_under) . '" />
                     <input type="hidden" id="menu_id" name="menu_id" value="' . h($menu_id) . '" />
                     ' . pg_menu_item_form_layout(
                         pg_menu_item_form_cards($liveform, array(
@@ -222,13 +227,24 @@ if (!$_POST) {
         // The item and every item under it in this menu, read in one query:
         // an item of another menu that names one of them as its parent (old
         // data) is not this menu's and stays.
-        $parent_of = array();
-        $result = db_q("SELECT id, parent_id FROM menu_items WHERE menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
-        while ($item_row = mysqli_fetch_assoc($result)) {
-            $parent_of[(int) $item_row['id']] = (int) $item_row['parent_id'];
-        }
+        $parent_of = pg_menu_item_parents($menu_id);
 
         $delete_ids = pg_menu_item_subtree_ids($id, $parent_of);
+
+        // Items another editor moved under this one after the screen was
+        // drawn are not deleted unseen: the screen comes back with their
+        // names, and a second Delete removes them too.
+        $unseen_ids = pg_menu_item_unseen_ids($_POST['items_under'] ?? null, $delete_ids, $id);
+
+        if ($unseen_ids) {
+            $unseen_names = db_values("SELECT name FROM menu_items WHERE id IN (" . implode(',', $unseen_ids) . ") ORDER BY sort_order, id");
+
+            $liveform->add_fields_to_session();
+            $liveform->mark_error('items_under', lang(array('string' => 'Nothing was deleted: these items came under this one after the page was opened: {var:1}. Press Delete again to delete them with it.', 'vars' => h(implode(', ', $unseen_names)))));
+
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_menu_item.php?id=' . $id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
+            exit();
+        }
 
         if ($delete_ids) {
             db_q("DELETE FROM menu_items WHERE id IN (" . implode(',', array_map('intval', $delete_ids)) . ") AND menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');

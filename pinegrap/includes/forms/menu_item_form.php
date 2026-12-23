@@ -602,3 +602,40 @@ function pg_menu_item_subtree_ids($item_id, array $parent_of)
 
     return $ids;
 }
+
+/**
+ * Every item of a menu with its parent, read in one query.
+ *
+ * @param int|string $menu_id
+ * @return array  item id => parent id
+ */
+function pg_menu_item_parents($menu_id)
+{
+    $parent_of = array();
+    $result = db_q("SELECT id, parent_id FROM menu_items WHERE menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $parent_of[(int) $row['id']] = (int) $row['parent_id'];
+    }
+
+    return $parent_of;
+}
+
+/**
+ * The items a Delete would remove that the edit screen was not drawn with:
+ * another editor moved or created them under the item meanwhile. A form
+ * without the list (null) asks nothing. Pure.
+ *
+ * @param mixed $drawn       the posted ids under the item, comma separated
+ * @param array $delete_ids  pg_menu_item_subtree_ids(), as the menu is now
+ * @param int|string $item_id
+ * @return array  item ids
+ */
+function pg_menu_item_unseen_ids($drawn, array $delete_ids, $item_id)
+{
+    if (!is_string($drawn)) {
+        return array();
+    }
+
+    return array_values(array_diff($delete_ids, array_map('intval', explode(',', $drawn)), array((int) $item_id)));
+}

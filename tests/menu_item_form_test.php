@@ -343,3 +343,18 @@ function test_menu_item_form_edit_screen_deletes_inside_menu()
 	pg_assert_true(strpos($source, "WHERE parent_id = ?\"") === false, 'no item is read by parent alone, across menus');
 	pg_assert_contains("'vars'=>array(\$menu_item_name,\$menu_name)", $source, 'the delete log names the stored item, not the posted name');
 }
+
+// Delete removes the items under the item: one moved there after the screen
+// was drawn is not removed unseen.
+function test_menu_item_form_delete_unseen_items()
+{
+	pg_assert_same(array(), pg_menu_item_unseen_ids('7,8', array(5, 7, 8), 5), 'the items the screen was drawn with');
+	pg_assert_same(array(9, 10), pg_menu_item_unseen_ids('7,8', array(5, 7, 8, 9, 10), 5), 'items that came since');
+	pg_assert_same(array(9), pg_menu_item_unseen_ids('', array(5, 9), 5), 'the screen was drawn with none');
+	pg_assert_same(array(), pg_menu_item_unseen_ids('7,8', array(5, 8), 5), 'an item gone meanwhile');
+	pg_assert_same(array(), pg_menu_item_unseen_ids(null, array(5, 9), 5), 'a form drawn without the list');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+	pg_assert_contains('name="items_under"', $source, 'the form carries the items it was drawn with');
+	pg_assert_true(strpos($source, 'pg_menu_item_unseen_ids(') < strpos($source, 'DELETE FROM menu_items'), 'asked before the delete');
+}
