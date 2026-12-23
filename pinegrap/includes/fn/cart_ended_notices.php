@@ -46,6 +46,20 @@ function pg_cart_ended_offer_ids(array $offers, $today, $ended_code)
 }
 
 /**
+ * Whether a gift card's last day has passed, as the submit reads it. Pure.
+ *
+ * @param string|null $expiration_date Y-m-d, 0000-00-00 or '' for no end
+ * @param string      $today           Y-m-d
+ * @return bool
+ */
+function pg_cart_gift_card_ended($expiration_date, $today)
+{
+    $expiration_date = (string) $expiration_date;
+
+    return ($expiration_date !== '') && ($expiration_date !== '0000-00-00') && ($expiration_date < (string) $today);
+}
+
+/**
  * Whether a request tells what ended: when a cart or checkout page is drawn. The submit asks for itself, and an order being paid at a payment
  * service completes as it was sent. Pure.
  *
@@ -153,6 +167,39 @@ function pg_cart_ended_offers_keep($order_id, $tell = true)
 }
 
 /**
+ * Takes the gift cards whose last day has passed off a cart, so the total
+ * stops counting on them. A customer's store credit is kept in step by its
+ * own pass, and a Givex card is asked of its service at the submit.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_cart_take_ended_gift_cards($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return;
+    }
+
+    $today = date('Y-m-d');
+    $cards = (array) db_items("SELECT applied_gift_cards.id, applied_gift_cards.code, gift_cards.expiration_date" . pg_credit_owner_select_sql() . "
+        FROM applied_gift_cards
+        INNER JOIN gift_cards ON gift_cards.id = applied_gift_cards.gift_card_id
+        WHERE (applied_gift_cards.order_id = '" . $order_id . "') AND (applied_gift_cards.givex = 0)
+        ORDER BY applied_gift_cards.id");
+
+    foreach ($cards as $card) {
+        if (((int) ($card['user_id'] ?? 0) > 0) || !pg_cart_gift_card_ended($card['expiration_date'], $today)) {
+            continue;
+        }
+
+        db_q("DELETE FROM applied_gift_cards WHERE id = ?", array((int) $card['id']));
+        pg_cart_ended_keep($order_id, 'gift_card', protect_gift_card_code($card['code']));
+    }
+}
+
+/**
  * The first look of a request that checks the cart (check_quantity()) at what
  * ended. A page keeps what the shopper is to read. A sent form only marks the
  * offers still on the cart: the submit takes them off with its own sentence,
@@ -166,4 +213,8 @@ function pg_cart_ended_look($order_id)
     $page = pg_cart_ended_looks($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
 
     pg_cart_ended_offers_keep($order_id, $page);
+
+    if ($page) {
+        pg_cart_take_ended_gift_cards($order_id);
+    }
 }

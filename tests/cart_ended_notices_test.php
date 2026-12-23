@@ -37,6 +37,14 @@ function test_cart_ended_offer_ids_key_code()
 	pg_assert_same(array(), pg_cart_ended_offer_ids(array(array('require_code' => '0') + $offer), '2027-01-01', 'vip'), 'needs no code');
 }
 
+function test_cart_ended_gift_card()
+{
+	pg_assert_same(false, pg_cart_gift_card_ended('0000-00-00', '2027-01-01'), 'never ends');
+	pg_assert_same(false, pg_cart_gift_card_ended('', '2027-01-01'), 'no date');
+	pg_assert_same(false, pg_cart_gift_card_ended('2026-12-31', '2026-12-31'), 'the last day counts whole');
+	pg_assert_same(true, pg_cart_gift_card_ended('2026-12-31', '2027-01-01'), 'the day after');
+}
+
 // Taken off in a request that shows nothing, an offer is told on the next
 // cart or checkout page, once, and only for its own order.
 function test_cart_ended_notices_kept_and_told_once()
