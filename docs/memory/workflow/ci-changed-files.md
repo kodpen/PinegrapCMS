@@ -9,6 +9,10 @@ description: On a worker's pull request PHPStan, PHP compatibility and the synta
 - `php -l` reads every changed PHP file, bundled libraries and `tests/` included, on 8.6 and on 7.1. The 7.1 job runs no unit tests, sets up no Node and builds no bundles.
 - A pull request without a PHP file skips the three passes. Both jobs keep their names and end green.
 
+## How is PHPStan kept to some files?
+- `--files=<list>` makes a configuration that keeps the full run's paths and leaves the other files out of the analysis only (`excludePaths: analyse`). Never name files on PHPStan's command line: it looks for functions in those first, so `get_file.php`'s copy of `log_activity()` stood for the real one and seven right calls in other changed files were reported.
+- A baseline entry of a file that is not analysed fails nothing; `check_php_compat.php --files=` fails when a listed file is missing from the report.
+
 ## What runs everything?
 - A merge train, a push to `development` or `main` (but `ci-landing-checked.md`), a pull request that changes `tools/` (analyser configuration and baselines live there) or `.github/workflows/php-checks.yml`, and any doubt: a diff that cannot be read, a checkout that is no merge commit, an odd file name.
 
