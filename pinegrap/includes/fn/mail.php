@@ -29,6 +29,65 @@ require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
+/**
+ * Writes every link of an e-mail's HTML as "text (address)" for the
+ * plain-text part. The address is the tag's href wherever it stands among
+ * the attributes, quoted or not; other tags inside the link stay for the
+ * caller. An <a> without an href stays text, a link with neither text nor a
+ * picture writes nothing. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_mail_text_links($html)
+{
+    // The tag as a whole: a ">" inside a quoted value does not end it.
+    $pieces = preg_split('/(<a\s(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>|<\/a\s*>)/i', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if ($pieces === false) {
+        return (string) $html;
+    }
+
+    $output = '';
+    $address = '';
+    $text = '';
+
+    foreach ($pieces as $index => $piece) {
+        if (($index % 2) === 0) {
+            $text .= $piece;
+            continue;
+        }
+
+        if ($piece[1] !== '/') {
+            // A link the page never closed keeps its text.
+            $output .= $text;
+            $text = '';
+            $address = '';
+
+            preg_match_all('/([^\s=>"\'\/]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?/', substr($piece, 2, -1), $attributes, PREG_SET_ORDER);
+
+            foreach ($attributes as $attribute) {
+                if (strtolower($attribute[1]) === 'href') {
+                    $address = trim(implode('', array_slice($attribute, 2)));
+                    break;
+                }
+            }
+
+            continue;
+        }
+
+        if ($address !== '') {
+            $text = (trim(strip_tags($text, '<img>'), " \n\t\x02") === '') ? '' : (trim($text) . ' (' . $address . ')');
+        }
+
+        $output .= $text;
+        $text = '';
+        $address = '';
+    }
+
+    return $output . $text;
+}
+
 function convert_html_to_text($html)
 {
     // remove white-space from beginning and end
@@ -39,51 +98,28 @@ function convert_html_to_text($html)
     $content = preg_replace('/<title[^>]*>.*?<\/title>/i', '', $content);
     $content = preg_replace('/<script[^>]*>.*?<\/script>/i', '', $content);
     $content = preg_replace('/<style[^>]*>.*?<\/style>/i', '', $content);
-    // Capitals and title case change the text only, never a tag: a link
-    // inside bold or a heading keeps its address (paths and signed queries
-    // are case-sensitive).
-    $text_case = function ($html, $case) {
-        $pieces = preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
-
-        foreach ($pieces as $index => $piece) {
-            if (($index % 2) === 0) {
-                $pieces[$index] = ($case === 'upper') ? mb_strtoupper($piece) : ucwords($piece);
-            }
-        }
-
-        return implode('', $pieces);
-    };
-    // A tag name is matched whole: <b> is not <body> or <blockquote>, <i> is
-    // not <img> or <iframe>, <em> is not <embed>.
-    $content = preg_replace_callback('/<h[123](?:\s[^>]*)?>(.+?)<\/h[123]>/i', function ($matches) use ($text_case) {
-        return "\n\n" . $text_case($matches[1], 'upper') . "\n\n";
-    }, $content);
-    $content = preg_replace_callback('/<h[456](?:\s[^>]*)?>(.+?)<\/h[456]>/i', function ($matches) use ($text_case) {
-        return "\n\n" . $text_case($matches[1], 'title') . "\n\n";
-    }, $content);
+    // Bold text and headings keep their letters: in capitals a code is another
+    // code and a Turkish i an I. A heading stands between empty lines; the
+    // mark holds its place until the empty lines are closed up below, and one
+    // that is in the text already is taken out first. A tag name is matched
+    // whole here and below: <i> is not <img> or <iframe>, <em> is not <embed>.
+    $content = str_replace("\x02", '', $content);
+    $content = preg_replace('/<\/?h[1-6](?:\s[^>]*)?>/i', "\x02", $content);
     $content = preg_replace('/<p[^>]*>/i', "\n\n", $content);
     $content = preg_replace('/<br[^>]*>/i', "\n", $content);
-    $content = preg_replace_callback('/<b(?:\s[^>]*)?>(.+?)<\/b>/i', function ($matches) use ($text_case) {
-        return $text_case($matches[1], 'upper');
-    }, $content);
-    $content = preg_replace_callback('/<strong(?:\s[^>]*)?>(.+?)<\/strong>/i', function ($matches) use ($text_case) {
-        return $text_case($matches[1], 'upper');
-    }, $content);
     $content = preg_replace('/<i(?:\s[^>]*)?>(.+?)<\/i>/i', '_\\1_', $content);
     $content = preg_replace('/<em(?:\s[^>]*)?>(.+?)<\/em>/i', '_\\1_', $content);
     $content = preg_replace('/(<ul[^>]*>|<\/ul>)/i', "\n\n", $content);
     $content = preg_replace('/(<ol[^>]*>|<\/ol>)/i', "\n\n", $content);
     $content = preg_replace('/<link[^>]*>/i', '', $content);
     $content = preg_replace('/<li[^>]*>/i', "\n*", $content);
-    // The href may follow other attributes: a button's class comes first.
-    $content = preg_replace('/<a\s(?:[^>]*?\s)?href=(["\'])(.+?)\1[^>]*>(.+?)<\/a>/i', '\\3 (\\2)', $content);
+    $content = pg_mail_text_links($content);
     $content = preg_replace('/<hr[^>]*>/i', "\n-------------------------\n", $content);
     $content = preg_replace('/(<table[^>]*>|<\/table>)/i', "\n\n", $content);
     $content = preg_replace('/(<tr[^>]*>|<\/tr>)/i', "\n", $content);
-    $content = preg_replace('/<td[^>]*>(.+?)<\/td>/i', "\t\t\\1\n", $content);
-    $content = preg_replace_callback('/<th[^>]*>(.+?)<\/th>/i', function ($matches) use ($text_case) {
-        return "\t\t" . $text_case($matches[1], 'upper') . "\n";
-    }, $content);
+    // A cell may hold line breaks, so the pattern reads across them.
+    $content = preg_replace('/<td(?:\s[^>]*)?>(.+?)<\/td>/is', "\t\t\\1\n", $content);
+    $content = preg_replace('/<th(?:\s[^>]*)?>(.+?)<\/th>/is', "\t\t\\1\n", $content);
     $content = preg_replace('/&nbsp;/i', ' ', $content);
     $content = preg_replace('/&copy;/i', '(c)', $content);
     $content = preg_replace('/&trade;/i', '(tm)', $content);
@@ -113,6 +149,8 @@ function convert_html_to_text($html)
     // do not allow more than 2 empty lines in a row
     $content = preg_replace("/\n\s+\n/", "\n", $content);
     $content = preg_replace("/[\n]{3,}/", "\n\n", $content);
+    // one empty line above and below a heading
+    $content = preg_replace("/\s*\x02[\s\x02]*/", "\n\n", $content);
     // replace multiple spaces with a single space
     $content = preg_replace("/ +/", ' ', $content);
     // wrap content
@@ -3061,6 +3099,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
     $custom_form = db_item(
         "SELECT
             page.page_id,
+            custom_form_pages.form_name,
             custom_form_pages.enabled,
             custom_form_pages.save,
             custom_form_pages.submitter_email,
@@ -3151,11 +3190,12 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
             'to' => $submitter_email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
-            'subject' => $subject,
+            'subject' => pg_cf_form_mail_subject($subject, pg_tr_text((string) $custom_form['form_name'])),
             'format' => $custom_form['submitter_email_format'],
             'body' => $body,
             // A signed link stays out of the failure log and the delivery-failed notice.
             'secret' => pg_cf_mail_links_in($subject . $body, $mail_link_values),
+            'source' => 'form:' . (int) $form_id,
             'queue' => true
         ));
 
@@ -3234,9 +3274,10 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'reply_to' => $submitter_email_address,
-                'subject' => $subject,
+                'subject' => pg_cf_form_mail_subject($subject, $custom_form['form_name']),
                 'format' => $custom_form['administrator_email_format'],
                 'body' => $body,
+                'source' => 'form:' . (int) $form_id,
                 'queue' => true
             ));
 

@@ -1323,6 +1323,7 @@
 - tax-zone-no-country-mark.md: Tax zone form: fields named Countries and States; a zone with no country is marked No country on the form, warned once on All Tax Zones after a save and pilled on the list
 - tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete [decision: decisions-made-product-147.md]
 - tax-zone-shared-form.md: The tax zone screens share includes/forms/tax_zone_form.php: wide layout with a Summary, options, links; a blank name is refused and redrawn; states under the country's shown name
+- ten-year-old-site-hunt.md: "Bug hunt of a site ten years old - what records made by much older versions hold after the upgrade, what the panel, the public pages, the jobs and the Site API do with them, and what read clean."
 - text-area-fits-its-text.md: A submitted form's text area (Edit Submitted Form, Add Submitted Form) opens as tall as its text up to a third of the window; .pg-fit-text, pgFitTextArea(), no resize grip on touch (#15827, PR #15843)
 - theme-csv-import.md: Create Theme system theme CSV import (add_theme_file.php): heading and rows checked before the file record is written, quoted rule columns, rollback of a refused rule insert
 - theme-designer-module-hunt.md: Bug hunt of the Theme Designer's module loader (get_theme_designer_module.php): what was read, the five faults fixed, the pure helpers in includes/fn/theme_designer_module.php, what was left

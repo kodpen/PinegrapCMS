@@ -81,3 +81,16 @@ function test_panel_entry_both_user_screens_say_what_opens_nothing()
 		pg_assert_contains('foreach (pg_user_rights_warnings(' . $id . ') as $rights_warning) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
+
+// The users list's quick edit raises a member as the edit screen does.
+function test_panel_entry_quick_edit_raises_with_a_read_bell()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_list_edit.php');
+	$before = strpos($source, '$was_in_panel = pg_panel_entry_open($user_id);');
+	$save = strpos($source, '"UPDATE user SET "');
+	$asked = strpos($source, 'if (!$was_in_panel && pg_panel_entry_open($user_id)) {');
+	$seed = strpos($source, 'pg_notification_seed_user($user_id);');
+
+	pg_assert_true(($before !== false) && ($save !== false) && ($asked !== false) && ($seed !== false), 'the steps are there');
+	pg_assert_true(($before < $save) && ($save < $asked) && ($asked < $seed), 'asked before the save, marked after it');
+}

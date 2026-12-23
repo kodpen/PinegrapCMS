@@ -2044,6 +2044,13 @@ function pg_product_feed_refresh($only = null)
         return $report;
     }
 
+    // The files built before are served meanwhile; the end of the move makes
+    // the job due at once.
+    if (pg_base_move_waits()) {
+        $report['error'] = 'base_move';
+        return $report;
+    }
+
     // A large catalog takes longer than a web request's default 30 seconds
     // ("Save and build now", the job opened from the panel); a build cut off
     // there writes no status and keeps the old file.
@@ -2403,6 +2410,7 @@ function pg_product_feed_error_text($code)
         'no_seller_name'         => lang('The OpenAI feed needs the seller name on every product; enter it below.'),
         'write_failed'           => lang('The file could not be written to the data/feeds folder; check that the folder can be written to.'),
         'not_ready'              => lang('The database upgrade that adds product feeds has not run yet.'),
+        'base_move'              => lang('The shop is moving to another base currency; the feeds are built when its prices are converted.'),
         'no_market'              => lang('The market the feeds are priced in is switched off or its currency has no exchange rate.'),
     );
 

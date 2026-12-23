@@ -456,20 +456,26 @@ function erp_overdue_notify_headline($new, $second, $total)
 }
 
 /**
- * One table of documents for a mail body. Inline styles only: mail clients
- * drop stylesheets. Every value from a row is escaped here.
+ * One table of documents for a mail body: the document with its dates under
+ * it, and its open amount beside it. Two columns, because six in a row were
+ * wider than a phone and the amount, the last one, was out of sight; the same
+ * markup on every width, since Outlook and others know no media query. Inline
+ * styles only: mail clients drop stylesheets. Every value from a row is
+ * escaped here.
  *
  * @param array $rows
- * @param bool  $with_account  Show the account column (the panel's digest);
+ * @param bool  $with_account  Show the account's name (the panel's digest);
  *                             the customer's own mail leaves it out.
  * @param bool  $with_link     Link the number to the panel screen
  * @return string
  */
 function erp_overdue_notify_table_html($rows, $with_account, $with_link)
 {
-    $cell = 'padding: 6px 10px; border-bottom: 1px solid #dddddd; font-size: 14px; vertical-align: top;';
-    $head = $cell . ' text-align: left; background: #f3f3f3; font-weight: bold;';
-    $right = $cell . ' text-align: right; white-space: nowrap;';
+    $cell = 'padding: 8px 6px; border-bottom: 1px solid #dddddd; font-size: 14px; line-height: 20px; vertical-align: top;';
+    $head = $cell . ' background: #f3f3f3; font-weight: bold;';
+    // A long name or number without a space breaks instead of widening the table.
+    $break = ' text-align: left; word-wrap: break-word; word-break: break-word;';
+    $right = ' text-align: right; white-space: nowrap;';
 
     $body = '';
 
@@ -480,27 +486,29 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
             $number = '<a href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $row['id']) . '">' . $number . '</a>';
         }
 
+        $lines = array();
+
+        foreach (array(
+            array(lang('Date'), prepare_form_data_for_output($row['issue_date'], 'date')),
+            array(lang('Due Date'), prepare_form_data_for_output($row['effective_due'], 'date')),
+            array(lang('Days overdue'), (int) $row['days']),
+        ) as $line) {
+            $lines[] = h($line[0]) . ': ' . h($line[1]);
+        }
+
         $body .= '
-            <tr>' . ($with_account ? '
-                <td style="' . $cell . '">' . h($row['title']) . '</td>' : '') . '
-                <td style="' . $cell . '">' . $number . '</td>
-                <td style="' . $cell . '">' . h(prepare_form_data_for_output($row['issue_date'], 'date')) . '</td>
-                <td style="' . $cell . '">' . h(prepare_form_data_for_output($row['effective_due'], 'date')) . '</td>
-                <td style="' . $right . '">' . (int) $row['days'] . '</td>
-                <td style="' . $right . '">' . h(erp_money_out_currency((int) $row['open'], $row['currency'], false)) . '</td>
+            <tr>
+                <td align="left" valign="top" style="' . $cell . $break . '">' . ($with_account ? h($row['title']) . '<br>' : '') . $number . '<br><span style="font-size: 13px; color: #555555;">' . implode('<br>', $lines) . '</span></td>
+                <td align="right" valign="top" style="' . $cell . $right . '">' . h(erp_money_out_currency((int) $row['open'], $row['currency'], false)) . '</td>
             </tr>';
     }
 
     return '
-        <table cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 100%;">
+        <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 100%;">
             <thead>
-                <tr>' . ($with_account ? '
-                    <th style="' . $head . '">' . h(lang('Account')) . '</th>' : '') . '
-                    <th style="' . $head . '">' . h(lang('Document')) . '</th>
-                    <th style="' . $head . '">' . h(lang('Date')) . '</th>
-                    <th style="' . $head . '">' . h(lang('Due Date')) . '</th>
-                    <th style="' . $head . ' text-align: right;">' . h(lang('Days overdue')) . '</th>
-                    <th style="' . $head . ' text-align: right;">' . h(lang('Open amount')) . '</th>
+                <tr>
+                    <th align="left" style="' . $head . $break . '">' . h($with_account ? lang('Account') . ' / ' . lang('Document') : lang('Document')) . '</th>
+                    <th align="right" style="' . $head . $right . '">' . h(lang('Open amount')) . '</th>
                 </tr>
             </thead>
             <tbody>' . $body . '

@@ -2916,6 +2916,19 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     return $day_and_month . $year_format;
 }
 
+/**
+ * Whether a timestamp names no moment: NULL, '' or 0, as the rows written
+ * before a date column was filled hold it, false, or what strtotime() makes of
+ * '0000-00-00' (before the year 1). Such a date printed 1 January 1970. Pure.
+ *
+ * @param mixed $timestamp
+ * @return bool
+ */
+function pg_time_not_known($timestamp)
+{
+    return ((int) $timestamp === 0) || ((int) $timestamp < -62135596800);
+}
+
 // Create function that will allow us to get a time, like "5 days ago", from a timestamp.
 // Properties:
 // timestamp: The Unix timestamp for the time that you want to compare to now.
@@ -2943,11 +2956,8 @@ function get_relative_time($properties)
         $type = $properties['type'];
     }
 
-    // If the timestamp is blank, then set it to 0.  We have to do this in order
-    // to avoid PHP exceptions when we call new DateTime('@' . $timestamp) below.
-    // This can happen when timestamp has a null value in the db for some reason.
-    if ($timestamp == '') {
-        $timestamp = 0;
+    if (pg_time_not_known($timestamp)) {
+        return '—';
     }
     // If the type is "date_and_time" and if the timezone type is not "site",
     // and the visitor is logged in, and the user has a specific timezone set,
@@ -3103,11 +3113,8 @@ function get_absolute_time($properties)
     } else {
         $year = true;
     }
-    // If the timestamp is blank, then set it to 0.  We have to do this in order
-    // to avoid PHP exceptions when we call new DateTime('@' . $timestamp) below.
-    // This can happen when timestamp has a null value in the db for some reason.
-    if ($timestamp == '') {
-        $timestamp = 0;
+    if (pg_time_not_known($timestamp)) {
+        return '—';
     }
     // The time of a long date and time, joined to the date at the end.
     $long_time = null;

@@ -588,7 +588,9 @@ function pg_label_aras_order($shipment, $account, $code)
     $order = pg_label_aras_login($account, 'UserName', 'Password') + array(
         'TradingWaybillNumber' => $order_number,
         'InvoiceNumber'        => $order_number,
-        'ReceiverName'         => mb_substr($field($recipient, 'name'), 0, 100),
+        // The WSDL names no length: the company is cut at 100 characters,
+        // the person's name never.
+        'ReceiverName'         => pg_label_recipient_name($recipient, max(100, mb_strlen($field($recipient, 'name'), 'UTF-8'))),
         'ReceiverAddress'      => trim($field($recipient, 'address_1') . ' ' . $field($recipient, 'address_2')),
         'ReceiverPhone1'       => pg_label_aras_phone($field($recipient, 'phone')),
         'ReceiverCityName'     => $field($recipient, 'state'),

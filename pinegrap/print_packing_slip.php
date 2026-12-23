@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -143,6 +143,11 @@ if ($ship_to['shipping_method_name'] != '') {
     $output_shipping_method = h($ship_to['shipping_method_code']);
 }
 
+// What the buyer answered on the shipping form for this recipient: a gift
+// note asked there is for the person who packs the parcel.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+$output_ship_to_answers = pg_recipient_answers_html(pg_recipient_answers_rows($ship_to['id']));
+
 $number_of_columns = 3;
 
 $output_custom_field_1_heading = '';
@@ -263,10 +268,17 @@ foreach ($order_items as $order_item) {
             }
             
         // else there should be one form per product, so set the number of forms to 1
-        } elseif ($order_item['form_quantity_type'] == 'One Form per Product') {
+        } else {
             $number_of_forms = 1;
         }
-        
+
+    // The product was deleted or its form switched off since the order: what
+    // the buyer answered is still on the order, and is printed from there.
+    } else {
+        $number_of_forms = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
+    }
+
+    if ($number_of_forms > 0) {
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
             $output_legend_content = '';
@@ -292,7 +304,9 @@ foreach ($order_items as $order_item) {
                 '<fieldset class="product_form" style="margin-top: .5em; margin-bottom: .5em">
                     ' . $output_legend . '
                     <table>
-                        ' . get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number) . '
+                        ' . ($order_item['form'] == 1
+                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
+                            : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print')) . '
                     </table>
                 </fieldset>';
         }
@@ -355,6 +369,24 @@ foreach ($order_items as $order_item) {
         .slip_addresses td{
             overflow-wrap: anywhere;
             width: 50%;
+        }
+
+        /* The answers of the shipping form, a gift note among them: the label
+           keeps to its words, the answer takes the rest of the sheet. */
+        .ship_to_answers{
+            margin-bottom: 1em;
+        }
+
+        .ship_to_answers td{
+            border: #aaaaaa 1px solid;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
+        .ship_to_answers td:first-child{
+            font-weight: bold;
+            overflow-wrap: break-word;
+            width: 25%;
         }
 
         .order_items td,
@@ -443,6 +475,7 @@ foreach ($order_items as $order_item) {
                     </td>
                 </tr>
             </table>
+            ' . $output_ship_to_answers . '
             <table class="order_items">
                 <thead>
                 <tr>
