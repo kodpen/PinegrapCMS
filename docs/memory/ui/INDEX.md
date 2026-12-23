@@ -406,7 +406,7 @@
 - explorer-item-address.md: Files sends an item's url as PATH plus encode_url_path() of the stored name (pg_explorer_item_address()); the stored name, never the url, goes back to the server (#16862)
 - explorer-keyboard.md: File manager (view_folders.php) from the keyboard: shortcuts leave focused controls alone, crumbs with href, Quick Look focus and Tab trap, the context menu from ContextMenu/Shift+F10 (#2783)
 - explorer-list-headings.md: File manager list view (view_folders.php): headings sort from a button and carry aria-sort; column edges resize by keyboard, any pointer, double-click fit and a menu reset
-- explorer-live-theme-refusal.md: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths still delete it [decision: decisions-made-product-281.md, decisions-made-product-282.md, decisions-made-product-294.md]
+- explorer-live-theme-refusal.md: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths ask [decision: decisions-made-product-281.md, decisions-made-product-282.md, decisions-made-product-294.md]
 - explorer-locale-order.md: File and Catalog Manager sort with the panel language's Intl.Collator; searches use searchFold() (İ/I/ı/i alike, ü as u), bulk-rename find foldText(); Shared groups by label
 - explorer-menu-tree-touch.md: The File Manager's and Catalog Manager's tree in the main menu on a touch screen: rows of 44 px and branch arrows of 32 px under (pointer: coarse), why (a tap on the 15 px arrow left the page)
 - explorer-menu-tree.md: The File Manager's and the Catalog Manager's tree in their main menu panels: moved in on the explorer's own screen, links elsewhere (explorer_side.js, the explorer_side action), gates, per-area keys [decision: decisions-made-files.md, decisions-made-panel.md, decisions-made-workspace-6.md]
@@ -766,7 +766,7 @@
 - list-view-export-values-commerce.md: Typed number, money and date cells of the commerce lists in Excel view exports (VX4): the one-currency rule of orders and subscriptions, the cells that stay text
 - list-view-export-values-rest.md: Typed number, money and date cells of the lists outside commerce and ERP in the Excel view export (VX6, #14448): server lists, the when cell, the lists printed whole, the cells that stay text
 - live-filter-status.md: Live filters that say what they found (API applications, Workspace MCP tools, marketplace picker and category search): hidden status region, empty line, Enter in the MCP tool filter
-- live-theme-delete-other-screens.md: Edit Theme, All Design Files, the older panel file deletes, Clean Up and a taken back Bootstrap trial keep the site's live theme (desktop or mobile); how each says so, which two paths still delete it
+- live-theme-delete-other-screens.md: Which file deletes besides the File Manager keep the site's live theme (Edit Theme, All Design Files, Clean Up, the External API, a Workspace change), and how each says so
 - liveform-alert-markup.md: The alert around liveform's errors, warnings and notices: Bootstrap 6 alert component in the panel (PG_PANEL_OUTPUT), Bootstrap 5 markup on sites, the v5 fallback rule
 - liveform-field-names.md: Liveform field names and pagers: aria-label, file id, required import pickers, new-password on outside secret boxes, the Set Password username field, ERP fields
 - liveform-notices-trap.md: Pitfalls: notices and warnings stay in the session until remove_form(), screens must print them, and a request run twice stacks the same notice.
@@ -1311,6 +1311,7 @@
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
 - system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left [decision: here]
 - system-styles-hunt.md: Bug hunt of the System Styles screens (add, edit, list, View Source) and their save and delete (2026-12-18): a name cut by the column, Delete of a classic style, what read clean, what is left
+- tablet-hunt.md: What the hunt over the panel and the site on a tablet (768 to 1180 px, upright and turned) fixed, what read clean, and what was left
 - tax-zone-no-country-mark.md: Tax zone form: fields named Countries and States; a zone with no country is marked No country on the form, warned once on All Tax Zones after a save and pilled on the list
 - tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete [decision: decisions-made-product-147.md]
 - tax-zone-shared-form.md: The tax zone screens share includes/forms/tax_zone_form.php: wide layout with a Summary, options, links; a blank name is refused and redrawn; states under the country's shown name

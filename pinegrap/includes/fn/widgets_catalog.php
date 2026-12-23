@@ -7644,7 +7644,9 @@ function pg_sw_cart_toast_script($message, $cart_url)
 // 'catalog_item_view') placed as a shared_ref on a page's layout tree: of
 // several, the lowest widget id. Returns
 //   array('widget_id'=>int, 'cfg'=>array, 'product_group_id'=>int)
-// or null when the page has no widget of that type.
+// or null when the page has no widget of that type, or draws none because the
+// widget's feature is switched off: such a page has no feed, structured data,
+// item of its own or sitemap address from the widget.
 //
 // A page view asks this four times (feed link and structured data, each for
 // both types), and a sitemap or feed build once per page: it reads through
@@ -7656,7 +7658,15 @@ function _pg_find_system_widget_on_page($page_id, $region_type)
     $page_id = (int)$page_id;
     if ($page_id <= 0) return null;
 
-    return _pg_find_system_widget_in_list(pg_sw_page_widgets($page_id), (string)$region_type);
+    return _pg_find_drawn_system_widget_in_list(pg_sw_page_widgets($page_id), (string)$region_type);
+}
+
+// _pg_find_system_widget_in_list() for a widget the site draws now: null
+// while the feature it needs is off (pg_sw_feature_off(), whose $features
+// this is). Pure with $features given.
+function _pg_find_drawn_system_widget_in_list($widgets, $region_type, $features = null)
+{
+    return (pg_sw_feature_off($region_type, $features) === '') ? _pg_find_system_widget_in_list($widgets, $region_type) : null;
 }
 
 // The widget of $region_type with the lowest id among $widgets (as

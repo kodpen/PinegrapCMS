@@ -87,7 +87,21 @@ function pg_audit_site_record_many($action, $table, array $rows)
 	$pg_moved_seen['audit'][] = array('site', array_keys($rows));
 }
 
+function db_q($sql, $params = array())
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['writes'][] = array(_pg_moved_sql($sql), $params);
+
+	return true;
+}
+
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+// The Workspace's part of a contact's write, out of the module it is in.
+if ($pg_moved_input['call'] === 'ws_change_contact_address_kept') {
+	preg_match('/^function ws_change_contact_address_kept\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), $pg_moved_source);
+	eval($pg_moved_source[0]);
+}
 
 $pg_moved_seen['answer'] = call_user_func_array($pg_moved_input['call'], $pg_moved_input['args']);
 

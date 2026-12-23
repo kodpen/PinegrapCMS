@@ -119,7 +119,7 @@ $billing_fax_number = $row['billing_fax_number'];
 $custom_field_1 = $row['custom_field_1'];
 $custom_field_2 = $row['custom_field_2'];
 $po_number = $row['po_number'];
-$payment_method = $row['payment_method'];
+$payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
 // The reverse charge of a VAT id VIES confirmed at checkout ('' for none,

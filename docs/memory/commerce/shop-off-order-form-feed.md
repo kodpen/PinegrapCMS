@@ -14,6 +14,9 @@ module: shop_switch
 - The page's own title and description, not those of the product or product group in the address; `og:type` is `website`, and the share picture is the site's default.
 - The page still answers 200 at a product's address, with its own texts and no item.
 
+## And a page built in the visual editor?
+- The same (#18362). `_pg_find_system_widget_on_page()` finds no widget whose feature is off (`pg_sw_feature_off()`), so the feed, the head's link and structured data, the page's item (`pg_sw_page_item()`: title, description, share picture, `og:type`) and the site map all leave the product or group out. Its address answers 404, as the widget draws nothing.
+
 ## What else lists products without a sign-in?
 - The site map lists no product or product group address while the shop is off (`get_sitemap_info.php`), and the site search finds none (`get_search_results.php`). The product feed files of Settings are not written, and `feed.php` answers 404 (`product-feeds.md`).
 

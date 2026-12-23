@@ -70,14 +70,7 @@ function ws_bulk_pictures_names($names)
  */
 function ws_bulk_pictures_placeholders($names)
 {
-    $names = ws_bulk_pictures_names($names);
-    $folder = $names ? pg_product_placeholder_folder_id() : 0;
-
-    if ($folder <= 0) {
-        return array();
-    }
-
-    return array_map('strval', (array) db_values("SELECT name FROM files WHERE folder = '" . (int) $folder . "' AND name IN ('" . implode("', '", array_map('e', $names)) . "')"));
+    return pg_product_placeholder_names(ws_bulk_pictures_names($names));
 }
 
 /**

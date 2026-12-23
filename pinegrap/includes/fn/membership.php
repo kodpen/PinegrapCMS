@@ -46,6 +46,66 @@ function pg_membership_refusal($member_id, $expiration_date, $today)
 }
 
 /**
+ * Whether the request asks for the page itself, whose refusal a person
+ * reads, and not for its feed, calendar file or PDF. Pure.
+ *
+ * @param array $get the query parameters
+ * @return bool
+ */
+function pg_membership_page_view(array $get)
+{
+    foreach (array('rss', 'icalendar', 'pdf') as $name) {
+        if (($get[$name] ?? '') === 'true') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The account page the signed-in visitor may open, the designed one before
+ * the classic one as after a sign-in, or '' when the site has none: an account page in a members' folder would answer an ended member
+ * with the same refusal.
+ *
+ * @return string
+ */
+function pg_membership_account_page_url()
+{
+    $url = pg_sw_page_type_widget_url('my account');
+
+    if ($url !== '') {
+        return $url;
+    }
+
+    $page = pg_page_type_live_row('my account', 'page_name, page_folder');
+
+    return ($page && ((string) $page['page_name'] !== '') && check_view_access($page['page_folder'], true))
+        ? PATH . encode_url_path((string) $page['page_name'])
+        : '';
+}
+
+/**
+ * What a members' page tells the signed-in account whose membership ended:
+ * the end date, and the way to the account page. Pure but for lang().
+ *
+ * @param mixed  $expiration_date 'Y-m-d', the account's own
+ * @param string $account_url     pg_membership_account_page_url()
+ * @return string HTML
+ */
+function pg_membership_page_ended_message($expiration_date, $account_url)
+{
+    $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
+    $message = h(lang(array('string' => 'Access denied. The page that you requested requires membership. Your membership ended on {var:1}. Please contact us for more information.', 'vars' => $date)));
+
+    if ((string) $account_url !== '') {
+        $message .= ' <a class="pg-error-link" href="' . h($account_url) . '">' . h(lang('View your membership status')) . '</a>';
+    }
+
+    return $message;
+}
+
+/**
  * Why an album in a membership folder stays closed, as the classic photo
  * gallery page says it: no member id, or a membership that ended, with the
  * date. '' while nothing is refused. Pure but for lang().

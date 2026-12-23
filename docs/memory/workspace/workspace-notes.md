@@ -4,7 +4,7 @@ description: Workspace notes (ws_notes): tables, limits, body format, versions, 
 ---
 
 ## Where do notes live?
-- `ws_notes` (user_id owner, title, body, pinned, source_message/channel/user, channel_id from it, folder_id (attachments), updated_by, updated_app_id, created/updated_at), shares `ws_note_shares` (a person with can_edit, or a channel card, whose can_edit lets the channel's posters edit: `channel-notes-written.md`), versions `ws_note_versions` (30 kept by `ws_note_version_keep()`: first change, 600 s gap, another person, a save under 60 % of the size), titled blocks `ws_blocks`.
+- `ws_notes` (user_id owner, title, body, pinned, source_message/channel/user, channel_id from it, folder_id (attachments), updated_by, updated_app_id, created/updated_at), shares `ws_note_shares` (a person with can_edit, or a channel card, whose can_edit lets the channel's posters edit: `channel-notes-written.md`), versions `ws_note_versions` (30 kept by `ws_note_version_keep()`; when: `note-version-put-back.md`), titled blocks `ws_blocks`.
 - Code `includes/workspace/notes.php`, screen `startNotes()` (workspace.js), actions `ws_note_*` (actions.php).
 - Dashboard notes card: `includes/dashboard/v2/cards/notes.php`, `ws_notes_latest()` (`ui/dashboard-v2-notes-card.md`).
 - Limits: `WS_NOTE_MAX` 60000 characters, `WS_NOTE_LIMIT` 2000 notes a person. Access is owner, edit or view (`ws_note_access()`); administrators get nothing by rank. Deletes are hard.

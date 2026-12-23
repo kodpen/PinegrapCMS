@@ -21,7 +21,7 @@ module: returns, store_credit_refunds
 - #18432: the same page says nothing of a cancellation or a refund.
 - #18433: the Cancel Order box, its notice and the e-mail on the gift card part.
 - #18435: reward points when an order is cancelled, restored and cancelled again.
-- #18436: the ERP account after a return given back as store credit.
+- #18436 (landed, `erp/erp-return-store-credit.md`): the ERP account after a return given back as store credit.
 
 ## What is known and left?
 - Profit and Loss can be 0.02 off after a full return in a second currency: each line is rounded to the base currency on its own (`includes/erp/profit.php`). Cents only; the VAT report spreads its remainder.

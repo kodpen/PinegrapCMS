@@ -33082,6 +33082,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   max-height: 65vh;
   overflow-y: auto;
 }
+/* The chosen version's size and writer on the row's own blue. */
+.ws-nb-version.active .fg-secondary {
+  color: inherit !important;
+}
 .ws-nb-versions-view {
   min-width: 0;
   min-height: 8rem;

@@ -628,6 +628,36 @@
         return wrap;
     }
 
+    // The line of a product on sale without a picture of its own
+    // (includes/workspace/product_picture_line.php): its words and, once
+    // there is a screen to add one on, the link there.
+    function pictureLine(line) {
+        var node = el('div', 'ws-change-warning');
+
+        node.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+        node.appendChild(document.createTextNode(line.text));
+
+        if (line.url) {
+            var link = el('a', '', line.link);
+            link.href = line.url;
+            node.appendChild(document.createTextNode(' '));
+            node.appendChild(link);
+        }
+
+        return node;
+    }
+
+    // The same line under an "On sale" tick, there while it is ticked.
+    function pictureTick(input, text) {
+        var node = pictureLine({ text: text });
+        var show = function () { node.classList.toggle('d-none', !input.checked); };
+
+        input.addEventListener('change', show);
+        show();
+
+        return node;
+    }
+
     // "2026-10-16" as people write it: 16.10.2026.
     function dmy(value) {
         var parts = String(value || '').split('-');
@@ -10349,7 +10379,7 @@
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
-            pressKeys: pressKeys,
+            pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
@@ -22535,6 +22565,10 @@
                     card.appendChild(warning);
                 }
 
+                if (change.picture) {
+                    card.appendChild(pictureLine(change.picture));
+                }
+
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {
@@ -27280,6 +27314,12 @@
 
                 if (result.command && result.command.type === 'done' && result.command.saved) {
                     toast(t(result.command.created ? 'qc_created' : 'qe_saved'), 'success');
+
+                    // The card is gone and no drawer opens: the line and its
+                    // way to the picture stay a little longer.
+                    if (result.command.picture) {
+                        toast(result.command.picture.text, 'warning', { href: result.command.picture.url, label: result.command.picture.link, delay: 12000 });
+                    }
                 }
 
                 // Several lines under /create product, or the command answering
@@ -27757,6 +27797,10 @@
             if (preview.on_sale) {
                 onSale = tick(preview.on_sale, false, 'ws-cmd-sale-');
                 card.appendChild(el('div', 'small fg-secondary mb-1', t('qc_unticked')));
+
+                if (preview.picture) {
+                    card.appendChild(pictureTick(onSale, preview.picture));
+                }
             }
 
             var decision = tick(t('qe_decision'), true, 'ws-cmd-decision-');
@@ -36323,6 +36367,10 @@
         });
         section.appendChild(glance);
 
+        if (data.picture) {
+            section.appendChild(pictureLine(data.picture));
+        }
+
         toggle.addEventListener('click', function () {
             var opening = form.classList.contains('d-none');
             form.classList.toggle('d-none', !opening);
@@ -36567,6 +36615,10 @@
                 row.appendChild(input);
                 row.appendChild(tickLabel);
                 row.appendChild(el('div', 'form-text mt-0', t('qc_unticked')));
+
+                if (data.picture) {
+                    row.appendChild(pictureTick(input, data.picture));
+                }
                 input.read = function () { return input.checked; };
             } else if ((meta.kind === 'ids') && meta.choices) {
                 // Records the workspace does not tag (an event's calendars):
@@ -38212,7 +38264,12 @@
                 // person's own on another screen or device included; base is
                 // for a site whose schema step has not run yet.
                 revision: force ? 0 : (current.revision || 0),
-                base: force ? 0 : (current.updated_at || 0)
+                base: force ? 0 : (current.updated_at || 0),
+                // What the note held is kept as a version: before an earlier
+                // one put back, and before "Keep mine" writes over a text
+                // not seen here.
+                version: current.putBack || 0,
+                keep_before: force ? 1 : 0
             };
         }
 
@@ -38291,6 +38348,11 @@
             saving = api('ws_note_save', sent).then(function (data) {
                 saving = null;
                 unreached = false;
+
+                if (sent.version && sent.version === note.putBack) {
+                    note.putBack = 0;
+                }
+
                 noteSaved(note, data);
 
                 if (note === current) {
@@ -38806,8 +38868,9 @@
         }
 
         // The note's earlier versions: one is looked at on the right and may
-        // be put back into the writing box, where it is saved as any change
-        // and Ctrl+Z takes it back out.
+        // be put back with its title. What was typed a moment ago is saved
+        // first and the version right after it, so that what it replaces is
+        // among the versions; Ctrl+Z takes the text back out as well.
         function showVersions(note) {
             var node = el('dialog', 'dialog ws-nb-versions dialog-xl md-down:dialog-fullscreen');
             node.tabIndex = -1;
@@ -38835,13 +38898,41 @@
             footer.appendChild(restore);
 
             restore.addEventListener('click', function () {
-                if (!chosen || !field || current !== note || !editable()) {
+                // By its id: somebody else's change drawn meanwhile makes
+                // the open note another object.
+                var here = function () {
+                    return chosen && field && current && current.id === note.id && editable();
+                };
+
+                if (!here()) {
                     return;
                 }
 
-                field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
-                toast(t('notes_version_restored'));
-                pgUI.dialog.hide(node);
+                restore.disabled = true;
+
+                savedToLeave().then(function (saved) {
+                    if (!saved || !here()) {
+                        pgUI.dialog.hide(node);
+                        return null;
+                    }
+
+                    field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
+                    current.titleInput.value = chosen.title || '';
+
+                    if (head) {
+                        head.setName(current.titleInput.value.trim() || t('notes_untitled'));
+                    }
+
+                    current.putBack = chosen.id;
+                    dirty = true;
+                    pgUI.dialog.hide(node);
+
+                    return savedToLeave().then(function (done) {
+                        if (done) {
+                            toast(t('notes_version_restored'));
+                        }
+                    });
+                });
             });
 
             api('ws_note_get', { note_id: note.id, versions: 1 }).then(function (data) {

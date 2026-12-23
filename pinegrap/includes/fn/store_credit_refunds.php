@@ -281,7 +281,10 @@ function pg_credit_refund_cancel_mail_body($data)
  * id), as a refund of the payment would be; the gift card part has no
  * refunded amount to add to and gets a row of type 'return_gift_card'
  * (pg_credit_refund_cancel_rows()). It runs under the order's payment refund
- * lock (pg_payment_refund_lock_name()), waiting for a refund under way.
+ * lock (pg_payment_refund_lock_name()), waiting for a refund under way. With
+ * the ERP on, the customer's account gets its opposite entries in the same
+ * transaction (erp_store_credit_cancelled_given()); books that refuse them
+ * put the status back and leave no card.
  *
  * @param int $order_id
  * @param int $staff_id the staff member
@@ -357,6 +360,28 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         return $fail(pg_credit_refund_rate_error());
     }
 
+    // With the ERP on, store credit goes on the customer's account as well.
+    // The order's invoicing lock is held until the refund is written: an
+    // invoice written meanwhile is either found below or finds the refund.
+    $erp_on = defined('ERP_ENABLED') && ERP_ENABLED;
+    $erp_lock = 0;
+
+    if ($erp_on) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        $erp_lock = erp_order_invoice_lock((int) $order['id']);
+
+        if ($erp_lock === 0) {
+            return $fail(erp_notice_text(erp_notice_key('order_busy')));
+        }
+    }
+
+    $release = function () use ($order, $erp_lock) {
+        if ($erp_lock === 1) {
+            erp_order_invoice_lock((int) $order['id'], false);
+        }
+    };
+
     $now = time();
 
     db("UPDATE orders SET
@@ -366,7 +391,35 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         WHERE (id = '" . (int) $order['id'] . "') AND (refund_status IN ('manual_required', 'failed', 'pending'))");
 
     if (mysqli_affected_rows(db::$con) < 1) {
+        $release();
+
         return $fail(lang('This order is not waiting for a refund.'));
+    }
+
+    $unmove = function () use ($order, $now) {
+        db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "', " . pg_order_touch_sql() . "
+            WHERE (id = '" . (int) $order['id'] . "') AND (refund_status = 'refunded') AND (refunded_at = '" . $now . "')");
+    };
+
+    $payment = min($amount, (int) $owed['payment']);
+
+    // The account's entries come first and are committed with the card and
+    // the refund rows: books that refuse them leave no card behind.
+    if ($erp_on) {
+        $erp_accounts = erp_store_credit_order_accounts($order);
+
+        // The accounts are locked before the transaction's first plain read,
+        // which fixes what the later ones see: a receipt committed during
+        // the wait has to be counted.
+        if (!erp_tx_begin() || !erp_lock_rows('erp_accounts', $erp_accounts)
+            || !erp_store_credit_cancelled_given($order, $amount - $payment, $payment, (int) $staff_id)) {
+            $erp_error = erp_db_error();
+            erp_tx_rollback();
+            $unmove();
+            $release();
+
+            return $fail(trim(lang('The store credit could not be written.') . ' ' . $erp_error));
+        }
     }
 
     $order_number = pg_order_log_number($order);
@@ -374,16 +427,18 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
 
     if ($issued['card_id'] <= 0) {
-        db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "', " . pg_order_touch_sql() . "
-            WHERE (id = '" . (int) $order['id'] . "') AND (refund_status = 'refunded') AND (refunded_at = '" . $now . "')");
+        if ($erp_on) {
+            erp_tx_rollback();
+        }
+
+        $unmove();
+        $release();
 
         return $fail(lang('The store credit could not be written.'));
     }
 
     db("UPDATE orders SET refund_reference = '" . e(pg_credit_refund_reference($issued['card_id'])) . "', " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order['id'] . "'");
-
-    $payment = min($amount, (int) $owed['payment']);
 
     if ($payment > 0) {
         db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . $payment . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $order['id'] . "'");
@@ -396,6 +451,16 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
             VALUES ('" . (int) $order['id'] . "', '" . (int) $refund_row[0] . "', '" . e($refund_row[1]) . "', '" . (int) $issued['card_id'] . "'"
             . ($has_notes ? ", '" . e('Store credit #' . (int) $issued['card_id']) . "'" : '') . ", NOW())");
     }
+
+    if ($erp_on && !erp_tx_commit()) {
+        erp_tx_rollback();
+        $unmove();
+        $release();
+
+        return $fail(lang('The store credit could not be written.'));
+    }
+
+    $release();
 
     log_activity(lang(array(
         'string' => 'The refund of {var:1} for order #{var:2} was given as store credit of {var:3}.',

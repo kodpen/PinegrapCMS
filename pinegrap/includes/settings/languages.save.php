@@ -12,6 +12,8 @@
  * settings overwritten. A language is added only when nothing of the site is
  * named like it: the save is refused and the names listed otherwise. A
  * removed language takes its translations, jobs and glossary terms with it.
+ * The addresses of a prefix served no more lead on through short links
+ * (pg_short_link_languages_apply()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -138,6 +140,10 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
         return;
     }
 
+    // The prefixes visitors are served until this save, for the short links
+    // of the addresses it retires (below).
+    $translation_served_before = pg_lang_prefix_pairs((string) db_value("SELECT translation_prefixes FROM config"));
+
     // ── config ──
     // What the source language was, to tell below whether the pages' kept
     // answers still hold. Both sides are compared resolved: the screen always
@@ -261,6 +267,22 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     // is drawn again. A removed language lost its rows in
     // pg_tr_language_purge().
     pg_tr_prefixes_rewrite($translation_effective_source);
+
+    // The old addresses of a language switched off, removed or given another
+    // prefix lead on through short links; the save says which it wrote.
+    $translation_link_messages = pg_short_link_languages_messages(pg_short_link_languages_apply(
+        $translation_served_before,
+        pg_lang_prefix_pairs((string) db_value("SELECT translation_prefixes FROM config")),
+        $translation_prefix_stored,
+        USER_ID), PATH);
+
+    foreach ($translation_link_messages['notes'] as $translation_link_message) {
+        $liveform->add_notice(h($translation_link_message));
+    }
+
+    foreach ($translation_link_messages['warnings'] as $translation_link_message) {
+        $liveform->add_warning(h($translation_link_message));
+    }
 
     // A language served again loses its answers as well: a page saved while no
     // language was served dropped none, and an answer from before that edit

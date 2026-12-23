@@ -1629,6 +1629,14 @@ function pg_stock_notify_event_send($event_id, $date)
         return 0;
     }
 
+    // A date removed from the series has its places back when its holders are
+    // refunded, but it takes nobody: its requests wait on, for a date put back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    if (pg_calendar_event_date_gone_now($event_id, $date)) {
+        return 0;
+    }
+
     $queued = function_exists('pg_mail_job_alive') && pg_mail_job_alive();
 
     $rows = db_items(
