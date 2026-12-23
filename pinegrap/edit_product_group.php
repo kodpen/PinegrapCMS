@@ -902,6 +902,7 @@ if (!$_POST) {
         // them, and dropping their rows here would take the product out of
         // this group for good while it waits in the bin. What is left after
         // this is exactly the rows the save does not write.
+        $members_before = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         $member_rows = pg_product_group_form_member_rows(isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         if ($member_rows['delete']) {
             $query = "DELETE FROM products_groups_xref WHERE product_group = ? AND product IN (" . implode(',', array_map('intval', $member_rows['delete'])) . ")"
@@ -918,6 +919,9 @@ if (!$_POST) {
         }
 
         pg_product_group_form_link_products($id, $_POST, $kept_product_ids);
+
+        // A variant added to a set gets the set's form.
+        pg_variant_set_form_joined($id, array_diff(array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'")), $members_before));
         
         // get all product groups currently in this product group
         $query = 

@@ -748,6 +748,9 @@ function api_products_create($params) {
 
 	}
 
+	// Created into a variant set it gets the set's form.
+	pg_variant_set_form_joined_groups($id, array());
+
 	if ($barcode !== null) {
 
 		pg_assign_product_barcode($id, $barcode);
@@ -1583,6 +1586,9 @@ function api_products_update($params) {
 			api_exec($statement);
 
 		}
+
+		// A variant set it joined gives it the set's form.
+		pg_variant_set_form_joined_groups($id, $stored_groups);
 
 	}
 

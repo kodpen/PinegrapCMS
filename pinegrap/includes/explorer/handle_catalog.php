@@ -903,6 +903,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "INSERT INTO products_groups_xref (product, product_group, sort_order)
                     VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($sort_order + 1) . "')");
+
+                // A variant added to a set gets the set's form.
+                pg_variant_set_form_joined($target_id, array($item_id));
             }
 
             $moved++;

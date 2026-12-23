@@ -1594,6 +1594,10 @@ if (!$_POST) {
 
             if (pg_duplicate_products_leaves_set($copy_options, $set_attributes, $members)) {
                 db("DELETE FROM products_groups_xref WHERE product = '" . (int) $new_product_id . "' AND product_group = '" . $variant_set_id . "'");
+            } else {
+                // The copy's form fields stand alone; in the set they are
+                // the set's, or its next change would ask everything twice.
+                pg_variant_set_form_joined($variant_set_id, array($new_product_id));
             }
         }
 

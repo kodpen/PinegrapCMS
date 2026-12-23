@@ -529,3 +529,119 @@ function pg_variant_set_switch_sentence($problems, $value = 'db_value', $lead = 
 
     return $sentence;
 }
+
+/**
+ * Which of a product's own form fields a set's form takes the place of when
+ * the product joins the set: the fields an earlier set wrote on it, and the
+ * ones that share a name with a field of the set's form (a duplicate of a
+ * member brings the whole form with it), so the shopper is not asked twice.
+ * Fields drawn on the product alone stay. Pure.
+ *
+ * @param array $template_fields the set's form: rows with name
+ * @param array $fields          the product's rows: id, name, template_field_id
+ * @return int[] ids of the product's fields to take off
+ */
+function pg_variant_set_form_replaced($template_fields, $fields)
+{
+    $names = array();
+
+    foreach ($template_fields as $field) {
+        $names[mb_strtolower(trim((string) $field['name']), 'UTF-8')] = true;
+    }
+
+    unset($names['']);
+    $out = array();
+
+    foreach ($fields as $field) {
+        if (((int) $field['template_field_id'] !== 0) || isset($names[mb_strtolower(trim((string) $field['name']), 'UTF-8')])) {
+            $out[] = (int) $field['id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Writes the form of a variant set onto products that have just joined it.
+ * The set's form is written on its members each time a field is changed, so
+ * a variant added later was sold without it: the shopper was never asked.
+ * Members that were there keep their rows, whose ids the open carts hold.
+ * A set without a form of its own changes nothing.
+ *
+ * @param int   $group_id
+ * @param array $product_ids the products that joined
+ * @return int the products written
+ */
+function pg_variant_set_form_joined($group_id, $product_ids)
+{
+    $group_id = (int) $group_id;
+    $product_ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+
+    if (!$product_ids || !pg_variant_set_group_ids(array($group_id))) {
+        return 0;
+    }
+
+    if (!function_exists('pg_pb_template_fields')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+
+    $template_fields = pg_pb_template_fields($group_id);
+
+    if (!$template_fields) {
+        return 0;
+    }
+
+    $group = db_item("SELECT form, form_name, form_label_column_width, form_quantity_type FROM product_groups WHERE id = '" . $group_id . "'");
+
+    foreach ($product_ids as $product_id) {
+        $replaced = pg_variant_set_form_replaced($template_fields, (array) db_items(
+            "SELECT id, name, template_field_id FROM form_fields WHERE (form_type = 'product') AND (product_id = '" . $product_id . "')"));
+
+        if ($replaced) {
+            $in = implode(',', $replaced);
+            db("DELETE FROM target_options WHERE trigger_form_field_id IN (" . $in . ")");
+            db("DELETE FROM form_field_options WHERE form_field_id IN (" . $in . ")");
+            db("DELETE FROM form_fields WHERE id IN (" . $in . ")");
+        }
+
+        $field_map = array();
+
+        foreach ($template_fields as $field) {
+            $field_map[(int) $field['id']] = pg_pb_insert_row('form_fields', pg_pb_copy_row($field, array(
+                'form_type'         => 'product',
+                'product_id'        => $product_id,
+                'product_group_id'  => $group_id,
+                'template_field_id' => (int) $field['id'],
+                'user'              => defined('USER_ID') ? USER_ID : 0,
+                'timestamp'         => time(),
+            )));
+        }
+
+        pg_cf_copy_field_choices(array_keys($field_map), $field_map, array('product_id' => $product_id, 'product_group_id' => 0));
+
+        pg_pb_update_row('products', array(
+            'form'                    => $group['form'] ? '1' : '',
+            'form_name'               => $group['form_name'],
+            'form_label_column_width' => $group['form_label_column_width'],
+            'form_quantity_type'      => $group['form_quantity_type'],
+        ), 'id', $product_id);
+    }
+
+    return count($product_ids);
+}
+
+/**
+ * pg_variant_set_form_joined() for one product whose group links were saved:
+ * every group it is in now and was not in before.
+ *
+ * @param int   $product_id
+ * @param array $groups_before its group ids before the save
+ */
+function pg_variant_set_form_joined_groups($product_id, $groups_before)
+{
+    $now = db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . (int) $product_id . "'");
+
+    foreach (array_diff(array_map('intval', (array) $now), array_map('intval', (array) $groups_before)) as $group_id) {
+        pg_variant_set_form_joined($group_id, array($product_id));
+    }
+}
