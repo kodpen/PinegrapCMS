@@ -167,6 +167,54 @@ function pg_company_renamed_stored($old, $new)
 }
 
 /**
+ * The kept details with one more set, the one in force until a moment. The
+ * oldest go when the row would not hold them all. Pure.
+ *
+ * @param string $json   what is kept
+ * @param array  $old    pg_company_identity()
+ * @param int    $until  when the details changed
+ * @return string
+ */
+function pg_company_history_add($json, $old, $until)
+{
+    $history = json_decode((string) $json, true);
+    $history = is_array($history) ? array_values($history) : array();
+    $entry = array('until' => (int) $until);
+
+    foreach (pg_company_seller_fields() as $field) {
+        $entry[$field] = (string) ($old[$field] ?? '');
+    }
+
+    $history[] = $entry;
+
+    do {
+        $text = (string) json_encode($history, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    } while ((strlen($text) > 65535) && (array_shift($history) !== null));
+
+    return $text;
+}
+
+/**
+ * The details in force at a moment. Pure.
+ *
+ * @param string $json  what is kept
+ * @param int    $time
+ * @return array|null  null when they are today's, or the moment is not known
+ */
+function pg_company_history_at($json, $time)
+{
+    $history = ((int) $time > 0) ? json_decode((string) $json, true) : null;
+
+    foreach (is_array($history) ? $history : array() as $entry) {
+        if (is_array($entry) && ((int) $time < (int) ($entry['until'] ?? 0))) {
+            return $entry + array_fill_keys(pg_company_seller_fields(), '');
+        }
+    }
+
+    return null;
+}
+
+/**
  * Follows a change of the company's details, once they are saved: keeps the
  * old ones for the documents issued with them and carries the new ones into
  * what waits to be used.
@@ -181,6 +229,12 @@ function pg_company_renamed($old)
 
     if ($new === $old) {
         return $said;
+    }
+
+    $seller = array_flip(pg_company_seller_fields());
+
+    if ((array_intersect_key($old, $seller) !== array_intersect_key($new, $seller)) && ($old['organization_name'] !== '')) {
+        pg_config_text_save('company_history', pg_company_history_add((string) db_value("SELECT value FROM config_text WHERE name = 'company_history'"), $old, time()));
     }
 
     $done = pg_company_renamed_stored($old, $new);

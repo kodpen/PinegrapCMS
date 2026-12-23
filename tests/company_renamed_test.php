@@ -62,6 +62,27 @@ function test_company_renamed_footer_of_a_waiting_campaign()
 	pg_assert_same('<div class="software_email_footer"> <br></div>', pg_company_renamed_body('<div class="software_email_footer"> <br></div>', $blank, $new), 'a site without a name had no footer to change');
 }
 
+function test_company_renamed_seller_of_an_older_document()
+{
+	$a = company_renamed_test_identity(array('organization_name' => 'First'));
+	$b = company_renamed_test_identity(array('organization_name' => 'Second'));
+	$history = pg_company_history_add(pg_company_history_add('', $a, 1000), $b, 2000);
+
+	pg_assert_same('First', pg_company_history_at($history, 999)['organization_name'], 'before the first change');
+	pg_assert_same('Second', pg_company_history_at($history, 1000)['organization_name'], 'between the two');
+	pg_assert_same(null, pg_company_history_at($history, 2000), 'after the last one the settings are read');
+	pg_assert_same(null, pg_company_history_at($history, 0), 'no known moment');
+	pg_assert_same(null, pg_company_history_at('not json', 5), 'nothing kept');
+	pg_assert_same(false, strpos($history, 'old@example.test'), 'the e-mail address is no part of a document\'s seller');
+
+	$long = '';
+	for ($i = 1; $i <= 60; $i++) {
+		$long = pg_company_history_add($long, company_renamed_test_identity(array('organization_name' => str_repeat('ş', 3000) . $i)), $i * 10);
+	}
+	pg_assert_true(strlen($long) <= 65535, 'it fits its row');
+	pg_assert_contains('60', pg_company_history_at($long, 599)['organization_name'], 'the newest are the ones kept');
+}
+
 function test_company_renamed_is_called_where_the_name_is_saved()
 {
 	foreach (array('includes/settings/general.save.php', 'includes/fn/settings_fields.php') as $file) {
@@ -71,4 +92,6 @@ function test_company_renamed_is_called_where_the_name_is_saved()
 
 		pg_assert_true(($before !== false) && ($after !== false) && ($before < $after), $file . ' reads the old values and follows the change');
 	}
+
+	pg_assert_contains('erp_invoice_seller_kept(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'an invoice is drawn with the seller it was issued by');
 }
