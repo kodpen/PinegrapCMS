@@ -27,6 +27,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 
 function test_campaign_channels_tagged_visit_joins_only_its_own_campaign()
 {
@@ -102,4 +103,13 @@ function test_campaign_channels_corrected_link_is_asked_again()
 	pg_assert_true($send !== false);
 	pg_assert_contains("header('Cache-Control: private, no-cache')", substr($router, (int) $send - 300, 300));
 	pg_assert_contains('pg_short_link_carried_query(', substr($router, (int) $send - 1200, 1200));
+}
+
+function test_campaign_channels_lead_sources_reads_a_campaign_in_any_case()
+{
+	$lead = array('kind' => PG_LEAD_JOURNEY_LEAD, 'channel' => 'email', 'landing_page' => 'open-day', 'converted' => false, 'revenue' => 0, 'gone' => false);
+	$groups = pg_lead_sources_group(array(array('campaign' => 'OpenDay') + $lead, array('campaign' => 'openday') + $lead, array('campaign' => '') + $lead), 'campaign');
+
+	pg_assert_same(array('OpenDay', ''), array_column($groups, 'key'), 'the first spelling is kept');
+	pg_assert_same(array(2, 1), array_column($groups, 'leads'));
 }
