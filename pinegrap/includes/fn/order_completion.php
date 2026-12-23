@@ -37,7 +37,7 @@ function pg_order_complete_columns()
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',
-        'checkout_page_id',
+        'checkout_page_id', 'charged_currency', 'charged_rate',
     );
 }
 
@@ -1069,6 +1069,16 @@ function pg_order_complete_customer_language(array $context)
 function pg_order_complete($order_id, array $values, array $documents = array(), array $context = array())
 {
     $order_id = (int) $order_id;
+
+    // A request that began before the shop moved to another base currency
+    // priced the order in the old one. A renewal is written with the currency
+    // of its first order and keeps it.
+    if (empty($context['renewal'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+        $values += pg_base_move_completion_values($order_id);
+    }
+
     $query = pg_order_complete_query($order_id, $values);
 
     if ($query === null) {

@@ -884,6 +884,16 @@ function pg_payment_call($key, $operation, $args = array())
     $args = is_array($args) ? array_values($args) : array();
     $args = array_pad(array_slice($args, 0, $operations[$operation]), $operations[$operation], null);
 
+    // The visitor is back from a payment asked in the base currency the shop
+    // has moved away from since: the driver reads the order in that currency,
+    // and a payment it takes leaves the order in it.
+    $priced = ($operation === 'complete') ? pg_payment_return_currency($args[0], $args[3]) : array();
+    $returned = is_array($args[0]) ? $args[0] : array();
+
+    if ($priced !== array()) {
+        $args[0] = $priced + $returned;
+    }
+
     try {
         $answer = call_user_func_array($function, $args);
     } catch (\Throwable $exception) {
@@ -912,7 +922,57 @@ function pg_payment_call($key, $operation, $args = array())
     $answer = pg_payment_answer($operation, $answer);
     pg_payment_keep_record($key, $operation, $answer);
 
+    if (($priced !== array()) && $answer['success'] && in_array($answer['status'], array('paid', 'authorized', 'pending'), true)) {
+        pg_base_move_order_keep($returned, $priced);
+    }
+
+    if (in_array($operation, array('authorize', 'complete'), true)) {
+        $answer['state'] = pg_payment_state_currency($answer['state'], $args[0], defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    }
+
     return $answer;
+}
+
+/**
+ * What a driver keeps for the visitor's return, with the currency the payment
+ * was asked in beside it: the base currency may be another one by then. An
+ * empty state stays empty (no return is waited for), and a state that names
+ * its currency keeps it. Pure but for pg_order_in_move().
+ *
+ * @param array      $state
+ * @param array|null $order  the orders row the driver was given
+ * @param string     $base   BASE_CURRENCY_CODE
+ * @return array
+ */
+function pg_payment_state_currency($state, $order, $base)
+{
+    $currency = pg_order_amount_currency(is_array($order) ? $order : array(), $base);
+
+    if (($state === array()) || isset($state['currency']) || ($currency === '')) {
+        return $state;
+    }
+
+    return $state + array('currency' => $currency);
+}
+
+/**
+ * The currency columns of an order whose payment was asked before the shop
+ * moved to another base currency (base_move_in_flight.php), array() for every
+ * other return. No query unless the payment's currency is not the order's.
+ *
+ * @param array|null $order
+ * @param array|null $state  the driver's state, with pg_payment_state_currency()
+ * @return array  charged_currency, charged_rate
+ */
+function pg_payment_return_currency($order, $state)
+{
+    if (!is_array($state) || !isset($state['currency'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+
+    return pg_base_move_return_values($order, $state);
 }
 
 /**

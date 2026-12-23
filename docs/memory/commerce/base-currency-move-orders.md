@@ -19,11 +19,11 @@ Only `charged_currency` and `charged_rate`; no total, line, refund or modificati
 
 ## Which orders count as old?
 - Those with an id below the highest one when the move was opened, and `order_date` at or before that second. By id, as an imported marketplace order carries an older date; by date, as a cart made before may be ordered after.
-- A request that began before the change and completes its order seconds after it writes an old figure without a code: it reads as the new base. Not told apart.
+- An order priced before the move and completed after it is left out here: it gets its code at its completion (`base-currency-move-in-flight.md`).
 
 ## What happens to carts?
 - An open cart keeps no code: it is priced again when read (`market_cart.php`). A donation and an offer's line keep their old figure: the catalogue's part (BC5) decides.
-- A cart with a payment started (`transaction_id`, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
+- A cart with a payment started (`transaction_id`, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. A message that comes before the job names that currency itself (`base-currency-move-in-flight.md`). If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
 - A market's cart gets today's rate, as the checkout seals it.
 
 ## What is read while the job runs?
