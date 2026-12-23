@@ -17,12 +17,19 @@ module: core
 - `ws_day_label($date, $with_year)` (`render.php`): "Fri 26.09" or "Fri 09/26". A caller asks for the year with the second argument, never adds ".2026" behind the label ("Thu 12/31.2026").
 - A poll's closing time (`interact.php`), an agent's limit reset (`agent_card.php`), the head of a message forwarded into a note (`forward.php`; kept in the note as written), the approval link's mail and page (`approval_guests.php`).
 - `view_cart_quotes.php` (Valid until, Created) and `edit_erp_invoice.php` (e-Document history rows, Sent At).
+- The cart quote's and the reorder link's page ("This link works until …"), the customer's printed invoice, an ERP account's "asked …" (e-Invoice), E-mail sending's "Last test …" (`mail_sending_rows.php`), the certificate alert (`ops_alerts.php`; a notification keeps the format of its day).
 - Symptom (#17669): a month-first, 12-hour site read "10.12 10:45" beside a message and "24.12.2026" on a quote.
 
+## What does the installer use?
+- `pg_install_short_time_text()` (`core.php`): the installer and the upgrade screen run without `init.php`, so `DATE_FORMAT` is not defined there. It reads `date_format` and `time_format` of the `config` row; with no site or no connection it takes the two a new site in the installer's language starts with (`pg_install_time_formats()`, `platform/install-language-date-format.md`).
+- `pg_short_time_text()` alone would write the month first there on every site.
+- The zone is the server's: the installer does not set the site's time zone.
+
 ## What stays as it is?
+- An export file: `workspace_notes_export.php`, `workspace_channel_export.php`, `includes/erp/export.php`.
 - Values a form or a script reads: a poll's `closes_date` (`Y-m-d`) and `closes_time` (`H:i`), sort keys, export values.
 
 ## What still prints a fixed d.m pattern?
 - Under `includes/workspace/`: `workspace/workspace-dates-site-format.md` names what stays and what is still to be moved.
 
-Test: `tests/workspace_quote_invoice_dates_test.php`.
+Tests: `tests/workspace_quote_invoice_dates_test.php`, `tests/workspace_dates_site_format_test.php` (the installer too).

@@ -1360,7 +1360,7 @@ function ws_customer_card_build($identity, $summary, $base)
 }
 
 /**
- * A day as the card writes it, d.m.Y as the tags write one: from a moment (in
+ * A day as the card writes it, in the site's date order: from a moment (in
  * the site's zone) or from a Y-m-d day as a date column keeps it (taken as it
  * is, never moved by a zone).
  *
@@ -1370,11 +1370,11 @@ function ws_customer_card_build($identity, $summary, $base)
 function ws_customer_date_text($value)
 {
     if (is_int($value) || ctype_digit((string) $value)) {
-        return ((int) $value > 0) ? date('d.m.Y', (int) $value) : '';
+        return ((int) $value > 0) ? pg_short_time_text((int) $value, 'date') : '';
     }
 
-    if (preg_match('~^(\d{4})-(\d{2})-(\d{2})$~', (string) $value, $parts) && ((string) $value > '0000-00-00')) {
-        return $parts[3] . '.' . $parts[2] . '.' . $parts[1];
+    if (preg_match('~^(\d{4})-(\d{2})-(\d{2})$~', (string) $value, $parts) && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        return pg_short_time_text(mktime(12, 0, 0, (int) $parts[2], (int) $parts[3], (int) $parts[1]), 'date');
     }
 
     return '';
