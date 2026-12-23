@@ -15,6 +15,7 @@ module: widgets_express_order
 
 ## Which template texts does the installer's Design step show?
 - Each template's `name`, `description` and `highlights` (the "What this template has" list). A new template adds all three to de, es and fr with `php tools/tr_add.php --lang=…`; `tests/first_screens_wording_test.php` fails for one left out. Other template texts wait for a top-up ([[lang-pack-german]]).
+- A phone (390 px) shows two tiles a row and its buttons do not wrap: a one-word name fits up to about 17 letters ("Hilfsorganisation"), the classic sample site button up to about 52. A longer one is cut or makes the step scroll sideways.
 
 ## What do the sample shipping methods say?
 - "Your order will arrive …" and "We will ship your order …" (`includes/install/regions/`). They said "gifts" to every buyer before; stored rows of running sites are not changed.
