@@ -98698,7 +98698,7 @@ const StyleDesigner = (function () {
             newRecord: function (win, group, back, done) {
                 _sdPartCall('newrecord', 'open', [win, _pgNewRecordHost(group, back, done)]).catch(_sdPartFailed);
             },
-            add: function () { _pgTabsAddNew(); },
+            add: function () { _sdDesignFrame(function (frame) { _pgTabsAddNew({ frame: frame }); }); },
             rename: function (key, val) {
                 var p = _pgPageByKey(key);
                 if (!p) return;
@@ -98855,7 +98855,7 @@ const StyleDesigner = (function () {
                 var wrap = addNew.closest('.sd-tabs-add');
                 var btn = wrap ? wrap.querySelector('[data-bs-toggle="menu"]') : null;
                 if (btn) pgUI.menu.hide(btn);
-                _pgTabsAddNew();
+                _sdDesignFrame(function (frame) { _pgTabsAddNew({ frame: frame }); });
             });
         }
         // The draft's Publish button opens the Publish sheet.
@@ -99072,10 +99072,9 @@ const StyleDesigner = (function () {
         _sdLivePreviewSchedule();
     }
 
-    // opts.folder: the folder the page goes to, opts.frame: the tree it
-    // starts with, the design's own header and footer round an empty main
-    // (both from the design chooser's link); as a click handler the argument
-    // is the event, which names none.
+    // opts.folder: the folder the page goes to (the design chooser's link),
+    // opts.frame: the tree it starts with, the design's own header and footer
+    // round an empty main (that link, or _sdDesignFrame() for the "+").
     function _pgTabsAddNew(opts) {
         _pgTabsPersistActive();
         _pgNewTabSeq++;
@@ -111487,6 +111486,99 @@ const StyleDesigner = (function () {
             one.name = c.name || one.name;
             return true;
         });
+    }
+
+    // The value most of `values` have, the first met on a tie; '' for none.
+    function _sdMostOf(values) {
+        var n = {};
+        var best = '';
+        values.forEach(function (v) { n['v' + v] = (n['v' + v] || 0) + 1; });
+        Object.keys(n).forEach(function (k) { if (best === '' || n[k] > n[best]) best = k; });
+        return best.slice(1);
+    }
+
+    // The frame of a design from its page trees, as a tree: the shared
+    // components more than half of them place at their top level, round an
+    // empty main. The twin of pg_design_frame_of() and pg_design_frame_tree()
+    // (includes/fn/design_frame.php) for pages not saved yet: a rule changed
+    // in one is changed in both. `names`: id => name of the components that
+    // may count. Null when none does; pure.
+    function _sdFrameOf(trees, names) {
+        var met = {};
+        var classes = [];
+        trees.forEach(function (t) {
+            var kids = (t && t.children) || [];
+            var main = -1;
+            var first = -1;
+            kids.forEach(function (n, i) {
+                if (!n || n.type === 'shared_ref') return;
+                if (first === -1) first = i;
+                if (main === -1 && n.type === 'semantic' && (n.props || {}).tag === 'main') main = i;
+            });
+            if (main === -1) main = first;
+            var seen = {};
+            kids.forEach(function (n, i) {
+                var sid = (n && n.type === 'shared_ref') ? _sdRefId(n) : 0;
+                if (!sid || seen[sid]) return;
+                seen[sid] = true;
+                if (!Object.prototype.hasOwnProperty.call(names, sid)) return;
+                var own = cloneTree(n.props);
+                delete own._notes;
+                delete own._sketchId;
+                (met[sid] = met[sid] || []).push({ side: main === -1 ? '' : (i < main ? 'before' : 'after'), at: i, props: JSON.stringify(own) });
+            });
+            var cls = (t && t.props && typeof t.props.cssClass === 'string') ? t.props.cssClass.trim() : '';
+            if (cls) classes.push(cls);
+        });
+        var sides = { before: [], after: [] };
+        Object.keys(met).forEach(function (sid) {
+            var parts = met[sid];
+            if (parts.length * 2 <= trees.length) return;
+            var side = _sdMostOf(parts.map(function (p) { return p.side; }).filter(Boolean)) || 'before';
+            var on = parts.filter(function (p) { return p.side === '' || p.side === side; });
+            var props = JSON.parse(_sdMostOf(parts.map(function (p) { return p.props; })));
+            props.sharedId = parseInt(sid, 10);
+            props.sharedName = names[sid];
+            sides[side].push({
+                at: on.reduce(function (sum, p) { return sum + p.at; }, 0) / on.length, id: props.sharedId,
+                node: { _id: gid(), type: 'shared_ref', props: props, children: [] }
+            });
+        });
+        if (!sides.before.length && !sides.after.length) return null;
+        ['before', 'after'].forEach(function (side) {
+            sides[side].sort(function (a, b) { return (a.at - b.at) || (a.id - b.id); });
+            sides[side] = sides[side].map(function (one) { return one.node; });
+        });
+        var most = _sdMostOf(classes);
+        var often = classes.filter(function (c) { return c === most; }).length * 2 > trees.length;
+        return {
+            _id: 'root', type: 'root', props: (most && often) ? { cssClass: most } : {},
+            children: sides.before.concat([{
+                _id: gid(), type: 'semantic', props: { tag: 'main', cssClass: '', customName: _sdT('Main Content') }, children: []
+            }], sides.after)
+        };
+    }
+
+    // The frame a page added with the "+" starts with, handed to `done`: of
+    // this design's pages as they stand in the editor. A new page nothing was
+    // put on yet does not count. A component not read yet is asked for first,
+    // since only its row says whether it is a system widget.
+    function _sdDesignFrame(done) {
+        var trees = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); }).map(_pgTreeOf);
+        var ids = {};
+        trees.forEach(function (t) {
+            ((t && t.children) || []).forEach(function (n) { if (n && n.type === 'shared_ref' && _sdRefId(n)) ids[_sdRefId(n)] = true; });
+        });
+        var give = function () {
+            var names = {};
+            Object.keys(ids).forEach(function (id) {
+                var c = _sharedCache[id];
+                if (c && !c.system_region_config) names[id] = c.name || '';
+            });
+            done(_sdFrameOf(trees, names));
+        };
+        var missing = Object.keys(ids).filter(function (id) { return !_sharedCache[id]; }).map(Number);
+        if (missing.length) prefetchShared(missing, give); else give();
     }
 
     // The design's own shared components at the head of the Blocks list's

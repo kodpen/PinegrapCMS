@@ -19,7 +19,8 @@ module: design_frame
 - The "Add Page" window (`pg_designer_target_modal()`; Pages and the File Manager open the same one) asks `designer.php?action=design_targets` with `frame_style_id` for the names when a design is chosen. With no names it shows no choice and the page starts blank; "New design" never has one.
 - The editor's address then carries `frame=1`; `pg_designer_start_action()` hands the tree over and `_pgStartAction()` opens the new page with it.
 - The API's `design.pages.create` takes `frame` (default false: blank as before; refused together with `copy_from`; a dry run lists the components). The agent guide tells an assistant to send it unless the person wants a blank page.
-- Not yet: the "+" of the designer's page strip (`_pgTabsAddNew()`) and Pinegrap AI's own page (`pg_design_ai_site_template()`) start blank.
+- In the editor, "New Page" of the page strip's "+" and "Add Page" of the Pages window start with the frame without asking (`_sdDesignFrame()`), counted from the pages as they stand there, unsaved ones too; a new page nothing was put on yet does not count. `_sdFrameOf()` is the JavaScript twin of `pg_design_frame_of()`: change both, `tests/design_frame_test.php` compares them.
+- Not yet: a plain page made by Pinegrap AI (`pg_design_ai_site_template()`) starts blank.
 
 ## How do the empty page's starts work with a frame?
 - A page of shared components around an empty `main` counts as empty. The question and the three cards show, and "Add a section" and "From a document" fill the `main`. A page built from "Sketch it" takes the frame of the page it was started from, so a drawn header is not built a second time.

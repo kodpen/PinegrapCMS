@@ -121,7 +121,7 @@ function design_frame_test_node($code)
 	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$cut = '';
 
-	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts') as $name) {
+	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf') as $name) {
 		$found = preg_match('/^    function ' . $name . '\([^\n]*\) \{(?:[^\n]*\}\n|\n.*?^    \}\n)/ms', $js, $m);
 		pg_assert_same(1, $found, $name . '() is in the designer');
 		$cut .= $found ? $m[0] : '';
@@ -140,6 +140,7 @@ function design_frame_test_node($code)
 		. "function gid() { return 'new_' + (next++); }\n"
 		. "function cloneTree(t) { return JSON.parse(JSON.stringify(t)); }\n"
 		. "function _sdTreeObjects(t) { return t; }\n"
+		. "function _sdT(s) { return " . json_encode(lang('Main Content')) . "; }\n"
 		. "function ref(id) { return { _id: 'r' + id, type: 'shared_ref', props: { sharedId: id, sharedName: 'c' + id }, children: [] }; }\n"
 		. "function main(kids) { return { _id: 'm', type: 'semantic', props: { tag: 'main' }, children: kids || [] }; }\n"
 		. "function page(kids) { return { _id: 'root', type: 'root', props: {}, children: kids }; }\n"
@@ -199,4 +200,56 @@ function test_design_frame_designer_top_parts()
 	pg_assert_same(array(array(3, 2), array(4, 1)), $out['after'], 'the one on more pages is first');
 	pg_assert_same(array(1, 2, 'a', 'b', 3), $out['around'], 'a drawn header is not placed twice');
 	pg_assert_same(array(2, 'a'), $out['blank'], 'a blank page adds nothing');
+}
+
+// The editor's own count, for the "+" of its page strip, says what the
+// server's says for the design chooser.
+function test_design_frame_designer_counts_as_the_server()
+{
+	$names = array(1 => 'Account bar', 2 => 'Header', 3 => 'Footer');
+	$ref = 'design_frame_test_ref';
+	$main = design_frame_test_main();
+	$text = array('type' => 'text', 'props' => array(), 'children' => array());
+	$framed = design_frame_test_page(array($ref(1), $ref(2), $main, $ref(3)), 'd-flex');
+	$cases = array(
+		'most pages'       => array($framed, $framed, design_frame_test_page(array($text))),
+		'half is not more' => array($framed, design_frame_test_page(array($text))),
+		'one page'         => array($framed),
+		'no main'          => array(design_frame_test_page(array($ref(2), $text, $ref(3)))),
+		'sides and order'  => array($framed, design_frame_test_page(array($ref(2), $ref(1), $main, $ref(3))), design_frame_test_page(array($ref(2), $main, $ref(1), $ref(3))), $framed),
+		'most fields'      => array(
+			design_frame_test_page(array($ref(2, array('variant' => 'dark', '_notes' => array('a'))), $main)),
+			design_frame_test_page(array($ref(2, array('variant' => 'dark')), $main)),
+			design_frame_test_page(array($ref(2), $main)),
+		),
+		'a system widget'  => array(design_frame_test_page(array($ref(9), $main))),
+		'only components'  => array(design_frame_test_page(array($ref(2), $ref(3)))),
+		'nothing shared'   => array(design_frame_test_page(array($main))),
+		'no pages'         => array(),
+	);
+	$out = design_frame_test_node('var names = ' . json_encode($names) . ', cases = ' . json_encode($cases) . ";\n"
+		. "Object.keys(cases).forEach(function (k) { out[k] = _sdFrameOf(cases[k], names); });\n"
+		. "function bare(n) { delete n._id; (n.children || []).forEach(bare); }\n"
+		. "Object.keys(out).forEach(function (k) { if (out[k]) { bare(out[k]); out[k].props.cssClass = out[k].props.cssClass || ''; } });\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($cases as $case => $trees) {
+		$server = json_decode(json_encode(pg_design_frame_tree(pg_design_frame_of($trees, count($trees), $names))), true);
+		pg_assert_same($server, $out[$case], $case);
+	}
+
+	pg_assert_same(4, count($out['most pages']['children']), 'a design with a frame gives one');
+	pg_assert_same(null, $out['nothing shared'], 'a design without one gives a blank page');
+}
+
+// Both doors of the "+" ask for the frame.
+function test_design_frame_designer_plus_asks_for_it()
+{
+	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$ask = '_sdDesignFrame(function (frame) { _pgTabsAddNew({ frame: frame }); });';
+	pg_assert_same(2, substr_count($js, $ask), 'the strip\'s New Page and the Pages window\'s Add Page');
+	pg_assert_same(0, substr_count($js, '_pgTabsAddNew();'), 'no door left that starts blank by itself');
 }
