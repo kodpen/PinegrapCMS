@@ -12516,6 +12516,7 @@
     "This {var:1} account has no approved sender name yet.": "Bu {var:1} hesabında henüz onaylı gönderici adı yok.",
     "This {var:1} account was already connected to your account.": "Bu {var:1} hesabı zaten hesabınıza bağlıydı.",
     "This {var:1} has been saved. To retrieve this {var:1} at a later time, please use this link:": "Bu {var:1} kaydedildi. Daha sonra bu {var:1} öğesine geri dönmek için lütfen şu bağlantıyı kullanın:",
+    "This {var:1} was sent already, so it was not added again.": "Bu {var:1} zaten gönderilmişti, yeniden eklenmedi.",
     "This {var:1} will be moved to the Recycle Bin. It can be restored from the Recycle Bin in the Catalog Manager.": "Bu {var:1} Geri Dönüşüm Kutusuna taşınacak. Katalog Yöneticisi'ndeki Geri Dönüşüm Kutusundan geri yüklenebilir.",
     "Thomas Becker": "Thomas Becker",
     "Thomas Reed": "Thomas Reed",

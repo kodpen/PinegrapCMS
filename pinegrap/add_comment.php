@@ -182,6 +182,31 @@ if ($liveform->get_field_value('publish') == 'schedule') {
     }
 }
 
+// The same text sent again by the same visitor to the same thread, as after
+// the browser's Back: nothing is stored or mailed a second time, and the form
+// says so beside the first comment. Asked before the CAPTCHA, whose question
+// the first sending used up, and before a purchase that is reviewed by now.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+
+$sent_already_id = $comment_thread['accept'] ? pg_comment_sent_already($page_id, $item_type, $item_id, array(
+    'message' => (string) $message,
+    'name' => (string) $name,
+    'user_id' => USER_LOGGED_IN ? (int) USER_ID : 0,
+    'rating' => (int) $rating,
+    'parent_id' => pg_comment_parent_posted_id($parent_id_posted),
+    'question' => $question_post,
+    'file' => ($comments_allow_file_attachments == 1) ? ($_FILES['file'] ?? null) : null,
+)) : 0;
+
+if ($sent_already_id > 0) {
+    $liveform->remove_form();
+    // The name stays in the form for the next comment. An error, as the
+    // classic comment form prints no notices.
+    $liveform->assign_field_value('name', $name);
+    $liveform->add_error(lang(array('string' => 'This {var:1} was sent already, so it was not added again.', 'vars' => $output_comment_label_lowercase)));
+    go(pg_comment_return_url(pg_safe_redirect_path($send_to), $sent_already_id, false) . '#' . $form_names['anchor']);
+}
+
 // if CAPTCHA is enabled then validate CAPTCHA
 if (CAPTCHA == TRUE) {
     validate_captcha_answer($liveform);

@@ -34,6 +34,7 @@ validate_forms_access($user);
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 // The custom form's page is one value; one sent as an array (page_id[]=x)
 // counts as not given: it ended in an error page.
@@ -237,7 +238,7 @@ if (!$_POST) {
         ' . $liveform->get_warnings() . '
         ' . $liveform->output_notices() . '
                     <form' . $form_markup['enctype'] . ' name="form" action="add_submitted_form.php?page_id=' . h(urlencode($page_id)) . '" method="post">
-                        ' . get_token_field() . '
+                        ' . get_token_field() . pg_form_saved_once_field() . '
                         <input type="hidden" name="page_id" value="' . h($page_id) . '" />
                         ' . pg_submitted_form_layout(
                             pg_submitted_form_data_card($form_markup['fields']),
@@ -267,6 +268,7 @@ if (!$_POST) {
 // Otherwise the form was submitted, so create the submitted form.
 } else {
     validate_token_field();
+    pg_form_saved_once_open('add_submitted_form');
 
     // If a custom form was not posted, then send the user back to choose one.
     if ($page_id == '') {
@@ -345,7 +347,10 @@ if (!$_POST) {
         // that the list focuses on it, and the end of the date range is moved to today, because
         // the list is always filtered by a date range that is remembered in the session, and a
         // stale date range would hide the submitted form that was just created.
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php?custom_form=' . urlencode($page_id) . '&stop_month=' . date('m') . '&stop_day=' . date('d') . '&stop_year=' . date('Y'));
+        $list_url = PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php?custom_form=' . urlencode($page_id) . '&stop_month=' . date('m') . '&stop_day=' . date('d') . '&stop_year=' . date('Y');
+        pg_form_saved_once_remember('add_submitted_form', $list_url, 'view_submitted_forms');
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . $list_url);
 
     // else an error does exist, so forward user back to add submitted form
     } else {
