@@ -34,7 +34,4 @@ module: returns, store_credit_refunds
   3. The till is at 0: make it inactive.
 - Not from the order's card: that payment would be read as money sent back.
 
-## What is left?
-- A cancelled order given back as store credit (`credit` rows) leaves its payment part on the account: #18501.
-
-Tests: `tests/erp_store_credit_refund_test.php`. Related: erp-receipt-corrections-and-gift-card.md, erp-order-invoice-currency.md, erp-lock-order.md, `commerce/store-credit-refunds.md`
+Tests: `tests/erp_store_credit_refund_test.php`. Related: erp-cancelled-order-store-credit.md (a cancelled order), erp-receipt-corrections-and-gift-card.md, erp-order-invoice-currency.md, erp-lock-order.md, `commerce/store-credit-refunds.md`
