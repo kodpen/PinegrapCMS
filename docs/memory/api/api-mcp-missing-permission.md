@@ -7,12 +7,13 @@ description: What a Claude (OAuth/MCP) connection may do per consent preset, why
 - The site's one sign-in application (Application Access, kind `oauth`) is the ceiling: the consent screen offers only what that application holds, the person may hand over and the client asked for. Workspace and Tasks are two rows there.
 - With Workspace ticked and Tasks not, all six presets gave a connection with `workspace_tasks_changes_propose` and no other task tool, and the screen dropped the Tasks box in silence (tried on a sandbox, 2026-12-23).
 - Now the screen says it under the presets: `pg_oauth_consent_base_missing()` (`includes/oauth/rules.php`) gives, for the Workspace and the Tasks, `site` (the sign-in application lacks it), `account` (the person has no right) or `asked` (the client asked for less).
+- The New application card for sign-in opens with both rows ticked, from the presets' own list (`pg_oauth_consent_base_groups()`); before, it ticked nothing. An application made earlier is not changed.
 - A connection never gains a permission by itself: after the administrator ticks it, the person connects again. Tried: an older connection's tool list was the same before and after.
 
 ## What does the screen say under a preset?
 - One sentence: what is written at once and what arrives as a card (`pg_oauth_authorize_preset_sentence()`, `includes/oauth/authorize.php`). A new preset needs its own; `tests/oauth_consent_presets_test.php` fails otherwise.
 - A card needs the read of its record (`ws_proposal_scopes()`), so the Workspace preset, which reads no record, proposes none for products or pages, and its sentence says so.
-- While the Workspace or the Tasks cannot be given, the notice stands in the sentence's place, as the sentence would not be true.
+- While the Workspace or the Tasks cannot be given, the notice stands in the sentence's place, as the sentence would not be true. With the Workspace off neither is shown (`pg_oauth_consent_base_on()`): a smaller `workspace` group (flows, tables, mail) stays then, only `tasks` goes.
 
 ## How many tools did each preset get? (sandbox, every module on, 2026-12-23)
 - Workspace 255, Design 286, Content 294, Store 341, Accounting 297, All 458; the writes are the same 148 in each. Without the Tasks 37 fewer each.

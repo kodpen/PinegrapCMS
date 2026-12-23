@@ -211,7 +211,8 @@ function test_oauth_consent_base_missing_names_what_cannot_be_given()
 	pg_assert_same(array('tasks' => 'account'), pg_oauth_consent_base_missing($groups, $no_tasks, $all, $no_tasks), 'the account lacks them');
 	pg_assert_same(array('tasks' => 'asked'), pg_oauth_consent_base_missing($groups, $no_tasks, $all, $all), 'the application did not ask');
 
-	unset($groups['workspace'], $groups['tasks']);
+	unset($groups['tasks']);
+	pg_assert_false(pg_oauth_consent_base_on($groups), 'the Workspace is switched off');
 	pg_assert_same(array(), pg_oauth_consent_base_missing($groups, array(), array(), array()), 'a site without the Workspace misses nothing');
 }
 

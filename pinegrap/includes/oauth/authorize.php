@@ -455,7 +455,8 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 	}
 
 	// The sentence speaks of messages and tasks written at once, so it stands
-	// only while both can be given; otherwise the screen says which cannot.
+	// only while both can be given; otherwise the screen says which cannot,
+	// and nothing on a site whose Workspace is off.
 	$preset_note = '';
 
 	foreach ($missing as $key => $why) {
@@ -464,7 +465,7 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 	}
 
-	if ($preset_note === '') {
+	if (($preset_note === '') && pg_oauth_consent_base_on($groups)) {
 
 		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence($preset)) . '</p>';
 
