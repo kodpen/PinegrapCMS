@@ -14,7 +14,7 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 - No product page (`pg_sw_catalog_detail_page_name(0)`) or no item with an address.
 
 ## Which items does it ask about?
-- `pg_review_request_targets()`: lines with a product, saved-for-later left out (`pg_order_item_active_sql()`), in line order. A product in an enabled `display_type = 'select'` group is reviewed on the group (lowest id), as its page takes reviews; else the product, if enabled. One entry per item; none without an address. Name: `short_description`, else `name` (a product's SKU).
+- `pg_review_request_targets()`: lines with a product, saved-for-later left out (`pg_order_item_active_sql()`), in line order. A product in an enabled `display_type = 'select'` group is reviewed on the group (lowest id), as its page takes reviews; else the product, if enabled. One entry per item; none without an address, none for a donation (`selection_type`, #19133). Name: `short_description`, else `name` (a product's SKU).
 
 ## Which mail-merge fields are there?
 - `^^order_number^^`; `^^review_url^^`: first item's form, `<site>/<product page>/<address>#software_add_comment`; `^^review_links^^`: one `Name: address` line per item. The body page also gets `order_id` and `review_targets`.
