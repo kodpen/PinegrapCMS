@@ -8,7 +8,8 @@ module: widgets_attrs
 - A widget's quantity box (`value:quantity`, `value:cart_qty`) prints with no name of its own. `pg_sw_name_quantity_boxes()` (`includes/fn/widgets_attrs.php`) writes an `aria-label` on the widget's finished output, so saved pages get it without the designer being opened.
 - Product page (`catalog_item_view`): "Quantity". Cart row (`quantities[<id>]`): "Quantity of <product>", so two rows are told apart. Both are called in `_expand_system_widgets()`, the one door every render passes.
 - Order Form widget: `pg_of_row_html()` names a bare `product_<id>` box the same way.
-- The words are in the language of the page (`lang()` at render).
+- Express Order widget: every row says "Quantity of <product>", a donation "Amount: <product>" (`commerce/express-order-field-labels.md`).
+- The words come from `pg_sw_quantity_label()` and `pg_sw_amount_label()`, in the language of the page (`lang()` at render).
 - The product is the short description, else the name, else the name stored with the line (`pg_sw_order_line_names()`); it is one query, made only when a box has no name.
 
 ## Which name wins?
@@ -22,9 +23,12 @@ module: widgets_attrs
 - It is written as two prints, not one `lang()` with a variable: the layout converter reads `h(lang('…'))` and `h($item['…'])`, and drops the other form as an unknown value (`tests/layout_convert_test.php`).
 - A site's own edited layout file is not changed.
 
+## What do the older system layouts print?
+- `get_order_form.php`: "Quantity of <product>" and "Amount: <product>" in the list; with the drop-down, and in `get_catalog_detail.php`, the visible "Qty:" is the box's label (`quantity_<page id>`).
+
 ## What is left?
-- The Express Order widget's own cart table names every row's box "Quantity" (`_eo_name_unlabelled_controls()` and the built-in rows, [[express-order-field-labels]]).
-- The older system layouts (`get_shopping_cart.php`, `get_express_order.php`, `get_order_form.php`, `get_catalog_detail.php`) print table cells with no label tied to the box.
+- The older `get_shopping_cart.php` and `get_express_order.php` print table cells with no label tied to the box.
+- A donation in the cart widget says only "Amount" (`widgets_cart.php`).
 - The Order Form starter's label says "Qty" in every row; it is the layout's own, so it wins.
 
 ## How was it checked?

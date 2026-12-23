@@ -16,7 +16,7 @@ module: image_editor
 - Symptoms before, both after one inline save of the region: a picture replaced from the canvas kept showing the old one (`pg_version_assets()` leaves an address with a query alone, and the browser keeps it for a week); a copy saved from the canvas was not put into the page (`pg_update_image_in_content()` compared the file name with the stamp on it; it cuts the query and the `#` part now, so older content works too).
 
 ## What is left?
-- A region saved inline before this change still holds the stamp: a picture replaced from the canvas shows the old one there until the browser's copy ends or the region is saved inline again. The loader's refetch in `pg_image_editor_includes()` asks only for the bare address (bug issue #17725).
+- A region saved inline before this change still holds the stamp. A replace from the canvas takes it out; a file replaced by another door leaves it until the region is saved inline again (`replaced-picture-stored-version.md`).
 - A `srcset` written by hand into a region keeps its stamp.
 
 Tests: `tests/inline_editor_picture_name_test.php`, `tests/content_image_tag_test.php`. Related: `image-editor-callers.md`, `platform/panel-picture-change-stamp.md`.

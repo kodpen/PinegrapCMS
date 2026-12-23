@@ -217,7 +217,7 @@ $header = function () use ($el, $link, $image, $span, $icon, $attr, $avatar, $la
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav ms-auto mt-3 mt-md-0 fw-semibold', lang('Nav Menu'), array(
+                    $el('ul', 'navbar-nav flex-md-wrap ms-auto mt-3 mt-md-0 fw-semibold', lang('Nav Menu'), array(
                         $item('about', lang('About me')),
                         $item('projects', lang('Things I make')),
                         $item('blog', lang('Blog')),
@@ -2684,7 +2684,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.1',
+    'version'     => '1.2.2',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

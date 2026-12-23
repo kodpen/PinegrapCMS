@@ -160,8 +160,12 @@ function test_office_edit_dates()
 	pg_assert_same('2026-10-19 14:30', pg_office_xlsx_date(pg_office_xlsx_parse_date('19.10.2026 14:30', false)), 'reads back as it was typed');
 	pg_assert_same('44852', pg_office_xlsx_parse_date('2026-10-19', true), 'a workbook counting from 1904');
 	pg_assert_same('2026-10-19', pg_office_xlsx_date('44852', true), 'and the reader agrees');
-	pg_assert_same('61', pg_office_xlsx_parse_date('1900-03-01', false), 'the first day written');
-	pg_assert_same(null, pg_office_xlsx_parse_date('1900-02-28', false), 'not before it');
+	pg_assert_same('61', pg_office_xlsx_parse_date('1900-03-01', false), 'the first day after the 29 February Excel counts');
+	pg_assert_same('59', pg_office_xlsx_parse_date('1900-02-28', false), 'the day before it');
+	pg_assert_same('15', pg_office_xlsx_parse_date('15.01.1900', false), 'a day of January 1900 as Excel counts it');
+	pg_assert_same('32.25', pg_office_xlsx_parse_date('1900-02-01 06:00', false), 'with a time');
+	pg_assert_same('1', pg_office_xlsx_parse_date('1900-01-01', false), 'Excel\'s first day');
+	pg_assert_same('58', pg_office_xlsx_parse_date('1904-02-28', true), 'a workbook counting from 1904 has no such day');
 	pg_assert_same(null, pg_office_xlsx_parse_date('2026-02-30', false), 'not a day');
 	pg_assert_same(null, pg_office_xlsx_parse_date('2026-10-19 24:00', false), 'not a time');
 	pg_assert_same(null, pg_office_xlsx_parse_date('10/19/2026', false), 'the American form is not guessed');
@@ -187,7 +191,7 @@ function test_office_edit_dates()
 	pg_assert_same('0', pg_office_xlsx_parse_date('1899-12-30', false), 'day 0 alone');
 	pg_assert_same('0.3541666667', pg_office_xlsx_parse_date('1904-01-01 08:30', true), 'day 0 of a workbook counting from 1904');
 	pg_assert_same(null, pg_office_xlsx_parse_date('1899-12-29', false), 'nothing before day 0');
-	pg_assert_same(null, pg_office_xlsx_parse_date('1899-12-31', false), 'still nothing between day 0 and the first day written');
+	pg_assert_same(null, pg_office_xlsx_parse_date('1899-12-31', false), 'the day between day 0 and Excel\'s first day has no number');
 	pg_assert_same(null, pg_office_xlsx_parse_date('1903-12-31 08:30', true), 'nor before 1904 there');
 }
 

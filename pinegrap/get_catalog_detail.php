@@ -902,8 +902,8 @@ function get_catalog_detail($properties) {
                 if ($non_donation_products_exist == true) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
-                            <td><strong>' . lang('Qty') . ':</strong></td>
-                            <td class="mobile_left">' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
+                            <td class="mobile_left">' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 

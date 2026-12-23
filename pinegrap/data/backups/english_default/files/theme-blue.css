@@ -3737,6 +3737,22 @@ img {
     padding: 80px 0;
   }
 }
+/* Until scripts.js starts the slider its slides stand one under another, and
+   the section shrinks to one slide then. They share one place from the start,
+   the first one showing, so the section has the height the slider gives it.
+   Without a script they stay as they are. */
+@media (scripting: enabled) {
+  .cover.fullscreen.image-slider:not(.slider-ready) .slides {
+    display: grid;
+    grid-template-columns: 100%;
+  }
+  .cover.fullscreen.image-slider:not(.slider-ready) .slides > li {
+    grid-area: 1 / 1;
+  }
+  .cover.fullscreen.image-slider:not(.slider-ready) .slides > li:nth-child(n+2) {
+    visibility: hidden;
+  }
+}
 /*!---------- 26. SHOP ----------*/
 .product-single .image-slider .label {
   font-size: 12px;

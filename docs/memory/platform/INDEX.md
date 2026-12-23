@@ -382,6 +382,7 @@
 - office-sheet-change-list.md: The workbook view's one list of changes (pg_office_view.js, PR #11946, #11964): cells, formats, rows, columns and sheets in order, the grid and tabs drawn from it, the count [decision: decisions-made-product-115.md]
 - office-sheet-clipboard.md: Copy, paste, fill down and clear of the workbook grid's selected cells (pg_office_view.js, SA5, PR #12168): the keys, the text format, locked cells, the limits a paste is refused by [decision: decisions-made-product-115.md]
 - office-sheet-decimal-mark.md: The sheet grid draws numbers with the panel's decimal mark (a comma in Turkish) and reads typed numbers with it: "20,5" in Turkish (#12593), "1,234" as 1234 in English (#12629); the file keeps a point
+- office-sheet-early-1900-dates.md: Dates of January and February 1900 in the sheet editor (#18149): what the grid draws for the numbers 1 to 59, what a typed 1900-01-15 is stored as, day 60, 1904 workbooks
 - office-sheet-format-borders.md: The border of a format entry (office_format.php): none, all sides, outline or bottom of the range turned into each cell's sides, how a side is written
 - office-sheet-format-controls.md: The sheet editor's format bar (OE3b) for the selected cells, its colour swatches, ranges waiting with the typed cells, and how each cell's look and number format is drawn [decision: here]
 - office-sheet-format-merges.md: A format range of an .xlsx is widened to every merged area it touches before it is written, as Excel's own selection does; why, the limits, what stays out [decision: here]
@@ -546,6 +547,7 @@
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
+- starter-slider-height.md: Classic sample site's full screen slider keeps its height before FlexSlider starts: one grid cell in the four themes, slider-ready set by scripts.js, no script or refused script
 - stored-file-name-upload-rule.md: prepare_file_name() applies the upload rule (pg_upload_neutralize_name()) after the 100-character cut, so a cut never leaves a refused extension such as .php
 - structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is [decision: here]
 - structured-data-feeds-hunt.md: Bug hunt of structured data and list feeds (2026-12-11, #15044): four feed faults fixed, what read clean, what is left

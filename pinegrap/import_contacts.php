@@ -124,14 +124,7 @@ if (!$_POST) {
                                         <label for="only_import_unique_contacts">' . lang('Only import contacts with unique email addresses') . '</label>
                                     </div>
                                 </div>
-                                <!-- Drawn once a file without an Opt In column is chosen. -->
-                                <div class="my-3" id="opt_in_agreed_row" hidden>
-                                    <div class="d-flex align-items-center gap-3">
-                                        <input type="checkbox" class="pg-switch" id="opt_in_agreed" name="opt_in_agreed" value="1" aria-describedby="opt_in_agreed_hint" disabled>
-                                        <label class="pg-text-2" for="opt_in_agreed">' . h(lang('These contacts agreed to receive commercial messages')) . '</label>
-                                    </div>
-                                    <div class="pg-field-help" id="opt_in_agreed_hint">' . h(lang('Asked because the file has no Opt In column. While this is off, new contacts are added as not opted in. Contacts already on file keep their status.')) . '</div>
-                                </div>
+                                ' . pg_contact_import_opt_in_switch() . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -193,50 +186,6 @@ if (!$_POST) {
                     }
                     count();
                 })();
-                // Asks the server whether the chosen file has an Opt In column
-                // and draws the switch when it has none. Of a CSV file only
-                // the start is sent; a workbook is read whole. Without an
-                // answer the switch is drawn: a column in the file counts
-                // over it anyway.
-                (function () {
-                    var form = document.getElementById("import_contacts_form");
-                    var box = document.getElementById("file");
-                    var row = document.getElementById("opt_in_agreed_row");
-                    var agreed = document.getElementById("opt_in_agreed");
-                    var asked = 0;
-                    var draw = function (on) {
-                        row.hidden = !on;
-                        agreed.disabled = !on;
-                    };
-                    var ask = function () {
-                        var turn = ++asked;
-                        var file = (box.files && box.files.length) ? box.files[0] : null;
-                        draw(false);
-                        if (!file) { return; }
-                        file.slice(0, 4).arrayBuffer().then(function (head) {
-                            var bytes = new Uint8Array(head);
-                            var workbook = (bytes[0] === 0x50 && bytes[1] === 0x4B) || (bytes[0] === 0xD0 && bytes[1] === 0xCF);
-                            var data = new FormData();
-                            data.append("token", form.elements.token.value);
-                            data.append("read_headings", "1");
-                            data.append("file", workbook ? file : file.slice(0, 1048576), file.name);
-                            return fetch("import_contacts.php", { method: "POST", body: data, credentials: "same-origin" });
-                        }).then(function (response) {
-                            return response.json();
-                        }).then(function (answer) {
-                            if (turn === asked) { draw(answer.asks_opt_in !== false); }
-                        }).catch(function () {
-                            if (turn === asked) { draw(true); }
-                        });
-                    };
-                    box.addEventListener("change", function () {
-                        // The answer is about one file: another one starts at off.
-                        agreed.checked = false;
-                        ask();
-                    });
-                    // A file the browser put back on return to the page.
-                    window.addEventListener("pageshow", ask);
-                })();
                 (function () {
                     // The form is sent once: the first submit goes, any later
                     // one is cancelled until the page leaves. A file of
@@ -263,6 +212,7 @@ if (!$_POST) {
                     });
                 })();
             </script>
+            ' . pg_contact_import_opt_in_script('import_contacts.php') . '
         </div>
     </div>
 </main>' .
@@ -271,29 +221,7 @@ if (!$_POST) {
 } else {
     // The form asks about the chosen file before the import, in JSON.
     if (isset($_POST['read_headings'])) {
-        $session_token = (string) ($_SESSION['software']['token'] ?? '');
-        $token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
-        header('Content-Type: application/json; charset=utf-8');
-
-        if (($session_token === '') || !hash_equals($session_token, $token)) {
-            http_response_code(403);
-            echo json_encode(array('status' => 'error', 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')));
-            exit();
-        }
-
-        $upload = (isset($_FILES['file']) && is_array($_FILES['file'])) ? $_FILES['file'] : array();
-
-        if (!is_string($upload['tmp_name'] ?? null) || !is_uploaded_file($upload['tmp_name'])) {
-            http_response_code(400);
-            echo json_encode(array('status' => 'error', 'code' => 'file', 'message' => lang('Please select a file.')));
-            exit();
-        }
-
-        echo json_encode(array(
-            'status' => 'success',
-            'asks_opt_in' => pg_contact_import_asks_opt_in(pg_contact_import_headings($upload['tmp_name'], (string) $upload['name']), 'convert_column_name'),
-        ));
-        exit();
+        pg_contact_import_answer_headings('convert_column_name');
     }
 
     validate_token_field();
@@ -667,12 +595,10 @@ if (!$_POST) {
     $liveform_view_contacts = new liveform('view_contacts');
     $liveform_view_contacts->add_notice( lang(array('string'=>'{var:1} contacts were imported','vars'=>pg_format_number($imported_contacts, 0))) );
 
-    if ($imported_contacts > 0) {
-        $liveform_view_contacts->add_notice(h(lang(array('string' => '{var:1} of them opted in, {var:2} not opted in.', 'vars' => array(pg_format_number(count($added_opted_in), 0), pg_format_number($imported_contacts - count($added_opted_in), 0))))));
-    }
+    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out);
 
-    if ($opted_out_on_file > 0) {
-        $liveform_view_contacts->add_notice(h(lang(array('string' => 'Contacts already on file that were opted out, because the file says no for their e-mail address: {var:1}', 'vars' => array(pg_format_number($opted_out_on_file, 0))))));
+    foreach ($opt_in_result['notices'] as $notice) {
+        $liveform_view_contacts->add_notice(h($notice));
     }
 
     if (pg_csv_headings_text($unknown_headings) !== '') {
@@ -683,8 +609,8 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
     }
 
-    if ($kept_opted_out > 0) {
-        $liveform_view_contacts->add_warning(h(lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept_opted_out, 0))))));
+    foreach ($opt_in_result['warnings'] as $warning) {
+        $liveform_view_contacts->add_warning(h($warning));
     }
 
     // The first rows changed or skipped, each with its line and reason. A

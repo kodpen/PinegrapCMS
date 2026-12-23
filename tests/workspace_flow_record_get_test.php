@@ -89,13 +89,13 @@ function test_workspace_flow_record_get_kinds()
 // Its settings: the kind and the id, a literal id or one value alone.
 function test_workspace_flow_record_get_config()
 {
-	pg_assert_same(array('record' => 'order', 'id' => '{{trigger.record_id}}'), ws_step_config_normalize('record_get', array('record' => 'order', 'id' => " {{trigger.record_id}}\n", 'fields' => array('x' => 1))));
-	pg_assert_same(array('record' => '', 'id' => ''), ws_step_config_normalize('record_get', array()));
-	pg_assert_same(array('record' => '', 'id' => '5'), ws_step_config_normalize('record_get', array('record' => 'page', 'id' => 5)), 'a kind it does not read is none');
+	pg_assert_same(array('record' => 'order', 'id' => '{{trigger.record_id}}', 'page_id' => 0), ws_step_config_normalize('record_get', array('record' => 'order', 'id' => " {{trigger.record_id}}\n", 'fields' => array('x' => 1))));
+	pg_assert_same(array('record' => '', 'id' => '', 'page_id' => 0), ws_step_config_normalize('record_get', array()));
+	pg_assert_same(array('record' => '', 'id' => '5', 'page_id' => 0), ws_step_config_normalize('record_get', array('record' => 'page', 'id' => 5)), 'a kind it does not read is none');
 
 	$catalogue = array_column(ws_flow_kind_catalogue(), null, 'kind');
 
-	pg_assert_same(array('record', 'id', 'retry', 'retry_after'), array_column($catalogue['record_get']['settings'], 'key'), 'its settings, then the tries');
+	pg_assert_same(array('record', 'id', 'page_id', 'retry', 'retry_after'), array_column($catalogue['record_get']['settings'], 'key'), 'its settings, then the tries');
 
 	$problems = function ($config) {
 		return implode(' ', ws_step_config_problems('record_get', ws_step_config_normalize('record_get', $config), 'Read'));

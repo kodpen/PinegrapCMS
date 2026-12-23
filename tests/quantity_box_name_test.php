@@ -121,3 +121,22 @@ function test_quantity_box_places()
 	}
 	pg_assert_true(empty(_pg_st_cart_qty('x')['props']['_attrs']), 'the cart starter leaves the name to the site');
 }
+
+function test_quantity_box_older_order_form_and_catalog_detail()
+{
+	pg_assert_same('Quantity of Tea', pg_sw_quantity_label(' Tea '));
+	pg_assert_same('Quantity', pg_sw_quantity_label(' '));
+	pg_assert_same('Amount: Tea', pg_sw_amount_label('Tea'));
+	pg_assert_same('Amount', pg_sw_amount_label());
+
+	// The rows of the order form name their product; the single box takes
+	// the "Qty" label in front of it.
+	$form = file_get_contents(PG_FUNCTIONS_DIR . '/get_order_form.php');
+	pg_assert_same(1, preg_match('/\'name\'=>\'product_\'[^\n]*default_quantity[^\n]*\'aria-label\'=>pg_sw_quantity_label\(/', $form), 'the row\'s quantity');
+	pg_assert_same(1, preg_match('/\'name\'=>\'donation_\'[^\n]*\'aria-label\'=>pg_sw_amount_label\(/', $form), 'the donation');
+	foreach (array('get_order_form.php', 'get_catalog_detail.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("<label for=\"quantity_' . \$page_id . '\">' . lang('Qty') . ':</label>", $source, $file . ', the label');
+		pg_assert_contains("'name'=>'quantity', 'id'=>'quantity_' . \$page_id", $source, $file . ', the box');
+	}
+}

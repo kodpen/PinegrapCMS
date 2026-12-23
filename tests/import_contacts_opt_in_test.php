@@ -103,7 +103,7 @@ function test_import_contacts_asks_only_for_a_file_without_the_column()
 
 function test_import_contacts_draws_the_switch_off_and_hidden()
 {
-	$source = import_contacts_opt_in_source();
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 
 	pg_assert_contains('<input type="checkbox" class="pg-switch" id="opt_in_agreed" name="opt_in_agreed" value="1" aria-describedby="opt_in_agreed_hint" disabled>', $source, 'Create Contact\'s switch, off');
 	pg_assert_contains("lang('These contacts agreed to receive commercial messages')", $source, 'its label');
@@ -117,13 +117,18 @@ function test_import_contacts_writes_the_answer()
 	pg_assert_contains("\$column_list .= 'opt_in, ';", $source, 'the insert names the column, so its default never counts');
 	pg_assert_contains('pg_contact_import_consent(', $source, 'the switch writes a consent record');
 	pg_assert_contains('pg_contact_import_refuse_address(', $source, 'a no reaches the other contacts of the address');
-	pg_assert_contains("'{var:1} of them opted in, {var:2} not opted in.'", $source, 'the result names both numbers');
-	pg_assert_contains("'Contacts already on file that were opted out, because the file says no for their e-mail address: {var:1}'", $source, 'and the contacts changed');
+
+	$result = pg_contact_import_opt_in_result(5, 3, 2, 1);
+	pg_assert_same(2, count($result['notices']), 'the result has two lines');
+	pg_assert_contains('3', $result['notices'][0], 'how many opted in');
+	pg_assert_contains('2', $result['notices'][1], 'and the contacts changed');
+	pg_assert_same(1, count($result['warnings']), 'those kept opted out');
+	pg_assert_same(array('notices' => array(), 'warnings' => array()), pg_contact_import_opt_in_result(0, 0, 0, 0), 'nothing to say');
 
 	$event = function_exists('pg_contact_import_consent_event') ? pg_contact_import_consent_event('a@example.com', 7) : array();
 	pg_assert_same(array(
 		'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted', 'source' => 'import',
-		'email' => 'a@example.com', 'contact_id' => 7, 'ip' => '', 'user_agent' => '',
+		'email' => 'a@example.com', 'contact_id' => 7, 'user_id' => 0, 'ip' => '', 'user_agent' => '',
 	), $event, 'granted by the import, without this request\'s address');
 	pg_assert_true(is_array(pg_consent_log_row($event)), 'a row the log takes');
 }

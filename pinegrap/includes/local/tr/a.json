@@ -3473,6 +3473,7 @@
     "A row is changed": "Bir satır değiştiğinde",
     "A row is deleted": "Bir satır silindiğinde",
     "A row is the first day, the last day (empty for one day) and the hours. Without hours the days are closed; with hours they replace the week's hours.": "Bir satır ilk gün, son gün (tek gün için boş) ve saatlerdir. Saat verilmezse günler kapalıdır; saat verilirse haftanın saatlerinin yerine geçer.",
+    "A row made from a form's answers keeps the link to the submission: the table needs an empty record link column that takes submitted forms.": "Bir formun yanıtlarından oluşan satır, gönderinin bağlantısını saklar: tabloda, gönderilen formları kabul eden boş bir kayıt bağlantısı sütunu gerekir.",
     "A row of a table was changed.": "Bir tablodaki bir satır değiştirildi.",
     "A row of a table was read.": "Bir tablonun satırı okundu.",
     "A row of a table you do not read": "Okumadığınız bir tablonun satırı",
