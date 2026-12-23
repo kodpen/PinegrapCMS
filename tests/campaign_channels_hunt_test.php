@@ -29,6 +29,8 @@ if (!defined('PG_DASHBOARD_V2')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/visitors/conversions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/personal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
 
 function test_campaign_channels_tagged_visit_joins_only_its_own_campaign()
 {
@@ -50,6 +52,7 @@ function test_campaign_channels_tagged_visit_joins_only_its_own_campaign()
 	pg_assert_same(array('fediverse', '', ''), array_slice($source_only[1], 4), 'a tag left out is stored empty');
 }
 
+// The tags have to be read before the visit is looked for.
 function test_campaign_channels_tags_are_read_before_the_visit_is_found()
 {
 	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
@@ -96,6 +99,7 @@ function pg_strip_test_fragment($url)
 	return substr($url, 0, (int) strpos($url, '#'));
 }
 
+// A corrected address reaches the people who opened the link before.
 function test_campaign_channels_corrected_link_is_asked_again()
 {
 	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
@@ -106,6 +110,21 @@ function test_campaign_channels_corrected_link_is_asked_again()
 	pg_assert_contains('pg_short_link_carried_query(', substr($router, (int) $send - 1200, 1200));
 }
 
+function test_campaign_channels_forms_tile_says_it_counts_visits()
+{
+	$tiles = pg_visitors_conversions_tiles(array('forms_submitted' => 4), null, false);
+
+	pg_assert_same(lang('Visits in which a form was sent'), $tiles[0]['note']);
+}
+
+function test_campaign_channels_page_goal_says_it_counts_views()
+{
+	pg_assert_same('Only for open-day, in page views', pg_dashboard_v2_goal_only_text('visits', 'open-day'));
+	pg_assert_same('Only for open-day', pg_dashboard_v2_goal_only_text('forms', 'open-day'));
+}
+
+// Visitors reads "OpenDay" and "openday" as one campaign; the Lead sources
+// report listed them apart.
 function test_campaign_channels_lead_sources_reads_a_campaign_in_any_case()
 {
 	$lead = array('kind' => PG_LEAD_JOURNEY_LEAD, 'channel' => 'email', 'landing_page' => 'open-day', 'converted' => false, 'revenue' => 0, 'gone' => false);
@@ -113,11 +132,4 @@ function test_campaign_channels_lead_sources_reads_a_campaign_in_any_case()
 
 	pg_assert_same(array('OpenDay', ''), array_column($groups, 'key'), 'the first spelling is kept');
 	pg_assert_same(array(2, 1), array_column($groups, 'leads'));
-}
-
-function test_campaign_channels_forms_tile_says_it_counts_visits()
-{
-	$tiles = pg_visitors_conversions_tiles(array('forms_submitted' => 4), null, false);
-
-	pg_assert_same(lang('Visits in which a form was sent'), $tiles[0]['note']);
 }

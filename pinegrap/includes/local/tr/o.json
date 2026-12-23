@@ -1367,6 +1367,7 @@
     "Only for the courier, if nobody opens the door.": "Yalnızca kurye için, kapıyı kimse açmazsa.",
     "Only for you, until you sign out": "Yalnızca sizin için, oturumu kapatana kadar",
     "Only for {var:1}": "Yalnızca {var:1}",
+    "Only for {var:1}, in page views": "Yalnızca {var:1}, sayfa görüntülemesi olarak",
     "Only granted rights": "Yalnız verilen yetkiler",
     "Only groups filled by hand. Adding a contact never changes its marketing consent.": "Yalnızca elle doldurulan gruplar. Bir kişiyi eklemek onun pazarlama iznini asla değiştirmez.",
     "Only growers and makers from the region": "Yalnızca bölgenin üreticileri",
