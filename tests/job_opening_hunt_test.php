@@ -59,3 +59,30 @@ function test_job_opening_erased_submission_takes_its_comments_and_bell_rows()
 
 	pg_assert_true(strpos($step, '_pg_privacy_erase_write(\'forms\'') > strpos($step, 'pg_comment_delete_record_thread('), 'the submission goes last');
 }
+
+// Accept, Reject and Waitlist on the ticked rows of a screen opened before
+// a colleague decided: the colleague's decision stays, and the screen says
+// how many rows it left.
+function test_job_opening_ticked_rows_keep_a_colleague_s_decision()
+{
+	pg_assert_true(function_exists('pg_application_bulk_choice'), 'the ticked rows become choices');
+
+	if (!function_exists('pg_application_bulk_choice')) {
+		return;
+	}
+
+	// 1: accepted meanwhile. 2 and 3: as shown. 4: not in the programme.
+	$listed = array(1 => array('decision' => 1), 2 => array('decision' => 0), 3 => array('decision' => 3));
+	$shown = array(1 => '0', 2 => '0', 3 => '3', 4 => '0');
+	$choice = pg_application_bulk_choice('rejected', array('1', '2', '3', '4', 'x'), $listed);
+
+	pg_assert_same(array(1 => 'rejected', 2 => 'rejected', 3 => 'rejected'), $choice);
+	pg_assert_same(array(2 => array(2, 3)), pg_application_decision_changes($choice, $shown, $listed), 'the acceptance stays');
+	pg_assert_same(1, pg_application_decision_overtaken($choice, $shown, $listed), 'one row was left');
+	pg_assert_same(0, pg_application_decision_overtaken(array(1 => 'accepted', 2 => 'none'), $shown, $listed), 'the same decision, and a row not changed here, are no surprise');
+	pg_assert_same(array(), pg_application_bulk_choice(array('rejected'), array('1'), $listed), 'no word');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	pg_assert_contains('pg_application_bulk_choice($_POST[\'submit_bulk\']', $screen);
+	pg_assert_contains('pg_application_decision_overtaken(', $screen);
+}

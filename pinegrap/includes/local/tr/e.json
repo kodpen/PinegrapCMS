@@ -1348,6 +1348,7 @@
     "Entries by state": "Duruma göre başvurular",
     "Entries closed": "Katılım kapandı",
     "Entries given out: {var:1} new reviews.": "Başvurular dağıtıldı: {var:1} yeni değerlendirme.",
+    "Entries left as they are, because their decision was changed after you opened this page: {var:1}. Look at them and decide again.": "Siz bu sayfayı açtıktan sonra kararı değiştiği için olduğu gibi bırakılan başvurular: {var:1}. Onlara bakın ve yeniden karar verin.",
     "Entries of a folder": "Bir klasörün içerikleri",
     "Entries received": "Başvurular",
     "Entries the Firewall screen offers for Trusted Proxies": "Güvenlik Duvarı ekranının Güvenilen Vekil Sunucular için önerdiği girdiler",

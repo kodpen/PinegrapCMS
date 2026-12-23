@@ -120,17 +120,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Decisions: a button for the ticked rows, or each row's own choice.
     if (isset($_POST['submit_bulk']) || isset($_POST['submit_decisions'])) {
         $ap_listed = pg_application_decision_rows($ap_program, 'all');
-        $ap_changes = array();
-
-        if (isset($_POST['submit_bulk'])) {
-            $ap_code = pg_application_decision_code($_POST['submit_bulk']);
-
-            foreach (pg_application_posted_ids($_POST['entries'] ?? null, $ap_listed) as $ap_eid) {
-                $ap_changes[$ap_code][] = $ap_eid;
-            }
-        } else {
-            $ap_changes = pg_application_decision_changes($_POST['decision'] ?? null, $_POST['shown'] ?? null, $ap_listed);
-        }
+        $ap_shown = $_POST['shown'] ?? null;
+        $ap_chosen = isset($_POST['submit_bulk']) ? pg_application_bulk_choice($_POST['submit_bulk'], $_POST['entries'] ?? null, $ap_listed) : ($_POST['decision'] ?? null);
+        $ap_changes = pg_application_decision_changes($ap_chosen, $ap_shown, $ap_listed);
+        $ap_overtaken = pg_application_decision_overtaken($ap_chosen, $ap_shown, $ap_listed);
 
         $ap_changed = 0;
         $ap_called = array();
@@ -143,8 +136,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($ap_changed > 0) {
             $liveform->add_notice(h(lang(array('string' => '{var:1} decisions were recorded. Their e-mails go when you send them.', 'vars' => array($ap_changed)))));
-        } else {
+        } elseif ($ap_overtaken === 0) {
             $liveform->add_error(h(lang('No decision changed. Tick entries first; a declined place cannot be given back.')));
+        }
+
+        if ($ap_overtaken > 0) {
+            $liveform->add_error(h(lang(array('string' => 'Entries left as they are, because their decision was changed after you opened this page: {var:1}. Look at them and decide again.', 'vars' => array($ap_overtaken)))));
         }
 
         if ($ap_called) {

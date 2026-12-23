@@ -227,6 +227,49 @@ function pg_application_decision_changes($posted, $shown, array $listed)
 }
 
 /**
+ * The ticked rows of Accept, Reject and Waitlist as the chosen decision of
+ * each, for pg_application_decision_changes(). Pure.
+ *
+ * @param mixed $word    the button's decision
+ * @param mixed $entries posted entry ids
+ * @param array $listed  pg_application_decision_rows(), entry id => row
+ * @return array entry id => word
+ */
+function pg_application_bulk_choice($word, $entries, array $listed)
+{
+    return (pg_application_decision_code($word) > 0) ? array_fill_keys(pg_application_posted_ids($entries, $listed), $word) : array();
+}
+
+/**
+ * How many rows were left as they are because their decision changed after
+ * the screen was drawn: rows given another decision here than the one shown
+ * and than the one now stored. Pure.
+ *
+ * @param mixed $posted entry id => word
+ * @param mixed $shown  entry id => the decision code the screen showed
+ * @param array $listed pg_application_decision_rows(), entry id => row
+ * @return int
+ */
+function pg_application_decision_overtaken($posted, $shown, array $listed)
+{
+    $count = 0;
+
+    foreach (is_array($posted) ? $posted : array() as $id => $word) {
+        $was = is_array($shown) ? ($shown[$id] ?? null) : null;
+
+        if (!isset($listed[$id]) || !is_string($was) || (preg_match('/^[0-4]$/', $was) !== 1)) {
+            continue;
+        }
+
+        $code = pg_application_decision_code($word);
+        $now = (int) $listed[$id]['decision'];
+        $count += (($code !== (int) $was) && ($now !== (int) $was) && ($now !== $code)) ? 1 : 0;
+    }
+
+    return $count;
+}
+
+/**
  * The entries the Decisions tab lists, best first: the current round's
  * shortlist, the current round, or every round; each with its reference
  * code, the score that ranks (times 100) and its decision.
