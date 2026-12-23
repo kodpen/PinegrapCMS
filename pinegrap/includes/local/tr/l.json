@@ -801,6 +801,7 @@
     "Left as filled, since your change needs them:": "Sizin değişikliğiniz için gerekli, doldurulmuş kaldı:",
     "Left automatic: the renderer pairs this label with the single control in the same wrapper.": "Otomatik bırakıldı: aynı sarmalayıcıda tek bir kontrol varsa sunucu eşleştirir.",
     "Left back": "Sol bek",
+    "Left behind": "Geride kalanlar",
     "Left carts": "Terk edilen sepetler",
     "Left carts the messages brought back, by channel": "Mesajların geri getirdiği terk edilmiş sepetler, kanala göre",
     "Left empty or at 0, it comes back with the goods in proportion.": "Boş ya da 0 bırakılırsa mallarla orantılı olarak geri gelir.",

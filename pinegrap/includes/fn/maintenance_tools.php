@@ -32,7 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array|null $status get_system_status_checks(), when the caller has it
  * @return array checks, server_rules, ca_bundle, ca_bundle_date, storage,
- *               image_formats, software_dir, clean_up_href
+ *               image_formats, software_dir, clean_up_href,
+ *               signature_drawings (the site holds a form's signature drawing)
  */
 function pg_maintenance_tools_facts($status = null)
 {
@@ -70,7 +71,10 @@ function pg_maintenance_tools_facts($status = null)
          AND UPPER(ENGINE) IN ('MYISAM', 'ARIA', 'MRG_MYISAM', 'ISAM')"
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/signature_leftovers.php');
+
     return array(
+        'signature_drawings' => pg_signature_left_any(),
         'checks'         => $checks,
         'myisam_tables'  => (int) $myisam_tables,
         'server_rules'   => array(
@@ -351,6 +355,24 @@ function pg_maintenance_tools_list($facts, $role, $hosted = null, $mailboxes = t
         'detail' => array(),
         'action' => ($role <= 2) ? array('kind' => 'list', 'href' => $facts['clean_up_href'], 'label' => lang('Show the list')) : null,
     );
+
+    // The signature drawings no record points at (signature_leftovers.php),
+    // opened as Clean Up's list is; only on a site that has drawings.
+    if (!empty($facts['signature_drawings'])) {
+        $lines[] = array(
+            'key'    => 'signature_left',
+            'tool'   => true,
+            'rank'   => 2,
+            'state'  => 'info',
+            'icon'   => 'bi-pen',
+            'color'  => 'fg-primary',
+            'name'   => lang('Signature drawings'),
+            'note'   => lang('Left behind'),
+            'hint'   => lang('Finds the drawings of signatures whose submitted form was deleted, and moves them to the Recycle Bin.'),
+            'detail' => array(),
+            'action' => ($role <= 2) ? array('kind' => 'list', 'href' => $facts['clean_up_href'], 'label' => lang('Show the list'), 'list' => 'signature_left') : null,
+        );
+    }
 
     // Stable sort by rank: usort() is stable only from PHP 8.0, so the
     // original position is carried into the comparison.
@@ -703,8 +725,10 @@ function pg_maintenance_tools_row_html($tools)
             // of its own across the row: beside the button column it was
             // squeezed to half a phone's width.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
-            $button = pg_clean_up_open_button('pgset_clean_up_box');
-            $slot = pg_clean_up_box_html('pgset_clean_up_box');
+            $list = isset($a['list']) ? (string) $a['list'] : '';
+            $box = ($list !== '') ? 'pgset_' . $list . '_box' : 'pgset_clean_up_box';
+            $button = pg_clean_up_open_button($box, $list);
+            $slot = pg_clean_up_box_html($box, $list);
         } elseif (is_array($a) && ($a['kind'] === 'push')) {
             // Hidden until the panel's script knows what this browser says.
             $attrs = ' class="d-none pg-push-row"';
