@@ -16,44 +16,70 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-if (!defined('ENCRYPTION_KEY')) {
-	define('ENCRYPTION_KEY', 'test-key');
+function _email_preferences_link_run(array $calls)
+{
+	$output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/email_preferences_link_run.php') . ' ' . escapeshellarg((string) json_encode($calls)) . ' 2>&1');
+	$answers = json_decode((string) $output, true);
+
+	return is_array($answers) ? $answers : array_fill(0, count($calls), $output);
 }
 
 function test_preferences_signature_carries_the_contact()
 {
-	$plain = pg_email_preferences_signature('ann@example.com');
-	$signed = pg_email_preferences_signature(' Ann@Example.com ', 12);
+	list($plain, $signed, $none) = _email_preferences_link_run(array(
+		array('pg_email_preferences_signature', array('ann@example.com')),
+		array('pg_email_preferences_signature', array(' Ann@Example.com ', 12)),
+		array('pg_email_preferences_signature', array('ann@example.com', 0)),
+	));
 
-	pg_assert_same(substr(hash_hmac('sha256', 'ann@example.com', (string) ENCRYPTION_KEY), 0, 40), $plain, 'without a contact as before');
-	pg_assert_same($plain, pg_email_preferences_signature('ann@example.com', 0), 'contact 0 is none');
+	pg_assert_same(substr(hash_hmac('sha256', 'ann@example.com', 'test-key'), 0, 40), $plain, 'without a contact as before');
+	pg_assert_same($plain, $none, 'contact 0 is none');
 	pg_assert_true(preg_match('/^12-[0-9a-f]{40}$/', $signed) === 1, 'the contact is written in front');
 	pg_assert_false(strpos($signed, $plain), 'the address-only signature cannot be cut out of it');
 
-	pg_assert_true(pg_email_preferences_signature_valid('ann@example.com', $signed), 'valid for its address');
-	pg_assert_true(pg_email_preferences_signature_valid('ann@example.com', $plain), 'an older link stays valid');
-	pg_assert_same(12, pg_email_preferences_signature_contact($signed), 'the contact');
-	pg_assert_same(0, pg_email_preferences_signature_contact($plain), 'none');
+	$id = urlencode(pg_email_preferences_id('ann@example.com'));
+
+	pg_assert_same(
+		array(true, true, 12, 0, 'id=' . $id . '&sig=' . $signed, $id . '&amp;sig=' . $signed),
+		_email_preferences_link_run(array(
+			array('pg_email_preferences_signature_valid', array('ann@example.com', $signed)),
+			array('pg_email_preferences_signature_valid', array('ann@example.com', $plain)),
+			array('pg_email_preferences_signature_contact', array($signed)),
+			array('pg_email_preferences_signature_contact', array($plain)),
+			array('pg_email_preferences_query', array('ann@example.com', 12)),
+			array('pg_email_preferences_placeholder_value', array('ann@example.com', 12)),
+		)),
+		'both kinds are valid, the contact is read, the links carry it');
 }
 
 function test_preferences_signature_refuses_a_changed_contact()
 {
-	$signed = pg_email_preferences_signature('ann@example.com', 12);
+	list($plain, $signed, $spelled) = _email_preferences_link_run(array(
+		array('pg_email_preferences_signature', array('ann@example.com')),
+		array('pg_email_preferences_signature', array('ann@example.com', 12)),
+		array('pg_email_preferences_signature', array("Contact:12\nann@example.com")),
+	));
 	$mac = substr($signed, 3);
+	$calls = array(array('pg_email_preferences_signature_valid', array('bob@example.com', $signed)));
 
-	foreach (array('13-' . $mac, '012-' . $mac, '0-' . $mac, '-' . $mac, $mac, '12-' . pg_email_preferences_signature('ann@example.com'), $signed . "\n", array($signed)) as $forged) {
-		pg_assert_false(pg_email_preferences_signature_valid('ann@example.com', $forged), json_encode($forged));
+	foreach (array('13-' . $mac, '012-' . $mac, '0-' . $mac, '-' . $mac, $mac, '12-' . $plain, '12-' . $spelled, $signed . "\n", array($signed), '') as $forged) {
+		$calls[] = array('pg_email_preferences_signature_valid', array('ann@example.com', $forged));
 	}
 
-	pg_assert_false(pg_email_preferences_signature_valid('bob@example.com', $signed), 'another address');
-	pg_assert_false(pg_email_preferences_signature_valid('ann@example.com', pg_email_preferences_signature("Contact:12\nann@example.com")), 'an address spelled as the signed text');
+	pg_assert_same(array_fill(0, count($calls), false), _email_preferences_link_run($calls), 'another address, another contact, a cut or foreign signature');
 }
 
-function test_preferences_links_take_the_contact()
+// Every mail that goes to a contact signs the link for that contact.
+function test_preferences_link_builders_give_the_contact()
 {
-	$signed = pg_email_preferences_signature('ann@example.com', 12);
-	$id = urlencode(pg_email_preferences_id('ann@example.com'));
-
-	pg_assert_same('id=' . $id . '&sig=' . $signed, pg_email_preferences_query('ann@example.com', 12), 'the query');
-	pg_assert_same($id . '&amp;sig=' . $signed, pg_email_preferences_placeholder_value('ann@example.com', 12), 'the placeholder of an HTML body');
+	foreach (array(
+		'send_email_campaign.php' => array("pg_email_preferences_query(\$email_recipient['email_address'], \$email_recipient['contact_id'])", "pg_email_preferences_placeholder_value(\$email_recipient['email_address'], \$email_recipient['contact_id'])"),
+		'view_email_campaign.php' => array('pg_email_preferences_placeholder_value($email_address, $contact_id)'),
+		'includes/workspace/scheduled.php' => array('pg_email_preferences_placeholder_value($address, pg_contact_of_address($address))', 'pg_email_preferences_url($address, pg_contact_of_address($address))'),
+		'confirm_email_address.php' => array('pg_email_preferences_url($pg_eap_new, '),
+	) as $file => $calls) {
+		foreach ($calls as $call) {
+			pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $call) !== false, $file . ': ' . $call);
+		}
+	}
 }

@@ -169,17 +169,47 @@ function test_unsubscribe_writes_the_address_the_person_has_now()
 	pg_assert_same(array(array(array('email' => 'new@example.com', 'user_id' => 0, 'contact_id' => 3), array('email:marketing' => false), 'unsubscribe')), $seen['consent'], 'the refusal');
 }
 
-// Which links get the unsubscribe card: a right signature over an address no
-// contact has. Every other link keeps the preferences page's own answer.
-function test_link_of_an_address_no_contact_has()
+// Which links get the unsubscribe card instead of the whole page. A link that
+// carries its contact opens the page while that contact has the address.
+function test_link_of_a_contact_opens_only_for_that_contact()
 {
 	$id = base64_encode(str_rot13('old@example.com'));
 
-	pg_assert_same('old@example.com', _email_moved_run('pg_email_link_left', array($id, ' good '), array(0))['answer'], 'nobody has the address');
-	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'good'), array(1))['answer'], 'a contact has it');
+	$seen = _email_moved_run('pg_email_link_left', array($id, ' 7-good '), array(7));
+	pg_assert_same('', $seen['answer'], 'the contact still has the address');
+	pg_assert_same(array("SELECT id FROM contacts WHERE (id = '7') AND (email_address = 'old@example.com')"), $seen['values'] ?? array(), 'that contact and the address are asked together');
+	pg_assert_same(array(), $seen['reads'] ?? array(), 'the audit log is not needed');
+
+	pg_assert_same('old@example.com', _email_moved_run('pg_email_link_left', array($id, '7-good'), array(null))['answer'], 'the contact moved or is gone, whoever has the address now');
+	pg_assert_same(7, _email_moved_run('pg_email_link_contact', array('old@example.com', '7-good'), array(7))['answer'], 'whose preferences open');
+	pg_assert_same(0, _email_moved_run('pg_email_link_contact', array('old@example.com', '7-good'), array(null))['answer'], 'nobody\'s');
+}
+
+// A link that names no contact: the audit log tells whether a contact left the address.
+function test_link_without_a_contact_asks_who_left_the_address()
+{
+	$id = base64_encode(str_rot13('old@example.com'));
+	$moved = array('entity_id' => 3, 'before_json' => '{"email_address":"old@example.com"}', 'after_json' => '{"email_address":"new@example.com"}');
+
+	pg_assert_same('old@example.com', _email_moved_run('pg_email_link_left', array($id, 'good'), array(0))['answer'], 'nobody has the address');
+	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'good'), array(9), array(array()))['answer'], 'a contact has it and none left it');
+
+	$seen = _email_moved_run('pg_email_link_left', array($id, 'good'), array(9), array(array($moved)));
+	pg_assert_same('old@example.com', $seen['answer'], 'another contact has it now');
+	pg_assert_false(strpos($seen['reads'][0], 'source'), 'whoever made the change');
+
+	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'good'), array(9), array(), array('audit_log.'))['answer'], 'no audit table');
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'bad'), array(0))['answer'], 'a wrong signature');
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array('', ''), array(0))['answer'], 'no link');
 	pg_assert_same('', _email_moved_run('pg_email_link_left', array(array('x'), array('y')), array(0))['answer'], 'lists');
+}
+
+// Everything that shows or saves the lists of a link asks the same question.
+function test_every_door_of_the_link_asks_whose_it_is()
+{
+	pg_assert_contains('$contact_id = pg_email_link_contact($current_email_address, $posted_sig);', _email_moved_source('email_preferences.php'), 'the save');
+	pg_assert_contains('$contact_id = pg_email_link_contact($email_address, $link_signature);', _email_moved_source('get_email_preferences.php'), 'the page');
+	pg_assert_contains('$contact_id = pg_email_link_contact($linked, $link_sig);', _email_moved_source('includes/fn/widgets_account.php'), 'the designed page');
 }
 
 // The card says the same to a person who moved and for a deleted contact: it

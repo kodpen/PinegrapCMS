@@ -1716,7 +1716,6 @@
     "{var:1} is new": "{var:1} yeni",
     "{var:1} is no longer allowed to send e-mail by itself": "{var:1} uygulamasının artık kendi başına e-posta gönderme izni yok",
     "{var:1} is no longer in the team. The talk can still be read.": "{var:1} artık ekipte değil. Konuşma okunabilir.",
-    "{var:1} is no longer on our mailing lists.": "{var:1} artık e-posta listelerimizde değil.",
     "{var:1} is no longer on the staff": "{var:1} artık ekipte değil",
     "{var:1} is no longer on the team and will not answer this approval request: {var:2}. Take it back and ask somebody else.": "{var:1} artık ekipte değil ve bu onay isteğini yanıtlamayacak: {var:2}. İsteği geri alıp başka birine sorun.",
     "{var:1} is no longer on the team, so nobody holds this conversation now: {var:2}": "{var:1} artık ekipte değil, bu konuşmayı şu an üstlenen kimse yok: {var:2}",
