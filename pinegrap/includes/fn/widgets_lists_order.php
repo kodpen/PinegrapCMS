@@ -652,7 +652,8 @@ function pg_sw_order_steps_settled($events)
 // reference stand in for it at the order's date. A payment that may still
 // pend, or a part the gift cards left unpaid, is no payment while paid_at
 // is 0, whatever the status: a cancelled order is asked as the complete one
-// it was, as its debit that failed is why it was cancelled. Pure.
+// it was, as its debit that failed is why it was cancelled. A bank transfer
+// nobody knows of (pg_transfer_payment_unknown()) is no step either.
 function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
 {
     $paid = (int)($order['paid_at'] ?? 0);
@@ -662,7 +663,7 @@ function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
     if ($paid_at_ready) {
         $asked = $order;
         if ((string)($asked['status'] ?? '') === 'cancelled') $asked['status'] = 'complete';
-        if (pg_order_awaiting_payment($asked)) return 0;
+        if (pg_transfer_payment_unknown($asked) || pg_order_awaiting_payment($asked)) return 0;
     }
     return $created;
 }

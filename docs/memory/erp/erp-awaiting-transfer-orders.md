@@ -5,8 +5,9 @@ description: Awaiting-payment (bank transfer) orders: derived state, pg_order_ma
 
 ## How is an awaiting-payment order identified? (migration 4.48)
 - Derived state, not a new enum value: `pg_order_awaiting_payment($order)` (`includes/fn/ecommerce.php`, under `_pg_order_status_stage`): `payment_method` is `'Offline Payment'` or a payment that may pend (`pg_order_payment_may_pend()`: `'PayPal Checkout'`, `commerce/payment-driver-paypal.md`; a Stripe card intent `pi_`, `commerce/payment-stripe-later-result.md`) `&& (int)paid_at === 0 && status IN ('complete','exported')`.
+- Not a transfer order from before the first recorded payment: `erp-transfer-never-came.md`.
 - The `awaiting_transfer` list filter, the auto-cancel sweep and verified reviews stay Offline Payment only. The order stays `complete`.
-- List filter `view_orders.php` `case 'awaiting_transfer'` builds the same predicate in SQL and is offered like `refund_pending` by probing the `paid_at` column (`$paid_at_column_exists`); the row gets a second "Ödeme bekleniyor" badge.
+- List filter `view_orders.php` `case 'awaiting_transfer'` builds the same predicate in SQL, offered when `paid_at` exists; the row gets a second "Awaiting Payment" badge.
 - Status badge while waiting: `Awaiting Payment`, `pending` colour; order screen, print: "Awaiting bank transfer", COD "Payment on delivery" (`commerce/cash-on-delivery-unpaid-state.md`).
 - An order on the customer's ERP account (`orders.erp_on_account = 1`) is one too; the auto-cancel sweep skips it: docs/memory/erp/erp-credit-limit-and-on-account.md.
 

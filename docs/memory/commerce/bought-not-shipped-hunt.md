@@ -22,7 +22,7 @@ module: order_access_account
 - Cancel takes the access back. Returning the parcel of a mixed order offers only the parcel's price and leaves the download open; a download itself cannot be put in a return.
 
 ## What is left?
-- #18620 a private file's refusal, #18621 the Account widget, #18622 a cart not paid opens with the receipt's message, #18623 a cancelled unpaid transfer reads "Paid".
+- #18620 a private file's refusal, #18621 the Account widget, #18622 a cart not paid opens with the receipt's message.
 - Not tried: a card or a payment service, a really large file, two products that each set a start page, a site's own saved My Account layout.
 
 Related: docs/memory/commerce/product-access-grants-hunt.md, docs/memory/commerce/membership-one-year-hunt.md

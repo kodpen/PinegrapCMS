@@ -2471,6 +2471,7 @@
     "No payment is required for this order.": "Bu sipariş için ödeme gerekmiyor.",
     "No payment method is on": "Açık ödeme yöntemi yok",
     "No payment methods are configured. Please contact the site administrator.": "Hiçbir ödeme yöntemi yapılandırılmamış. Lütfen site yöneticisi ile iletişime geçin.",
+    "No payment received": "Ödeme alınmadı",
     "No payment recorded": "Ödeme kaydedilmedi",
     "No payment way that is switched on is in test mode.": "Açık olan hiçbir ödeme yolu test modunda değil.",
     "No performance of this production to come yet.": "Bu yapımın henüz yaklaşan temsili yok.",

@@ -162,7 +162,7 @@ function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $sho
             // same condition pg_order_awaiting_payment() reads off one row.
             // An order whose gift cards left part unpaid waits for that too.
             if ($paid_known) {
-                return "AND ((((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.total > 0) AND (orders.status IN ('complete', 'exported')))"
+                return "AND ((((orders.payment_method = 'Offline Payment') AND " . pg_order_payment_waits_sql(false, false) . " AND (orders.status IN ('complete', 'exported')))"
                     . ($short_known ? ' OR ' . pg_order_gift_card_short_waits_sql('orders') : '') . '))';
             }
             break;
@@ -525,6 +525,30 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
 }
 
 /**
+ * The word of an order's payment pill, as pg_order_view_states() picks it.
+ *
+ * @param bool   $paid_known orders.paid_at exists
+ * @param string $on_account orders.erp_on_account, '0' without the column
+ * @param string $refunded   orders.refunded_amount, '0' without the column
+ * @param string $short      the condition of a part the gift cards left unpaid
+ * @param string $awaiting   the condition that the payment is awaited
+ * @return string a CASE; '' for no pill
+ */
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting)
+{
+    $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
+
+    return 'CASE WHEN ' . $short . " THEN 'short'"
+        . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
+        . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
+        . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
+        . ' WHEN ' . $refunded . " >= orders.total THEN 'refunded' WHEN " . $refunded . " > 0 THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
+        . (($unknown !== '') ? ' WHEN ' . $unknown . " THEN ''" : '')
+        . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") THEN 'not_received'" : '')
+        . " ELSE 'paid' END";
+}
+
+/**
  * What the Payment and Shipping cells say, as SQL: the pills of
  * pg_order_view_states() by a word each, and the words' labels.
  */
@@ -538,11 +562,7 @@ function pg_order_page_list_pill_search(array $filter)
         return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false);
     };
 
-    $payment = 'CASE WHEN ' . $short . " THEN 'short'"
-        . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
-        . ' WHEN ' . $quick('awaiting_payment') . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
-        . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
-        . ' WHEN ' . $refunded . " >= orders.total THEN 'refunded' WHEN " . $refunded . " > 0 THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account' ELSE 'paid' END";
+    $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'));
 
     // An address counts as begun with a date that has come, a parcel with a
     // number, or a counted line partly sent.
@@ -567,6 +587,7 @@ function pg_order_page_list_pill_search(array $filter)
             'refunded' => lang('Refunded'),
             'partly' => lang('Partially refunded'),
             'account' => lang('Put on account'),
+            'not_received' => lang('No payment received'),
             'paid' => lang('Paid'),
         )),
         array('expr' => $shipping, 'labels' => array(
