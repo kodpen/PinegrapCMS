@@ -263,12 +263,7 @@ function pg_email_unsubscribe($email)
         if (!$person || ((int) $person['contact_id'] <= 0)) {
             $person = array(
                 'user_id' => $person ? (int) $person['user_id'] : 0,
-                'contact_id' => (int) db_value(
-                    "SELECT id
-                    FROM contacts
-                    WHERE email_address = '" . e($target) . "'
-                    ORDER BY id
-                    LIMIT 1"));
+                'contact_id' => pg_contact_of_address($target));
         }
 
         // The refusal goes to the consent log once: a repeated press finds it
