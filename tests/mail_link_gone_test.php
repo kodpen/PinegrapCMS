@@ -72,3 +72,31 @@ function test_mail_link_gone_event_dates_are_empty()
 		pg_assert_contains("\$calendar_event['" . $key . "'] ?? ''", $source, $key);
 	}
 }
+
+// A review request and a stock notice open the product's page: once the
+// product is removed or switched off, the page still leads to the shop.
+function test_mail_link_gone_product_way_on()
+{
+	if (!function_exists('pg_catalog_item_gone_link_html')) {
+		pg_assert_true(false, 'pg_catalog_item_gone_link_html() exists');
+
+		return;
+	}
+
+	$shop = pg_catalog_item_gone_link_html('/shop?a=1&b=2');
+	pg_assert_contains('href="/shop?a=1&amp;b=2"', $shop, 'the shop page');
+	pg_assert_contains(h(lang('Continue Shopping')), $shop, 'named as the shop');
+
+	$home = pg_catalog_item_gone_link_html('');
+	pg_assert_contains('href="' . h(defined('PATH') ? PATH : '/') . '"', $home, 'the home page of a site without a shop page');
+	pg_assert_contains(h(lang('Visit the site')), $home, 'named as the site');
+}
+
+function test_mail_link_gone_product_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
+
+	foreach (array('404', '410') as $code) {
+		pg_assert_same(1, preg_match('/return error\(.*, ' . $code . '\) \. pg_catalog_item_gone_link_html\(pg_wishlist_widget_shop_url\(0\)\);/', $source), 'the ' . $code . ' message leads on');
+	}
+}

@@ -57,3 +57,18 @@ function pg_mail_web_version_event_note($body)
 
     return $note . $body;
 }
+
+/**
+ * The link under the message of a product page whose product was removed or
+ * is switched off: into the shop, or the site when it has no shop page.
+ *
+ * @param string $shop_url pg_wishlist_widget_shop_url(0), '' for none
+ * @return string HTML
+ */
+function pg_catalog_item_gone_link_html($shop_url)
+{
+    $url = ((string) $shop_url !== '') ? (string) $shop_url : (defined('PATH') ? PATH : '/');
+    $label = ((string) $shop_url !== '') ? lang('Continue Shopping') : lang('Visit the site');
+
+    return '<p class="mt-4 mb-4"><a href="' . h($url) . '">' . h($label) . '</a></p>';
+}
