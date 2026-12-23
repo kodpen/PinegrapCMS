@@ -29,8 +29,13 @@ ini_set('display_errors', '1');
 
 define('PG_VENDOR_API_URL', 'no address');
 define('SUBSCRIPTION_KEY', (string) $argv[1]);
+define('DATE_FORMAT', 'day_month');
+define('TIME_FORMAT', 'twenty_four_hours');
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
+
+// The card's token counter: none kept, so the database is not read.
+pg_ai_quota_kept(null);
 
 $state = json_decode((string) $argv[2], true);
 $ends = new DateTime('today');
