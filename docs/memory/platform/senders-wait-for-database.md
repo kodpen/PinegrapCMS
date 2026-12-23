@@ -1,6 +1,6 @@
 ---
 name: senders-wait-for-database
-description: Senders that mark a row after an outside answer wait for a restarted database first (campaigns, push, webhooks, chat, İYS, ERP mails); which do not, how to drive it (#18184)
+description: Senders that mark a row after an outside answer wait for a restarted database first (campaigns, push, webhooks, chat, İYS, accountant); which do not, how to drive it (#18184)
 module: site_push, notify_channels
 ---
 
@@ -13,13 +13,14 @@ module: site_push, notify_channels
 - `pg_site_push_queue_run()` (visitor notifications), after each group of pushes; `pg_push_send_to_subscription()` (staff devices), after each device.
 - `api_webhook_deliver()` and `pg_notify_deliver()` (chat targets).
 - `pg_iys_push()`, after each consent: its cursor is saved only after the last row, so a cut run pushed every consent again.
-- `erp_overdue_notify_customers()` and the digest in `erp_overdue_send()`: `email()` with `queue` sends at once when no mail job runs. `erp_accountant_send()`: the monthly run sends while `sent_at` is 0.
+- `erp_accountant_send()`: the monthly run sends while `sent_at` is 0.
 - The mail queue, the membership warning and the payment drivers waited before (`database-briefly-unreachable-hunt.md`).
 
 ## What about the campaign job's table lock?
 - Without the retry columns the job sends under `LOCK TABLES`. The lock is gone with the old connection, so the only write after the wait is the mark; the next recipient gets a new lock and is read again before it is mailed.
 
 ## Which senders do not wait, and why?
+- Still at fault: `erp_overdue_notify_customers()` and the digest in `erp_overdue_send()` (`includes/erp/notify.php`). `email()` with `queue` sends at once when no mail job runs, and a restart then sends the reminder or the digest again.
 - SMS and WhatsApp queues: a row cut while sending becomes "uncertain" and is never sent again by itself. Only the recorded outcome is lost.
 - Stock notices and Workspace reminders claim first and write nothing after the send. `pg_iys_pull()` only reads: its page is applied again with the same result.
 - Mails a person sends with a button (ERP invoice, quote, purchase order, reconciliation, form reply, Workspace mail with no mail job): nothing sends them again by itself, but the screen does not say that the mail left.

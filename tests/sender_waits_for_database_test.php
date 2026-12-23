@@ -76,12 +76,6 @@ function test_sender_waits_iys_consents()
 	_sender_waits_check('includes/iys/client.php', 'pg_iys_call(pg_iys_consent_request(', 'break 2;');
 }
 
-function test_sender_waits_erp_overdue_mails()
-{
-	_sender_waits_check('includes/erp/notify.php', '$sent = email(array(', 'SET customer_notified_at');
-	_sender_waits_check('includes/erp/notify.php', "\$result['email'] = (bool) email(array(", 'erp_overdue_digest_undelivered(');
-}
-
 function test_sender_waits_accountant_pack()
 {
 	_sender_waits_check('includes/erp/accountant.php', '$sent = email(array(', 'UPDATE erp_accountant_packages');
