@@ -31,7 +31,8 @@ function designer_component_alone_fn($source, $name)
 
 // Runs `$steps` on a component 7 opened on its own (its top element is
 // `$top`), then the take-in, and reads the JSON it prints.
-function designer_component_alone_run($steps, $top = 'root')
+// `$whole`: the steps print their own JSON.
+function designer_component_alone_run($steps, $top = 'root', $whole = false)
 {
 	$out = array();
 	$code = 1;
@@ -54,6 +55,7 @@ var _design = { componentOnly: { id: 7, name: 'Header' } };
 var tree = N('root', 'root', [ref('sd_1', 7)]);
 var selectedNode = null, selectedNodes = [];
 function _sdComponentOnly() { return !!_design.componentOnly; }
+function findNodeById(id, root) { if (root._id === id) return root; for (var i = 0; i < root.children.length; i++) { var f = findNodeById(id, root.children[i]); if (f) return f; } return null; }
 function _nodeInTree(node, root) { return node === root || (root.children || []).some(function (c) { return _nodeInTree(node, c); }); }
 function _resolveSharedSid(node) { for (var k in _sharedCache) if (_nodeInTree(node, _sharedCache[k].tree)) return +k; return 0; }
 function collectSharedIds(x, acc) { if (x.type === 'shared_ref') acc[x.props.sharedId] = true; (x.children || []).forEach(function (c) { collectSharedIds(c, acc); }); }
@@ -84,8 +86,8 @@ JS;
 		$script .= designer_component_alone_fn($source, $name);
 	}
 
-	$script .= "\n" . $steps . "\n_sdComponentTakeIn();\n"
-		. 'process.stdout.write(JSON.stringify({ root: tree.children.map(function (c) { return c.type + (c.props.sharedId || ""); }), comp: shape(comp), said: said, dirty: !!_sharedDirty[7], editing: !!_sdCoEditing[7], undo: undoStack.length, sel: selectedNode ? selectedNode._id : null }));';
+	$script .= "\n" . $steps . ($whole ? '' : "\n_sdComponentTakeIn();\n"
+		. 'process.stdout.write(JSON.stringify({ root: tree.children.map(function (c) { return c.type + (c.props.sharedId || ""); }), comp: shape(comp), said: said, dirty: !!_sharedDirty[7], editing: !!_sdCoEditing[7], undo: undoStack.length, sel: selectedNode ? selectedNode._id : null }));');
 
 	$file = tempnam(sys_get_temp_dir(), 'pgcomp');
 	file_put_contents($file, $script);
@@ -211,4 +213,67 @@ function test_designer_component_alone_asked_on_every_render()
 	pg_assert_contains("    function render() {\n        _sdComponentTakeIn();\n", $source);
 	pg_assert_contains("if (_sdPasteNodes(kids) === false) return;", $source, 'a refused paste is not announced as pasted');
 	pg_assert_contains("if (target === tree && _sdComponentRefuses(", $source, 'no widget row is made for a refused widget');
+}
+
+// An applied proposal of the Assistant places its blocks after the render
+// that moved the proposal's new section into the component.
+function designer_component_alone_place($tree, $places, $before = '')
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$from = strpos($source, "\n            apply: function (newTree, selectId) {");
+	$to = strpos($source, "\n            // The open page's details and the design's", (int) $from);
+	$blocks = strpos($source, "\n    var _sdAiBlocks = {};\n");
+	pg_assert_true($blocks !== false, 'the blocks of the last applied proposal are kept');
+	pg_assert_true($from !== false && $to !== false, 'the Assistant\'s bridge has apply() and place()');
+
+	$steps = 'var none = Promise.resolve(0);'
+		. substr($source, (int) $blocks, strpos($source, "\n    }\n", (int) $blocks) - $blocks + 7)
+		. 'function saveState() { snap(); } function render() { _sdComponentTakeIn(); } function _sdTreeObjects(t) { return t; }'
+		. 'function _replaceTreeWithPrefetch(t) { tree = t; render(); }'
+		. 'function _swBindAll(l) { return { rest: l, done: none }; } function _sdVarsMoveAll() { return none; } function _sdAiSiteAll() { return none; } function _sdAiPictureAll() { return none; }'
+		. 'function createFromPalette(t, x) { return N("block_" + x.componentType, "semantic"); }'
+		. 'function _sdWrapForParent(parent, node) { return node; } function _sdPlaceDialogOpener() {}'
+		. 'function _sdSharedMarkEdited(x) { var s = _resolveSharedSid(x); if (s) _sharedDirty[s] = true; return s; }'
+		. $before
+		. 'var bridge = {' . substr($source, (int) $from, $to - $from) . '};'
+		. 'bridge.apply(' . $tree . ', null);'
+		. 'bridge.place(' . $places . ', {}).then(function (missed) {'
+		. ' process.stdout.write(JSON.stringify({ missed: missed, tab: shape(tree), comp: shape(comp), undo: undoStack.length, said: said })); });';
+
+	return designer_component_alone_run($steps, 'root', true);
+}
+
+function test_designer_component_alone_assistant_block_lands_in_its_section()
+{
+	$place = '[{ kind: "block", id: "hero", parent: "sd_50", before: "sd_52" }, { kind: "block", id: "cta", parent: "sd_50", before: "" }]';
+	$section = 'N("sd_50", "semantic", [N("sd_51", "content"), N("sd_52", "content")])';
+	$r = designer_component_alone_place('N("root", "root", [ref("sd_1", 7), ' . $section . '])', $place);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same('sd_1(sd_2 sd_50(sd_51 block_hero sd_52 block_cta))', $r['comp'], 'inside the new section, before the block it was put before');
+	pg_assert_same('root(sd_1)', $r['tab']);
+	pg_assert_same(0, $r['missed']);
+	pg_assert_same(1, $r['undo'], 'one step of undo for the section and its blocks');
+
+	// The section's own ids are taken in the component: it came in with others.
+	$r = designer_component_alone_place('N("root", "root", [ref("sd_1", 7), N("sd_2", "semantic", [N("sd_51", "content")])])',
+		'[{ kind: "block", id: "hero", parent: "sd_2", before: "sd_51" }]');
+	pg_assert_same('sd_1(sd_2 sd_101(block_hero sd_51))', $r['comp'], 'a section that took a new id on its way in');
+
+	$r = designer_component_alone_place('N("root", "root", [ref("sd_1", 7)])', '[{ kind: "block", id: "hero", parent: "root", before: "sd_1" }]');
+	pg_assert_same('sd_1(block_hero sd_2)', $r['comp'], 'a block for the root before the component');
+
+	$r = designer_component_alone_place('N("root", "root", [N("sd_1", "content"), ' . $section . '])', $place, '_design.componentOnly = null;');
+	pg_assert_same('root(sd_1 sd_50(sd_51 block_hero sd_52 block_cta))', $r['tab'], 'a page as before');
 }
