@@ -27,7 +27,7 @@ module: picture_translation
 
 ## Which file holds each part?
 - The store: `picture-text-translation-store.md`; the page pass: `picture-text-translation-page.md`, its videos `picture-text-translation-page-video.md`.
-- The automatic draw: `picture-text-auto-draw.md`; rows, jobs, keep: `picture-text-auto-rows.md`; the panel's: `picture-text-auto-panel.md`; the server's: `picture-text-auto-server.md`.
+- The automatic draw: `picture-text-auto-draw.md`; rows, jobs, keep: `picture-text-auto-rows.md`, `picture-text-record-rows.md`; the panel's: `picture-text-auto-panel.md`; the server's: `picture-text-auto-server.md`.
 - The Pictures group: `picture-text-translation-group.md`; "Draw the waiting pictures": `picture-text-translation-queue.md`; moves, deletes, the bin, Disk Usage, the sweep: `picture-text-translation-doors.md`.
 - The Languages list: `picture-text-translation-draw.md`; the fit: `picture-text-translation-fit-letters.md`, `picture-text-fit-*.md`; server side, hidden lists: `picture-text-translation-draw-server.md`; a photo: `picture-text-translation-draw-photo.md`.
 - Animations and videos, the panel's and the server's parts and the step ids PA1 to PS6: `picture-text-animation-parts.md`.

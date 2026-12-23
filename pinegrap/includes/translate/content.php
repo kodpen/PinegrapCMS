@@ -1426,6 +1426,12 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
         $rows = db_items("SELECT id, " . implode(', ', $fields) . " FROM $table$where ORDER BY id LIMIT $offset, 1000");
         $rows = is_array($rows) ? $rows : array();
 
+        // One item read on its save: its rich texts are kept for the
+        // pictures in them (pg_picture_tr_item_saved()), read no second time.
+        if ($owner_id > 0) {
+            pg_picture_tr_item_texts($owner_type, $owner_id, $rows ? pg_picture_tr_item_row_texts($rows[0]) : array());
+        }
+
         foreach ($rows as $row) {
             $position = 0;
             $segments = array();
