@@ -1,0 +1,99 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the opening balances screen (includes/fn/erp_openings.php): what
+ * the typed rows book, which rows are refused, and the day the form starts on.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+function _erp_openings_read_test($posted, $rate = false)
+{
+	return erp_openings_read($posted, array(
+		7 => array('id' => 7, 'title' => 'Oak Ltd', 'currency' => 'USD'),
+		9 => array('id' => 9, 'title' => 'Euro Wood', 'currency' => 'EUR'),
+	), '2026-06-30', 'USD', function ($currency, $date) use ($rate) {
+		return $rate;
+	});
+}
+
+// The side chosen gives the sign; an empty or a zero row books nothing.
+function test_erp_openings_read_takes_the_side_and_skips_empty_rows()
+{
+	$read = _erp_openings_read_test(array(7 => array('side' => 'credit', 'amount' => '1.234,50')));
+	pg_assert_same(array(), $read['errors']);
+	pg_assert_same(1, count($read['entries']));
+	pg_assert_same(-123450, $read['entries'][0]['amount'], 'you owe them: negative');
+	pg_assert_same('base', $read['entries'][0]['exchange_rate_source']);
+	pg_assert_same('2026-06-30', $read['entries'][0]['doc_date']);
+
+	$read = _erp_openings_read_test(array(7 => array('side' => 'debit', 'amount' => '50')));
+	pg_assert_same(5000, $read['entries'][0]['amount'], 'they owe you: positive');
+
+	$read = _erp_openings_read_test(array(7 => array('side' => 'debit', 'amount' => ' '), 9 => array('side' => 'debit', 'amount' => '0')));
+	pg_assert_same(array(), $read['entries']);
+	pg_assert_same(array(), $read['errors'], 'a row left empty asks for no rate');
+}
+
+// A wrong figure, a sign, an account that is not on the list.
+function test_erp_openings_read_refuses_what_it_cannot_book()
+{
+	$read = _erp_openings_read_test(array(7 => array('side' => 'debit', 'amount' => 'ten')));
+	pg_assert_same('amount', $read['errors'][7]['field']);
+	$read = _erp_openings_read_test(array(7 => array('side' => 'debit', 'amount' => '-10')));
+	pg_assert_same('amount', $read['errors'][7]['field'], 'the side says who owes, not a minus sign');
+	$read = _erp_openings_read_test(array(7 => array('side' => 'debit', 'amount' => '99999999999999999')));
+	pg_assert_same('amount', $read['errors'][7]['field'], 'too large');
+	$read = _erp_openings_read_test(array(8 => array('side' => 'debit', 'amount' => '10')));
+	pg_assert_same('account', $read['errors'][8]['field'], 'opened meanwhile by somebody else');
+	$read = _erp_openings_read_test(array(7 => 'x'));
+	pg_assert_same(array(), $read['entries']);
+}
+
+// A foreign account: the recorded rate, or the typed one where there is none.
+function test_erp_openings_read_foreign_account_rate()
+{
+	$recorded = array('rate' => 1.1, 'rate_date' => '2026-06-29', 'source' => 'ecb');
+	$row = array('side' => 'credit', 'amount' => '2000');
+
+	$read = _erp_openings_read_test(array(9 => $row), $recorded);
+	pg_assert_same(1.1, $read['entries'][0]['exchange_rate']);
+	pg_assert_same('2026-06-29', $read['entries'][0]['exchange_rate_date']);
+
+	$read = _erp_openings_read_test(array(9 => $row));
+	pg_assert_same('rate', $read['errors'][9]['field'], 'no rate known and none typed');
+
+	$read = _erp_openings_read_test(array(9 => $row + array('rate' => '1,08')));
+	pg_assert_same(array(), $read['errors']);
+	pg_assert_same(1.08, $read['entries'][0]['exchange_rate']);
+	pg_assert_same('manual', $read['entries'][0]['exchange_rate_source']);
+
+	$read = _erp_openings_read_test(array(9 => $row + array('rate' => '1,5,0')), $recorded);
+	pg_assert_same('rate', $read['errors'][9]['field']);
+}
+
+// The form starts on the day the last openings were booked, never inside the lock.
+function test_erp_openings_start_date()
+{
+	pg_assert_same('2026-12-23', erp_openings_start_date('', '', '2026-12-23'));
+	pg_assert_same('2026-06-30', erp_openings_start_date('2026-06-30', '', '2026-12-23'));
+	pg_assert_same('2026-07-01', erp_openings_start_date('2026-06-30', '2026-06-30', '2026-12-23'));
+	pg_assert_same('2026-12-23', erp_openings_start_date('', '2026-06-30', '2026-12-23'));
+}
