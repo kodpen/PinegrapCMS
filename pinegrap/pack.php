@@ -276,7 +276,7 @@ if ($ship_to_id > 0 && !$address) {
                 <span class="pg-list-row-main">
                     <span class="pg-list-row-title">' . h($line['name']) . '</span>
                     ' . ($line['options'] ? '<strong class="pg-text-2">' . h(implode(' · ', $line['options'])) . '</strong>' : '') . '
-                    <span class="pg-text-meta">' . h($line['code']) . '</span>
+                    <span class="pg-text-meta text-break">' . h($line['code']) . '</span>
                 </span>
                 <span class="pg-figure-value pg-pack-units"><span data-pg-pack-scanned>' . (int) $line['scanned'] . '</span> / ' . (int) $line['quantity'] . '</span>
             </li>';

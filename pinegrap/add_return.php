@@ -242,7 +242,7 @@ if ($order_id <= 0) {
 
         $output_lines .= '
                                 <tr>
-                                    <td>' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '') . '</td>
+                                    <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '') . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>

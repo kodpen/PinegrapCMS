@@ -1150,7 +1150,7 @@ if ($ship_to_exists == true) {
                     $colspan++;
                 }
                 $output_form_row =
-                        '<tr >
+                        '<tr class="print-order-answers">
                             <td>&nbsp;</td>
                             <td colspan="' . $colspan . '">
                                 <div style="padding: .7em">
@@ -1165,10 +1165,10 @@ if ($ship_to_exists == true) {
                     '<tr >
                         <td>' . $output_product_name . '</td>
                         <td>' . $short_description . '</td>
-                        <td>' . $quantity . '</td>
-                        <td>' . $output_shipped_quantity . '</td>
-                        <td style="text-align: right">' . $order_amount($product_price) . '</td>
-                        <td style="text-align: right">' . $order_amount($product_total) . '</td>
+                        <td class="print-order-figure">' . $quantity . '</td>
+                        <td class="print-order-figure">' . $output_shipped_quantity . '</td>
+                        <td class="print-order-figure" style="text-align: right">' . $order_amount($product_price) . '</td>
+                        <td class="print-order-figure" style="text-align: right">' . $order_amount($product_total) . '</td>
                         ' . ($print_order_recurring ? '<td>' . $output_recurring_payment_period . '</td><td>' . $output_recurring_number_of_payments . '</td><td>' . $output_recurring_start_date . '</td>' : '') . '
                         ' . $output_custom_field_1_cell . '
                         ' . $output_custom_field_2_cell . '
@@ -1516,7 +1516,7 @@ if ($ship_to_exists == true) {
                 $colspan++;
             }
             $output_form_row =
-                    '<tr >
+                    '<tr class="print-order-answers">
                         <td>&nbsp;</td>
                         <td colspan="' . $colspan . '">
                             <div style="padding: .7em">
@@ -1531,9 +1531,9 @@ if ($ship_to_exists == true) {
                 '<tr >
                     <td>' . $output_product_name . '</td>
                     <td>' . $short_description . '</td>
-                    <td>' . $quantity . '</td>
-                    <td style="text-align: right">' . $order_amount($product_price) . '</td>
-                    <td style="text-align: right">' . $order_amount($product_total) . '</td>
+                    <td class="print-order-figure">' . $quantity . '</td>
+                    <td class="print-order-figure" style="text-align: right">' . $order_amount($product_price) . '</td>
+                    <td class="print-order-figure" style="text-align: right">' . $order_amount($product_total) . '</td>
                     ' . ($print_order_recurring ? '<td>' . $output_recurring_payment_period . '</td><td>' . $output_recurring_number_of_payments . '</td><td>' . $output_recurring_start_date . '</td>' : '') . '
                     ' . $output_custom_field_1_cell . '
                     ' . $output_custom_field_2_cell . '
@@ -1667,6 +1667,10 @@ output_header_secure(
     /* An item row, the shipping card of a recipient and the totals never split
        between two sheets; the heading row of an item table repeats on each. */
     tr, .print-order-shipping-card, .print-order-totals { break-inside: avoid; }
+    /* With recipients an outer row holds the whole item table of a recipient: kept
+       whole, it left the sheet before it empty. An item row with form answers
+       and the addresses of many recipients may be taller than a sheet too. */
+    .print-order-shipments > tbody > tr, tr.print-order-answers, .print-order-info tr { break-inside: auto; }
 }
 body {
 
@@ -1703,6 +1707,12 @@ td, th { text-align: left; vertical-align: top; }
 .mb-1, .mb-2, .mb-3 { margin-bottom: 4px !important; }
 .pt-1, .pt-2, .pt-4 { padding-top: 0 !important; }
 table.order_details { width: 100%; }
+/* A SKU or a name without a space breaks inside its cell: at its full length it
+   pushed the quantity, the prices and the name of the recipient off the paper. The
+   figures keep their own width. */
+.order_details td { overflow-wrap: anywhere; }
+.order_details th, .print-order-answers td td:first-child { overflow-wrap: break-word; }
+.order_details td.print-order-figure { overflow-wrap: normal; white-space: nowrap; }
 legend { font-size: .9em; font-weight: bold; }
 .product_form table { width: auto !important; }
 .product_form td { border: none !important; }
@@ -1728,7 +1738,7 @@ legend { font-size: .9em; font-weight: bold; }
     </table>
 
     <!-- INFO SECTION: Billing | Shipping | Customer + Payment -->
-    <table style="width:100%;margin-bottom:1em;font-size:.9em">
+    <table class="print-order-info" style="width:100%;margin-bottom:1em;font-size:.9em">
         <tr>
             <td style="width:' . ($ship_to_exists ? '33%' : '48%') . ';padding-right:1.5em;vertical-align:top">
                 <div class="ord-section-title">' . lang('Billing Information') . '</div>
@@ -1769,7 +1779,7 @@ legend { font-size: .9em; font-weight: bold; }
 
     <!-- PRODUCTS -->
     <div class="ord-section-title" style="margin-bottom:.3em">' . lang('Products') . '</div>
-    <table cellpadding="4" class="order_details" style="width:100%">' . ($output_order_details_heading != '' ? '<thead>' . $output_order_details_heading . '</thead>' : '') . '<tbody>' . $output_order_details . '</tbody></table>
+    <table cellpadding="4" class="order_details' . ($ship_to_exists ? ' print-order-shipments' : '') . '" style="width:100%">' . ($output_order_details_heading != '' ? '<thead>' . $output_order_details_heading . '</thead>' : '') . '<tbody>' . $output_order_details . '</tbody></table>
 
     <!-- TOTALS -->
     <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
