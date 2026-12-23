@@ -636,7 +636,6 @@ if (($comments_allow_file_attachments == 1) && isset($_FILES['file']) && ($_FILE
         'name' => $file_name,
         'type' => 'file'));
 
-    $file_size = $_FILES['file']['size'];
     $file_temp_name = $_FILES['file']['tmp_name'];
     
     // Get the position of the last period in order to get the extension.
@@ -650,10 +649,12 @@ if (($comments_allow_file_attachments == 1) && isset($_FILES['file']) && ($_FILE
     }
     
     // The files row is written only for a file that was stored.
-    if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+    if (!pg_photo_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
         log_activity(pg_log_lang(array('string'=>'a comment attachment ({var:1}) could not be stored','vars'=>$file_name)), $_SESSION['sessionusername'] ?? '');
         output_error(lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => array(h($file_name)))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
+
+    $file_size = (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 
     // create file record in database
     $query =
