@@ -40,3 +40,39 @@ function test_older_page_cart_region_prints_in_the_cart_currency()
 	pg_assert_true(($begin !== false) && ($price !== false) && ($end !== false), 'the display is set and put back');
 	pg_assert_true(($begin < $price) && ($price < $end), 'around the subtotal');
 }
+
+// A product that is gone or switched off (404, 410) offered the review form,
+// or asked the visitor to sign in for it.
+function test_older_page_catalog_item_state()
+{
+	$sql = array();
+	$rows = array();
+	$fetch = function ($query) use (&$sql, &$rows) {
+		$sql[] = $query;
+		return $rows;
+	};
+
+	pg_assert_same('missing', pg_comment_catalog_item_state('', '', $fetch), 'an address that found nothing');
+	pg_assert_same('missing', pg_comment_catalog_item_state('product_group', null, $fetch), 'no product group in the shop');
+	pg_assert_same('', pg_comment_catalog_item_state('', '0', $fetch), 'the page opened without an item');
+	pg_assert_same(array(), $sql, 'no query without an item');
+
+	pg_assert_same('missing', pg_comment_catalog_item_state('product', '29', $fetch), 'a deleted product');
+	$rows = array(array('enabled' => '0'));
+	pg_assert_same('off', pg_comment_catalog_item_state('product', '29', $fetch), 'a product switched off');
+	$rows = array(array('enabled' => '1'));
+	pg_assert_same('', pg_comment_catalog_item_state('product_group', 7, $fetch), 'a product group on sale');
+	pg_assert_same("SELECT enabled FROM product_groups WHERE id = '7'", end($sql), 'the group is read');
+}
+
+function test_older_page_gone_product_offers_no_review_form()
+{
+	$block = older_page_regions_part('$comments_item_state = pg_comment_catalog_item_state($item_type, $item_id);', '$liveform->remove_form();');
+
+	pg_assert_contains("\$add_comment_shown = \$allow_new_comments && (\$comments_item_state === '');", $block, 'the form needs an item on sale');
+	pg_assert_contains('if ($add_comment_shown) {', $block, 'the form');
+	pg_assert_contains('if ($add_comment_shown && !$edit_access && pg_review_gate_applies(', $block, 'the invitation to sign in');
+	pg_assert_same(1, substr_count($block, 'href="#software_add_comment"'), 'the link to the form is written once');
+	pg_assert_contains("!= 0) && (\$comments_item_state === '')) {", $block, 'the watcher area');
+	pg_assert_contains("if (\$comments_item_state === 'missing') {\n                    \$_comments_html = '';", $block, 'no thread at all without an item');
+}

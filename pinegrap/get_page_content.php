@@ -4159,6 +4159,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $comments_thread = null;
                 $sql_where_watchers = '';
 
+                // 'missing' or 'off' when the product or product group of the
+                // address is gone or switched off (pg_comment_catalog_item_state()).
+                $comments_item_state = '';
+
                 $comment_label = get_comment_label(array('label' => $system_region_properties['comments_label']));
                 $output_comment_label = h($comment_label);
                 $comment_label_lowercase = mb_strtolower($comment_label);
@@ -4295,6 +4299,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     
                     $comments_thread = array('item_type' => $item_type, 'item_id' => $item_id);
 
+                    if (($comments_page_type == 'catalog') || ($comments_page_type == 'catalog detail')) {
+                        $comments_item_state = pg_comment_catalog_item_state($item_type, $item_id);
+                    }
+
                     // store the sql where here, because we will need this later for the watchers area
                     $sql_where_watchers = pg_comments_thread_sql($comments_thread);
                 }
@@ -4336,6 +4344,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $featured_comments_exist = $comments_read['has_featured'];
                 $featured = $comments_read['featured_view'];
                 $comments = $comments_read['rows'];
+
+                // Whether the thread takes new comments: an item's own switch in
+                // allow_new_comments_for_items when it has one, else the page's.
+                $allow_new_comments = pg_comments_allow_new($system_region_properties['page_id'], $item_type, $item_id, $comments_settings['allow_new']);
+
+                // The add comment form is drawn while the thread takes comments
+                // and its product or product group is on sale.
+                $add_comment_shown = $allow_new_comments && ($comments_item_state === '');
 
                 $output_comments = '';
                 
@@ -4380,13 +4396,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
 					$software_add_comment_link_label ='';
                     $software_add_comment_link_label = lang(array('string'=>'Add {var:1}','vars'=>$output_comment_label));
+                    $output_add_comment_link = $add_comment_shown
+                        ? '<a href="#software_add_comment" class="add_comment">' . $software_add_comment_link_label . '</a>'
+                        : '';
 					
                     if ($cm_bs) {
                         $output_comments =
                             '<a name="software_comments"></a>
                             <div class="comments_heading d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                                 <h2 class="title h5 mb-0">' . $output_title . '</h2>
-                                <div class="links d-flex flex-wrap align-items-center gap-3 small">' . str_replace(' &nbsp; &nbsp; ', '', $output_switch) . '<a href="#software_add_comment" class="add_comment">' . $software_add_comment_link_label . '</a></div>
+                                <div class="links d-flex flex-wrap align-items-center gap-3 small">' . str_replace(' &nbsp; &nbsp; ', '', $output_switch) . $output_add_comment_link . '</div>
                             </div>';
                     } else {
                         $output_comments =
@@ -4395,7 +4414,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 <table width="100%" border="0">
                                     <tr>
                                         <td class="title mobile_left mobile_width">' . $output_title . '</td>
-                                        <td class="links mobile_left" style="text-align: right">' . $output_switch . '<a href="#software_add_comment" class="add_comment">'.$software_add_comment_link_label.'</a></td>
+                                        <td class="links mobile_left" style="text-align: right">' . $output_switch . $output_add_comment_link . '</td>
                                     </tr>
                                 </table>
                             </div>';
@@ -4665,10 +4684,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                 }
                 
-                // Whether the thread takes new comments: an item's own switch in
-                // allow_new_comments_for_items when it has one, else the page's.
-                $allow_new_comments = pg_comments_allow_new($system_region_properties['page_id'], $item_type, $item_id, $comments_settings['allow_new']);
-
                 $output_allow_new_comments_form = '';
                 
                 // if the user has edit rights to this page, then output form that will allow the user to allow/disallow new comments
@@ -4738,7 +4753,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // who may edit the page, are not asked.
                 $review_refusal = '';
 
-                if (($allow_new_comments == TRUE) && !$edit_access && pg_review_gate_applies($item_type, $item_id)) {
+                if ($add_comment_shown && !$edit_access && pg_review_gate_applies($item_type, $item_id)) {
                     $review_refusal = pg_review_eligibility(USER_LOGGED_IN ? (int) USER_ID : 0, $item_type, $item_id)['refusal'];
                 }
 
@@ -4748,7 +4763,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $comments_file_field_on = pg_comment_attachments_allowed(($system_region_properties['comments_allow_file_attachments'] == 1), $review_photo_thread, pg_review_photos_on());
 
                 // if new comments are allowed, then prepare to output add comment form.
-                if ($allow_new_comments == TRUE) {
+                if ($add_comment_shown) {
                     // add the stuff at the start of the comment form
                     $add_comment_heading =lang(array('string'=>'Add {var:1}','vars'=>$output_comment_label));
 
@@ -5173,14 +5188,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                     
                 // else new comments are not allowed, so if there is a disallow new comment message, then output it
-                } else if ($system_region_properties['comments_disallow_new_comment_message'] != '') {
+                // (under a product that is not on sale the page has said why already)
+                } else if (($comments_item_state === '') && ($system_region_properties['comments_disallow_new_comment_message'] != '')) {
                     $output_disallow_new_comment_message = '<div' . ($cm_bs ? ' class="alert alert-secondary"' : '') . '>' . h($system_region_properties['comments_disallow_new_comment_message']) . '</div>';
                 }
 
                 $output_watcher_container = '';
                 
                 // if comment watching is enabled, then prepare to output area
-                if ($system_region_properties['comments_watcher_email_page_id'] != 0) {
+                if (($system_region_properties['comments_watcher_email_page_id'] != 0) && ($comments_item_state === '')) {
                     $liveform_add_or_remove_watcher = new liveform('add_or_remove_watcher', $system_region_properties['page_id']);
                     
                     // get the number of watchers
@@ -5489,6 +5505,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // A form drawn before this one (a questions widget, another
                 // region) has these ids already.
                 $_comments_html = pg_comments_page_own_ids($_comments_html, $pg_cw_pages);
+
+                // No product and no product group at the address: no thread.
+                if ($comments_item_state === 'missing') {
+                    $_comments_html = '';
+                }
 
                 if ($has_comments_block && $primary_system_region) {
                     $comments_block_html .= $_comments_html;
