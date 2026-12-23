@@ -233,3 +233,41 @@ function test_ckeditor_paste_plain_colors()
 		'<span style="background-color:rgba(0, 0, 0, 0)">a</span>',
 	), $out, 'colours');
 }
+
+// A table or a picture wider than a phone takes the width of its place; a
+// small one keeps its own.
+function test_ckeditor_paste_wide_table_and_picture()
+{
+	$out = ckeditor_paste_test_run('
+		function table(attributes, widths) {
+			return el("table", attributes, [el("tbody", {}, [el("tr", {}, widths.map(function (width) { return el("td", { style: "width:" + width + ";white-space:nowrap" }, ["a"]); }))])]);
+		}
+		return [
+			table({ width: "1200", style: "width:1200px; border:none" }, ["900px", "300px"]),
+			table({ style: "table-layout:fixed;width:468pt" }, ["234pt", "234pt"]),
+			table({}, ["400px", "400px"]),
+			table({ style: "width:200px" }, ["100px", "100px"]),
+			table({ style: "width:100%" }, ["50%", "50%"]),
+			el("img", { src: "/a.png", style: "width:1200px; height:800px", height: "800" }),
+			el("img", { src: "/a.png", width: "120", height: "80" })
+		].map(function (element) { return clean(element); });
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	$row = function ($first, $second) {
+		return '<tbody><tr><td' . $first . '>a</td><td' . $second . '>a</td></tr></tbody></table>';
+	};
+
+	pg_assert_same(array(
+		'<table style="border:none;width:100%">' . $row(' style="width:75%"', ' style="width:25%"'),
+		'<table style="width:100%">' . $row(' style="width:50%"', ' style="width:50%"'),
+		'<table style="width:100%">' . $row(' style="width:50%"', ' style="width:50%"'),
+		'<table style="width:200px">' . $row(' style="width:100px;white-space:nowrap"', ' style="width:100px;white-space:nowrap"'),
+		'<table style="width:100%">' . $row(' style="width:50%;white-space:nowrap"', ' style="width:50%;white-space:nowrap"'),
+		'<img src="/a.png" style="max-width:100%;height:auto" width="1200"></img>',
+		'<img src="/a.png" width="120" height="80"></img>',
+	), $out, 'widths');
+}

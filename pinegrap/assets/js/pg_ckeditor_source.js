@@ -467,6 +467,55 @@
         }
     }
 
+    // A width in pixels from a style or a width attribute, 0 without one.
+    function pixels(element) {
+        var attributes = element.attributes || {};
+        var found = /^([\d.]+)(px|pt|cm|in)?$/i.exec(styleValue(attributes.style, 'width') || String(attributes.width || '').trim());
+        var unit = { pt: 4 / 3, cm: 37.8, 'in': 96 };
+        return found ? parseFloat(found[1]) * (unit[(found[2] || '').toLowerCase()] || 1) : 0;
+    }
+
+    function firstRow(element) {
+        for (var i = 0; i < (element.children || []).length; i++) {
+            var child = element.children[i];
+            var row = (child.name === 'tr') ? child : (/^(?:thead|tbody|tfoot)$/.test(child.name || '') ? firstRow(child) : null);
+            if (row) return row;
+        }
+        return null;
+    }
+
+    // What is wider than the narrowest phone takes the width of its place: a
+    // table 100%, its columns the same shares of it, a picture at most 100%.
+    function fluidWidth(element) {
+        var attributes = element.attributes;
+
+        if (element.name === 'table') {
+            var row = firstRow(element);
+            var cells = row ? row.children.reduce(function (sum, cell) { return sum + pixels(cell); }, 0) : 0;
+            var wide = Math.max(pixels(element), cells);
+
+            if (wide > 320) {
+                element.pgWidth = cells || wide;
+                delete attributes.width;
+                restyle(element, 'width|min-width|table-layout', 'width:100%');
+            }
+        } else if (/^(?:td|th|col)$/.test(element.name)) {
+            var table = element.parent;
+            while (table && table.name !== 'table') table = table.parent;
+
+            if (table && table.pgWidth) {
+                var share = Math.round(pixels(element) / table.pgWidth * 1000) / 10;
+                delete attributes.width;
+                delete attributes.nowrap;
+                restyle(element, 'width|min-width|white-space', (share > 0 && share <= 100) ? 'width:' + share + '%' : '');
+            }
+        } else if (element.name === 'img' && pixels(element) > 320) {
+            attributes.width = String(Math.round(pixels(element)));
+            delete attributes.height;
+            restyle(element, 'width|height|max-width', 'max-width:100%;height:auto');
+        }
+    }
+
     // A picture address only the writer's own program or sign-in can open.
     function privatePicture(src) {
         return /^\s*(?:file|cid|blob|webkit-fake-url|about|chrome|moz-extension|chrome-extension|ms-appdata|x-apple[a-z-]*):/i.test(src)
@@ -533,6 +582,7 @@
                     }
 
                     plainColors(element);
+                    fluidWidth(element);
                     return element;
                 }
             }
@@ -571,6 +621,31 @@
 
     CKEDITOR.on('instanceCreated', function (event) {
         event.editor.on('paste', onPaste, null, null, 900);
+    });
+
+    // An uploaded picture takes its place in the text with its own size, the
+    // width of a screenshot of a large screen; it too is at most as wide as
+    // that place.
+    CKEDITOR.on('instanceCreated', function (event) {
+        event.editor.on('widgetDefinition', function (event) {
+            var definition = event.data;
+
+            if (definition.name !== 'uploadimage') {
+                return;
+            }
+
+            var onUploaded = definition.onUploaded;
+
+            definition.onUploaded = function (upload) {
+                var width = (this.parts && this.parts.img) ? this.parts.img.$.naturalWidth : 0;
+
+                if (width > 320) {
+                    this.replaceWith('<img src="' + CKEDITOR.tools.htmlEncodeAttr(upload.url) + '" alt="" width="' + width + '" style="max-width:100%;height:auto" />');
+                } else {
+                    onUploaded.apply(this, arguments);
+                }
+            };
+        });
     });
 
     // ── Source dialog ──────────────────────────────────────────────────────
