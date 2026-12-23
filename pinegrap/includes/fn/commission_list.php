@@ -332,6 +332,21 @@ function pg_commission_list_refunded_badge($record)
 }
 
 /**
+ * Where the commission shown on an order stands, for the order's screen and
+ * its print: the status label of the order's own commission, '' when it has
+ * none. Recurring commissions and a referral's reward are not that figure.
+ *
+ * @param int $order_id
+ * @return string plain text
+ */
+function pg_commission_order_status_label($order_id)
+{
+    return pg_commission_status_label(db_value("SELECT status FROM commissions
+        WHERE (order_id = '" . (int) $order_id . "') AND (recurring_commission_profile_id = 0) AND " . pg_referral_row_sql('affiliate_code', false) . "
+        ORDER BY id LIMIT 1"));
+}
+
+/**
  * The Summary card of an edit screen's status column, so the operator sees
  * which commission or profile the status change is for: affiliate name and
  * code, the reference code (a commission), the amount, the order (linked to

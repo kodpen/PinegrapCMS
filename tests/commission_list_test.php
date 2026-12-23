@@ -304,3 +304,19 @@ function test_commission_list_refunded_order_badge()
 	pg_assert_same('', pg_commission_order_refund_sql(false), 'no column yet');
 	pg_assert_contains('pg_commission_order_refund_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_commission.php'), 'the screen reads it');
 }
+
+// View Order and its print showed the commission of a cancelled order as if
+// it were still owed; they now say where it stands.
+function test_commission_status_is_said_on_the_order()
+{
+	foreach (array('view_order.php', 'print_order.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('$commission_status = pg_commission_order_status_label($id);', $source, $file . ' reads it');
+		pg_assert_contains('h($commission_status)', $source, $file . ' prints it');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+	$body = substr($source, (int) strpos($source, 'function pg_commission_order_status_label('), 500);
+	pg_assert_contains('(recurring_commission_profile_id = 0)', $body, 'the order\'s own commission, not a period\'s');
+	pg_assert_contains("pg_referral_row_sql('affiliate_code', false)", $body, 'an affiliate\'s, not a referral\'s reward');
+}
