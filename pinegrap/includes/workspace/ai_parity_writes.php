@@ -438,6 +438,7 @@ function ws_ai_parity_writes()
             'files.create'          => 'propose_change:file',
             'files.update'          => 'propose_change:file',
             'files.delete'          => 'propose_change:file',
+            'files.drawings.create' => 'owed:a drawing put straight into Files, with no canvas posted first',
         ),
         'design' => array(
             'design.pages.create'           => 'ask_page_design',
