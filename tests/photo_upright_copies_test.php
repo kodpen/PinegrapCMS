@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/share_card.php');
+
 /**
  * A 40 x 20 JPEG, its left half red and its right half blue, with the given
  * EXIF orientation. '' without GD.
@@ -88,4 +90,25 @@ function test_photo_upright_in_a_notes_word_file()
 
 	pg_assert_contains('<a:xfrm rot="5400000">', $xml, 'the drawing is turned a quarter');
 	pg_assert_true((bool) preg_match('/<wp:extent cx="(\d+)" cy="(\d+)"/', $xml, $extent) && ((int) $extent[1] === 2 * (int) $extent[2]), 'and keeps its stored sides');
+}
+
+function test_photo_upright_logo_box_on_the_share_card()
+{
+	$path = photo_upright_picture(6);
+
+	if ($path === '') {
+		pg_assert_true(true, 'GD is not installed');
+		return;
+	}
+
+	$logo = pg_share_card_logo_file(dirname($path), basename($path), array('pictures' => array('jpeg')));
+	pg_assert_same(array(20, 40), array($logo['width'], $logo['height']), 'measured as it is drawn');
+	pg_assert_true(substr($logo['stamp'], -8) === '|upright', 'a card drawn squashed gets a new address');
+	unlink($path);
+
+	$straight = photo_upright_picture(1);
+	$logo = pg_share_card_logo_file(dirname($straight), basename($straight), array('pictures' => array('jpeg')));
+	pg_assert_same(array(40, 20), array($logo['width'], $logo['height']));
+	pg_assert_false(substr($logo['stamp'], -8) === '|upright', 'an upright logo keeps its address');
+	unlink($straight);
 }

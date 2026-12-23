@@ -521,7 +521,12 @@ function pg_share_card_logo_file($directory, $name, $can)
         return null;
     }
 
-    return array('path' => $path, 'width' => (int) $size[0], 'height' => (int) $size[1], 'stamp' => $name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path),
+    // The drawing turns a phone photo upright, so its box is measured upright.
+    // Its stamp says so: a card drawn with the sides as stored is not served.
+    list($width, $height) = pg_image_display_size($path);
+    $turned = ($width !== (int) $size[0]) ? '|upright' : '';
+
+    return array('path' => $path, 'width' => $width, 'height' => $height, 'stamp' => $name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path) . $turned,
         'draw' => in_array($formats[$size[2]], (array) ($can['pictures'] ?? array()), true));
 }
 
