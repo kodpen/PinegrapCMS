@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // event date it reserved a place on; without it the shopper would pay for the
 // ticket and hold no place. product_id is null for a product that is gone.
 // Lines without a recipient come first, then recipient by recipient.
+// same_name counts the order's products that share the line's name, as the
+// variants of a set can.
 function pg_order_reorder_lines($order_id)
 {
     return (array) db_items(
@@ -38,6 +40,11 @@ function pg_order_reorder_lines($order_id)
             order_items.price AS old_price,
             order_items.calendar_event_id,
             order_items.recurrence_number,
+            (SELECT COUNT(DISTINCT same.id)
+                FROM order_items AS same_line
+                INNER JOIN products AS same ON same.id = same_line.product_id
+                WHERE same_line.order_id = order_items.order_id
+                    AND same.short_description = products.short_description) AS same_name,
             IFNULL(ship_tos.ship_to_name, '') AS ship_to_name
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
@@ -88,6 +95,13 @@ function pg_order_reorder_left_message($lines)
 
         if ($name === '') {
             $name = trim((string) ($line['product_name'] ?? ''));
+        }
+
+        // Of several products of one name, the code says which one.
+        $code = trim((string) ($line['product_name'] ?? ''));
+
+        if (((int) ($line['same_name'] ?? 0) > 1) && ($code !== '') && ($code !== $name)) {
+            $name .= ' (' . $code . ')';
         }
 
         $names[($name === '') ? lang('an item') : $name] = true;
