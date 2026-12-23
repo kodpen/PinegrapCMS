@@ -6465,6 +6465,7 @@
     "Stopped by {var:1}.": "{var:1} durdurdu.",
     "Stopped in: {var:1} — the process ended without a PHP error": "Durduğu yer: {var:1} — işlem bir PHP hatası olmadan sona erdi",
     "Stopped in: {var:1} — {var:2}": "Durduğu yer: {var:1} — {var:2}",
+    "Stopped with a deleted account": "Silinen hesapla birlikte duranlar",
     "Stopped.": "Durduruldu.",
     "Stopped. The page is as it was.": "Durduruldu. Sayfa olduğu gibi kaldı.",
     "Stopped. {var:1} sections were written.": "Durduruldu. {var:1} bölüm yazıldı.",

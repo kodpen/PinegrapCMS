@@ -713,7 +713,7 @@ function ws_inbox_describe($viewer, $row)
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
             return array(
-                'title' => lang('The flows and scheduled messages of a deleted account were stopped'),
+                'title' => lang('Stopped with a deleted account'),
                 'body'  => $notice ? (string) $notice['text'] : '',
                 'url'   => $base . 'workspace_flows.php',
                 'icon'  => 'bi-diagram-3',
