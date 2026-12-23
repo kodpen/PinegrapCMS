@@ -171,7 +171,7 @@
     // A stroke being drawn on cannot be cut on a canvas (it has no path
     // length): its node with the stage's dash, as a picture, at scale k.
     Editor.prototype.drawCut = function (l, draw, k) {
-        var node = this.layerNode(l), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20;
+        var node = this.layerNode(l), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20 + M.lightReach(l);
 
         if (!node) {
             return Promise.resolve(null);
