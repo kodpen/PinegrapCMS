@@ -46,6 +46,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/driver.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_buyer_account.php');
 
 /**
  * The Payment Gateway values the card method takes that no driver serves:
@@ -1290,7 +1291,7 @@ function pg_order_payment_name_of($order_id, $payment_method)
         ? (int) db_value("SELECT erp_on_account FROM orders WHERE id = '" . (int) $order_id . "'")
         : 0;
 
-    return pg_order_payment_name($payment_method, $on_account, $_SESSION['ecommerce']['offline_payment_label'] ?? '');
+    return pg_transfer_order_name(pg_order_payment_name($payment_method, $on_account, $_SESSION['ecommerce']['offline_payment_label'] ?? ''), $order_id);
 }
 
 /**

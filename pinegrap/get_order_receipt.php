@@ -1601,7 +1601,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                '  . pg_order_long_words_breakable($output) . $output_ad_event_id . '
+                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($output) . $output_ad_event_id . '
             </div>';
 
     // Otherwise this is a custom layout.
@@ -2609,7 +2609,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                '  . pg_order_long_words_breakable($content) . $output_ad_event_id . '
+                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($content) . $output_ad_event_id . '
             </div>';
 
     }
