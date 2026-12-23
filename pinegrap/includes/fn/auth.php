@@ -2024,6 +2024,10 @@ function pg_require_current_schema()
         exit('The database has not been upgraded to this version yet. Open install/index.php to run the upgrade.');
     }
 
+    // A member's site form is kept and answered with a notice, not dropped.
+    // The order screens ask the same before they write anything.
+    pg_upgrade_member_post_gate(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')));
+
     // Plain install/index.php, not ?automated_upgrade=true: that flag answers a
     // visitor it cannot recognise with a bare 403, while the plain screen shows
     // the lock (or, for a session it does recognise, the upgrade itself).

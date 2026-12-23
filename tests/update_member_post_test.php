@@ -156,6 +156,13 @@ function test_update_post_gate_before_writes()
 
 		pg_assert_true(($token !== false) && ($gate !== false) && ($order !== false) && ($token < $gate) && ($gate < $order), $file);
 	}
+
+	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$at = strpos($auth, 'function pg_require_current_schema()');
+	$body = substr($auth, $at, strpos($auth, "\n}\n", $at) - $at);
+	$gate = strpos($body, 'pg_upgrade_member_post_gate(');
+
+	pg_assert_true(($gate !== false) && (strpos($body, 'if ($is_background)') < $gate) && ($gate < strpos($body, '/install/index.php')));
 }
 
 // A customer back from a payment service may have paid already: the return is
