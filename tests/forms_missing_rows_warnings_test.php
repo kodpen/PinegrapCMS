@@ -27,8 +27,8 @@ function forms_missing_rows_test_source($file)
 	return pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
-// A date field holding text that is not Y-m-d reads its missing parts empty,
-// with no warning, and prints what it printed before.
+// A date field holding text that is not Y-m-d prints that text as it was
+// given, with no warning.
 function test_form_date_output_of_a_value_that_is_not_a_stored_date()
 {
 	if (!defined('DATE_FORMAT')) {
@@ -45,7 +45,7 @@ function test_form_date_output_of_a_value_that_is_not_a_stored_date()
 	restore_error_handler();
 
 	pg_assert_same(false, $warned, 'no warning on the way');
-	pg_assert_same('//17.11.2026', $odd, 'text date as before');
+	pg_assert_same('17.11.2026', $odd, 'text date as given');
 	pg_assert_same(DATE_FORMAT == 'month_day' ? '11/7/2026' : '7/11/2026', $stored, 'stored date');
 }
 
