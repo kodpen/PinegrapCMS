@@ -155,8 +155,8 @@ function test_shop_off_designed_receipt_draws_the_order_just_placed()
 	pg_assert_true(pg_shop_off_order_drawn(813, 0, true), 'the shop on: the widget\'s own access rule decides');
 
 	$view = pg_test_function_source('_render_system_widget_order_view');
-	$check = strpos($view, "if (!pg_shop_off_order_drawn(\$order_id, \$_SESSION['ecommerce']['completed_order_id'] ?? 0)) return '';");
-	pg_assert_true($check !== false, 'the widget asks');
+	$check = strpos($view, "if (!pg_shop_off_order_drawn(\$order_id, (\$email_order_id > 0) ? \$email_order_id : (\$_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';");
+	pg_assert_true($check !== false, 'the widget asks, for the receipt e-mail with the order it is sent for: it goes out before the session names the order');
 	pg_assert_true($check > strpos($view, "\$order_id = (int)\$_GET['id'];"), 'once the order is known');
 	pg_assert_true($check < strpos($view, 'FROM orders'), 'before the order is read');
 	pg_assert_false(strpos($view, 'ECOMMERCE !== true') !== false, 'no earlier way out');

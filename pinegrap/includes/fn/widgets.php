@@ -9169,7 +9169,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
 
     $shop_off = pg_shop_off();
-    if (!pg_shop_off_order_drawn($order_id, $_SESSION['ecommerce']['completed_order_id'] ?? 0)) return '';
+    // The checkout sends the receipt e-mail before the session names the order
+    // as completed, so the e-mail counts as asking for its own order.
+    if (!pg_shop_off_order_drawn($order_id, ($email_order_id > 0) ? $email_order_id : ($_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';
 
     // No order to show (no id, no such order, or not this visitor's). A tree
     // that places ^^__not_found_message^^ draws its own empty state; any
