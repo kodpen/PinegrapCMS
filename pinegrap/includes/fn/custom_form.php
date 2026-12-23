@@ -7176,7 +7176,7 @@ function pg_cf_place_upload($upload, $path)
         return false;
     }
 
-    if (@copy((string) $upload['tmp_name'], $path)) {
+    if (@copy((string) $upload['tmp_name'], $path) && pg_photo_location_clean_file($path)) {
         return true;
     }
 

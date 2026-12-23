@@ -18,8 +18,6 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_location.php');
-
 // A TIFF block: orientation 6, a camera make, an Exif directory with the date
 // taken, and on request a GPS directory (latitude 12 34 56).
 function photo_location_tiff($big = false, $gps = 'place')
@@ -341,6 +339,19 @@ function test_photo_location_copy_stores_the_photo_without_it()
 	pg_assert_contains(photo_location_place(), file_get_contents($source));
 	pg_assert_false(pg_photo_copy_new($source . '.none', $source . '.2'), 'a missing file was copied');
 	pg_assert_false(file_exists($source . '.2'));
+
+	unlink($source);
+	unlink($target);
+}
+
+function test_photo_location_placed_upload_keeps_the_rest()
+{
+	$source = photo_location_file(photo_location_jpeg(photo_location_segment("Exif\x00\x00" . photo_location_tiff())));
+	$target = $source . '.jpg';
+
+	pg_assert_true(pg_cf_place_upload(array('error' => UPLOAD_ERR_OK, 'tmp_name' => $source), $target));
+	pg_assert_false(strpos(file_get_contents($target), photo_location_place()));
+	pg_assert_contains('TestMaker', file_get_contents($target));
 
 	unlink($source);
 	unlink($target);
