@@ -1705,6 +1705,7 @@
     "Pinegrap AI is working on it…": "Pinegrap AI üzerinde çalışıyor…",
     "Pinegrap AI is writing…": "Pinegrap AI yazıyor…",
     "Pinegrap AI lists no model to answer with.": "Pinegrap AI yanıt verecek bir model listelemiyor.",
+    "Pinegrap AI made no suggestion on an e-mail conversation in #{var:1}: neither the owner of its application nor the person who added the mailbox can write there": "Pinegrap AI #{var:1} kanalındaki bir e-posta konuşması için öneri yazmadı: ne uygulamasının sahibi ne de posta kutusunu ekleyen kişi oraya yazabiliyor",
     "Pinegrap AI may be asked here": "Pinegrap AI bu kanalda çağrılabilir",
     "Pinegrap AI may not be asked in the channel of this task.": "Bu görevin kanalında Pinegrap AI çağrılamaz.",
     "Pinegrap AI may not be asked in this channel.": "Bu kanalda Pinegrap AI çağrılamaz.",

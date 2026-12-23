@@ -22,4 +22,4 @@ description: Bug hunt of a disabled owner's flows on every start path and in ope
 
 ## What is left?
 - Try on one box and a disabled creator's own scheduled actions were closed after this hunt (`core/user-disabled.md`).
-- An agent or assistant job already started keeps its own run; the flow box after it fails.
+- An agent or assistant job already started whose person is disabled ends as one whose person left (`assistant-disabled-writer.md`); the flow box after it fails too.

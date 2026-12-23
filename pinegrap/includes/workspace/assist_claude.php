@@ -392,7 +392,7 @@ function ws_assist_claude_unfinished($row, $reason)
 /**
  * Who writes a Claude job's card and its lines: Claude's application,
  * through its owner, or through the person the flow runs for where the
- * owner is not in the channel (ws_assistant_writer()).
+ * owner is not in the channel or is disabled (ws_assistant_writer()).
  *
  * @param array $job     ws_assist_jobs
  * @param array $channel the report channel
@@ -402,7 +402,7 @@ function ws_assist_claude_card_writer($job, $channel)
 {
     $app = function_exists('ws_claude_app') ? ws_claude_app() : null;
     $owner = $app ? ws_ai_viewer((int) $app['owner_user_id']) : null;
-    $writer = $owner ? ws_assistant_writer($owner, ws_ai_viewer((int) $job['actor_id']), $channel) : null;
+    $writer = $app ? ws_assistant_writer($owner, ws_ai_viewer((int) $job['actor_id']), $channel) : null;
 
     return $writer ? array('writer' => $writer, 'app_id' => (int) $app['id']) : null;
 }

@@ -448,6 +448,12 @@ function ws_mail_triage_run($conversation_id)
         : null;
     $item = $card ? db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $card['sender_id'] . "' AND direction = 'in'") : null;
 
+    // Nobody asked for the suggestion, so why there is none goes to the Site
+    // Log, where nobody it may be written through can write in the channel.
+    if (!$writer && $channel && $app && ws_ai_channel_allowed($channel) && ((int) $channel['archived_at'] === 0)) {
+        ws_ai_log(lang(array('string' => 'Pinegrap AI made no suggestion on an e-mail conversation in #{var:1}: neither the owner of its application nor the person who added the mailbox can write there', 'vars' => $channel['name'])));
+    }
+
     if (!$writer || !is_array($item) || ((int) $card['deleted_at'] > 0)) {
         return false;
     }
