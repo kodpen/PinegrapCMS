@@ -201,7 +201,7 @@
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms or the designer express order's agree_terms): a checkout page with a Terms Page whose last draw carried a box
 - classic-order-page-kept-facts.md: What the classic receipt and My Account order pages say of a placed order later: its struck-through price, cancelled and refunded, no thanks for a cart, a receipt page with no order
 - classic-order-pages-language.md: The classic order view, receipt and preview write every label through lang(): billing Phone/Fax/PO Number, shipping method and arrival date, the order view's headings and totals (PR #5202)
-- classic-product-page-set.md: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410 and is in no shop list, search or sitemap
+- classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
