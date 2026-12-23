@@ -812,7 +812,8 @@ function pg_record_revision_value_text($list, $file_names, $rich = false)
 }
 
 /**
- * The History section shows the newest revisions of an item, up to this many.
+ * The History section shows an item's revisions this many at a time, the
+ * newest first.
  */
 define('PG_RECORD_REVISION_HISTORY_ROWS', 50);
 
@@ -1066,6 +1067,25 @@ function pg_record_revision_source_label($source)
 }
 
 /**
+ * One page of the History list. Pure.
+ *
+ * @param array $rows      revision rows, newest first, read with one over the page size
+ * @param int   $before_no the number the page was asked below, 0 for the newest
+ * @return array rows, older (the number the next page is below, 0 when there
+ *               is none), newest (whether the list has newer rows to go back to)
+ */
+function pg_record_revision_history_page($rows, $before_no)
+{
+    list($shown, $more) = pg_page_revisions_page($rows, PG_RECORD_REVISION_HISTORY_ROWS);
+
+    return array(
+        'rows'   => $shown,
+        'older'  => $more ? (int) $shown[count($shown) - 1]['revision_no'] : 0,
+        'newest' => ((int) $before_no > 0),
+    );
+}
+
+/**
  * The History section of an item's edit screen: its revisions (who, when,
  * source) with Compare and Load, and the comparison of one revision with
  * the current values when asked for.
@@ -1074,20 +1094,26 @@ function pg_record_revision_source_label($source)
  * @param int    $page_id
  * @param int    $compare_no the revision to compare, 0 for none
  * @param string $send_to    the page the screen goes back to, '' for none
+ * @param int    $before_no  only revisions below this number, 0 for the newest
  * @return string HTML
  */
-function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $send_to)
+function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $send_to, $before_no = 0)
 {
-    $form_id = (int) $form_id;
+    $form_id   = (int) $form_id;
+    $before_no = max(0, (int) $before_no);
     $rows    = db_items(
         "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, user.user_username
          FROM record_revisions
          LEFT JOIN user ON user.user_id = record_revisions.user_id
-         WHERE record_revisions.form_id = '$form_id'
+         WHERE record_revisions.form_id = '$form_id'"
+            . (($before_no > 0) ? " AND record_revisions.revision_no < '$before_no'" : '') . "
          ORDER BY record_revisions.revision_no DESC
-         LIMIT " . PG_RECORD_REVISION_HISTORY_ROWS);
+         LIMIT " . (PG_RECORD_REVISION_HISTORY_ROWS + 1));
+    $page    = pg_record_revision_history_page($rows, $before_no);
+    $rows    = $page['rows'];
 
     $base = 'edit_submitted_form.php?id=' . $form_id . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : '');
+    $here = $base . (($before_no > 0) ? '&history_before=' . $before_no : '');
     $body = '';
 
     if (!$rows) {
@@ -1104,7 +1130,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                     <td>' . h(($row['user_username'] !== null && $row['user_username'] !== '') ? $row['user_username'] : lang('Unknown')) . '</td>
                     <td>' . h(pg_record_revision_source_label($row['source'])) . '</td>
                     <td class="text-end text-nowrap">
-                        <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>
+                        <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($here . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>
                         <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($base . '&revision=' . $no) . '">' . lang('Load') . '</a>
                     </td>
                 </tr>';
@@ -1123,6 +1149,20 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                     <tbody>' . $list . '</tbody>
                 </table>
             </div>';
+    }
+
+    $links = '';
+
+    if ($page['newest']) {
+        $links .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base) . '#history">' . lang('Show the newest revisions') . '</a>';
+    }
+
+    if ($page['older'] > 0) {
+        $links .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($base . '&history_before=' . $page['older']) . '#history">' . lang('Show older revisions') . '</a>';
+    }
+
+    if ($links !== '') {
+        $body .= '<div class="d-flex flex-wrap gap-3 mt-5">' . $links . '</div>';
     }
 
     $revision = ((int) $compare_no > 0) ? pg_record_revision_get($form_id, $compare_no) : null;

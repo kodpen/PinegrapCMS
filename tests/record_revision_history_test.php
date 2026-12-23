@@ -128,3 +128,23 @@ function test_record_revision_history_removed_fields()
 	pg_assert_same(0, pg_record_revision_removed_fields($fields, array('3' => array('Old'))));
 	pg_assert_same(0, pg_record_revision_removed_fields($fields, array('77' => array())), 'no answer, nothing lost');
 }
+
+// History shows fifty revisions at a time; the older ones it keeps are
+// reached from the end of the list.
+function test_record_revision_history_older_pages()
+{
+	$rows = array();
+
+	for ($no = 80; $no > 29; $no--) {
+		$rows[] = array('revision_no' => (string) $no);
+	}
+
+	$page = pg_record_revision_history_page($rows, 0);
+	pg_assert_same(50, count($page['rows']));
+	pg_assert_same(31, $page['older'], 'the next page is below the last row shown');
+	pg_assert_same(false, $page['newest']);
+
+	$last = pg_record_revision_history_page(array(array('revision_no' => '30')), 31);
+	pg_assert_same(0, $last['older'], 'nothing older');
+	pg_assert_same(true, $last['newest'], 'the way back to the newest');
+}
