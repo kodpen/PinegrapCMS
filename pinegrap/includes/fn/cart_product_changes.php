@@ -4,7 +4,8 @@
  *
  * A product that changed while it was in a cart: the lines whose product was
  * deleted, taken off sale or moved to the Recycle Bin, a product that became
- * shippable or no longer is, a required product that cannot be bought. Used
+ * shippable or no longer is, a required product that cannot be bought, a
+ * price the shop changed. Used
  * by update_order_item_prices() and check_quantity()
  * (includes/fn/ecommerce.php) and by the checkout. Loaded by its callers.
  *
