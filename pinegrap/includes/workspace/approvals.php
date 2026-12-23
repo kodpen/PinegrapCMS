@@ -1378,8 +1378,16 @@ function ws_approvals_run($limit = 20)
             continue;
         }
 
+        $channel = ws_channel($approval['channel_id']);
+
         foreach ((array) db_values("SELECT user_id FROM ws_approval_people
             WHERE approval_id = '" . (int) $approval['id'] . "' AND decision = 'pending'") as $user_id) {
+            // Whoever cannot answer any more (the channel archived, or they
+            // are out of it) is asked for nothing (ws_approval_decide_check()).
+            if (!ws_can_post_channel(ws_rights_for_id((int) $user_id), $channel)) {
+                continue;
+            }
+
             ws_notify((int) $user_id, 'approval_reminder', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $approval['created_by']));
             $result['reminded']++;
         }

@@ -142,3 +142,34 @@ function test_workspace_project_no_done_line_in_an_archived_channel()
 	pg_assert_true((bool) preg_match('/\(\$task\[\'channel_id\'\]\)\[\'archived_at\'\] \?\? 0\) === 0\)\) \{\s+ws_message_system\(/',
 		workspace_project_story_test_source('ws_task_set_status')), 'the line is written only while the channel is open');
 }
+
+function test_workspace_project_no_approval_reminder_where_no_answer_is_taken()
+{
+	$run = workspace_project_story_test_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $argv[1]);
+class db { public static $con = null; }
+function mysqli_affected_rows_stub() { return 1; }
+$told = array();
+function db($sql) { return true; }
+function db_items($sql) { return (strpos($sql, 'reminded_at = 0') !== false) ? array(array('id' => 5, 'channel_id' => 2, 'message_id' => 9, 'created_by' => 1)) : array(); }
+function db_values($sql) { return array(7, 8); }
+function ws_message($id) { return array('id' => $id, 'deleted_at' => 0); }
+function ws_channel($id) { return array('id' => $id); }
+function ws_rights_for_id($id) { return array('id' => $id); }
+function ws_can_post_channel($viewer, $channel) { return $viewer['id'] === 7; }
+function ws_notify($user_id, $kind, $data) { global $told; $told[] = $user_id; }
+$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
+$start = strpos($source, 'function ws_approvals_run(');
+$body = substr($source, $start, strpos($source, "\n}", $start) - $start + 2);
+define('WS_APPROVAL_REMIND_BEFORE', 86400);
+function ws_approvals_ready() { return true; }
+eval(str_replace('mysqli_affected_rows(db::$con)', 'mysqli_affected_rows_stub()', $body));
+$result = ws_approvals_run();
+echo json_encode(array('told' => $told, 'reminded' => $result['reminded']));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('told' => array(7), 'reminded' => 1), $run, json_encode($run));
+	}
+}
