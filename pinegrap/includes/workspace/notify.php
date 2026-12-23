@@ -283,10 +283,12 @@ function ws_quiet_hours_save($viewer, $request)
  * cleared or shortened goes now, within the chat delay, instead of at the
  * old end; a range quiet now holds what was about to go.
  *
- * @param int $user_id
+ * @param int    $user_id
+ * @param string $only    a further condition on push_queue, '' for every
+ *                        waiting push of the person
  * @return void
  */
-function ws_quiet_hours_requeue($user_id)
+function ws_quiet_hours_requeue($user_id, $only = '')
 {
     $user_id = (int) $user_id;
 
@@ -300,7 +302,7 @@ function ws_quiet_hours_requeue($user_id)
     $left = ws_quiet_hours_delay($user_id, $now);
     $chat_delay = pg_push_chat_delay();
     $rows = (array) db_items("SELECT id, send_after FROM push_queue
-        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'");
+        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'" . (((string) $only !== '') ? ' AND ' . $only : ''));
 
     foreach ($rows as $row) {
         $due = pg_quiet_hours_send_after((int) $row['send_after'], $now, $left, $chat_delay);
@@ -309,6 +311,59 @@ function ws_quiet_hours_requeue($user_id)
             db("UPDATE push_queue SET send_after = '" . $due . "' WHERE id = '" . (int) $row['id'] . "'");
         }
     }
+}
+
+/**
+ * How often the held banners are timed again (ws_push_held_look()), in
+ * seconds, and its mark in cron_runs.
+ */
+if (!defined('WS_PUSH_HELD_LOOK')) {
+    define('WS_PUSH_HELD_LOOK', 900);
+}
+
+if (!defined('WS_PUSH_HELD_MARK')) {
+    define('WS_PUSH_HELD_MARK', 'workspace_held_pushes');
+}
+
+/**
+ * Times the held banners again, now and then: a banner is queued for the end
+ * of the quiet range as it stood that day, and the days off in it can change
+ * afterwards - a leave shortened, moved or deleted, a holiday taken off, other
+ * working days, another time zone. Without this look a leave of three weeks
+ * cut to one kept its banners for the old end. Called at the start of the
+ * push queue's run; a send waiting for its retry keeps its wait.
+ *
+ * @param int           $now
+ * @param callable|null $requeue what times one person's banners again
+ * @return int the people whose banners were looked at
+ */
+function ws_push_held_look($now, $requeue = null)
+{
+    if (!ws_quiet_hours_ready() || !pg_schema_has('cron_runs', 'last_run_at')) {
+        return 0;
+    }
+
+    $now = (int) $now;
+
+    if ((int) db_value("SELECT last_run_at FROM cron_runs WHERE job_name = '" . WS_PUSH_HELD_MARK . "'") > ($now - WS_PUSH_HELD_LOOK)) {
+        return 0;
+    }
+
+    db("INSERT INTO cron_runs (job_name, last_run_at) VALUES ('" . WS_PUSH_HELD_MARK . "', '" . $now . "')
+        ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
+
+    $people = (array) db_values("SELECT DISTINCT user_id FROM push_queue
+        WHERE source = 'ws' AND attempts = 0 AND send_after > '" . ($now + WS_PUSH_HELD_LOOK) . "'");
+
+    foreach ($people as $user_id) {
+        if ($requeue !== null) {
+            $requeue((int) $user_id);
+        } else {
+            ws_quiet_hours_requeue((int) $user_id, 'attempts = 0');
+        }
+    }
+
+    return count($people);
 }
 
 /**
