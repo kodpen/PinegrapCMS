@@ -146,7 +146,7 @@ function pg_picker_product_items($rows)
         $thumb = '';
 
         if (($image !== '') && function_exists('pg_image_panel_thumb_url')) {
-            $thumb = pg_image_panel_thumb_url(PATH . encode_url_path($image));
+            $thumb = pg_image_panel_thumb_url(pg_file_page_address($image));
         }
 
         $items[] = pg_picker_product_item($row, $thumb);
