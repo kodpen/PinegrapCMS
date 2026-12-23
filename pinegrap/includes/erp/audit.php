@@ -574,7 +574,32 @@ function erp_audit_people()
 }
 
 /**
- * The trail as CSV, line by line, for the filters given; at most 50,000 lines.
+ * Every line a filter matches, newest first, read in slices so a long trail
+ * is not held in memory at once.
+ *
+ * @param callable $read   fn($last, $count): the next $count rows older than
+ *                         line $last, 0 for the newest
+ * @param int      $slice
+ * @return Generator  the rows
+ */
+function erp_audit_lines($read, $slice = 1000)
+{
+    $last = 0;
+
+    do {
+        $rows = $read($last, $slice);
+
+        foreach ($rows as $row) {
+            $last = (int) $row['id'];
+            yield $row;
+        }
+    } while (count($rows) === $slice);
+}
+
+/**
+ * The trail as CSV, line by line: every line of the filters given, however
+ * many. The Excel form of it is one sheet; a trail with more rows than a
+ * sheet holds is sent as this CSV (pg_list_excel_fits()).
  * A slice that cannot be read ends in output_error(), so the caller holds the
  * output back until this returns (includes/fn/export_hold.php).
  *
@@ -593,38 +618,32 @@ function erp_audit_csv($filters)
 
     $sources = erp_audit_sources();
     $types = erp_audit_object_types();
-    $last = 0;
-    $written = 0;
+    $where = erp_audit_where($filters);
+    $read = function ($last, $count) use ($where) {
+        return db_items("SELECT * FROM erp_audit_log WHERE " . $where . (($last > 0) ? " AND id < '" . (int) $last . "'" : "") . " ORDER BY id DESC LIMIT " . (int) $count);
+    };
 
-    // In slices, so a long trail is not held in memory at once.
-    while ($written < 50000) {
-        $rows = db_items("SELECT * FROM erp_audit_log WHERE " . erp_audit_where($filters) . (($last > 0) ? " AND id < '" . $last . "'" : "") . " ORDER BY id DESC LIMIT 1000");
+    // A trail of many years takes longer than a page may.
+    @set_time_limit(0);
 
-        if (empty($rows)) {
-            break;
-        }
-
-        // Text a customer or user typed (an account title from a web order's
-        // billing name, a log line) is guarded against formula injection;
-        // the date, ids and the amount stay as they are.
-        foreach ($rows as $row) {
-            $is_log = ((string) $row['event'] === 'log');
-            fputcsv($out, array(
-                date('Y-m-d H:i:s', (int) $row['created_at']),
-                $sources[erp_audit_actor_kind($row)] ?? (string) $row['source'],
-                pg_csv_formula_guard((string) $row['username']),
-                (string) $row['ip'],
-                $is_log ? pg_csv_formula_guard((string) $row['description']) : pg_csv_formula_guard(erp_audit_event_text($row)),
-                $is_log ? '' : ($types[(string) $row['object_type']][0] ?? (string) $row['object_type']),
-                $is_log ? '' : (int) $row['object_id'],
-                pg_csv_formula_guard((string) $row['label']),
-                $is_log ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
-                (string) $row['currency'],
-                $is_log ? '' : pg_csv_formula_guard((string) $row['detail']),
-            ), $delimiter, '"', pg_csv_escape_char());
-            $last = (int) $row['id'];
-            $written++;
-        }
+    // Text a customer or user typed (an account title from a web order's
+    // billing name, a log line) is guarded against formula injection;
+    // the date, ids and the amount stay as they are.
+    foreach (erp_audit_lines($read) as $row) {
+        $is_log = ((string) $row['event'] === 'log');
+        fputcsv($out, array(
+            date('Y-m-d H:i:s', (int) $row['created_at']),
+            $sources[erp_audit_actor_kind($row)] ?? (string) $row['source'],
+            pg_csv_formula_guard((string) $row['username']),
+            (string) $row['ip'],
+            $is_log ? pg_csv_formula_guard((string) $row['description']) : pg_csv_formula_guard(erp_audit_event_text($row)),
+            $is_log ? '' : ($types[(string) $row['object_type']][0] ?? (string) $row['object_type']),
+            $is_log ? '' : (int) $row['object_id'],
+            pg_csv_formula_guard((string) $row['label']),
+            $is_log ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
+            (string) $row['currency'],
+            $is_log ? '' : pg_csv_formula_guard((string) $row['detail']),
+        ), $delimiter, '"', pg_csv_escape_char());
     }
 
     fclose($out);
