@@ -2532,6 +2532,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/discussion-leave-by-application.md: Who may leave a Workspace discussion over the API: an application key as well as a device session, by POST /workspace/threads/{id}/leave or the member route
 - workspace/flow-ai-box-hunt.md: Bug hunt of the flow's Pinegrap AI box (kind ai, flow_ai_box.php), 2026-12-19: what was fixed, what read clean, what was left
 - workspace/flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left
+- workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open
