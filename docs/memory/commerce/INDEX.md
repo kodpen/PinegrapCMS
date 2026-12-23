@@ -932,6 +932,8 @@
 - variant-price-rules.md: How variant prices are computed from attribute price rules (base, multiplier, delta), the fixed order and rounding, the top a rule price may reach, the single compute function and its JS preview twin.
 - variant-set-api-rows.md: POST /product-groups/variant-sets holds its variant rows against each other (#12556): every row names each attribute, no two rows share options
 - variant-set-axis-change.md: How an operator adds an attribute (axis) to a live variant set or takes one away, and what the member and group saves refuse on the way (#17016) [decision: here]
+- variant-set-changed-after-sale-hunt.md: Bug hunt (2026-12-23) of a variant set changed after it was sold (size added, colour removed, option renamed, picture, SKU, off sale): what was fixed, what read clean, what was left
+- variant-set-form-joins-and-orders.md: A variant set's product form after the set was sold: a product that joins the set gets the form (pg_variant_set_form_joined()), an old order keeps the answers of a form written anew or a deleted field
 - variant-set-form-template.md: Variant-set product form model: template rows on the product group, copies on each product, form_fields row shapes, pg_pb_apply_form_template rules (2026.4).
 - variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set, or a set whose members or attributes change, while its products clash or lack a set attribute (#15184, #17016) [decision: here]
 - variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains [decision: here]
