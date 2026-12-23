@@ -162,12 +162,16 @@ function pg_course_lesson_row_html(array $lesson, $page_options, $quiz_options)
  * @param array  $page_folders page_id => its folder id, for the lessons' and the classroom's pages
  * @param array|null $quizzes  page_id => name of the quiz forms (pg_course_quiz_pages()),
  *                             null when they were not read
- * @return array list of code ('folder_gone', 'folder_not_private', 'no_lessons',
- *               'no_classroom', 'classroom_outside', 'lesson_outside',
- *               'quiz_gone') and page_id
+ * @param array  $off_site     archived (the folder is archived or in the Recycle
+ *                             Bin) and drafts (the ids of the pages that are drafts)
+ * @return array list of code ('folder_gone', 'folder_not_private',
+ *               'folder_archived', 'no_lessons', 'no_classroom',
+ *               'classroom_draft', 'classroom_outside', 'lesson_draft',
+ *               'lesson_outside', 'quiz_gone', 'quiz_draft') and page_id
  */
-function pg_course_problems(array $course, $folder_access, array $lessons, array $page_folders, $quizzes = null)
+function pg_course_problems(array $course, $folder_access, array $lessons, array $page_folders, $quizzes = null, array $off_site = array())
 {
+    $drafts = array_map('intval', $off_site['drafts'] ?? array());
     $folder_id = (int) ($course['folder_id'] ?? 0);
     $problems = array();
 
@@ -175,6 +179,11 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
         $problems[] = array('code' => 'folder_gone', 'page_id' => 0);
     } elseif ((string) $folder_access !== 'private') {
         $problems[] = array('code' => 'folder_not_private', 'page_id' => 0);
+    }
+
+    // Every page of such a folder answers "archived" to a member.
+    if (((string) $folder_access !== '') && !empty($off_site['archived'])) {
+        $problems[] = array('code' => 'folder_archived', 'page_id' => 0);
     }
 
     if (!$lessons) {
@@ -185,6 +194,8 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
 
     if ($classroom === 0) {
         $problems[] = array('code' => 'no_classroom', 'page_id' => 0);
+    } elseif (in_array($classroom, $drafts, true)) {
+        $problems[] = array('code' => 'classroom_draft', 'page_id' => $classroom);
     } elseif (!pg_course_lesson_in_folder($page_folders[$classroom] ?? 0, $folder_id)) {
         $problems[] = array('code' => 'classroom_outside', 'page_id' => $classroom);
     }
@@ -192,16 +203,20 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
     foreach ($lessons as $lesson) {
         $page_id = (int) $lesson['page_id'];
 
-        if (!pg_course_lesson_in_folder($page_folders[$page_id] ?? 0, $folder_id)) {
+        if (in_array($page_id, $drafts, true)) {
+            $problems[] = array('code' => 'lesson_draft', 'page_id' => $page_id);
+        } elseif (!pg_course_lesson_in_folder($page_folders[$page_id] ?? 0, $folder_id)) {
             $problems[] = array('code' => 'lesson_outside', 'page_id' => $page_id);
         }
 
-        // A quiz page whose form is no longer a quiz, or that was deleted,
-        // never gives a score, so the lesson can never be done.
+        // A quiz page whose form is no longer a quiz, or that was deleted or
+        // sent to the Recycle Bin, never gives a score, so the lesson can never be done.
         $quiz_page_id = (int) ($lesson['quiz_page_id'] ?? 0);
 
         if (is_array($quizzes) && ($quiz_page_id > 0) && !isset($quizzes[$quiz_page_id])) {
             $problems[] = array('code' => 'quiz_gone', 'page_id' => $page_id);
+        } elseif (($quiz_page_id > 0) && in_array($quiz_page_id, $drafts, true)) {
+            $problems[] = array('code' => 'quiz_draft', 'page_id' => $page_id);
         }
     }
 
@@ -224,6 +239,14 @@ function pg_course_problem_text(array $problem, $page_name)
             return lang('Its folder was deleted: no lesson is closed.');
         case 'folder_not_private':
             return lang('Its folder is not private: no lesson is closed.');
+        case 'folder_archived':
+            return lang('Its folder is archived or in the Recycle Bin: members cannot open its pages.');
+        case 'classroom_draft':
+            return lang(array('string' => 'The classroom page "{var:1}" is a draft: members cannot open it.', 'vars' => array($page_name)));
+        case 'lesson_draft':
+            return lang(array('string' => 'The lesson "{var:1}" is a draft: members cannot open it.', 'vars' => array($page_name)));
+        case 'quiz_draft':
+            return lang(array('string' => 'The quiz of the lesson "{var:1}" is a draft: members cannot take it.', 'vars' => array($page_name)));
         case 'no_lessons':
             return lang('It has no lessons yet.');
         case 'no_classroom':
@@ -344,7 +367,7 @@ function pg_course_folder_pages(array $folder_ids, array $page_ids = array())
 
 /**
  * The quiz form pages a lesson can ask to pass: pages whose custom form has
- * quiz on.
+ * quiz on, those in the Recycle Bin left out.
  *
  * @return array page_id => page name
  */
@@ -359,7 +382,7 @@ function pg_course_quiz_pages()
         "SELECT page.page_id, page.page_name
         FROM custom_form_pages
         INNER JOIN page ON page.page_id = custom_form_pages.page_id
-        WHERE custom_form_pages.quiz = '1'
+        WHERE custom_form_pages.quiz = '1'" . (function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '') . "
         ORDER BY page.page_name ASC");
 
     foreach ((array) $rows as $row) {
@@ -463,7 +486,15 @@ function pg_course_read_problems(array $course, array $lessons)
         $quizzes = pg_schema_has('custom_form_pages', 'quiz') ? pg_course_quiz_pages() : null;
     }
 
-    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, pg_course_page_folders($page_ids), $quizzes);
+    $page_folders = pg_course_page_folders(array_merge($page_ids, array_column($lessons, 'quiz_page_id')));
+    // A draft made in the course's folder and one moved into the drafts by
+    // hand are both off the site; where it goes back to is not asked.
+    $off_site = array(
+        'archived' => $exists && (pg_folder_binned($folder_id) || (bool) db_value("SELECT folder_archived FROM folder WHERE folder_id = '" . $folder_id . "'")),
+        'drafts'   => array_keys(pg_course_draft_homes($page_folders)),
+    );
+
+    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, $page_folders, $quizzes, $off_site);
 }
 
 /**
@@ -572,7 +603,8 @@ function pg_course_member_count($folder_id, $course_id)
  * One learner's row from what was read for the list. Pure.
  *
  * @param array $member         user_id, username, email, expiration_date ('' for none)
- * @param array $progress       done, first_open_at, completed_at, last_at
+ * @param array $progress       done, first_open_at, completed_at, last_at, since
+ *                              (the earliest row of any kind)
  * @param int   $first_order_at the first counting order's time, 0 for none
  * @param int   $lesson_count
  * @return array user_id, name, email, enrolled (Y-m-d or ''), done, lessons,
@@ -581,22 +613,30 @@ function pg_course_member_count($folder_id, $course_id)
 function pg_course_learner_row(array $member, array $progress, $first_order_at, $lesson_count)
 {
     $orders = ((int) $first_order_at > 0) ? array(array('status' => 'complete', 'order_date' => (int) $first_order_at)) : array();
+    $first_open_at = (int) ($progress['first_open_at'] ?? 0);
+    $last_at = (int) ($progress['last_at'] ?? 0);
+
+    // A buyer's first-open row carries the time of the order
+    // (pg_course_record_first_open()), which is no activity of theirs.
+    if (($last_at > 0) && ($last_at === $first_open_at) && ($last_at === (int) $first_order_at)) {
+        $last_at = 0;
+    }
 
     return array(
         'user_id'      => (int) $member['user_id'],
         'name'         => (string) ($member['username'] ?? ''),
         'email'        => (string) ($member['email'] ?? ''),
-        'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['first_open_at'] ?? 0)),
+        'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['since'] ?? $first_open_at)),
         'done'         => min((int) $lesson_count, (int) ($progress['done'] ?? 0)),
         'lessons'      => (int) $lesson_count,
-        'last_at'      => (int) ($progress['last_at'] ?? 0),
+        'last_at'      => $last_at,
         'completed_at' => (int) ($progress['completed_at'] ?? 0),
     );
 }
 
 /**
  * The SQL sum of a member's done rows of the lessons that count
- * (pg_course_member_lessons()): a done row of a lesson whose page left the
+ * (pg_course_progress_lessons()): a done row of a lesson whose page left the
  * folder is not counted, as the member's own progress does not count it.
  * Pure; with no counted lesson it is 0.
  *
@@ -635,15 +675,16 @@ function pg_course_learners(array $course)
     $in = implode(',', array_map('intval', $ids));
     $progress = array();
     // The lessons the member side counts: a lesson whose page left the
-    // folder is neither one of the total nor one done.
-    $lesson_ids = array_map('intval', array_column(pg_course_member_lessons($course), 'id'));
+    // folder is neither one of the total nor one done; a draft one is both.
+    $lesson_ids = array_map('intval', array_column(pg_course_progress_lessons($course), 'id'));
 
     foreach ((array) db_items(
         "SELECT user_id,
             " . pg_course_learner_done_sql($lesson_ids) . " AS done,
             MAX(IF(kind = '" . PG_COURSE_KIND_FIRST_OPEN . "', created_at, 0)) AS first_open_at,
             MAX(IF(kind = '" . PG_COURSE_KIND_COMPLETE . "', created_at, 0)) AS completed_at,
-            MAX(created_at) AS last_at
+            MAX(created_at) AS last_at,
+            MIN(created_at) AS since
         FROM course_progress
         WHERE course_id = '" . $course_id . "'
         GROUP BY user_id") as $row) {
@@ -709,6 +750,22 @@ function pg_course_learners_csv_rows(array $rows)
 }
 
 /**
+ * The stored row each saved lesson keeps. A lesson is its page: a page that
+ * is still in the course keeps its row, and with it every member's done row,
+ * whichever line of the form it came back in (two lines whose pages were
+ * exchanged, or a lesson removed and added again before the save). A stored
+ * row whose page is no longer in the course is in no entry. Pure.
+ *
+ * @param array $old_pages lesson id => page id, as stored
+ * @param array $page_ids  the saved lessons' pages
+ * @return array page id => lesson id
+ */
+function pg_course_lesson_rows(array $old_pages, array $page_ids)
+{
+    return array_intersect_key(array_flip($old_pages), array_flip(array_map('intval', $page_ids)));
+}
+
+/**
  * Saves a course and its lessons. A lesson left out is deleted with its done
  * rows; a page that is another course's lesson is refused and names it.
  *
@@ -750,34 +807,25 @@ function pg_course_save($course_id, array $input, $user_id)
         return array('id' => $course_id, 'errors' => array(lang('The course could not be saved.')));
     }
 
-    // A lesson left out, or one whose page was changed (a different lesson
-    // now, so its done rows go), is deleted first: the page key is unique,
-    // so a page moved to a new row must be free before that row is written.
-    $posted = array();
-
-    foreach ($input['lessons'] as $lesson) {
-        if ($lesson['id'] > 0) {
-            $posted[$lesson['id']] = $lesson['page_id'];
-        }
-    }
-
-    $kept = array();
+    // Rows no posted lesson keeps go first: the page key is unique, so a page
+    // must be free before a new row is written for it.
+    $old_pages = array();
 
     foreach (pg_course_lessons($course_id) as $old) {
-        $old_id = (int) $old['id'];
+        $old_pages[(int) $old['id']] = (int) $old['page_id'];
+    }
 
-        if (isset($posted[$old_id]) && ($posted[$old_id] === (int) $old['page_id'])) {
-            $kept[$old_id] = true;
-        } else {
-            pg_course_lesson_delete($old_id);
-        }
+    $row_ids = pg_course_lesson_rows($old_pages, array_column($input['lessons'], 'page_id'));
+
+    foreach (array_diff(array_keys($old_pages), $row_ids) as $old_id) {
+        pg_course_lesson_delete($old_id);
     }
 
     foreach ($input['lessons'] as $lesson) {
         $fields = array((string) $lesson['page_id'], (string) $lesson['sort_order'], (string) $lesson['open_days'], (string) $lesson['quiz_page_id'], (string) $lesson['quiz_pass_score']);
 
-        if (isset($kept[$lesson['id']])) {
-            db_q("UPDATE course_lesson SET page_id = ?, sort_order = ?, open_days = ?, quiz_page_id = ?, quiz_pass_score = ? WHERE id = ?", array_merge($fields, array((string) $lesson['id'])));
+        if (isset($row_ids[$lesson['page_id']])) {
+            db_q("UPDATE course_lesson SET page_id = ?, sort_order = ?, open_days = ?, quiz_page_id = ?, quiz_pass_score = ? WHERE id = ?", array_merge($fields, array((string) $row_ids[$lesson['page_id']])));
         } else {
             db_q("INSERT INTO course_lesson (page_id, sort_order, open_days, quiz_page_id, quiz_pass_score, course_id) VALUES (?, ?, ?, ?, ?, ?)", array_merge($fields, array((string) $course_id)));
         }

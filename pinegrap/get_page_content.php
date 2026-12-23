@@ -749,6 +749,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_fx_inject($content);
         }
 
+        // ── Sliders that play by themselves ─────────────────────────────────────────
+        // Bootstrap turns such a carousel whatever the visitor asked for: the page
+        // brings the script that keeps it still under reduced motion and holds it
+        // while the keyboard is inside it. Not in an e-mail.
+        if (!$email && stripos($content, 'data-bs-ride') !== false && function_exists('pg_carousel_calm_inject')) {
+            $content = pg_carousel_calm_inject($content);
+        }
+
         // ── Tooltips and popovers ───────────────────────────────────────────────────
         // Bootstrap starts neither by itself: a visual editor page holding a
         // tooltip (the panel's Tooltip option) or a popover gets the small script
@@ -6595,6 +6603,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // the print stylesheet ahead of its theme, whose own print rules win.
     if (!$email && function_exists('pg_design_print_link')) {
         $stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;
+    }
+
+    // On a dark page without a palette coloured words get a readable ink.
+    if (!$email && $style_layout == 'visual_designer' && function_exists('pg_design_dark_text_place')) {
+        list($content, $stylesheet) = pg_design_dark_text_place($content, $stylesheet, $pg_theme_links, $pg_design_fw, $pg_color_mode);
     }
 
     // embed link to stylesheet

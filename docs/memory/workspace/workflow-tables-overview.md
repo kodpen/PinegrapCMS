@@ -28,7 +28,7 @@ description: Map of the Data tables (workflow tables) files: what a table is, th
 - In and out: `workflow-table-import.md`, `workflow-table-import-values.md`, `workflow-table-import-notes.md`, the import route `workflow-tables-import.md`, the downloads and export route `workflow-tables-export.md`, the API and MCP `workflow-tables-api.md`, `data-tables-api.md`.
 - Elsewhere: "My tables" on Today `workspace-today-tables.md`, the customer card's Table rows `workspace-customer-card-table-rows.md`, flow boxes `workspace-flows-row-box.md`, `workspace-flows-rows-get-box.md`.
 - On a site and with the Workspace off: `data-site-overview.md`.
-- Bug hunts: `workflow-tables-views-hunt.md`, `data-list-hunt.md`.
+- Bug hunts: `workflow-tables-views-hunt.md`, `workflow-table-year-hunt.md`, `data-list-hunt.md`.
 
 ## What is left out?
 - Saved views, table versions, a bell line naming the table, a filter on the Board: `workflow-tables-later.md`.

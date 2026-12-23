@@ -297,7 +297,8 @@ function ws_flow_draft_checks($viewer, $flow, $draft)
     $builder = ((int) $flow['owner_id'] === (int) ($viewer['id'] ?? 0)) ? ws_flow_builder_kind($viewer) : '';
 
     return array(
-        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft)),
+        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft),
+            ws_step_post_box_draft_problems((int) $flow['owner_id'], $draft)),
         'warnings' => ws_flow_warnings($draft),
     );
 }
@@ -381,6 +382,7 @@ function ws_flow_choice_kinds($kinds, $config)
         'list_records'  => $count('list_pages') > 0,
         'contact_group' => $count('groups') > 0,
         'ai'            => !empty($steps['ai']),
+        'write_post'    => !empty($steps['ai']) && ($count('posts') > 0),
         'sms'           => !empty($steps['sms']),
         'whatsapp'      => !empty($steps['whatsapp']),
         'agent'         => $count('agents') > 0,

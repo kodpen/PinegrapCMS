@@ -19,6 +19,12 @@ Pinegrap, LiveSite'tan doğdu ve 2017'den beri Kodpen tarafından geliştirilmek
   <img src=".github/readme/editor.webp" width="100%" alt="Online Mağaza şablonu açık görsel sayfa editörü: solda sayfa ağacı, tuvalde seçili ana bölüm, sağda seçenekleri">
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/iNKmNeI_vMo">Pinegrap'i 85 saniyede izleyin</a> ·
+  <a href="https://youtu.be/FMUcJ0iMRPk">Pinegrap'in mimarisi (15 dakika)</a> ·
+  <a href="https://youtu.be/xpqrF2ETD6k">Pinegrap AI iş başında</a>
+</p>
+
 ---
 
 ## Bağlantılar
@@ -30,6 +36,7 @@ Pinegrap, LiveSite'tan doğdu ve 2017'den beri Kodpen tarafından geliştirilmek
 | **Dokümantasyon** | [pinegrap.com/introduction](https://pinegrap.com/introduction) |
 | **Değişiklikler** | [pinegrap.com/changelog](https://pinegrap.com/changelog) |
 | **Canlı demo** | [demo.pinegrap.site](https://demo.pinegrap.site) |
+| **Videolar** | [pinegrap.com/media](https://pinegrap.com/media) |
 
 ---
 

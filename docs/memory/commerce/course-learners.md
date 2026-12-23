@@ -10,8 +10,8 @@ module: courses_admin
 - Before #13311 only a grant on the course folder itself counted: a member who bought a product opening a parent folder ("Academy") was missing until their first lesson was done.
 
 ## What does a row show?
-- The enrolment day (the earlier of the first counting order and the first open, `course-enrolment-day.md`), lessons done "n of m", last activity ("Not started yet" in quiet ink for a member who never opened a lesson) and the completion day.
-- "n of m" counts the lessons the member side counts (`pg_course_member_lessons()`, `pg_course_learner_done_sql()`): a lesson whose page left the folder is in neither number. Before #13311 it was in both, so a completed member read "4 of 5".
+- The enrolment day (`course-enrolment-day.md`), lessons done "n of m", last activity ("Not started yet" in quiet ink for a member who never opened a lesson) and the completion day.
+- "n of m" counts the lessons the member side counts (`pg_course_progress_lessons()`, draft ones included; `pg_course_learner_done_sql()`): a lesson whose page left the folder is in neither number. Before #13311 it was in both, so a completed member read "4 of 5".
 - Search in the toolbar; "Download CSV" (`&csv=1`, cells through `csv_cell()`).
 
 ## What does Reset progress do?

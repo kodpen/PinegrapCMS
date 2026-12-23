@@ -31,3 +31,32 @@ function test_order_view_page_asks_it_in_both_layouts()
 
 	pg_assert_same(2, substr_count($page, "if (pg_order_view_period_tax_shown(ECOMMERCE_TAX, \$payment_period['tax'])) {"));
 }
+
+// A recurring product saved without a payment period: its line named no key of
+// the list, and PHP warned "Undefined array key" for the subtotal and the tax.
+function test_order_view_period_add_takes_a_period_that_is_not_listed()
+{
+	$listed = array('Monthly' => array('name' => 'Monthly', 'exists' => false, 'subtotal' => 0, 'tax' => 0));
+	$warned = array();
+
+	set_error_handler(function ($level, $message) use (&$warned) {
+		$warned[] = $message;
+
+		return true;
+	});
+	$periods = pg_order_view_period_add($listed, '', 10.5, 2.1);
+	$periods = pg_order_view_period_add($periods, '', 4.5, 0.9);
+	$periods = pg_order_view_period_add($periods, 'Monthly', 7, 1);
+	restore_error_handler();
+
+	pg_assert_same(array(), $warned);
+	pg_assert_same(array('Monthly', ''), array_keys($periods));
+	pg_assert_same(true, $periods['']['exists']);
+	pg_assert_same('', $periods['']['name']);
+	pg_assert_same(15.0, $periods['']['subtotal']);
+	pg_assert_same(3.0, $periods['']['tax']);
+	pg_assert_same(7, $periods['Monthly']['subtotal']);
+
+	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	pg_assert_same(2, substr_count($page, '$payment_periods = pg_order_view_period_add('), 'both layouts');
+}

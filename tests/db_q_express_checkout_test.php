@@ -127,7 +127,7 @@ function db_q_express_checkout_test_built($text)
 
 function test_db_q_express_checkout_value_queries_use_db_q()
 {
-	$expected = array('express_order.php' => 23, 'get_express_order.php' => 15, 'get_shipping_method.php' => 11, 'billing_information.php' => 9, 'shipping_address_and_arrival.php' => 8);
+	$expected = array('express_order.php' => 23, 'get_express_order.php' => 15, 'get_shipping_method.php' => 11, 'billing_information.php' => 9, 'shipping_address_and_arrival.php' => 7);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;

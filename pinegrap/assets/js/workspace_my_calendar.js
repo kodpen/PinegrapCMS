@@ -920,11 +920,7 @@
             lasts.setAttribute('role', 'status');
             body.appendChild(lasts);
 
-            first.addEventListener('change', function () {
-                if (!last.value || last.value < first.value) {
-                    last.value = first.value;
-                }
-            });
+            part.keepDays(first, last);
 
             var wholeSwitch = part.switchRow(h.t('all_day'), plan ? !!plan.all_day : !!defaults.all_day);
             var whole = wholeSwitch.input;

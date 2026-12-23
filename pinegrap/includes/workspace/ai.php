@@ -2427,7 +2427,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
-    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
+    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
         && ws_ai_claims_done($text) && ($steps < WS_AI_MAX_STEPS - 2)) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
@@ -3482,6 +3482,10 @@ function ws_ai_propose_change($row, &$state, $args)
         $known = in_array($tag . ':' . $id, $seen, true) || (($type === 'user') && in_array('user:' . $id, $seen, true));
 
         if (($id <= 0) || !$known) {
+            if ($type === 'mail_state') {
+                return array('error' => 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.');
+            }
+
             return array('error' => 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.');
         }
     }
@@ -3542,6 +3546,12 @@ function ws_ai_propose_change($row, &$state, $args)
         }
 
         $change['fields'][$field] = $value;
+
+        // A conversation's holder by the person's id, as its card names them
+        // (ai_mail_kinds.php).
+        if ($type === 'mail_state') {
+            $change['fields'] = ws_ai_mk_fields($change['fields'], (int) $row['requested_by']);
+        }
     }
 
     if (trim((string) ($args['reason'] ?? '')) !== '') {
@@ -3604,6 +3614,15 @@ function ws_ai_propose_bulk($row, &$state, $args)
     }
 
     $bulk['type'] = strtolower(trim((string) ($bulk['type'] ?? '')));
+
+    // E-mail conversations: the permission, and only ones that were read
+    // (ai_mail_kinds.php).
+    $refused = ws_ai_mk_bulk_refusal($bulk, (array) ($state['seen'] ?? array()), (array) (ws_ai_app()['scopes'] ?? array()));
+
+    if ($refused !== '') {
+        return array('error' => $refused);
+    }
+
     $checked = $asker ? ws_bulk_input($asker, $bulk) : array('ok' => false, 'error' => 'The person who asked is no longer a member of the workspace.');
 
     if (!$checked['ok']) {
@@ -5477,7 +5496,7 @@ function ws_ai_tool_groups()
         'change' => array(
             'tools' => array('propose_change', 'propose_bulk_change', 'match_product_pictures'),
             'about' => 'propose a change to records',
-            'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply'),
+            'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply', 'işaretle', 'isaretle', 'kapat', 'devret', 'mark ', 'close', 'reopen', 'hand over'),
         ),
         'task' => array(
             'tools' => array('propose_task', 'add_task_note'),
@@ -5817,6 +5836,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'look_at_screen') {
         return ws_ai_screen_tool_run($row, $asker, $state);
+    }
+
+    // The open form's fields, written by the column (ai_screen_fill.php).
+    if ($name === 'fill_screen') {
+        return ws_ai_fill_tool_run($row, $asker, (array) $args, $state);
     }
 
     if ($name === 'read_my_plans') {

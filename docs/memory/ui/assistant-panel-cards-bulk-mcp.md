@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## Can a bulk change or an MCP call be decided in a talk?
 - Yes, on its own card, with "Apply" and "Dismiss" (#17227; before, the card said "Decide it in the Workspace." and had no button, which led nowhere).
-- From a talk both run the channel's own `ws_change_apply()` path through `ws_talk_decide()`: only the asker applies, with their own rights (a bulk change) or their own account (an MCP call), and the same locked decision line is written. Neither has Undo, in a channel or a talk.
+- From a talk both run the channel's own `ws_change_apply()` path through `ws_talk_decide()`: only the asker applies, with their own rights (a bulk change) or their own account (an MCP call), and the same locked decision line is written. Neither has Undo, in a channel or a talk, but a bulk change of e-mail conversations (`workspace/pinegrap-ai-mail-state.md`).
 - Neither has Compare, and "Apply all" never takes them: `ws_talk_change_card()` marks both `alone`.
 
 ## What does a bulk change's card show?

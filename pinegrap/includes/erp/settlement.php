@@ -1089,6 +1089,7 @@ function erp_unsettle_gift_card($invoice_id, $created_by = 0)
             'amount_base' => (int) $credit['left_base'],
             'doc_type' => 'cancel',
             'doc_id' => $invoice_id,
+            'reverses' => (int) $credit['id'],
             'description' => lang(array(
                 'string' => '{var:1} cancelled',
                 'vars' => (string) $credit['description'],

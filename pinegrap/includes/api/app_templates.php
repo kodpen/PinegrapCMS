@@ -16,6 +16,9 @@ if (!defined('PG_API_PANEL')) {
 	exit;
 }
 
+// pg_oauth_consent_base_groups(), the rows the sign-in card ticks.
+require_once(PG_FUNCTIONS_DIR . '/includes/oauth/rules.php');
+
 // The scopes under which at least one route is marked 'moves_money', once
 // each, in the order first met. $routes is api_schema() and the modules'
 // route lists. Pure.
@@ -111,7 +114,9 @@ function api_app_templates($groups, $contract_scopes, $money_scopes, $oauth_app 
 			'text'    => lang('Claude, ChatGPT or another MCP client. A person signs in on the site and agrees to what it may do.'),
 			'acts_as' => lang('the person who signs in'),
 			'kind'    => 'oauth',
-			'choices' => array(),
+			// The consent screen offers no more than this application holds:
+			// it starts with what every preset there ticks.
+			'choices' => pg_oauth_consent_base_on($groups) ? array_fill_keys(pg_oauth_consent_base_groups(), 'write') : array(),
 			'guide'   => 'mcp_signin',
 			// The site serves one OAuth application (pg_oauth_app()): once it
 			// exists the card opens it rather than making a second.

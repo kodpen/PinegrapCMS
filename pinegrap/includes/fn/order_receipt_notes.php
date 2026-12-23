@@ -1,0 +1,461 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What an order's receipt adds to its lines, on the receipt page, in its
+ * plain text and in the receipt e-mail: for a line that sells a membership
+ * the member number and where the membership is opened, and for a
+ * subscription no card was saved for, that it will not renew by itself. The
+ * second is told to the store too: a bell row, an activity log line and the
+ * order screen's notice.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+/**
+ * Whether the subscription an order sold will not renew: the store charges
+ * the renewals itself, the order charged nothing and kept no card. Decided
+ * by pg_subscription_checkout_card_step(), which answers 'save_card' for a
+ * card that could be kept and 'no_renewal' for none. Pure.
+ *
+ * @param array  $lines          rows: recurring, price, quantity (the units
+ *                               still held; absent counts as held)
+ * @param string $recurring_mode pg_payment_recurring_mode() of the order's driver
+ * @param bool   $card_saved     a card was kept for the order
+ * @param bool   $charged_today  the order took a payment
+ * @return bool
+ */
+function pg_order_receipt_will_not_renew(array $lines, $recurring_mode, $card_saved, $charged_today)
+{
+    $held = array_filter($lines, function ($line) {
+        return (int) ($line['quantity'] ?? 1) > 0;
+    });
+
+    return ($recurring_mode === 'store')
+        && (pg_subscription_checkout_card_step($held, $recurring_mode, $card_saved, $charged_today) === 'no_renewal');
+}
+
+/**
+ * What the receipt says under each line that sells a membership. Nothing for
+ * an order that is not completed, a line returned in full, a membership that
+ * waits or a buyer without a member number. Pure.
+ *
+ * @param array $lines  rows: order_item_id, membership_renewal, quantity (the
+ *                      units still held)
+ * @param array $member completed (bool), waits (bool), number (string),
+ *                      number_shown (bool), account (bool: the account the
+ *                      order went to holds the membership), url (the page a
+ *                      membership is opened on, '' for none)
+ * @return array order item id => array(number, where: 'account', 'page' or
+ *               '', url)
+ */
+function pg_order_receipt_member_lines(array $lines, array $member)
+{
+    if (empty($member['completed']) || !empty($member['waits']) || ((string) $member['number'] === '')) {
+        return array();
+    }
+
+    $note = array('number' => !empty($member['number_shown']) ? (string) $member['number'] : '', 'where' => '', 'url' => '');
+
+    if (!empty($member['account'])) {
+        $note['where'] = 'account';
+    } elseif (($note['number'] !== '') && ((string) $member['url'] !== '')) {
+        $note['where'] = 'page';
+        $note['url'] = (string) $member['url'];
+    }
+
+    if (($note['number'] === '') && ($note['where'] === '')) {
+        return array();
+    }
+
+    $notes = array();
+
+    foreach ($lines as $line) {
+        if (pg_order_access_membership_units(array($line)) > 0) {
+            $notes[(int) $line['order_item_id']] = $note;
+        }
+    }
+
+    return $notes;
+}
+
+/**
+ * Whether the receipt being drawn writes the member number out. For an order
+ * tied to an account: to the account's own session, to the page of the order
+ * that opened the account, and in an e-mail that goes to the account's own
+ * address. For a guest order: in its e-mail, and on its page the number the
+ * order itself gave. Pure.
+ *
+ * @param array $reader audience (pg_order_receipt_audience()), user_id (the
+ *                      order's account, 0 for none), viewer_id (the signed-in
+ *                      user, 0 for none), opened_id (the account this order
+ *                      opened, 0 for none), sent_to (the order's billing
+ *                      e-mail), account_email, number, reference_code
+ * @return bool
+ */
+function pg_order_receipt_member_number_shown(array $reader)
+{
+    $mailed = ($reader['audience'] !== 'screen');
+    $user_id = (int) $reader['user_id'];
+
+    if ($user_id <= 0) {
+        return $mailed
+            || (((string) $reader['number'] !== '') && ((string) $reader['number'] === (string) $reader['reference_code']));
+    }
+
+    if ($mailed) {
+        $sent_to = mb_strtolower(trim((string) $reader['sent_to']));
+
+        return ($sent_to !== '') && ($sent_to === mb_strtolower(trim((string) $reader['account_email'])));
+    }
+
+    return ($user_id === (int) $reader['viewer_id']) || ($user_id === (int) $reader['opened_id']);
+}
+
+/**
+ * The membership a contact holds once an order's lines are carried out, as
+ * pg_order_complete_line_membership() writes it: the receipt e-mail is drawn
+ * before that. Pure.
+ *
+ * @param array|null $contact        member_id, expiration_date
+ * @param array      $lines          rows: membership_renewal, quantity
+ * @param string     $reference_code the order's
+ * @param string     $today          Y-m-d
+ * @return array|null
+ */
+function pg_order_receipt_member_after($contact, array $lines, $reference_code, $today)
+{
+    if (!is_array($contact)) {
+        return null;
+    }
+
+    foreach ($lines as $line) {
+        if (pg_order_access_membership_units(array($line)) > 0) {
+            $contact['expiration_date'] = pg_order_membership_renewal_until($contact['member_id'], $contact['expiration_date'], $line['membership_renewal'], $line['quantity'], $today);
+            $contact['member_id'] = ((string) $contact['member_id'] !== '') ? $contact['member_id'] : (string) $reference_code;
+        }
+    }
+
+    return $contact;
+}
+
+/**
+ * Remembers that this request kept a card for an order without a payment,
+ * or asks it: the subscription rows are written after the receipt e-mail.
+ *
+ * @param int  $order_id
+ * @param bool $saved    true to set it
+ * @return bool
+ */
+function pg_order_receipt_card_saved($order_id, $saved = false)
+{
+    static $orders = array();
+
+    if ($saved) {
+        $orders[(int) $order_id] = true;
+    }
+
+    return isset($orders[(int) $order_id]);
+}
+
+/**
+ * An order's lines with the units still held, for the notes.
+ *
+ * @param int $order_id
+ * @return array rows: order_item_id, quantity, price, recurring, membership_renewal
+ */
+function pg_order_receipt_note_lines($order_id)
+{
+    $lines = db_items(
+        "SELECT
+            order_items.id AS order_item_id,
+            order_items.quantity,
+            order_items.price,
+            products.recurring,
+            products.membership_renewal
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND ((products.recurring = '1') OR (products.membership_renewal > 0))" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id ASC");
+
+    return (is_array($lines) && ($lines !== array()))
+        ? pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned'])
+        : array();
+}
+
+/**
+ * Whether a placed order holds a subscription that will not renew. A line a
+ * legacy gateway made a profile for renews there, and an order that has a
+ * subscription row has its card.
+ *
+ * @param int        $order_id
+ * @param array|null $lines pg_order_receipt_note_lines() when already read
+ * @return bool
+ */
+function pg_order_receipt_no_renewal($order_id, $lines = null)
+{
+    $order_id = (int) $order_id;
+    $order = db_item("SELECT status, total, payment_method FROM orders WHERE id = '$order_id'");
+
+    if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true) || ((int) $order['total'] > 0)) {
+        return false;
+    }
+
+    $lines = is_array($lines) ? $lines : pg_order_receipt_note_lines($order_id);
+
+    if (!pg_subscription_checkout_priced_lines($lines)) {
+        return false;
+    }
+
+    $driver = pg_payment_order_driver((string) $order['payment_method']);
+
+    $card_saved = pg_order_receipt_card_saved($order_id)
+        || (pg_subscriptions_ready() && ((int) db_value("SELECT COUNT(*) FROM subscriptions WHERE order_id = '$order_id'") > 0))
+        || ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (order_id = '$order_id') AND (recurring_profile_id <> '')") > 0);
+
+    return pg_order_receipt_will_not_renew($lines, ($driver !== '') ? pg_payment_recurring_mode($driver) : '', $card_saved, false);
+}
+
+/**
+ * What an order's receipt adds to its lines.
+ *
+ * @param int $order_id
+ * @return array members (pg_order_receipt_member_lines()), no_renewal (bool)
+ */
+function pg_order_receipt_notes($order_id)
+{
+    $order_id = (int) $order_id;
+    $lines = pg_order_receipt_note_lines($order_id);
+
+    if ($lines === array()) {
+        return array('members' => array(), 'no_renewal' => false);
+    }
+
+    $notes = array('members' => array(), 'no_renewal' => pg_order_receipt_no_renewal($order_id, $lines));
+
+    if (pg_order_access_membership_units($lines) === 0) {
+        return $notes;
+    }
+
+    $order = db_item("SELECT status, user_id, contact_id, reference_code, billing_email_address FROM orders WHERE id = '$order_id'");
+    $account_contact_id = pg_order_rights_contact_id($order['user_id'], 0);
+    $contact_id = ($account_contact_id > 0) ? $account_contact_id : (int) $order['contact_id'];
+    $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '$contact_id'");
+    $audience = pg_order_receipt_audience();
+
+    if ($audience !== 'screen') {
+        $contact = pg_order_receipt_member_after($contact, $lines, $order['reference_code'], date('Y-m-d'));
+    }
+
+    $number = is_array($contact) ? (string) $contact['member_id'] : '';
+    $viewer = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
+    $opened = pg_order_new_account_entry();
+    $url = (string) get_page_type_url('membership entrance');
+
+    $notes['members'] = pg_order_receipt_member_lines($lines, array(
+        'completed'    => in_array((string) $order['status'], array('complete', 'exported'), true),
+        'waits'        => pg_order_access_waiting($order_id)['membership'],
+        'number'       => $number,
+        'number_shown' => pg_order_receipt_member_number_shown(array(
+            'audience'       => $audience,
+            'user_id'        => $order['user_id'],
+            'viewer_id'      => $viewer,
+            'opened_id'      => $opened['user_id'] ?? 0,
+            'sent_to'        => $order['billing_email_address'],
+            'account_email'  => ((int) $order['user_id'] > 0) ? (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $order['user_id'] . "'") : '',
+            'number'         => $number,
+            'reference_code' => $order['reference_code'],
+        )),
+        'account'      => ($account_contact_id > 0),
+        'url'          => ($url !== '') ? URL_SCHEME . HOSTNAME_SETTING . $url : '',
+    ));
+
+    return $notes;
+}
+
+/**
+ * The line under a membership's line, in plain text.
+ *
+ * @param array $notes         pg_order_receipt_notes()
+ * @param int   $order_item_id
+ * @return string '' for none, else the line with its line feed
+ */
+function pg_order_receipt_member_text(array $notes, $order_item_id)
+{
+    $note = $notes['members'][(int) $order_item_id] ?? null;
+
+    if (!is_array($note)) {
+        return '';
+    }
+
+    $parts = array();
+
+    if ($note['number'] !== '') {
+        $parts[] = MEMBER_ID_LABEL . ': ' . $note['number'];
+    }
+
+    if ($note['where'] === 'account') {
+        $parts[] = lang('Your membership is open in your account.');
+    } elseif ($note['where'] === 'page') {
+        $parts[] = lang('Open your membership') . ': ' . $note['url'];
+    }
+
+    return '  ' . implode(' - ', $parts) . "\n";
+}
+
+/**
+ * The same line for the receipt page and the HTML e-mail.
+ *
+ * @param array $notes         pg_order_receipt_notes()
+ * @param int   $order_item_id
+ * @return string HTML, '' for none
+ */
+function pg_order_receipt_member_html(array $notes, $order_item_id)
+{
+    $note = $notes['members'][(int) $order_item_id] ?? null;
+
+    return is_array($note) ? '<div class="pg-order-receipt-member">' . pg_order_receipt_member_words($note) . '</div>' : '';
+}
+
+/**
+ * The line's words, HTML. Pure.
+ *
+ * @param array $note number, where, url (pg_order_receipt_member_lines())
+ * @return string
+ */
+function pg_order_receipt_member_words(array $note)
+{
+    $parts = array();
+
+    if ($note['number'] !== '') {
+        $parts[] = h(MEMBER_ID_LABEL) . ': <strong>' . h($note['number']) . '</strong>';
+    }
+
+    if ($note['where'] === 'account') {
+        $parts[] = h(lang('Your membership is open in your account.'));
+    } elseif ($note['where'] === 'page') {
+        $parts[] = '<a href="' . h($note['url']) . '">' . h(lang('Open your membership')) . '</a>';
+    }
+
+    return implode(' · ', $parts);
+}
+
+/**
+ * What a custom layout prints above the order: the subscription's sentence,
+ * and the member line when the page's own layout file does not print it
+ * under the item ($item['member_line']). Pure.
+ *
+ * @param array       $notes    pg_order_receipt_notes()
+ * @param string|null $own_code the page's own layout file; null when the
+ *                              generated layout, which prints it, draws the page
+ * @return array HTML by key
+ */
+function pg_order_receipt_layout_messages(array $notes, $own_code)
+{
+    $messages = array();
+    $text = pg_order_receipt_no_renewal_text($notes);
+
+    if ($text !== '') {
+        $messages['no_renewal'] = '<p>' . h($text) . '</p>';
+    }
+
+    // Every line of an order carries the same number and place.
+    if (($notes['members'] !== array()) && ($own_code !== null) && (strpos((string) $own_code, 'member_line') === false)) {
+        $messages['member_line'] = '<p>' . pg_order_receipt_member_words($notes['members'][key($notes['members'])]) . '</p>';
+    }
+
+    return $messages;
+}
+
+/**
+ * pg_order_receipt_layout_messages() for a page: reads the layout file that
+ * render_layout() is about to include.
+ *
+ * @param array $notes   pg_order_receipt_notes()
+ * @param int   $page_id
+ * @return array
+ */
+function pg_order_receipt_page_messages(array $notes, $page_id)
+{
+    if ($notes['members'] === array()) {
+        return pg_order_receipt_layout_messages($notes, null);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $modified = (int) db_value("SELECT layout_modified FROM page WHERE page_id = '" . (int) $page_id . "'");
+    $file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $modified, pg_hosted());
+
+    return pg_order_receipt_layout_messages($notes, ($file === '') ? null : (string) file_get_contents($file));
+}
+
+/**
+ * The customer's sentence about a subscription that will not renew.
+ *
+ * @param array $notes pg_order_receipt_notes()
+ * @return string plain text, '' for none
+ */
+function pg_order_receipt_no_renewal_text(array $notes)
+{
+    return !empty($notes['no_renewal']) ? lang('The subscription in this order will not renew by itself.') : '';
+}
+
+/**
+ * Tells the store once that an order's subscription will not renew: a bell
+ * row and an activity log line. Called by the request that completed the
+ * order.
+ *
+ * @param int        $order_id
+ * @param string|int $order_number
+ * @return bool whether there was something to tell
+ */
+function pg_order_receipt_no_renewal_notify($order_id, $order_number)
+{
+    if (!pg_order_receipt_no_renewal($order_id)) {
+        return false;
+    }
+
+    log_activity(pg_log_lang(array(
+        'string' => 'Order #{var:1} has no card for its subscription, so the subscription will not renew.',
+        'vars'   => array((string) $order_number))));
+
+    create_notification(array(
+        'action'   => 'subscription_no_card',
+        'type'     => 'warning',
+        'title'    => (string) $order_number,
+        'order_id' => (int) $order_id,
+        'user'     => 'system',
+    ));
+
+    return true;
+}
+
+/**
+ * The order screen's notice of the same.
+ *
+ * @param int $order_id
+ * @return string HTML, '' for none
+ */
+function pg_order_receipt_no_renewal_notice($order_id)
+{
+    return pg_order_receipt_no_renewal($order_id)
+        ? pg_order_access_waiting_alert(
+            'bi-credit-card-2-front',
+            lang('The subscription will not renew'),
+            '',
+            lang('Nothing was charged when this order was placed, so no card was saved for the subscription.'))
+        : '';
+}

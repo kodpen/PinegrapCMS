@@ -7374,7 +7374,10 @@ function api_schema() {
 	// file by a second pair of hands - see includes/api/modules.php.
 	require_once(dirname(__FILE__) . '/modules.php');
 
-	return array_merge($routes, api_module_contributions('api_routes'));
+	// The storefront's rows are the core's, in a file of their own.
+	require_once(dirname(__FILE__) . '/storefront.php');
+
+	return array_merge($routes, api_storefront_routes(), api_module_contributions('api_routes'));
 
 }
 
@@ -7418,7 +7421,12 @@ function api_error_catalogue() {
 		'unauthorized'             => array(401, 'The key is unknown or the secret is wrong. The two are not told apart on purpose.'),
 		'token_expired'            => array(401, 'The device\'s access token has run out. Renew it with POST /auth/refresh and repeat the call.'),
 		'pairing_invalid'          => array(401, 'The pairing code is unknown, was used already or has run out. The person shows a new one on the site.'),
-		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login wants the code from the authenticator app, or a recovery code, in otp.'),
+		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login and POST /storefront/customer/sign-in want the code from the authenticator app, or a recovery code, in otp.'),
+
+		'sign_in_failed'           => array(401, 'The customer\'s user name or password is wrong, or the code in otp is. The first two are not told apart on purpose.'),
+		'customer_token_required'  => array(401, 'The endpoint needs a signed-in customer. Send the customer token in Pinegrap-Customer-Token.'),
+		'customer_token_invalid'   => array(401, 'The customer token or the refresh token is unknown, was given to another application, or its session has ended. Sign the customer in again.'),
+		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),

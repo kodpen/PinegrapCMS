@@ -172,6 +172,85 @@ function test_record_view_filters_invalid_operator_closes()
 	pg_assert_false(pg_sw_record_filter_clause(12, array($blank), 0, true)['closed']);
 }
 
+// -- a public record view shows Complete records -------------------------------
+
+function _record_view_filters_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
+
+// The views where people read their own records keep the unfinished ones.
+function test_record_view_filters_complete_only_on_public_views()
+{
+	$published = _record_view_filters_published();
+	$viewer    = array('field' => 'submitter', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'viewer');
+	$email     = array('field' => 'email', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'viewers email address');
+
+	pg_assert_true(pg_sw_record_view_complete_only(array()));
+	pg_assert_true(pg_sw_record_view_complete_only(array('access_control' => 'public', 'filters' => array($published))));
+	pg_assert_true(pg_sw_record_view_complete_only(array('access_control' => 'unknown')), 'drawn as public');
+	pg_assert_true(pg_sw_record_view_complete_only(array('viewer_filter' => true)), 'a list key a record view never reads');
+	pg_assert_false(pg_sw_record_view_complete_only(array('access_control' => 'submitter_only')));
+	pg_assert_false(pg_sw_record_view_complete_only(array('access_control' => 'logged_in')));
+	pg_assert_false(pg_sw_record_view_complete_only(array('filters' => array($published, $viewer))));
+	pg_assert_false(pg_sw_record_view_complete_only(array('filters' => array($email))));
+
+	pg_assert_same(' AND (forms.complete = 1)', pg_sw_record_view_complete_sql(array()));
+	pg_assert_same('', pg_sw_record_view_complete_sql(array('access_control' => 'submitter_only')));
+}
+
+// The status is asked with no filter too, as a condition of the rows: the
+// record then stands as 'rows', never 'closed'.
+function test_record_view_filters_state_asks_the_status()
+{
+	$source = _record_view_filters_source('pg_sw_record_filter_state');
+	pg_assert_contains("if (!\$filters && !\$complete_only) return 'pass';", $source);
+	pg_assert_contains("if (\$complete_only && !\$clause['closed']) \$clause['where'] .= ' AND (forms.complete = 1)';", $source);
+	pg_assert_contains("(\$complete_only ? '1' : '0')", $source, 'the kept answer is per rule');
+	pg_assert_same('rows', pg_sw_record_filter_state_of(array('closed' => false, 'where' => ' AND (forms.complete = 1)'), '0'));
+	pg_assert_same('pass', pg_sw_record_filter_state_of(array('closed' => false, 'where' => ' AND (forms.complete = 1)'), '1'));
+}
+
+// Every caller of the state says whether the view is held to Complete
+// records; one that does not would show the others.
+function test_record_view_filters_every_reader_passes_the_status_rule()
+{
+	$calls = 0;
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+	foreach ($files as $file) {
+		if ($file->getExtension() !== 'php') continue;
+		$text = (string) file_get_contents($file->getPathname());
+		if (strpos($text, 'pg_sw_record_filter_state(') === false && strpos($text, 'pg_sw_record_passes_filters(') === false) continue;
+		foreach (explode("\n", $text) as $line) {
+			if (!preg_match('/pg_sw_record_(filter_state|passes_filters)\(.*pg_sw_record_view_filters\(/', $line)) continue;
+			$calls++;
+			pg_assert_same(1, preg_match('/pg_sw_record_(view|draw)_complete_only\(/', $line), $file->getFilename() . ': ' . trim($line));
+		}
+	}
+	pg_assert_same(7, $calls, 'the readers of the state');
+}
+
+// The SEO pass and the canvas pick a Complete record; the Preview draws
+// another only when the operator chose it.
+function test_record_view_filters_picks_are_complete()
+{
+	require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+	pg_assert_contains('pg_sw_record_view_complete_sql($cfg)', _record_view_filters_source('pg_seo_widget_record_query'));
+
+	$target = _record_view_filters_source('pg_preview_as_record_target');
+	pg_assert_contains("if (\$source === 'form' && \$pick !== 'chosen') \$args['where'] .= pg_sw_record_view_complete_sql(\$cfg);", $target);
+	pg_assert_contains("'where' => \$clause['where'] . pg_sw_record_view_complete_sql(\$cfg)", $target, 'the default pick');
+
+	pg_assert_true(pg_sw_record_draw_complete_only(array()));
+	pg_assert_false(pg_sw_record_draw_complete_only(array('access_control' => 'logged_in')));
+	pg_preview_as_current(array('case' => 'typical'));
+	$preview = pg_sw_record_draw_complete_only(array());
+	pg_preview_as_current(array());
+	pg_assert_false($preview, 'the Preview draws the record picked for it');
+}
+
 // -- the editor ----------------------------------------------------------------
 
 // The record-view panel offers the list's filter rows, saved under the

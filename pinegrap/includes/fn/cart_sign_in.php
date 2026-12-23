@@ -217,7 +217,36 @@ function pg_guest_addresses_from_link($order_id)
 }
 
 /**
+ * The customer's own entry among address book rows when it is saved under
+ * another language's word for the customer ("kendime", "myself"): the first
+ * one. Null for a recipient who is a person. Pure.
+ *
+ * @param array  $rows         address_book rows without one of that very name
+ * @param string $ship_to_name
+ * @return array|null
+ */
+function pg_own_saved_address_pick($rows, $ship_to_name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (!pg_own_recipient_is($ship_to_name)) {
+        return null;
+    }
+
+    foreach ((array) $rows as $row) {
+        if (pg_own_recipient_is($row['ship_to_name'] ?? '')) {
+            return $row;
+        }
+    }
+
+    return null;
+}
+
+/**
  * The account's address book entry for a recipient's name, null when none.
+ * The customer's own is found under the word of any language, the page's
+ * first: a site whose language changed, or a customer who came through
+ * another language's address, has the one entry.
  *
  * @param int    $user_id
  * @param string $ship_to_name
@@ -232,7 +261,20 @@ function pg_account_saved_address($user_id, $ship_to_name)
     $result = db_q("SELECT * FROM address_book WHERE user = ? AND ship_to_name = ? LIMIT 1", array((string) (int) $user_id, (string) $ship_to_name));
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return is_array($row) ? $row : null;
+    if (is_array($row)) {
+        return $row;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (!pg_own_recipient_is($ship_to_name)) {
+        return null;
+    }
+
+    return pg_own_saved_address_pick(db_items(
+        "SELECT * FROM address_book
+        WHERE (user = '" . (int) $user_id . "') AND (ship_to_name != '" . e($ship_to_name) . "')
+        ORDER BY id DESC"), $ship_to_name);
 }
 
 /**

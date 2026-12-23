@@ -18,6 +18,7 @@ module: designer_fx
 ## What does pg_fx.src.js do with it?
 - `videoStart()`: only on a `<video>`; sets muted, loop and playsInline, then plays, or pauses under reduced motion. A refused `play()` leaves it paused and the button pressed.
 - A click on `[data-pg-video-toggle]` (captured on `document`) finds the video by `aria-controls`, else the nearest `video[data-pg-fx="autoplay"]` in the boxes around it, and toggles it; every button of that video gets the new `aria-pressed`. The visitor's own press plays it under reduced motion too.
+- The button also follows a video the browser itself pauses or starts (battery saver, a tab in the background): the video's `play` and `pause` events write `aria-pressed`. Before #18889 it went on saying the opposite, and a press did nothing a visitor could see.
 - Reduced motion turned on while the page is open pauses every autoplay video (`still()`).
 - The page gets the script because the video carries `data-pg-fx` (`pg_fx_inject()`); no new platform script.
 

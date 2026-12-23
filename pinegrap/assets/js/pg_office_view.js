@@ -2550,6 +2550,75 @@
     // never share the id their sheet tabs point to.
     var bookCount = 0;
 
+    // Holds a view still while its changes are on their way to the server:
+    // what was typed until the saved file is drawn in its place would be in
+    // neither. The focus waits on the container, so a second Ctrl+S does not
+    // reach the browser; hold(false), after a refusal, gives it back.
+    function holder(container) {
+        var active = null;
+        var range = null;
+        var on = false;
+
+        // The view drawn after a save stands in the same container.
+        container.removeAttribute('aria-busy');
+
+        if (!container.pgHoldKeys) {
+            container.pgHoldKeys = true;
+            container.addEventListener('keydown', function (event) {
+                if (container.hasAttribute('aria-busy') && (event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 's') {
+                    event.preventDefault();
+                }
+            });
+        }
+
+        return {
+            held: function () {
+                return on;
+            },
+            hold: function (want) {
+                if (!!want === on) {
+                    return;
+                }
+
+                on = !!want;
+
+                if (on) {
+                    var selection = window.getSelection ? window.getSelection() : null;
+
+                    active = container.contains(document.activeElement) ? document.activeElement : null;
+                    range = (selection && selection.rangeCount && container.contains(selection.anchorNode)) ? selection.getRangeAt(0).cloneRange() : null;
+                }
+
+                // The parts, not the container: the next view brings its own.
+                Array.prototype.forEach.call(container.children, function (part) {
+                    part.inert = on;
+                });
+
+                if (on) {
+                    container.setAttribute('aria-busy', 'true');
+
+                    if (active) {
+                        container.tabIndex = -1;
+                        container.focus({ preventScroll: true });
+                    }
+
+                    return;
+                }
+
+                container.removeAttribute('aria-busy');
+
+                if (active && active.isConnected) {
+                    active.focus({ preventScroll: true });
+
+                    if (range && window.getSelection) {
+                        window.getSelection().removeAllRanges();
+                        window.getSelection().addRange(range);
+                    }
+                }
+            }
+        };
+    }
+
     function renderBook(container, office, strings, options) {
         var book = el('div', 'office-book');
         var tabs = el('div', 'office-tabs');
@@ -5932,19 +6001,26 @@
             });
         }
 
+        var still = holder(container);
+
         return {
             kind: 'xlsx',
             version: office.version || '',
             count: count,
+            hold: still.hold,
             // The sheet on show, for the window to open again after a save.
             sheet: function () {
                 return shown.index;
             },
             undo: function () {
-                undoStep(true);
+                if (!still.held()) {
+                    undoStep(true);
+                }
             },
             redo: function () {
-                undoStep(false);
+                if (!still.held()) {
+                    undoStep(false);
+                }
             },
             edits: function () {
                 return listEdits(listNow(), office.sheets.map(function (sheet) { return sheet.name; }), rangeName);
@@ -10630,17 +10706,20 @@
         drawStatus();
         container.appendChild(status);
 
+        var still = holder(container);
+
         return {
             kind: 'docx',
             version: office.version || '',
             count: count,
+            hold: still.hold,
             undo: function () {
-                if (bar) {
+                if (bar && !still.held()) {
                     undoStep(true);
                 }
             },
             redo: function () {
-                if (bar) {
+                if (bar && !still.held()) {
                     undoStep(false);
                 }
             },

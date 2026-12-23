@@ -277,3 +277,23 @@ function test_order_payment_undo_screen_answers_the_second_press()
 	pg_assert_true($write !== false);
 	pg_assert_same(1, preg_match('/\} else \{.*db_item\("SELECT \* FROM orders.*pg_order_payment_undo_refusal\(.*mark_error\(/s', substr($handler, $write)), 'an unchanged order is answered');
 }
+
+// Payment Received pressed on a partly paid invoice, and the receipt of the
+// rest recorded later: the invoice closes, the order keeps the date it was
+// marked, and nothing of a paid order runs a second time.
+function test_order_marked_on_a_part_payment_is_not_marked_twice()
+{
+	order_unmark_paid_test_check('
+		erp_txn_unsettle_all(71, 1);
+		$pdo->exec("UPDATE orders SET paid_at = 500");
+		$pdo->exec("INSERT INTO erp_settlements VALUES (3, 5, 72, 8634, 8634, \'2026-11-05\')");
+		erp_invoice_refresh_paid(5);
+		$out["after"] = array(invoice_status(), paid_at());
+	', array('after' => array('paid', 500)), 'the rest came after Payment Received');
+
+	$source = order_unmark_paid_test_source(array('pg_order_mark_paid'));
+	$guard = strpos($source, 'AND paid_at = 0');
+	$leaves = strpos($source, 'return false;', (int) $guard);
+	$steps = strpos($source, 'pg_order_paid_steps(');
+	pg_assert_true(($guard !== false) && ($leaves !== false) && ($leaves < $steps), 'an order already paid leaves before its steps');
+}

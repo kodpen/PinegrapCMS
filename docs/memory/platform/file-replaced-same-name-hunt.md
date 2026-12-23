@@ -16,6 +16,7 @@ module: asset_version, picture_file_actions
 
 ## Which places followed later (#18550, #18525, #18526)?
 - The variant payload, the `get_product` answer and the classic product page's script; the packing screen; the Catalog Manager's product and group cards.
+- The image cell of the product lists (All Products, Duplicate Products, the products of a group) and the pictures it opens: `pg_product_image_cell_content()` in `includes/fn/ecommerce.php`; the picture of the variant sets list (`variant_set_list.php`); the line pictures of View Order. The address reads the file's change time from the disk, no query a row.
 - A `url()` inside an uploaded `.css` file (`designer/stored-picture-stamp-output.md`).
 
 ## What read clean?
@@ -24,6 +25,6 @@ module: asset_version, picture_file_actions
 - The plain addresses in feeds and share cards: kept as they are.
 
 ## What is left?
-- The thumbnails of the order and product lists (`includes/fn/ecommerce.php`): issue #18525.
+- The picture on a product label (`productImageSrc` in `includes/fn/product_list.php` and `product_builder.php`).
 - The Artifact Canvas pickers give bare addresses: a stamp there would be stored in the canvas document.
 - A short link to a file follows the file's record, so after a delete and a new upload it still names the old one.

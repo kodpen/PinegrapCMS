@@ -204,7 +204,7 @@ function ws_flow_kinds_not_offered()
  */
 function ws_flow_kinds_unfinished()
 {
-    return array('write_post');
+    return array();
 }
 
 /**
@@ -2780,7 +2780,8 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'field'     => '',
         'sets'      => $sets,
         'graph'     => $graph,
-        'problems'  => array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph)),
+        'problems'  => array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph),
+            ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'warnings'  => ws_flow_warnings($graph),
         'draft_rev' => $draft_rev,
     );
@@ -4039,6 +4040,17 @@ function ws_flow_js_strings()
         'fl_kind_agent'       => lang('Ask an agent'),
         'fl_kind_assist'      => lang('Complete with an assistant'),
         'fl_group_assist'     => lang('Assistant'),
+        'fl_kind_write_post'  => lang('Write a post'),
+        'fl_post_box_home'    => lang('Where'),
+        'fl_post_box_home_help' => lang('The place on the site the post goes to: a blog, a collection, a form shown on a public page, or a folder of article pages.'),
+        'fl_post_box_home_only' => lang('The site\'s only place for posts'),
+        'fl_post_box_home_pick' => lang('Choose where the post goes'),
+        'fl_post_box_home_none' => lang('No place chosen'),
+        'fl_post_box_prompt'  => lang('What about'),
+        'fl_post_box_prompt_help' => lang('What the post is to be about. Pinegrap AI reads the newest posts of that place first and writes in their shape; the site\'s Pinegrap AI quota is used.'),
+        'fl_post_box_publish' => lang('Publish without asking'),
+        'fl_post_box_publish_help' => lang('On: live at once, read by nobody first. Off: the post is saved as a draft.'),
+        'fl_post_box_live'    => lang('live at once'),
         'fl_on_changed'       => lang('Made changes'),
         'fl_on_nothing'       => lang('Nothing to do'),
         'fl_on_question'      => lang('Has a question'),
@@ -5133,6 +5145,9 @@ function ws_flow_js_config($viewer, $mode)
         // The Pinegrap AI box is offered while the site has it set up
         // (ws_step_ai_check()).
         $steps['ai'] = function_exists('ws_ai_ready') && ws_ai_ready();
+        // The places a "Write a post" box may write in; none, and the
+        // palette has no such box (flow_post_box.php).
+        $steps['posts'] = (!$member['member'] && $steps['ai'] && function_exists('ws_ai_posts_card_homes')) ? ws_ai_posts_card_homes($viewer) : array();
         // The SMS box is offered while the site can send SMS
         // (ws_step_sms_check()).
         $steps['sms'] = function_exists('pg_sms_ready') && pg_sms_ready();

@@ -51,7 +51,7 @@ El.prototype.querySelector = function () { return { style: {} }; };
 var document = { body: new El('body') };
 var store = {};
 var window = { localStorage: { getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } } };
-var part; var K; var StyleDesigner = { definePart: function (n, f) { part = f(K = { _sdT: function (s, v) { v = [].concat(v === undefined ? [] : v); return String(s).replace(/\{var:(\d+)\}/g, function (m, i) { return v[i - 1]; }); }, esc: function (s) { return String(s); } }); } };
+var part; var K; var StyleDesigner = { definePart: function (n, f) { part = f(K = { _sdT: function (s, v) { v = [].concat(v === undefined ? [] : v); return String(s).replace(/\{var:(\d+)\}/g, function (m, i) { return v[i - 1]; }); }, esc: function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); } }); } };
 JS;
 	// The sketch reader, as the part 'sketchbuild' loads it in the editor.
 	if ($reader) {
@@ -1110,6 +1110,7 @@ var spot = { props: { _siteSpot: 'forum' }, children: [] };
 var tree = { children: [{ props: {}, children: [] }, spot, { props: {}, children: [] }] };
 var form = { props: { form: 1 } };
 var placed = { children: [{ props: {}, children: [form] }, spot] };
+K.sharedCache = { 9: { tree: { type: 'root', children: [{ type: 'container', props: {}, children: [] }] } } };
 P.formPlace(placed, { type: 'shared_ref', props: { sharedId: 9 } }, function (n) { return n === form; }, function (k) { return { children: k }; }, 0);
 out = {
 	at: [P.capAt(plan, 0), P.capAt(plan, 1), P.capAt({ pages: plan.pages, capabilities: plan.capabilities }, 1)],
@@ -1184,6 +1185,7 @@ var host = {
 	kit: function (plan) {
 		log.push('kit ' + plan.kit.parts.join(',') + ' + ' + plan.kit.capabilities.keys.join(','));
 		log.push('say ' + document.body.children[0].innerHTML.replace(/<[^>]+>/g, '|'));
+		K.sharedCache = { 77: { tree: { type: 'root', children: [{ type: 'container', props: {}, children: [] }] } } };
 		part.pure.formPlace(tabs.u2.tree, { type: 'shared_ref', props: { sharedId: 77 } }, function () { return false; }, function (k) { return { wrapped: k }; }, 0);
 		return Promise.resolve({ ok: true, count: 5, keys: ['tplaaaaaa_login', 'tplaaaaaa_error', 'tplbbbbbb_topic', 'tplbbbbbb_new_topic'], later: [] });
 	},

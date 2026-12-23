@@ -1043,7 +1043,103 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id, $offic
         $posted_json = '';
     }
 
-    return pg_coll_rows_editor_markup($field, pg_coll_rows_editor_config($spec, $rows, $errors), $posted_json);
+    $markup = pg_coll_rows_editor_markup($field, pg_coll_rows_editor_config($spec, $rows, $errors), $posted_json);
+    if ((int)$form_id <= 0) return $markup;
+
+    // The list the screen opened with, for pg_coll_rows_screen_keep(); a
+    // form drawn again after a refused save carries the one it posted.
+    $was = $liveform->get_field_value($name . '_was');
+    if (!is_string($was) || $was === '') $was = (string)json_encode(pg_coll_rows_stored_list($spec, $form_id, $field['id']));
+    return $markup . '
+                    <input type="hidden" name="' . $name . '_was" value="' . h($was) . '" />';
+}
+
+/**
+ * The list the rows editor would post for the rows a record lists now.
+ *
+ * @param array      $spec     pg_coll_rows_spec_shown(), ok
+ * @param int|string $form_id
+ * @param int|string $field_id
+ * @return array
+ */
+function pg_coll_rows_stored_list($spec, $form_id, $field_id)
+{
+    return pg_coll_rows_as_posted($spec, pg_coll_rows_shown_rows($spec, pg_coll_rows_of((int)$form_id, (int)$field_id, $spec['page_id'])));
+}
+
+/**
+ * Whether a save keeps the rows stored now (pure): the posted list is the
+ * one the screen opened with, and a colleague changed the rows since. The
+ * editor posts its whole list with every save, so correcting another field
+ * deleted a row added meanwhile. A list changed on the screen is written as
+ * posted.
+ *
+ * @param array      $posted pg_coll_rows_posted()
+ * @param array|null $opened the posted "rows_<id>_was", null for a form without it
+ * @param array      $stored pg_coll_rows_stored_list()
+ * @return bool
+ */
+function pg_coll_rows_keeps_stored($posted, $opened, $stored)
+{
+    return ($opened !== null) && pg_coll_rows_same_lists($posted, $opened) && !pg_coll_rows_same_lists($posted, $stored);
+}
+
+/**
+ * Whether two posted lists hold the same rows in the same order with the
+ * same values (pure). A field missing from a row is an empty one.
+ *
+ * @param array $one
+ * @param array $other
+ * @return bool
+ */
+function pg_coll_rows_same_lists($one, $other)
+{
+    $norm = function ($list) {
+        $rows = array();
+        foreach ($list as $row) {
+            $values = array();
+            foreach ((is_array($row) && isset($row['values'])) ? (array)$row['values'] : array() as $fid => $value) {
+                $texts = array();
+                foreach ((array)$value as $text) {
+                    $text = is_scalar($text) ? trim(str_replace("\r\n", "\n", (string)$text)) : '';
+                    if ($text !== '') $texts[] = $text;
+                }
+                if ($texts) $values[(int)$fid] = $texts;
+            }
+            ksort($values);
+            $rows[] = array((is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? (string)$row['code'] : '', $values);
+        }
+        return $rows;
+    };
+    return $norm($one) === $norm($other);
+}
+
+/**
+ * Before the rows of a saved record are checked: a rows field nobody touched
+ * on the screen takes the rows a colleague left meanwhile
+ * (pg_coll_rows_keeps_stored()).
+ *
+ * @param object $liveform
+ * @param int    $page_id
+ * @param int    $form_id
+ * @param bool   $office_use_only_access
+ */
+function pg_coll_rows_screen_keep($liveform, $page_id, $form_id, $office_use_only_access)
+{
+    foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
+        $name = 'rows_' . $field_id;
+        $posted = pg_coll_rows_posted($liveform->get_field_value($name));
+        $opened = pg_coll_rows_posted($liveform->get_field_value($name . '_was'));
+        $spec = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
+        if ($posted === null || $opened === null || !$spec['ok']) continue;
+
+        $stored = pg_coll_rows_stored_list($spec, $form_id, $field_id);
+        if (!pg_coll_rows_keeps_stored($posted, $opened, $stored)) continue;
+
+        $json = (string)json_encode($stored);
+        $liveform->assign_field_value($name, $json);
+        $liveform->assign_field_value($name . '_was', $json);
+    }
 }
 
 /**

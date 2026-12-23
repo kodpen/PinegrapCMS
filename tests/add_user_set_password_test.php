@@ -52,15 +52,16 @@ function test_add_user_does_not_mail_the_password()
 }
 
 // Bulk import with "Notify User" sends the same "New Account" e-mail and
-// never writes the random password into it; the link goes out as a secret
-// e-mail.
+// never writes the random password into it: it goes through
+// pg_user_new_account_mail().
 function test_import_users_does_not_mail_the_password()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_users.php');
 
 	pg_assert_same(0, preg_match('/lang\(\'Password\'\)\s*\.\s*":\s*\$random_password/', $source), 'password line in the e-mail');
-	pg_assert_contains('pg_new_user_email_body(', $source);
-	pg_assert_contains("'secret' => true", $source);
+	pg_assert_contains("\$mail = pg_user_new_account_mail(\$user_id, array('email' => \$email_address) + \$_POST);", $source, 'the builder Create User sends through');
+	pg_assert_contains("if (!\$mail['sent'])", $source, 'a refused e-mail is named');
+	pg_assert_false(strpos($source, "lang('New Account')") !== false, 'no second copy of the text');
 }
 
 // The notice after Create User follows "Notify User", the send and the link,

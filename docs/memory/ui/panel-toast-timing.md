@@ -13,6 +13,8 @@ description: pgToast() timing: danger and warning toasts stay until closed and a
 ## Does a repeated error stack up?
 - No: a `danger` or `warning` toast with the same variant and text already in `#pg-toast-container` (`data-pg-toast-key`) is not added again; the call returns that toast's instance.
 
+- The designer's `sdToast()` does it for every kind (#18936): the same text and variant still on screen is renewed, its time started again, where a repeated double click stacked copies. A caller that listens on the toast (a note's route) passes `apart` and gets its own. Elsewhere a repeated success or info toast still stacks.
+
 ## Do callers need to change?
 - No caller sets anything: the rule sits in `pgToast()` (`backend.src.js`). `tests/panel_timers_test.php` pins it.
 

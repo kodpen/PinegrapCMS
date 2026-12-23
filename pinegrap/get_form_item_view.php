@@ -405,6 +405,10 @@ function get_form_item_view($properties) {
             $liveform = new liveform('edit_submitted_form', $submitted_form['id']);
             
             $output_fields = '';
+
+            // The fields drawn below post what they opened with, for the save
+            // (pg_submitted_form_keeps_stored()).
+            $was_names = array();
             
             // loop through the fields in order to determine if we should output them
             foreach ($fields as $field) {
@@ -416,9 +420,13 @@ function get_form_item_view($properties) {
                         && ($field['type'] != 'file upload')
                     ) {
                         $stored_answer = $submitted_form['field_' . $field['id']] ?? '';
-                        $liveform->assign_field_value($field['id'], pg_submitted_form_unreadable_answer($field['type'], $stored_answer)
-                            ? $stored_answer
-                            : prepare_form_data_for_output($stored_answer, $field['type'], $prepare_for_html = FALSE));
+                        $shown_answer = pg_submitted_form_shown_answer($field, $stored_answer);
+                        $liveform->assign_field_value($field['id'], $shown_answer);
+                        $liveform->assign_field_value($field['id'] . '_was', pg_submitted_form_was_value($shown_answer));
+                    }
+
+                    if (!in_array($field['type'], array('file upload', 'signature', 'information'), true)) {
+                        $was_names[] = $field['id'];
                     }
                     
                     $output_label_column_width = '';
@@ -556,7 +564,7 @@ function get_form_item_view($properties) {
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
-                                    <td style="vertical-align: top">' . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'value'=>$field['default_value'], 'options'=>$pick_list_options, 'size'=>$field['size'], 'multiple'=>$multiple, 'class'=>'software_select')) . '</td>
+                                    <td style="vertical-align: top">' . pg_submitted_form_group_hidden_field($field, true) . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'value'=>$field['default_value'], 'options'=>$pick_list_options, 'size'=>$field['size'], 'multiple'=>$multiple, 'class'=>'software_select')) . '</td>
                                 </tr>';
                             
                             break;
@@ -612,7 +620,7 @@ function get_form_item_view($properties) {
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
-                                    <td style="vertical-align: top"><input type="hidden" name="' . $field['id'] . '" />' . $output_options . '</td>
+                                    <td style="vertical-align: top">' . pg_submitted_form_group_hidden_field($field, true) . $output_options . '</td>
                                 </tr>';
                             
                             break;
@@ -630,7 +638,8 @@ function get_form_item_view($properties) {
                                     AND (form_data.form_field_id = '" . $field['id'] . "')");
 
                             // If there is an existing file for this field, then output info for that.
-                            if ($file['name'] != '') {
+                            // A record can have no row for the field, and db_item() is then null.
+                            if ($file && ($file['name'] != '')) {
                                 $output_file_info = '<div class="software_attachment" style="margin-bottom: .7em"><a href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank">' . h($file['name']) . '</a> (' . convert_bytes_to_string($file['size']) . ')</div>';
                                 $output_upload_label = lang('Replace File') . ': ';
 
@@ -710,7 +719,7 @@ function get_form_item_view($properties) {
             
             // if there is at least one wysiwyg field, prepare wysiwyg fields
             if ($wysiwyg_fields) {
-                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields);
+                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields) . pg_submitted_form_was_editor_script();
             }
 
             // Assume that we don't need to set enctype for HTML form until we find out otherwise.
@@ -750,6 +759,7 @@ function get_form_item_view($properties) {
                     <input type="hidden" name="form_item_view_page_id" value="' . $page_id . '" />
                     <input type="hidden" name="form_list_view_send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(get_request_uri()) . '" />
+                    ' . pg_submitted_form_was_fields($liveform, $was_names) . '
                     <table style="margin-bottom: 1em">
                         ' . $output_fields . '
                     </table>

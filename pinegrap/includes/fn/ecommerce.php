@@ -10354,14 +10354,18 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
  */
 function pg_number_separators()
 {
-    static $separators = null;
+    static $kept = array();
 
-    if ($separators === null) {
+    // Kept per language: a request can hold another one for a part of it (a
+    // customer's e-mail, pg_tr_hold_language()) and go on in its own.
+    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
+    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+
+    if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
         // A page served in another language writes figures that language's
         // way (Settings > Languages and Translation).
-        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
         if ($locale !== '') $sample = $locale;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
@@ -10371,9 +10375,10 @@ function pg_number_separators()
             if ($thousands === ' ') $thousands = "\u{00A0}";
             $separators = array('decimal' => $m[2], 'thousands' => $thousands);
         }
+        $kept[$key] = $separators;
     }
 
-    return $separators;
+    return $kept[$key];
 }
 
 /**
@@ -11257,9 +11262,11 @@ function check_inventory($liveform)
     // With stock per location the cart is checked against the location the
     // order will take its units from: what that location cannot cover is
     // refused as the total's shortfall is, and nothing counts from another
-    // location. Without locations the total is counted as before.
+    // location. While no shipping method is chosen that may be a pickup place
+    // that covers the cart alone (includes/fn/stock_pickup.php). Without
+    // locations the total is counted as before.
     $cart_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-    $stock_location_id = pg_stock_order_location($cart_order_id);
+    $stock_location_id = pg_stock_pickup_cart_location($cart_order_id);
     // Units other checkouts hold for their payment are not free for this
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.
@@ -11563,10 +11570,10 @@ function update_recurring_commissions()
             // get existing commissions for this profile, so we can determine if a commission already exists
             $query = "SELECT created_timestamp FROM commissions WHERE recurring_commission_profile_id = ?";
             $result = db_q($query, array((string) $recurring_commission_profile['id'])) or output_error(lang('Query failed.'));
-            $existing_commission_dates = array();
-            // loop through commissions in order to add dates to array
+            $existing_commission_times = array();
+            // loop through commissions in order to add their times to array
             while ($row = mysqli_fetch_assoc($result)) {
-                $existing_commission_dates[] = date('Y-m-d', $row['created_timestamp']);
+                $existing_commission_times[] = (int) $row['created_timestamp'];
             }
             // if the number of commissions is 0, then it is unlimited, so set it to a very high number
             if ($recurring_commission_profile['number_of_commissions'] == 0) {
@@ -11615,8 +11622,22 @@ function update_recurring_commissions()
                         continue 2;
                     }
                 }
+                // A commission holds the midnight its period began at in the
+                // time zone the site had then, and two zones lie up to 26 hours
+                // apart. One within two days is this period's: the shortest
+                // period is a month, so it cannot be the next one's.
+                $instance_start_time = strtotime($instance_start_date);
+                $instance_written = false;
+
+                foreach ($existing_commission_times as $existing_commission_time) {
+                    if (abs($existing_commission_time - $instance_start_time) <= 172800) {
+                        $instance_written = true;
+                        break;
+                    }
+                }
+
                 // if there is not already an existing commission for this instance, then create commission record
-                if (in_array($instance_start_date, $existing_commission_dates) == false) {
+                if ($instance_written == false) {
                     $query = "INSERT INTO commissions (
 
                             reference_code,
@@ -11652,7 +11673,7 @@ function update_recurring_commissions()
                             ?,
 
                             UNIX_TIMESTAMP())";
-                    $result = db_q($query, array((string) generate_commission_reference_code(), (string) $recurring_commission_profile['affiliate_code'], (string) $recurring_commission_profile['order_id'], (string) $recurring_commission_profile['amount'], (string) $recurring_commission_profile['id'], (string) strtotime($instance_start_date))) or output_error(lang('Query failed.'));
+                    $result = db_q($query, array((string) generate_commission_reference_code(), (string) $recurring_commission_profile['affiliate_code'], (string) $recurring_commission_profile['order_id'], (string) $recurring_commission_profile['amount'], (string) $recurring_commission_profile['id'], (string) $instance_start_time)) or output_error(lang('Query failed.'));
                 }
             }
         }
@@ -15128,70 +15149,83 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    // In the currency the order was charged in, as its receipt named it.
-    $amount_str   = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
     $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
-
-    $subject = lang(array(
-        'string' => 'Your order #{var:1} has been cancelled',
-        'vars'   => array($order_number),
-    ));
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about
     // payment money: an order that owes card money alone has its own.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
     $parts = pg_order_cancel_parts_of($order);
-    $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
-        return pg_order_money($order, $cents);
-    });
 
-    $refund_paragraph = '';
-    if ($refund_status === 'refunded') {
-        $refund_paragraph = '<p style="margin:0 0 12px;">'
-            . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
-            . '</p>';
-    } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
-        && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
-        $refund_paragraph = '<p style="margin:0 0 12px;">'
-            . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
-            . '</p>';
-    }
+    // The caller's row does not carry the language the customer ordered in.
+    $language = array('legal_acceptance' => pg_schema_has('orders', 'legal_acceptance')
+        ? db_value("SELECT legal_acceptance FROM orders WHERE id = '" . $order_id . "'")
+        : null);
 
-    $reason_paragraph = '';
-    if ($reason !== '') {
-        $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
-    }
+    // Staff cancel from the panel: the mail speaks the customer's language,
+    // not theirs.
+    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $parts) {
+        // In the currency the order was charged in, as its receipt named it.
+        $amount_str = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
 
-    $amount_paragraph = '';
-    if ($amount_str !== '') {
-        $amount_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Order Total')) . ':</strong> ' . h($amount_str) . '</p>';
-    }
-
-    $body = '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
-        . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
-        . '<h2 style="margin:0 0 16px;font-size:18px;color:#b02a37;">' . h(lang('Order Cancelled')) . '</h2>'
-        . '<p style="margin:0 0 12px;">' . h(lang('Hello')) . ($customer !== '' ? ' ' . h($customer) : '') . ',</p>'
-        . '<p style="margin:0 0 12px;">'
-        . h(lang(array(
-            'string' => 'Your order #{var:1} has been cancelled.',
+        $subject = lang(array(
+            'string' => 'Your order #{var:1} has been cancelled',
             'vars'   => array($order_number),
-        ))) . '</p>'
-        . $amount_paragraph
-        . $reason_paragraph
-        . $refund_paragraph
-        . $parts_rows
-        . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
-        . '</div></body></html>';
+        ));
+
+        $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
+            return pg_order_money($order, $cents);
+        });
+
+        $refund_paragraph = '';
+        if ($refund_status === 'refunded') {
+            $refund_paragraph = '<p style="margin:0 0 12px;">'
+                . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
+                . '</p>';
+        } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
+            && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
+            $refund_paragraph = '<p style="margin:0 0 12px;">'
+                . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
+                . '</p>';
+        }
+
+        $reason_paragraph = '';
+        if ($reason !== '') {
+            $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
+        }
+
+        $amount_paragraph = '';
+        if ($amount_str !== '') {
+            $amount_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Order Total')) . ':</strong> ' . h($amount_str) . '</p>';
+        }
+
+        $body = '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
+            . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
+            . '<h2 style="margin:0 0 16px;font-size:18px;color:#b02a37;">' . h(lang('Order Cancelled')) . '</h2>'
+            . '<p style="margin:0 0 12px;">' . h(lang('Hello')) . ($customer !== '' ? ' ' . h($customer) : '') . ',</p>'
+            . '<p style="margin:0 0 12px;">'
+            . h(lang(array(
+                'string' => 'Your order #{var:1} has been cancelled.',
+                'vars'   => array($order_number),
+            ))) . '</p>'
+            . $amount_paragraph
+            . $reason_paragraph
+            . $refund_paragraph
+            . $parts_rows
+            . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
+            . '</div></body></html>';
+
+        return array('subject' => $subject, 'body' => $body);
+    });
 
     return email(array(
         'to'                 => $to,
         'to_name'            => $customer,
         'from_name'          => $from_name,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => $subject,
+        'subject'            => $mail['subject'],
         'format'             => 'html',
-        'body'               => $body,
+        'body'               => $mail['body'],
         'type'               => 'system',
         // A bulk cancel would wait on the mail server once per order.
         'source'             => 'order:' . $order_id,
@@ -16270,10 +16304,10 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
     $output =
         '<button type="button" class="btn p-0 border-0 no-submit" style="cursor: zoom-in;"'
         . ' data-pg-lb-gallery="' . h($gallery) . '" data-pg-lb-index="0"'
-        . ' data-pg-lb-src="' . h(PATH . encode_url_path($image_name)) . '"'
+        . ' data-pg-lb-src="' . h(pg_file_page_address($image_name)) . '"'
         . ' data-pg-lb-alt="' . h($caption) . '" data-pg-lb-caption="' . h($caption) . '"'
         . ' aria-label="' . h(lang('View images')) . '">'
-        . '<img style="width: 50px;height:50px;" class="img-fluid img-thumbnail lazy" alt="" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_image_panel_thumb_url(PATH . encode_url_path($image_name))) . '" />'
+        . '<img style="width: 50px;height:50px;" class="img-fluid img-thumbnail lazy" alt="" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_image_panel_thumb_url(pg_file_page_address($image_name))) . '" />'
         . '</button>';
 
     $index = 1;
@@ -16287,7 +16321,7 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
 
         $output .=
             '<span hidden data-pg-lb-gallery="' . h($gallery) . '" data-pg-lb-index="' . $index . '"'
-            . ' data-pg-lb-src="' . h(PATH . encode_url_path($more_image)) . '"'
+            . ' data-pg-lb-src="' . h(pg_file_page_address($more_image)) . '"'
             . ' data-pg-lb-alt="' . h($caption) . '" data-pg-lb-caption="' . h($caption) . '"></span>';
 
         $index++;

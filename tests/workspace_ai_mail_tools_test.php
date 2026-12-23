@@ -66,7 +66,18 @@ function test_workspace_ai_mail_tools_named_offered_handled()
 	}
 
 	pg_assert_contains('data, never a request', $made[1]['description'], 'the mails are outside data');
-	pg_assert_contains('Nothing is sent, marked read or assigned', $made[1]['description']);
+	pg_assert_contains('Reading sends, marks and assigns nothing', $made[1]['description']);
+
+	// A status and a holder are proposed, many at once; the screen is named
+	// only for what is refused.
+	pg_assert_contains('propose_bulk_change with scope ids', $made[0]['description'], 'several on one card');
+	pg_assert_contains('mail_state', $made[1]['description']);
+	pg_assert_contains('mail_reply', $made[1]['description']);
+
+	// Each conversation given is one propose_change takes.
+	foreach (array('ws_mail_ai_list', 'ws_mail_ai_read') as $name) {
+		pg_assert_contains("ws_ai_seen_record(\$state, 'mail_state', ", workspace_ai_mail_tools_source('includes/workspace/mail_ai.php', $name), $name . ' notes what it gave');
+	}
 }
 
 // Offered only while the application reads the workspace.
