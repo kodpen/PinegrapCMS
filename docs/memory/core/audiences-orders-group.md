@@ -21,6 +21,6 @@ module: audience_doors
 - `express_order.php` runs `submit_order.php` in the same request, and `pg_config_text()` still answers with the id read before the save: a deleted group would be replaced twice.
 
 ## Tests?
-- `tests/orders_contact_group_test.php`: the decision, and that the three files look up no group themselves.
+- `tests/orders_contact_group_test.php`: the decision, and that the three files look up no group themselves; the group made in the site's language and found by either name.
 
 Related: docs/memory/core/audiences-door-join.md, docs/memory/data/config-table-no-varchar.md
