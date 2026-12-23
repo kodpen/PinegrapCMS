@@ -18,6 +18,25 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The ids a request says the document already has. Pure.
+ *
+ * @param mixed $value
+ * @return string[]
+ */
+function pg_image_editor_svg_taken($value)
+{
+    $taken = array();
+
+    foreach (is_array($value) ? array_slice($value, 0, 20000) : array() as $id) {
+        if (is_string($id) && ($id !== '') && (strlen($id) <= 200)) {
+            $taken[] = $id;
+        }
+    }
+
+    return $taken;
+}
+
+/**
  * Action svg_words: the layers of the SVG in svg, in drawing order, and the
  * texts that stay in the drawings, each with its reason. taken holds the ids
  * the document already has. Like svg_import it reads and writes nothing: the
@@ -29,14 +48,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_image_editor_action_svg_words($request, $user)
 {
     $svg = (isset($request['svg']) && is_string($request['svg'])) ? $request['svg'] : '';
-    $taken = array();
-
-    foreach ((isset($request['taken']) && is_array($request['taken'])) ? array_slice($request['taken'], 0, 20000) : array() as $id) {
-        if (is_string($id) && ($id !== '') && (strlen($id) <= 200)) {
-            $taken[] = $id;
-        }
-    }
-
+    $taken = pg_image_editor_svg_taken(isset($request['taken']) ? $request['taken'] : null);
     $got = null;
 
     if (($svg !== '') && (strlen($svg) <= pg_svg_sanitize_max_bytes())) {
