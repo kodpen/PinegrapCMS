@@ -90,6 +90,9 @@ if ($method === 'POST') {
         places_answer(pg_place_list_find_answer(array('state' => 'wait')));
     }
 
+    // The lookup may take seconds; the visitor's other pages do not wait for it.
+    pg_session_release();
+
     places_answer(pg_place_list_find($_POST['find'] ?? ''));
 }
 
