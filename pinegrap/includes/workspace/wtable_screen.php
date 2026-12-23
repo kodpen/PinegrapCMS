@@ -181,6 +181,12 @@ function ws_wtable_screen_error_text($code)
             return lang('It has more decimals than the new column keeps.');
         case 'time_lost':
             return lang('Its time of day would be lost: choose a date with the time.');
+        case 'digits_lost':
+            return lang('It would lose its first 0, its + or its spaces as a number: a phone number or a code stays text.');
+        case 'currency_other':
+            return lang('It is in another currency than the column.');
+        case 'choices_held':
+            return lang('Rows still hold a choice this would take away: give those rows another choice first.');
         case 'not_saved':
             return lang('That could not be saved.');
         case 'unknown_column':
@@ -463,6 +469,11 @@ function ws_wtable_screen_refusal_text($result)
     // A rename refused for the formulas it would change names them.
     if (!empty($result['formula_names'])) {
         return $text . ' ' . lang(array('string' => 'Formulas: {var:1}.', 'vars' => implode(', ', (array) $result['formula_names'])));
+    }
+
+    // The status choices rows still hold, with how many do.
+    if (!empty($result['choices'])) {
+        return $text . ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_lost_text($result['choices'])));
     }
 
     if (((string) ($result['error'] ?? '') !== 'key_not_unique') || empty($result['rows'])) {
@@ -1234,6 +1245,41 @@ function ws_wtable_screen_retype_input($choice, $decimals, $column)
     }
 
     return array('type' => $type, 'options' => $options);
+}
+
+/**
+ * What the Columns drawer keeps of a refused column for the page drawn
+ * next: the table, the column (0 for a new one), the reason in words and
+ * the cells at fault, 100 at most.
+ *
+ * @param array      $table
+ * @param array|null $column
+ * @param array      $result a store refusal
+ * @return array table, column, text, count, faults
+ */
+function ws_wtable_screen_column_refused($table, $column, $result)
+{
+    $faults = (array) ($result['faults'] ?? array());
+
+    return array(
+        'table'  => (int) $table['id'],
+        'column' => $column ? (int) $column['id'] : 0,
+        'text'   => ws_wtable_screen_refusal_text($result),
+        'count'  => count($faults),
+        'faults' => array_slice($faults, 0, 100),
+    );
+}
+
+/**
+ * The reason of ws_wtable_screen_column_refused() under its column's form;
+ * '' when the cells at fault are listed there, which say it themselves.
+ *
+ * @param array $refused
+ * @return string HTML
+ */
+function ws_wtable_screen_column_refused_html($refused)
+{
+    return empty($refused['faults']) ? '<div class="alert theme-danger small mt-3 mb-0" role="alert">' . h((string) ($refused['text'] ?? '')) . '</div>' : '';
 }
 
 /**
