@@ -24,6 +24,9 @@ description: What a Claude (OAuth/MCP) connection may do per consent preset, why
 - A call by name, or through `tools_read`/`tools_write`, is 403 `insufficient_scope` with that sentence. Before, `Unknown tool` or `not_found`; a name that is no tool still gets those.
 - The guide closes a topic with "Not on this connection" (its tools, by permission) and the topic list with "Permissions this connection lacks".
 
+## Where does a person find a proposed card?
+- The propose routes answer `url` (`ws_api_proposal_url()`): the message in its channel or discussion, or the task's drawer.
+
 ## What is never named?
 - A tool that does not exist or is an agent's own, one closed to a sign-in connection (`moves_money`, `makes_media`), a permission nobody can give that caller (`api_missing_never()`), a module switched off, and anything a record holds.
 

@@ -161,3 +161,13 @@ function test_api_missing_permission_guide_names_it()
 	$whole = pg_agent_guide_answer($registry, $listed, $modules, 'workspace', '', $ids)['body']['text'];
 	pg_assert_false(strpos($whole, 'Not on this connection'), 'a caller that lacks nothing reads the topic alone');
 }
+
+// A proposal's answer says where the person finds the card.
+function test_api_proposal_answer_links_to_the_card()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
+
+	pg_assert_contains('/workspace.php?channel=7&message=31', ws_api_proposal_url(7, 31, 0), 'in a channel');
+	pg_assert_contains('/workspace_tasks.php?task=12', ws_api_proposal_url(0, 0, 12), 'on a task');
+	pg_assert_same('string', ws_api_proposal_schema()['url']);
+}
