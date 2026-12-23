@@ -26,6 +26,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_credit_tie.php');
 
 /**
  * Which e-document an invoice becomes, in the words the operator uses.
@@ -473,6 +474,17 @@ function erp_order_flow_state($order_id)
         }
     }
 
+    // Store credit given for a cancelled order leaves the account in credit
+    // when no receipt is tied to the order. The money step reads as settled
+    // then, or is not there without an invoice; it asks for the receipt.
+    if ($cancelled && in_array((string) ($steps['money']['state'] ?? 'done'), array('done', 'unavailable'), true)) {
+        $untied = erp_order_credit_untied($order_id);
+
+        if ($untied !== null) {
+            $steps['money'] = array_merge(erp_order_credit_step($untied, erp_order_flow_can_cash()), array('facts' => $steps['money']['facts'] ?? array()));
+        }
+    }
+
     // Without an e-document provider there is no e-Invoice and no
     // e-Delivery Note to make: those steps are not drawn, unless this
     // order's documents went through a provider before.
@@ -502,7 +514,7 @@ function erp_order_flow_state($order_id)
             $waiting = ($waiting === '') ? $key : $waiting;
             continue;
         }
-        if (($candidate['state'] === 'ready') && (($candidate['action'] !== '') || !empty($candidate['goto']))) {
+        if (($candidate['state'] === 'ready') && (($candidate['action'] !== '') || !empty($candidate['goto']) || !empty($candidate['choices']))) {
             $next = $key;
         }
         break;
@@ -962,13 +974,20 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
     // since been done or has become impossible.
     $offered = false;
     foreach ($state['steps'] as $step) {
-        if ($step['action'] === $action) {
+        if (($step['action'] === $action) || in_array($action, array_column((array) ($step['choices'] ?? array()), 'action'), true)) {
             $offered = true;
         }
     }
 
     if (!$offered) {
         return array('success' => false, 'messages' => array(), 'error' => lang('This step is not available for the order any more; the screen has been refreshed.'), 'error_key' => erp_notice_key('step_gone'));
+    }
+
+    // The receipt a person picked as the order's payment.
+    if (strpos($action, 'receipt_tie:') === 0) {
+        $result = erp_order_credit_tie((int) $order_id, (int) substr($action, strlen('receipt_tie:')), (int) $user_id);
+
+        return array('success' => $result['success'], 'error' => $result['error'], 'messages' => $result['success'] ? array($result['message']) : array());
     }
 
     $invoice_id = is_array($state['invoice']) ? (int) $state['invoice']['id'] : 0;
@@ -1108,7 +1127,7 @@ function erp_order_flow_readonly_step($step)
 {
     $step['action'] = '';
     $step['disabled_action'] = '';
-    unset($step['goto']);
+    unset($step['goto'], $step['choices']);
 
     $links = array();
     foreach ((array) ($step['links'] ?? array()) as $link) {
@@ -1151,7 +1170,7 @@ function erp_order_flow_card($order_id, $state = null)
 
     $form_id = 'erp_order_flow_form';
     $button = function ($action, $primary, $label = '', $confirm = '') use ($actions, $form_id) {
-        $words = $actions[$action];
+        $words = $actions[$action] ?? array('', 'bi-receipt');
         if ($label !== '') {
             $words[0] = $label;
         }
@@ -1195,6 +1214,12 @@ function erp_order_flow_card($order_id, $state = null)
             $links .= '<a href="' . h($link['url']) . '" class="btn btn-sm btn-outline theme-secondary"' . (!empty($link['blank']) ? ' target="_blank" rel="noopener"' : '') . '>' . h($link['label']) . '</a>';
         }
 
+        // A step that asks which record it is about has a button for each.
+        $choices = '';
+        foreach ((array) ($step['choices'] ?? array()) as $choice) {
+            $choices .= $button($choice['action'], false, $choice['label'], $choice['confirm']);
+        }
+
         // A step that cannot run yet still shows its button, greyed, with the
         // reason on it - so the operator sees where the invoice and the
         // delivery note are made and why not now.
@@ -1223,6 +1248,7 @@ function erp_order_flow_card($order_id, $state = null)
                             ' . (($step['title'] !== '') ? '<span class="text-nowrap">' . h($step['title']) . '</span>' : '') . $facts . '
                         </div>
                         ' . (($step['reason'] !== '') ? '<div class="small ' . ((($step['state'] === 'blocked') || $warn) ? 'fg-emphasis-warning' : 'fg-secondary') . '">' . h($step['reason']) . '</div>' : '') . '
+                        ' . (($choices !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $choices . '</div>' : '') . '
                         ' . (($links !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $links . '</div>' : '') . '
                     </div>
                     ' . (($output_step_buttons !== '') ? '<div class="d-flex flex-wrap gap-3">' . $output_step_buttons . '</div>' : '') . '

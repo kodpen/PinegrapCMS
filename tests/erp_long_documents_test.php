@@ -70,6 +70,10 @@ function test_erp_long_documents_return_screens_use_the_key()
 	pg_assert_contains("'refund'     => erp_return_hand_off_keep(", $refund);
 	pg_assert_same(false, strpos($refund, "'qty'        =>"), 'no quantity per line in the address');
 
+	$order = erp_long_documents_test_source('view_order.php');
+	pg_assert_contains("'refund'     => erp_return_hand_off_keep((int) \$refund_source['invoice_id'], \$refund_by_lines['quantities'])", $order, 'the refund by line on the order screen');
+	pg_assert_same(false, strpos($order, "\$return_query['qty']"), 'no quantity per line in its address either');
+
 	$form = erp_long_documents_test_source('add_erp_return.php');
 	pg_assert_contains('erp_return_hand_off_read($invoice_id, $refund_key)', $form);
 	pg_assert_contains('name="refund" value="', $form);
