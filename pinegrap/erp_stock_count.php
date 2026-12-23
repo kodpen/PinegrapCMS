@@ -129,6 +129,8 @@ if ($_POST) {
         if (erp_stock_count_cancel($count_id)) {
             log_activity(lang(array('string' => 'erp stock count ({var:1}) was cancelled', 'vars' => (string) $count['title'])), $_SESSION['sessionusername']);
             $liveform->add_notice(h(lang('The count was cancelled; no stock was changed.')));
+        } else {
+            $liveform->mark_error('_error', h(lang('Only an open count can be changed.')));
         }
 
         go($self);
@@ -222,6 +224,7 @@ if ($output_rows === '') {
 // The dates the Summary shows; a count not applied has no applied date.
 $created_at = prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['created_at']), 'date and time');
 $applied_at = ((int) $count['applied_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['applied_at']), 'date and time') : '';
+$applied_by = $applied_at ? (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $count['applied_by'] . "'") : '';
 
 $form_action = function ($action, $label, $class, $icon, $confirm) use ($count_id) {
     return '<form method="post" action="erp_stock_count.php" class="d-inline disable_shortcut">' . get_token_field()
@@ -335,7 +338,7 @@ pg_page_shell([
                             </div>
                             ' . ($applied_at ? '<div class="d-flex justify-content-between gap-3 py-2">
                                 <dt class="fw-normal">' . lang('Applied') . '</dt>
-                                <dd class="mb-0 text-end">' . h($applied_at) . '</dd>
+                                <dd class="mb-0 text-end">' . h($applied_at) . (($applied_by !== '') ? '<div class="pg-text-2">' . h($applied_by) . '</div>' : '') . '</dd>
                             </div>' : '') . '
                         </dl>
                     </div>

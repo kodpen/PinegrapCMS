@@ -111,3 +111,14 @@ function test_erp_stock_count_keeps_the_lines_of_deleted_products()
 	pg_assert_contains('erp_stock_count_gone_items(', $screen, 'the screen lists them');
 	pg_assert_contains('count($items) + count($gone)', $screen, 'and counts them, as the list of counts does');
 }
+
+// The apply keeps who pressed it (applied_by); the screen named only who
+// started the count. A cancel that came after the apply says it did nothing.
+function test_erp_stock_count_says_who_applied_it_and_a_late_cancel()
+{
+	$screen = erp_stock_count_year_end_screen();
+	pg_assert_contains("\$count['applied_by']", $screen, 'the summary names who applied it');
+
+	$cancel = substr($screen, (int) strpos($screen, "if (\$action === 'cancel')"), 900);
+	pg_assert_contains("lang('Only an open count can be changed.')", $cancel, 'a refused cancel answers');
+}
