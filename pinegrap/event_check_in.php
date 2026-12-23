@@ -177,6 +177,7 @@ $texts = array(
     'no_reader'   => lang('This browser cannot read QR codes with the camera. Type the code instead.'),
     'no_camera'   => lang('The camera could not be opened. Allow it for this site, or type the code.'),
     'failed'      => lang('No answer came. Check the connection; the ticket may already be checked in, so scan it again to see.'),
+    'checking'    => lang('Checking…'),
     'none'        => lang('No guest found.'),
     'check_in'    => lang('Check in'),
     'checked_in'  => lang('Checked in'),

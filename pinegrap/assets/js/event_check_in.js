@@ -51,6 +51,10 @@
     var lastTicketId = 0;
     var searchTimer = 0;
 
+    // How long a request may go without an answer: a dropped connection
+    // leaves it hanging for minutes, and the queue at the door with it.
+    var ANSWER_LIMIT = 10000;
+
     // A QR code may carry the code alone or inside a longer text: the first
     // group of twelve code letters, with or without its dashes, is the code.
     function codeFrom(raw) {
@@ -61,6 +65,8 @@
 
     function post(request, values) {
         var body = new URLSearchParams();
+        var stop = new AbortController();
+        var limit = 0;
 
         body.append('request', request);
         body.append('pick', pick.value);
@@ -71,19 +77,36 @@
 
         // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
         // token that ran out while the screen was left open and sends again.
-        return window.pgPanelToken.ask(function () {
+        var asked = window.pgPanelToken.ask(function () {
             body.set('token', window.software_token);
 
             return fetch(window.location.pathname, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: body
+                body: body,
+                signal: stop.signal
             }).then(function (response) {
                 return response.json().catch(function () {
                     return { ok: false, message: texts.failed };
                 });
             });
+        });
+        var late = new Promise(function (resolve, reject) {
+            limit = window.setTimeout(function () {
+                stop.abort();
+                reject(new Error('late'));
+            }, ANSWER_LIMIT);
+        });
+
+        return Promise.race([asked, late]).then(function (data) {
+            window.clearTimeout(limit);
+
+            return data;
+        }, function (error) {
+            window.clearTimeout(limit);
+
+            throw error;
         });
     }
 
@@ -96,6 +119,23 @@
     function showHint(text) {
         if (hint) {
             hint.textContent = text || '';
+        }
+    }
+
+    // The last guest's answer goes the moment the next ticket is sent: left
+    // on a slow connection it lets the next guest in as "Valid ticket".
+    function showChecking() {
+        var pill = document.getElementById('check_in_answer_pill');
+
+        pill.className = 'pg-pill pg-tone-gray';
+        pill.textContent = '…';
+        document.getElementById('check_in_answer_title').textContent = texts.checking;
+        document.getElementById('check_in_answer_detail').textContent = '';
+        answer.classList.remove('d-none');
+        lastTicketId = 0;
+
+        if (undoButton) {
+            undoButton.classList.add('d-none');
         }
     }
 
@@ -148,6 +188,7 @@
         }
 
         busy = true;
+        showChecking();
 
         // An answer that comes after the pick changed belongs to the old
         // pick: it and its counts are not drawn under the new one.
