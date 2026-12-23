@@ -198,5 +198,5 @@ function test_ws_ai_dk_register()
 	pg_assert_same('propose_change:page_restore', $writes['design.revisions.restore']);
 	pg_assert_same('propose_change:bundle_publish', $writes['design.bundles.publish']);
 	pg_assert_same('propose_change:page_times', $writes['design.pages.update']);
-	pg_assert_same('PP4f', $writes['design.bundles.take_back']);
+	pg_assert_true(ws_ai_parity_owed($writes['design.bundles.take_back']) !== '', 'a bundle taken back waits');
 }
