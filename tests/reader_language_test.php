@@ -101,3 +101,24 @@ function test_reader_language_queue_notice()
 	reader_language_test_inside('pg_waiting_notify', '$text = pg_site_lang(', 'pg_waiting_notice_text(', 'the site\'s language');
 	pg_assert_contains("}, \$kind === 'taken');", pg_test_function_source('pg_waiting_notify'), 'a number taken on a translated page');
 }
+
+// Store credit: the profile's fields in the site's language, the refund of a
+// cancelled order in the language it was placed in.
+function test_reader_language_store_credit()
+{
+	reader_language_test_inside('pg_credit_mail_send', '$values = pg_site_lang(', 'pg_credit_kinds()', 'the source\'s name');
+	reader_language_test_inside('pg_credit_mail_send', '$values = pg_site_lang(', 'get_absolute_time(', 'the last day');
+	reader_language_test_inside('pg_credit_refund_cancel_mail', '$mail = pg_order_mail_lang($order,', "'Your refund for order #{var:1}'", 'the subject');
+	reader_language_test_inside('pg_credit_refund_cancel_mail', '$mail = pg_order_mail_lang($order,', 'pg_credit_refund_cancel_mail_body(', 'the body');
+
+	$site = pg_tr_source_language();
+	$other = ($site === 'tr') ? 'en' : 'tr';
+
+	foreach (array(null, '', 'x', json_encode(array('types' => array())), json_encode(array('types' => array(), 'pg_lang' => 'xx'))) as $kept) {
+		pg_assert_same($site, pg_tr_hold_language($other, function () use ($kept) {
+			return pg_order_mail_lang(array('legal_acceptance' => $kept), 'pg_tr_language');
+		}), 'an order that names no language the site serves');
+	}
+
+	pg_assert_same($site, pg_order_mail_lang(array(), 'pg_tr_language'), 'a row without the column');
+}

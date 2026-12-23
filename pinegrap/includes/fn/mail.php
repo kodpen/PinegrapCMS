@@ -948,6 +948,22 @@ function send_comment_email_to_watchers($comment_id)
     }
 }
 /**
+ * Runs a builder of a mail about a placed order that somebody else sends (a
+ * member of staff, the job), in the language the customer checked out in
+ * (orders.legal_acceptance), or the site's source language when the order
+ * names none or the site no longer serves it.
+ *
+ * @param array    $order a row with legal_acceptance
+ * @param callable $build
+ * @return mixed what the builder returns
+ */
+function pg_order_mail_lang(array $order, callable $build)
+{
+    $legal = pg_order_legal_acceptance_read($order['legal_acceptance'] ?? null, '', 0, pg_tr_served_languages());
+
+    return ($legal['language'] !== '') ? pg_tr_hold_language($legal['language'], $build) : pg_site_lang($build);
+}
+/**
  * Builds the options for a pick list of email campaign profiles.
  *
  * @param int[] $exclude_ids  Profiles left out (a profile and those that follow it)
