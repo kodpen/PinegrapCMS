@@ -80,6 +80,20 @@ function test_api_names_an_answer_by_its_field_today()
 	pg_assert_contains("IF(COALESCE(form_fields.name, '') = '', form_data.name, form_fields.name) AS name", $body, 'the field\'s name, the stored one only when the field is gone');
 }
 
+// A file field taken off the canvas lost its answers' rows but left the
+// visitors' files on the server, named by nothing.
+function test_designer_field_delete_takes_its_uploads_along()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$start = (int) strpos($source, 'function pg_cf_sync_page_form(');
+	$body = substr($source, $start, (int) strpos($source, "\nfunction ", $start + 10) - $start);
+	$files = strpos($body, 'pg_record_files_delete(');
+	$rows = strpos($body, 'DELETE FROM form_data');
+
+	pg_assert_true($files !== false, 'the owned files are deleted');
+	pg_assert_true($files < $rows, 'before the rows that name them');
+}
+
 // Words typed before the field became a date came out as "//next week", and
 // the record could not be saved again until they were deleted.
 function test_an_answer_older_than_the_field_type_is_kept()

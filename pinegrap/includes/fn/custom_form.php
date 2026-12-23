@@ -1843,6 +1843,14 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
             "SELECT COUNT(*) FROM form_data WHERE form_field_id = '" . (int)$id . "'");
         db("DELETE FROM form_field_options WHERE form_field_id = '" . (int)$id . "'");
         db("DELETE FROM target_options WHERE trigger_form_field_id = '" . (int)$id . "'");
+        db("DELETE FROM product_submit_form_fields WHERE form_field_id = '" . (int)$id . "'");
+        // The uploads its records own go with it, as on Edit Field's Delete;
+        // what something else names stays (pg_record_files_owned()).
+        $of_field = "form_field_id = '" . (int)$id . "'";
+        $owned = pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE $of_field AND file_id > 0"), $of_field);
+        foreach (pg_record_files_delete($owned) as $file_name) {
+            log_activity(lang(array('string'=>'file ({var:1}) from a submitted form was deleted because a custom form field was deleted','vars'=>$file_name)));
+        }
         db("DELETE FROM form_data WHERE form_field_id = '" . (int)$id . "'");
         db("DELETE FROM form_fields WHERE id = '" . (int)$id . "'");
     }
