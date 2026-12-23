@@ -322,6 +322,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/voice_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_messages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_messages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_forms.php');

@@ -1,0 +1,89 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * An e-mail address or phone number as a person pastes it or a link carries
+ * it, read as the one they meant: the invisible marks a contact card, a web
+ * page or a messaging app puts around it, the capital İ of a Turkish
+ * keyboard, and the + a query string turns into a space.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Text without the characters that draw nothing (direction marks, zero-width
+ * characters, the soft hyphen, the byte order mark) and without spaces of
+ * any kind at its ends. Text that is not UTF-8 comes back as it is.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_pasted_text_bare($text)
+{
+    $bare = preg_replace(array('/\p{Cf}+/u', '/^[\s\p{Z}]+|[\s\p{Z}]+$/u'), '', (string) $text);
+
+    return is_string($bare) ? $bare : (string) $text;
+}
+
+/**
+ * A pasted e-mail address without its invisible marks and with İ read as I:
+ * no mailbox the site can write to has either. Anything that is not one
+ * address (a sentence, a name) comes back unchanged. A dotless ı and a space
+ * inside are left for the validation to refuse, as what was meant is a
+ * guess.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_email_address_pasted($text)
+{
+    $text = (string) $text;
+
+    if (strpos($text, '@') === false) {
+        return $text;
+    }
+
+    $address = str_replace('İ', 'I', pg_pasted_text_bare($text));
+
+    return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? $address : $text;
+}
+
+/**
+ * An e-mail address from a query string. A + that was not encoded arrives as
+ * a space, and an address holds no space, so one space before the @ is the +
+ * it was.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_email_address_from_query($text)
+{
+    $text = is_scalar($text) ? trim((string) $text) : '';
+
+    if (preg_match('/^[^\s@]+ [^\s@]+@[^\s@]+$/D', $text)) {
+        $text = str_replace(' ', '+', $text);
+    }
+
+    return pg_email_address_pasted($text);
+}
+
+/**
+ * A pasted phone number without its invisible marks, its long dashes as the
+ * plain one and its special spaces as a plain space.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_phone_number_pasted($text)
+{
+    $number = preg_replace(array('/[\x{2010}-\x{2015}\x{2212}]/u', '/[\s\p{Z}]+/u'), array('-', ' '), pg_pasted_text_bare($text));
+
+    return is_string($number) ? $number : (string) $text;
+}
