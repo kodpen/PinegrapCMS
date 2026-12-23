@@ -42,3 +42,19 @@ function test_panel_entry_by_record_is_for_a_user_role_account_only()
 	pg_assert_false(pg_panel_entry_by_record(array('id' => 0, 'role' => 3)), 'no account');
 	pg_assert_false(pg_panel_entry_by_record(null), 'nobody');
 }
+
+function test_panel_entry_a_right_with_nothing_chosen_is_named()
+{
+	$none = array('calendars' => 0, 'contacts' => 0, 'forms' => 0);
+
+	pg_assert_same(array('calendars', 'contacts', 'forms'), pg_user_empty_rights(array('calendars' => true, 'contacts' => true, 'forms' => true), $none));
+	pg_assert_same(array(), pg_user_empty_rights(array('calendars' => false, 'contacts' => false, 'forms' => false), $none), 'a right that is off asks nothing');
+	pg_assert_same(array('contacts'), pg_user_empty_rights(array('calendars' => true, 'contacts' => true), array('calendars' => '2', 'contacts' => '0')));
+}
+
+function test_panel_entry_both_user_screens_say_what_opens_nothing()
+{
+	foreach (array('add_user.php' => '$user_id', 'edit_user.php' => '$audit_user_id') as $file => $id) {
+		pg_assert_contains('foreach (pg_user_rights_warnings(' . $id . ') as $rights_warning) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
