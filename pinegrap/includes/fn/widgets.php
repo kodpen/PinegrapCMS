@@ -9027,17 +9027,17 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
 //
-// Note: requires ECOMMERCE to be active; returns empty if it is off. With no
-// order id, no such order, or an order that is not the visitor's, the widget
-// draws the not-found message with a My Account link and the page answers 404
-// with noindex (pg_sw_item_missing()).
+// Note: while the shop is off (ECOMMERCE) only the order this session has just
+// completed is drawn, without the parts whose endpoints refuse then (cancel,
+// invoice, returns); anything else returns empty. With no order id, no such
+// order, or an order that is not the visitor's, the widget draws the not-found
+// message with a My Account link and the page answers 404 with noindex
+// (pg_sw_item_missing()).
 function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array())
 {
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
-
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return '';
 
     $tree_decoded = json_decode($tree_json, true);
     if (!is_array($tree_decoded)) return '';
@@ -9091,6 +9091,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // history link with ?id=, the legacy view order page's parameter.
         $order_id = (int)$_GET['id'];
     }
+
+    $shop_off = pg_shop_off();
+    if (!pg_shop_off_order_drawn($order_id, $_SESSION['ecommerce']['completed_order_id'] ?? 0)) return '';
 
     // No order to show (no id, no such order, or not this visitor's). A tree
     // that places ^^__not_found_message^^ draws its own empty state; any
@@ -9697,10 +9700,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // re-checks ownership server-side). For guest orders the URL still
     // surfaces but the endpoint will refuse access.
     $invoice_print_url = '';
-    if (defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
+    if (!$shop_off && defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
         $invoice_print_url = OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_invoice_print.php?order_id=' . (int)$order['id'];
     }
-    $can_print_invoice = ($current_user_id > 0 && $current_user_id === (int)$order['user_id']);
+    $can_print_invoice = (!$shop_off && $current_user_id > 0 && $current_user_id === (int)$order['user_id']);
 
     // ── Legal documents ───────────────────────────────────────────────
     // The pre-information form, the distance sales contract and the KVKK
@@ -9747,7 +9750,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Designer wires the cancel button under `eo_visible_if='can_cancel'`
     // so when the gate is closed the button + form vanish from the DOM
     // instead of being rendered then disabled.
-    $_ov_cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
+    $_ov_cancel_allowed = !$shop_off && defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
     $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
@@ -9771,7 +9774,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (ECOMMERCE_ORDER_RETURNS_ALLOWED, the goods sent, the window open).
     // Both post to order_return.php, whose answer comes back through this
     // widget's messages node (liveform 'order_receipt').
-    $_ov_returns      = ($is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
+    $_ov_returns      = (!$shop_off && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
     $_ov_return_form  = '';
     $_ov_return_rows  = array('order.returns' => array(), 'order.return_lines' => array(),
                               'order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
