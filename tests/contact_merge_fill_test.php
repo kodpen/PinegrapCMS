@@ -170,3 +170,18 @@ function test_contact_merge_keeps_a_picture_with_its_file()
 	pg_assert_same(array(), pg_contact_merge_columns(array('image' => 'a.jpg', 'file_id' => '0'), array(array('image' => 'b.jpg', 'file_id' => '7')), array()), 'the file of another picture is not taken');
 	pg_assert_same(array('image' => 'b.jpg', 'file_id' => '7'), pg_contact_merge_columns(array('image' => '', 'file_id' => '0'), array(array('image' => 'b.jpg', 'file_id' => '7')), array()), 'a contact without a picture gets it whole');
 }
+
+function test_contact_merge_keeps_an_iys_refusal()
+{
+	$row = function ($mobile, $email, $sms) {
+		return array('mobile_phone' => $mobile, 'iys_email_status' => $email, 'iys_sms_status' => $sms);
+	};
+	$merge = function (array $keep, array $other) {
+		return pg_contact_merge_columns($keep, array($other), array());
+	};
+
+	pg_assert_same(array('iys_email_status' => 'refused', 'iys_sms_status' => 'refused'), $merge($row('0532 111 22 33', 'approved', 'approved'), $row('+905321112233', 'refused', 'refused')), 'a refusal of the same address and number wins');
+	pg_assert_same(array(), $merge($row('0532 111 22 33', 'refused', 'refused'), $row('0532 111 22 33', 'approved', 'approved')), 'an approval does not lift one');
+	pg_assert_same(array(), $merge($row('0532 111 22 33', 'approved', ''), $row('0533 999 88 77', 'approved', 'approved')), 'the answer about another number is not taken');
+	pg_assert_same(array('mobile_phone' => '0533 999 88 77', 'iys_sms_status' => 'approved'), $merge($row('', 'approved', ''), $row('0533 999 88 77', 'approved', 'approved')), 'a number comes with its own answer');
+}

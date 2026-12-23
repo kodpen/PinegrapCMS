@@ -812,13 +812,61 @@ function pg_contact_merge_set(array $keep, array $merged, array $columns, $weak)
 }
 
 /**
+ * What IYS last said, for the contact that stays: a refusal of any of the
+ * contacts wins over an approval. The e-mail answer is about the address,
+ * which the contacts share; the SMS answer is about a mobile number, so only
+ * the contacts with the number that stays are asked. Pure.
+ *
+ * @param array  $keep
+ * @param array  $merged newest first
+ * @param string $mobile the mobile number the contact has after the merge
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_iys(array $keep, array $merged, $mobile)
+{
+    $number = function ($value) {
+        $plain = pg_sms_number($value);
+
+        return ($plain !== '') ? $plain : trim((string) $value);
+    };
+    $changed = array();
+
+    foreach (array('iys_email_status', 'iys_sms_status') as $column) {
+        if (!array_key_exists($column, $keep)) {
+            continue;
+        }
+
+        $answer = '';
+
+        foreach (array_merge(array($keep), $merged) as $row) {
+            $said = (string) ($row[$column] ?? '');
+
+            if (($column === 'iys_sms_status') && ($number($row['mobile_phone'] ?? '') !== $number($mobile))) {
+                continue;
+            }
+
+            if (($said === 'refused') || ($answer === '')) {
+                $answer = $said;
+            }
+        }
+
+        if ($answer !== (string) $keep[$column]) {
+            $changed[$column] = $answer;
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * The columns a merge writes to the contact that stays: its blank columns
  * from the merged contacts (pg_contact_merge_filled_columns()), and the
  * columns that only mean something together, taken together: the membership
  * that runs longest (a merge never shortens what the person had, and an
  * empty date beside a member id is a membership without an end), the
  * affiliate registration with the best standing, the picture's address with
- * its file, each address and the tax number with its office. Pure.
+ * its file, each address, the tax number with its office, and the IYS
+ * answers (pg_contact_merge_iys()). Pure.
  *
  * @param array $keep
  * @param array $merged  newest first
@@ -848,7 +896,9 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         $together = array_merge($together, $columns);
     }
 
-    return $changed + pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together));
+    $changed += pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together, array('iys_email_status', 'iys_sms_status')));
+
+    return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''));
 }
 
 /**
