@@ -22,7 +22,7 @@ module: address_lengths
 - More than both lines hold: the delivery address is written whole to the site log (the activity log). Not to the package's note (`last_error`): a note takes the package out of the shipment report.
 
 ## What is left?
-- Still 50 (#17946): the marketplace split (`mp_order_address_lines()`), the boxes of `get_shipping_address_and_arrival.php`, the Site API's contact fields (`includes/api/schema.php`), the Workspace's contact change (`includes/workspace/changes.php`) and the 50 the designer's cards write.
+- Still 50 (#17946): the marketplace split (`mp_order_address_lines()`), the Site API's contact fields (`includes/api/schema.php`), the Workspace's contact change (`includes/workspace/changes.php`) and the 50 the designer's cards write.
 
 ## What does a carrier or a payment service with a shorter limit do?
 - The whole address goes out or nothing does: `pg_address_carrier_limit_error()` tells the shop before the call. Basit Kargo 200, Aras 250 (the driver's own number, Aras states none), Shippo 121 + 100 in two lines (`pg_address_lines_fit()` moves the rest to the second), PayTR 400 (the payment is refused with a sentence).

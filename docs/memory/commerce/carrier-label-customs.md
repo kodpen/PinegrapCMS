@@ -13,7 +13,7 @@ module: product_customs
 - `pg_label_settings_decide()` marks a bad default through `pg_label_customs_settings_problems()` (the C1 parsers `pg_product_hs_code_parse()`, `pg_product_origin_country_parse()`), for every driver that has the fields.
 
 ## How is a line declared?
-- `pg_shipment_label_shipment()` gives `goods`: every line's `name` (Product Name, the SKU only for a deleted product: product-customs-hunt.md), `quantity`, `price` (order_items.price, minor units, `round()`), `weight` (kg a unit, from pounds), `hs_code`, `origin_country` (only when `pg_product_customs_ready()`), outbound and return.
+- `pg_shipment_label_shipment()` gives `goods`: every line's `name` (Product Name, the SKU only for a deleted product: product-customs-hunt.md), `quantity`, `price` (order_items.price less its share of the order discount, `pg_shipment_label_items_as_paid()`, minor units), `weight` (kg a unit, from pounds), `hs_code`, `origin_country` (only when `pg_product_customs_ready()`), outbound and return.
 - The shipment's `currency` is the one the line prices are in: `orders.charged_currency` when set (a marketplace order abroad), else the base currency (#13867).
 - `pg_label_customs_lines($goods, $defaults, $parcel_weight)` (pure, carrier-neutral, C3 Sendcloud reuses it): the product's valid value first, the shop default second (a stored value the screen would refuse counts as empty); no HS code or no origin anywhere refuses with a translated reason naming the product, never a guessed code; name folded and cut to 100 characters (multibyte safe); a weightless line shares what the parcel weighs beyond the known lines, at least 0.01 kg a unit. Answer: ok, error, lines (name, quantity, unit_price, unit_weight, hs_code, origin_country).
 
