@@ -21,6 +21,7 @@ description: A supplier's invoice found wrong after it was paid, followed from t
 
 ## What was left?
 - #18854 and #18845: a move larger than the stock, and its cancel.
-- The issues opened by this hunt: a supplier's refund at another rate, goods given back after some were sold and entered again, and a cent of VAT over returns in parts.
+- Goods given back after some were sold and entered again: the return says the missing pieces, a stock count corrects them (`erp-stock-shortage-message.md`).
+- The issues opened by this hunt: a supplier's refund at another rate, and a cent of VAT over returns in parts.
 
 Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md
