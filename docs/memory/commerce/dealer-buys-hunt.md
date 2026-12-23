@@ -1,6 +1,6 @@
 ---
 name: dealer-buys-hunt
-description: Bug hunt of a dealer who buys at their own prices (2026-12-23, PR #18739): the agreed price on every page, in the cart, at the counter and on the invoice; what was fixed, what read clean, what was left
+description: Bug hunt of a dealer who buys at their own prices (2026-12-23, PR #18739): pages, cart, offers, markets, order and invoice; what was fixed, read clean and left
 module: market_cart
 ---
 
