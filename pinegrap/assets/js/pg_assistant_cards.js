@@ -634,7 +634,7 @@
         var row = el("div", "pg-assistant-links");
 
         if (item.stopped) {
-            var why = el("p", "pg-text-meta pg-assistant-leave-line");
+            var why = el("p", "pg-text-meta pg-assistant-leave-line pg-assistant-card-done is-trouble");
             why.appendChild(icon("bi-pause-circle"));
             why.appendChild(el("span", "", item.stopped));
             out.appendChild(why);
