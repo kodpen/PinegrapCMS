@@ -376,21 +376,19 @@ function pg_order_card_rate_for($order_id)
         return 1.0;
     }
 
+    // Read now, not as the request first found it: a placed order spends its
+    // cards, and this request may have begun before a move.
+    if ((string) pg_base_move_read() === '') {
+        $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+
+        return $order ? pg_order_card_rate($order) : 1.0;
+    }
+
     // While the base moves, whether the order was placed before it counts.
     $order = db_item("SELECT id, status, order_date, charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if (!$order) {
         return 1.0;
-    }
-
-    // A placed order spends its cards, so a move this request began before
-    // is asked for.
-    $moved = ((string) $order['status'] === 'incomplete')
-        ? (pg_config_text('base_currency_move') !== '') || (pg_base_move_old_request(false) !== null)
-        : (string) pg_base_move_read() !== '';
-
-    if (!$moved) {
-        return pg_order_card_rate($order);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_balances.php');
