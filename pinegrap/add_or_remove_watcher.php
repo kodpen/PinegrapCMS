@@ -204,7 +204,7 @@ if ($management == TRUE) {
                         // If this user has the same e-mail address as the connect-to-contact e-mail address
                         // field value for this submitted form, then the user has access to manage watchers.
                         // A submission without that field gives no row: no address, no match.
-                        if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                             $watcher_management_access = TRUE;
                         }
                     }
@@ -474,7 +474,7 @@ if ($management == TRUE) {
 
                         // If this user has the same e-mail address as the connect-to-contact e-mail address
                         // field value for this submitted form, then the user has view access.
-                        if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                             $view_access = true;
 
                         // Otherwise this user is not the submitter, but if they are a watcher,
@@ -486,7 +486,7 @@ if ($management == TRUE) {
                                 WHERE
                                     (
                                         (user_id = '" . USER_ID . "')
-                                        OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
                                     )
                                     AND (page_id = '" . escape($page_id) . "')
                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -521,7 +521,7 @@ if ($management == TRUE) {
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            (string) USER_EMAIL_ADDRESS,
+            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
@@ -574,7 +574,7 @@ if ($management == TRUE) {
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            (string) USER_EMAIL_ADDRESS,
+            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
@@ -600,7 +600,7 @@ if ($management == TRUE) {
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            (string) USER_EMAIL_ADDRESS,
+            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');

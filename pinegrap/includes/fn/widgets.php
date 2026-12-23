@@ -2343,7 +2343,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             if (!$viewer_filter_editor || !$edit_custom_form_access) {
                 $clauses = array();
                 $uid     = $viewer['id'];
-                $umail   = $viewer['email'];
+                // Only a proven address counts as the submitter's or a watcher's.
+                $umail   = pg_proven_email_address($uid, $viewer['email']);
 
                 if ($viewer_filter_submitter) {
                     $clauses[] = "(forms.user_id = '" . e($uid) . "')";
@@ -2775,7 +2776,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
  * applies the legacy form item view's submitter security rule for rule
  * (get_page_content.php, add_comment.php): the visitor who submitted it in
  * this browser session; signed in, anybody who may edit the custom form, its
- * form editor, its submitter, the owner of the address in its
+ * form editor, its submitter, the account whose proven address is in its
  * connect-to-contact email field, and a watcher of the record on this
  * detail page.
  *
@@ -2811,19 +2812,18 @@ function pg_sw_submitted_form_visible($form, $access_control, $detail_page_id = 
     $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$form['page_id'] . "' LIMIT 1");
     if ($folder !== null && $folder !== '' && check_edit_access($folder)) return true;
 
-    $email = $viewer['email'];
-    if ($email === '') return false;
-    $submitter_email = db_value(
+    $email = pg_proven_email_address($user_id, $viewer['email']);
+    $submitter_email = ($email === '') ? '' : db_value(
         "SELECT form_data.data FROM form_data
          LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . (int)$form['id'] . "'
            AND form_fields.contact_field = 'email_address'
          LIMIT 1");
-    if ($submitter_email !== null && mb_strtolower((string)$submitter_email) === mb_strtolower($email)) return true;
+    if (pg_email_address_matches($email, $submitter_email)) return true;
 
     return (int)$detail_page_id > 0 && (int)db_value(
         "SELECT COUNT(*) FROM watchers
-         WHERE (user_id = '" . $user_id . "' OR email_address = '" . e($email) . "')
+         WHERE (user_id = '" . $user_id . "' OR " . pg_viewer_email_match_sql('email_address', $email) . ")
            AND page_id = '" . (int)$detail_page_id . "'
            AND item_id = '" . (int)$form['id'] . "'
            AND item_type = 'submitted_form'") > 0;

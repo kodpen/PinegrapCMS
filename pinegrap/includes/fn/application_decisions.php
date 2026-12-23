@@ -577,11 +577,11 @@ function pg_application_result_html(array $submitted_form)
     }
 
     // Only the submitter: by this browser session, the account that sent it,
-    // or the account whose address is the form's contact e-mail.
+    // or the account whose proven address is the form's contact e-mail.
     $codes = $_SESSION['software']['submitted_form_reference_codes'] ?? array();
     $submitter = (is_array($codes) && in_array($submitted_form['reference_code'], $codes, true))
         || (USER_LOGGED_IN && ((int) USER_ID > 0) && ((int) USER_ID === (int) $submitted_form['submitter_id']))
-        || (USER_LOGGED_IN && pg_email_address_matches(USER_EMAIL_ADDRESS, (string) get_submitter_email_address((int) $submitted_form['id'])));
+        || (USER_LOGGED_IN && pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), (string) get_submitter_email_address((int) $submitted_form['id'])));
 
     if (!$submitter) {
         return '';

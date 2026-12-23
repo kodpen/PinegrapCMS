@@ -6106,8 +6106,9 @@ function pg_form_list_view_shows_results($search, $browse_enabled, $show_results
 }
 
 // Returns an SQL condition that is true when $column_sql holds the viewer's
-// e-mail address. A blank address never matches: a viewer without a stored
-// address gets a condition that is always false, and a blank column value
+// e-mail address. Callers give the viewer's proven address
+// (pg_proven_email_address()). A blank address never matches: a viewer
+// without a stored or a proven address gets a condition that is always false, and a blank column value
 // (a record without a contact e-mail, a watcher row stored by user id) is
 // never taken as the viewer's address.
 function pg_viewer_email_match_sql($column_sql, $email_address)

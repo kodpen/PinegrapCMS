@@ -851,7 +851,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
 
                                         // If this user has the same e-mail address as the connect-to-contact e-mail address
                                         // field value for this submitted form, then the user has view access.
-                                        if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                                             $attachment_access = true;
                                             break;
 
@@ -864,7 +864,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                                 WHERE
                                                     (
                                                         (user_id = '" . USER_ID . "')
-                                                        OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
                                                     )
                                                     AND (page_id = '" . $comment['page_id'] . "')
                                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -996,7 +996,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
 
                                     // If this user has the same e-mail address as the connect-to-contact e-mail address
                                     // field value for this submitted form, then the user has view access.
-                                    if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                                    if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                                         $attachment_access = true;
                                         break;
                                     }
@@ -1011,7 +1011,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                             WHERE
                                                 (
                                                     (user_id = '" . USER_ID . "')
-                                                    OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                                    OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
                                                 )
                                                 AND (page_id = '" . $form_list_view['form_item_view_page_id'] . "')
                                                 AND (item_id = '" . $submitted_form['id'] . "')
@@ -1090,7 +1090,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
 
                                         // If this user has the same e-mail address as the connect-to-contact e-mail address
                                         // field value for this submitted form, then the user has view access.
-                                        if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                                             $attachment_access = true;
                                             break;
 
@@ -1103,7 +1103,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                                 WHERE
                                                     (
                                                         (user_id = '" . USER_ID . "')
-                                                        OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
                                                     )
                                                     AND (page_id = '" . $form_item_view['page_id'] . "')
                                                     AND (item_id = '" . $submitted_form['id'] . "')
