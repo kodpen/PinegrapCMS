@@ -66,3 +66,11 @@ function test_reader_language_comment_mails()
 		reader_language_test_inside($function, '$body = pg_staff_lang(', ' = get_page_content(', $function . ': the page');
 	}
 }
+
+// A low score's task and channel line are read by staff; the request is the
+// customer's answer.
+function test_reader_language_survey_follow_up()
+{
+	reader_language_test_inside('pg_feedback_followup_start', '$input = pg_staff_lang(', 'pg_feedback_followup_input(', 'the task');
+	reader_language_test_inside('pg_feedback_followup_start', "(int) \$channel['id'], pg_staff_lang(", 'pg_feedback_followup_line(', 'the channel\'s line');
+}
