@@ -334,6 +334,17 @@
         if (data.warning && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-warning", data.warning));
         }
+        // A product goes on sale without a picture: said, never asked.
+        if (data.picture && data.status === "pending") {
+            var bare = el("p", "pg-text-meta pg-assistant-card-warning", data.picture.text);
+            if (data.picture.url) {
+                var way = el("a", "", data.picture.link);
+                way.href = data.picture.url;
+                bare.appendChild(document.createTextNode(" "));
+                bare.appendChild(way);
+            }
+            node.appendChild(bare);
+        }
         // A leave stands for the job, and this one is asked all the same.
         if (data.asks && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
