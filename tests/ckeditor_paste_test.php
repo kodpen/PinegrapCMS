@@ -140,10 +140,38 @@ function test_ckeditor_paste_config()
 	$config = pg_ckeditor_paste_config(true);
 
 	pg_assert_same(1, preg_match('/^pgPaste: (\{.*\}),$/s', $config, $found), 'one config line');
-	pg_assert_same(array('pictures', 'docsPictures', 'links'), array_keys(json_decode($found[1], true)), 'the texts');
+	pg_assert_same(array('pictures', 'docsPictures', 'links', 'comments'), array_keys(json_decode($found[1], true)), 'the texts');
 	pg_assert_true($config !== pg_ckeditor_paste_config(false), 'an editor without upload does not name the Image button');
 	pg_assert_true(strpos($config, '</') === false, 'safe inside a script');
 
 	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/editor.php');
 	pg_assert_contains("pg_ckeditor_paste_config(\$output_filebrowser_properties !== '')", $code, 'get_wysiwyg_editor_code() prints it');
+}
+
+// Word's comments, their marks and tracked deletions never reach the page.
+function test_ckeditor_paste_word_comments()
+{
+	$out = ckeditor_paste_test_run('
+		var left = {}, none = {};
+		return [
+			clean(el("div", {}, [
+				el("p", {}, ["Metin ", el("a", {}, ["yorumlu"]), el("a", { "class": "msocomanchor", href: "#_msocom_1" }, ["[A1]"]),
+					el("del", { cite: "mailto:Ali" }, ["eski"]), el("ins", { cite: "mailto:Ali" }, ["yeni"])]),
+				el("hr", { "class": "msocomoff" }),
+				el("div", { "class": "msocomtxt", id: "_com_1" }, [el("p", { "class": "MsoCommentText" }, ["gizli"])])
+			]), left),
+			left,
+			clean(el("p", {}, [el("del", {}, ["100 TL"]), " 80 TL"]), none),
+			Object.keys(none).length
+		];
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('<div><p>Metin yorumluyeni</p></div>', $out[0], 'only the text itself');
+	pg_assert_same(array('comments' => true), $out[1], 'the writer is told');
+	pg_assert_same('<p><del>100 TL</del> 80 TL</p>', $out[2], 'a struck-out price on a web page stays');
+	pg_assert_same(0, $out[3], 'with nothing said');
 }

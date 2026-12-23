@@ -411,6 +411,26 @@
                 $: function (element) {
                     var attributes = element.attributes;
 
+                    // Word prints a comment as a block at the end of the
+                    // text and a mark in it, and deleted text as <del>.
+                    if (/(?:^|\s)(?:msocom(?:txt|off|anchor)|MsoComment(?:Text|Reference|Subject))(?:\s|$)/i.test(attributes['class'] || '')
+                        || (element.name === 'del' && /^mailto:/i.test(attributes.cite || ''))) {
+                        left.comments = true;
+                        return false;
+                    }
+
+                    if (element.name === 'ins' && /^mailto:/i.test(attributes.cite || '')) {
+                        delete element.name;
+                        return element;
+                    }
+
+                    // The commented words stand in an <a> without an
+                    // address, which a site draws as a link.
+                    if (element.name === 'a' && !attributes.href && !attributes.name && !attributes.id) {
+                        delete element.name;
+                        return element;
+                    }
+
                     if (element.name === 'img' && privatePicture(attributes.src || '')) {
                         left.pictures = true;
                         return false;

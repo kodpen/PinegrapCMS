@@ -417,6 +417,7 @@ function pg_ckeditor_paste_config($upload)
         'pictures'     => $pictures,
         'docsPictures' => lang('The pictures copied from Google Docs are still kept by Google and can disappear later. To keep them, add them with the Image button.'),
         'links'        => lang('Links to files on your computer were removed; their text stayed.'),
+        'comments'     => lang('Word comments and deleted text were left out.'),
     ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . ',';
 }
 
