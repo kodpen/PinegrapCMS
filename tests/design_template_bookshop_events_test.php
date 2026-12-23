@@ -170,11 +170,13 @@ function test_bookshop_events_lists()
 		$page = _bookshop_events_page($want[0]);
 		pg_assert_contains('"templateWidget":"' . $key . '"', json_encode($page['tree']), $key . ': placed on ' . $want[0]);
 	}
-	// The installer's preview draws both pages from their trees, the sample
-	// card repeated.
+	// The installer's preview draws both pages from their trees, a card for
+	// each sample event.
+	$tpl_records = _bookshop_events_page('event_new')['form']['sample_records'];
 	foreach (array('home', 'events') as $key) {
 		$html = pg_design_template_preview_html('pinegrap-bookshop', $key);
-		pg_assert_true(substr_count($html, h(lang('Poems after Dark'))) >= 3, $key . ': the preview shows the sample event');
+		$titles = array_filter(array_column($tpl_records, 'title'), function ($title) use ($html) { return strpos($html, h($title)) !== false; });
+		pg_assert_true(count($titles) >= 2, $key . ': the preview shows different sample events');
 		pg_assert_false(strpos(preg_replace('/href="[^"]*"/', '', $html), '^^') !== false, $key . ': no ^^ outside an address');
 	}
 	pg_assert_contains('{{page:event_new}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar opens the New Event page');
