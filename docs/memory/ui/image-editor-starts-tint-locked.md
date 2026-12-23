@@ -6,10 +6,10 @@ module: image_editor
 
 ## Why does a tint over a "Your picture" box open locked?
 - A click picks the topmost visible, unlocked layer (`M.hitLayer()`). In "Duotone quote" a rectangle in multiply lies over the whole box, so a click on the canvas always picked "Box 1" and Select's panel never offered "Choose a picture"; the box was reached only through Layers (#19002).
-- A shape of a design that covers a whole "Your picture" box lying under it opens with `locked: true` (`coversSlot()` in `startDocument()`, `pg_image_editor_starts.js`). A locked layer lets the press through to what lies under it; what is drawn does not change, so the tint stays over the picture, before and after the box is filled, in the saved image and when the file is opened again.
+- A rectangle of a design that covers a whole "Your picture" box lying under it opens with `locked: true` (`coversSlot()` in `startDocument()`, `pg_image_editor_starts.js`). A locked layer lets the press through to what lies under it; what is drawn does not change, so the tint stays over the picture, before and after the box is filled, in the saved image and when the file is opened again.
 - The rule is read from the boxes' places, not from a field of the design file: a design added later needs nothing for it.
 - To change the tint's colour, a person unlocks it in Layers.
-- A shape over only a part of the box (the glass card of "Event on glass") stays unlocked: the box is picked beside it.
+- A shape over only a part of the box (the glass card of "Glass card over a photo") stays unlocked: the box is picked beside it.
 
 ## What about a canvas saved earlier?
 - It stays as it is: only a design being opened is given the lock, never a saved document. There the box is picked in Layers, or the tint is locked by hand.
