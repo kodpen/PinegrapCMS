@@ -25,7 +25,7 @@ module: carrier_labels
 - Price quotes for checkout (`rate`): `carrier-label-rate.md`; their use at checkout: `shipping-label-checkout-rate.md`.
 - Customs, carrier-neutral lines and Shippo's declaration: `carrier-label-customs.md`; Sendcloud's: `carrier-label-sendcloud-customs.md`.
 - One file per driver, `includes/shipping/<key>.php`:
-  - Turkey: `carrier-label-geliver.md`, `carrier-label-basitkargo.md` (and SVG labels), `carrier-label-kargonomi.md`, `carrier-label-aras.md`; the district they send: `tr-district-carriers.md`.
+  - Turkey: `carrier-label-geliver.md`, `carrier-label-basitkargo.md` (and SVG labels), `carrier-label-kargonomi.md`, `carrier-label-aras.md`; the district they send: `tr-district-carriers.md`; the company: `carrier-label-recipient-company.md`.
   - Abroad: `carrier-label-shippo.md`, `carrier-label-sendcloud.md`, its customer returns `carrier-label-sendcloud-returns.md`.
 - Status: the hourly poll `shipment-tracking.md` (a label not scanned yet: `carrier-label-track-not-scanned.md`), webhooks `carrier-webhook.md`; pickups per driver `shipment-label-pickup-drivers.md`.
 

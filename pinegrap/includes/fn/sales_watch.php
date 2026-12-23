@@ -1460,7 +1460,7 @@ function pg_sales_watch_price_history_sql(array $ids, $start)
     $start = (int) $start;
     $written = "((source IS NULL) OR (source <> 'offer'))";
 
-    return "SELECT product_id, price, changed_at
+    return "SELECT product_id, price, currency, changed_at
             FROM product_price_history
             WHERE
                 (id IN (
@@ -1585,7 +1585,11 @@ function pg_sales_watch_price_flagged($now, $share)
 
     if (function_exists('pg_price_history_ready') && pg_price_history_ready()) {
 
+        // Prices of before a move to another base currency at the move's rate.
+        $move = pg_price_history_move();
+
         foreach ((array) db_items(pg_sales_watch_price_history_sql(array_keys($products), $start)) as $row) {
+            $row = pg_price_history_rebased($row, $move, pg_price_history_currency());
             $rows[(int) $row['product_id']][] = array('changed_at' => (int) $row['changed_at'], 'price' => (int) $row['price']);
         }
     }
@@ -1632,7 +1636,9 @@ function pg_sales_watch_price_check($now)
 
     $now = (int) $now;
 
-    if (!$settings['price_error'] || ($settings['paused_until'] > $now)) {
+    // During a move to another base currency a price and a cost may be in two
+    // currencies, and a product closed for it.
+    if (!$settings['price_error'] || ($settings['paused_until'] > $now) || pg_base_move_waits('erp')) {
         return array();
     }
 

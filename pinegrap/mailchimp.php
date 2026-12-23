@@ -85,10 +85,16 @@ function mailchimp_sync() {
     // start until it was cleared by hand.
     try {
 
-        $response = mailchimp_sync_products();
+        // Nothing with a price while the shop moves to another base currency;
+        // the products it converts are sent afterwards by their timestamp.
+        $response = array('status' => 'success');
 
-        if ($response['status'] != 'error') {
-            $response = mailchimp_sync_orders();
+        if (!pg_base_move_waits()) {
+            $response = mailchimp_sync_products();
+
+            if ($response['status'] != 'error') {
+                $response = mailchimp_sync_orders();
+            }
         }
 
         // Site opt-outs are sent whatever the products and orders did: an order
@@ -1118,52 +1124,10 @@ function mailchimp_sync_orders() {
             continue;
         }
 
-        $self = false;
-        $gift = false;
+        // Get the SELF_GIFT value for just this order, from the names of its recipients.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
 
-        // If there is no recipient for this order, then let's consider that a myself order, because
-        // that means there were no shippable items in the order.  Only non-shippable items.
-        if (!db("SELECT id FROM ship_tos WHERE order_id = '" . e($order['id']) . "' LIMIT 1")) {
-
-            $self = true;
-
-        // Otherwise there is at least one recipient for this order, so determine recipient types.
-        } else {
-
-            // If there is a myself recipient for this order, then remember that.
-            if (db("
-                SELECT id FROM ship_tos
-                WHERE
-                    order_id = '" . e($order['id']) . "'
-                    AND ship_to_name = 'myself'
-                LIMIT 1")
-            ) {
-                $self = true;
-            }
-
-            // If there is a gift recipient for this order, then remember that.
-            if (db("
-                SELECT id FROM ship_tos
-                WHERE
-                    order_id = '" . e($order['id']) . "'
-                    AND ship_to_name != 'myself'
-                LIMIT 1")
-            ) {
-                $gift = true;
-            }
-        }
-
-        // Get the SELF_GIFT value for just this order.
-
-        if ($self and $gift) {
-            $order_self_gift = 'B';
-
-        } else if ($self) {
-            $order_self_gift = 'S';
-
-        } else if ($gift) {
-            $order_self_gift = 'G';
-        }
+        $order_self_gift = pg_own_recipient_mix(db_values("SELECT ship_to_name FROM ship_tos WHERE order_id = '" . e($order['id']) . "'"));
 
         // Now determine the new SELF_GIFT value, when taking into account the old value.
 

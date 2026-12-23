@@ -475,9 +475,13 @@ function pg_market_cart_sync()
         return false;
     }
 
+    // Asked before the cart is priced: while the move has not converted the
+    // prices the cart gets no note, and is priced again at its next reading.
+    $waits = $behind && pg_base_move_part_open(pg_base_move_now(), 'catalogue');
+
     pg_market_cart_rework($order_id);
 
-    if ($behind) {
+    if ($behind && !$waits) {
         pg_base_move_cart_note($order_id, $moved_at, true);
     }
 
@@ -517,8 +521,15 @@ function pg_market_cart_point($order_id)
 
     db_q("UPDATE orders SET market_id = ?, charged_currency = ?, charged_rate = ? WHERE id = ? AND status = 'incomplete'",
         array((string) $target['market_id'], $target['currency'], $target['rate'], (string) $order_id));
+    $written = (mysqli_affected_rows(db::$con) === 1);
 
     pg_market_cart_forget($order_id);
+
+    // A cart that waited for a payment in the shop's former base currency.
+    if ($written && (pg_order_currency_code($row['charged_currency']) !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_catalogue.php');
+        pg_base_move_catalogue_cart($order_id, $row['charged_currency'], $target['currency']);
+    }
 
     return true;
 }

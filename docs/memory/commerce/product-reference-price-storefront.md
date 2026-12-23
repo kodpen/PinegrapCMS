@@ -17,7 +17,7 @@ description: Reference price on the storefront: __reference_price / __reference_
 ## How is a page read?
 - `pg_price_reference_page($items, $now)`: `$items` is id => `price` shown (minor units, rounded) and `reduced`. At most two statements per page, never per product: `pg_price_history_page_since_sql()` (the oldest start of a reduced product's current price) and one `pg_price_history_window_sql()` from that moment minus the rule's days to now.
 - Rows are grouped by product; each product's end comes from `pg_price_history_reference_window_end()`, then `pg_price_history_reference()`. Under `manual` one `compare_at_price` read instead, behind `pg_compare_at_price_ready()`.
-- Both readers skip rows of another currency than the base (price-history-hunt.md).
+- Both readers skip rows of another currency (base-currency-move-catalogue-job.md).
 - `pg_price_history_reference_window_end($rows, $now, $current)`: the newest row at or before now starts the current price; when the row before it is higher, the window ends at that row's `changed_at`, else now (product-reference-price-decisions.md). A row stamped after now is ignored.
 - When the price shown (`$current`, passed by `pg_price_reference_page()`) is not the newest row's, it began after that row and the window ends now: a deeper or directly following offer reaches the history up to an hour late, and the earlier reduction's start gave a lowest above that reduction's price (#12710).
 - The listing reads once for the page; the product page once for the variant group (or the product alone), its related cards once more.

@@ -2793,10 +2793,13 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
                 'from_email_address' => $from_email_address,
                 'from_name' => (defined('TITLE') && TITLE != '') ? TITLE : lang('Live Support'),
                 'reply_to' => $reply_to,
-                'subject' => lang('New site chat message'),
+                'subject' => pg_log_lang(array('string' => 'New site chat message')),
                 // The conversation itself on the chat page, as the push
                 // banners lead (pg_chat_unread_for_push()).
-                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id']
+                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id'],
+                // The visitor's first message does not wait on the mail server.
+                'source' => 'system',
+                'queue' => true
             ));
         }
     }

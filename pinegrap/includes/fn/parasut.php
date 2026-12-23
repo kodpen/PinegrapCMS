@@ -2553,7 +2553,7 @@ function parasut_currency_code($currency)
  * labelled with that currency in Paraşüt's code (parasut_currency_code()).
  * For a currency Paraşüt does not take, the card opens without a sales
  * price: a price labelled in another currency would be wrong, and invoice
- * lines carry their own prices.
+ * lines carry their own prices. So does a product whose price is null.
  *
  * The opening stock is the stock before the document the card is opened
  * for: Pinegrap's count plus what the sale behind that document already
@@ -2607,7 +2607,7 @@ function parasut_product_attributes($product, $taken_out = 0, $currency = null, 
         'inventory_tracking' => $track_stock,
     ];
 
-    if ($currency_code === '') {
+    if (($currency_code === '') || !isset($product['price'])) {
         unset($attributes['list_price'], $attributes['currency']);
     }
 
@@ -2858,6 +2858,12 @@ function parasut_sync_product($product_id, $token, $taken_out = 0, $vat_rate = n
     // forgotten by the press its create was refused for (_parasut_forget_kept_id()).
     if ($product['parasut_product_id']) {
         return ['success' => true, 'parasut_product_id' => $product['parasut_product_id'], 'track_stock' => $track_stock, 'error' => ''];
+    }
+
+    // Until the shop's move to another base currency has converted the prices
+    // the card opens without one.
+    if (pg_base_move_waits()) {
+        $product['price'] = null;
     }
 
     $body = [

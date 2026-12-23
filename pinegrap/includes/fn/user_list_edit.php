@@ -399,6 +399,8 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
         // owns pass on after the write.
         $was_in_team = ($field === 'role') && pg_user_ws_in_team($user_id);
 
+        $was_in_panel = pg_panel_entry_open($user_id);
+
         // The column comes from pg_user_quick_change(), never from the request.
         // A new address ends a pending reset link that went to the old one.
         $updated = db_q(
@@ -433,6 +435,14 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
         }
 
         pg_audit_record('update', 'user', $user_id, $audit_before);
+
+        // A member raised to the panel, by the role or by a right, starts with
+        // the notifications kept so far read, as on the user screen
+        // (edit_user.php).
+        if (!$was_in_panel && pg_panel_entry_open($user_id)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+            pg_notification_seed_user($user_id);
+        }
 
         // The session keeps its own copy of the username from sign-in.
         if (($field === 'username') && ($user_id === (int) $user['id'])) {

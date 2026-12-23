@@ -102,8 +102,9 @@ function test_product_screen_tax_rate_help_has_the_panel_decimal_mark()
 {
 	$body = pg_price_was_body('pg_pb_render_product_screen');
 
-	pg_assert_contains("'vars'   => str_replace('.', pg_number_separators()['decimal'], \$output_tax_rate_placeholder)", $body, 'the sentence follows the panel language');
-	pg_assert_contains('placeholder="\' . h($output_tax_rate_placeholder) . \'"', $body, 'the number box keeps the point');
+	pg_assert_contains("return str_replace('.', pg_number_separators()['decimal'], format_tax_rate(\$rate));", $body, 'a rate is written in the panel language');
+	pg_assert_contains("'vars'   => \$output_tax_rate_placeholder", $body, 'the sentence follows the panel language');
+	pg_assert_contains('placeholder="\' . h($output_tax_rate_placeholder) . \'"', $body, 'the text box shows the same figure');
 }
 
 function test_price_was_removed_option_is_not_written_again()
