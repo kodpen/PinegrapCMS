@@ -1488,7 +1488,7 @@ foreach ((($search_index_state['stage'] === 'designer') && !$search_index_stoppe
             pg_error_throws($saved_error_throws);
         }
 
-        $pretty = pg_sw_form_pretty_urls($form_page_id);
+        $pretty = pg_sw_record_named_on_page($detail_page_id, $form_page_id);
 
         foreach ((array) $records as $record) {
             // Out of time after the record before: the host is paused there.

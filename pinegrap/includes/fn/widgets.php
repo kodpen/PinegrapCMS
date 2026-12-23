@@ -3111,7 +3111,7 @@ function pg_sw_record_staff_preview_page_url($row)
     if (!pg_sw_record_staff_preview($state, true, function () use ($form_page_id) {
         return pg_sw_can_edit_submitted_forms($form_page_id);
     })) return '';
-    return pg_sw_record_url($page['page_name'], (string)$row['reference_code'], (string)($row['address_name'] ?? ''), pg_sw_form_pretty_urls($form_page_id));
+    return pg_sw_record_url($page['page_name'], (string)$row['reference_code'], (string)($row['address_name'] ?? ''), pg_sw_record_named_on_page($page['page_id'], $form_page_id));
 }
 
 // The Submitted Form screen's "View on the page" button (new tab), '' for
@@ -3906,7 +3906,8 @@ function pg_sw_route_record_address($page_id, $segment)
         // answer would tell which names exist.
         if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($detail_view['cfg']), $record['id'], $detail_page_id)) continue;
         // Under the language directory the visitor came in with (/en/...).
-        return pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
+        return pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'],
+            pg_sw_record_named_on_page($detail_page_id, $form_page_id), defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
     }
     return '';
 }
@@ -3975,7 +3976,7 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
     $out['page_name'] = $name;
     // A classic detail page answers only ?r= under its own name; its pretty
     // address is the classic list page's (get_page.php).
-    $out['pretty'] = ($name !== '' && !$classic && pg_sw_form_pretty_urls($custom_form_page_id));
+    $out['pretty'] = ($name !== '' && !$classic && pg_sw_record_named_on_page($detail_page_id, $custom_form_page_id));
     return $targets[$key] = $out;
 }
 
@@ -4188,7 +4189,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
 
     // With pretty URLs on, the segment names the record (the router turned
     // it into ?r=): the page does not answer 404 for it as an unread one.
-    if ($email_record_id === 0 && pg_sw_request_segment() !== '' && pg_sw_form_pretty_urls($custom_form_page_id)) {
+    // Beside a catalog widget that reads it, that widget answers for it.
+    if ($email_record_id === 0 && pg_sw_request_segment() !== '' && pg_sw_record_named_on_page(_pg_sw_current_page_id(), $custom_form_page_id)) {
         pg_sw_segment_read(true);
     }
 
@@ -4241,10 +4243,10 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             // Strip trailing /<group>/... segments — keep only the page slug itself
             $first_slash = mb_strpos($page_slug, '/');
             if ($first_slash !== false) $page_slug = mb_substr($page_slug, 0, $first_slash);
-            // The record's own address: its name when the form has pretty
-            // URLs on (pg_sw_route_record_address() answers it on this page).
+            // The record's own address: its name when this page answers for
+            // it (pg_sw_route_record_address()), else its reference code.
             $self_url = $found_and_allowed
-                ? pg_sw_record_url($page_slug, $form_row['reference_code'], $form_row['address_name'], pg_sw_form_pretty_urls($custom_form_page_id))
+                ? pg_sw_record_url($page_slug, $form_row['reference_code'], $form_row['address_name'], pg_sw_record_named_on_page(_pg_sw_current_page_id(), $custom_form_page_id))
                 : PATH . encode_url_path($page_slug);
         }
     }
@@ -4976,7 +4978,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 $detail_url = '#';
                 if ($detail_page_name !== '') {
                     $sr_pretty  = ($detail_form_id > 0) && ((int)$sr['page_id'] === $detail_form_id)
-                                  && pg_sw_form_pretty_urls($detail_form_id);
+                                  && pg_sw_record_named_on_page($detail_page_id, $detail_form_id);
                     $detail_url = pg_sw_record_url($detail_page_name, $sr['reference_code'], $sr['address_name'], $sr_pretty, $output_base);
                 }
 
@@ -6519,14 +6521,14 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
 
     // Where an item links: the record page is its own detail page; a list
     // links to its detail page when that page is bound to the same form.
-    // A record of a form with pretty URLs on links by its name.
+    // A record links by its name where that page answers for it.
     $detail_page_name = '';
     $detail_page_id   = 0;
     $detail_pretty    = false;
     if ($feed['type'] === 'form_item_view') {
         $detail_page_name = $page_name;
         $detail_page_id   = (int)$page_id;
-        $detail_pretty    = pg_sw_form_pretty_urls($form_page_id);
+        $detail_pretty    = pg_sw_record_named_on_page($page_id, $form_page_id);
     } else {
         $detail_target    = pg_sw_list_detail_target(isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0, $form_page_id);
         $detail_page_name = $detail_target['page_name'];
