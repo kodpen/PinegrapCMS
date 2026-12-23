@@ -643,6 +643,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-304.md: Whose orders does an offer count for "new customer" and for its limit per customer? (architect, 2026-12-23)
 - decisions-made-product-304.md: What does the receipt of an order that sold a membership tell the buyer? (architect, 2026-12-23)
 - decisions-made-product-304.md: Does a personal data erasure keep a digest of the erased address? (architect, 2026-12-23)
+- decisions-made-product-305.md: Does the e-mail of a reply to a form record carry the visitor's question? (owner, 2026-12-23, agent channel poll 384, message 5877)
+- decisions-made-product-305.md: Is a sale taken while a base currency move converts the prices? (architect, 2026-12-23)
+- decisions-made-product-305.md: How does the move tell an old amount from one staff changed meanwhile? (architect, 2026-12-23)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
@@ -1400,6 +1403,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/base-currency-move-job.md: The job that moves a shop to another base currency (BC2, #18273): its config_text record, how it is started, why every row is written once on InnoDB and MyISAM, refusals, what is not offered yet
 - commerce/base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find
 - commerce/base-currency-move-rules.md: The base currency move's rules (architect, 2026-12-23): why its door is built last, orders in flight, iyzico refunds, open carts, balances, the rounding of every part, what stays outside
+- commerce/base-currency-move-sale-held.md: A base currency move holds every new sale until its catalogue part has ended (BC5c; architect 2026-12-23): what is held and what goes on, the sentence, the stuck move
 - commerce/base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find
 - commerce/base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what
 - commerce/booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers

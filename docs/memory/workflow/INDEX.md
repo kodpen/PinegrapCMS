@@ -311,6 +311,7 @@
 - decisions-made-product-302.md: Decisions made, product part 302 (2026-12-23, owner): a changed tax rate on a recurring ERP invoice and on a subscription renewal; a subscription whose first amount is 0
 - decisions-made-product-303.md: Decisions made, product part 303 (2026-12-23): a renamed product's old address stays 404, a copied product starts as its original; Bookings texts, "Answered", tickets of a short date
 - decisions-made-product-304.md: Decisions made, product part 304 (2026-12-23, architect): the checkout form at sign-in, who an offer counts as the same customer, a membership order's receipt, an erased address
+- decisions-made-product-305.md: Decisions made, product part 305 (2026-12-23): a form record's reply e-mail carries the visitor's message and the reference code; a base currency move holds new sales; its catalogue copy
 - decisions-made-product-31.md: Decisions list, product part 31 (2026-11-05 evening on): the image editor's move recorded by dragging, sound in an animation's video, the hole a cut leaves
 - decisions-made-product-32.md: Decisions list, product part 32 (2026-11-05 night on): a Calculate rule in the value box; a refund by lines remembers its lines; the credit refund bonus on the payment part only
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
