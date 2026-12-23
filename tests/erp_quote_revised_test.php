@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/document.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/quote_templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
 
@@ -79,4 +80,15 @@ function test_erp_quote_rate_follows_a_changed_date()
 
 	pg_assert_contains('erp_quote_rate_origin($quote) + $quote', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php'), 'erp_quote() reads it');
 	pg_assert_contains("'exchange_rate_date' => (string) (\$quote['exchange_rate_date'] ??", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php'), 'the PDF names the day of the rate');
+}
+
+// A document without a rate prints neither the rate nor a total worked out
+// with it: the PDF read "0.0000" and "$0.00".
+function test_erp_document_without_a_rate_prints_none()
+{
+	pg_assert_true(erp_document_rate_shown('EUR', '1.20000000', 'USD'));
+	pg_assert_false(erp_document_rate_shown('EUR', '0.00000000', 'USD'), 'no rate is known');
+	pg_assert_false(erp_document_rate_shown('USD', '1.00000000', 'USD'), 'the home currency');
+
+	pg_assert_contains('$is_foreign = erp_document_rate_shown(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'));
 }
