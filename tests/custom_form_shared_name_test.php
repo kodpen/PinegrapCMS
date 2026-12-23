@@ -74,3 +74,26 @@ function test_custom_form_shared_name_not_refused_by_page_settings()
 	$check = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
 	pg_assert_true(strpos($check, 'pg_cf_form_name_held_by(') !== false, 'the form name check leaves the widget pages out');
 }
+
+// A name changed on one page's own settings (Edit Page, the Page Type pane,
+// the Pages list) is the shared name changed: the widget and its other pages
+// take it, or the page would leave the form and the next save in the
+// designer would bring the old name back.
+function test_custom_form_shared_name_changed_on_a_page()
+{
+	pg_assert_true(pg_cf_form_name_spreads('Contact', 'Contact', 'Write to us'), 'a new name');
+	pg_assert_true(pg_cf_form_name_spreads('Contact', 'Contact', 'contact'), 'capitals only');
+	pg_assert_false(pg_cf_form_name_spreads('Contact', 'Contact', 'Contact'), 'the name it has');
+	pg_assert_false(pg_cf_form_name_spreads('Contact', 'Contact [2]', 'Contact [2]'), 'a numbered page saved as it was');
+	pg_assert_false(pg_cf_form_name_spreads('', 'Contact', 'Write to us'), 'no widget shares the name');
+	pg_assert_false(pg_cf_form_name_spreads('Contact', 'Contact', '  '), 'a blank name');
+
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$start = strpos($form, 'function pg_page_form_save_type_links(');
+	pg_assert_contains("pg_cf_page_form_name_spread(\$page_id, \$properties['form_name'])", substr($form, $start, 3000), 'Edit Page and the Page Type pane');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+	$start = strpos($list, 'function pg_page_quick_form_write(');
+	$body = substr($list, $start, 2600);
+	pg_assert_true(strpos($body, 'pg_cf_page_form_name_spread(') !== false && strpos($body, 'pg_cf_page_form_name_spread(') < strpos($body, 'UPDATE custom_form_pages SET form_name'), 'the Pages list, before its own row is written');
+}
