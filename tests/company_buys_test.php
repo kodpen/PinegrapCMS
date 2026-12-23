@@ -79,3 +79,19 @@ function test_company_buys_returns_name_the_company()
 		pg_assert_contains('billing_company', $source, $file . ' reads the column');
 	}
 }
+
+// The tax boxes are filled from the signed-in customer's contact, never over
+// a typed value.
+function test_company_buys_express_order_asks_the_tax_number()
+{
+	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/express_order.php');
+	pg_assert_contains('name="tax_number"', $template);
+	pg_assert_contains('name="tax_office"', $template);
+	pg_assert_true(strpos($template, 'pg_vat_tax_boxes_prepare($form)') < strpos($template, 'name="tax_number"'), 'prepared before they are drawn');
+
+	$contact = array('tax_number' => '1234567890', 'tax_office' => 'Çankaya');
+	pg_assert_same($contact, pg_vat_tax_boxes_values($contact, array()));
+	pg_assert_same(array('tax_office' => 'Çankaya'), pg_vat_tax_boxes_values($contact, array('tax_number')), 'the typed number stands');
+	pg_assert_same(array(), pg_vat_tax_boxes_values(null, array()), 'a guest');
+	pg_assert_same(array('tax_number' => '1'), pg_vat_tax_boxes_values(array('tax_number' => '1', 'tax_office' => ''), array()));
+}
