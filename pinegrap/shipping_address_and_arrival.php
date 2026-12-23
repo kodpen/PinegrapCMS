@@ -533,15 +533,24 @@ if (USER_LOGGED_IN and !$ghost and ($liveform->check_form_errors() == false) and
 ), false, false)) {
 
     // find recipient in address book
-    $query = "SELECT id FROM address_book WHERE user = ? AND ship_to_name = ?";
+    $query = "SELECT id, first_name, last_name FROM address_book WHERE user = ? AND ship_to_name = ?";
     $result = db_q($query, array((string) USER_ID, (string) $ship_to_name)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     // $row is null when the recipient is not in the address book yet.
     $address_book_id = isset($row['id']) ? $row['id'] : '';
 
+    // A present sent to somebody else leaves the customer's own entry as it is.
+    if (pg_address_book_own_left(
+        $ship_to_name,
+        array('first_name' => $liveform->get_field_value('first_name'), 'last_name' => $liveform->get_field_value('last_name')),
+        $row,
+        $address_book_id ? null : pg_address_book_account_name()
+    )) {
+        // Nothing to write: the order's recipient has the typed address.
+
     // if recipient is already in the address book, update recipient
-    if ($address_book_id) {
+    } else if ($address_book_id) {
         $sql_address_type = "";
         
         // if the address type field is enabled, then update address type in address book

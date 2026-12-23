@@ -6,7 +6,7 @@ module: cart_sign_in
 
 ## Which address does a shipping form start with?
 - `pg_checkout_saved_address()` (`includes/fn/cart_sign_in.php`) is the one rule: a signed-in customer's address book entry of the recipient's name, or null for the recipient's own (`ship_tos`).
-- It answers null while the address was typed as a guest before the sign-in and the entry is still the one of that moment. A submitted step or an edit in the address book changes the entry, and it is used again. Nothing changes for an address typed while signed in.
+- It answers null while the address was typed as a guest before the sign-in and the entry is still the one of that moment. A submitted step or an edit in the address book changes the entry, and it is used again. An address typed while signed in gives way to the entry, except a present sent to somebody else (`address-book-save.md`).
 - Values already in the form's session go first. At sign-in, the personal fields kept in the checkout form and on the order are cleared when the order's e-mail is not the account's (`pg_guest_order_forget_person()`: billing details, recipients' addresses, custom form answers; the recipient is incomplete until its method is chosen again). Lines, gift cards, the offer code and arrival dates stay.
 - With no e-mail on one of the two, or an order that was the account's before, everything stays.
 
