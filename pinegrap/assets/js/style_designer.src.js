@@ -95918,6 +95918,57 @@ const StyleDesigner = (function () {
         return _loadSnapshots().some(function (one) { return one.id === id; });
     }
 
+    // The shared components a tree places: id => the name it was placed by.
+    function _sdTreeSharedNames(node, acc) {
+        acc = acc || {};
+        if (!node) return acc;
+        if (node.type === 'shared_ref') {
+            var sid = parseInt(node.props && node.props.sharedId, 10) || 0;
+            if (sid > 0) acc[sid] = String((node.props && node.props.sharedName) || '') || ('#' + sid);
+            return acc;
+        }
+        (node.children || []).forEach(function (child) { _sdTreeSharedNames(child, acc); });
+        return acc;
+    }
+
+    // What loading a snapshot does to the shared components, once the ones it
+    // holds are in the cache: `shared` the trees to put back (a component
+    // deleted since has no row to write), `back` the names of those that
+    // differ from what the site has, `gone` the names of the deleted ones its
+    // page places.
+    function _sdSnapshotShared(snap) {
+        var out = { shared: {}, back: [], gone: [] };
+        var here = function (sid) { return !!(_sharedCache[sid] && _sharedCache[sid].tree); };
+        Object.keys(snap.shared || {}).forEach(function (sid) {
+            if (!here(sid)) return;
+            try {
+                if (_sdSharedTreeJSON(JSON.parse(snap.shared[sid])) !== _sdSharedTreeJSON(_sharedCache[sid].tree)) {
+                    out.back.push(_sharedCache[sid].name || ('#' + sid));
+                }
+                out.shared[sid] = snap.shared[sid];
+            } catch (e) {}
+        });
+        var placed = _sdTreeSharedNames(snap.tree);
+        Object.keys(placed).forEach(function (sid) { if (!here(sid)) out.gone.push(placed[sid]); });
+        return out;
+    }
+
+    // The question before a snapshot is loaded: whose design it is when it is
+    // another one's, and what `_sdSnapshotShared()` found.
+    function _sdSnapshotQuestion(snap, shared, designName) {
+        var lines = [_sdT('This will replace your current work. Are you sure?')];
+        if (snap.styleName && designName && snap.styleName !== designName) {
+            lines.push(_sdT('This snapshot was taken in the design "{var}".', snap.styleName));
+        }
+        if (shared.back.length) {
+            lines.push(_sdT('These shared components go back too; once you publish, on every page that shows them: {var}.', shared.back.join(', ')));
+        }
+        if (shared.gone.length) {
+            lines.push(_sdT('Deleted since, so they do not come back: {var}.', shared.gone.join(', ')));
+        }
+        return lines.join('\n\n');
+    }
+
     // The Variables tab's input set to a whole model: the next save writes it.
     function _sdVarsInputSet(model) {
         var input = document.getElementById('sd-style-variables');
@@ -96348,24 +96399,36 @@ const StyleDesigner = (function () {
                         ? _readAutosaveAsSnapshot()
                         : _loadSnapshots().filter(function(s) { return s.id === id; })[0];
                     if (!snap) return;
-                    if (!window.confirm(_sdT('This will replace your current work. Are you sure?'))) return;
-                    // saveState() captures the current state (tree + assets
-                    // + shared) so the user can Ctrl+Z back to where they
-                    // were before the snapshot replaced everything.
-                    saveState();
-                    // Restore the captured assets + shared cache BEFORE the
-                    // tree replace, so the first render paints with the
-                    // snapshot's exact styles + components. Missing fields
-                    // (older v1 snapshots) are no-ops — nothing breaks.
-                    if (snap.assets) _restoreAssetFields(snap.assets);
-                    if (snap.shared) _restoreShared(snap.shared);
-                    if (snap.vars) _sdVarsInputSet(snap.vars);
-                    _replaceTreeWithPrefetch(cloneTree(snap.tree), {
-                        selectedNodeId: snap.selectedNodeId || null
-                    });
-                    // A snapshot with its own variables model has put it back.
-                    if (!snap.vars) _sdVarsLoadStep();
-                    closePanel();
+                    var pageKey = _activeKey;
+                    var go = function () {
+                        // Another tab opened while the components were read.
+                        if (_activeKey !== pageKey) return;
+                        var shared = _sdSnapshotShared(snap);
+                        var nameEl = document.querySelector('[name="name"]');
+                        if (!window.confirm(_sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : ''))) return;
+                        // saveState() captures the current state (tree + assets
+                        // + shared) so the user can Ctrl+Z back to where they
+                        // were before the snapshot replaced everything.
+                        saveState();
+                        // Restore the captured assets + shared cache BEFORE the
+                        // tree replace, so the first render paints with the
+                        // snapshot's exact styles + components. Missing fields
+                        // (older v1 snapshots) are no-ops — nothing breaks.
+                        if (snap.assets) _restoreAssetFields(snap.assets);
+                        _restoreShared(shared.shared);
+                        if (snap.vars) _sdVarsInputSet(snap.vars);
+                        _replaceTreeWithPrefetch(cloneTree(snap.tree), {
+                            selectedNodeId: snap.selectedNodeId || null
+                        });
+                        // A snapshot with its own variables model has put it back.
+                        if (!snap.vars) _sdVarsLoadStep();
+                        closePanel();
+                    };
+                    // The question names the components that go back, so those
+                    // this session has not read yet are read first.
+                    var unread = Object.keys(_sdTreeSharedNames(snap.tree)).concat(Object.keys(snap.shared || {}))
+                        .map(Number).filter(function (sid, i, all) { return sid > 0 && !_sharedCache[sid] && all.indexOf(sid) === i; });
+                    prefetchShared(unread, go);
                 });
             });
 
