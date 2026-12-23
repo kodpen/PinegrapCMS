@@ -107,3 +107,12 @@ function test_contact_merge_group_plan_writes_no_opt_out_nobody_gave()
 	pg_assert_same(array(7 => 'hand'), $plan['join'], 'a third contact\'s group is joined, a row without a source as hand');
 	pg_assert_same(array(5 => 'form'), $plan['source'], 'a rule row of the kept contact takes the lasting source');
 }
+
+function test_contact_merge_sms_refusal_reaches_the_contact_that_stays()
+{
+	pg_assert_true(pg_contact_merge_sms_refused(8, array(3 => 'refused', 8 => 'granted')), 'a merged contact\'s no stops the kept contact\'s yes');
+	pg_assert_true(pg_contact_merge_sms_refused(8, array(3 => 'refused')), 'a no is kept when the kept contact gave no answer');
+	pg_assert_false(pg_contact_merge_sms_refused(8, array(3 => 'refused', 8 => 'refused')), 'a no already there is not written twice');
+	pg_assert_false(pg_contact_merge_sms_refused(8, array(3 => 'granted')), 'a merged yes is not given for somebody else');
+	pg_assert_same(2, substr_count(pg_test_function_source('merge_contacts'), 'pg_contact_merge_keep_sms_refusal('), 'both branches keep it');
+}
