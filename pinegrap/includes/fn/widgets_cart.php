@@ -4779,7 +4779,7 @@ function _pg_render_pending_offers($pending_offers, $post_url, $send_to)
             $action_id = (int)$action['id'];
             $field_base = 'pending_offer_' . $offer_id . '_' . $action_id;
 
-            $label = (string)$offer['description'];
+            $label = pg_offer_public_label($offer);
             if ($multi_action && !empty($action['name'])) {
                 $label .= ' (' . (string)$action['name'] . ')';
             }
