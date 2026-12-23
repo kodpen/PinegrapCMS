@@ -86,6 +86,7 @@ description: Generated from the module field of the memory files: each includes/
 - `base_move_balances`: [[base-currency-move-balances]], [[base-currency-move-card-rounding]]
 - `base_move_catalogue`: [[base-currency-move-catalogue]], [[base-currency-move-catalogue-job]]
 - `base_move_copy`: [[base-currency-move-copy]], [[base-currency-move-settings-job]]
+- `base_move_door`: [[base-currency-move-door]]
 - `base_move_erp`: [[base-currency-move-erp]]
 - `base_move_in_flight`: [[base-currency-move-in-flight]], [[base-currency-move-priced-before]]
 - `base_move_orders`: [[base-currency-move-orders]]
