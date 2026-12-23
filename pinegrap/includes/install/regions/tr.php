@@ -417,7 +417,7 @@ return array(
         ),
         array(
             'name' => array('string' => 'Parcel Post'),
-            'description' => array('string' => 'Your gifts will arrive within 7-14 business days.'),
+            'description' => array('string' => 'Your order will arrive within 7-14 business days.'),
             'code' => 'PAKET',
             'columns' => array(
                 'primary_weight_rate' => 156,
@@ -449,7 +449,7 @@ return array(
         ),
         array(
             'name' => array('string' => 'International'),
-            'description' => array('string' => 'We will ship your gifts the best possible method to arrive by your requested arrival date.'),
+            'description' => array('string' => 'We will ship your order by the best possible method to arrive by your requested arrival date.'),
             'code' => 'INTL',
             'columns' => array(
                 'primary_weight_rate' => 965,
