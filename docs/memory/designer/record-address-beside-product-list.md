@@ -17,7 +17,9 @@ module: widgets
 ## What was the symptom?
 - The Theatre template's Production Details with pretty addresses on: every production answered 404, `?r=` worked (#17693).
 
-## What is left?
-- `pg_sw_page_item()` (`includes/fn/seo.php`) still looks for a product group first on such a page: the canonical address of a record is the bare page, with `?r=` too (#18315).
+## Which address does the page name as canonical?
+- `pg_sw_page_item()` (`includes/fn/seo.php`) follows the same rule (#18315): a segment that is the record's is never looked up as a group, and without a group or product in the address the page's record (`?r=`) is its item. Title, description, share image, structured data and hreflang follow it.
+- `pg_sw_record_named_on_page($page_id, $form_page_id)`: `/<page>/<name>` when the page answers for the name, `/<page>?r=<code>` beside a catalog widget that reads the segment. The sitemap (`get_sitemap_info.php`) asks it too, and lists no product group under a page whose record view reads the segment: those addresses answer 404.
+- Symptom fixed: beside a product list every record named the bare page as canonical, and a name no record has took the title of a product group of that address on its 404.
 
-Test: `tests/widgets_record_address_dates_test.php`. Related: docs/memory/designer/system-widget-form-records.md, docs/memory/designer/unread-segment-404.md
+Tests: `tests/widgets_record_address_dates_test.php`, `tests/seo_record_beside_list_test.php`. Related: docs/memory/designer/system-widget-form-records.md, docs/memory/designer/unread-segment-404.md
