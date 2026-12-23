@@ -653,7 +653,7 @@ if (
                 if ($access_check['expired'] == true) {
                     log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1}) because user\'s access had expired', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
 
-                    output_error(get_file_text('Sorry, you do not have access to view this file because your access has expired.'), 403);
+                    output_error(get_file_ended_message('access', $file['folder_id'], 'Sorry, you do not have access to view this file because your access has expired.'), 403);
 
                 // Otherwise if the user just doesn't have private access to this folder, then log activity and output error.
                 } else if ($access_check['access'] == false) {
@@ -723,7 +723,7 @@ if (
 
                 // if the user's membership has expired, then output error
                 if ($expiration_date < date('Y-m-d')) {
-                    output_error(get_file_text('Sorry, the file that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
+                    output_error(get_file_ended_message('membership', $file['folder_id'], 'Sorry, the file that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
                 }
             }
             
@@ -2149,6 +2149,50 @@ function get_file_own_record($file_id)
 }
 
 /**
+ * Whether the request fetches a part of a page (an <img>, a style sheet, a
+ * font), so that no one reads what is answered in its place.
+ *
+ * @return bool
+ */
+function get_file_is_subresource()
+{
+    return function_exists('waf_fetch_is_subresource') && waf_fetch_is_subresource(
+        isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '',
+        isset($_SERVER['HTTP_SEC_FETCH_DEST']) ? $_SERVER['HTTP_SEC_FETCH_DEST'] : '',
+        isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : ''
+    );
+}
+
+/**
+ * What the signed-in visitor reads whose own access to a file's folder, or
+ * own membership, has ended: what a page of the folder says, with the day and
+ * the order. A file fetched as a part of a page keeps the general sentence.
+ *
+ * @param string $kind      'access' or 'membership'
+ * @param int    $folder_id the file's folder
+ * @param string $text      the general sentence
+ * @return string HTML
+ */
+function get_file_ended_message($kind, $folder_id, $text)
+{
+    if (get_file_is_subresource()) {
+        return get_file_text($text);
+    }
+
+    // The visitor's own dates, on a file address a CDN may cache by its
+    // extension.
+    header('Cache-Control: no-store');
+
+    initialize_url_constants();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/file_access_ended.php');
+
+    $config = $GLOBALS['router_config_row'] ?? null;
+
+    return ($kind === 'membership') ? pg_file_membership_ended_message($config) : pg_file_access_ended_message($folder_id, $config);
+}
+
+/**
  * Send a visitor who is not signed in to the site's sign-in page (the designed
  * one, else the classic screen: pg_file_sign_in_url()), and back to this file
  * once they are.
@@ -2168,13 +2212,7 @@ function get_file_own_record($file_id)
  */
 function get_file_sign_in_redirect($screen)
 {
-    $subresource = function_exists('waf_fetch_is_subresource') && waf_fetch_is_subresource(
-        isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '',
-        isset($_SERVER['HTTP_SEC_FETCH_DEST']) ? $_SERVER['HTTP_SEC_FETCH_DEST'] : '',
-        isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : ''
-    );
-
-    if ($subresource) {
+    if (get_file_is_subresource()) {
         // An answer for this visitor on a file address a CDN may cache by its
         // extension.
         header('Cache-Control: no-store');
