@@ -9,7 +9,7 @@ module: maintenance_mode, update, editor
 
 ## What does a signed-in member see in the gap?
 - A 503 notice, "This site is being updated and will be back shortly.", at the address asked for, with Retry-After (`pg_upgrade_member_gate()`, called from `pg_maintenance_gate()`). The session survives. Before, a member was sent to the installer's screen, which asks for an administrator's password.
-- Left (issue #18258): a member's post through `express_order.php`, `order_preview.php`, `shopping_cart.php` or `custom_form.php` in the gap still goes to the installer and is not stored.
+- A member's cart, checkout or site form sent in the gap is kept, not stored (`update-member-post-kept.md`).
 
 ## What happened to a Pay With Iyzico payment started before the update?
 - The customer paid and came back, and the order stayed incomplete: the return of a payment started by the old release was not recognised. `includes/payments/iyzico.php` now completes it.
@@ -26,10 +26,10 @@ module: maintenance_mode, update, editor
 
 ## What read clean (2026.4.10 updated to 2026.11.0, sandbox)?
 - Opened before, used after: cart, express order to the receipt (it asks once to review a changed total), sign-in, sign-up, password reset, 16 panel edit forms, a list table's search, a Workspace message, a design saved in the Visual Page Editor.
-- In the gap: anonymous cart and order, sign-up, password reset, the site's files (`get_file.php` falls back without `files.storage`), the API's old routes, MCP `tools/list`, the scheduled jobs' exit code.
+- In the gap: anonymous cart and order of a product without a form of its own (with one: `update-member-post-kept.md`), sign-up, password reset, the site's files (`get_file.php` falls back without `files.storage`), the API's old routes, MCP `tools/list`, the scheduled jobs' exit code.
 - A site form opened before the update is refused once as expired, by design (`../waf/form-submission-checks.md`).
 
 ## What was not run?
 - A booking and a visitor chat conversation across the update, a job with due work in the gap, a real gateway, and the update through the panel's own buttons with two people.
 
-Related: docs/memory/platform/update-replace-window.md, docs/memory/release/upgrade-runner-hunt.md
+Related: docs/memory/platform/update-member-post-kept.md, docs/memory/platform/update-replace-window.md, docs/memory/release/upgrade-runner-hunt.md

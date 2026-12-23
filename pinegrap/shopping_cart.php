@@ -590,7 +590,7 @@ foreach ($order_items as $order_item) {
                     type,
                     required,
                     upload_folder_id,
-                    rules,
+                    " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . ",
                     wysiwyg,
                     multiple
                 FROM form_fields

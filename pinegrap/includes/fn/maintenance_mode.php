@@ -454,6 +454,56 @@ function pg_upgrade_post_has_file(array $files)
 }
 
 /**
+ * Whether a cart's lines were sent with another quantity or donation amount
+ * than they hold. The cart screens always draw a line's own figures, so what
+ * was typed over them does not come back with the other fields. Pure.
+ *
+ * @param array $lines      the cart's lines: id, quantity, added_by_offer, amount (price in the visitor's currency)
+ * @param mixed $quantities $_POST['quantity'], line id => value
+ * @param mixed $donations  $_POST['donations'], line id => value
+ * @param array|null $separators pg_number_separators(); null reads the site's
+ * @return bool
+ */
+function pg_upgrade_cart_figures_changed(array $lines, $quantities, $donations, $separators = null)
+{
+    if (pg_express_order_quantities_changed($lines, $quantities, $separators)) {
+        return true;
+    }
+
+    foreach (is_array($donations) ? $lines : array() as $line) {
+        $typed = $donations[$line['id']] ?? null;
+
+        if (is_string($typed) && (abs((float) pg_parse_amount($typed) - (float) $line['amount']) >= 0.005)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * pg_upgrade_cart_figures_changed() of this request and the session's order.
+ *
+ * @return bool
+ */
+function pg_upgrade_post_changes_cart()
+{
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    if (($order_id < 1) || (!isset($_POST['quantity']) && !isset($_POST['donations']))) {
+        return false;
+    }
+
+    $lines = db_items("SELECT id, quantity, added_by_offer, price FROM order_items WHERE order_id = '" . $order_id . "'") ?: array();
+
+    foreach ($lines as $index => $line) {
+        $lines[$index]['amount'] = pg_visitor_amount($line['price'] / 100);
+    }
+
+    return pg_upgrade_cart_figures_changed($lines, $_POST['quantity'] ?? null, $_POST['donations'] ?? null);
+}
+
+/**
  * What a member reads whose post was kept, as HTML. It prints nothing that
  * was typed and carries no form: the values wait in the session.
  *
@@ -461,9 +511,10 @@ function pg_upgrade_post_has_file(array $files)
  * @param bool   $order an order was about to be placed or paid
  * @param bool   $card  card details had been typed
  * @param bool   $file  a file had been chosen
+ * @param bool   $cart  a cart line's quantity or amount had been changed
  * @return string
  */
-function pg_upgrade_post_notice($url, $order, $card, $file)
+function pg_upgrade_post_notice($url, $order, $card, $file, $cart)
 {
     $lines = array(h(pg_upgrade_visitor_message()));
 
@@ -472,6 +523,10 @@ function pg_upgrade_post_notice($url, $order, $card, $file)
     }
 
     $lines[] = h(lang('What you filled in was not sent, but it is kept. In a few minutes, open the page again, check it and send it.'));
+
+    if ($cart) {
+        $lines[] = h(lang('Quantities and amounts changed in the cart are not kept, please enter them again.'));
+    }
 
     if ($card) {
         $lines[] = h(lang('Card details are not kept, please enter them again.'));
@@ -485,7 +540,9 @@ function pg_upgrade_post_notice($url, $order, $card, $file)
         $lines[] = '<a href="' . h($url) . '">' . h(lang('Open the page again')) . '</a>';
     }
 
-    return implode('<br>', $lines);
+    // A designed error page prints the words without the markup: the line
+    // break keeps the sentences apart there.
+    return implode("<br>\n", $lines);
 }
 
 /**
@@ -528,7 +585,8 @@ function pg_upgrade_member_post_gate($script)
         $url,
         in_array($form, array('express_order', 'order_preview'), true),
         $kept['card'],
-        pg_upgrade_post_has_file($_FILES)
+        pg_upgrade_post_has_file($_FILES),
+        in_array($form, array('shopping_cart', 'express_order'), true) && pg_upgrade_post_changes_cart()
     ));
 }
 
