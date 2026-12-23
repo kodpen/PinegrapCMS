@@ -57,6 +57,42 @@ function test_replaced_picture_panel_thumbnails_use_the_address()
 	}
 }
 
+// The cell of the product lists: the thumbnail, the picture it opens and the
+// product's other pictures.
+function test_replaced_picture_product_list_cell_uses_the_address()
+{
+	list($name, $stamp) = replaced_product_picture_name();
+	$address = PATH . encode_url_path($name) . $stamp;
+
+	$html = pg_product_image_cell_content('product-1', $name, 'A', '', array($name, 'gone file.png'));
+	pg_assert_contains(' data-src="' . h(pg_image_panel_thumb_url($address)) . '"', $html, 'the thumbnail');
+	pg_assert_contains(' data-pg-lb-src="' . h($address) . '"', $html, 'the picture it opens');
+	pg_assert_contains(' data-pg-lb-src="' . h(PATH . 'gone%20file.png') . '"', $html, 'a file that is not here stays bare');
+
+	$html = pg_product_image_cell_content('product-1', 'gone file.png', 'A', '', array($name));
+	pg_assert_contains('data-pg-lb-index="1" data-pg-lb-src="' . h($address) . '"', $html, 'another picture of the product');
+}
+
+function test_replaced_picture_variant_set_list_uses_the_address()
+{
+	list($name, $stamp) = replaced_product_picture_name();
+
+	$cells = pg_variant_set_list_cells(array(
+		'id' => '7', 'name' => 'Set', 'enabled' => '1', 'short_description' => '', 'image_name' => $name, 'timestamp' => (string) time(),
+		'parent_name' => '', 'username' => '', 'variant_count' => '2', 'min_price' => '100', 'max_price' => '200',
+	), array());
+	pg_assert_contains('<img src="' . h(PATH . encode_url_path($name) . $stamp) . '"', implode('', array_column($cells, 'html')), 'the set\'s picture');
+}
+
+// The line pictures of View Order.
+function test_replaced_picture_order_lines_use_the_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_same(2, substr_count($source, 'src="\' . h(pg_file_page_address($image_name)) . \'"'), 'the lines of a parcel and the others');
+	pg_assert_same(0, preg_match('/PATH \. (h\()?\$image_name/', $source), 'no bare address');
+}
+
 // The File Manager's product and group cards draw image_url, never the site's
 // root and the bare name.
 function test_replaced_picture_file_manager_cards_use_the_address()

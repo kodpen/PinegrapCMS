@@ -11558,10 +11558,10 @@ function update_recurring_commissions()
             // get existing commissions for this profile, so we can determine if a commission already exists
             $query = "SELECT created_timestamp FROM commissions WHERE recurring_commission_profile_id = ?";
             $result = db_q($query, array((string) $recurring_commission_profile['id'])) or output_error(lang('Query failed.'));
-            $existing_commission_dates = array();
-            // loop through commissions in order to add dates to array
+            $existing_commission_times = array();
+            // loop through commissions in order to add their times to array
             while ($row = mysqli_fetch_assoc($result)) {
-                $existing_commission_dates[] = date('Y-m-d', $row['created_timestamp']);
+                $existing_commission_times[] = (int) $row['created_timestamp'];
             }
             // if the number of commissions is 0, then it is unlimited, so set it to a very high number
             if ($recurring_commission_profile['number_of_commissions'] == 0) {
@@ -11610,8 +11610,22 @@ function update_recurring_commissions()
                         continue 2;
                     }
                 }
+                // A commission holds the midnight its period began at in the
+                // time zone the site had then, and two zones lie up to 26 hours
+                // apart. One within two days is this period's: the shortest
+                // period is a month, so it cannot be the next one's.
+                $instance_start_time = strtotime($instance_start_date);
+                $instance_written = false;
+
+                foreach ($existing_commission_times as $existing_commission_time) {
+                    if (abs($existing_commission_time - $instance_start_time) <= 172800) {
+                        $instance_written = true;
+                        break;
+                    }
+                }
+
                 // if there is not already an existing commission for this instance, then create commission record
-                if (in_array($instance_start_date, $existing_commission_dates) == false) {
+                if ($instance_written == false) {
                     $query = "INSERT INTO commissions (
 
                             reference_code,
@@ -11647,7 +11661,7 @@ function update_recurring_commissions()
                             ?,
 
                             UNIX_TIMESTAMP())";
-                    $result = db_q($query, array((string) generate_commission_reference_code(), (string) $recurring_commission_profile['affiliate_code'], (string) $recurring_commission_profile['order_id'], (string) $recurring_commission_profile['amount'], (string) $recurring_commission_profile['id'], (string) strtotime($instance_start_date))) or output_error(lang('Query failed.'));
+                    $result = db_q($query, array((string) generate_commission_reference_code(), (string) $recurring_commission_profile['affiliate_code'], (string) $recurring_commission_profile['order_id'], (string) $recurring_commission_profile['amount'], (string) $recurring_commission_profile['id'], (string) $instance_start_time)) or output_error(lang('Query failed.'));
                 }
             }
         }
@@ -16256,10 +16270,10 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
     $output =
         '<button type="button" class="btn p-0 border-0 no-submit" style="cursor: zoom-in;"'
         . ' data-pg-lb-gallery="' . h($gallery) . '" data-pg-lb-index="0"'
-        . ' data-pg-lb-src="' . h(PATH . encode_url_path($image_name)) . '"'
+        . ' data-pg-lb-src="' . h(pg_file_page_address($image_name)) . '"'
         . ' data-pg-lb-alt="' . h($caption) . '" data-pg-lb-caption="' . h($caption) . '"'
         . ' aria-label="' . h(lang('View images')) . '">'
-        . '<img style="width: 50px;height:50px;" class="img-fluid img-thumbnail lazy" alt="" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_image_panel_thumb_url(PATH . encode_url_path($image_name))) . '" />'
+        . '<img style="width: 50px;height:50px;" class="img-fluid img-thumbnail lazy" alt="" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_image_panel_thumb_url(pg_file_page_address($image_name))) . '" />'
         . '</button>';
 
     $index = 1;
@@ -16273,7 +16287,7 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
 
         $output .=
             '<span hidden data-pg-lb-gallery="' . h($gallery) . '" data-pg-lb-index="' . $index . '"'
-            . ' data-pg-lb-src="' . h(PATH . encode_url_path($more_image)) . '"'
+            . ' data-pg-lb-src="' . h(pg_file_page_address($more_image)) . '"'
             . ' data-pg-lb-alt="' . h($caption) . '" data-pg-lb-caption="' . h($caption) . '"></span>';
 
         $index++;
