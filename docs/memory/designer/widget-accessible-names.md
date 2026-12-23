@@ -11,6 +11,8 @@ description: Names and keyboard use in system widget output: CAPTCHA answer id a
 
 ## What names the product carousel's links?
 - The slide links and thumbnail links wrap pictures with `alt=""`, so they carry `aria-label` "Image N of M" (`pg_carousel_image_label()`, translated); the indicators use the same words instead of the untranslated "Slide N". The variant chooser rebuilds the gallery with the same labels (`imageLabel()` in `assets/js/pg_civ_variants.js`, words from the payload's `labels.image_of`); bump `$_civ_v_v` when that script changes.
+- With the lightbox off there is no link: the slide pictures carry the same words as their `alt`, and each thumbnail is a `<button>` around a named picture (#18889; before, bare pictures without a name that only a mouse could press). Its classes are Bootstrap's alone, so the canvas sample keeps the site's carousel classes.
+- The full screen viewer (Fancybox) takes its words from `pg_fancybox_words()` and a picture's name from the link's `aria-label`, else its picture's alt, written as `data-alt` before it binds. Before #18889 every site read English tips and "Image #0".
 
 ## Why is the account toggle a button?
 - The login region's signed-in toggle was `<a href="#" role="button">`: Enter opened the menu, Space did not. The starter (`case 'login_region'` in `style_designer.js`) and every design template's own layout write `<button type="button" class="btn btn-link … p-0 border-0 …">`; it looks as before. A layout saved earlier keeps its anchor until the designer replaces it.

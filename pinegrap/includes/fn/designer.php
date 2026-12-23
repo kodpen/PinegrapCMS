@@ -5445,22 +5445,55 @@ function _pg_fancybox_assets_once()
          // the document, so per-widget renders only need to stamp the
          // attribute. Re-bind hook for AJAX-injected content (variant
          // chooser swap) is exposed as window.pgFancyboxRebind().
+         // The viewer names a picture after data-alt, else "Image #0": the
+         // link's own name or its picture's alt is given first.
          . '<script>(function(){'
+         . 'var opts={Hash:false,l10n:' . json_encode(pg_fancybox_words(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '};'
+         . 'function names(){'
+         .   'document.querySelectorAll("[data-fancybox]:not([data-alt])").forEach(function(a){'
+         .     'var i=a.querySelector("img"),n=a.getAttribute("aria-label")||(i&&i.getAttribute("alt"))||a.getAttribute("title");'
+         .     'if(n){a.setAttribute("data-alt",n);a.setAttribute("data-thumb-alt",n);}'
+         .   '});'
+         . '}'
          . 'function pgInit(){'
          .   'if(!window.Fancybox){setTimeout(pgInit,80);return;}'
-         .   'try{window.Fancybox.bind("[data-fancybox]",{Hash:false});}catch(_){}'
+         .   'try{names();window.Fancybox.bind("[data-fancybox]",opts);}catch(_){}'
          . '}'
          . 'window.pgFancyboxRebind=function(){'
-         .   'try{if(window.Fancybox){window.Fancybox.unbind("[data-fancybox]");window.Fancybox.bind("[data-fancybox]",{Hash:false});}}catch(_){}'
+         .   'try{if(window.Fancybox){window.Fancybox.unbind("[data-fancybox]");names();window.Fancybox.bind("[data-fancybox]",opts);}}catch(_){}'
          . '};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",pgInit);}else{pgInit();}'
          . '})();</script>';
 }
 
 /**
+ * The words of the full screen picture viewer (Fancybox), whose own are
+ * English: its buttons' tips, its dialog's name and its error line, by
+ * Fancybox's keys.
+ *
+ * @return array
+ */
+function pg_fancybox_words()
+{
+    return array(
+        'CLOSE'             => lang('Close'),
+        'NEXT'              => lang('Next'),
+        'PREV'              => lang('Previous'),
+        'MODAL'             => lang('Image viewer'),
+        'IMAGE_ERROR'       => lang('The image could not be loaded.'),
+        'TOGGLE_FULL'       => lang('Change the zoom'),
+        'ITERATE_ZOOM'      => lang('Change the zoom'),
+        'TOGGLE_AUTOPLAY'   => lang('Slideshow on or off'),
+        'TOGGLE_FULLSCREEN' => lang('Full screen on or off'),
+        'TOGGLE_THUMBS'     => lang('Small pictures on or off'),
+    );
+}
+
+/**
  * The name of one image of an image carousel, for its slide link, its
  * thumbnail link and its indicator: the links wrap pictures with an empty
- * alt, so without it a screen reader reads out the file's address. The
+ * alt, so without it a screen reader reads out the file's address. Without
+ * the full screen viewer there is no link, and it is the picture's alt. The
  * variant chooser (pg_civ_variants.js) rebuilds the same links with the same
  * words.
  *

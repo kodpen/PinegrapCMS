@@ -158,3 +158,16 @@ function test_video_gallery_product_pictures_have_names()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	pg_assert_same(2, substr_count($js, "alt=\"' + escAttr(imageLabel(i, gallery.length)) + '\""), 'and so after a variant is picked');
 }
+
+function test_video_gallery_viewer_words()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/fancybox/fancybox.umd.js');
+
+	foreach (pg_fancybox_words() as $key => $word) {
+		pg_assert_true(preg_match('/\b' . $key . ':`/', $source) === 1, $key . ' is a key of the viewer');
+		pg_assert_true($word !== '', $key . ' has a word');
+	}
+
+	$render = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_same(2, substr_count($render, 'names();window.Fancybox.bind("[data-fancybox]",opts);'), 'both binds take the words and the pictures\' names');
+}
