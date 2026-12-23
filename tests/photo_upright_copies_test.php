@@ -4,7 +4,7 @@
  *
  * A phone photo (a JPEG whose EXIF tag says how to turn it) where the reader
  * does not know the tag: the logo of an ERP document's PDF, a note's Word
- * file, the share card's logo box.
+ * file, the share card's logo box, the classic Search Results page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -111,4 +111,11 @@ function test_photo_upright_logo_box_on_the_share_card()
 	pg_assert_same(array(40, 20), array($logo['width'], $logo['height']));
 	pg_assert_false(substr($logo['stamp'], -8) === '|upright', 'an upright logo keeps its address');
 	unlink($straight);
+}
+
+function test_photo_upright_thumbnail_size_on_search_results()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php');
+	pg_assert_same(2, substr_count($source, 'pg_image_display_size(FILE_DIRECTORY_PATH'), 'both lists of products');
+	pg_assert_false(strpos($source, 'getimagesize(') !== false, 'never the stored sides');
 }
