@@ -2619,7 +2619,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         filters: {},
         current: null,
         breadcrumb: [],
-        items: [],
+        // The shape a listing answers, so a first load that fails still draws
+        // its message and the bar under it.
+        items: { folders: [], pages: [], files: [] },
         ordered: [],
         selection: {},
         lastIndex: -1,
