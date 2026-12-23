@@ -2034,7 +2034,7 @@ function select_product($selected_value = '', $value_type = 'id')
         }
 
         $output .= '<option value="' . h($value) . '"' . $selected . '>'
-            . h($row['name']) . ' - ' . h($row['short_description'])
+            . h(pg_product_pair_name($row['name'], $row['short_description']))
             . ' (' . prepare_amount($row['price'] / 100) . ')'
             . $output_disabled_label
             . '</option>';
@@ -2078,7 +2078,7 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
         } elseif ($row['enabled'] == 0) {
             $output_disabled_label = ' [' . lang('DISABLED') . ']';
         }
-        $label = h($row['name']) . ' - ' . h($row['short_description']) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
+        $label = h(pg_product_pair_name($row['name'], $row['short_description'])) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
         $product_options[$label] = $row['id'];
     }
     return $product_options;

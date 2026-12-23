@@ -102,3 +102,19 @@ function test_product_pair_name()
 		pg_assert_false(strpos($source, "' - ' . \$item['short_description']") !== false, $file . ' joins no empty name');
 	}
 }
+
+// The product select lists of the forms and the sold out notice name a
+// product the same way: no "SKU - " for one without a short description.
+function test_product_pair_name_in_select_lists_and_sold_out_notices()
+{
+	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$stock = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');
+	$pair = "pg_product_pair_name(\$row['name'], \$row['short_description'])";
+
+	pg_assert_same(2, substr_count($forms, 'h(' . $pair . ')'), 'both select lists, escaped');
+	pg_assert_contains("=> " . $pair, $stock, 'the sold out notice');
+
+	foreach (array('forms.php' => $forms, 'stock_sales.php' => $stock) as $file => $source) {
+		pg_assert_same(0, preg_match("/' - ' \\. (h\\()?\\\$row\\['short_description'\\]/", $source), $file . ' joins no empty name');
+	}
+}
