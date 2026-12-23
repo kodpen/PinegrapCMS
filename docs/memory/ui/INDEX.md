@@ -642,6 +642,7 @@
 - image-editor-svg-picture-frame.md: How large the picture of an svg layer is in a save, in the editor and on the server: the box grown by strokes, line ends, markers, filters and letters; an imported SVG clipped to its own frame
 - image-editor-svg-rule-ranks.md: How a cleaned SVG keeps the order of its style rules (element < class < id): a class or id rule is written twice, bare for use copies and under the root's id; why not :where(); old files (#18804)
 - image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root and prefixed to reach use copies, what it refuses
+- image-editor-svg-words.md: "Take the words out" in the Artifact Canvas: the texts of an imported SVG become text layers through the action svg_words, the art stays in one piece; Break apart by the same rule, what stays and why
 - image-editor-svg.md: The Artifact Canvas's SVG files: opened as layers on a transparent artboard, saved as SVG through the allowlist sanitizer pg_svg_sanitize()
 - image-editor-tabler.md: Tabler Icons beside Bootstrap Icons in the Artifact Canvas's Sticker tool (AC12): the set switch, the shipped file and its MIT licence, the svg path layer, its colour and stroke width
 - image-editor-text-curve.md: Curved text on the Artifact Canvas: the arc field, textCurve() bending the one line layout, a <text> per letter on the stage, typing straight, no background, left to a browser by the server
