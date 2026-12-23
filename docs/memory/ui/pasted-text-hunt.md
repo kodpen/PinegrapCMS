@@ -1,6 +1,6 @@
 ---
 name: pasted-text-hunt
-description: Bug hunt of text pasted from Word, Google Docs, a web page or an e-mail into the rich text editor and the one-line fields (2026-12-23, #18728): pictures, comments, code, colours, wide tables; what read clean
+description: Bug hunt of text pasted from Word, Google Docs, a web page or an e-mail into the rich text editor (2026-12-23): pictures, comments, colours, wide tables; what read clean, what is left
 module: editor
 ---
 
@@ -27,7 +27,7 @@ module: editor
 - Lists, headings, Turkish letters, emoji, curly quotes; plain text (line ends become `<br />`, an empty line a new paragraph); the plain text part of an e-mail (`convert_html_to_text()`); a product group's address name made from a name with a tab, U+00A0 or U+200B.
 
 ## What is left?
-- Fonts, sizes and Word's blue heading colour (#2f5496) stay as copied. Black table borders stay black on a dark page.
+- Fonts, sizes and Word's blue heading colour (#2f5496) stay as copied, and a black table border stays black on a dark page (#18737).
 - An editor without upload rights keeps a pasted picture inside the text as `data:`.
 - In the plain text part a table cell holding a paragraph takes a line of its own.
 - Not tried: a real Word, Google Docs or mail program (the clipboard HTML was written by hand), Safari and Firefox, the share card, price, SKU and phone fields.
