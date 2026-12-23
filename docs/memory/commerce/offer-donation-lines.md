@@ -11,7 +11,7 @@ description: Donation lines and offers: never the cheapest item, never discounte
 - `pg_offer_restored_line_price()` is the price the start of `apply_offers_to_cart()` puts back on a line an offer discounted: the member's agreed price or the list price, and null for a donation, whose price is left alone (only `offer_id` and `discounted_by_offer` are cleared). `update_order_item_prices()` already skipped donations.
 
 ## What does a donation still count toward?
-- An offer's required subtotal (`get_order_subtotal()`, `validate_offer()`): the visitor pays it.
+- An offer's required subtotal (`get_order_subtotal()`, `validate_offer()`) and the step of a stepped order discount: the visitor pays it. The order discount itself is worked out and shared without the donation (`order-discount-donation.md`).
 - An "add product" gift that names the donation product would still take the donation line. That is operator configuration and is not handled.
 
 ## What was the symptom? (#987)
@@ -23,4 +23,4 @@ description: Donation lines and offers: never the cheapest item, never discounte
 ## What is still open?
 - The cheapest item can still be a gift card product or a subscription line (a free subscription line is free in every period). Whether that is wanted is an offer decision; not changed.
 
-Related: docs/memory/commerce/offer-discounted-units.md, docs/memory/commerce/offer-gift-lines.md, docs/memory/commerce/cart-widget-rows-and-groups.md
+Related: docs/memory/commerce/order-discount-donation.md, docs/memory/commerce/offer-discounted-units.md, docs/memory/commerce/offer-gift-lines.md, docs/memory/commerce/cart-widget-rows-and-groups.md

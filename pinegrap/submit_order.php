@@ -849,6 +849,9 @@ function submit_order($type) {
     // payment services charge as it is (pg_order_money_step()).
     $money_step = pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
+    // An order discount is not taken off a donation.
+    $donation_items = pg_order_donation_items((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
     // loop through all nonrecurring products in order to get totals for order
     foreach ($nonrecurring_products as $product) {
 
@@ -869,6 +872,7 @@ function submit_order($type) {
             'rate' => $product['line_tax_rate'] ?? null,
             'tax' => (int) $product['tax_total'],
             'gift_card' => !empty($product['gift_card']),
+            'donation' => isset($donation_items[(int) $product['order_item_id']]),
         );
     }
 
@@ -880,8 +884,14 @@ function submit_order($type) {
     
     // Set the discount for the order if there is one: what the cart worked
     // out, at most the subtotal charged today (recurring lines that start
-    // later are not in $subtotal).
-    $discount = pg_order_charged_discount($_SESSION['ecommerce']['order_discount'] ?? 0, $subtotal);
+    // later are not in $subtotal) without its donations.
+    $discount = pg_order_charged_discount($_SESSION['ecommerce']['order_discount'] ?? 0, min($subtotal, array_sum(pg_order_discount_amounts($charged_lines))));
+
+    // The order's pages and its invoice ask later whether it was placed after
+    // the site began to spare donations, so the moment is kept before it is.
+    if ($discount && $donation_items) {
+        pg_order_discount_donation_since();
+    }
     
     // store the orginal tax in case there is a discount
     // and we need to add a discount line item for PayPal Express Checkout
@@ -3277,7 +3287,8 @@ function submit_order($type) {
                         $ship_to_name = $row['ship_to_name'];
                         
                         // if recipient is myself (i.e. single-recipient or myself under multi-recipient), then send shipping information to PayPal
-                        if ($ship_to_name == 'myself') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+                        if (pg_own_recipient_is($ship_to_name)) {
                             $first_name = $row['first_name'];
                             $last_name = $row['last_name'];
                             $address_1 = $row['address_1'];
