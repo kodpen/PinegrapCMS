@@ -1249,12 +1249,13 @@ function erp_order_flow_card($order_id, $state = null)
 
 /**
  * An order as a picker lists it: its number and who bought. An order that
- * carries no billing name is known by its contact, else by the e-mail
- * address; with none of them the number stands alone. Plain text.
+ * carries no billing name is known by its contact, else by the account named
+ * on it, else by the e-mail address; with none of them the number stands
+ * alone. Plain text.
  *
  * @param array $order order_number, billing_company, billing_first_name,
  *                     billing_last_name, billing_email_address,
- *                     contact_company, contact_name
+ *                     contact_company, contact_name, account_title
  * @return string
  */
 function erp_order_picker_label($order)
@@ -1262,7 +1263,7 @@ function erp_order_picker_label($order)
     $person = trim(($order['billing_first_name'] ?? '') . ' ' . ($order['billing_last_name'] ?? ''));
     $who = '';
 
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $order['contact_name'] ?? '', $order['billing_email_address'] ?? '') as $name) {
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $order['contact_name'] ?? '', $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
         if (trim((string) $name) !== '') {
             $who = trim((string) $name);
             break;
