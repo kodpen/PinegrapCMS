@@ -2740,6 +2740,7 @@
     "{var:1} taken out of it": "{var:1} kişi ekipten çıkarıldı",
     "{var:1} takes a number, such as {var:2}.": "{var:1} bir sayı alır, örneğin {var:2}.",
     "{var:1} takes a whole number from {var:2} to {var:3}.": "{var:1} için {var:2} ile {var:3} arasında bir tam sayı girin.",
+    "{var:1} takes an address of at most {var:2} characters and this one has {var:3}. Shorten Address 1 or Address 2 of the shipping address and try again.": "{var:1} en fazla {var:2} karakterlik adres alıyor, bu adres {var:3} karakter. Teslimat adresinin Adres 1 veya Adres 2 satırını kısaltıp yeniden deneyin.",
     "{var:1} takes an amount, such as {var:2}.": "{var:1} için {var:2} gibi bir tutar girin.",
     "{var:1} takes an e-mail address.": "{var:1} bir e-posta adresi alır.",
     "{var:1} takes at most {var:2} variants.": "{var:1} en çok {var:2} varyant alır.",

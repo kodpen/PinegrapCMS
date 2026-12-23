@@ -2955,6 +2955,7 @@
     "The billing address has a phone number": "Fatura adresinde telefon numarası var",
     "The billing address has a second line": "Fatura adresinde ikinci satır var",
     "The billing address has an email address": "Fatura adresinde e-posta adresi var",
+    "The billing address is too long for this payment method: with the city, state and country it can be at most {var:1} characters long. Please shorten Address 1 or Address 2.": "Fatura adresi bu ödeme yöntemi için çok uzun: şehir, il ve ülkeyle birlikte en fazla {var:1} karakter olabilir. Lütfen Adres 1 veya Adres 2 satırını kısaltın.",
     "The billing address that you entered does not match the billing address for this bank card. Please correct the billing address and try again. If you continue to receive this message, please try another bank card, or contact us for help.": "Girdiğiniz fatura adresi, bu banka kartının fatura adresiyle eşleşmiyor. Lütfen fatura adresini düzeltip tekrar deneyin. Bu mesajı almaya devam ederseniz, başka bir banka kartı deneyin veya yardım için bizimle iletişime geçin.",
     "The binding changed since, so it is not undone.": "Bağlama o zamandan beri değişti, bu yüzden geri alınmadı.",
     "The block could not be read back.": "Engel geri okunamadı.",

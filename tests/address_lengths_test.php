@@ -148,3 +148,15 @@ function test_address_lengths_are_checked_where_a_member_saves()
 		pg_assert_true(strpos($source, 'pg_address_liveform_lengths(') < strpos($source, 'check_form_errors()'), 'before the save is decided');
 	}
 }
+
+// Two lines for a service that takes less than the columns hold: nothing is
+// lost, or there is no answer.
+function test_address_lines_fit_a_services_limits()
+{
+	pg_assert_same(array('Moda Cad. 12', 'Daire 4'), pg_address_lines_fit('Moda Cad. 12', 'Daire 4', 35, 35), 'lines that fit stay as they are');
+	pg_assert_same(array('Moda Cad.', 'No 12 Daire 4'), pg_address_lines_fit('Moda Cad. No 12', 'Daire 4', 11, 20), 'the end of the first goes before the second');
+	pg_assert_same(array('Daire 4', 'Moda Cad.'), pg_address_lines_fit('Daire', '4 Moda Cad.', 8, 9), 'a long second line starts in the first');
+	pg_assert_same(array('şşşş', 'ş'), pg_address_lines_fit('şşşşş', '', 4, 4), 'a word longer than the line');
+	pg_assert_same(array('aa bbbb', 'bb cc'), pg_address_lines_fit('aa bbbbbb', 'cc', 7, 5), 'inside a word when that is the only way both hold it');
+	pg_assert_same(null, pg_address_lines_fit('aaaaa', 'bbbb', 5, 3), 'more than both lines hold');
+}

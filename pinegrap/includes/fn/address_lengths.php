@@ -81,6 +81,65 @@ function pg_address_line_length_from_types($types)
 }
 
 /**
+ * Address 1 and Address 2 as a service with shorter lines takes them. Lines
+ * that fit stay as they are; else the text goes on from the first line into
+ * the second, between two words where both lines can hold it that way.
+ * Letters, not bytes. Pure.
+ *
+ * @param  string $line_1
+ * @param  string $line_2
+ * @param  int    $limit_1 characters the service's first line takes
+ * @param  int    $limit_2 characters its second line takes
+ * @return array|null array(line 1, line 2), null when both cannot hold it
+ */
+function pg_address_lines_fit($line_1, $line_2, $limit_1, $limit_2)
+{
+    $line_1 = trim((string) $line_1);
+    $line_2 = trim((string) $line_2);
+
+    if ((mb_strlen($line_1, 'UTF-8') <= $limit_1) && (mb_strlen($line_2, 'UTF-8') <= $limit_2)) {
+        return array($line_1, $line_2);
+    }
+
+    $text = trim($line_1 . ' ' . $line_2);
+    $space = mb_strrpos(mb_substr($text, 0, $limit_1 + 1, 'UTF-8'), ' ', 0, 'UTF-8');
+
+    foreach (array(($space !== false) ? $space : $limit_1, $limit_1) as $at) {
+        $rest = trim(mb_substr($text, $at, null, 'UTF-8'));
+
+        if (mb_strlen($rest, 'UTF-8') <= $limit_2) {
+            return array(rtrim(mb_substr($text, 0, $at, 'UTF-8')), $rest);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * What the shop reads when a carrier takes fewer characters than the
+ * shipping address has, '' when it fits. Pure but for lang().
+ *
+ * @param  string $carrier the carrier's name
+ * @param  string $line_1
+ * @param  string $line_2
+ * @param  int    $limit   characters the carrier takes for both lines
+ * @return string
+ */
+function pg_address_carrier_limit_error($carrier, $line_1, $line_2, $limit)
+{
+    $length = mb_strlen(trim(trim((string) $line_1) . ' ' . trim((string) $line_2)), 'UTF-8');
+
+    if ($length <= $limit) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} takes an address of at most {var:2} characters and this one has {var:3}. Shorten Address 1 or Address 2 of the shipping address and try again.',
+        'vars'   => array($carrier, $limit, $length),
+    ));
+}
+
+/**
  * The text fields of an address form and the characters each may hold.
  * Pure but for lang() and the width of the address lines.
  *
