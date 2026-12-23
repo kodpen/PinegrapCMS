@@ -21,7 +21,7 @@ module: product_own_picture
 
 ## Where is it said?
 - Edit Product: a warning over the form each time it opens, with "Add a picture" down to the Pictures card (`#pg_pb_sec_images`).
-- The screen a save of Edit or Create Product lands on, beside its notice; a new variant set in one line with the count.
+- The screen a save of Edit or Create Product lands on, beside its notice; a new variant set in one line with the count, and so does Modify Selected on the products list.
 - The Workspace's record drawer, over a product's fields, so also right after a quick create; under the "On sale" tick of the drawer's new mode and of the `/create product` card while it is ticked.
 - A change card that puts a product on sale, while it waits: in a channel, on a task and in Pinegrap AI's talk. The change's own pictures count in place of the product's.
 - A bulk card that puts products on sale: one line, how many of how many, with the way to the list.
@@ -34,7 +34,7 @@ module: product_own_picture
 - "On Sale Without a Picture" (`no_picture_products`, `pg_product_list_filters()`), with the columns of All Products. Its condition is the view's, so paging, sorting, search, export and bulk actions follow it.
 
 ## What is left out?
-- Modify Selected on the products list and the Catalog Manager's bulk edit put products on sale without the line.
+- The Catalog Manager's bulk edit puts products on sale without the line.
 
 ## Tests?
 - `tests/product_own_picture_test.php`.
