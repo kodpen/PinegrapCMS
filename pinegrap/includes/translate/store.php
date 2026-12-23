@@ -598,6 +598,38 @@ function pg_tr_prefixes_settle($wanted, $stored = array())
 }
 
 /**
+ * What the Languages screen asks of the prefixes, for pg_tr_prefixes_settle().
+ * A language whose row is not on the form (the source language keeps the row
+ * it had as a target) holds the prefix it is saved with, ahead of the others:
+ * given to another language, it left two under one address, one of them
+ * unreachable, once the source language was changed back. A removed language
+ * holds nothing. Pure.
+ *
+ * @param array $existing code => row of site_languages
+ * @param array $posted   code => the row's posted values
+ * @return array array(code => the prefix asked for, code => the prefix saved now)
+ */
+function pg_tr_prefixes_posted($existing, $posted)
+{
+    $wanted = array();
+    $stored = array();
+    $drawn = array();
+
+    foreach ((array) $existing as $code => $row) {
+        $values = $posted[$code] ?? null;
+
+        if (!is_array($values)) {
+            $wanted[$code] = $stored[$code] = (string) $row['prefix'];
+        } elseif (empty($values['remove'])) {
+            $drawn[$code] = (string) ($values['prefix'] ?? '');
+            $stored[$code] = (string) $row['prefix'];
+        }
+    }
+
+    return array($wanted + $drawn, $stored);
+}
+
+/**
  * The prefixes a save changes: each settled prefix that differs from the one
  * the language is saved with ('' standing for its code, lower-cased). A
  * language being added is not listed; its code is checked when it is added.

@@ -51,3 +51,25 @@ function test_language_added_later_software_wording_is_not_counted()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
 	pg_assert_true(strpos($source, 'if (pg_tr_render_software_text($normalized, $format)) {') !== false, 'asked when no translation is found');
 }
+
+// The source language's own row is not on the Languages screen. Its prefix
+// stays its own, or changing the source language back puts two languages
+// under one address.
+function test_language_added_later_source_row_keeps_its_prefix()
+{
+	$existing = array('de' => array('prefix' => 'de'), 'en' => array('prefix' => 'en'), 'fr' => array('prefix' => 'fr'));
+
+	list($wanted, $stored) = pg_tr_prefixes_posted($existing, array('de' => array('prefix' => 'en'), 'fr' => array('prefix' => 'fr', 'remove' => '1')));
+	pg_assert_same(array('en' => 'en', 'de' => 'en'), $wanted, 'the row off the form asks for what it has');
+
+	list($prefixes, $conflicts) = pg_tr_prefixes_settle($wanted, $stored);
+	pg_assert_same('en', $prefixes['en'], 'English, now the source, keeps en');
+	pg_assert_same('de', $prefixes['de'], 'German falls back to its code');
+	pg_assert_same(array(), $conflicts, 'nothing to refuse');
+
+	// A site that already has both under one prefix is put right.
+	list($wanted, $stored) = pg_tr_prefixes_posted(array('de' => array('prefix' => 'en'), 'en' => array('prefix' => 'en')), array('de' => array('prefix' => 'en')));
+	list($prefixes, $conflicts) = pg_tr_prefixes_settle($wanted, $stored);
+	pg_assert_same(array('en' => 'en', 'de' => 'de'), $prefixes, 'the clash is undone');
+	pg_assert_same(array(), $conflicts, 'and the save goes through');
+}
