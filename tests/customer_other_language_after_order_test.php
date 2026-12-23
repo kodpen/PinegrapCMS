@@ -95,3 +95,39 @@ function test_customer_other_language_order_texts()
 		pg_assert_contains('pg_sms_message_order($order_id, $ship_to_id, $numbers)', pg_test_function_source($function), $function);
 	}
 }
+
+// An order completed by the payment service's message has no page language:
+// the tickets, the gift cards, the product's page and the reward went out in
+// the site's own.
+function test_customer_other_language_completion_mails()
+{
+	customer_other_language_test_order('pg_order_complete', array(
+		'pg_order_complete_receipt(',
+		'pg_tr_in_language($customer_language, function () use (', 'pg_order_complete_lines(', 'pg_event_tickets_order_mail(',
+		'pg_tr_in_language($customer_language, function () use (', 'pg_order_complete_rewards(',
+	), 'inside the language of the order');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+
+	foreach (array("\$line['gift_card_email_page_id']", "\$custom_form_page['submitter_email_page_id']", 'ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID', "\$page_id, ''") as $page) {
+		pg_assert_contains('pg_tr_email(get_page_content(' . $page, $source, 'the page is translated');
+	}
+
+	pg_assert_contains("pg_order_line_fill(pg_tr_text(\$subject, 'text', 'seo'), \$variable_fields", $source, 'the subject before the customer\'s values');
+}
+
+// A form's e-mail to the administrator took the sender's language: only its
+// page was held in the panel's, not the subject, the fields or the dates.
+function test_customer_other_language_form_mail_to_staff()
+{
+	foreach (array('form_mails.php', 'order_completion.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		$start = strpos($source, "// The administrator's e-mail in the site's own language");
+		pg_assert_true($start !== false, $file);
+		$held = substr($source, (int) $start, (int) strpos($source, '});', (int) $start) - (int) $start);
+
+		pg_assert_contains('pg_staff_lang(function () use (', $held, $file);
+		pg_assert_contains("if (\$administrator_email_format == 'plain_text') {", $held, $file . ': the plain text');
+		pg_assert_contains("administrator_email_page_id", $held, $file . ': the page');
+	}
+}

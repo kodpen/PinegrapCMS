@@ -1352,23 +1352,28 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     pg_order_complete_campaigns($contact_id);
 
     // What each line does, and the reward points and contact groups the
-    // lines collect.
-    $collected = pg_order_complete_lines($order_id, $context['lines'], $order + array(
-        'total' => $values['total'],
-        'order_number' => $order_number,
-        'order_date' => $values['order_date'],
-        'user_id' => $user_id,
-        'contact_id' => $contact_id,
-        'reference_code' => $context['reference_code'],
-        'created_user_id' => $context['created_user_id'],
-        'actor' => $context['actor'],
-    ));
+    // lines collect. The lines' e-mails (gift cards, form answers, the
+    // product's page) speak the receipt's language.
+    $collected = pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $values, $order, $user_id, $contact_id, $billing_email_address) {
+        $collected = pg_order_complete_lines($order_id, $context['lines'], $order + array(
+            'total' => $values['total'],
+            'order_number' => $order_number,
+            'order_date' => $values['order_date'],
+            'user_id' => $user_id,
+            'contact_id' => $contact_id,
+            'reference_code' => $context['reference_code'],
+            'created_user_id' => $context['created_user_id'],
+            'actor' => $context['actor'],
+        ));
+
+        // The tickets the lines made go out in a mail of their own, after the
+        // order's confirmation: one signed link to the tickets page.
+        pg_event_tickets_order_mail($order_id, $order_number, $billing_email_address, $order['billing_first_name'], $collected['tickets']);
+
+        return $collected;
+    });
 
     $contact_groups = $collected['contact_groups'];
-
-    // The tickets the lines made go out in a mail of their own, after the
-    // order's confirmation: one signed link to the tickets page.
-    pg_event_tickets_order_mail($order_id, $order_number, $billing_email_address, $order['billing_first_name'], $collected['tickets']);
 
     // Private access for ever to the store's private folder.
     pg_order_complete_private_access($user_id);
@@ -1377,7 +1382,11 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // reaches the program's goal.
     $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
 
-    if (pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address)) {
+    $rewarded = pg_tr_in_language($customer_language, function () use ($user_id, $member_contact_id, $collected, $order_number, $billing_email_address) {
+        return pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address);
+    });
+
+    if ($rewarded) {
         $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
     }
 
@@ -3376,7 +3385,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
             // Get html for page.
-            $body = get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+            $body = pg_tr_email(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true));
             
             // A base tag and whole addresses for links and pictures.
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
@@ -4039,7 +4048,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
             // The link fields go into the template before the submitted values, so a
             // value holding "[[" or "]]" cannot open or close a block around other text.
-            $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links($custom_form_page['submitter_email_subject'], $mail_link_values, 'plain_text'), false);
+            $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_tr_text((string) $custom_form_page['submitter_email_subject']), $mail_link_values, 'plain_text'), false);
 
             if ($submitter_email_format == 'plain_text') {
                 // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
@@ -4047,7 +4056,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             } else {
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
+                $body = pg_tr_email(get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id)));
 
                 // Bare link fields only: the body already holds the submitted values.
                 $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
@@ -4075,30 +4084,26 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
     if (($custom_form_page['administrator_email'] == 1) && (($administrator_email_bcc_email_address != '') || (count($administrator_email_addresses) > 0))) {
         $administrator_email_format = $custom_form_page['administrator_email_format'];
 
-        // The signed links belong to the buyer alone: empty in the administrator's
-        // e-mail, filled into the template before the submitted values go in.
-        $subject = pg_cf_fill_mail_links($custom_form_page['administrator_email_subject'], array(), 'plain_text');
-        $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, $subject, false);
+        // The administrator's e-mail in the site's own language, whatever
+        // language the order was placed in.
+        list($subject, $body) = pg_staff_lang(function () use ($custom_form_page, $page_id, $submitted_form_id, $administrator_email_format) {
+            // The signed links belong to the buyer alone: empty in the administrator's
+            // e-mail, filled into the template before the submitted values go in.
+            $subject = pg_cf_fill_mail_links($custom_form_page['administrator_email_subject'], array(), 'plain_text');
+            $subject = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, $subject, false);
 
-        if ($administrator_email_format == 'plain_text') {
-            // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-            $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['administrator_email_body']), array(), 'plain_text'), false);
-        } else {
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+            if ($administrator_email_format == 'plain_text') {
+                // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
+                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['administrator_email_body']), array(), 'plain_text'), false);
+            } else {
+                require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-            // The administrator's e-mail in the site's own language.
-            if (function_exists('pg_tr_suspend')) {
-                pg_tr_suspend(true);
+                $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
+                $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
             }
 
-            $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
-
-            if (function_exists('pg_tr_suspend')) {
-                pg_tr_suspend(false);
-            }
-
-            $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
-        }
+            return array($subject, $body);
+        });
 
         // Sent from this site with a reply-to of the buyer: a mail provider
         // using DMARC refuses mail from the buyer's own domain.
@@ -4444,7 +4449,7 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     if ($subject == '') {
         $subject = lang('Product Information');
     } else {
-        $subject = pg_order_line_fill($subject, $variable_fields, $first_product_form);
+        $subject = pg_order_line_fill(pg_tr_text($subject, 'text', 'seo'), $variable_fields, $first_product_form);
 
         if (isset($forms[1])) {
             $subject = get_variable_submitted_form_data_for_content($form_page_id, $forms[1]['id'], $subject, false);
@@ -4453,7 +4458,8 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-    $body = get_page_content($page_id, '', '', 'preview', true);
+    // In the language of the order, before the customer's own values go in.
+    $body = pg_tr_email(get_page_content($page_id, '', '', 'preview', true));
 
     // Order-level variables, inside and outside the quantity rows.
     $body = replace_variables(array(
@@ -4908,14 +4914,14 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
     ) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-        $body = get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true);
+        $body = pg_tr_email(get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true));
 
         email(array(
             'to' => $billing_email_address,
             'bcc' => ECOMMERCE_REWARD_PROGRAM_EMAIL_BCC_EMAIL_ADDRESS,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject' => ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT,
+            'subject' => pg_tr_text(ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT),
             'format' => 'html',
             'body' => $body,
             'source' => 'order',
