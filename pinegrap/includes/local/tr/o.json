@@ -2796,6 +2796,7 @@
     "Orders keep shipping": "Siparişler kargoya verilmeye devam ediyor",
     "Orders of the member": "Üyenin siparişleri",
     "Orders of the product {var:1}": "{var:1} ürününün siparişleri",
+    "Orders of the product {var:1} and of the bundles it was sold in": "{var:1} ürününün ve içinde satıldığı paketlerin siparişleri",
     "Orders of this product": "Bu ürünün siparişleri",
     "Orders per customer": "Müşteri başına sipariş",
     "Orders picked together from the shelves, in shelf order.": "Raflardan birlikte, raf sırasıyla toplanan siparişler.",
