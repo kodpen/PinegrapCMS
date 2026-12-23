@@ -92,3 +92,10 @@ function test_month_figures_screens_say_what_the_total_holds()
 	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $report, 'Order Report');
 	pg_assert_contains('pg_order_list_refunded_note_html($grand_total, ', $report, 'printed on the report');
 }
+
+// The first tile of the orders list is no figure of the period beside it.
+function test_month_figures_online_total_says_all_time()
+{
+	$orders = _month_figures_source('view_orders.php');
+	pg_assert_contains("\$strip_cell(\$online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')", $orders, 'all time, in its label');
+}

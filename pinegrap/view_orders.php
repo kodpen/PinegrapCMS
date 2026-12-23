@@ -2837,7 +2837,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // the browser as the list's columns are.
     $output_order_stats = '
                 <section class="pg-card pg-figure-strip" aria-label="' . h(lang('Figures')) . '">'
-                    . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online')) . ')', '')
+                    . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')
                     . $strip_cell($filter_totals, h(lang('Total Sales Amount')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_total', '', $change_total)
                     . $strip_cell(h(pg_format_number((int) $number_of_results, 0)), h(lang('Orders')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_count', '', $change_count)
                     . $strip_cell($refund_pending_total_all, h(lang('Refund Pending')), '', ($refund_pending_total > 0) ? ' is-bad' : '') . '
