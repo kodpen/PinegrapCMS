@@ -9753,6 +9753,7 @@
     "The topics, guides and reports waiting for the moderators.": "Moderatörleri bekleyen konular, rehberler ve şikâyetler.",
     "The total is the source invoice's; each new one is worked out again on its day. A day in a locked period is skipped; anything else that stands in the way is retried the next day.": "Tutar kaynak faturanınkidir; her yeni fatura kendi gününde yeniden hesaplanır. Kilitli döneme düşen gün atlanır; başka bir engel varsa ertesi gün yeniden denenir.",
     "The total is too large in the home currency.": "Toplam, ana para biriminde çok büyük.",
+    "The total was {var:1} and is {var:2} now: a price or a tax rate changed. Check the cart and complete the sale again.": "Toplam {var:1} iken şimdi {var:2} oldu: bir fiyat ya da vergi oranı değişti. Sepeti kontrol edip satışı yeniden tamamlayın.",
     "The totals differ from the invoice by {var:1} of rounding. Adjust a line in the draft before issuing it if the figure must match to the kuruş.": "Toplamlar faturadan {var:1} yuvarlama farkıyla ayrılıyor. Kuruşu kuruşuna tutması gerekiyorsa kesmeden önce taslakta bir satırı düzeltin.",
     "The tour": "Tur",
     "The tour booking could not be found.": "Tur rezervasyonu bulunamadı.",
