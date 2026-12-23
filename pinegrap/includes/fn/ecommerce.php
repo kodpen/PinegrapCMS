@@ -14250,6 +14250,9 @@ function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal =
         log_activity($commission_line);
     }
 
+    // The reward points the cancellation took, as it recorded them.
+    pg_credit_points_order_restored($cancelled_order);
+
     // A referral's reward the cancellation took back.
     pg_referral_order_restored($order_id);
 
