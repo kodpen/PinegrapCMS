@@ -12,6 +12,7 @@ description: ERP purchase orders (10.58): own table and series, the line key tha
 ## How do invoice lines point back to the order?
 - Each order line has a lasting key, `source_line` (up to 16 letters and digits, `erp_source_line_key()`), given and kept by `erp_purchase_order_line_keys()`; a key once used is never handed to another line.
 - A purchase invoice line made from the order writes it to `erp_invoice_items.source_line`, the invoice the order to `erp_invoices.purchase_order_id`. The editor carries the key in a hidden field; every path that rewrites lines must carry it back, or the order cannot count that line.
+- The column also names a workspace task (`task<id>`) on a sales line that bills hours; `erp_source_line_task()` tells the two apart.
 - API (`/erp/purchase-orders…`, `includes/erp/api_purchase_orders.php`): the key is `lines[].key` on an order and `lines[].purchase_order_line` on a draft (`erp_api_lines_in()`'s third argument). An update refuses a key the order does not carry.
 
 ## How is the status kept?
