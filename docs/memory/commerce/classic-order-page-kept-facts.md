@@ -1,6 +1,7 @@
 ---
 name: classic-order-page-kept-facts
 description: What the classic receipt and My Account order pages say of a placed order later: its struck-through price, cancelled and refunded, no thanks for a cart, a receipt page with no order
+module: order_page_facts
 ---
 
 ## Which price stands in the Price column?
@@ -19,7 +20,7 @@ description: What the classic receipt and My Account order pages say of a placed
 - Only for a placed order that is not cancelled (`pg_order_page_messages_shown()`). A cart has bought nothing yet ("Thank you for purchasing", "Download now", #18622); for a cancelled order the notice says it once.
 
 ## What does the receipt page say when this browser has no order?
-- That a receipt is shown only right after the order and that a copy is sent by e-mail, with the link into the shop (`pg_mail_link_shop_html()`). Answer 404 as before.
+- "A receipt is shown on this page only right after an order. Its copy is sent by e-mail.", with the link into the shop, or to the site when there is no shop page or the shop is off (`pg_order_receipt_none_html()`). Answer 404 as before.
 - It never says whether an order exists: the page only knows that this session has none (#18454).
 
 Test: `tests/order_page_facts_test.php`.
