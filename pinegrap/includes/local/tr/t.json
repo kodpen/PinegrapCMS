@@ -2989,6 +2989,7 @@
     "The boat's name, as crews will ask for it.": "Teknenin, mürettebatın soracağı şekliyle adı.",
     "The boatyard": "Tekne bakım alanı",
     "The boatyard and repairs": "Tersane ve onarımlar",
+    "The body is JSON, but its Content-Type does not say so. Send the header Content-Type: application/json.": "Gövde JSON, ancak Content-Type bunu söylemiyor. Content-Type: application/json başlığını gönderin.",
     "The body of every espresso": "Her espressonun gövdesi",
     "The body of the article. Write it on the staff page; line breaks are kept.": "Yazının gövdesi. Personel sayfasında yazın; satır sonları korunur.",
     "The body of the post. Write it on the private page for new posts; line breaks are kept.": "Yazının gövdesi. Yeni yazılar için olan özel sayfada yazın; satır sonları korunur.",
