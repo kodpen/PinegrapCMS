@@ -12041,6 +12041,7 @@
     "This order ships to more than one address: say which one this shipment is for.": "Bu sipariş birden fazla adrese gidiyor: bu gönderinin hangisi için olduğunu belirtin.",
     "This order was already cancelled.": "Bu sipariş zaten iptal edilmişti.",
     "This order was already invoiced at Paraşüt from the order screen (sales invoice ID: {var:1}), so this invoice was not sent there: the same sale would be invoiced twice. Keep this invoice as a PDF document; if that record's e-document did not go through, issue it from that invoice in Paraşüt. Or delete that record on Paraşüt's screen first and send again.": "Bu sipariş, sipariş ekranından Paraşüt'te zaten faturalandı (satış faturası ID: {var:1}); aynı satış iki kez faturalanmasın diye bu fatura oraya gönderilmedi. Bu faturayı PDF belge olarak tutun; o kaydın e-Belgesi çıkmadıysa Paraşüt'te o faturadan kesin. Ya da önce o kaydı Paraşüt ekranında silip yeniden gönderin.",
+    "This order was already sent": "Bu sipariş zaten gönderildi",
     "This order was cancelled, so a shipment cannot be recorded against it.": "Bu sipariş iptal edildi; üzerine kargo kaydı yapılamaz.",
     "This order was cancelled, so its payment cannot be taken back.": "Bu sipariş iptal edildiği için ödemesi geri alınamaz.",
     "This order was cancelled.": "Bu sipariş iptal edildi.",

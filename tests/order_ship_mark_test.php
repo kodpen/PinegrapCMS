@@ -173,6 +173,33 @@ function test_order_ship_mark_screens()
 	pg_assert_contains("el.attr('data-confirm-link-href')", $js);
 }
 
+// An address that already sent something says so on Pack: by the numbers the
+// customer was told of, or by its lines when it was marked without a number.
+// A label bought before the box is packed is no parcel that left.
+function test_order_sent_already()
+{
+	$open = array(array('quantity' => 2, 'shipped_quantity' => 0));
+	$full = array(array('quantity' => 2, 'shipped_quantity' => 2));
+
+	pg_assert_same(null, pg_order_sent_already(array(), $open));
+	pg_assert_same(null, pg_order_sent_already(array(), array()), 'no lines is not all lines');
+	pg_assert_same(null, pg_order_sent_already(array(array('number' => 'LBL1', 'source' => 'carrier')), $open), 'label first, box after');
+	pg_assert_same(array('numbers' => array('TRK1'), 'full' => false), pg_order_sent_already(array(array('number' => 'TRK1', 'source' => '')), $open));
+	pg_assert_same(array('numbers' => array(), 'full' => true), pg_order_sent_already(array(), $full));
+}
+
+function test_order_sent_already_html()
+{
+	pg_assert_same('', pg_order_sent_already_html(null));
+
+	$html = pg_order_sent_already_html(array('numbers' => array('TRK<1>', 'TRK2'), 'full' => false));
+
+	pg_assert_contains('TRK&lt;1&gt;, TRK2', $html);
+	pg_assert_contains(h(lang('A parcel of this order was already sent')), $html);
+	pg_assert_contains(h(lang('This order was already sent')), pg_order_sent_already_html(array('numbers' => array(), 'full' => true)));
+	pg_assert_contains('pg_order_sent_already_html(', file_get_contents(PG_FUNCTIONS_DIR . '/pack.php'));
+}
+
 // An import and an API shipment read an address's numbers and write the list
 // back whole: both under the order's lock, or one drops the other's number.
 function test_order_ship_mark_lock_holds_import_and_api()

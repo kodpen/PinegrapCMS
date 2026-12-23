@@ -224,6 +224,74 @@ function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
 }
 
 /**
+ * What an address has sent already, for the packer who opens it again: the
+ * numbers the customer was told of (a label's own number is not one: it is
+ * bought before the box is packed, pg_order_ship_mark_told()), and whether
+ * every line is marked shipped. Null when nothing has left. Pure.
+ *
+ * @param  array $parcels shipping_tracking_numbers rows: number, source
+ * @param  array $items   the address's order_items rows: quantity,
+ *                        shipped_quantity
+ * @return array|null 'numbers' string[], 'full' bool
+ */
+function pg_order_sent_already($parcels, $items)
+{
+    $numbers = array();
+
+    foreach ((array) $parcels as $row) {
+        if (pg_order_ship_mark_told(array($row))) {
+            $numbers[] = trim((string) $row['number']);
+        }
+    }
+
+    $full = $items && !pg_shipping_bulk_mark_left($items);
+
+    return ($numbers || $full) ? array('numbers' => $numbers, 'full' => (bool) $full) : null;
+}
+
+/**
+ * pg_order_sent_already() of one address, read from the database.
+ *
+ * @param  int $ship_to_id
+ * @return array|null
+ */
+function pg_order_sent_already_read($ship_to_id)
+{
+    $source = pg_shipment_rows_ready() ? 'source' : "'' AS source";
+    $parcels = db_items("SELECT number, " . $source . " FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "' ORDER BY id");
+    $items = db_items("SELECT quantity, shipped_quantity FROM order_items WHERE ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql());
+
+    return pg_order_sent_already(is_array($parcels) ? $parcels : array(), is_array($items) ? $items : array());
+}
+
+/**
+ * The card Pack shows over an address that has already sent something; ''
+ * when nothing has left. A warning, not a refusal: an order may leave in two
+ * parcels. Pure but for lang().
+ *
+ * @param  array|null $sent pg_order_sent_already()
+ * @return string HTML
+ */
+function pg_order_sent_already_html($sent)
+{
+    if (!$sent) {
+        return '';
+    }
+
+    return '
+        <section class="pg-kind-card pg-tone-rose mb-4" id="pack_sent" aria-labelledby="pack_sent_title">
+            <div class="pg-kind-head">
+                <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-truck"></span></span>
+                <h2 class="pg-kind-label mb-0" id="pack_sent_title">' . h($sent['full'] ? lang('This order was already sent') : lang('A parcel of this order was already sent')) . '</h2>
+            </div>
+            <div class="pg-kind-body text-break">
+                ' . ($sent['numbers'] ? '<p class="pg-text-2 mb-1">' . h(lang('Tracking Number')) . ': ' . h(implode(', ', $sent['numbers'])) . '</p>' : '') . '
+                <p class="pg-text-meta mb-0">' . h(lang('Pack it only if something is still to be sent.')) . '</p>
+            </div>
+        </section>';
+}
+
+/**
  * The update_order() recipient a mark sends: today's ship date and every
  * line shipped in full, as the bulk action sends, plus the typed numbers.
  * Pure.
