@@ -80,3 +80,17 @@ function test_erp_stock_count_correction_over_a_newer_read()
 	pg_assert_same(0, preg_match('/erp_stock_count_save\(/', $screen), 'the screen saves through the check');
 	pg_assert_contains('erp_stock_count_screen_save(', $screen, 'on save and on apply');
 }
+
+// A figure corrected in the list goes with the next scan: the scan has a form
+// of its own, so the page came back without it.
+function test_erp_stock_count_scan_carries_the_corrections()
+{
+	$screen = erp_stock_count_year_end_screen();
+	$scan = substr($screen, (int) strpos($screen, "if (\$action === 'scan')"));
+	$scan = substr($scan, 0, (int) strpos($scan, "if (\$action === 'save')"));
+
+	pg_assert_contains('erp_stock_count_screen_save(', $scan, 'the scan saves the changed boxes');
+	pg_assert_true(strpos($scan, 'erp_stock_count_screen_save(') < strpos($scan, 'erp_stock_count_scan('), 'before the read, which may be of the same product');
+	pg_assert_contains('id="erp_stock_count_scan"', $screen, 'the scan form');
+	pg_assert_contains('box.value === box.defaultValue', $screen, 'only the changed boxes are sent');
+}

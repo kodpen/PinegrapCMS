@@ -52,6 +52,15 @@ if ($_POST) {
     $counted_shown = is_array($_POST['counted_shown'] ?? null) ? $_POST['counted_shown'] : array();
 
     if ($action === 'scan') {
+        // Corrections typed in the list and not saved yet come with the scan.
+        if (isset($_POST['counted'])) {
+            $saved = erp_stock_count_screen_save($count_id, (array) $_POST['counted'], $counted_shown);
+
+            if (!$saved['success']) {
+                $liveform->mark_error('_error', h($saved['error']));
+            }
+        }
+
         $quantity = erp_stock_count_scan_quantity((string) ($_POST['quantity'] ?? ''));
 
         if ($quantity === null) {
@@ -233,7 +242,7 @@ pg_page_shell([
     ' . (($locations_text !== '') ? '<div class="alert theme-info mb-7" role="note">' . h($locations_text) . '</div>' : '') . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . ($open ? '<form method="post" action="erp_stock_count.php" class="card mb-7 disable_shortcut" autocomplete="off">
+            ' . ($open ? '<form method="post" action="erp_stock_count.php" id="erp_stock_count_scan" class="card mb-7 disable_shortcut" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $count_id . '" />
                 <input type="hidden" name="erp_action" value="scan" />
@@ -330,7 +339,33 @@ pg_page_shell([
             </nav>
         </div>' : '') . '
     </div>
-</main>' .
+</main>' . ($open ? '
+<script>
+// The scan form is sent on its own: the boxes of the list that were changed
+// and not saved yet go with it, or the page would come back without them.
+(function () {
+    var scan = document.getElementById("erp_stock_count_scan");
+
+    scan.addEventListener("submit", function () {
+        scan.querySelectorAll("[data-count-carried]").forEach(function (field) { field.remove(); });
+
+        document.querySelectorAll("#erp_stock_count_lines input[name^=\"counted[\"]").forEach(function (box) {
+            if (box.value === box.defaultValue) {
+                return;
+            }
+
+            [[box.name, box.value], [box.name.replace("counted[", "counted_shown["), box.defaultValue]].forEach(function (pair) {
+                var field = document.createElement("input");
+                field.type = "hidden";
+                field.name = pair[0];
+                field.value = pair[1];
+                field.setAttribute("data-count-carried", "");
+                scan.appendChild(field);
+            });
+        });
+    });
+})();
+</script>' : '') .
 output_footer();
 
 $liveform->remove_form();
