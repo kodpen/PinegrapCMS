@@ -387,6 +387,7 @@ function pg_calendar_view_feed_events_query($calendar_ids)
             calendar_events.short_description,
             calendar_events.all_day,
             calendar_events.start_time,
+            calendar_events.end_time,
             calendar_events.recurrence_number,
             calendar_events.recurrence_type,
             calendar_events.recurrence_day_sun,
@@ -1107,8 +1108,12 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         }
                         if ($halt_on_exception == '0') {
                             $event_end_date = $by_day ? pg_calendar_occurrence_last_day($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $all_day) : $event_start_date;
-                            // if a day of the event is in the selected date range, add event to array
-                            if (($start_date_for_comparison <= $event_end_date) && ($event_start_date <= $stop_date_for_comparison)) {
+                            // The upcoming list keeps an occurrence until it ends; the
+                            // other views take one with a day in the selected date range.
+                            $in_view = ($view == 'upcoming')
+                                ? !pg_calendar_occurrence_ended($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $date_timestamp)
+                                : (($start_date_for_comparison <= $event_end_date) && ($event_start_date <= $stop_date_for_comparison));
+                            if ($in_view) {
                                 $events[] = array(
                                     'id' => $id,
                                     'name' => $name,
@@ -1209,10 +1214,13 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         $output_calendar_classes .= 'calendar_' . $calendar;
                     }
                     $recurring_query_string = pg_calendar_occurrence_query($event['recurrence_number']);
+                    // One that began on an earlier day stands under that day, so
+                    // it says from when to when it runs.
+                    $began_earlier = ($event['event_start_date'] < $start_date_for_comparison);
+                    // get additional calendar event data
+                    $calendar_event = ($link || $began_earlier) ? get_calendar_event($event['id'], $event['recurrence_number']) : array();
                     // if there should be a link, then prepare link
                     if ($link) {
-                        // get additional calendar event data
-                        $calendar_event = get_calendar_event($event['id'], $event['recurrence_number']);
                         $output_availability_icon = pg_calendar_occurrence_availability($event, $calendar_event, $user);
                         $output_link = $output_availability_icon . '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . h($event['name']) . '</a>';
                         // else there should not be a link, so prepare plain text
@@ -1221,6 +1229,9 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     }
                     // output event on it's own line
                     $output_calendar_data .= '<span class="' . $output_calendar_classes . '">' . $output_link . '</span><br />';
+                    if ($began_earlier) {
+                        $output_calendar_data .= h($calendar_event['date_and_time_range']) . '<br />';
+                    }
                     // if next event start date is not equal to current event start date, or if this is the last event to be outputted, then close container for this day
                     if (!isset($events[$key + 1]) || ($events[$key + 1]['event_start_date'] != $event['event_start_date']) || ($event_counter == $number_of_upcoming_events)) {
                         $output_calendar_data .= '</p>';
@@ -1843,6 +1854,26 @@ function pg_calendar_occurrence_window($occurrence_date, $start_date_and_time, $
 }
 
 /**
+ * Whether one occurrence of an event is over at $now: its end, as
+ * pg_calendar_occurrence_window() counts it, has passed. The upcoming list
+ * of a calendar and its feed keep an occurrence until then, as
+ * GET /calendars/events?upcoming=1 keeps an event. An event stored with no
+ * end ends as it starts. Pure.
+ *
+ * @param string $occurrence_date     the occurrence's date, YYYY-MM-DD
+ * @param string $start_date_and_time the event's start, YYYY-MM-DD HH:MM:SS
+ * @param string $end_date_and_time   the event's end, YYYY-MM-DD HH:MM:SS
+ * @param int    $now                 timestamp
+ * @return bool
+ */
+function pg_calendar_occurrence_ended($occurrence_date, $start_date_and_time, $end_date_and_time, $now)
+{
+    $window = pg_calendar_occurrence_window($occurrence_date, $start_date_and_time, $end_date_and_time);
+
+    return $window[1] < $now;
+}
+
+/**
  * The date of one occurrence of a repeating event, as the calendar views and
  * the event page count it: daily on the chosen days of the week, weekly,
  * monthly on the same date (the month's last day when it has no such date)
@@ -1976,9 +2007,7 @@ function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
             continue;
         }
 
-        $window = pg_calendar_occurrence_window($date, $event['start_time'], $event['end_time']);
-
-        if ($window[1] >= $now) {
+        if (!pg_calendar_occurrence_ended($date, $event['start_time'], $event['end_time'], $now)) {
             return true;
         }
     }
