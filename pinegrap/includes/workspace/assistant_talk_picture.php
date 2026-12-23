@@ -157,22 +157,18 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => $made['error']);
     }
 
-    $doc = $made['doc'];
-    $png = '';
-
-    // Drawn here where this server draws every part; else a blank of its
-    // size, marked pending for a browser to draw.
-    if (!empty(pg_image_draw_can()['shapes'])) {
-        $png = pg_image_draw_document($doc, function ($src) use ($base) {
-            return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
-        });
-    }
-
-    $pending = ($png === '');
+    // Drawn here where this server draws every part, a font file its words
+    // lack fetched first; else a blank of its size, marked pending for a
+    // browser to draw.
+    $drawn = pg_picture_drawing_canvas(json_decode(json_encode($made['doc'])), function ($src) use ($base) {
+        return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+    });
+    $doc = $drawn['doc'];
+    $png = $drawn['data'];
+    $pending = $drawn['pending'];
 
     if ($pending) {
-        $png = ws_canvas_blank_png($bw, $bh, $doc['artboard']['background']);
-        $doc['picture'] = 'pending';
+        $doc->picture = 'pending';
     }
 
     $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));

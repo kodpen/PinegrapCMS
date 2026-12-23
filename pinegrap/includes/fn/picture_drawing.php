@@ -8,7 +8,9 @@
  * translation. The Studio's draw_picture (designer_ai_picture.php) and
  * POST /files/drawings (includes/api/resources/file_drawings.php) both
  * write through pg_picture_drawing_write(). A font file the words lack is
- * fetched before the drawing (pg_picture_drawing_render()).
+ * fetched before the drawing (pg_picture_drawing_render()). A talk's picture
+ * (includes/workspace/assistant_talk_picture.php) is drawn here too and
+ * saved by the talk itself.
  *
  * Words laid over a photo alone stay in the photo's format: the photo is
  * the file's base version and the words are the layers of a photo's
