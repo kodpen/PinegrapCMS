@@ -298,6 +298,11 @@ function get_form_list_view($properties) {
     $search_query = '';
     $advanced_filter = false;
     $number_of_results = 0;
+    // Set where the records are read; a list that waits for a search has none.
+    $page_number = '';
+    $number_of_pages = '';
+    $previous_page_url = '';
+    $next_page_url = '';
     $browse_expanded = false;
     $browse_active = false;
     $browse_fields = array();
