@@ -101310,7 +101310,8 @@ const StyleDesigner = (function () {
                         after(350, function () {
                             curtain.done();
                             sdToast('<strong>' + esc(_sdT('“{var}” is ready.', res.template && res.template.name ? res.template.name : (tpl.name || ''))) + '</strong><br>' +
-                                    esc(_sdT('Its pages are open as tabs. Change what you like, then press Publish — nothing is created on the site until then.')),
+                                    esc(_sdT('Its pages are open as tabs. Change what you like, then press Publish — nothing is created on the site until then.')) +
+                                    (res.notes || []).map(function (note) { return '<br>' + esc(note); }).join(''),
                                     'success', 9000);
                         });
                     });

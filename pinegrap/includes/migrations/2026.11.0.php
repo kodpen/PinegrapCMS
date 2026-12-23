@@ -333,6 +333,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
 	upgrade_2026_11_0_user_number();            // 11.0.345
 	upgrade_2026_11_0_address_line_widths();    // 11.0.346
+	upgrade_2026_11_0_lost_product_groups();    // 11.0.347
 
 }
 
@@ -11908,5 +11909,118 @@ function upgrade_2026_11_0_address_line_widths() {
 	}
 
 	install_note(lang('Address 1 and Address 2 of the orders, the recipients, the address book and the contacts hold up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.347 - Live product groups whose own parent is in the Recycle Bin or
+// gone are in neither the catalogue tree nor the bin: they go under the root
+// group, last in its order, switched on or off as they are. Where they go is
+// the restore's answer (pg_catalog_restore_target()), asked only for a group
+// whose own parent is not live: asked for one further down it would lift that
+// one out of its branch too. The groups below come along; groups in the bin
+// are not touched. The maps are kept for the request, so each write asks for
+// the parent it read: a second run writes nothing and logs nothing.
+function upgrade_2026_11_0_lost_product_groups() {
+
+	if (!install_table_exists('product_groups')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'product_groups')));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+	$live_map = pg_catalog_group_map();
+
+	// Without the bin's columns the filter is empty and both halves are the
+	// whole table.
+	$binned_map = pg_catalog_recycle_ready() ? pg_catalog_group_map(true) : array();
+
+	$root_id = pg_catalog_group_top_id();
+
+	if (!isset($live_map[$root_id])) {
+
+		install_skipped(lang('No product group had lost its parent group.'));
+
+		return;
+
+	}
+
+	$last = 0;
+
+	foreach ($live_map as $row) {
+
+		if ((int) $row['parent_id'] === $root_id) {
+
+			$last = max($last, (int) $row['sort_order']);
+
+		}
+
+	}
+
+	$names = array();
+	$enabled = array();
+
+	foreach ($live_map as $id => $row) {
+
+		$parent_id = (int) $row['parent_id'];
+
+		if (($parent_id === 0) || isset($live_map[$parent_id])) {
+
+			continue;
+
+		}
+
+		$target = pg_catalog_restore_target($id, $live_map, $binned_map, $root_id);
+
+		if ($target['reason'] === '') {
+
+			continue;
+
+		}
+
+		$where = " WHERE id = '" . (int) $id . "' AND parent_id = '" . $parent_id . "'" . pg_catalog_live_filter('product_groups');
+
+		if ((int) db_value("SELECT COUNT(*) FROM product_groups" . $where) === 0) {
+
+			continue;
+
+		}
+
+		// The column's largest number: past it the groups follow by name.
+		$last = min(65535, $last + 1);
+
+		db("UPDATE product_groups SET parent_id = '" . (int) $target['id'] . "', sort_order = '" . $last . "', timestamp = UNIX_TIMESTAMP()" . $where);
+
+		$names[] = (string) $row['name'];
+
+		if ((int) $row['enabled'] === 1) {
+
+			$enabled[] = (string) $row['name'];
+
+		}
+
+	}
+
+	if (count($names) == 0) {
+
+		install_skipped(lang('No product group had lost its parent group.'));
+
+		return;
+
+	}
+
+	$root_name = (string) $live_map[$root_id]['name'];
+
+	log_activity(
+		lang(array('string' => 'Product groups whose parent group was gone or in the Recycle Bin were put under {var:1}: {var:2} ({var:3}).', 'vars' => array($root_name, count($names), implode(', ', $names))))
+		. ' ' . (count($enabled)
+			? lang(array('string' => 'Enabled, so each shows in the shop\'s top list: {var:1}.', 'vars' => array(implode(', ', $enabled))))
+			: lang('None of them is enabled.')),
+		'SYSTEM');
+
+	install_ran(lang(array('string' => 'Product groups whose parent group was gone or in the Recycle Bin are under the root group again: {var:1}. The Site Log names them.', 'vars' => array(count($names)))));
 
 }

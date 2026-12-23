@@ -3292,6 +3292,8 @@
     "Product groups have a management screen of their own these days.": "Ürün gruplarının artık kendi yönetim ekranı var.",
     "Product groups have a management screen of their own.": "Ürün gruplarının artık kendi yönetim ekranı var.",
     "Product groups that present several forms of the same product as one catalog item.": "Aynı ürünün farklı biçimlerini tek katalog öğesi olarak sunan ürün grupları.",
+    "Product groups whose parent group was gone or in the Recycle Bin are under the root group again: {var:1}. The Site Log names them.": "Üst grubu silinmiş ya da Geri Dönüşüm Kutusu'nda olan ürün grupları yeniden kök grubun altında: {var:1}. Adları Site Günlüğü'nde.",
+    "Product groups whose parent group was gone or in the Recycle Bin were put under {var:1}: {var:2} ({var:3}).": "Üst grubu silinmiş ya da Geri Dönüşüm Kutusu'nda olan ürün grupları {var:1} altına kondu: {var:2} ({var:3}).",
     "Product image": "Ürün görseli",
     "Product image URL": "Ürün görseli URL",
     "Product image is set": "Ürün görseli tanımlı",

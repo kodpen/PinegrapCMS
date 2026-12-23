@@ -4119,6 +4119,64 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
 }
 
 /**
+ * The parent a new product group is really opened under: the one asked for,
+ * or the top of the catalogue when that one is gone or is in the Recycle Bin.
+ * A live group under such a parent is in neither the catalogue tree nor the
+ * bin. The measure is the group screens' (pg_product_group_form_parent_ok()),
+ * asked over the parent's row as it is now: pg_catalog_group_map() is kept
+ * for the request and does not hold a group made in it.
+ *
+ * @param int $parent_id 0 stays 0
+ * @return array id; reason ('' for the parent asked for, else 'gone' or
+ *               'binned') and binned_id as pg_catalog_restore_target() gives
+ *               them; live and binned, the groups its sentence names
+ */
+function pg_catalog_open_parent($parent_id)
+{
+    $parent_id = (int) $parent_id;
+    $open = array('id' => $parent_id, 'reason' => '', 'binned_id' => 0, 'live' => array(), 'binned' => array());
+
+    if ($parent_id <= 0) {
+        return $open;
+    }
+
+    // The bin's filter loads the Catalog Manager's functions, which the
+    // measure walks the groups with.
+    $live_sql = pg_catalog_bin_live_sql('product_groups');
+
+    if (!function_exists('pg_product_group_form_parent_ok')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+    }
+
+    $row_sql = "SELECT id, name, parent_id FROM product_groups WHERE id = '";
+    $parent = db_item($row_sql . $parent_id . "'" . $live_sql);
+    $open['live'] = is_array($parent) ? array($parent_id => $parent) : array();
+
+    if (pg_product_group_form_parent_ok($open['live'], 0, $parent_id, 0)) {
+        return $open;
+    }
+
+    $top_id = pg_catalog_group_top_id();
+    $top = db_item($row_sql . $top_id . "'" . $live_sql);
+
+    // No live top to open it under: the parent asked for is kept, as a
+    // restore keeps it.
+    if (!is_array($top)) {
+        return $open;
+    }
+
+    $binned = db_item($row_sql . $parent_id . "'");
+
+    return array(
+        'id'        => $top_id,
+        'reason'    => is_array($binned) ? 'binned' : 'gone',
+        'binned_id' => is_array($binned) ? $parent_id : 0,
+        'live'      => array($top_id => $top),
+        'binned'    => is_array($binned) ? array($parent_id => $binned) : array(),
+    );
+}
+
+/**
  * A variant set: one 'select' product group (pg_pb_create_group()) and one
  * product per variant filed in it (pg_pb_create_product(), which starts each
  * price history), the rows' barcodes, then the price rules kept with the
@@ -4144,7 +4202,9 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
  *                    absent: $_POST), barcode_auto (absent: the screen's
  *                    switch), price_source (pg_price_history_sources())
  * @return array group_id, product_ids, name, errors (pg_catalog_variant_set_check();
- *               nothing is written when there are any)
+ *               nothing is written when there are any), parent_note (plain
+ *               text: the sentence for a set opened under the top because
+ *               its parent is gone or in the bin, else '')
  */
 function pg_catalog_variant_set_create($data, $user = null, $opts = array())
 {
@@ -4153,7 +4213,7 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
     $errors = pg_catalog_variant_set_check($data);
 
     if ($errors) {
-        return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => $errors);
+        return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => $errors, 'parent_note' => '');
     }
 
     if (!function_exists('pg_pb_create_group')) {
@@ -4179,9 +4239,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
     }
 
     // No parent named: under the top of the catalogue, never a second root.
-    $group['parent_id'] = pg_catalog_group_parent_id(isset($group['parent_id']) ? $group['parent_id'] : 0, function () {
+    $open = pg_catalog_open_parent(pg_catalog_group_parent_id(isset($group['parent_id']) ? $group['parent_id'] : 0, function () {
         return pg_catalog_group_top_id();
-    });
+    }));
+    $group['parent_id'] = $open['id'];
 
     if ($user_id !== null) {
         $group['user'] = $user_id;
@@ -4219,7 +4280,8 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_variant_price_rules_store($group_id, $data['price_rules'], $data['price_base']);
     }
 
-    return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array());
+    return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array(),
+        'parent_note' => ($open['reason'] !== '') ? pg_catalog_restore_note($name, $open, $open['live'], $open['binned']) : '');
 }
 
 /**
