@@ -164,6 +164,10 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             $liveform_view_orders->mark_error('_error',lang('This order has already shipped and can no longer be cancelled.'));
             break;
 
+        case 'busy':
+            $liveform_view_orders->mark_error('_error', h($result['message']));
+            break;
+
         default:
             $liveform_view_orders->mark_error('_error',lang('The order could not be cancelled.'));
             break;

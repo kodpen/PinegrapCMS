@@ -146,8 +146,8 @@ function test_event_waiting_list_places_back_only_with_tickets_on()
 // The cancel, the restore, the event screen and the reserve page are wired.
 function test_event_waiting_list_wiring()
 {
-	pg_assert_contains('pg_order_event_places_cancelled($order_id)', pg_test_function_source('process_order_cancellation'), 'the cancel gives places back');
-	pg_assert_contains('pg_order_event_places_restored($order_id, $tickets_back)', pg_test_function_source('pg_order_restore_cancelled'), 'the restore takes them again, for the tickets it brought back');
+	pg_assert_contains('pg_order_event_places_cancelled($order_id)', pg_test_function_source('process_order_cancellation_locked'), 'the cancel gives places back');
+	pg_assert_contains('pg_order_event_places_restored($order_id, $tickets_back)', pg_test_function_source('pg_order_restore_cancelled_locked'), 'the restore takes them again, for the tickets it brought back');
 	pg_assert_contains('pg_stock_notify_event_freed(', pg_test_function_source('pg_order_event_places_cancelled'), 'the freed dates are mailed');
 
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');

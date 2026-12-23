@@ -18,6 +18,6 @@ module: ecommerce
 ## What when a cancel and a restore run at the same moment?
 - One after the other (#18508): `process_order_cancellation()` and `pg_order_restore_cancelled()` take one named lock per order inside themselves (`pg_order_cancel_lock_name()`), wait up to 10 seconds, and read the status only under it. Before, a restore between the cancel's status write and its later steps left the order complete with its stock, commission and gift card cancelled.
 - Not had in time: nothing is written, the cancel answers status `busy`, the restore `$refusal = 'busy'`, and every caller shows the sentence; the API answers 409 `order_busy`.
-- Order of locks: this one first; the payment refund lock, the referral lock and the event places lock (`reservation-spots-write.md`) only inside it, never the other way round. It is let go before the customer's e-mail and the webhook.
+- Order of locks: this one first; the payment refund lock, the referral lock and the event places lock (`reservation-spots-write.md`) only inside it, never the other way round. Both are thin wrappers that take the lock and let it go in one place; the work is in `process_order_cancellation_locked()` and `pg_order_restore_cancelled_locked()`, called by nothing else. The lock covers the customer's cancellation e-mail too.
 
 Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/workflow/decisions-made-product-267.md

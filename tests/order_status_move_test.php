@@ -140,7 +140,7 @@ function test_order_status_full_refund_cancels_through_the_helper()
 // order.cancelled, with no order number.
 function test_order_status_cancellation_refuses_a_basket()
 {
-	$source = pg_test_function_source('process_order_cancellation');
+	$source = pg_test_function_source('process_order_cancellation_locked');
 
 	$refused = strpos($source, "pg_order_status_move(\$order['status'], 'cancelled') === 'refuse'");
 	$written = strpos($source, "status              = 'cancelled'");
