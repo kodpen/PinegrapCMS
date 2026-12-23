@@ -6146,6 +6146,11 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         <input type="hidden" id="pg_pb_attributes_posted" name="pg_pb_attributes_posted" value="" />
         <input type="hidden" id="attributes_meta_json" name="attributes_meta_json" value="" />
         <input type="hidden" id="variant_price_rules" name="variant_price_rules" value="" />
+        <!-- What only the script draws (ticks, variant rows, price rules), written
+             on submit and read when the page opens again through Back. A
+             textarea, since browsers do not give a hidden input its value back;
+             no name, so the save never sees it. -->
+        <textarea id="pg_pb_kept" hidden></textarea>
         ' . ($ai_marks_ready ? pg_ai_fields_input('product', $ai_marks) : '') . '
 
         <div class="row pg-edit-columns">
