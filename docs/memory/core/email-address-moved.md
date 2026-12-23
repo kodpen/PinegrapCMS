@@ -11,7 +11,7 @@ module: email_address_moved
 ## Does an unsubscribe hold for the new address?
 - Yes. `pg_email_keep_opt_out()`: when any contact of the new address is opted out, all of them become so. Campaigns go to an address while one of its contacts is opted in.
 - Before, Edit Contact and the Contacts list gave the address the moved contact's own status: a contact moved to an address that had unsubscribed switched its e-mails on again.
-- The Workspace's writes of a contact (`ws_change_contact_address_kept()`, a new contact too) and the affiliate sign-up form keep it as well (#18333, #18334).
+- A contact changed in the Workspace (`ws_change_contact_address_kept()`) and the affiliate sign-up form keep it as well (#18333, #18334).
 - A switch turned in the same save is an answer (`pg_email_opt_in_answered()`): Edit Contact then gives its status to the whole address, and a member's own yes on E-mail Preferences stands. A box that only stood ticked is no yes, and none goes to `consent_log`.
 
 ## What does the unsubscribe button of an old mail do?
@@ -33,6 +33,7 @@ module: email_address_moved
 - An address changed on Edit User does not change the contact, nor the reverse: a question for the owner (`person-records-merge-proposal.md`).
 - Orders keep the billing e-mail they were placed with, so their later e-mails go there.
 - A satisfaction survey already queued goes to the address it was queued for.
+- A new contact made in the Workspace does not keep the opt-out of its address yet.
 - Undo of a Workspace change gives the earlier address back, not an opt-in the new address had switched off.
 - Not on this module yet: checkout writing the billing e-mail to the contact (#18244). MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
 
