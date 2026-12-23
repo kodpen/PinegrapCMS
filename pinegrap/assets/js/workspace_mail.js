@@ -291,7 +291,7 @@
                     domainWarning(h, footer, error.message, function () {
                         seen = error.seen;
                         sendAnswer(anyway);
-                    }, body, 'mail_keep_writing');
+                    }, body, h.t('mail_keep_writing'));
                     return;
                 }
 
@@ -2701,14 +2701,14 @@
     // form again with send_anyway; Change the address puts the cursor in the
     // address field. Either takes the warning away.
     // The same box tells that somebody wrote meanwhile (code moved): its
-    // second button (change_key) goes back to the text.
-    function domainWarning(h, footer, message, again, field, change_key) {
+    // second button (change_label) goes back to the text.
+    function domainWarning(h, footer, message, again, field, change_label) {
         domainWarningClear(footer);
 
         var box = h.el('div', 'ws-mail-domain-warning alert theme-warning small mx-4 mb-3', '');
         var actions = h.el('div', 'd-flex flex-wrap gap-2 mt-2', '');
         var anyway = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('mail_send_anyway'), 'bi-send');
-        var change = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t(change_key || 'mail_change_address'), 'bi-pencil');
+        var change = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', change_label || h.t('mail_change_address'), 'bi-pencil');
 
         box.setAttribute('role', 'alert');
         box.appendChild(h.el('div', '', message));
