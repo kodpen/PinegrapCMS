@@ -10347,14 +10347,18 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
  */
 function pg_number_separators()
 {
-    static $separators = null;
+    static $kept = array();
 
-    if ($separators === null) {
+    // Kept per language: a request can hold another one for a part of it (a
+    // customer's e-mail, pg_tr_hold_language()) and go on in its own.
+    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
+    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+
+    if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
         // A page served in another language writes figures that language's
         // way (Settings > Languages and Translation).
-        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
         if ($locale !== '') $sample = $locale;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
@@ -10364,9 +10368,10 @@ function pg_number_separators()
             if ($thousands === ' ') $thousands = "\u{00A0}";
             $separators = array('decimal' => $m[2], 'thousands' => $thousands);
         }
+        $kept[$key] = $separators;
     }
 
-    return $separators;
+    return $kept[$key];
 }
 
 /**
