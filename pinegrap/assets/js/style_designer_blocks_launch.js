@@ -260,7 +260,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.div('d-flex justify-content-center', _sdT('Price Wrap'), [ price(from, monthly, 'fs-5') ]),
                             kit.div('d-flex justify-content-center flex-wrap gap-2 mt-4', _sdT('Card Buttons'), [
                                 kit.btn(_sdT('Buy'), 'primary'),
-                                kit.btn(_sdT('Learn more'), 'outline-primary')
+                                kit.btn(_sdT('Learn more'), 'secondary')
                             ])
                         ])
                     ], '4', '', '', '');

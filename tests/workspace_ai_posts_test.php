@@ -342,9 +342,15 @@ function test_ws_ai_posts_draft_route()
 
 	pg_assert_contains("ws_ai_posts_route_run('forms.submission_create'", $source);
 	pg_assert_contains("ws_ai_posts_draft_input((int) \$home['home'], \$values", $source);
-	// draft_post and a document card's "Save as a draft post" share it.
-	pg_assert_same(3, substr_count($source, 'ws_ai_posts_write('), 'the writer and its two callers');
-	pg_assert_same(2, substr_count($source, 'ws_ai_post_pages_write('), 'an article page home: the same two callers');
+	$code = (string) preg_replace('~/\*.*?\*/~s', '', $source);
+
+	// draft_post, a document card's "Save as a draft post" and a flow's
+	// "Write a post" box (flow_post_box.php) share it.
+	pg_assert_same(3, substr_count($code, 'ws_ai_posts_save('), 'the writer and its two callers here');
+	pg_assert_contains('ws_ai_posts_save($asker, $caller, $home, $values);', $source, 'draft_post never passes live');
+	pg_assert_contains('ws_ai_posts_save($viewer, $all[\'caller\'], $home, $values);', $source, 'nor does a document card');
+	pg_assert_same(2, substr_count($code, 'ws_ai_posts_write('), 'a form is written there alone');
+	pg_assert_same(1, substr_count($code, 'ws_ai_post_pages_write('), 'and an article page');
 
 	// An article page goes through the new page change, checked then written.
 	$pages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');

@@ -259,20 +259,14 @@ function erp_document_logo($setting = null)
 }
 
 /**
- * The seller an issued sales invoice was drawn with, when the company's
- * details changed since. The moment is the movement the issue posted on the
- * account, or the end of the invoice's own day where that is later: an
- * invoice moved to today is today's document.
+ * The company a document was issued by, when its details changed since: what
+ * a document drawn again names.
  *
- * @param array $invoice  An erp_invoices row
+ * @param int $issued  When the document was issued
  * @return array|null  Part of the template's seller; null when it is today's
  */
-function erp_invoice_seller_kept($invoice)
+function erp_document_seller_kept($issued)
 {
-    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['status'] === 'draft')) {
-        return null;
-    }
-
     $history = pg_config_text('company_history');
 
     if ($history === '') {
@@ -280,13 +274,6 @@ function erp_invoice_seller_kept($invoice)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
-
-    $issued = (int) db_value("SELECT created_at FROM erp_account_transactions
-        WHERE doc_type IN ('invoice', 'return') AND kind IN ('invoice', 'return') AND doc_id = '" . (int) $invoice['id'] . "' ORDER BY id LIMIT 1");
-
-    if (($issued > 0) && ((string) $invoice['issue_date'] > date('Y-m-d', $issued))) {
-        $issued = (int) strtotime($invoice['issue_date'] . ' 23:59:59');
-    }
 
     $company = pg_company_history_at($history, $issued);
 
@@ -309,6 +296,35 @@ function erp_invoice_seller_kept($invoice)
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     ));
+}
+
+/**
+ * The seller an issued sales invoice was drawn with, when the company's
+ * details changed since. The moment is the movement the issue posted on the
+ * account, or the end of the invoice's own day where that is later: an
+ * invoice moved to today is today's document.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return array|null  Part of the template's seller; null when it is today's
+ */
+function erp_invoice_seller_kept($invoice)
+{
+    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['status'] === 'draft')) {
+        return null;
+    }
+
+    if (pg_config_text('company_history') === '') {
+        return null;
+    }
+
+    $issued = (int) db_value("SELECT created_at FROM erp_account_transactions
+        WHERE doc_type IN ('invoice', 'return') AND kind IN ('invoice', 'return') AND doc_id = '" . (int) $invoice['id'] . "' ORDER BY id LIMIT 1");
+
+    if (($issued > 0) && ((string) $invoice['issue_date'] > date('Y-m-d', $issued))) {
+        $issued = (int) strtotime($invoice['issue_date'] . ' 23:59:59');
+    }
+
+    return erp_document_seller_kept($issued);
 }
 
 /**

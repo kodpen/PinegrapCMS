@@ -80,7 +80,9 @@ console.log(JSON.stringify({
 	era: newLineAt(list, -1, 16, true),
 	cut: newLineAt(list, 5, 16, false),
 	reaches: newLineAt(list, 10, 16, false),
-	empty: newLineAt([], 10, 16, true)
+	empty: newLineAt([], 10, 16, true),
+	part: newLineAt(list, 11, 900, true, 640),
+	whole: newLineAt(list, 11, 16, true, 640)
 }));
 ');
 
@@ -100,6 +102,22 @@ console.log(JSON.stringify({
 	pg_assert_same(null, $result['cut'], 'the loaded messages begin after the mark: the line\'s place is not loaded');
 	pg_assert_same(array('id' => 11, 'count' => 3), $result['reaches'], 'older messages not loaded but the mark itself is: the line stands');
 	pg_assert_same(null, $result['empty'], 'no messages, no line');
+	pg_assert_same(array('id' => 14, 'count' => 640), $result['part'], 'only a part of the new messages is loaded: the server\'s count of them all');
+	pg_assert_same(array('id' => 14, 'count' => 2), $result['whole'], 'all of them loaded: the ones on the screen');
+}
+
+// The channel opens with the count and the newest message the line goes by,
+// and so does "Mark as unread" pressed in an old part of the conversation.
+function test_workspace_new_line_gets_the_whole_count()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$source = pg_test_function_source('ws_handle_action');
+
+	pg_assert_contains("'new_count'  => (int) (\$briefing['new_count'] ?? 0),", $source, 'the opening');
+	pg_assert_contains("'new_count' => ws_channel_new_since(\$viewer['id'], \$channel['id'], \$checked['mark'])['count']", $source, 'Mark as unread');
+	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'self.readMarkUpto, !self.hasMore, self.readNew)'), 'the line and the timeline\'s badge');
 }
 
 function test_workspace_new_line_read_once_its_messages_came_on_the_screen()

@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The looks' fields and ranges (canvas_look_fields.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
 
 /**
  * The guide's values. Pixel values are for the Card board (1200 x 675);
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
  * figure tile and the sparkline strip use them as they are. Series colours
  * are the panel's tones in a fixed order; the dark set is the same hues at
  * an even lightness that reads as a mark on a dark board. Weights are the
- * ones the image editor keeps (300, 400, 600, 700, 900). Pure.
+ * ones the image editor keeps (pg_image_text_weights()). Pure.
  *
  * @return array
  */
@@ -136,16 +137,16 @@ function ws_canvas_guide_text()
     }
 
     return 'Drawing guide for canvases' . "\n\n"
-        . 'Follow it for every chart, report card, slide or post you draw, so your drawings look like the rest of the panel. Pixel values are for the card board; on another board multiply them by its scale, its shorter side / ' . $v['scale_base'] . ' (the figure tile and the sparkline strip use them as they are).' . "\n\n"
+        . 'Follow it for every chart, report card, slide, post or illustration you draw, so your drawings look like the rest of the panel. Pixel values are for the card board; on another board multiply them by its scale, its shorter side / ' . $v['scale_base'] . ' (the figure tile and the sparkline strip use them as they are).' . "\n\n"
         . 'Boards (width x height):' . "\n" . implode("\n", $boards) . "\n\n"
         . 'Grid: ' . $g['columns'] . ' columns, margin ' . $g['margin'] . ', gutter ' . $g['gutter'] . ', base unit ' . $g['unit'] . '; a value axis takes ' . $g['axis_gutter'] . ' at the left of the plot. Everything is left aligned, never a centred title: the title at the top left, the subtitle under it, the legend under that, the plot in the space left, a source note at the bottom.' . "\n\n"
-        . 'Type: one family, font ' . $v['font']['font'] . ' (' . $v['font']['fallback'] . ' when it is not offered). Weights ' . implode(', ', array(300, 400, 600, 700, 900)) . ' only.' . "\n" . implode("\n", $type) . "\n"
+        . 'Type: one family, font ' . $v['font']['font'] . ' (' . $v['font']['fallback'] . ' when it is not offered). Weights ' . implode(', ', pg_image_text_weights()) . ' only.' . "\n" . implode("\n", $type) . "\n"
         . 'Nothing smaller than ' . $t['note']['size'] . ' on a card board: a channel shows it at half size.' . "\n\n"
         . 'Spacing: multiples of ' . $g['unit'] . ' only (' . implode(', ', $s['steps']) . '). Title to subtitle ' . $s['title_subtitle'] . ', subtitle to legend ' . $s['subtitle_legend'] . ', legend to plot ' . $s['legend_plot'] . ', plot to note ' . $s['plot_note'] . '.' . "\n\n"
         . 'Colours: choose a dark or a light board and keep to its set; give the board its background colour.' . "\n"
         . '- dark: ' . ws_canvas_guide_palette_line($v['palettes']['dark']) . '.' . "\n"
         . '- light: ' . ws_canvas_guide_palette_line($v['palettes']['light']) . '.' . "\n"
-        . 'Series take their colours in the order given and keep them when a series is filtered out; at most ' . $m['series_max'] . ' series, the rest folds into other. Text never wears a series colour: titles, labels, values and legends use ink, ink2 and ink3. Up and down colour only a change figure, always with an arrow. A chart of one series takes the colour of the channel it is drawn in, at a tone that reads on its board (the first series colour when the channel has none); a chart of several series keeps the series colours. Use solid colours, no transparency, so every part stays a layer people can edit.' . "\n\n"
+        . 'Series take their colours in the order given and keep them when a series is filtered out; at most ' . $m['series_max'] . ' series, the rest folds into other. Text never wears a series colour: titles, labels, values and legends use ink, ink2 and ink3. Up and down colour only a change figure, always with an arrow. A chart of one series takes the colour of the channel it is drawn in, at a tone that reads on its board (the first series colour when the channel has none); a chart of several series keeps the series colours. A chart uses solid colours, no transparency, so every part stays a layer people can edit.' . "\n\n"
         . 'Marks:' . "\n"
         . '- Bar: at most ' . $m['bar_max'] . ' thick and ' . $m['bar_band'] . '% of its band; the data end rounded ' . $m['bar_radius'] . ', square at the baseline; all bars grow from one baseline. ' . $m['group_gap'] . ' between bars of a group; a gap of ' . $m['stack_gap'] . ' in the background colour between the parts of a stack; no outlines.' . "\n"
         . '- Line: ' . $m['line'] . ' thick (a sparkline\'s or a figure tile\'s trend ' . $m['trend_line'] . ', on its own board), round joins and caps; a dot of radius ' . $m['dot'] . ' at its end with a ring of ' . $m['ring'] . ' in the background colour, and the last value beside it.' . "\n"
@@ -155,7 +156,8 @@ function ws_canvas_guide_text()
         . '- Values: label only what the story is about (the highlighted bar, the end of a line), never a number on every point. A legend from two series up; one series needs none, the title says what it is.' . "\n"
         . '- Numbers as the channel\'s language writes them, with the unit in the subtitle.' . "\n\n"
         . 'Chart kinds: ' . implode(', ', $v['kinds']) . '. A bar chart compares amounts, a stacked bar the parts of each amount, a line or an area a change over time, a donut the parts of one whole, a figure tile one number with its change and a sparkline of its trend, a sparkline strip a trend in one row. Two measures of a different scale are two charts, never a second axis. When the numbers live in a Workspace table, add a data layer to the canvas (add with type data) instead of drawing them: it follows the table\'s rows.' . "\n\n"
-        . ws_canvas_guide_looks_text();
+        . ws_canvas_guide_looks_text() . "\n\n"
+        . ws_canvas_guide_illustration_text();
 }
 
 /**
@@ -169,12 +171,36 @@ function ws_canvas_guide_looks_text()
 {
     return 'Looks, for a post, cover, story or slide (not a chart: a chart keeps the solid colours above).' . "\n"
         . '- ' . ws_canvas_look_text() . "\n"
+        . '- An edit\'s add takes them, and the other fields of style, for a single layer; with layers split or words it takes a box alone. A field it does not know is refused by its name. A shape\'s outline has its color, black when left out; stroke 0 takes it away.' . "\n"
         . '- The ground of a blank canvas: background with gradient (linear, radial, or {kind blobs, colors 3-5, seed 1+, soft 0-100}) and texture, as in a style.' . "\n"
         . '- When each serves: one grainy gradient or blob ground (a gradient with texture grain, amount 20-40), one accent colour, big type (a headline a sixth to a quarter of the board\'s shorter side, weight 700 or 900). '
         . 'Glass only over a busy ground (a photo, blobs, shapes): over a flat colour it shows nothing. A blend mode lays a shape or picture into the ground (multiply darkens, screen lightens, overlay and soft-light keep contrast). '
-        . 'A soft shadow lifts one card or picture, never every layer. Duotone ties a photo to the palette: its dark and light from the board\'s colours. Curved text for a badge or a stamp; hollow, echo or splice for one display word; marks to highlight a word or two of a headline. '
+        . 'A soft shadow lifts one card or picture, never every layer. In a drawing, inner makes flat shapes read as round (one angle for the whole drawing) and soft draws the shadow on the ground, a glow or what is far away. Duotone ties a photo to the palette: its dark and light from the board\'s colours. Curved text for a badge or a stamp; hollow, echo or splice for one display word; marks to highlight a word or two of a headline. '
         . 'A bento or collage layout groups pictures in frames; a device frame shows a screenshot in a phone, tablet, laptop, desktop screen or browser window.' . "\n"
-        . '- A canvas the server must draw (an agent\'s canvas nobody opens, a translated picture) keeps away from all of these: the server draws flat fills, plain text and pictures, and leaves any canvas with a gradient, glass, blend, texture, shadow, duotone, curve, text effect, mark, frame or device to a member\'s browser, so its picture waits until someone opens it.';
+        . '- A canvas the server must draw (an agent\'s canvas nobody opens, a translated picture) keeps away from all of these: the server draws flat fills, plain text and pictures, and leaves any canvas with a gradient, glass, blend, texture, shadow, soft edge, inner light, duotone, curve, text effect, mark, frame or device to a member\'s browser, so its picture waits until someone opens it.';
+}
+
+/**
+ * The guide's part on illustrations: a scene of soft, round shapes in plain
+ * SVG, in numbers. It stands on its own, since the Studio Assistant's
+ * draw_illustration gives it without the rest of the guide. Pure.
+ *
+ * @return string at most 2,500 characters
+ */
+function ws_canvas_guide_illustration_text()
+{
+    return 'Illustration: a scene, cover or banner with figures or objects (not a chart). Numbers are for a board of 1200 x 675; on another multiply them by its shorter side / ' . ws_canvas_guide_values()['scale_base'] . '.' . "\n"
+        . '- Ground: a slanted gradient of three light tones; two or three circles of radius 280-360 in the corners, each a radial gradient of one colour fading to nothing; from 70% of the height down a lighter band as the floor. Never white or one flat colour.' . "\n"
+        . '- Light: from the top left, on every object.' . "\n"
+        . '- Volume: a fill runs across: shade at the left edge, lightest at 22%, base at 62%, darkest at the right edge. A ball: a radial gradient centred at 35%, 30%. An edge: the same shape 6 lower, darker. A limb: a round-ended stroke 34 wide in the shade, one 20 wide in the light on it, 4 up and left. No outlines.' . "\n"
+        . '- Shadows: under what stands a wide ellipse and a small one where it touches, each a radial gradient of 62, 34, 10, 0% opacity. What floats casts its shape 6-26 lower at 28-42%. A dark tone of the palette, never black.' . "\n"
+        . '- Depth: a ball or two far behind, fading at the rim; the subject; something small in front at the edge. Things overlap; a card is turned 3-6 degrees.' . "\n"
+        . '- Colours: one main colour in four tones, a warm one for what the drawing is about, a signal colour in small parts.' . "\n"
+        . '- A figure: one simple body; in its upper half dark eyes far apart with two white points each, small cheeks, an open smile; two arms, one doing what the drawing tells.' . "\n"
+        . '- Size: 60 to 120 elements, about 15 KB, never over 60.' . "\n"
+        . '- The server alone draws shapes, gradients and clip paths. With a filter, mask or blend mode the picture waits for an open panel page; only then blur shadows by 13 (2.6 at the touch) and far shapes by 6, and lay a feTurbulence grain at 10% over all.' . "\n"
+        . '- Words, only where they are asked for: few, none under 17, dark on light, with room for a third more letters. Each a text of its own at the top level of the SVG, turned with rotate at most, in one colour or gradient, weight ' . implode(', ', pg_image_text_weights()) . '. Send the SVG with layers words: they become text layers, which people edit and a translation reaches; texts_left names those that did not.' . "\n"
+        . '- If you can see pictures, look at the drawn one once before you hand it over: a cut part, words that run out or are covered, a thing without its shadow. Correct it first.';
 }
 
 /**
@@ -192,5 +218,5 @@ function ws_canvas_guide_short()
         . ', subtitle ' . $t['subtitle']['size'] . ', labels ' . $t['label']['size'] . '/' . $t['label']['weight'] . ', axis ' . $t['axis']['size'] . ', nothing under ' . $t['note']['size']
         . '; dark board ' . $v['palettes']['dark']['background'] . ' with series ' . implode(' ', $v['palettes']['dark']['series'])
         . ', light board ' . $v['palettes']['light']['background'] . ' with series ' . implode(' ', $v['palettes']['light']['series'])
-        . '; text in ink, never in a series colour; solid colours, thin horizontal gridlines, values only where they matter.';
+        . '; text in ink, never in a series colour; a chart in solid colours, with thin horizontal gridlines and values only where they matter.';
 }

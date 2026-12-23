@@ -441,7 +441,7 @@ function pg_image_draw_text_plain($text)
 /**
  * The font file of a text layer's face: a Google family ("g:" and its
  * name) in a weight and style a browser gets as a face of its own from the
- * editor's font link (upright 300, 400, 600, 700, 900; italic 400, 700),
+ * editor's font link (upright pg_image_text_weights(); italic 400, 700),
  * from the editor's font folder (data/fonts) or, for Roboto, the bundled
  * files. '' for the system font lists (they differ by the reader's
  * machine) and for a face the server has no file of. Nothing is fetched.
@@ -453,14 +453,16 @@ function pg_image_draw_text_plain($text)
  */
 function pg_image_draw_font_file($font, $weight, $italic)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
+
     $face = (is_string($font) && (strncmp($font, 'g:', 2) === 0)) ? pg_image_editor_font_face(substr($font, 2), $weight, $italic) : null;
 
-    if (!$face || ($face['family'] === '') || !in_array($face['weight'], $face['italic'] ? array(400, 700) : array(300, 400, 600, 700, 900), true)) {
+    if (!$face || ($face['family'] === '') || !in_array($face['weight'], $face['italic'] ? array(400, 700) : pg_image_text_weights(), true)) {
         return '';
     }
 
     $path = PG_FUNCTIONS_DIR . '/data/fonts/' . $face['file'];
-    $bundled = array(300 => 'Light', 400 => 'Regular', 700 => 'Bold', 900 => 'Black');
+    $bundled = array(300 => 'Light', 400 => 'Regular', 500 => 'Medium', 700 => 'Bold', 900 => 'Black');
 
     if (!is_file($path) && (strtolower($face['family']) === 'roboto') && isset($bundled[$face['weight']])) {
         $name = $bundled[$face['weight']] . ($face['italic'] ? 'Italic' : '');
@@ -891,6 +893,14 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['layout'] = pg_image_draw_text_layout($item, function ($letter) use ($font, $em) {
                 return pg_image_draw_font_advance($font, $letter) * $em;
             }, round($font['ascent'] * $em), round($font['descent'] * $em));
+
+            // A width that is not the font's own (an agent's estimate) goes
+            // from the side the text is not aligned to, as the editor's
+            // M.textFit() moves the box; the top stays.
+            $free = $item['w'] - $item['layout']['w'];
+            $item['x'] = floor(($item['x'] + (($item['align'] === 'center') ? $free / 2 : (($item['align'] === 'right') ? $free : 0))) * 100 + 0.5) / 100;
+            $item['w'] = $item['layout']['w'];
+            $item['h'] = $item['layout']['h'];
             $plan['items'][] = $item;
         } elseif ($type === 'glyph') {
             $item['color'] = pg_image_draw_color($layer['color'] ?? '#000000');
@@ -1008,7 +1018,8 @@ function pg_image_draw_data_item($item, $data, $read)
  * (M.textLayout()): lines break only at a new line; letter spacing goes
  * after each letter but the last. Every letter gets its x on the line (the
  * widths of the letters before it and the spacing), as this renderer places
- * letters one by one. Pure but for the widths it is given.
+ * letters one by one. It reads no kerning, so a pair the editor draws closer
+ * (textLetterX() in the model) stands as wide as its letters alone. Pure but for the widths it is given.
  *
  * @param array    $l       text, size, lineHeight, spacing, pad, align, bg
  * @param callable $advance a letter => its width in pixels
@@ -1795,6 +1806,7 @@ function pg_image_draw_film_tile($layer, $item = null)
     $grow = 2.0;
 
     if (is_array($item) && isset($item['layout'])) {
+        $box['x'] = isset($item['x']) ? (float) $item['x'] : $box['x'];
         $box['w'] = (float) $item['layout']['w'];
         $box['h'] = (float) $item['layout']['h'];
         $grow += max(0.5, (float) $item['size']);

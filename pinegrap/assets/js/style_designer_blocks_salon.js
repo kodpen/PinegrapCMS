@@ -109,7 +109,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.p(_sdT('A calm studio and a small team who listen first. Choose your treatment and your stylist, and we keep the chair for you.'), 'lead text-body-secondary mb-4'),
                                     kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                         kit.btn(_sdT('Book a Chair'), 'primary', 'lg'),
-                                        kit.btn(_sdT('See the Treatments'), 'outline-secondary', 'lg')
+                                        kit.btn(_sdT('See the Treatments'), 'secondary', 'lg')
                                     ]),
                                     kit.div('d-flex align-items-center gap-2 small', _sdT('Rating'), [
                                         kit.icon('bi-star-fill', 'text-primary'),

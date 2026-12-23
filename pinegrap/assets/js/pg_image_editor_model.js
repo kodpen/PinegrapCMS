@@ -1932,7 +1932,8 @@
         mono: 'ui-monospace, Menlo, Consolas, "Liberation Mono", monospace'
     };
 
-    var TEXT_WEIGHTS = [300, 400, 600, 700, 900];
+    // The server's twin: pg_image_text_weights() (image_text_weights.php).
+    var TEXT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 
     // size 0: the editor picks one from the picture's size.
     function textDefaults() {
@@ -1995,8 +1996,8 @@
     // measure(font, string) is the width of a string, metrics(font, size)
     // the font's { ascent, descent } in px (else 0.8 and 0.2 of the size).
     // Lines break only at a new line. Letter spacing goes after each
-    // character but the last; with it every character gets its own x,
-    // measured over the line up to it so kerning stays.
+    // character but the last; with it every character gets its own x
+    // (textLetterX()), its pair's kerning kept.
     // Answers the box size (w, h), the padding and, per line, its text, x
     // from the box's left, baseline y and width, and chars [[c, x]] when
     // spaced. A curved text (textArc()) gets chars [[c, x, w]] on every
@@ -2019,7 +2020,7 @@
                 var list = Array.from(text), at = '';
 
                 chars = list.map(function (c, j) {
-                    var x = measure(font, at) + j * spacing;
+                    var x = textLetterX(at, c, font, measure) + j * spacing;
 
                     at += c;
 
@@ -2141,15 +2142,22 @@
         return Object.assign({}, lay, { lines: lines, back: back });
     }
 
+    // Where character c begins after the text before it: the width up to
+    // and with it, less its own, so a pair's kerning moves the pair's second
+    // letter, as the browser draws the line whole.
+    function textLetterX(before, c, font, measure) {
+        return before ? measure(font, before + c) - measure(font, c) : 0;
+    }
+
     // The x of each character's edge on a line of text, from the line's
-    // start: stops[j] is where character j begins, the last one the line's
-    // width (measured over the line up to it, so kerning stays).
+    // start: stops[j] is where character j begins (textLetterX()), the last
+    // one the line's width.
     function textStops(text, font, measure, spacing, width) {
         var list = Array.from(text), at = '', stops = [0];
 
         list.forEach(function (c, j) {
             if (j) {
-                stops.push(textRound(measure(font, at) + j * spacing));
+                stops.push(textRound(textLetterX(at, c, font, measure) + j * spacing));
             }
 
             at += c;
@@ -11294,7 +11302,7 @@
     // fitted to the letters (the text's angle kept), the first contour as
     // its knots and the rest as subs; closed and filled in the text's
     // colour; the outline as a stroke under the fill (ink), the shadow as
-    // the text's in px.
+    // the text's in px, its soft edge and inner light the same lengths.
     function outlineLayer(l, contours) {
         var fx = textEffects(l), stub = { x: l.x, y: l.y, w: l.w, h: l.h, rot: l.rot || 0, closed: true };
         var fit = refitPath(stub, contours[0], contours.slice(1).map(function (ks) { return { knots: ks, closed: true }; }));
@@ -11312,7 +11320,7 @@
             out.shadow = fx.shadow;
         }
 
-        return out;
+        return lightOnto(out, l);
     }
 
     var OUTLINE = {
@@ -15103,14 +15111,14 @@
     }
 
     // The mask as the stage and a save's canvas cut with it: its shape
-    // drawn solid and fully opaque, without line, gradient, shadow,
-    // eraser's strokes or motion, as an SVG <clipPath> takes only the
+    // drawn solid and fully opaque, without line, gradient, shadow, soft
+    // edge, inner light, eraser's strokes or motion, as an SVG <clipPath> takes only the
     // shape's area. A text keeps its letters and its background box, its
     // letters filled: no picture, hollow, echo or splice.
     function clipSolid(l) {
         var c = clone(l);
 
-        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att', 'pic', 'hollow', 'echo', 'splice'].forEach(function (k) { delete c[k]; });
+        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'soft', 'innerLight', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att', 'pic', 'hollow', 'echo', 'splice'].forEach(function (k) { delete c[k]; });
         c.opacity = 1;
         c.color = '#000000';
 
@@ -18893,30 +18901,30 @@
         var keys = ['blend', 'texture'];
 
         if (type === 'text') {
-            return keys.concat(['gradient', 'shadow', 'arc', 'hollow', 'echo', 'splice', 'marks']);
+            return keys.concat(['gradient', 'shadow', 'soft', 'inner', 'arc', 'hollow', 'echo', 'splice', 'marks']);
         }
 
         if ((type === 'rect') || (type === 'ellipse')) {
-            return keys.concat(['gradient', 'glass', 'shadow']);
+            return keys.concat(['gradient', 'glass', 'shadow', 'soft', 'inner']);
         }
 
         if (['triangle', 'polygon', 'star', 'bubble'].indexOf(type) >= 0) {
-            return keys.concat(['gradient', 'shadow']);
+            return keys.concat(['gradient', 'shadow', 'soft', 'inner']);
         }
 
         if (['line', 'arrow', 'pen', 'path', 'sticker', 'glyph', 'svg'].indexOf(type) >= 0) {
-            return keys.concat(['shadow']);
+            return keys.concat(['shadow', 'soft', 'inner']);
         }
 
-        return ((type === 'image') || (type === 'frame')) ? keys.concat(['shadow', 'duotone']) : keys;
+        return ((type === 'image') || (type === 'frame')) ? keys.concat(['shadow', 'soft', 'inner', 'duotone']) : keys;
     }
 
     // An operation's looks written as the layer's own fields, as the
     // panels write them (the server checked their ranges and wrote "none"
     // as null): a gradient or glass fill (the other fill's value gone), a
     // text's gradient in place of a picture or hollow letters, one text
-    // effect at a time, a text's shadow in parts of its size, duotone as
-    // the filter. How many applied; a look the type does not take is
+    // effect at a time, a text's shadow in parts of its size, inner as
+    // innerLight, duotone as the filter. How many applied; a look the type does not take is
     // left out.
     function assistLooks(l, op) {
         var keys = assistLookKeys(l.type), text = (l.type === 'text'), n = 0;
@@ -18992,6 +19000,28 @@
                 }
             } else {
                 delete l.shadow;
+            }
+            n++;
+        }
+
+        if (has('soft')) {
+            v = softOf(op);
+
+            if (v) {
+                l.soft = v;
+            } else {
+                delete l.soft;
+            }
+            n++;
+        }
+
+        if (has('inner')) {
+            v = innerNorm(op.inner);
+
+            if (v) {
+                l.innerLight = v;
+            } else {
+                delete l.innerLight;
             }
             n++;
         }
@@ -20325,6 +20355,143 @@
         shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
     };
 
+    // ---- LIGHT (pg_image_editor_light.js): soft edge and inner light ----
+
+    // A layer's own edge blurred (l.soft, 0 to 100) and a light edge toward
+    // a light with a dark one away from it (l.innerLight). Both are shares
+    // of the layer (lightUnit()), so a resized one keeps its look. The field
+    // is not named inner: a star's inner is the depth of its points.
+    var LIGHT_KINDS = DRAW_KINDS.concat(['path', 'text', 'image', 'sticker', 'glyph', 'svg', 'frame']);
+
+    // The layers whose inside stays sharp under a soft edge: only the edge
+    // of a photo fades, inward, over half the length.
+    var SOFT_INSIDE = ['image', 'frame'];
+
+    // The blur's standard deviation at soft 100, and an inner light's at
+    // size 100, as shares of lightUnit(). The light's two edges lie 1.5
+    // deviations off the layer's own.
+    var SOFT_SHARE = 0.3, SOFT_SHARE_INSIDE = 0.15, INNER_SHARE = 0.22, INNER_SHIFT = 1.5;
+
+    // The panel's ready lights: strengths in per cent, the angle the side
+    // the light comes from (0 right, 90 below; 225 above left).
+    var INNER_READY = {
+        light: { light: 45, shade: 30, size: 40, angle: 225 },
+        strong: { light: 80, shade: 60, size: 65, angle: 225 }
+    };
+
+    // The colours of the two edges.
+    var INNER_LIGHT = '#ffffff', INNER_SHADE = '#000000';
+
+    // How far an alpha is lifted before an inner light is cut from it, so a
+    // tinted fill's edge gives as clear a light as a solid one's: 16 times,
+    // as four doublings on a canvas and one feFuncA slope on the stage.
+    var INNER_LIFT = 16;
+
+    function lightNumber(v, min, max, or) {
+        var n = ((v === null) || (typeof v === 'boolean') || (v === '')) ? NaN : Number(v);
+
+        return isFinite(n) ? Math.round(clamp(n, min, max)) : or;
+    }
+
+    // A layer's soft edge as drawn: a whole number, 0 for none.
+    function softOf(l) {
+        return lightNumber(l && l.soft, 0, 100, 0);
+    }
+
+    // An inner light as drawn, a missing part the ready one's; null for no
+    // object and for one without any strength.
+    function innerNorm(v) {
+        var r = INNER_READY.light, out;
+
+        if (!v || (typeof v !== 'object') || Array.isArray(v)) {
+            return null;
+        }
+
+        out = { light: lightNumber(v.light, 0, 100, r.light), shade: lightNumber(v.shade, 0, 100, r.shade), size: lightNumber(v.size, 1, 100, r.size),
+            angle: (((lightNumber(v.angle, -100000, 100000, r.angle) % 360) + 360) % 360) };
+
+        return (out.light || out.shade) ? out : null;
+    }
+
+    // Which tile an inner light shows: 'none', 'light' or 'strong' by its
+    // two strengths; a changed ready one keeps its tile.
+    function innerKind(v) {
+        var n = innerNorm(v);
+
+        return !n ? 'none' : ((n.light + n.shade >= 100) ? 'strong' : 'light');
+    }
+
+    // The length both looks are shares of: a text's size, another layer's
+    // shorter side, no less than its line (a level line has no height).
+    function lightUnit(l) {
+        if (l && (l.type === 'text')) {
+            return Math.max(0.5, Number(l.size) || 1);
+        }
+
+        return Math.max(1, Math.min(Math.abs(Number(l && l.w) || 0), Math.abs(Number(l && l.h) || 0)), Number(l && l.stroke) || 0);
+    }
+
+    function softInside(type) {
+        return SOFT_INSIDE.indexOf(type) >= 0;
+    }
+
+    // The soft edge's blur (standard deviation) in the layer's px.
+    function softPx(l) {
+        return softOf(l) / 100 * (softInside(l && l.type) ? SOFT_SHARE_INSIDE : SOFT_SHARE) * lightUnit(l);
+    }
+
+    // The inner light in the layer's px: the strengths 0 to 1, the blur
+    // (sd) and the shift toward the light (dx, dy; the shade's is the
+    // opposite). It falls the same way at any turn of the layer. null for
+    // none.
+    function innerPx(l) {
+        var n = innerNorm(l && l.innerLight), sd, a;
+
+        if (!n) {
+            return null;
+        }
+
+        sd = n.size / 100 * INNER_SHARE * lightUnit(l);
+        a = n.angle * Math.PI / 180;
+
+        return { light: n.light / 100, shade: n.shade / 100, sd: sd, dx: shadowRound(Math.cos(a) * INNER_SHIFT * sd) || 0, dy: shadowRound(Math.sin(a) * INNER_SHIFT * sd) || 0 };
+    }
+
+    // Whether a layer draws one of the two.
+    function lightOn(l) {
+        return !!l && (LIGHT_KINDS.indexOf(l.type) >= 0) && ((softOf(l) > 0) || !!innerNorm(l.innerLight));
+    }
+
+    // The room the two need round the layer's own drawing, in its px.
+    function lightReach(l) {
+        var p = innerPx(l), soft = 3 * softPx(l);
+
+        return Math.max(soft, p ? Math.hypot(p.dx, p.dy) + 3 * p.sd : 0);
+    }
+
+    // The two looks of l on out, a layer of another size made from it (a
+    // text made a shape): the same lengths as shares of out, at most 100.
+    function lightOnto(out, l) {
+        var k = lightUnit(l) / lightUnit(out), n = innerNorm(l.innerLight);
+
+        if (softOf(l)) {
+            out.soft = lightNumber(softOf(l) * k, 1, 100, 1);
+        }
+
+        if (n) {
+            n.size = lightNumber(n.size * k, 1, 100, 1);
+            out.innerLight = n;
+        }
+
+        return out;
+    }
+
+    var LIGHT = {
+        LIGHT_KINDS: LIGHT_KINDS, INNER_READY: INNER_READY, INNER_LIGHT: INNER_LIGHT, INNER_SHADE: INNER_SHADE, INNER_LIFT: INNER_LIFT,
+        softOf: softOf, softInside: softInside, softPx: softPx, innerNorm: innerNorm, innerKind: innerKind, innerPx: innerPx,
+        lightUnit: lightUnit, lightOn: lightOn, lightReach: lightReach, lightOnto: lightOnto
+    };
+
     // ---- GLASS (pg_image_editor_glass.js, the draw and fill parts) ----
 
     // Glass on a drawn rect or ellipse (fill 'glass', l.glass): what lies
@@ -20395,11 +20562,11 @@
     }
 
     // The layer's shape alone, opaque white: what cuts the blurred pixels.
-    // Box, turn, mirror, corners and the eraser's strokes stay.
+    // Box, turn, mirror, corners, the eraser's strokes and the soft edge stay.
     function glassCut(l) {
         var c = clone(l);
 
-        ['glass', 'grad', 'shadow', 'texture', 'blend', 'ink', 'dash'].forEach(function (k) { delete c[k]; });
+        ['glass', 'grad', 'shadow', 'innerLight', 'texture', 'blend', 'ink', 'dash'].forEach(function (k) { delete c[k]; });
         c.fill = 'solid';
         c.color = '#ffffff';
         c.stroke = 0;
@@ -20849,7 +21016,7 @@
     // both carry; a style passes only the shared ones across.
     var STYLE_SHAPE = ['color', 'stroke', 'ink', 'fill', 'grad', 'glass', 'dash', 'radius'];
     var STYLE_TEXT = ['font', 'size', 'weight', 'italic', 'spacing', 'lineHeight', 'color', 'grad', 'hollow', 'outline', 'echo', 'splice'];
-    var STYLE_SHARED = ['color', 'grad', 'shadow', 'blend', 'texture', 'opacity'];
+    var STYLE_SHARED = ['color', 'grad', 'shadow', 'soft', 'innerLight', 'blend', 'texture', 'opacity'];
 
     function styleRound(n) {
         return Math.round(n * 1e6) / 1e6;
@@ -20894,6 +21061,7 @@
         }
 
         out = { family: family, shadow: null, blend: blendOf(l) || null, texture: textureNorm(l.texture) ? clone(l.texture) : null,
+            soft: softOf(l) || null, innerLight: innerNorm(l.innerLight),
             opacity: (l.opacity === undefined) ? 1 : clamp(Number(l.opacity) || 0, 0, 1) };
 
         if (family === 'text') {
@@ -20955,7 +21123,7 @@
 
     // A copy of layer l with style laid on: its family's fields when the
     // families match, else only the shared ones (colour, gradient, shadow,
-    // blend, texture, opacity). The text, the box and a picture stay; a
+    // soft edge, inner light, blend, texture, opacity). The text, the box and a picture stay; a
     // field the target's kind cannot take is left as it is.
     function styleOnto(l, style) {
         var out = clone(l), family = styleFamily(l), same, size, closed, grad;
@@ -20969,6 +21137,8 @@
 
         styleSet(out, 'blend', (BLEND_MODES.indexOf(style.blend) >= 0) ? style.blend : null);
         styleSet(out, 'texture', textureNorm(style.texture) ? style.texture : null);
+        styleSet(out, 'soft', softOf(style) || null);
+        styleSet(out, 'innerLight', innerNorm(style.innerLight));
         out.opacity = clamp((style.opacity === undefined || style.opacity === null) ? 1 : Number(style.opacity) || 0, 0, 1);
 
         if (family === 'text') {
@@ -21110,7 +21280,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS, STYLE].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, LIGHT, GLASS, LOOKS, STYLE].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

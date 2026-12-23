@@ -87,16 +87,16 @@ function test_designer_general_blocks_small_text_is_never_the_bare_primary()
 	pg_assert_same(array(), pg_test_small_text_faults($blocks), 'small text is text-body-secondary, a text link link-body-emphasis');
 }
 
-function test_designer_blocks_have_no_grey_outline_button()
+function test_designer_block_families_write_no_outline_button()
 {
 	$faults = array();
 	foreach (glob(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_*.js') as $file) {
 		foreach (explode("\n", pg_test_read_source($file)) as $i => $line) {
-			if (preg_match('/^\s*\/\//', $line) || strpos($line, 'btn-outline-secondary') === false) continue;
+			if (preg_match('/^\s*\/\//', $line) || !preg_match('/\boutline-(primary|secondary)\b/', $line)) continue;
 			$faults[] = preg_replace('/^.*_blocks_/', '', $file) . ':' . ($i + 1);
 		}
 	}
-	pg_assert_same(array(), $faults, 'the second button is btn-secondary');
+	pg_assert_same(array(), $faults, 'a button is btn-primary or btn-secondary');
 }
 
 function test_designer_blocks_small_text_check_tells_text_from_icons_and_figures()

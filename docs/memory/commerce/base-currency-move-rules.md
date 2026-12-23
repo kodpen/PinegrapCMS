@@ -1,12 +1,12 @@
 ---
 name: base-currency-move-rules
-description: The base currency move's rules (architect, 2026-12-23): why its door is built last, orders in flight, iyzico refunds, open carts, balances, the rounding of every part, what stays outside
+description: The base currency move's rules (architect, 2026-12-23): why its door was built last, orders in flight, iyzico refunds, open carts, balances, the rounding of every part, what stays outside
 module: store_currencies
 ---
 
-## Why is the job built before its door?
+## Why was the job built before its door?
 - Beta sites update from `development`. A question screen that lands first offers "the shop moves" with no work behind it; parts that land one by one behind an open door leave a shop half converted.
-- So every part is built with no door: only tests and a function call on a sandbox start the job, and each PR says so under "Not verified". The screen, the quick edit and the API open it in the last step.
+- So every part was built with no door; Edit Currency and the API open it since the last step (`base-currency-move-door.md`).
 - The job's record, its parts and what an order gets are written by the job's own step (#18381: `base-currency-move-job.md`, `base-currency-move-orders.md`, `base-currency-move-parts.md` in `commerce/`).
 
 ## What happens to an order completed around the move's moment? (step BC2b)
@@ -36,6 +36,6 @@ module: store_currencies
 ## What stays outside the plan?
 - A shop that changed its base earlier: nothing says which orders are older, so it cannot be repaired.
 - Amounts in the texts of pages and e-mails, and what was already sent to a marketplace.
-- A refund or a renewal at a payment service was not tried: the door's PR says so in its body.
+- A refund or a renewal at a payment service after a move was not tried.
 
 Related: docs/memory/plans/base-currency-move.md, docs/memory/commerce/order-charged-currency.md, docs/memory/erp/erp-base-currency-move.md, docs/memory/commerce/payment-driver-iyzico.md

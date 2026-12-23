@@ -451,14 +451,16 @@ function ws_canvas_svg_background($value)
  * browser. Pure but for the sanitizer.
  *
  * With split the SVG becomes a layer per top-level element, as Break
- * apart makes them (canvas_split.php).
+ * apart makes them (canvas_split.php); with the word words its texts and
+ * pictures come apart from the art (canvas_split_words.php).
  *
  * @param mixed $svg
  * @param mixed $background #rrggbb, transparent, or empty for white
- * @param bool  $split
- * @param callable|null $resolve with split: a picture's href => the file it
+ * @param bool|string $split
+ * @param callable|null $resolve with split or words: a picture's href => the file it
  *                               names (ws_canvas_split_file()) or null
- * @return array error ('' or too_large, empty, background, not_kept), doc (object or null)
+ * @return array error ('' or too_large, empty, background, not_kept), doc (object or null);
+ *               with words also words (ws_canvas_words_report())
  */
 function ws_canvas_from_svg($svg, $background = '', $split = false, $resolve = null)
 {
@@ -481,8 +483,8 @@ function ws_canvas_from_svg($svg, $background = '', $split = false, $resolve = n
     }
 
     if ($split) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
-        $parts = ws_canvas_split_svg($svg, array(), $resolve);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_words.php');
+        $parts = ($split === 'words') ? ws_canvas_words_svg($svg, array(), $resolve) : ws_canvas_split_svg($svg, array(), $resolve);
         $made = $parts ? array('w' => $parts['w'], 'h' => $parts['h']) : null;
     } else {
         $clean = pg_svg_sanitize($svg);
@@ -517,7 +519,7 @@ function ws_canvas_from_svg($svg, $background = '', $split = false, $resolve = n
         return $fail('not_kept');
     }
 
-    return array('error' => '', 'doc' => $doc);
+    return array('error' => '', 'doc' => $doc) + (($split === 'words') ? array('words' => $parts['report']) : array());
 }
 
 /**
@@ -536,7 +538,7 @@ function ws_canvas_from_svg_error_text($error)
         case 'not_kept':
             return lang('The canvas could not be kept: a picture inside the SVG has to be a file of the site, not data.');
         case 'layers':
-            return lang('layers is split (a layer per element) or one.');
+            return lang('layers is words (texts and pictures apart from the art), split (a layer per element) or one.');
         default:
             return lang('Nothing in this SVG can be drawn.');
     }

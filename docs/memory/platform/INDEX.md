@@ -18,6 +18,7 @@
 - activitypub-moderation.md: Fediverse blocks (ap_blocks) by actor or domain: what a block removes, how values are stored, the comment screen's buttons, the erasure path shared with a Delete of the actor.
 - activitypub-outbox-collection.md: What the public ActivityPub outbox collection shows: each object's newest logged activity only, so withdrawn or rewritten content is not served.
 - activitypub-outbox.md: ActivityPub publishing: what counts as published, the general job's sweep that queues Create/Update/Delete into ap_outbox, the log and delivery rows, signing, retries, the outbox collection.
+- activitypub-planned-post-date.md: The date a post planned ahead carries to Fediverse followers: the moment its record page first shows it, not the day it was written (pg_ap_record_published())
 - activitypub-reactions.md: Fediverse likes and boosts of a page or record shown by the Comments widget: its tokens, which objects a thread counts, page cache.
 - activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
@@ -118,6 +119,7 @@
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
+- email-campaign-report-hunt.md: Bug hunt of one campaign e-mail from its draft to its report (2026-12-23, #18817): blank body, stale design, tracking codes of a copy and a test, who is mailed when groups change, stuck "Scheduled"
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
 - encryption-key-config-write.md: How Reset Encryption Key writes the new key into data/config.php: only the ENCRYPTION_KEY define changes, and a file where it is not found for sure is not written
 - encryption-key-reseal-erp-signatures.md: Reset Encryption Key carries each ERP document signature's seal (an HMAC of the record with the key) over to the new key, area erp_signatures (#16968)
@@ -127,6 +129,7 @@
 - end-of-month-hunt.md: Bug hunt of the 29th, 30th and 31st of a month (2026-12-23): periodic surveys, calendar rules on a month's last day, last year's window on a leap day; what read clean, what was left
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
+- export-file-whole-lists.md: Gift Cards, Key Codes, Campaign Profiles, order rhythm (Customers Report) and ShipWorks: a read that fails gives no file (ShipWorks: its XML error) and marks no order
 - export-file-whole.md: ERP Audit Trail, Visitor Report, Orders and Submitted Forms exports: the file is sent only once every row was read; a failed read gives an error page and no file, and marks no order
 - failed-query-answer.md: What a request or scheduled job answers when a database query fails: output_error() asks the guard first, API code database_unavailable, pg_db_failed() for the jobs (#18185)
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
@@ -204,6 +207,7 @@
 - image-same-address.md: JPEG/PNG answered with its WebP derivative at its own address: switch bits, Vary, private caching behind an unconfirmed CDN, f=original in downloads and mails, no renames [decision: decisions-made-product-21.md]
 - image-server-draw-data.md: The server's draw of a Design Canvas data layer (DV1b): the PHP port of the model's marks, the reader the caller hands in, what waits for a browser, the one row read with the reader's rights
 - image-server-draw-fidelity.md: How the server's canvas drawing matches the editor's Chromium renderer: ImageMagick rounding and antialiasing traps, text placed letter by letter, the measured difference per document kind
+- image-server-draw-font-fetch.md: The server fetches the font file of a canvas's words itself before it draws (the five-minute job, an agent's save): which faces, from where, how long, after a failure
 - image-server-draw-frames.md: An animation's frames painted by the server (image_draw.php, #14711): scenes planned, a tile per layer moved as paintMoving() moves it, transitions, limits
 - image-server-draw.md: The server draws a Artifact Canvas document itself (Canvas Drawing on System Status): what it draws through Imagick, what it leaves to browsers, the probe, the guards and limits, no shell
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
@@ -478,6 +482,7 @@
 - product-import-sheets.md: How the product import turns a .xlsx, .ods or .xls upload into its CSV (pg_products_import_to_csv(), import_products_f.php): its own .xlsx walk, the sheet reader for .ods and .xls, the refusal texts
 - proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which. [decision: decisions-made-product-19.md]
 - record-breadcrumb-list-step.md: The middle step of a post's BreadcrumbList JSON-LD: the list page that links its records to the record page (pg_record_list_page(), #2181), how one is picked, when there is none
+- record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep
 - record-page-schema-type.md: A custom form chooses the schema.org type of its record pages (BlogPosting, Article, NewsArticle, ItemPage, none) and their author; what each writes, where each is stored, read and set.
 - record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439) [decision: decisions-made-schema-52.md]
 - recurring-payment-job-hunt.md: The bug hunt of the recurring payment job script (2026-12-08): the run lock, the PayPal Payments Pro branch ending iyzico lines, the answer read; what read clean [decision: decisions-made-product-298.md]

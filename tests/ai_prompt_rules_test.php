@@ -70,6 +70,7 @@ function ai_prompt_rules_test_builders()
 		'includes/workspace/flow_draft.php'      => array('ws_flow_ai_sketch_messages', 'writer'),
 		'includes/workspace/mail_triage.php'     => array('ws_mail_triage_prompt', 'writer'),
 		'includes/workspace/flow_ai_box.php'     => array('ws_step_ai_messages', 'writer'),
+		'includes/workspace/flow_post_box.php'   => array('ws_step_post_box_messages', 'writer'),
 		'includes/fn/sketch_ai.php'              => array('pg_sketch_ai_messages', 'writer'),
 		'includes/fn/site_plan.php'              => array('pg_site_plan_messages', 'writer'),
 		'includes/fn/site_banner.php'            => array('pg_site_banner_messages', 'writer'),

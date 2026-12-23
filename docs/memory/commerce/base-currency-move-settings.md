@@ -23,7 +23,7 @@ Rows as in the count, `base-currency-amounts-settings.md`; the rule is the owner
 
 ## What can the move not find?
 - Numbers in flow conditions, amounts in the texts of pages and e-mails. It leaves them.
-- When it ends it writes to the Site Log and one notice the counts group by group and what to look at by hand: price endings, flows, texts, marketplace prices. The question's screen (BC6) shows the same list before the answer.
+- When it ends it writes to the Site Log and one notice the counts group by group and what to look at by hand: price endings, flows, texts, marketplace prices. The question's screen shows the same list before the answer (`base-currency-move-door.md`).
 
 ## What else is in this step?
 - The rate history: when `currency_rates` has no row for the new base on a day, the cross rate is read from that day's rows under the old base. No row is written.

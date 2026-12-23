@@ -6414,8 +6414,10 @@
     // messages and the reader's own are passed over. Null when there is no
     // mark (not a member, an earlier version), nothing new, or the loaded
     // messages begin after the mark (complete false) so the line's place is
-    // not on the screen. Pure (tests/workspace_new_line_test.php).
-    function newLineAt(messages, mark, upto, complete) {
+    // not on the screen. total is the server's count of the new messages,
+    // taken while the messages loaded end before upto. Pure
+    // (tests/workspace_new_line_test.php).
+    function newLineAt(messages, mark, upto, complete, total) {
         var first = null;
         var count = 0;
 
@@ -6434,6 +6436,10 @@
 
             count++;
         });
+
+        if (messages[messages.length - 1].id < upto) {
+            count = Math.max(count, total || 0);
+        }
 
         return (first === null) ? null : { id: first, count: count };
     }
@@ -16241,7 +16247,8 @@
                 // channel after the server moved the mark, so it keeps them.
                 if (!messageId || !self.channel || (self.channel.id !== data.channel.id)) {
                     self.readMark = data.read_mark || 0;
-                    self.readMarkUpto = data.last_id || 0;
+                    self.readMarkUpto = data.newest_id || data.last_id || 0;
+                    self.readNew = data.new_count || 0;
                     self.newRead = {};
                 }
 
@@ -16284,6 +16291,7 @@
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 self.tab = (self.pendingTab && !messageId) ? self.pendingTab : 'messages';
                 self.pendingTab = null;
 
@@ -16836,7 +16844,8 @@
 
                 self.heldUnread = true;
                 self.readMark = data.read_mark;
-                self.readMarkUpto = self.lastId;
+                self.readMarkUpto = Math.max(self.lastId, data.newest_id || 0);
+                self.readNew = data.new_count || 0;
                 self.newRead = {};
                 self.drawMessages();
 
@@ -18215,7 +18224,7 @@
         timelineMarks: function () {
             var self = app;
             var out = [];
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // The new messages' badge goes once they have been read in this
             // visit, the way an unread count goes; the "New" line in the
@@ -18534,7 +18543,7 @@
             }
 
             var previous = null;
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // A message deleted leaves no trace in the conversation, unless
             // somebody else had written after it: then its line "This
@@ -18560,6 +18569,15 @@
 
             self.foldAppLines();
             self.drawAppAnswers();
+
+            // The conversation goes on past what is loaded.
+            if (self.hasNewer) {
+                var newer = button('pg-button pg-button-ghost pg-button-sm ws-newer d-block mx-auto mt-3', t('newer_messages'), 'bi-arrow-down');
+                newer.addEventListener('click', function () { self.loadNewer(newer); });
+                pane.appendChild(newer);
+            }
+
+            self.drawJump();
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -25167,6 +25185,64 @@
             trigger.disabled = true;
         },
 
+        // What was written after the last message loaded: a screen opened on
+        // an old message (hasNewer) reads on from there, a page at a time.
+        loadNewer: function (trigger) {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            trigger.disabled = true;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: last, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                var top = self.pane.scrollTop;
+
+                // The place read stays: the new lines come under it.
+                self.leaveEnd();
+                self.messages = self.messages.concat(data.messages);
+                self.lastId = data.last_id;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.pane.scrollTop = top;
+                }
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
+        },
+
+        // From an old part of the conversation to its newest page, which
+        // takes its place on the screen.
+        showNewest: function () {
+            var self = this;
+            var last = self.lastId;
+            var channelId = self.channel.id;
+            var era = self.era;
+
+            api('ws_messages_after', { channel_id: channelId, after_id: 0, era_id: era ? era.id : 0, read: self.heldUnread ? 0 : 1 }).then(function (data) {
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || (self.lastId !== last)) {
+                    return;
+                }
+
+                self.messages = data.messages;
+                self.lastId = data.last_id;
+                self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
+
+                if (self.tab === 'messages') {
+                    self.drawMessages();
+                    self.scrollToEnd();
+                }
+            }).catch(fail);
+        },
+
         // Down to the newest line, following it from now on.
         scrollToEnd: function () {
             this.followEvent('stick');
@@ -25291,6 +25367,12 @@
             jump.appendChild(self.jumpCount);
             jump.addEventListener('click', function () {
                 self.unseenBelow = 0;
+
+                if (self.hasNewer) {
+                    self.showNewest();
+                    return;
+                }
+
                 self.scrollToEnd();
             });
             self.jump = jump;
@@ -25313,8 +25395,11 @@
             var count = this.unseenBelow > 99 ? '99+' : String(this.unseenBelow || '');
             var title = this.unseenBelow ? t('jump_new_count', this.unseenBelow) : t('jump_to_end');
 
-            if (this.jump.hidden !== !!this.atEnd) {
-                this.jump.hidden = !!this.atEnd;
+            // The last line loaded is not the newest one: the way to it stays.
+            var hidden = !!this.atEnd && !this.hasNewer;
+
+            if (this.jump.hidden !== hidden) {
+                this.jump.hidden = hidden;
             }
 
             if (this.jumpCount.hidden !== !this.unseenBelow) {
@@ -30231,7 +30316,9 @@
 
         // ── Other tabs ──
 
-        loadList: function (action, emptyText) {
+        // next: where the page before ended; the older ones are drawn under
+        // those on the screen.
+        loadList: function (action, emptyText, next) {
             var self = this;
             var pane = self.pane;
             var channel = self.channel;
@@ -30241,16 +30328,27 @@
             var scoped = (action === 'ws_channel_decisions') && !!channel.agent_channel;
             var scope = scoped ? decisionScope(self.decisionScope) : 'channel';
 
-            pane.appendChild(skeleton(2, 'ws-skeleton-sm'));
+            var params = { channel_id: channel.id, scope: scope };
+            var waiting = skeleton(2, 'ws-skeleton-sm');
 
-            api(action, { channel_id: channel.id, scope: scope }).then(function (data) {
-                if ((self.channel !== channel) || (self.pane !== pane)) {
+            if (next) {
+                params.from = next;
+            }
+
+            pane.appendChild(waiting);
+
+            api(action, params).then(function (data) {
+                if ((self.channel !== channel) || (self.pane !== pane) || !waiting.isConnected) {
                     return;
                 }
 
-                clear(pane);
+                if (next) {
+                    waiting.remove();
+                } else {
+                    clear(pane);
+                }
 
-                if (scoped) {
+                if (scoped && !next) {
                     var holder = el('div', 'ws-decisions-scope');
                     var seg = formParts.seg(t('dec_scope'), [['channel', t('dec_scope_channel')], ['agents', t('dec_scope_agents')]], function (value) {
                         if (value !== scope) {
@@ -30268,7 +30366,7 @@
                     pane.appendChild(holder);
                 }
 
-                if (!data.messages.length) {
+                if (!data.messages.length && !next) {
                     var empty = el('div', 'ws-empty');
                     empty.appendChild(icon(action === 'ws_channel_files' ? 'bi-paperclip' : 'bi-patch-check'));
                     empty.appendChild(document.createTextNode(emptyText));
@@ -30302,7 +30400,20 @@
                 });
 
                 self.foldLong(bodies);
-            }).catch(fail);
+
+                if (data.more) {
+                    var older = lookButton('pg-button pg-button-quiet pg-button-sm ws-files-older', t('decisions_older'), 'bi-chevron-down');
+
+                    older.addEventListener('click', function () {
+                        older.remove();
+                        self.loadList(action, emptyText, data.next);
+                    });
+                    pane.appendChild(older);
+                }
+            }).catch(function (error) {
+                waiting.remove();
+                fail(error);
+            });
         },
 
         // A decision longer than about eight lines stays folded (.ws-folded
@@ -31135,6 +31246,14 @@
                 self.countsAt = 0;
             }
 
+            // Sent from an old part of the conversation: the line is on the
+            // newest page, which takes that part's place.
+            if (scroll && self.channel && self.hasNewer) {
+                self.showNewest();
+                self.schedule();
+                return;
+            }
+
             // A look is under way: one more follows as soon as it is back
             // (right after sending, the new line must not wait for the timer).
             if (self.syncing) {
@@ -31169,11 +31288,13 @@
             // The channel this look is for: another may be open by the time
             // it is back.
             var syncedId = self.channel.id;
+            var heldId = self.lastId;
 
             api('ws_sync', {
                 channel_id: syncedId,
-                since_id: self.lastId,
+                since_id: heldId,
                 since_ts: self.sinceTs,
+                window: self.hasNewer ? 1 : 0,
                 era_id: self.era ? self.era.id : 0,
                 read: (document.hasFocus() && !self.era && !self.heldUnread) ? 1 : 0,
                 counts: (counts && !self.isThread) ? 1 : 0,
@@ -31196,7 +31317,9 @@
                 // while the look was out: its answer is about a channel no
                 // longer on the screen and is left unused. The open channel's
                 // own look follows (open() asked for it meanwhile).
-                if (!self.channel || (self.channel.id !== syncedId)) {
+                // So is the answer for another part of the same conversation
+                // (a jump to a message, a page read on meanwhile).
+                if (!self.channel || (self.channel.id !== syncedId) || (self.lastId !== heldId)) {
                     self.afterSync();
                     return;
                 }
@@ -31289,8 +31412,38 @@
                     }
                 }
 
+                // Another tab is open: kept for the conversation, which draws
+                // them when it is opened again.
+                if ((self.tab !== 'messages') && data.messages.length) {
+                    data.messages.forEach(function (message) {
+                        var known = self.findMessage(message.id);
+
+                        if (known) {
+                            known.file_group = message.file_group;
+                        } else {
+                            self.messages.push(message);
+                        }
+                    });
+                }
+
                 if (data.messages.length) {
                     self.lastId = data.messages[data.messages.length - 1].id;
+                }
+
+                // More than one look reads came meanwhile: the rest is read
+                // on from here, as after a jump.
+                if (data.has_newer && !self.hasNewer) {
+                    self.hasNewer = true;
+
+                    if (self.tab === 'messages') {
+                        var place = self.pane.scrollTop;
+
+                        self.leaveEnd();
+                        self.drawMessages();
+                        self.pane.scrollTop = place;
+                    }
+
+                    stick = false;
                 }
 
                 // Messages already on the screen that changed: a reaction, a
@@ -31508,6 +31661,8 @@
             lastId: 0,
             sinceTs: 0,
             hasMore: false,
+            hasNewer: false,
+            about: null,
             tab: 'messages',
             reply: null,
             replyMore: null,
@@ -31564,6 +31719,7 @@
             // "Mark as unread" holds it (markUnread()).
             readMark: 0,
             readMarkUpto: 0,
+            readNew: 0,
             newRead: {},
             heldUnread: false
         };
@@ -31800,12 +31956,14 @@
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
                 self.channel = data.channel;
+                self.about = data.about || null;
                 self.messages = data.messages;
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
                 self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
+                self.hasNewer = !!data.has_newer;
                 main.root.classList.add('ws-thread-open');
 
                 if (storedWidth()) {
@@ -31945,7 +32103,7 @@
             }
 
             // The message it talks over, as the channel shows it.
-            var about = main.findMessage(thread.message_id);
+            var about = main.findMessage(thread.message_id) || self.about;
             var source = el('div', 'ws-thread-source');
             var sourceHead = el('div', 'ws-thread-source-head');
 
@@ -32000,7 +32158,7 @@
                     keepThreadSource(folded);
                 });
             } else {
-                source.appendChild(el('div', 'small fg-secondary', channel.name));
+                source.appendChild(el('div', 'small fg-secondary', t('message_deleted')));
             }
 
             center.appendChild(source);

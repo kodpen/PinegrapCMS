@@ -10,7 +10,7 @@
 
 // Currency writes (store:write): the checks of the currency screens
 // (includes/forms/currency_form.php) and their write path
-// (includes/fn/store_currencies.php), so a currency written here is the one
+// (includes/fn/base_move_door.php), so a currency written here is the one
 // the screens would write. A currency reads as GET /store/currencies lists it
 // (api_store_currency_present()).
 
@@ -229,8 +229,12 @@ function api_store_currencies_get($params) {
 }
 
 // The checked currency of POST /store/currencies or POST
-// /store/currencies/{id}, before anything is written.
-function api_store_currency_prepare($params, $row) {
+// /store/currencies/{id}, before anything is written. $asks is false for a
+// caller that cannot answer the question of a changed base currency (the
+// assistant's card): it is told where the question is asked.
+function api_store_currency_prepare($params, $row, $asks = true) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_door.php');
 
 	$values = api_store_currency_values($row, $params);
 	$id = ($row === null) ? 0 : (int)$row['id'];
@@ -257,14 +261,45 @@ function api_store_currency_prepare($params, $row) {
 
 	$kept = api_store_currency_kept($row, $values);
 
-	// One change of the base at a time (includes/fn/base_move.php).
-	if (($message = pg_base_move_save_refusal($id, $values, $kept)) !== '') {
+	// A changed base currency of a shop with records is answered with
+	// base_change (includes/fn/base_move_door.php).
+	$answer = $asks ? (string)($params['base_change'] ?? '') : '';
 
-		api_fail(409, 'base_move_open', $message, 'base');
+	api_store_currency_refuse(pg_base_move_check($id, $values, $kept, $answer), $asks);
+
+	return array('id' => $id, 'values' => $values, 'kept' => $kept, 'answer' => $answer);
+
+}
+
+// Answers what pg_base_move_check() or pg_base_move_save() refused; nothing
+// when it refused nothing.
+function api_store_currency_refuse($checked, $asks = true) {
+
+	if ($checked['code'] === '') {
+
+		return;
 
 	}
 
-	return array('id' => $id, 'values' => $values, 'kept' => $kept);
+	if (($checked['code'] === 'open') || ($checked['code'] === 'busy')) {
+
+		api_fail(409, 'base_move_open', $checked['message'], 'base');
+
+	}
+
+	if ($checked['code'] === 'failed') {
+
+		api_fail_server();
+
+	}
+
+	if (($checked['code'] === 'question') && $asks) {
+
+		api_fail_validation(lang('This shop has orders or balances, so a change of the base currency needs an answer in base_change: "move" (from today the shop trades in the new currency; its prices and balances are converted, and this cannot be taken back) or "correction" (the currency was wrong all along; nothing is converted).'), 'base_change');
+
+	}
+
+	api_fail_validation($checked['message'], $asks ? 'base_change' : 'base');
 
 }
 
@@ -273,19 +308,15 @@ function api_store_currency_commit($prepared) {
 
 	$app = api_current_app();
 
-	$saved = pg_store_currency_save($prepared['id'], $prepared['values'], (int)$app['owner']['id'], isset($prepared['kept']) ? $prepared['kept'] : array());
+	$saved = pg_base_move_save($prepared['id'], $prepared['values'], (int)$app['owner']['id'], isset($prepared['kept']) ? $prepared['kept'] : array(), $prepared['answer']);
 
-	if ($saved <= 0) {
-
-		api_fail_server();
-
-	}
+	api_store_currency_refuse($saved);
 
 	api_store_currency_log(($prepared['id'] <= 0)
 		? 'Currency ({var:1}) was created through the API by the application {var:2} (key {var:3}).'
 		: 'Currency ({var:1}) was changed through the API by the application {var:2} (key {var:3}).', $prepared['values']['name']);
 
-	return $saved;
+	return $saved['id'];
 
 }
 
@@ -325,6 +356,12 @@ function api_store_currency_delete_refusal($row) {
 	if (($message = pg_store_currency_market_refusal((int)$row['id'], null)) !== '') {
 
 		return array('market_currency', $message);
+
+	}
+
+	if (($message = pg_base_move_delete_refusal((int)$row['id'])) !== '') {
+
+		return array('base_move_open', $message);
 
 	}
 

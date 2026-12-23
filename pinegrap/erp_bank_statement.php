@@ -388,11 +388,20 @@ if ((string) $statement['status'] === 'mapping') {
             $action = $post_form('<input type="hidden" name="line_id" value="' . (int) $line['id'] . '" /><input type="hidden" name="erp_action" value="unignore" />', lang('Bring back'), 'btn-link');
         } elseif ((int) $line['cash_id'] > 0) {
             $link = in_array((string) $line['cash_doc_type'], array('collection', 'payment'), true) ? 'erp_receipt.php?id=' . (int) $line['cash_id'] : 'erp_cash.php';
-            $action = '<a class="small pg-link-body-emphasis" href="' . h($link) . '">' . h(trim((string) $line['cash_description'])) . '</a>'
+            // A payment typed without a description still has to open.
+            $cash_words = trim((string) $line['cash_description']);
+            $cash_words = ($cash_words !== '') ? $cash_words : (((int) $line['amount'] > 0) ? lang('Money in') : lang('Money out')) . ' #' . (int) $line['cash_id'];
+            $action = '<a class="small pg-link-body-emphasis" href="' . h($link) . '">' . h($cash_words) . '</a>'
                 . (((string) $line['account_title'] !== '') ? '<div class="pg-text-2">' . h((string) $line['account_title']) . '</div>' : '');
 
+            $entered_again = false;
+
             if (!empty($line['cash_cancelled'])) {
-                $action .= '<div class="pg-text-2 fg-danger">' . h(lang('The movement was cancelled, so this bank line is not in the books.')) . '</div>';
+                // Entered again since, on the right account say, it is.
+                $entered_again = (erp_bank_line_movement($line) > 0);
+                $action .= '<div class="pg-text-2 ' . ($entered_again ? 'fg-warning' : 'fg-danger') . '">' . h($entered_again
+                    ? lang('The movement was cancelled, but the books have another one of this amount.')
+                    : lang('The movement was cancelled, so this bank line is not in the books.')) . '</div>';
             }
 
             // A wrong match (another movement of the same amount), or a
@@ -400,7 +409,7 @@ if ((string) $statement['status'] === 'mapping') {
             // recorded.
             if (erp_bank_line_reopenable($line) && !$readonly) {
                 $action .= $post_form('<input type="hidden" name="line_id" value="' . (int) $line['id'] . '" /><input type="hidden" name="erp_action" value="unmatch" />',
-                    ((string) $line['status'] === 'matched') ? lang('Not this movement') : lang('Record again'), 'btn-link fg-secondary');
+                    $entered_again ? lang('Match it') : (((string) $line['status'] === 'matched') ? lang('Not this movement') : lang('Record again')), 'btn-link fg-secondary');
             }
         }
 

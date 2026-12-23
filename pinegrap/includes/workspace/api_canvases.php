@@ -127,7 +127,7 @@ function ws_canvases_api_routes()
             'scope'        => 'workspace:write',
             'handler'      => 'ws_api_canvases_drawing_put',
             'dry_run'      => true,
-            'returns'      => ws_api_canvas_one_returns(),
+            'returns'      => ws_api_canvas_one_returns() + ws_api_canvas_words_returns(),
             'summary'      => 'Write a new version of a canvas\'s drawing',
             'description'  => 'Draws the canvas anew from SVG, kept as a new version made by the agent; a member may undo the edit. version is the number the drawing part has now (GET /workspace/canvases/{id}): when it changed since, 409 conflict. On a canvas with no drawing, version 0 adds one beside its page; a drawing added at the same moment by another call answers 409 conflict. The picture is drawn by the server where it can, else by the first member\'s browser that shows it (picture pending). Only an agent of the channel writes (403 forbidden).',
             'details'      => 'The same as POST /workspace/messages/{id}/canvas does with single operations, as one whole drawing; the earlier versions stay.',
@@ -637,13 +637,13 @@ function ws_api_canvases_drawing_put($params)
     $part = ws_canvas_part_message($found['message'], 'drawing');
 
     if ($part !== null) {
-        ws_api_canvas_new_version($viewer, $part, $found['channel'], $params);
+        $words = ws_api_canvas_new_version($viewer, $part, $found['channel'], $params);
     } else {
         ws_api_canvas_part_check($params, lang('The canvas has a drawing now: read it again.'));
-        ws_api_canvas_drawing_add($viewer, $found['message'], $found['channel'], $params);
+        $words = ws_api_canvas_drawing_add($viewer, $found['message'], $found['channel'], $params);
     }
 
-    api_ok(ws_api_canvas_one_present($viewer, ws_message($found['message']['id'])));
+    api_ok(ws_api_canvas_one_present($viewer, ws_message($found['message']['id'])) + $words);
 }
 
 /**
@@ -732,11 +732,13 @@ function ws_api_canvas_page_add($viewer, $message, $channel, $params)
  * @param array $message
  * @param array $channel
  * @param array $params svg, background, layers
+ * @return array ws_canvas_words_report() for layers words, else empty
  */
 function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
 {
     $agent = ws_api_canvas_agent($channel);
-    $doc = ws_api_canvas_svg_doc($params, $channel, $agent);
+    $words = array();
+    $doc = ws_api_canvas_svg_doc($params, $channel, $agent, $words);
     $name = ws_canvas_file_name((string) $message['file_name']);
     $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
 
@@ -745,7 +747,7 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
         'part'      => 'drawing',
         'artboard'  => array('width' => (int) $doc->artboard->width, 'height' => (int) $doc->artboard->height, 'background' => (string) $doc->artboard->background),
         'layers'    => count($doc->layers),
-    ));
+    ) + $words);
 
     $stored = ws_store_file_bytes($channel, $name, 'png', $png, (int) $viewer['id']);
 
@@ -760,6 +762,8 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
 
     ws_api_canvas_part_keep($message, 'drawing', (int) $stored['file_id']);
     ws_canvas_draw_now(array('file_id' => (int) $stored['file_id']) + $message);
+
+    return $words;
 }
 
 /* ---------------------------------------------------------------------------

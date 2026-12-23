@@ -22,10 +22,19 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_door.php');
 $liveform = new liveform('add_currency');
 
 // if the form has not been submitted, print it out on the screen
 if (!$_POST) {
+    // A save that changes the base currency came back to be answered: the
+    // question takes the form's place and carries what was typed.
+    $question = '';
+
+    if (isset($_GET['question']) && ((string) $liveform->get_field_value('name') !== '')) {
+        $question = pg_currency_form_question($liveform, 0, 'add_currency.php');
+    }
+
     print
     pg_page_shell(
         array(
@@ -45,15 +54,14 @@ if (!$_POST) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                
-                <form name="form" action="add_currency.php" method="post">
+                ' . (($question !== '') ? $question : '<form name="form" action="add_currency.php" method="post">
                     ' . get_token_field() . '
                     ' . pg_currency_form_layout(
                         pg_currency_form_cards($liveform),
                         '
                                 <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1  btn-solid theme-success "><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
                     ) . '
-                </form>
+                </form>') . '
             </div>
         </div>
     
@@ -100,33 +108,23 @@ if (!$_POST) {
         exit();
     }
 
-    // One change of the base at a time: the records of the last one are
-    // still being carried over (includes/fn/base_move.php).
-    $move_error = pg_base_move_save_refusal(0, array(
-        'code' => (string) $liveform->get_field_value('code'),
-        'base' => (int) $liveform->get_field_value('base'),
-    ));
-
-    if ($move_error !== '') {
-        $liveform->mark_error('base', $move_error);
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/add_currency.php');
-        exit();
-    }
-
     $exchange_rate = pg_currency_form_exchange_rate($liveform->get_field_value('exchange_rate'), $liveform->get_field_value('base'));
     
-    // The shared write path (includes/fn/store_currencies.php) also keeps a
-    // single base currency and announces the change.
-    $currency_id = pg_store_currency_save(0, array(
+    // The one way to save a currency (includes/fn/base_move_door.php): a
+    // changed base that has to be answered comes back as the question.
+    $answer = pg_base_move_posted_answer($_POST);
+    $saved = pg_base_move_save(0, array(
         'name' => (string) $liveform->get_field_value('name'),
         'base' => (int) $liveform->get_field_value('base'),
         'code' => (string) $liveform->get_field_value('code'),
         'symbol' => (string) $liveform->get_field_value('symbol'),
         'exchange_rate' => (string) $exchange_rate,
-    ), (int) $user['id']);
+    ), (int) $user['id'], array(), $answer['answer'], $answer['rate']);
 
-    if ($currency_id <= 0) {
-        output_error('Query failed.');
+    if ($saved['id'] <= 0) {
+        pg_currency_form_not_saved($liveform, $saved, $answer);
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/add_currency.php' . (in_array($saved['code'], array('question', 'refused', 'rate'), true) ? '?question=1' : ''));
+        exit();
     }
 
     // Log that the currency has been created.
@@ -135,8 +133,7 @@ if (!$_POST) {
     $liveform_view_currencies = new liveform('view_currencies');
     $liveform_view_currencies->add_notice(lang('The currency has been created.'));
 
-    if (((int) $liveform->get_field_value('base') === 1)
-        && (($base_move_note = pg_store_currency_base_move_note((int) BASE_CURRENCY_ID > 0 ? BASE_CURRENCY_CODE : '', (string) $liveform->get_field_value('code'))) !== '')) {
+    if (($base_move_note = pg_currency_form_saved_note($saved, $answer['answer'])) !== '') {
         $liveform_view_currencies->add_warning(h($base_move_note));
     }
 

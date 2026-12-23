@@ -13,7 +13,8 @@ module: order_status
 - `getmodule` declares `OnlineStatus supported="false"` and no `<Order>` carries a status. An order cancelled after ShipWorks downloaded it is no longer sent, but stays in ShipWorks as it was; the warehouse learns of the cancellation only from the store. Sending each order's status needs the ShipWorks module's status capability, untried against ShipWorks.
 
 ## What does a download write?
-- A sent `complete` order becomes `exported` (`pg_order_export_mark_sql()`, only while still `complete`), and when the UPDATE changed it, the same Audit trail line as the order list's exports: `update`, status complete → exported (#9138). The request has no panel session, so the line's source is `job`.
+- Once the whole feed is built, `pg_order_export_done()` moves its `complete` orders to `exported` (only while still `complete`), with the same Audit trail line as the order list's exports: `update`, status complete → exported (#9138), and one Site Log line with the number of orders and the ShipWorks user's name (#18769). The request has no panel session, so the Audit trail line's source is `job`.
+- A read that fails half way marks no order and answers `<Error>` with code 7 (`export-file-whole-lists.md`). An error while marking does not stop the feed.
 - `updateshipment` writes tracking numbers through the shipment write path (`shipment-write-path.md`).
 
 ## Tests

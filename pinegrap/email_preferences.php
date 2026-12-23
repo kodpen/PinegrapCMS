@@ -168,6 +168,10 @@ if (!$_POST) {
     
     $user_id = 0;
 
+    // Whether this save made the contact and the page drew no opt-in box: its
+    // opt-in of 0 is then nobody's answer.
+    $contact_unasked = false;
+
     // Set by a visitor not signed in who typed a new address: what the page
     // says about the link mailed to it.
     $address_proof_notice = '';
@@ -233,20 +237,23 @@ if (!$_POST) {
         if (mysqli_num_rows($result) == 0) {
             $query = "INSERT INTO contacts (
                         email_address,
+                        opt_in,
                         user,
                         timestamp)
                      VALUES (
                         ?,
                         ?,
+                        ?,
                         UNIX_TIMESTAMP())";
-            $result = db_q($query, array((string) $current_email_address, (string) $user_id)) or output_error('Query failed.');
+            $result = db_q($query, array((string) $current_email_address, pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
 
-            // The form may draw no opt-in box, so an opt-out of the address
-            // stays; the answer of a drawn box is written below.
-            pg_email_keep_opt_out((int) $contact_id, $current_email_address, true);
+            // The form may draw no opt-in box: the contact starts opted out and
+            // the others of the address keep theirs. The answer of a drawn box
+            // is written below.
+            $contact_unasked = !pg_sw_posted_control($pg_controls, 'opt_in');
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
 
             // A visitor who set their e-mail preferences without having a
@@ -511,7 +518,7 @@ if (!$_POST) {
         && pg_email_given($current_email_address, $liveform->get_field_value('email_address'))
         && !(($opt_in_saved === '1') && pg_email_opt_in_answered($stored_opt_in, $opt_in_saved))
     ) {
-        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true, !$contact_unasked);
     }
 
     // The answers of this post for the consent log, under the same guards as

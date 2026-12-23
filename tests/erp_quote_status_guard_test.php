@@ -59,3 +59,21 @@ function test_erp_quote_status_move_announces_only_what_it_wrote()
 	pg_assert_true(($event !== false) && ($event > $affected), 'before the move is announced');
 	pg_assert_contains('=== false', $body, 'a failed write is not reported as done');
 }
+
+// A form opened before a colleague's save does not write over it unseen.
+function test_erp_quote_save_refuses_a_quote_changed_meanwhile()
+{
+	$source = pg_test_function_source('erp_quote_save');
+	$check = strpos($source, 'erp_quote_link_shown_matches($shown_hash, $existing)');
+
+	pg_assert_true($check !== false, 'the form\'s quote is held against the saved one');
+	pg_assert_true(strpos($source, 'FOR UPDATE') < $check, 'read under the lock');
+	pg_assert_true($check < strpos($source, 'UPDATE erp_quotes SET'), 'before the write');
+
+	pg_assert_contains("array('changed_meanwhile' => true)", $source, 'told apart from a fault of the form');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+
+	pg_assert_contains('erp_quote_save($data, $quote_id, (int) $user[\'id\'], $shown_hash)', $screen, 'the screen names the quote it showed');
+	pg_assert_contains("name=\"d\" value=\"' . h(\$shown_hash) . '\"", $screen, 'in its form');
+}

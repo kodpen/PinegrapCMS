@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'light', 'style', 'menu');
 }
 
 /**
@@ -2237,6 +2237,28 @@ function pg_image_editor_strings_shadow()
     );
 }
 
+// -- Soft edge and Inner light (pg_image_editor_light.js) --
+
+/**
+ * The two parts after Shadow of the same panels: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_light()
+{
+    return array(
+        'softEdge'    => lang('Soft edge'),
+        'innerLight'  => lang('Inner light'),
+        'innerNone'   => lang('None'),
+        'innerSlight' => lang('Slight'),
+        'innerStrong' => lang('Strong'),
+        'innerLit'    => lang('Lit edge'),
+        'innerShaded' => lang('Shaded edge'),
+        'innerSize'   => lang('Size'),
+        'innerAngle'  => lang('Angle'),
+    );
+}
+
 // -- Text (pg_image_editor_text.js) --
 
 /**
@@ -2272,8 +2294,10 @@ function pg_image_editor_strings_text()
         'textWeight'          => lang('Font weight'),
         'textWeight300'       => lang('Light (300)'),
         'textWeight400'       => lang('Regular (400)'),
+        'textWeight500'       => lang('Medium (500)'),
         'textWeight600'       => lang('Semibold (600)'),
         'textWeight700'       => lang('Bold (700)'),
+        'textWeight800'       => lang('Extra bold (800)'),
         'textWeight900'       => lang('Heavy (900)'),
         'textLineHeight'      => lang('Line height'),
         'textSpacing'         => lang('Letter spacing'),
@@ -5545,6 +5569,34 @@ function pg_image_editor_strings_svg()
         'svgKind_image'     => lang('Picture'),
         'svgKind_kept'      => lang('Kept element'),
         'svgBreakApart'     => lang('Break apart'),
+        'svgWordsNote'      => lang('{n} texts in this drawing cannot be edited or translated.'),
+        'svgWordsNoteOne'   => lang('1 text in this drawing cannot be edited or translated.'),
+        'svgWordsTake'      => lang('Take the words out'),
+        'svgWordsSome'      => lang('{n} texts are layers now, {m} stayed in the drawing.'),
+        'svgWordsSomeOne'   => lang('1 text is a layer now, {m} stayed in the drawing.'),
+        'svgWordsAll'       => lang('{n} texts are layers now.'),
+        'svgWordsAllOne'    => lang('1 text is a layer now.'),
+        'svgWordsNone'      => lang('No text of this drawing can be a layer.'),
+        'svgWordsLeft'      => lang('Texts left in the drawing'),
+        'svgWordsLayer'     => lang('Make it a text layer'),
+        'svgWordsLayerNote' => lang('It can then be edited and translated.'),
+        'svgWordsError'     => lang('The words could not be taken out. Please try again.'),
+        'svgWord_filter'    => lang('It has an effect a text layer does not have.'),
+        'svgWord_mask'      => lang('It is faded by a mask.'),
+        'svgWord_clip'      => lang('A shape cuts it.'),
+        'svgWord_blend'     => lang('It is blended with what lies under it.'),
+        'svgWord_path'      => lang('It follows a path.'),
+        'svgWord_slant'     => lang('It is slanted, stretched or mirrored.'),
+        'svgWord_font'      => lang('Its font is not one of the site or of Google Fonts.'),
+        'svgWord_part'      => lang('Its parts look different.'),
+        'svgWord_line'      => lang('Its lines are not set like the lines of a text layer.'),
+        'svgWord_fill'      => lang('A text layer cannot have its fill.'),
+        'svgWord_stroke'    => lang('A text layer cannot have its outline.'),
+        'svgWord_style'     => lang('Its letters have a setting a text layer does not have.'),
+        'svgWord_rtl'       => lang('It is written from right to left.'),
+        'svgWord_long'      => lang('It is too long for one text layer.'),
+        'svgWord_covered'   => lang('A part of the drawing that cannot be split lies over it.'),
+        'svgWord_reused'    => lang('The drawing uses it more than once.'),
     );
 }
 
@@ -7431,46 +7483,17 @@ function pg_image_editor_font_bytes_ok($bytes)
 function pg_image_editor_action_font($request, $user)
 {
     $face = pg_image_editor_font_face(isset($request['family']) ? $request['family'] : '', isset($request['weight']) ? $request['weight'] : 400, isset($request['italic']) ? $request['italic'] : false);
-    $dir = PG_FUNCTIONS_DIR . '/data/fonts';
-    $refusal = pg_image_editor_refusal(lang('The font file could not be loaded.'));
 
     if ($face['family'] === '') {
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    $path = $dir . '/' . $face['file'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
 
-    if (!is_file($path)) {
-        // A family name that is not Google's answers nothing; the folder
-        // holds at most a few hundred faces.
-        if (!function_exists('pg_curl_run') || (!is_dir($dir) && !@mkdir($dir, 0755, true)) || (count((array) glob($dir . '/*.ttf')) >= 400)) {
-            return $refusal;
-        }
+    $path = pg_image_font_fetch($face)['path'];
 
-        $bytes = '';
-
-        foreach (pg_image_editor_font_css_urls($face) as $url) {
-            $css = pg_curl_run('GET', $url, array('timeout' => 15, 'cap' => 262144));
-            $file = $css['ok'] ? pg_image_editor_font_file_url($css['body']) : '';
-
-            if ($file !== '') {
-                $font = pg_curl_run('GET', $file, array('timeout' => 30, 'cap' => 16777216));
-                $bytes = $font['ok'] ? (string) $font['body'] : '';
-                break;
-            }
-        }
-
-        if (!pg_image_editor_font_bytes_ok($bytes)) {
-            return $refusal;
-        }
-
-        $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
-
-        if ((@file_put_contents($temp, $bytes) !== strlen($bytes)) || !@rename($temp, $path)) {
-            @unlink($temp);
-
-            return $refusal;
-        }
+    if ($path === '') {
+        return pg_image_editor_refusal(lang('The font file could not be loaded.'));
     }
 
     return array(array('status' => 'success', 'stream' => $path, 'type' => (substr((string) @file_get_contents($path, false, null, 0, 4), 0, 4) === 'OTTO') ? 'font/otf' : 'font/ttf'), 200);

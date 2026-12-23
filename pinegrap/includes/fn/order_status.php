@@ -145,11 +145,12 @@ function pg_order_export_mark_sql($order_id)
 }
 
 /**
- * What an order export (view_orders.php) changes once its file is whole: a
- * complete order becomes exported, and the card data the file carried leaves
- * the order (the number masked, the security code emptied). Run after the
- * last row was read, never while the file is written: an export that failed
- * half way left orders exported, and their card data gone, with no file.
+ * What an order export (view_orders.php, shipworks.php) changes once its file
+ * is whole: a complete order becomes exported, and the card data the file
+ * carried leaves the order (the number masked, the security code emptied).
+ * Run after the last row was read, never while the file is written: an export
+ * that failed half way left orders exported, and their card data gone, with
+ * no file.
  *
  * The file is ready by then and may be the only place left that holds the
  * card data, so an error here never stops it: it is recorded, and the orders
@@ -157,10 +158,14 @@ function pg_order_export_mark_sql($order_id)
  *
  * @param array $orders the exported rows (id, status, card_number,
  *                      card_verification_number), one listed twice counts once
+ * @param string|null $user the name the Site Log lines carry; null for the
+ *                          signed-in panel user, given where there is none
+ *                          (shipworks.php)
  * @return void
  */
-function pg_order_export_done($orders)
+function pg_order_export_done($orders, $user = null)
 {
+    $user = $user ?? ($_SESSION['sessionusername'] ?? '');
     $exported = 0;
     $cleared = 0;
     $throws = pg_error_throws();
@@ -194,11 +199,11 @@ function pg_order_export_done($orders)
 
     try {
         if ($exported > 0) {
-            log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($exported, 0)))), $_SESSION['sessionusername']);
+            log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($exported, 0)))), $user);
         }
 
         if ($cleared > 0) {
-            log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($cleared, 0)))), $_SESSION['sessionusername']);
+            log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($cleared, 0)))), $user);
         }
     } catch (Throwable $error) {
         pg_error_record_throwable($error);

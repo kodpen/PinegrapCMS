@@ -297,6 +297,19 @@ function test_workspace_flow_ai_box_run_wiring()
 	pg_assert_contains('ws_step_ai_queue(', $recheck);
 }
 
+// The jobs that look at a waiting box load no translation engine, where the
+// one call every feature uses is kept: the box loads it before it asks, or
+// the request ends there and the box waits for ever.
+function test_workspace_flow_ai_box_loads_the_connection()
+{
+	$call = workspace_flow_ai_box_test_source('ws_step_ai_call');
+	$load = strpos($call, "/includes/translate/engine_ai.php'");
+
+	pg_assert_true($load !== false, 'loaded where it is called');
+	pg_assert_true($load < strpos($call, 'pg_ai_chat('));
+	pg_assert_true($load < strpos($call, 'ws_step_post_box_call('), 'for a post box too');
+}
+
 // The calls that gave no answer: one line for each reason in a row, with its
 // first and last moment, its words cut; the first one stays when many differ.
 function test_workspace_flow_ai_box_tries_add()
@@ -376,7 +389,8 @@ function test_workspace_flow_ai_box_tries_cut_off()
 
 	pg_assert_contains("'asked'", workspace_flow_ai_box_test_source('ws_step_ai_wait'));
 	pg_assert_contains('ws_step_ai_look_data(', workspace_flow_ai_box_test_source('ws_step_ai_recheck'));
-	pg_assert_contains('ws_step_ai_tries_add(', workspace_flow_ai_box_test_source('ws_step_ai_call'));
+	pg_assert_contains('ws_step_ai_ask_later(', workspace_flow_ai_box_test_source('ws_step_ai_call'));
+	pg_assert_contains('ws_step_ai_tries_add(', workspace_flow_ai_box_test_source('ws_step_ai_ask_later'));
 }
 
 // A refusal that names a shorter wait than the hour is followed, a few
@@ -393,7 +407,7 @@ function test_workspace_flow_ai_box_soon_look()
 	pg_assert_same(1090, ws_step_ai_soon_look(1000, 1090, 4600, WS_STEP_AI_SOON_MAX));
 	pg_assert_same(4600, ws_step_ai_soon_look(1000, 1090, 4600, WS_STEP_AI_SOON_MAX + 1), 'then by the hour');
 
-	$call = workspace_flow_ai_box_test_source('ws_step_ai_call');
+	$call = workspace_flow_ai_box_test_source('ws_step_ai_ask_later');
 	pg_assert_contains('ws_step_ai_soon_look(', $call);
 	pg_assert_contains('ws_ai_config(true)', $call, 'the hold the call itself has just set');
 }

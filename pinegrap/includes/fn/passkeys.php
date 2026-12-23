@@ -650,7 +650,7 @@ function pg_passkeys_forget($user_id)
     if (pg_auth_tokens_have_passkey()) {
         pg_auth_token_revoke_selectors(db_values("SELECT selector FROM auth_tokens
             WHERE user_id = '" . (int) $user_id . "' AND passkey_id > 0"
-            . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : '')));
+            . pg_auth_token_unpinned_sql()));
     }
 
     db("DELETE FROM user_passkeys WHERE user_id = '" . (int) $user_id . "'");
@@ -774,7 +774,7 @@ function pg_passkey_sessions_end($user_id, $passkey_id)
     // here end too (pg_auth_token_revoke()).
     pg_auth_token_revoke_selectors(db_values("SELECT selector FROM auth_tokens
         WHERE user_id = '" . (int) $user_id . "' AND passkey_id = '" . (int) $passkey_id . "'"
-        . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : '')));
+        . pg_auth_token_unpinned_sql()));
 }
 
 /**

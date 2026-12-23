@@ -131,9 +131,29 @@ function test_signature_token_without_a_typed_name_prints_the_picture()
 			return;
 		}
 
-		pg_assert_same('<img src="https://site.test/' . $values[0] . '" alt="Signature" style="max-width:320px;height:auto">', $result['html'], $case);
+		pg_assert_same('<img src="https://site.test/' . $values[0] . '" alt="Signature" style="max-width:320px;height:auto;background-color:#ffffff">', $result['html'], $case);
 		pg_assert_same('https://site.test/' . $values[0], $result['text'], $case);
 	}
+}
+
+// The ink is nearly black on a transparent picture, so the picture brings its
+// own white ground to a dark page or e-mail. The words under it bring neither a
+// ground nor a colour: they keep the page's own.
+function test_signature_token_picture_has_a_white_ground()
+{
+	$name = 'signature_12_34_0123456789abcdef.png';
+	$result = signature_token_test_print($name, 'signature', pg_signature_typed_strokes('Ada'), $name);
+
+	if ($result === null) {
+		return;
+	}
+
+	$parts = explode('<br>', $result['html']);
+
+	pg_assert_same(2, count($parts), 'the picture, then the words');
+	pg_assert_contains('background-color:#ffffff', $parts[0], 'the longhand, which mail readers know');
+	pg_assert_same(false, strpos($parts[1], 'color'), 'the words keep the colours of the page');
+	pg_assert_same(false, strpos($result['text'], '#ffffff'), 'plain text carries no style');
 }
 
 // A field of another type asks the database nothing, whatever it holds.

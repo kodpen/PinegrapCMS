@@ -704,6 +704,91 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
 }
 
 /**
+ * What a claimed move really did to the count, signed, or null when nobody
+ * wrote it down. With stock locations every change the ERP makes has its row
+ * in the stock history (reason erp, ref erp:<move id>), and a move with no
+ * row there changed nothing: the location held none. A move from before the
+ * first location was added, or of a site without locations, is not known. A
+ * product that tracked no stock when the move was applied (stock_applied 2)
+ * was left alone on any site.
+ *
+ * @param array $move  erp_stock_moves row: id, product_id, stock_applied, created_at
+ * @return int|null
+ */
+function erp_stock_move_counted($move)
+{
+    if ((int) $move['stock_applied'] === 2) {
+        return 0;
+    }
+
+    if (((int) $move['stock_applied'] !== 1) || !pg_stock_has_locations()) {
+        return null;
+    }
+
+    if ((int) $move['created_at'] < (int) db_value("SELECT MIN(created_at) FROM stock_locations")) {
+        return null;
+    }
+
+    return (int) db_value("SELECT COALESCE(SUM(delta), 0) FROM stock_moves
+        WHERE product_id = '" . (int) $move['product_id'] . "' AND reason = 'erp' AND ref = 'erp:" . (int) $move['id'] . "'");
+}
+
+/**
+ * How much of a move that undoes another reaches the count: no more than the
+ * undone moves changed it by. Pieces that never left cannot come back, and
+ * pieces that never came in cannot leave. Pure.
+ *
+ * @param int   $delta    the move's own change, signed
+ * @param array $counted  what each move it undoes did (erp_stock_move_counted()),
+ *                        and what was undone of them so far; one null: not known
+ * @return int
+ */
+function erp_stock_undo_delta($delta, array $counted)
+{
+    $delta = (int) $delta;
+
+    if (!$counted || in_array(null, $counted, true)) {
+        return $delta;
+    }
+
+    $sum = (int) array_sum($counted);
+
+    return ($delta > 0) ? min($delta, max(0, -$sum)) : max($delta, min(0, -$sum));
+}
+
+/**
+ * What the moves a pending move undoes did to the count, for
+ * erp_stock_undo_delta(): a cancellation undoes the move it turns round; a
+ * customer's return undoes the sale of its line, less what the line's other
+ * returns, and their cancellations, already moved. Empty for any other move.
+ *
+ * @param array $move  erp_stock_moves row
+ * @return array
+ */
+function erp_stock_undone_counts($move)
+{
+    $columns = 'm.id, m.product_id, m.stock_applied, m.created_at';
+    $undone = array();
+
+    if ((string) $move['kind'] === 'cancel') {
+        $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m WHERE m.id = '" . (int) $move['reverses_id'] . "'");
+    } elseif ((string) $move['kind'] === 'sales_return') {
+        $parent_line = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . (int) $move['line_id'] . "'");
+
+        if ($parent_line > 0) {
+            $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m
+                WHERE m.product_id = '" . (int) $move['product_id'] . "' AND m.stock_wanted = 1 AND m.stock_applied > 0
+                  AND m.id <> '" . (int) $move['id'] . "'
+                  AND ((m.kind = 'sale' AND m.line_id = '" . $parent_line . "')
+                    OR (m.kind IN ('sales_return', 'cancel')
+                        AND m.line_id IN (SELECT i.id FROM erp_invoice_items i WHERE i.parent_line_id = '" . $parent_line . "')))");
+        }
+    }
+
+    return array_map('erp_stock_move_counted', $undone);
+}
+
+/**
  * Change the stock counts the committed moves ask for. Does nothing inside a
  * transaction: products is MyISAM, and a count changed there would survive
  * a rollback of the document it belongs to.
@@ -711,7 +796,9 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
  * Each move is claimed before its count is changed, so two requests cannot
  * apply the same move. The count moves in the statement itself and stops at
  * zero, the way the API writes stock; a product that has stopped tracking
- * stock since is left alone and the move says so (stock_applied 2).
+ * stock since is left alone and the move says so (stock_applied 2). A move
+ * that undoes another changes the count by no more than that one did
+ * (erp_stock_undo_delta()).
  *
  * @param int $limit
  * @return int  Moves applied
@@ -725,7 +812,7 @@ function erp_stock_apply_pending($limit = 200)
     $applied = 0;
     $touched = array();
 
-    foreach ((array) db_items("SELECT id, product_id, direction, quantity FROM erp_stock_moves
+    foreach ((array) db_items("SELECT id, product_id, line_id, kind, direction, quantity, reverses_id FROM erp_stock_moves
         WHERE stock_wanted = 1 AND stock_applied = 0
         ORDER BY id ASC
         LIMIT " . max(1, (int) $limit)) as $move) {
@@ -741,6 +828,10 @@ function erp_stock_apply_pending($limit = 200)
         }
 
         $delta = (int) round((float) $move['quantity']) * (((string) $move['direction'] === 'in') ? 1 : -1);
+
+        // A sale past what the default location held took fewer pieces than
+        // its invoice names: its cancellation and its returns give back those.
+        $delta = erp_stock_undo_delta($delta, erp_stock_undone_counts($move));
 
         // With stock locations the move lands at the default location
         // through the writer (a decrease takes what it holds there), then

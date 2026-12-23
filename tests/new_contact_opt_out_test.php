@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the contacts added for an account that has none: an e-mail
- * address that turned off all e-mail is not opted in by the column's default.
+ * Tests for the contacts added where nobody was asked about campaign
+ * e-mail: they start opted out, never at the column's default.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,38 +25,45 @@ function _new_contact_part($file, $from, $to)
 	return ($end === false) ? '' : (string) preg_replace('/\s+/', ' ', substr($source, $start, $end - $start));
 }
 
-// The call comes after the row's id is read and before anybody hears of it.
-function _new_contact_keeps($part, $call, $before)
+// The INSERT of a new contact names opt_in and takes it from the rule for a
+// question nobody asked, and the address's other contacts are not written: the
+// new contact's own 0 would read as an opt-out of theirs.
+function _new_contact_starts_off($part)
 {
-	$id = strpos($part, 'mysqli_insert_id(db::$con);');
-	$kept = strpos($part, $call);
-	$heard = strpos($part, $before);
-
-	pg_assert_true(($id !== false) && ($kept !== false) && ($heard !== false), 'the row, the opt-out, what follows');
-	pg_assert_true(($id < $kept) && ($kept < $heard), 'in that order');
+	pg_assert_same(1, preg_match('/INSERT INTO contacts \(([^)]*)\)/', $part, $columns), 'one INSERT');
+	pg_assert_contains('opt_in', $columns[1] ?? '', 'the row names opt_in, so the column\'s default is not taken');
+	pg_assert_contains('pg_consent_contact_opt_in(false, true, 0)', $part, 'the value of a question nobody asked');
+	pg_assert_false(strpos($part, 'pg_email_keep_opt_out('), 'no other contact of the address is written');
 }
 
-function test_create_contact_on_edit_user_keeps_the_opt_out()
+function test_create_contact_on_edit_user_starts_off()
 {
-	_new_contact_keeps(
-		_new_contact_part('edit_user.php', "== 'Create Contact')", "pg_audit_record('update', 'user'"),
-		"pg_email_keep_opt_out(\$contact_id, \$saved_user['user_email'] ?? '');",
-		'pg_announce_contact_created($contact_id);');
+	_new_contact_starts_off(_new_contact_part('edit_user.php', "== 'Create Contact')", "pg_audit_record('update', 'user'"));
 }
 
-function test_account_menu_name_keeps_the_opt_out()
+function test_account_menu_name_starts_off()
 {
-	_new_contact_keeps(
-		_new_contact_part('includes/fn/contacts.php', 'function pg_contact_quick_save(', "\n}"),
-		"pg_email_keep_opt_out(\$contact_id, \$user['user_email'], true);",
-		'pg_audience_door_join($contact_id');
+	_new_contact_starts_off(_new_contact_part('includes/fn/contacts.php', 'function pg_contact_quick_save(', "\n}"));
 }
 
-// Before the page's own opt-in box is written, so a tick in it stands.
-function test_email_preferences_new_contact_keeps_the_opt_out()
+// The answer of a drawn box is written after the row, to every contact of the
+// address, so a tick in it stands.
+function test_email_preferences_new_contact_starts_off()
 {
+	_new_contact_starts_off(_new_contact_part('email_preferences.php', 'if a contact was not found, create contact', '// if e-mail address has changed'));
+
 	$part = _new_contact_part('email_preferences.php', 'if a contact was not found, create contact', '$address_opted_out = false;');
+	$made = strpos($part, 'INSERT INTO contacts');
+	$answer = strpos($part, '($opt_in_posted ? "opt_in = ?," : \'\')');
 
-	_new_contact_keeps($part, 'pg_email_keep_opt_out((int) $contact_id, $current_email_address, true);', 'pg_announce_contact_created($contact_id);');
-	_new_contact_keeps($part, 'pg_email_keep_opt_out((int) $contact_id, $current_email_address, true);', '$stored_opt_in = (int) db_value(');
+	pg_assert_true(($made !== false) && ($answer !== false) && ($made < $answer), 'the answer comes after the row');
+}
+
+// A signed-in buyer who leaves "update my contact" off keeps the row as the
+// INSERT made it.
+function test_checkout_new_contact_starts_off()
+{
+	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
+		_new_contact_starts_off(_new_contact_part($file, 'If we could not find a contact, then create one.', 'add contact to the Orders contact group'));
+	}
 }

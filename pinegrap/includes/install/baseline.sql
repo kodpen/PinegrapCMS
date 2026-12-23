@@ -464,10 +464,12 @@ CREATE TABLE `auth_tokens` (
   `ip_address` varchar(45) NOT NULL DEFAULT '',
   `pinned` tinyint(1) NOT NULL DEFAULT 0,
   `passkey_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `kind` varchar(16) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT 'web',
   PRIMARY KEY (`selector`),
   KEY `idx_user` (`user_id`),
   KEY `idx_expires` (`expires_at`),
-  KEY `idx_passkey` (`passkey_id`)
+  KEY `idx_passkey` (`passkey_id`),
+  KEY `idx_user_kind` (`user_id`,`kind`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `auto_dialog_daily` (
   `auto_dialog_id` int(10) unsigned NOT NULL,

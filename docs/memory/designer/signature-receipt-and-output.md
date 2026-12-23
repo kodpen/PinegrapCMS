@@ -16,7 +16,7 @@ description: Signature evidence receipt, the ^^field^^ token output, the h() amp
 ## How does a `^^field_name^^` token render a signature?
 - It prints the signature, not its name. Single point: the `signature` branch of `prepare_form_data_for_output()`, given the drawing's file name: the item view and e-mails join `files` for any row with a file; the list view's selects read the file name for `file upload` and `signature` alike (#12726; before, it read the empty `form_data.data` and printed nothing).
 - The custom form confirmation screen prints no signature and only a file upload's name: `get_file.php` refuses an attachment there (it is not a view that grants it), so an image would be broken.
-- HTML-requesting call gets `<img>`, plain-text call gets the URL; neither gets a control. A typed name's note follows both (`pg_signature_file_method_note()`, which finds the record by the file name; an unknown file prints as before).
+- HTML-requesting call gets `<img>`, plain-text call gets the URL; neither gets a control. The `<img>` carries `background-color:#ffffff`, as the ink is dark on a transparent PNG and could not be seen on a dark page or e-mail (#18790); the words under it keep the page's colour. A new place that prints the picture gives it a white ground too. A typed name's note follows both (`pg_signature_file_method_note()`, which finds the record by the file name; an unknown file prints as before).
 
 ## Why do signature links 404 when clicked?
 - Pass the query-string separator to `h()` as `&`. An address already written `&amp;` comes out of `h()` as `&amp;amp;`, the browser sends a parameter named `amp;x` and the endpoint finds its value empty.

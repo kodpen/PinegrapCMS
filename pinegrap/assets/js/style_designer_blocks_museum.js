@@ -161,7 +161,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 detail('3', 'museum-detail-boat', _sdT('A fishing boat with a red sail'), _sdT('The red sail'),
                     _sdT('The only red in the painting leads your eye to the boat coming home last.'))
             ]), { effect: 'slide-up', trigger: 'view', stagger: 120 }),
-            kit.link(_sdT('Explore the collection'), '#', 'btn btn-outline-primary px-4', _sdT('Collection Link'))
+            kit.link(_sdT('Explore the collection'), '#', 'btn btn-secondary px-4', _sdT('Collection Link'))
         ], '5');
         return kit.section('py-5', _sdT('Museum (Look Closer)'), [
             kit.row(_sdT('Work Row'), [

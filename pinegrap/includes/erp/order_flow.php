@@ -27,6 +27,8 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_credit_tie.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_answer.php');
 
 /**
  * Which e-document an invoice becomes, in the words the operator uses.
@@ -151,7 +153,8 @@ function erp_order_flow_buyer_card($buyer, $order_id)
  * @return array|null  null for an order that is not there; otherwise
  *                     ['order', 'account', 'invoice', 'waybill', 'provider',
  *                      'steps' => key => [label, state, title, facts, action, reason, links,
- *                                         warn (optional: offered, but read as held)],
+ *                                         warn (optional: offered, but read as held),
+ *                                         rows (optional: a delivery step's addresses)],
  *                      'next' => step key or '']
  *                     state: done | ready | waiting | blocked | unavailable | later
  */
@@ -181,8 +184,10 @@ function erp_order_flow_state($order_id)
     $account_id = is_array($invoice) ? (int) $invoice['account_id'] : (int) $order['erp_account_id'];
     $account = ($account_id > 0) ? db_item("SELECT * FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1") : null;
 
-    $waybill = db_item("SELECT * FROM erp_waybills WHERE order_id = '" . $order_id . "' AND status <> 'cancelled' ORDER BY id ASC LIMIT 1");
-    $waybill = is_array($waybill) ? $waybill : null;
+    // The order's one note, or - its goods going to several addresses - the
+    // notes of each: null here then, and the two delivery steps list them.
+    $addresses = erp_waybill_addresses_read($order_id);
+    $waybill = $addresses['waybill'];
 
     $provider = erp_edoc_installed() ? erp_edoc_active() : '';
     $provider_label = ($provider !== '') ? (string) erp_edoc_info($provider)['label'] : '';
@@ -211,6 +216,22 @@ function erp_order_flow_state($order_id)
             // over; with one, the print that counts is the e-document's.
             if ($provider === '') {
                 $step['print'] = array('label' => lang('Print the Invoice'), 'url' => 'get_erp_invoice_pdf.php?id=' . (int) $invoice['id']);
+            }
+
+            // Another ship date than the order's: while the invoice can take
+            // it, the step warns and opens the invoice at the button that
+            // does. An invoice without a date (paid and invoiced before it
+            // shipped) is said on the invoice alone.
+            $ship_date = erp_invoice_ship_date_difference($invoice);
+
+            if (($ship_date !== null) && !in_array((string) $invoice['shipment_date'], array('', '0000-00-00'), true)) {
+                if ($ship_date['open']) {
+                    $step['warn'] = true;
+                    $step['reason'] = $ship_date['text'];
+                    $step['links'][] = array('label' => lang('Fix the shipment date'), 'url' => 'edit_erp_invoice.php?id=' . (int) $invoice['id'] . '#ship_date');
+                } else {
+                    $step['facts'][] = array('text' => $ship_date['text']);
+                }
             }
         }
     } elseif (!$complete) {
@@ -405,7 +426,7 @@ function erp_order_flow_state($order_id)
         $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.');
         $step['links'][] = array('label' => lang('Write it on the form'), 'url' => is_array($invoice) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
     }
-    $steps['waybill'] = $step;
+    $steps['waybill'] = erp_waybill_addresses_step($step, $addresses, $complete);
 
     // ------------------------------------------------ e-delivery note
     $step = array('label' => lang('e-Delivery Note'), 'state' => 'later', 'title' => '', 'facts' => array(), 'action' => '', 'reason' => '', 'links' => array());
@@ -425,7 +446,7 @@ function erp_order_flow_state($order_id)
         $step['action'] = 'ewaybill';
         $step['reason'] = lang(array('string' => 'The delivery note is sent to {var:1} as an e-Delivery Note.', 'vars' => $provider_label));
     }
-    $steps['ewaybill'] = $step;
+    $steps['ewaybill'] = erp_waybill_addresses_send_step($step, $addresses, $complete, $provider_label);
 
     // ---------------------------------------------- cancellation, refunds
     // Cancelling an order or refunding a card touches none of the ERP by
@@ -493,7 +514,7 @@ function erp_order_flow_state($order_id)
             unset($steps['edoc']);
         }
 
-        if (!is_array($waybill) || ((string) ($waybill['edoc_external_id'] ?? '') === '')) {
+        if (($addresses['sent'] === 0) && (!is_array($waybill) || ((string) ($waybill['edoc_external_id'] ?? '') === ''))) {
             unset($steps['ewaybill']);
         }
     }
@@ -958,7 +979,8 @@ function erp_order_flow_actions()
  * screen calls; this only picks it and reports back in one shape.
  *
  * @param int    $order_id
- * @param string $action   A key of erp_order_flow_actions()
+ * @param string $action   A key of erp_order_flow_actions(), with the record
+ *                         it is about after a colon when the card named one
  * @param int    $user_id
  * @return array ['success' => bool, 'messages' => string[], 'error' => string]
  */
@@ -992,6 +1014,10 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
 
     $invoice_id = is_array($state['invoice']) ? (int) $state['invoice']['id'] : 0;
 
+    // The delivery steps of an order of several addresses name the address
+    // they write for (waybill:ID) or the note they send (ewaybill:ID).
+    list($action, $target_id) = array_pad(explode(':', $action, 2), 2, 0);
+
     switch ($action) {
         case 'invoice':
             $result = erp_invoice_from_order((int) $order_id, array('created_by' => (int) $user_id));
@@ -1024,7 +1050,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             break;
 
         case 'waybill':
-            $read = ($invoice_id > 0) ? erp_waybill_data_from_invoice($invoice_id, (int) $user_id) : erp_waybill_data_from_order((int) $order_id, (int) $user_id);
+            $read = ($invoice_id > 0) ? erp_waybill_data_from_invoice($invoice_id, (int) $user_id, true, (int) $target_id) : erp_waybill_data_from_order((int) $order_id, (int) $user_id, true, (int) $target_id);
             if (!$read['success']) {
                 return array('success' => false, 'messages' => array(), 'error' => $read['error']);
             }
@@ -1043,7 +1069,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             return array('success' => true, 'error' => '', 'messages' => $messages);
 
         case 'ewaybill':
-            $result = erp_edoc_waybill_send((int) $state['waybill']['id'], (int) $user_id);
+            $result = erp_waybill_addresses_send(((int) $target_id > 0) ? (int) $target_id : (int) $state['waybill']['id'], (int) $user_id);
             break;
 
         case 'invoice_cancel':
@@ -1170,7 +1196,8 @@ function erp_order_flow_card($order_id, $state = null)
 
     $form_id = 'erp_order_flow_form';
     $button = function ($action, $primary, $label = '', $confirm = '') use ($actions, $form_id) {
-        $words = $actions[$action] ?? array('', 'bi-receipt');
+        // An action may name its record after a colon (waybill:12).
+        $words = $actions[strtok($action, ':')] ?? array('', 'bi-receipt');
         if ($label !== '') {
             $words[0] = $label;
         }
@@ -1248,6 +1275,7 @@ function erp_order_flow_card($order_id, $state = null)
                             ' . (($step['title'] !== '') ? '<span class="text-nowrap">' . h($step['title']) . '</span>' : '') . $facts . '
                         </div>
                         ' . (($step['reason'] !== '') ? '<div class="small ' . ((($step['state'] === 'blocked') || $warn) ? 'fg-emphasis-warning' : 'fg-secondary') . '">' . h($step['reason']) . '</div>' : '') . '
+                        ' . erp_waybill_addresses_rows((array) ($step['rows'] ?? array())) . '
                         ' . (($choices !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $choices . '</div>' : '') . '
                         ' . (($links !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $links . '</div>' : '') . '
                     </div>
@@ -1267,7 +1295,7 @@ function erp_order_flow_card($order_id, $state = null)
     <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
         <h2 class="pg-title-section mb-0">' . lang('Invoice and delivery documents') . '</h2>
         ' . ($all_done ? '<span class="small fg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>' . lang('Every document is done.') . '</span>' : '') . '
-    </div>
+    </div>' . erp_order_flow_answer_take($order_id) . '
     <ul class="list-group list-group-flush">' . $output_steps . '
     </ul>
 </div>

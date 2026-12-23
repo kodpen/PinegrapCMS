@@ -96,7 +96,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.p(_sdT('Companies, employers, property owners and families come to us for advice they can act on, a fee agreed in advance and a lawyer who answers.'), 'lead text-body-secondary mb-4'),
                         kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                             kit.btn(_sdT('Book a Consultation'), 'primary', 'lg'),
-                            kit.btn(_sdT('Practice Areas'), 'outline-secondary', 'lg')
+                            kit.btn(_sdT('Practice Areas'), 'secondary', 'lg')
                         ]),
                         kit.p(_sdT('Nothing on this site is legal advice until we agree in writing to act for you.'), 'small text-body-secondary mb-0')
                     ], '7'),
@@ -131,7 +131,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.p(_sdT('A selection of recent matters, told with the clients\' permission and without their names.'), 'text-body-secondary mb-0')
                 ]),
                 kit.div('col-lg-4 text-lg-end', _sdT('Link'), [
-                    kit.link(_sdT('All results'), '#', 'btn btn-outline-primary', _sdT('Results Link'))
+                    kit.link(_sdT('All results'), '#', 'btn btn-secondary', _sdT('Results Link'))
                 ])
             ]), { effect: 'fade', trigger: 'view', duration: 600 }),
             fx(kit.tag('ol', 'pg-law-ledger list-unstyled mb-4', _sdT('Matters'), [

@@ -38,17 +38,21 @@ function pg_tcw_hidden_page_sql($folder_ids)
 
 /**
  * The condition that keeps the keywords of products and product groups in
- * the Recycle Bin out of a read of tag_cloud_keywords. Their rows stay, so a
- * restore brings the words back; while they are in the bin the search the
- * word links to finds nothing. Pure.
+ * the Recycle Bin, and of variant sets with every variant off sale, out of a
+ * read of tag_cloud_keywords: the search the word links to does not find
+ * them. Their rows stay, so a restore, or a variant put back on sale from
+ * whatever screen, brings the words back. Pure.
  *
  * @param bool $bin_ready pg_catalog_bin_ready(): false before the upgrade that adds the bin
- * @return string " AND ..." to append to a WHERE, or ''
+ * @return string " AND ..." to append to a WHERE
  */
 function pg_tcw_binned_item_sql($bin_ready)
 {
-    if (!$bin_ready) return '';
-    return " AND NOT (tag_cloud_keywords.item_type = 'product' AND tag_cloud_keywords.item_id IN"
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    $sql = " AND NOT (tag_cloud_keywords.item_type = 'product_group' AND tag_cloud_keywords.item_id IN"
+        . " (SELECT product_groups.id FROM product_groups WHERE NOT " . pg_catalog_set_on_sale_sql() . "))";
+    if (!$bin_ready) return $sql;
+    return $sql . " AND NOT (tag_cloud_keywords.item_type = 'product' AND tag_cloud_keywords.item_id IN"
         . " (SELECT id FROM products WHERE recycled = '1'))"
         . " AND NOT (tag_cloud_keywords.item_type = 'product_group' AND tag_cloud_keywords.item_id IN"
         . " (SELECT id FROM product_groups WHERE recycled = '1'))";
@@ -300,8 +304,8 @@ function pg_tcw_widget_search_page($name)
  * (the root group when none is set), read from the products and the
  * product groups themselves, as the classic search results page's
  * keyword sync (update_tag_cloud_keywords_for_search_results_page_product_group())
- * collects them: product groups shown as a selection, and the enabled
- * products of the groups shown for browsing.
+ * collects them: product groups shown as a selection that have a variant on
+ * sale, and the enabled products of the groups shown for browsing.
  *
  * @param array $cfg the Search Results widget's settings
  * @return array rows (keyword, count)
@@ -325,9 +329,11 @@ function pg_tcw_widget_keywords($cfg)
             else $select[] = (int)$group['id'];
         }
         if ($select) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
             foreach ((array)db_items(
                 "SELECT keywords FROM product_groups
-                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")" . pg_catalog_bin_live_sql('product_groups')) as $row) {
+                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")
+                   AND " . pg_catalog_set_on_sale_sql() . pg_catalog_bin_live_sql('product_groups')) as $row) {
                 $lists[] = (string)$row['keywords'];
             }
         }

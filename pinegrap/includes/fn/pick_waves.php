@@ -212,6 +212,12 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         }
 
         $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'], !empty($row['cod']), $row['total']);
+        // The query lets through only orders whose payment holds nothing back:
+        // a bank transfer nobody knows of counts from the day it was placed.
+        if ($payable_from <= 0) {
+            $payable_from = (int) $row['order_date'];
+        }
+
         $ship_date = ((string) $row['ship_date'] !== '' && (string) $row['ship_date'] !== '0000-00-00') ? (int) strtotime((string) $row['ship_date']) : 0;
 
         $out[] = array(

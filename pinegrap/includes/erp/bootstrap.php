@@ -43,6 +43,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/numbering.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_ship_date.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/rules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');

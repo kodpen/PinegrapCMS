@@ -14,7 +14,8 @@
  * includes/fn/pick_pack.php.
  *
  * Nothing here reads a price, a total or a customer's e-mail: the screen is
- * open to a user with the "Packing only" right.
+ * open to a user with the "Packing only" right, whom pg_pack_rows_shown()
+ * keeps from an e-mail address among the buyer's answers too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -316,6 +317,36 @@ function pg_pack_line_forms(array $lines, array $forms)
     }
 
     return $out;
+}
+
+/**
+ * The buyer's answers as a user of the Pack screen reads them. Who sees
+ * orders reads all of them. The "Packing only" right alone reads the notes
+ * for the parcel: the answer of an e-mail address field is emptied, which
+ * leaves it out, and a file is its name as text, since get_file.php opens a
+ * product answer's file to the buyer and to order staff only. A row emptied
+ * stays, so a line's pieces keep their numbers. Pure.
+ *
+ * @param array $rows        pg_recipient_answers_rows() or pg_recipient_line_rows()
+ * @param bool  $sees_orders pg_pick_user_sees_orders()
+ * @return array the rows, to be joined as they are
+ */
+function pg_pack_rows_shown(array $rows, $sees_orders)
+{
+    if ($sees_orders) {
+        return $rows;
+    }
+
+    foreach ($rows as $index => $row) {
+        if ((string) ($row['field_type'] ?? '') === 'email address') {
+            $rows[$index]['data'] = '';
+        } elseif ((string) ($row['file_name'] ?? '') !== '') {
+            $rows[$index]['data'] = (string) $row['file_name'];
+            $rows[$index]['file_name'] = '';
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -766,7 +797,17 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
         $code = (string) db_value("SELECT name FROM products WHERE id = '" . (int) $product_id . "'");
 
         if (!empty($set['ok'])) {
-            pg_marketplace_product_changed((int) $product_id);
+            // A count is a stock write like any other: the sold-out mark
+            // follows the new total and the change is announced.
+            pg_stock_refresh_out_of_stock((int) $product_id);
+
+            if ((int) $set['total_before'] !== (int) $set['total']) {
+                pg_product_stock_changed((int) $product_id, (int) $set['total_before'], (int) $set['total'], 'count',
+                    $set['location_id'] ? array('id' => (int) $set['location_id'], 'name' => pg_stock_location_name($set['location_id']), 'quantity' => (int) $set['after']) : null);
+            } else {
+                pg_marketplace_product_changed((int) $product_id);
+            }
+
             $rows[] = array('tone' => 'teal', 'text' => lang(array('string' => 'The count of {var:1} was set to {var:2}', 'vars' => array($code, (int) $units))));
         } else {
             $rows[] = array('tone' => 'amber', 'text' => lang(array('string' => 'The count of {var:1} was not changed', 'vars' => array($code))));

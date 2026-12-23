@@ -333,7 +333,7 @@ function ws_claude_api_routes()
                 array('name' => 'svg', 'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'draw: a whole <svg> element with the SVG namespace, each side 16 to 8000; no scripts, no outside addresses, no pictures as data. Draw by GET /workspace/canvas/guide.'),
                 array('name' => 'chart', 'in' => 'body', 'type' => 'object', 'description' => 'draw, instead of svg: a chart as the chart operation of a canvas edit takes it, without op.'),
                 array('name' => 'background', 'in' => 'body', 'type' => 'string', 'max_length' => 11, 'description' => 'draw: the artboard\'s colour as #rrggbb, or transparent; white when left out.'),
-                array('name' => 'layers', 'in' => 'body', 'type' => 'enum', 'values' => array('split', 'one'), 'description' => 'draw: split for a layer per top-level element, so one part can be changed later; one (the default) for the drawing as one layer.'),
+                array('name' => 'layers', 'in' => 'body', 'type' => 'enum', 'values' => array('words', 'split', 'one'), 'description' => 'draw: words for its texts and pictures apart from the art, what stayed in it named in texts_left and pictures_left; split for a layer per top-level element, so one part can be changed later; one (the default) for the drawing as one layer.'),
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'draw: the design\'s name.'),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'description' => 'draw: words beside the canvas, optional.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'read and edit: the line of this talk the canvas is in, as draw gave it.'),
@@ -864,7 +864,8 @@ function ws_api_claude_task_present($row)
         return $out;
     }
 
-    $asker = ws_change_viewer_for_id((int) $row['requested_by']);
+    // A disabled account stands for nobody: nothing of the task is read.
+    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
     $context = $asker ? ws_task_delegation_context($asker, $row) : null;
 
     if (!$context) {
@@ -1066,14 +1067,15 @@ function ws_api_claude_record_line_schema()
 }
 
 /**
- * The person a request was asked by, as the changes check them, or a 404.
+ * The person a request was asked by, as the changes check them, or a 404
+ * when they are gone or their account is disabled.
  *
  * @param array $row ws_ai_requests
  * @return array viewer
  */
 function ws_api_claude_asker($row)
 {
-    $asker = function_exists('ws_change_viewer_for_id') ? ws_change_viewer_for_id((int) $row['requested_by']) : null;
+    $asker = (function_exists('ws_change_viewer_for_id') && !pg_user_id_is_disabled((int) $row['requested_by'])) ? ws_change_viewer_for_id((int) $row['requested_by']) : null;
 
     if (!$asker) {
         api_fail_not_found(lang('Request'));
@@ -1938,7 +1940,7 @@ function ws_api_claude_canvas($params)
         'version'    => (int) ($read ? ($read['version'] ?? 0) : ($result['version'] ?? 0)),
         'note'       => (string) ($result['note'] ?? ''),
         'canvas'     => $read,
-    ));
+    ) + array_intersect_key($result, array('texts' => 0, 'texts_left' => 0, 'pictures_left' => 0)));
 }
 
 /**
@@ -1962,7 +1964,7 @@ function ws_api_claude_canvas_error_text($error, $request_id)
  */
 function ws_api_claude_canvas_schema()
 {
-    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object');
+    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object') + ws_api_canvas_words_returns();
 }
 
 /**

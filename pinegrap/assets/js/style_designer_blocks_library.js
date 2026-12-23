@@ -106,7 +106,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 };
                 var _lhFormat = function (icon, text) {
                     return kit.tag('li', '', text, [
-                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-primary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
+                        kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary rounded-pill d-inline-flex align-items-center gap-2', href: '#', target: '', customName: text }, [
                             kit.icon(icon),
                             kit.h('span', text)
                         ])
@@ -122,7 +122,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.p(_sdT('Books, eBooks, films and audiobooks for every age, a quiet place to study and something on every week. All you need is a library card.'), 'lead text-body-secondary mb-4'),
                                     kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                                         kit.btn(_sdT('Search the Catalogue'), 'primary', 'lg'),
-                                        kit.btn(_sdT('Get a Library Card'), 'outline-primary', 'lg')
+                                        kit.btn(_sdT('Get a Library Card'), 'secondary', 'lg')
                                     ])
                                 ]), { effect: 'slide-up', trigger: 'load', duration: 800 })
                             ], '6'),
@@ -234,7 +234,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 _lsClass('800', _sdT('Literature and poetry')),
                                 _lsClass('900', _sdT('History, geography and travel'))
                             ]), { effect: 'slide-up', trigger: 'view', duration: 500, stagger: 60, distance: 20 }),
-                            kit.btn(_sdT('Ask a Librarian'), 'outline-primary', '')
+                            kit.btn(_sdT('Ask a Librarian'), 'secondary', '')
                         ], '7', '', '', 'offset-xl-1')
                     ], 'g-5')
                 ]);

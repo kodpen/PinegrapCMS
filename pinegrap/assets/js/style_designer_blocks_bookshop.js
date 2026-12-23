@@ -224,7 +224,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Join the book club'), '#', 'btn btn-primary px-4', _sdT('Club Link')),
-                kit.link(_sdT('Buy the book'), '#', 'btn btn-outline-primary px-4', _sdT('Book Link'))
+                kit.link(_sdT('Buy the book'), '#', 'btn btn-secondary px-4', _sdT('Book Link'))
             ])
         ]);
         var weeks = kit.tag('ol', 'pg-bookshop-weeks list-unstyled d-grid gap-4 mb-0', _sdT('Weekly Readings'), [

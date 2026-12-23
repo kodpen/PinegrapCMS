@@ -5,7 +5,7 @@ description: Bug hunt of the Workspace's unread counts against what opening them
 
 ## What was fixed?
 - A message deleted for oneself ("Delete for me", `ws_message_hides`) is left out of every view, yet every unread count still counted it. After Mark as unread, or a delete for oneself through the API before reading, the channel's, the discussion's and the direct message's row, the Workspace row in the main menu and the channel's "N new" catch-up line kept a number that opening never cleared.
-- Every count of a person's unread messages now appends `ws_unread_hidden_sql($user_id, $alias)` (`includes/workspace/access.php`) beside `ws_file_group_counted_sql()`: `ws_channels_for()`, `ws_directs_for()`, `ws_direct_unread_count()`, `ws_threads_for()`, `ws_thread_present()` and `ws_channel_briefing()`. A new count of unread messages appends it too.
+- Every count of a person's unread messages now appends `ws_unread_hidden_sql($user_id, $alias)` (`includes/workspace/access.php`) beside `ws_file_group_counted_sql()`: `ws_channels_for()`, `ws_directs_for()`, `ws_direct_unread_count()`, `ws_threads_for()`, `ws_thread_present()` and `ws_channel_new_since()`. A new count of unread messages appends it too.
 - A direct message whose other person's account was deleted leaves the list: `ws_channels_user_deleted()` takes the gone person's membership away, and `ws_directs_for()` reads the other member and their account. `ws_direct_unread_count()` (the Workspace row) still counted its unread lines. It now keeps only talks the list draws (`ws_direct_listed_sql()`).
 - Tests: `tests/workspace_unread_hidden_test.php`.
 

@@ -316,6 +316,39 @@ function ws_messages_era_around($era, $message_id)
 }
 
 /**
+ * A page of an earlier version after one of its messages, oldest first.
+ *
+ * @param array $era
+ * @param int   $after_id
+ * @param int   $limit
+ * @return array[]
+ */
+function ws_messages_era_after($era, $after_id, $limit = 50)
+{
+    $after = max((int) $after_id, ws_era_start_id($era) - 1);
+
+    return ws_file_group_whole((array) db_items("SELECT * FROM ws_messages
+        WHERE channel_id = '" . (int) $era['channel_id'] . "'
+        AND id > '" . $after . "' AND id <= '" . (int) $era['last_message_id'] . "'
+        ORDER BY id ASC
+        LIMIT " . max(1, min(200, (int) $limit))), $after);
+}
+
+/**
+ * Are there messages of the version after this one?
+ *
+ * @param array $era
+ * @param int   $last_id the last message shown
+ * @return bool
+ */
+function ws_era_has_newer($era, $last_id)
+{
+    return (int) $last_id < (int) $era['last_message_id'] && ((int) db_value("SELECT id FROM ws_messages
+        WHERE channel_id = '" . (int) $era['channel_id'] . "' AND id > '" . (int) $last_id . "' AND id <= '" . (int) $era['last_message_id'] . "'
+        ORDER BY id ASC LIMIT 1") > 0);
+}
+
+/**
  * Are there messages of the version before this one?
  *
  * @param array $era

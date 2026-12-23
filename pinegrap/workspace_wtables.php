@@ -650,6 +650,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
                     ws_wtable_link_texts($viewer, $columns, $read)), $lookup_targets);
+                $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, $read));
                 $answer['revision'] = (int) $read[0]['revision'];
                 $answer['cells'] = (object) ws_wtable_grid_row_cells($columns, $shapes, $read[0], $people, true);
 
@@ -724,6 +725,7 @@ if ($table && (($_GET['board_json'] ?? '') === '1')) {
     }
 
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)), ws_wtable_link_texts($viewer, $columns, $rows)), $lookup_targets);
+    $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, $rows));
     $board = ws_wtable_board($columns, $rows, $status_id, $people, ws_wtable_may($table['access'], 'write'), (($_GET['all'] ?? '') === '1'));
 
     header('Content-Type: application/json; charset=utf-8');
@@ -1399,6 +1401,7 @@ if (!$table) {
     // link to each row shown, for its delete confirmation.
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
         ws_wtable_link_texts($viewer, $columns, array_merge($shown_rows, $bin_rows), $linked_kept)), $lookup_targets);
+    $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, array_merge($shown_rows, $bin_rows)));
     $link_counts = ($can_write && !empty($page['rows'])) ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
 
     // The rows: each column's cells take the width and alignment of the
@@ -2284,6 +2287,7 @@ if (!$table) {
 
         $gallery_people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($gallery_person_ids) ? array() : ws_people(array_unique($gallery_person_ids)),
             ws_wtable_link_texts($viewer, $columns, $gallery_rows, $linked_kept)), $gallery_lookups);
+        $gallery_people = ws_wtable_people_with_records($gallery_people, ws_wtable_record_names($viewer, $columns, $gallery_rows));
         $cards = array();
 
         foreach ($gallery_rows as $row) {

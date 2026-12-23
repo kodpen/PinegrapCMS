@@ -116,8 +116,13 @@ if (($_GET['csv'] ?? '') === 'rhythm') {
     }
 
     pg_list_excel_capture(array('orders' => 'number', 'interval_days' => 'number', 'days_since_last_order' => 'number', 'chance' => 'number', 'expected_value' => 'money'), lang('Order rhythm'));
-    pg_csv_download_start('customer_rhythm' . (($rhythm_stage !== '') ? '_' . $rhythm_stage : '') . '.csv');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
     pg_customer_rhythm_csv_print($rhythm_stage, $user);
+
+    pg_export_hold_send(pg_csv_download_headers('customer_rhythm' . (($rhythm_stage !== '') ? '_' . $rhythm_stage : '') . '.csv'));
     exit();
 }
 

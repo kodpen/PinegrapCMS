@@ -1,7 +1,7 @@
 ---
 name: classic-product-page-set
-description: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410 and is in no shop list, search or sitemap
-module: classic_catalog
+description: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap
+module: classic_catalog, widgets_catalog
 ---
 
 ## Two products of a group show the same name and price: what does the drop-down say?
@@ -22,10 +22,10 @@ module: classic_catalog
 - The groups are filtered before any text is compared, so a match in the translated texts does not bring the set back either. One variant on sale keeps it listed.
 - A set inside a switched-off group was never listed: the search walks down from the page's group through groups that are on.
 
-## What is left?
-- The Catalog widget of a designed shop page still gives such a set a card, and its link answers 404 (#18741).
-- The Tag Cloud keeps the set's keywords (#18742).
+## Does the Catalog widget show a set with nothing on sale?
+- No (#18741): its cards, browsing and searching, and its group tree read the child groups with one query, `pg_catalog_child_groups_sql()` (`includes/fn/widgets_catalog.php`), which asks `pg_catalog_set_on_sale_sql()`. Before, the set kept its card without a price and its link answered 404. A browse group keeps its card, empty or not.
+- The Tag Cloud leaves the set's keywords out (#18742): `designer/tag-cloud-widget.md`.
 
-Tests: `tests/classic_catalog_test.php`, `tests/catalog_search_set_off_sale_test.php`.
+Tests: `tests/classic_catalog_test.php`, `tests/catalog_search_set_off_sale_test.php`, `tests/variant_set_off_sale_lists_test.php`.
 
 Related: docs/memory/commerce/mail-link-thing-gone.md, docs/memory/commerce/catalog-page-hunt.md, docs/memory/designer/order-form-widget.md

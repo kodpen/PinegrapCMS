@@ -125,6 +125,8 @@
                         if (fx.shadow) {
                             box.shadow = fx.shadow;
                         }
+
+                        M.lightOnto(box, l);
                     }
 
                     doc.layers[at] = Object.assign(keep, M.outlineLayer(l, d.out.contours));
