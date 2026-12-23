@@ -40,6 +40,8 @@ function test_order_export_writers_use_the_guarded_write()
 		$code = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
 
 		pg_assert_true(strpos($code, "SET status = 'exported'") === false, $file . ' writes no unguarded export status');
-		pg_assert_true(strpos($code, 'pg_order_export_mark_sql(') !== false, $file . ' uses the guarded write');
+		// view_orders.php writes it through pg_order_export_done().
+		$write = ($file === 'view_orders.php') ? 'pg_order_export_done(' : 'pg_order_export_mark_sql(';
+		pg_assert_true(strpos($code, $write) !== false, $file . ' uses the guarded write');
 	}
 }
