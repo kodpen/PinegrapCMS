@@ -2688,6 +2688,7 @@
     "Prepared on": "Hazırlanma tarihi",
     "Prepared on {var:1} by {var:2} for {var:3}.": "{var:3} için {var:1} tarihinde {var:2} tarafından hazırlandı.",
     "Prepared the design template": "Tasarım şablonu hazırlandı",
+    "Prepared values for the screen": "Ekran için değerler hazırlandı",
     "Prepares a form and a draft page from the information given.": "Verilen bilgiden form ve taslak sayfa hazırlar.",
     "Prepares the quotes and keeps every project on its agreed budget.": "Teklifleri hazırlar ve her projeyi anlaşılan bütçesinde tutar.",
     "Preparing": "Hazırlık",

@@ -9,7 +9,7 @@ module: assistant_panel
 - With "Watch my screen" on: the screen as text (`assistant-screen-view.md`), read again while a request runs (`assistant-screen-look.md`), also as a picture (`assistant-screen-picture.md`). The switch itself: `assistant-screen-view-switch.md`.
 
 ## What may it do on it?
-- Fill the open form's fields, never save (`assistant-screen-fill.md`).
+- Fill the open form's fields, never save (`assistant-screen-fill.md`; how it writes: `assistant-screen-fill-writer.md`).
 - Name a screen as a link button (`assistant-screen-links.md`), only one the reader may open (`assistant-screen-rights.md`).
 
 ## What was hunted?

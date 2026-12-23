@@ -1442,6 +1442,7 @@
     "{var:1} field(s) written to {var:2}.": "{var:2} tarafına {var:1} alan yazıldı.",
     "{var:1} fields": "{var:1} alan",
     "{var:1} fields can be on the card.": "Kartta {var:1} alan gösterilebilir.",
+    "{var:1} fields were not filled": "{var:1} alan doldurulmadı",
     "{var:1} figure": "{var:1} rakam",
     "{var:1} figures": "{var:1} rakam",
     "{var:1} file": "{var:1} dosyası",
