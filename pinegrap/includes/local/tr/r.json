@@ -592,6 +592,7 @@
     "Received in full": "Tamamı teslim alındı",
     "Received is what the issued purchase invoices made from this order carry; a cancelled invoice counts for nothing. Drafts count once they are issued.": "Alınan, bu siparişten kesilmiş alış faturalarındaki miktardır; iptal edilen fatura sayılmaz. Taslaklar kesilince sayılır.",
     "Received on": "Geliş tarihi",
+    "Received so far": "Şu ana kadar gelen",
     "Received {var:1}": "Geliş: {var:1}",
     "Recent": "Son Gezilenler",
     "Recent Activity": "Son Hareketler",
