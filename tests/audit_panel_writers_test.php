@@ -90,3 +90,19 @@ function test_audit_find_and_replace_records_products()
 	pg_assert_true(($read < $update) && ($update < $record), $file . ': read before the update, record after it');
 	pg_assert_same(2, substr_count($source, "\$def['table'] === 'products'"), $file . ': only products are traced');
 }
+
+// A cell changed on the products list (a price, the on/off box, a stock
+// count) left no line in the trail: only the Site Log's sentence.
+function test_audit_product_list_quick_edit_records_the_cell()
+{
+	$source = str_replace("\r\n", "\n", audit_panel_writers_test_source('product_builder.php'));
+	$start = strpos($source, 'function pg_pb_quick_update(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$read = strpos($body, "\$audit_before = pg_audit_fetch('products', \$product_id)");
+	$update = strpos($body, "pg_pb_update_row('products', \$change");
+	$refused = strrpos($body, 'pg_pb_quick_stock_changed_answer(');
+	$record = strpos($body, "pg_audit_record('update', 'products', \$product_id, \$audit_before)");
+
+	pg_assert_true(($read !== false) && ($record !== false), 'read and record');
+	pg_assert_true(($read < $update) && ($update < $refused) && ($refused < $record), 'read before the update, record once it is written');
+}
