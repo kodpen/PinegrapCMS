@@ -746,10 +746,18 @@ function pg_experiment_sheet_move_check($experiment, $to)
         $drafts = db_values("SELECT draft_page_id FROM experiment_variants WHERE experiment_id = '$id' AND draft_page_id > 0");
 
         foreach ((array) $drafts as $draft) {
-            $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $draft . "' LIMIT 1");
+            $page = db_item("SELECT page_folder, page_name FROM page WHERE page_id = '" . (int) $draft . "' LIMIT 1");
 
-            if (($folder === null) || !pg_page_is_draft($folder)) {
+            if (!is_array($page) || !pg_page_is_draft($page['page_folder'])) {
                 return array('ok' => false, 'error' => lang('A variant of this experiment is no longer a draft.'));
+            }
+
+            // A running variant is shown to visitors: a draft that waits for
+            // its approval is shown to none, as on every other way live.
+            $held = pg_proto_approval_hold_message((int) $draft, (string) $page['page_name']);
+
+            if ($held !== '') {
+                return array('ok' => false, 'error' => $held);
             }
         }
 
