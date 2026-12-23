@@ -165,3 +165,8 @@ function test_product_form_pieces_cart_takes_no_answer_for_a_piece_not_in_the_li
 
 	pg_assert_true(($unit !== false) && ($unit < strpos($save, "=== 'file upload'")), 'only an upload is refused for a piece the line no longer holds');
 }
+
+function test_product_form_pieces_cart_checks_required_fields_at_checkout()
+{
+	pg_assert_contains('pg_product_form_cart_missing($oid)', pfp_test_cart_save(), 'a cup is sold without its required text');
+}

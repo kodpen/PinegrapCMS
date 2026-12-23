@@ -310,6 +310,16 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
     pg_product_form_clear_unposted($_pg_form_seen);
 
+    // The step by step checkout asks for no product form again, so a required
+    // field left empty holds the shopper here; an express order asks itself.
+    if ($checkout && !pg_product_form_asked_at_checkout(isset($_POST['checkout_to']) ? (string)$_POST['checkout_to'] : '')) {
+        foreach (pg_product_form_cart_missing($oid) as $_pg_missing) {
+            if (!$lf->check_field_error($_pg_missing['name'])) {
+                $lf->mark_error($_pg_missing['name'], lang(array('string' => '{var:1} is required.', 'vars' => h($_pg_missing['label']))));
+            }
+        }
+    }
+
     // ── Per-item gift-card data save ───────────────────────────────────
     // Gift cards do NOT go through form_fields/form_data — they have their
     // own products.gift_card flag and a fixed four-column row in
