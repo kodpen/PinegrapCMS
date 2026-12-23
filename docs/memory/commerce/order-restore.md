@@ -15,4 +15,9 @@ module: ecommerce
 - Rule, `pg_order_refunded_in_full($row)` (pure): `refund_status = 'refunded'` (a void, "Mark refund as processed", store credit); or nothing owed (`pg_order_cancel_refund_owed()` total 0) and something went back (`refunded_amount > 0`, or `gift_card_redeemed > gift_card_owed`). An unpaid bank transfer or a free order had nothing go back: restored.
 - Gift card amounts returned to the cards by hand leave no record unless the operator marks the refund processed. Test: `tests/order_restore_refunded_test.php`.
 
+## What when a cancel and a restore run at the same moment?
+- One after the other (#18508): `process_order_cancellation()` and `pg_order_restore_cancelled()` take one named lock per order inside themselves (`pg_order_cancel_lock_name()`), wait up to 10 seconds, and read the status only under it. Before, a restore between the cancel's status write and its later steps left the order complete with its stock, commission and gift card cancelled.
+- Not had in time: nothing is written, the cancel answers status `busy`, the restore `$refusal = 'busy'`, and every caller shows the sentence; the API answers 409 `order_busy`.
+- Order of locks: this one first; the payment refund lock, the referral lock and the event places lock (`reservation-spots-write.md`) only inside it, never the other way round. It is let go before the customer's e-mail and the webhook.
+
 Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/workflow/decisions-made-product-267.md
