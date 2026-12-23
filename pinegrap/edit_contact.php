@@ -329,7 +329,7 @@ if (!$_POST) {
             pg_contact_form_refuse('edit_contact', $problem, 'edit_contact.php?id=' . $id . (($send_to_query !== '') ? '&' . $send_to_query : ''));
         }
 
-        $result = db_q("SELECT email_address, opt_in FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed.');
+        $result = db_q("SELECT email_address, opt_in, member_id, expiration_date FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed.');
         $stored_contact = mysqli_fetch_assoc($result);
 
         // A switch nobody moved here keeps what is stored now: the person may
@@ -388,6 +388,13 @@ if (!$_POST) {
 
         pg_contact_form_save_groups($user, $contact_id, pg_contact_form_all_groups(), $_POST);
 
+        // A later end date on an ended membership brings the contact back into
+        // the membership group; the group is named with the saved notice.
+        $membership_group = pg_membership_restart_join($contact_id, (array) $stored_contact, $columns);
+        $membership_notice = ($membership_group !== '')
+            ? h(lang(array('string' => 'The membership runs again, so the contact is back in the contact group {var:1}.', 'vars' => array($membership_group))))
+            : '';
+
         // An affiliate approved just now gets a key code for the affiliate
         // group offer, and the approval is announced as the approval link's
         // screen announces it (no welcome e-mail from here, as before).
@@ -404,6 +411,10 @@ if (!$_POST) {
         $send_to = (isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to'])) ? $_REQUEST['send_to'] : '';
 
         if ($allow_again) {
+            if ($membership_notice !== '') {
+                (new liveform('edit_contact'))->add_notice($membership_notice);
+            }
+
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id
                 . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : ''));
             exit();
@@ -411,7 +422,7 @@ if (!$_POST) {
 
         if (($send_to === '') || (mb_strpos($send_to, 'view_contacts.php') !== false)) {
             $liveform_view_contacts = new liveform('view_contacts');
-            $liveform_view_contacts->add_notice(lang('The contact has been saved.'));
+            $liveform_view_contacts->add_notice(lang('The contact has been saved.') . (($membership_notice !== '') ? ' ' . $membership_notice : ''));
         }
     }
 

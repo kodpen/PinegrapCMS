@@ -1,0 +1,22 @@
+---
+name: membership-one-year-hunt
+description: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told in an album and on My Account, what read clean and what was left
+module: membership
+---
+
+## What does an ended member see now?
+- An album for members (`get_photo_gallery.php`): "Your membership ended on <date>", answered with 403 (`pg_membership_album_refusal_message()`). Before, it said the membership "could not be verified".
+- My Account (both templates): "(Ended)" after a past Expiration Date. A page with its own saved layout keeps its text; the layout converter drops the condition.
+- A members' page still says "could not be verified": issue #18455.
+
+## What when staff give an ended member a later date?
+- Architect (2026-12-23): a save that starts an ended membership again puts the contact back into the membership contact group, as a renewal does, and the notice names the group. An unticked box is no exception: it is empty for every ended member; staff who do not want the group untick it in the next save. The e-mail consent does not change.
+- The rule is `pg_membership_restarted()` for every writer of the end date; `pg_membership_restart_join()` joins, after the ticked groups are saved. Only the contact form (`edit_contact.php`) calls it so far; the Workspace assistant's writer (`ws_change_write_contact()`) does not yet. The Site API writes no end date, and Import Contacts only adds contacts.
+
+## What read clean?
+- A renewal before the end or on the last day counts from the old end, a late one from today, both in calendar days; a lifetime membership stays lifetime.
+- Access runs through the last day in the site's time zone and ends at its midnight.
+- The reminder goes once per end date and address, with the right date. The daily job takes the member out of the membership contact group on the first day after the end.
+- Lists that compare with `CURRENT_DATE()` agree with PHP's `date()`: `init.php` sets the session's `time_zone` from the site's.
+
+Related: docs/memory/commerce/memberships-hunt.md, docs/memory/commerce/membership-expired-activation.md, docs/memory/commerce/order-cancel-membership-days.md
