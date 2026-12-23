@@ -2475,11 +2475,32 @@
         });
     };
 
+    // The file is sent once more when the page's form token was refused as
+    // older than the session's (pgPanelToken, pg_token_retry.js).
     Picker.prototype.sendFile = function (file, folder, row) {
+        var self = this, keeper = root.pgPanelToken;
+        function send() {
+            return self.postFile(file, folder, row);
+        }
+        return (keeper ? keeper.ask(send) : send()).then(function (body) {
+            if (body.item) {
+                return body.item;
+            }
+            self.rowRefused(row, body.error || body.message || t('The upload failed.'));
+            return null;
+        }, function () {
+            self.rowRefused(row, t('The upload failed.'));
+            return null;
+        });
+    };
+
+    // One upload request: resolves to the server's answer, {} when it was
+    // none, and rejects when the connection failed.
+    Picker.prototype.postFile = function (file, folder, row) {
         var self = this;
-        return new Promise(function (resolve) {
+        return new Promise(function (resolve, reject) {
             var xhr = new root.XMLHttpRequest(), data = new root.FormData();
-            data.append('token', conf().token || '');
+            data.append('token', root.software_token || conf().token || '');
             data.append('file', file, file.name);
             xhr.open('POST', conf().endpoint + '?' + queryString({ kind: self.kind, request: 'upload', folder: folder }));
             xhr.setRequestHeader('Accept', 'application/json');
@@ -2496,17 +2517,12 @@
                 } catch (e) {
                     body = {};
                 }
-                if (xhr.status === 200 && body.item) {
-                    resolve(body.item);
-                    return;
+                if (xhr.status !== 200) {
+                    delete body.item;
                 }
-                self.rowRefused(row, body.error || t('The upload failed.'));
-                resolve(null);
+                resolve(body);
             });
-            xhr.addEventListener('error', function () {
-                self.rowRefused(row, t('The upload failed.'));
-                resolve(null);
-            });
+            xhr.addEventListener('error', reject);
             xhr.send(data);
         });
     };

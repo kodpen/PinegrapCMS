@@ -1333,13 +1333,17 @@
     // ── server ───────────────────────────────────────────────────────────
     function api(body) {
         body.action = 'offer_editor';
-        body.token = D.token;
-        return fetch(C.api_url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (r) { return r.json(); });
+        // The page may have been open since before the form token was
+        // renewed: the keeper sends the request again with the new one.
+        return window.pgPanelToken.ask(function () {
+            body.token = window.software_token || D.token;
+            return fetch(C.api_url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }).then(function (r) { return r.json(); });
+        });
     }
     function toast(message, variant) {
         if (window.pgToast) { window.pgToast({ message: message, variant: variant || 'info' }); }

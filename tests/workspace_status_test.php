@@ -97,3 +97,13 @@ function test_workspace_status_ai_messages()
 	pg_assert_same('user', $messages[1]['role'], 'data second');
 	pg_assert_same($data, json_decode($messages[1]['content'], true), 'the figures as JSON');
 }
+
+// A disabled account stays in the channel, but nobody answers for it: the
+// check-in does not wait for it.
+function test_workspace_checkin_does_not_wait_for_a_disabled_person()
+{
+	$body = pg_test_function_source('ws_status_cards_map');
+
+	pg_assert_contains('$disabled = ws_disabled_ids($user_ids)', $body);
+	pg_assert_contains('!in_array($user_id, $disabled, true)', $body);
+}

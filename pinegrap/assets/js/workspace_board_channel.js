@@ -3457,24 +3457,16 @@
         left: 'bi-box-arrow-right'
     };
 
-    // When a run started: its clock today, its day and clock before, in the
-    // site's time zone.
+    // When a run started: its clock today, its day and clock before, the
+    // year too in an earlier year, in the site's format and time zone.
     function runTime(at) {
-        var k = kit();
-        var cfg = k.cfg || {};
-        var date = new Date(at * 1000);
-        var shape = { hour: '2-digit', minute: '2-digit' };
+        var zone = (kit().cfg || {}).timezone;
+        var now = Date.now() / 1000;
+        var day = window.PGWsDates.text(at, 'iso', zone);
+        var today = window.PGWsDates.text(now, 'iso', zone);
+        var parts = (day === today) ? 'time' : ((day.slice(0, 4) === today.slice(0, 4)) ? 'day_and_time' : 'date_and_time');
 
-        if (date.toDateString() !== new Date().toDateString()) {
-            shape.day = 'numeric';
-            shape.month = 'short';
-        }
-
-        try {
-            return date.toLocaleString(cfg.locale || undefined, Object.assign({ timeZone: cfg.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleString(cfg.locale || undefined, shape);
-        }
+        return window.PGWsDates.text(at, parts, zone);
     }
 
     // One rule as a Switch row: its tile, the quiet "when", the bold "then",

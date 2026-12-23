@@ -102,6 +102,19 @@ function pg_exchange_rates_log_line($updated, $requested)
 }
 
 /**
+ * In how many seconds the scheduled refresh is due again: an hour when no
+ * feed answered, so a feed closed for a moment does not leave the store with
+ * yesterday's rates for the whole day; 0 for its usual interval. Pure.
+ *
+ * @param array $refresh pg_store_currency_rates_refresh(): wanted, reached
+ * @return int
+ */
+function pg_exchange_rates_retry_seconds($refresh)
+{
+    return (!empty($refresh['wanted']) && empty($refresh['reached'])) ? 3600 : 0;
+}
+
+/**
  * The currencies the Frankfurter feed (ECB reference rates) can answer for.
  * BGN is left out: the ECB stopped publishing it when Bulgaria adopted the
  * euro, so HexaRate answers for it.
@@ -132,6 +145,12 @@ function pg_currency_rates_frankfurter_url($base_code, array $codes)
 }
 
 /**
+ * How long one fetch goes on asking HexaRate, in seconds: it answers one
+ * currency a call, and the button's request waits for all of them.
+ */
+define('PG_CURRENCY_RATES_SECONDS', 40);
+
+/**
  * Fetch a public HTTPS document.
  *
  * Goes through the outbound HTTP client when it is loaded (verified TLS, no
@@ -141,9 +160,11 @@ function pg_currency_rates_frankfurter_url($base_code, array $codes)
  * rewrite.
  *
  * @param string $url
+ * @param bool   $answered out: whether the server answered at all, a refusal
+ *                         included
  * @return string|false  Body, or false
  */
-function pg_currency_rates_http_get($url)
+function pg_currency_rates_http_get($url, &$answered = false)
 {
     if (!function_exists('api_http_request') && defined('PG_INIT_LOADED')
         && is_file(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php')) {
@@ -154,13 +175,29 @@ function pg_currency_rates_http_get($url)
         // The default body cap suits an error message; a rate list is a few
         // kilobytes.
         $result = api_http_request('GET', $url, array('timeout' => 10, 'max_body' => 65536, 'agent' => 'rates'));
+        $answered = ((int) $result['status'] > 0);
 
         return (!empty($result['ok']) && ((int) $result['status'] === 200)) ? (string) $result['body'] : false;
     }
 
     $answer = pg_curl_run('GET', $url, array('timeout' => 10));
+    $answered = ((int) $answer['status'] > 0);
 
     return ($answer['status'] === 200) ? $answer['body'] : false;
+}
+
+/**
+ * A rate as a feed gives it, 0 for anything that is not a number above zero:
+ * cast to float, an array or true reads as 1 and '1,234.5' as 1. Pure.
+ *
+ * @param mixed $value
+ * @return float
+ */
+function pg_currency_rate_number($value)
+{
+    $rate = is_numeric($value) ? (float) $value : 0.0;
+
+    return (is_finite($rate) && ($rate > 0)) ? $rate : 0.0;
 }
 
 /**
@@ -172,13 +209,22 @@ function pg_currency_rates_http_get($url)
  * of the base - because that is what currencies.exchange_rate stores; the
  * history table takes the reciprocal when it stores them.
  *
- * @param string $base_code
- * @param array  $codes
+ * HexaRate is given up for this fetch once two calls in a row got no answer,
+ * or after PG_CURRENCY_RATES_SECONDS: with both feeds closed every currency
+ * waited its own ten seconds, and a run the server stopped wrote nothing.
+ *
+ * @param string        $base_code
+ * @param array         $codes
+ * @param callable|null $clock     microtime(true) unless a test gives one
  * @return array  code => array('rate' => float, 'source' => 'frankfurter'|'hexarate', 'date' => the
  *                feed's publication day, Y-m-d, or '' when it gives none); codes with no answer are absent
  */
-function pg_currency_rates_fetch($base_code, array $codes)
+function pg_currency_rates_fetch($base_code, array $codes, $clock = null)
 {
+    $clock = is_callable($clock) ? $clock : function () {
+        return microtime(true);
+    };
+    $started = call_user_func($clock);
     $base_code = strtoupper(trim((string) $base_code));
     $wanted = array();
 
@@ -210,24 +256,34 @@ function pg_currency_rates_fetch($base_code, array $codes)
 
                 foreach ($response['rates'] as $code => $rate) {
                     $code = strtoupper((string) $code);
-                    if (isset($wanted[$code]) && ((float) $rate > 0)) {
-                        $rates[$code] = array('rate' => (float) $rate, 'source' => 'frankfurter', 'date' => $published);
+                    $rate = pg_currency_rate_number($rate);
+                    if (isset($wanted[$code]) && ($rate > 0)) {
+                        $rates[$code] = array('rate' => $rate, 'source' => 'frankfurter', 'date' => $published);
                     }
                 }
             }
         }
     }
 
+    $silent = 0;
+
     foreach (array_keys($wanted) as $code) {
         if (isset($rates[$code])) {
             continue;
         }
 
-        $body = pg_currency_rates_http_get('https://hexarate.paikama.co/api/rates/latest/' . $base_code . '?target=' . $code);
-        $response = ($body !== false) ? json_decode($body, true) : null;
+        if (($silent >= 2) || ((call_user_func($clock) - $started) >= PG_CURRENCY_RATES_SECONDS)) {
+            break;
+        }
 
-        if (is_array($response) && isset($response['data']['mid']) && ((float) $response['data']['mid'] > 0)) {
-            $rates[$code] = array('rate' => (float) $response['data']['mid'], 'source' => 'hexarate');
+        $answered = false;
+        $body = pg_currency_rates_http_get('https://hexarate.paikama.co/api/rates/latest/' . $base_code . '?target=' . $code, $answered);
+        $silent = $answered ? 0 : $silent + 1;
+        $response = ($body !== false) ? json_decode($body, true) : null;
+        $rate = (is_array($response) && isset($response['data']['mid'])) ? pg_currency_rate_number($response['data']['mid']) : 0.0;
+
+        if ($rate > 0) {
+            $rates[$code] = array('rate' => $rate, 'source' => 'hexarate');
         }
     }
 

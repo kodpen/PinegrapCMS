@@ -306,6 +306,17 @@ function pg_recycle_park_name($item_kind, $item_id, $user)
     }
 }
 
+// The name a restored file gets: its own while that is free, as it was. Names
+// stored before new ones were kept to plain characters ("Rapor Şubat.pdf")
+// are the addresses pages link to, so only a file that needs another name is
+// given one in today's form. $unique is get_unique_name() for a file.
+function pg_recycle_restored_file_name($original, $unique)
+{
+    $name = $unique($original);
+
+    return ($name === $original) ? $name : $unique(prepare_file_name($original));
+}
+
 // Give a restored row its name back, or the next free "[1]" form of it.
 // Returns array('from' => the name it went in with, 'to' => the name it got),
 // or array() when the row was not parked and nothing was written; 'from' and
@@ -374,7 +385,9 @@ function pg_recycle_release_name($item_kind, $item_id, $user)
             return array();
         }
 
-        $name = prepare_file_name(get_unique_name(array('name' => $original, 'type' => 'file')));
+        $name = pg_recycle_restored_file_name($original, function ($wanted) {
+            return get_unique_name(array('name' => $wanted, 'type' => 'file'));
+        });
 
         $old_path = FILE_DIRECTORY_PATH . '/' . $file['name'];
         $new_path = FILE_DIRECTORY_PATH . '/' . $name;

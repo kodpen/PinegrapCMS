@@ -764,6 +764,12 @@ function pg_page_type_pane_request($user, $page_id)
             $properties[$page_type] = get_page_type_properties($page_id, $page_type);
         }
 
+        // What each setting is stored as now, posted along with the pane: the
+        // save writes only the ones changed in it.
+        $opened = array('layout_type' => (string) $row['layout_type'])
+            + pg_page_form_type_stored_fields($page_type, $page_id, ($properties[$page_type] ?? null) ?: array())
+            + array_map('json_encode', pg_page_form_type_groups($page_type, $page_id, $user));
+
         // The page settings are picker fields, as on Create Page and Edit Page.
         $fields = pg_page_form_type_fields($page_type, $row['layout_type'], $properties, $user, $page_id, true);
 
@@ -772,7 +778,7 @@ function pg_page_type_pane_request($user, $page_id)
             'page_id' => $page_id,
             'page_type' => $page_type,
             'page_type_name' => (string) get_page_type_name($page_type),
-            'html' => $fields['properties'],
+            'html' => $fields['properties'] . pg_page_form_was_fields($opened, array()),
             'links' => pg_page_type_pane_links($page_type, $page_id),
         ));
     }
@@ -790,6 +796,12 @@ function pg_page_type_pane_request($user, $page_id)
     if (pg_page_type_pane_type_changed($_POST['page_type'] ?? null, $page_type)) {
         $reply(409, array('ok' => false, 'type_changed' => true, 'message' => lang('This page\'s type was changed elsewhere, so nothing was saved. The pane now shows the settings of its new type.')));
     }
+
+    // A setting nobody changed in the pane keeps what is stored now, as on
+    // Edit Page: a colleague may have changed it since the pane was drawn.
+    $stored = check_for_page_type_properties($page_type) ? get_page_type_properties($page_id, $page_type) : array();
+    $_POST = pg_page_form_keep_unmoved($_POST, array('layout_type' => (string) $row['layout_type']) + pg_page_form_type_stored_fields($page_type, $page_id, $stored ?: array()));
+    $_POST = pg_page_form_keep_groups($_POST, pg_page_form_type_groups($page_type, $page_id, $user));
 
     // A custom form's name is its address among the forms, and a switched on
     // e-mail needs something to send: refused before anything is written, as
@@ -815,7 +827,7 @@ function pg_page_type_pane_request($user, $page_id)
     $checked = pg_page_type_properties_for_save($page_type, $page_id, $user);
     $properties = $checked['properties'];
 
-    pg_page_form_save_type_links($page_type, $page_id, $user);
+    pg_page_form_save_type_links($page_type, $page_id, $user, $properties);
 
     if (check_for_page_type_properties($page_type)) {
         create_or_update_page_type_record($page_type, $properties);

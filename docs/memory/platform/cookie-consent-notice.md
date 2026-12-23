@@ -17,7 +17,8 @@ description: Cookie notice: Settings, Reject all and Accept all drawn alike, not
 - A Google tag the site adds without `data-pg-consent` (Tag Manager, Ads) now runs under denied defaults. To have the notice ask about its category, the site adds an empty held tag (`<script type="text/plain" data-pg-consent="marketing" data-pg-consent-name="Google Ads"></script>`); the Cookie Consent card says so. Before PR #619 there was no default at all and an update went out only when `window.gtag` existed.
 
 ## What changed for keyboard users?
-- Settings moves focus to the first switch: the pressed button hides with its view, and focus used to fall back to the page, so Escape no longer reached the notice and Tab started over from the top.
+- Settings moves focus to the first switch: the pressed button hides with its view and took the focus with it.
+- It moves off the focused control: `visitor-keyboard-reader-hunt.md`.
 
 ## Where does its wording come from?
 - The translation system, the buttons included: the `lang()` keys of `pg_consent_ui_keys()`, which a language without a language file translates in Translations › "Cookie window". The button texts get no settings of their own (decided 2026-10-19).

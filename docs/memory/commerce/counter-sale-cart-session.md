@@ -6,6 +6,7 @@ description: Counter sale (add_order.php): own session cart, a local order; what
 ## Where does the counter cart live?
 - `$_SESSION['ecommerce']['local_sale_order_id']`, apart from the site cart's `order_id` (#5294). Before, both used `order_id`: a site cart showed at the till and a scanned product ended in a web order.
 - `initialize_order()` and `add_order_item()` still work on `order_id`; `local_sale_with_cart()` puts the site's id aside, runs them on the counter cart and gives it back. A cart it creates is set to `type = 'local'` at once, so an unfinished counter cart is never an online cart.
+- A new session takes the open page's cart and customer back, if the cart is the operator's own unfinished one (`local_sale_resume()`, PR #18218).
 
 ## What does completing a sale write?
 - `order_date` = the moment of completion (#5286), not when the cart opened.

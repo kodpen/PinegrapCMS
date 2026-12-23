@@ -2423,19 +2423,14 @@
     // A photo's base row as a picture the painter draws from (its colour
     // layer, a matte's guide), read once per base.
     Editor.prototype.langBaseImage = function (data) {
-        var cfg = X.config(), key = this.langFileId + ':' + data.base;
+        var key = this.langFileId + ':' + data.base;
 
         if (!this.langBases) {
             this.langBases = {};
         }
 
         if (!this.langBases[key]) {
-            this.langBases[key] = fetch(cfg.api, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token: cfg.token || '', action: 'picture', file_id: this.langFileId, version_id: data.base })
-            }).then(function (res) {
+            this.langBases[key] = X.post({ action: 'picture', file_id: this.langFileId, version_id: data.base }).then(function (res) {
                 if (!res.ok || ((res.headers.get('Content-Type') || '').indexOf('image/') !== 0)) {
                     throw new Error('picture');
                 }

@@ -473,6 +473,14 @@ function pg_payment_paypal_authorize_with($order, $amount, $payment, $settings, 
         return pg_payment_paypal_refused($order, ($token['code'] === 'unreached') ? lang('The payment service could not be reached.') : lang('This payment method is not available.'), $token['message'], $token['code']);
     }
 
+    // The order may have been paid already, by a capture whose answer never
+    // came back: it is asked about before another payment is started.
+    $earlier = pg_payment_paypal_earlier_with($order, $amount, $settings, $http, $token['token']);
+
+    if ($earlier !== null) {
+        return $earlier;
+    }
+
     $unit = array(
         'custom_id' => $order_id,
         'amount'    => array('currency_code' => $settings['currency'], 'value' => $value),
@@ -536,6 +544,55 @@ function pg_payment_paypal_authorize_with($order, $amount, $payment, $settings, 
         'state'          => array('paypal_order' => $paypal_id, 'order_id' => $order_id, 'amount' => (int) $amount),
         'log'            => array(pg_log_lang(array('string' => 'PayPal Checkout payment for order #{var:1} was started (PayPal order {var:2}).', 'vars' => array((int) $order_id, $paypal_id)))),
     );
+}
+
+/**
+ * What became of the PayPal order an order still incomplete keeps from an
+ * earlier attempt (written when the visitor was sent to PayPal). One captured
+ * for the order's total pays the order, so the visitor is not sent to pay
+ * again; one captured for another total is refunded in full
+ * (pg_payment_paypal_capture_answer()). When PayPal does not say, no other
+ * payment is started. An order never captured took nothing.
+ *
+ * @param array    $order    orders row (status, transaction_id, total)
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings
+ * @param callable $http
+ * @param string   $token
+ * @return array|null what authorize() answers; null to start a new payment
+ */
+function pg_payment_paypal_earlier_with($order, $amount, $settings, $http, $token)
+{
+    $paypal_id = pg_payment_paypal_order_value($order, 'transaction_id');
+    $order_id = pg_payment_paypal_order_value($order, 'id');
+
+    if ((pg_payment_paypal_order_value($order, 'status') !== 'incomplete') || !pg_payment_paypal_id_valid($paypal_id)) {
+        return null;
+    }
+
+    $read = pg_payment_paypal_call($http, $settings, $token, 'GET', '/v2/checkout/orders/' . $paypal_id);
+
+    if (!$read['ok']) {
+        return (($read['status'] === 0) || ($read['status'] >= 500))
+            ? pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $read['message'], $read['code'], array(
+                'paypal_order' => $paypal_id,
+                'order_id'     => $order_id,
+                'amount'       => (int) pg_payment_paypal_order_value($order, 'total'),
+            ))
+            : null;
+    }
+
+    $unit = pg_payment_paypal_unit($read['body']);
+    $capture = pg_payment_paypal_capture_of($read['body']);
+
+    if (!isset($read['body']['status'], $unit['custom_id'], $capture['status'])
+        || ($read['body']['status'] !== 'COMPLETED')
+        || ((string) $unit['custom_id'] !== $order_id)
+        || !in_array($capture['status'], array('COMPLETED', 'PENDING'), true)) {
+        return null;
+    }
+
+    return pg_payment_paypal_capture_answer($order, $amount, (int) $amount, $read['body'], $settings, $http, $token);
 }
 
 /**

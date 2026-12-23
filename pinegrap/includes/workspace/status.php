@@ -717,6 +717,9 @@ function ws_status_cards_map($viewer, $message_ids)
     }
 
     $people = ws_people(array_unique($user_ids));
+    // A disabled account stays in the channel but answers nothing: waited
+    // for, it kept the check-in from ever being complete.
+    $disabled = ws_disabled_ids($user_ids);
     $can_post = array();
 
     foreach ($checkins as $checkin) {
@@ -749,7 +752,7 @@ function ws_status_cards_map($viewer, $message_ids)
         $waiting = array();
 
         foreach ($members[$channel_id] as $user_id) {
-            if (!isset($answered[$user_id]) && isset($people[$user_id]) && empty($people[$user_id]['gone'])) {
+            if (!isset($answered[$user_id]) && !in_array($user_id, $disabled, true) && isset($people[$user_id]) && empty($people[$user_id]['gone'])) {
                 $waiting[] = (string) $people[$user_id]['name'];
             }
         }

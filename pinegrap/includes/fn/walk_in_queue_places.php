@@ -677,13 +677,15 @@ function pg_waiting_place_delete($id)
  * A place's desks, by name, with the name of whoever has one open.
  *
  * @param int $place_id
- * @return array list of array(id, name, services, state, user_id, person)
+ * @return array list of array(id, name, services, state, user_id, person, left)
  */
 function pg_waiting_desks($place_id)
 {
     $desks = array();
 
-    foreach (db_items("SELECT waiting_desks.*, user.user_username, contacts.first_name, contacts.last_name
+    $disabled = pg_user_has_disabled_at() ? 'user.user_disabled_at' : '0';
+
+    foreach (db_items("SELECT waiting_desks.*, user.user_username, " . $disabled . " AS disabled_at, contacts.first_name, contacts.last_name
         FROM waiting_desks
         LEFT JOIN user ON user.user_id = waiting_desks.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -697,10 +699,53 @@ function pg_waiting_desks($place_id)
             'state'    => (string) $row['state'],
             'user_id'  => (int) $row['user_id'],
             'person'   => ((int) $row['user_id'] > 0) ? pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']) : '',
+            'left'     => pg_waiting_desk_left((string) $row['state'], $row['user_username'], (int) $row['disabled_at']),
         );
     }
 
     return $desks;
+}
+
+/**
+ * Was a desk left open or paused by somebody whose account was deleted or
+ * disabled since? Nobody else can close it, so the next staff member opens
+ * it as a closed one, and it can be removed. Pure.
+ *
+ * @param string      $state
+ * @param string|null $username    null when the account is gone
+ * @param int         $disabled_at user.user_disabled_at, 0 for none
+ * @return bool
+ */
+function pg_waiting_desk_left($state, $username, $disabled_at)
+{
+    return ($state !== 'closed') && (($username === null) || ((int) $disabled_at > 0));
+}
+
+/**
+ * May a desk be opened by the next staff member: a closed one, or one its
+ * person left. Pure.
+ *
+ * @param array $desk pg_waiting_desks() entry
+ * @return bool
+ */
+function pg_waiting_desk_free($desk)
+{
+    return ($desk['state'] === 'closed') || !empty($desk['left']);
+}
+
+/**
+ * Closes a desk whose person was deleted or disabled while it was open or
+ * paused; any other desk is left as it is. A number still at it stays there
+ * for whoever opens the desk next.
+ *
+ * @param int $desk_id
+ */
+function pg_waiting_desk_release_left($desk_id)
+{
+    db_q("UPDATE waiting_desks LEFT JOIN user ON user.user_id = waiting_desks.user_id
+        SET waiting_desks.state = 'closed', waiting_desks.user_id = 0, waiting_desks.opened_at = 0
+        WHERE waiting_desks.id = ? AND waiting_desks.state <> 'closed'
+            AND (user.user_id IS NULL" . (pg_user_has_disabled_at() ? ' OR user.user_disabled_at > 0' : '') . ")", array((int) $desk_id));
 }
 
 /**
@@ -749,7 +794,8 @@ function pg_waiting_desk_removable($state)
 }
 
 /**
- * A place's desk removed, only while it is closed.
+ * A place's desk removed, only while it is closed, or left by somebody who
+ * is gone with no number at it.
  *
  * @param int $place_id
  * @param int $desk_id
@@ -757,6 +803,10 @@ function pg_waiting_desk_removable($state)
  */
 function pg_waiting_desk_remove($place_id, $desk_id)
 {
+    if (!db_value("SELECT id FROM waiting_tickets WHERE desk_id = '" . (int) $desk_id . "' AND state = 'called' LIMIT 1")) {
+        pg_waiting_desk_release_left($desk_id);
+    }
+
     if (db_q("DELETE FROM waiting_desks WHERE id = ? AND place_id = ? AND state = 'closed'", array((int) $desk_id, (int) $place_id)) === false) {
         return false;
     }

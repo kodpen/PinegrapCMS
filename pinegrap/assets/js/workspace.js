@@ -49,6 +49,29 @@
         });
     }
 
+    // The site's day at `now` (milliseconds), Y-m-d in its own zone; the day
+    // the page was printed with when the browser does not know the zone.
+    function siteDay(now, zone, printed) {
+        try {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+        } catch (error) {
+            return printed;
+        }
+    }
+
+    // CFG.today follows the clock, not the moment the page was printed: on a
+    // page left open overnight "tomorrow" was still today. Counted from the
+    // server's clock, so a wrong one on the computer changes nothing.
+    if (CFG.today && CFG.now) {
+        (function (printed, ahead) {
+            Object.defineProperty(CFG, 'today', {
+                get: function () {
+                    return siteDay(Date.now() + ahead, CFG.timezone, printed);
+                }
+            });
+        })(CFG.today, CFG.now * 1000 - Date.now());
+    }
+
     var S = CFG.strings || {};
     var BOOT = null;
 
@@ -4998,6 +5021,32 @@
         }
 
         return { following: false, height: height, scroll: false };
+    }
+
+    // What is said of the messages of others that arrived together: each
+    // sender and text up to three, else how many came and the last one. A
+    // long text is cut; the message itself is on the screen.
+    // items: [{ name, text }]; many(n) words the count.
+    function arrivedWords(items, many) {
+        var words = function (item) {
+            var text = String(item.text || '').replace(/\s+/g, ' ').trim();
+
+            return item.name + (text ? ': ' + (text.length > 300 ? text.slice(0, 300) + '…' : text) : '');
+        };
+
+        if (items.length > 3) {
+            return many(items.length) + '. ' + words(items[items.length - 1]);
+        }
+
+        return items.map(words).join('. ');
+    }
+
+    // Whether nothing on the page has the focus any more: what had it was
+    // taken off the page, and the browser fell back to <body>.
+    function focusIsLost() {
+        var active = document.activeElement;
+
+        return !active || (active === document.body) || !active.isConnected;
     }
 
     // One Tab stop over the messages of a pane, the newest until another is
@@ -13902,18 +13951,8 @@
             }
 
             var text = chosen.map(function (message) {
-                var date = new Date(message.timestamp * 1000);
-                var shape = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
-                var when;
-
-                // In the site's time zone, like the labels on the screen; a
-                // zone the browser does not know falls back to its own.
-                try {
-                    when = date.toLocaleString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
-                } catch (error) {
-                    when = date.toLocaleString(CFG.locale || undefined, shape);
-                }
-
+                // In the site's time zone, like the labels on the screen.
+                var when = window.PGWsDates.text(message.timestamp, 'date_and_time', CFG.timezone);
                 var lines = [readableText(message.html)];
 
                 if (message.file) {
@@ -15205,6 +15244,7 @@
             }
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
+            self.homeDay = CFG.today;
 
             api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
@@ -16853,9 +16893,21 @@
                 item.tabIndex = on ? 0 : -1;
                 item.setAttribute('data-ws-tab', tab[0]);
                 item.addEventListener('click', function () {
+                    var held = tabs.contains(document.activeElement);
+
                     self.tab = tab[0];
                     self.drawCenter();
                     self.syncAddress();
+
+                    // The redraw builds new tabs: the pressed one keeps the
+                    // focus, unless the redraw put it somewhere itself.
+                    if (held && focusIsLost()) {
+                        var pressed = self.tabsNode ? self.tabsNode.querySelector('[data-ws-tab="' + tab[0] + '"]') : null;
+
+                        if (pressed) {
+                            pressed.focus({ preventScroll: true });
+                        }
+                    }
 
                     if (tab[0] === 'messages') {
                         self.scrollToEnd();
@@ -19831,8 +19883,46 @@
                     message.invite = [];
                     message.quotes = [];
                     message.link_preview = '';
+
+                    var beside = self.besideMessage(message.id);
+
                     self.replaceMessage(message);
+                    self.focusAfterDelete([message.id].concat(beside));
                 }).catch(fail);
+            });
+        },
+
+        // The messages drawn after and before one, by id, nearest first.
+        besideMessage: function (messageId) {
+            var ids = this.pane ? Array.prototype.map.call(this.pane.querySelectorAll('.ws-msg[data-ws-message]:not(.ws-msg-folded)'), function (node) {
+                return parseInt(node.getAttribute('data-ws-message'), 10);
+            }) : [];
+            var at = ids.indexOf(messageId);
+
+            return (at < 0) ? [] : [ids[at + 1], ids[at - 1]].filter(Boolean);
+        },
+
+        // After a delete the button that asked for it is gone and the focus
+        // with it. Once the question has closed, the first of these messages
+        // still drawn takes it (the line left in the message's place, else
+        // its neighbour), else the writing box.
+        focusAfterDelete: function (ids) {
+            var self = this;
+
+            askClosed().then(function () {
+                window.setTimeout(function () {
+                    if (!focusIsLost() || !self.pane) {
+                        return;
+                    }
+
+                    var node = ids.map(function (id) {
+                        return self.pane.querySelector('.ws-msg[data-ws-message="' + id + '"]');
+                    }).filter(Boolean)[0] || self.input;
+
+                    if (node) {
+                        node.focus({ preventScroll: true });
+                    }
+                }, 0);
             });
         },
 
@@ -30711,6 +30801,12 @@
             }
 
             if (!self.channel) {
+                // Today was drawn on another day: its date, tasks and
+                // calendar are asked again.
+                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)) {
+                    self.showHome(false);
+                }
+
                 self.schedule();
                 return;
             }
@@ -30790,6 +30886,7 @@
                     }
 
                     var heads = {};
+                    var heard = [];
 
                     data.messages.forEach(function (message) {
                         var known = self.findMessage(message.id);
@@ -30825,9 +30922,19 @@
                         grew = true;
 
                         if (!message.mine && message.kind !== 'system') {
+                            var shown = self.pane.lastElementChild;
+                            var words = shown ? shown.querySelector('.ws-msg-body') : null;
+
                             arrived++;
+                            heard.push({ name: message.sender ? message.sender.name : '', text: words ? words.textContent : '' });
                         }
                     });
+
+                    // A chat between two is a log, which a screen reader
+                    // reads by itself; a channel's pane is a tab's panel.
+                    if (window.pgAnnounce && heard.length && (self.pane.getAttribute('role') !== 'log')) {
+                        window.pgAnnounce(arrivedWords(heard, function (count) { return t('new_line', count); }));
+                    }
 
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
@@ -33841,6 +33948,23 @@
         function draw(data) {
             var board = clear(wrap);
             var grid = el('div', 'ws-board');
+            // A table for a screen reader: a cell is read with its person
+            // and its day. The rows draw no box of their own (display:
+            // contents), so the grid lays the cells out as it did.
+            var tableRow = function () {
+                var line = el('div', 'ws-board-row');
+                line.setAttribute('role', 'row');
+                grid.appendChild(line);
+
+                return line;
+            };
+            var asCell = function (node, role) {
+                node.setAttribute('role', role);
+
+                return node;
+            };
+            grid.setAttribute('role', 'table');
+            grid.setAttribute('aria-label', t('planning_board'));
             // The person column gives way to 11rem before the days do, so seven
             // days fit a 1280 px window; .ws-board's min-width is this minimum.
             grid.style.gridTemplateColumns = 'minmax(min(11rem, var(--ws-board-person, 14rem)), var(--ws-board-person, 14rem)) repeat(' + data.days.length + ', minmax(var(--ws-board-day, 7rem), 1fr))';
@@ -33848,10 +33972,18 @@
 
             range.textContent = data.days[0].label + ' – ' + data.days[data.days.length - 1].label;
 
-            grid.appendChild(el('div', 'ws-board-head', t('person')));
+            var headRow = tableRow();
+
+            headRow.appendChild(asCell(el('div', 'ws-board-head', t('person')), 'columnheader'));
 
             data.days.forEach(function (day) {
-                grid.appendChild(el('div', 'ws-board-head' + (day.today ? ' ws-today' : '') + (day.weekend ? ' ws-weekend' : ''), day.label));
+                var head = asCell(el('div', 'ws-board-head' + (day.today ? ' ws-today' : '') + (day.weekend ? ' ws-weekend' : ''), day.label), 'columnheader');
+
+                if (day.today) {
+                    head.setAttribute('aria-current', 'date');
+                }
+
+                headRow.appendChild(head);
             });
 
             // Nobody on the board: a department that has nobody says so and
@@ -33865,11 +33997,12 @@
                         load();
                     })
                     : emptyScreen({ tone: 'violet', icon: 'bi-people', title: t('board_none_title'), text: t('board_empty') }));
-                grid.appendChild(empty);
+                tableRow().appendChild(asCell(empty, 'cell'));
             }
 
             data.rows.forEach(function (row) {
-                var who = el('div', 'ws-board-person');
+                var line = tableRow();
+                var who = asCell(el('div', 'ws-board-person'), 'rowheader');
                 who.appendChild(avatar(row.person));
                 var text = el('div', 'ws-grow');
                 text.appendChild(el('b', '', row.person.name));
@@ -33882,12 +34015,12 @@
 
                 who.appendChild(text);
                 onContext(who, function () { return personMenu(row.person); });
-                grid.appendChild(who);
+                line.appendChild(who);
 
                 row.cells.forEach(function (cell, index) {
                     var day = data.days[index];
                     var away = cell.leave || cell.holiday;
-                    var box = el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : ''));
+                    var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
                         var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
@@ -34028,6 +34161,8 @@
                     }
 
                     var plus = menuButton(button('ws-board-add', '', 'bi-plus', t('add_here')));
+                    // The same button stands in every cell: its name says whose day.
+                    plus.setAttribute('aria-label', t('add_here') + ': ' + row.person.name + ', ' + day.label);
                     plus.addEventListener('click', function (event) {
                         event.stopPropagation();
                         addHere(row.person, day.date, plus);
@@ -34093,7 +34228,7 @@
                         });
                     });
 
-                    grid.appendChild(box);
+                    line.appendChild(box);
                 });
             });
 
@@ -34101,7 +34236,7 @@
             var today = grid.querySelector('.ws-board-head.ws-today');
 
             if (today && (board.scrollWidth > board.clientWidth)) {
-                var nameColumn = grid.firstChild ? grid.firstChild.offsetWidth : 0;
+                var nameColumn = headRow.firstChild.offsetWidth;
                 board.scrollLeft = Math.max(0, today.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft - nameColumn);
             }
         }

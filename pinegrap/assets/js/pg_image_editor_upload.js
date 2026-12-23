@@ -72,14 +72,7 @@
     // { code, r } (r null for an answer that is no JSON); rejects only when
     // no answer came.
     function send(head, bytes) {
-        var cfg = X.config(), body = Object.assign({}, head, { token: cfg.token || '' });
-
-        return fetch(cfg.api, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': bytes ? 'application/octet-stream' : 'application/json', Accept: 'application/json' },
-            body: bytes ? new Blob([JSON.stringify(body) + '\n', bytes]) : JSON.stringify(body)
-        }).then(function (res) {
+        return X.post(head, '', bytes).then(function (res) {
             return res.json().catch(function () { return null; }).then(function (r) {
                 return { code: res.status, r: r };
             });

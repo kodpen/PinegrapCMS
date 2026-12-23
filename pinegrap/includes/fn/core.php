@@ -1475,17 +1475,29 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // A UTF-16 file with a byte order mark (Excel's "Unicode Text") is converted
 // to UTF-8 first (pg_csv_utf16_handle()).
 // A line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()).
-// Returns the handle, or false when the file cannot be opened.
-function pg_csv_open($path)
+// Returns the handle, or false with $error 'open' when the file cannot be
+// opened and 'write' when its copy does not fit the temporary folder
+// (pg_csv_open_message() has the sentence for each).
+function pg_csv_open($path, &$error = '')
 {
+    $error = '';
     $handle = @fopen($path, 'r');
 
     if (!$handle) {
+        $error = 'open';
         return false;
     }
 
     $handle = pg_csv_utf16_handle($handle);
-    $handle = pg_csv_utf8_handle($handle);
+
+    if ($handle) {
+        $handle = pg_csv_utf8_handle($handle);
+    }
+
+    if (!$handle) {
+        $error = 'write';
+        return false;
+    }
 
     $head = (string) fread($handle, 8192);
 
@@ -1507,8 +1519,9 @@ function pg_csv_open($path)
 
     $copy = fopen('php://temp', 'w+');
     $pending = '';
+    $written = true;
 
-    while (!feof($handle)) {
+    while ($written && !feof($handle)) {
         $chunk = $pending . (string) fread($handle, 65536);
         $pending = '';
 
@@ -1519,14 +1532,46 @@ function pg_csv_open($path)
             $chunk = substr($chunk, 0, -1);
         }
 
-        fwrite($copy, preg_replace('/\r(?!\n)/', "\n", $chunk));
+        $written = pg_stream_write_all($copy, preg_replace('/\r(?!\n)/', "\n", $chunk));
     }
 
-    if ($pending !== '') {
-        fwrite($copy, "\n");
+    if ($written && ($pending !== '')) {
+        $written = pg_stream_write_all($copy, "\n");
     }
 
+    $copy = pg_csv_copy_finish($handle, $copy, $written);
+
+    if (!$copy) {
+        $error = 'write';
+    }
+
+    return $copy;
+}
+
+// The sentence for a file pg_csv_open() refused. Not escaped.
+function pg_csv_open_message($error)
+{
+    return ($error === 'open')
+        ? lang('The file could not be read.')
+        : lang('The server could not write a temporary file.');
+}
+
+// Ends the copy of a CSV file into a temporary stream: the copy at its start,
+// or false when a part of it is missing, so a cut-off file is never read as a
+// whole one. Past 2 MB php://temp moves what it held in memory to a file in
+// the system's temporary folder and does not say when that did not fit, so
+// the bytes kept are compared with the bytes written as well.
+function pg_csv_copy_finish($handle, $copy, $written)
+{
     fclose($handle);
+
+    $stat = $written ? fstat($copy) : false;
+
+    if (!isset($stat['size']) || ((int) $stat['size'] !== (int) ftell($copy))) {
+        fclose($copy);
+        return false;
+    }
+
     rewind($copy);
 
     return $copy;
@@ -1556,6 +1601,8 @@ function pg_csv_utf16_mark_encoding($head)
 // after each line. The file is copied into a temporary stream in chunks, the
 // mark left out; a chunk never ends inside a code unit or between the two
 // halves of a surrogate pair. Any other handle is returned at its start.
+// Returns false, the handle closed, when the copy does not fit the temporary
+// folder.
 function pg_csv_utf16_handle($handle)
 {
     $encoding = pg_csv_utf16_mark_encoding((string) fread($handle, 4));
@@ -1568,10 +1615,11 @@ function pg_csv_utf16_handle($handle)
     fseek($handle, 2);
     $copy = fopen('php://temp', 'w+');
     $pending = '';
+    $written = true;
     // The byte of a code unit that holds its high bits.
     $high = ($encoding === 'UTF-16LE') ? 1 : 0;
 
-    while (!feof($handle)) {
+    while ($written && !feof($handle)) {
         $chunk = $pending . (string) fread($handle, 65536);
         $keep = strlen($chunk) % 2;
 
@@ -1585,18 +1633,15 @@ function pg_csv_utf16_handle($handle)
         $chunk = ($keep > 0) ? substr($chunk, 0, -$keep) : $chunk;
 
         if ($chunk !== '') {
-            fwrite($copy, (string) mb_convert_encoding($chunk, 'UTF-8', $encoding));
+            $written = pg_stream_write_all($copy, (string) mb_convert_encoding($chunk, 'UTF-8', $encoding));
         }
     }
 
-    if ($pending !== '') {
-        fwrite($copy, (string) mb_convert_encoding($pending, 'UTF-8', $encoding));
+    if ($written && ($pending !== '')) {
+        $written = pg_stream_write_all($copy, (string) mb_convert_encoding($pending, 'UTF-8', $encoding));
     }
 
-    fclose($handle);
-    rewind($copy);
-
-    return $copy;
+    return pg_csv_copy_finish($handle, $copy, $written);
 }
 
 // The single-byte encoding a CSV line that is not UTF-8 is read as:
@@ -1619,7 +1664,8 @@ function pg_csv_fallback_encoding()
 // cut 'Güral' to 'G' and the headings did not match. The handle is returned
 // as it is, at its start, when every line is UTF-8; otherwise the file is
 // copied into a temporary stream with each line that is not UTF-8 converted,
-// so a UTF-8 line beside a damaged one keeps its letters.
+// so a UTF-8 line beside a damaged one keeps its letters. Returns false, the
+// handle closed, when the copy does not fit the temporary folder.
 function pg_csv_utf8_handle($handle)
 {
     $valid = true;
@@ -1638,15 +1684,13 @@ function pg_csv_utf8_handle($handle)
     }
 
     $copy = fopen('php://temp', 'w+');
+    $written = true;
 
-    while (($line = fgets($handle)) !== false) {
-        fwrite($copy, mb_check_encoding($line, 'UTF-8') ? $line : mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding()));
+    while ($written && (($line = fgets($handle)) !== false)) {
+        $written = pg_stream_write_all($copy, mb_check_encoding($line, 'UTF-8') ? $line : mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding()));
     }
 
-    fclose($handle);
-    rewind($copy);
-
-    return $copy;
+    return pg_csv_copy_finish($handle, $copy, $written);
 }
 
 // The separator of an imported CSV file, read from its header line: of the
@@ -1685,8 +1729,14 @@ function pg_csv_separator($header_line)
 // next. Never back to 0: that would land on a byte order mark the open
 // stepped over, which left in front of a quoted heading keeps the quotes in
 // the name.
+// A handle pg_csv_open() refused ends the request with the reason: read on,
+// it is a server error on PHP 8 and an endless row of empty ones before that.
 function pg_csv_read_separator($handle)
 {
+    if (!$handle) {
+        output_error(h(pg_csv_open_message('write')) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     $start = (int) ftell($handle);
     $header_line = (string) fgets($handle);
     fseek($handle, $start);

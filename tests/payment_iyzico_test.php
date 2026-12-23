@@ -1020,6 +1020,41 @@ function test_payment_iyzico_pay_with_iyzico_return_needs_its_token_and_order()
 	}
 }
 
+// The site is updated while the visitor pays on iyzico's page: the release
+// before kept the payment under its own session keys, not in payment_state.
+function test_payment_iyzico_pay_with_iyzico_return_finishes_a_payment_of_the_release_before()
+{
+	$earlier = array(
+		'order_id'                         => 438,
+		'pay_with_iyzico_token'            => 'tok-1',
+		'pay_with_iyzico_conversation_id'  => 123456789,
+		'pay_with_iyzico_order_id'         => 438,
+		'pay_with_iyzico_base_total_cents' => 10714,
+	);
+
+	pg_assert_same(payment_iyzico_test_pwi_state(), pg_payment_pay_with_iyzico_earlier_state($earlier));
+	pg_assert_same(array(), pg_payment_pay_with_iyzico_earlier_state(null));
+	pg_assert_same(array(), pg_payment_pay_with_iyzico_earlier_state(array('order_id' => 438)));
+	pg_assert_same(array(), pg_payment_pay_with_iyzico_earlier_state(array('pay_with_iyzico_token' => array('tok-1'))));
+
+	$before = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array('ecommerce' => $earlier);
+	payment_iyzico_test_http();
+
+	// Another token: iyzico is not asked, and the wait goes on in payment_state.
+	$answer = pg_payment_pay_with_iyzico_complete(payment_iyzico_test_order(), 10714, array('token' => 'tok-2'), array());
+	$session = $_SESSION;
+
+	if ($before === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $before;
+	}
+
+	pg_assert_same(payment_iyzico_test_pwi_state(), $answer['state']);
+	pg_assert_same(array('ecommerce' => array('order_id' => 438)), $session, 'the earlier keys are used once');
+}
+
 function test_payment_iyzico_pay_with_iyzico_return_takes_the_payment()
 {
 	$http = payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array(

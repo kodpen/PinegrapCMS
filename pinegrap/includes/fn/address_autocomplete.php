@@ -530,7 +530,8 @@ function pg_addr_http_answer($answer)
  * token and the suggestions given, by id. Kept small: a new list replaces
  * the old one.
  *
- * @return array token, provider, items (id => address or null)
+ * @return array token, provider, items (id => address or null), asked (when
+ *               the list was asked for, 0 for none)
  */
 function pg_addr_session()
 {
@@ -542,7 +543,65 @@ function pg_addr_session()
         'token'    => (isset($store['token']) && is_string($store['token'])) ? $store['token'] : '',
         'provider' => (isset($store['provider']) && is_string($store['provider'])) ? $store['provider'] : '',
         'items'    => (isset($store['items']) && is_array($store['items'])) ? $store['items'] : array(),
+        'asked'    => (isset($store['asked']) && is_numeric($store['asked'])) ? (float) $store['asked'] : 0.0,
     );
+}
+
+/**
+ * The suggestion store the session keeps after a request that let the session
+ * go while the provider was asked. Another request of the same visitor may
+ * have written a list meanwhile: the one asked for last stays. Pure.
+ *
+ * @param array $stored the session's store now
+ * @param array $before the store this request started with
+ * @param array $after  the store it ends with, empty after a pick
+ * @return array empty for no store
+ */
+function pg_addr_store_settle($stored, $before, $after)
+{
+    if ($after === $before) {
+        return $stored;
+    }
+
+    $asked = function ($store) {
+        return (isset($store['asked']) && is_numeric($store['asked'])) ? (float) $store['asked'] : 0.0;
+    };
+
+    return ($asked($stored) > $asked($after ? $after : $before)) ? $stored : $after;
+}
+
+/**
+ * Writes the suggestion store back into the session address_suggest.php let
+ * go with pg_session_release() before it asked the provider.
+ *
+ * @param array|null $held pg_session_release()
+ */
+function pg_addr_session_settle($held)
+{
+    if (!is_array($held) || (session_status() !== PHP_SESSION_NONE) || headers_sent()) {
+        return;
+    }
+
+    $read = function ($session) {
+        return (isset($session['software']['address_suggest']) && is_array($session['software']['address_suggest'])) ? $session['software']['address_suggest'] : array();
+    };
+
+    $before = $read($held);
+    $after = $read($_SESSION);
+
+    if (($after === $before) || !@session_start()) {
+        return;
+    }
+
+    $kept = pg_addr_store_settle($read($_SESSION), $before, $after);
+
+    if ($kept) {
+        $_SESSION['software']['address_suggest'] = $kept;
+    } else {
+        unset($_SESSION['software']['address_suggest']);
+    }
+
+    session_write_close();
 }
 
 /**
@@ -607,6 +666,7 @@ function pg_addr_suggest($text, $country, $lang, $through = '')
         return array('ok' => ($provider !== ''), 'error' => '', 'items' => array());
     }
 
+    $asked = microtime(true);
     $session = pg_addr_session();
 
     if (($session['token'] === '') || ($session['provider'] !== $provider)) {
@@ -625,6 +685,7 @@ function pg_addr_suggest($text, $country, $lang, $through = '')
         'token'    => $session['token'],
         'provider' => $provider,
         'items'    => $split['store'],
+        'asked'    => $asked,
     );
 
     return array('ok' => true, 'error' => '', 'items' => $split['items']);
