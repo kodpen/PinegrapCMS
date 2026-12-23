@@ -71,6 +71,7 @@ function test_contact_one_name_callers()
 	$callers = array(
 		'includes/erp/accounts.php'                 => 1,
 		'includes/workspace/refs.php'               => 2,
+		'includes/workspace/schedule.php'           => 1,
 		'includes/workspace/api_day.php'            => 1,
 		'includes/workspace/flow_counts.php'        => 1,
 		'includes/workspace/flow_runs.php'          => 1,
@@ -101,7 +102,7 @@ function test_contact_one_name_callers()
 		pg_assert_true(preg_match_all('/^(?!\s*(?:\*|\/\/)).*pg_contact_heading_name\(/m', contact_one_name_test_source($file)) >= $least, $file . ' asks pg_contact_heading_name()');
 	}
 
-	foreach (array('ws_flow_contact_name', 'pg_explorer_contact_name') as $copy) {
+	foreach (array('ws_event_contact_label', 'ws_flow_contact_name', 'pg_explorer_contact_name') as $copy) {
 		pg_assert_false(function_exists($copy), $copy . '() is gone');
 	}
 }
