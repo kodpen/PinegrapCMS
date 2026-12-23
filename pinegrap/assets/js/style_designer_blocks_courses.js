@@ -28,7 +28,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         // The round play button over the lesson's picture, on the
         // palette's primary with its own readable colour.
         'pg-courses-play':   '.pg-courses-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; } ' +
-                             '.pg-courses-play span { display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; font-size: 2rem; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); box-shadow: var(--bs-box-shadow); }',
+                             '.pg-courses-play span { display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; font-size: 2rem; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-white)); box-shadow: var(--bs-box-shadow); }',
         // Lengths and counts that line up and never break.
         'pg-courses-time':   '.pg-courses-time { font-variant-numeric: tabular-nums; white-space: nowrap; }',
         // A module of the syllabus: its number in a square beside its title,

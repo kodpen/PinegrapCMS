@@ -333,6 +333,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
 	upgrade_2026_11_0_user_number();            // 11.0.345
 	upgrade_2026_11_0_address_line_widths();    // 11.0.346
+	upgrade_2026_11_0_block_rule_fixes_on_primary(); // 11.0.349
 
 }
 
@@ -11908,5 +11909,17 @@ function upgrade_2026_11_0_address_line_widths() {
 	}
 
 	install_note(lang('Address 1 and Address 2 of the orders, the recipients, the address book and the contacts hold up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.349 - The list of 11.0.340 once more, for the sites that ran 11.0.343
+// before it held these texts: the Theatre stage picture keeps its 4 to 3
+// shape, and the Campsite marker, the Construction stages and the Courses play
+// button read on the primary colour in dark mode without a palette. Data only,
+// and a rule changed by hand stays, as in 11.0.340.
+function upgrade_2026_11_0_block_rule_fixes_on_primary() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
+	pg_designer_block_rule_fixes_run();
 
 }
