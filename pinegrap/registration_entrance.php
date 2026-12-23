@@ -256,6 +256,10 @@ if (!$_POST) {
         // mistyped password costs the visitor nothing.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
 
+        if (CAPTCHA != TRUE) {
+            pg_visitor_write_spam_check($register_form);
+        }
+
         if (pg_visitor_write_throttled('account', false)) {
             $register_form->mark_error('', lang('Too many submissions. Please try again later.'));
         }

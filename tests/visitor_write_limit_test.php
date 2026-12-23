@@ -4,7 +4,7 @@
  *
  * Comments and new accounts from one address
  * (includes/fn/visitor_write_limit.php): counted per address before anything
- * is stored.
+ * is stored, and checked against StopForumSpam with the CAPTCHA off too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -144,6 +144,7 @@ function test_visitor_write_limit_comment_place()
 
 	pg_assert_true($gate !== false, 'comments are counted');
 	pg_assert_true(($access < $gate) && ($gate < $file) && ($file < $insert), 'after the checks, before the file and the row');
+	pg_assert_contains('pg_visitor_write_spam_check($liveform);', $source);
 }
 
 // A sign-up is counted only when an account was opened, so a mistyped
@@ -153,9 +154,10 @@ function test_visitor_write_limit_account_place()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/registration_entrance.php');
 	$gate = strpos($source, "pg_visitor_write_throttled('account', false)");
 	$count = strpos($source, "pg_visitor_write_throttled('account');");
+	$spam = strpos($source, 'pg_visitor_write_spam_check($register_form);');
 	$register = strpos($source, 'pg_member_register($register_form');
 
-	pg_assert_true($gate !== false, 'accounts are counted');
-	pg_assert_true($gate < $register, 'before the account is opened');
+	pg_assert_true(($gate !== false) && ($spam !== false), 'accounts are counted and checked');
+	pg_assert_true(($spam < $register) && ($gate < $register), 'before the account is opened');
 	pg_assert_true($count > strpos($source, "if (\$registered['ok']) {"), 'only an opened account is counted');
 }

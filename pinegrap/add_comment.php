@@ -209,9 +209,12 @@ if ($sent_already_id > 0) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
 
-// if CAPTCHA is enabled then validate CAPTCHA
+// if CAPTCHA is enabled then validate CAPTCHA, which asks StopForumSpam after
+// a right answer; without it the service is asked here.
 if (CAPTCHA == TRUE) {
     validate_captcha_answer($liveform);
+} else {
+    pg_visitor_write_spam_check($liveform);
 }
 
 // An attachment PHP did not take in whole (larger than upload_max_filesize,

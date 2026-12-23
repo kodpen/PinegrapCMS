@@ -86,3 +86,19 @@ function pg_visitor_write_throttled($kind, $count = true)
 
     return true;
 }
+
+/**
+ * "Check visitors against StopForumSpam" (Site Settings) for a comment or a
+ * sign-up. validate_captcha_answer() asks it after a right answer, so with
+ * the CAPTCHA off nothing asked, though the switch promises both. The
+ * service is asked once per request, and staff are not checked.
+ *
+ * @param liveform $liveform
+ * @return void
+ */
+function pg_visitor_write_spam_check($liveform)
+{
+    if (!$liveform->check_form_errors() && !pg_user_has_panel_access()) {
+        pg_form_spam_check($liveform);
+    }
+}
