@@ -91,3 +91,12 @@ function test_workspace_department_split_repeat_of_a_former_lead()
 	pg_assert_same(9, ws_recurrence_actor_id(1, array(4, 9), $team, array(1, 9), array()), 'the first who may write in the channel');
 	pg_assert_same(1, ws_recurrence_actor_id(1, array(4, 9), $team, array(1), array()), 'nobody of them writes in it');
 }
+
+function test_workspace_department_split_rule_of_a_task()
+{
+	pg_assert_same(5, ws_template_lead_pick(array('3', '5', '8'), array(5, 8)), 'the first lead who is on the team');
+	pg_assert_same(0, ws_template_lead_pick(array(3), array(5)), 'none left');
+	pg_assert_same(array('department_id' => 4, 'wanted' => false), ws_template_pool(array('id' => '4', 'archived' => '0')), 'the department\'s pool');
+	pg_assert_same(array('department_id' => 0, 'wanted' => true), ws_template_pool(array('id' => '4', 'archived' => '1')), 'an archived one is told as nobody found');
+	pg_assert_same(array('department_id' => 0, 'wanted' => true), ws_template_pool(null), 'so is one that is not there');
+}
