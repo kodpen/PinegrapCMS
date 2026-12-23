@@ -679,6 +679,75 @@ function pg_contact_merge_filled_columns(array $keep, array $merged, array $excl
 }
 
 /**
+ * How long a contact's membership runs, to compare two of them: 0 without a
+ * member id, PHP_INT_MAX for a lifetime one, else its last day as a number
+ * (Ymd). Pure.
+ *
+ * @param array $row member_id, expiration_date
+ * @return int
+ */
+function pg_contact_merge_membership_reach(array $row)
+{
+    $member_id = $row['member_id'] ?? '';
+    $end = $row['expiration_date'] ?? '';
+
+    if (trim((string) $member_id) === '') {
+        return 0;
+    }
+
+    return pg_order_membership_lifetime($member_id, $end) ? PHP_INT_MAX : (int) str_replace('-', '', (string) $end);
+}
+
+/**
+ * The membership a merge writes: the member id with its own dates of the
+ * contact whose membership runs longest, so a merge never shortens what the
+ * person had. The contact that stays keeps its own on a tie. An empty date
+ * beside a member id is a lifetime membership, not a blank to fill. Pure.
+ *
+ * @param array $keep
+ * @param array $merged newest first
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_membership(array $keep, array $merged)
+{
+    $best = $keep;
+
+    foreach ($merged as $row) {
+        if (pg_contact_merge_membership_reach($row) > pg_contact_merge_membership_reach($best)) {
+            $best = $row;
+        }
+    }
+
+    $changed = array();
+
+    foreach (array('member_id', 'expiration_date', 'warning_expiration_date') as $column) {
+        if (array_key_exists($column, $keep) && array_key_exists($column, $best) && ((string) $best[$column] !== (string) $keep[$column])) {
+            $changed[$column] = (string) $best[$column];
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * The columns a merge writes to the contact that stays: its blank columns
+ * from the merged contacts (pg_contact_merge_filled_columns()), and the
+ * columns that only mean something together, taken together. Pure.
+ *
+ * @param array $keep
+ * @param array $merged  newest first
+ * @param array $exclude columns never written
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
+{
+    $together = array('member_id', 'expiration_date', 'warning_expiration_date');
+
+    return pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together))
+        + pg_contact_merge_membership($keep, $merged);
+}
+
+/**
  * Whether a contact's opt_in value for a subscription group is an opt-out.
  * The group rows are read with LEFT JOIN opt_in, so a contact without a row
  * reads NULL, which means subscribed everywhere else (pg_fs_subscribed(),
@@ -1232,7 +1301,7 @@ function merge_contacts($contacts, &$refused = 0)
                 // (newest first), as in the branch without an account below:
                 // the merged rows are deleted, so a phone, tax id or picture
                 // only they held would be lost.
-                $child_filled = pg_contact_merge_filled_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'timestamp', 'user'));
+                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'timestamp', 'user'));
                 // if the newest orphan is newer than the child then update the timestamp and last modified user
                 if ($orphans_to_merge[0]['timestamp'] > $child['timestamp']) {
                     $child['timestamp'] = $orphans_to_merge[0]['timestamp'];
@@ -1332,7 +1401,7 @@ function merge_contacts($contacts, &$refused = 0)
                 // the first value of the other orphans (newest first). An
                 // integer column at 0 counts as blank, so the picture's
                 // file_id is carried as well.
-                $remaining_orphans_fields_to_update = pg_contact_merge_filled_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'timestamp'));
+                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'timestamp'));
                 $delete_from_contacts_where_statement = '';
                 $delete_from_contacts_values = array();
                 $delete_from_contacts_contact_groups_xref_where_statement = '';
