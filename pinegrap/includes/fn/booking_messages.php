@@ -116,8 +116,10 @@ function pg_booking_message_times($start, $end, $zone, $date_code, $time_code)
 
     $time = $from->format($time_code);
 
+    // A whole day (23 to 25 hours) ends at the hour it starts: its end names
+    // its day, or the range reads as no time at all.
     if ((int) $end > (int) $start) {
-        $time .= ' – ' . $until->format($time_code);
+        $time .= ' – ' . (((int) $end - (int) $start >= 82800) ? $until->format($date_code) . ' ' : '') . $until->format($time_code);
     }
 
     return array(
