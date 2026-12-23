@@ -85,10 +85,16 @@ function mailchimp_sync() {
     // start until it was cleared by hand.
     try {
 
-        $response = mailchimp_sync_products();
+        // Nothing with a price while the shop moves to another base currency;
+        // the products it converts are sent afterwards by their timestamp.
+        $response = array('status' => 'success');
 
-        if ($response['status'] != 'error') {
-            $response = mailchimp_sync_orders();
+        if (!pg_base_move_waits()) {
+            $response = mailchimp_sync_products();
+
+            if ($response['status'] != 'error') {
+                $response = mailchimp_sync_orders();
+            }
         }
 
         // Site opt-outs are sent whatever the products and orders did: an order

@@ -395,10 +395,46 @@ function pg_supplier_feed_rates_note($changes)
 }
 
 /**
+ * Notes every feed that is on, one in the base currency too, once the shop's
+ * move to another base has carried the catalogue over: the prices are of the
+ * new base at its rates, so the old rate is the rate of now.
+ *
+ * @param string $base  the new base currency's code
+ * @return int feeds noted
+ */
+function pg_supplier_feed_rates_note_all($base)
+{
+    if (!pg_schema_has('supplier_feeds') || !pg_schema_has('supplier_feed_items')) {
+        return 0;
+    }
+
+    $waiting = array();
+    $rates = array();
+
+    foreach ((array) db_items("SELECT code, exchange_rate FROM currencies") as $row) {
+        $rates[strtoupper((string) $row['code'])] = (float) $row['exchange_rate'];
+    }
+
+    foreach ((array) db_items("SELECT id, currency FROM supplier_feeds WHERE status = 1") as $feed) {
+        $code = strtoupper(trim((string) $feed['currency']));
+        $rate = (($code === '') || ($code === strtoupper((string) $base))) ? 1.0 : ($rates[$code] ?? 0.0);
+        $waiting[(string) (int) $feed['id']] = array('old' => ($rate > 0) ? 1 / $rate : 0.0, 'after' => 0);
+    }
+
+    if ($waiting !== array()) {
+        @file_put_contents(pg_supplier_feed_rates_file(), json_encode($waiting), LOCK_EX);
+    }
+
+    return count($waiting);
+}
+
+/**
  * The job's reprice of the noted feeds within the deadline (F10): each
  * followed item with "Price from the feed" on gets its product's price worked
  * out again at today's rate. A feed in a pull waits for its end; a missing
- * file means the next pull does it instead.
+ * file means the next pull does it instead. All of them wait while the shop's
+ * move to another base currency has the catalogue under way, or a product
+ * would get the rate twice.
  *
  * @param float $deadline microtime
  * @return int products repriced
@@ -407,7 +443,7 @@ function pg_supplier_feed_reprice_tick($deadline)
 {
     $file = pg_supplier_feed_rates_file();
 
-    if (!is_file($file)) {
+    if (!is_file($file) || pg_base_move_waits()) {
         return 0;
     }
 
