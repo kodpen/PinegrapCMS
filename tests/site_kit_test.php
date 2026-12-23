@@ -75,6 +75,9 @@ function test_site_kit_pages_match_hello()
 	pg_assert_same(count(pg_site_kit_page_keys($all)), count($kit['pages']), 'each page once');
 	foreach ($made as $key => $p) {
 		$h = $by_key[$key];
+		// The search page is no support centre here: a name of its own.
+		$own = ($key === 'search') ? array('name' => lang('search'), 'title' => pg_site_kit_search_title()) : array();
+		$h = array_merge($h, $own);
 		foreach (array('name', 'folder', 'title', 'requires', 'search', 'sitemap', 'noindex', 'comments') as $field) {
 			pg_assert_same(isset($h[$field]) ? $h[$field] : null, isset($p[$field]) ? $p[$field] : null, $key . ': ' . $field);
 		}
@@ -115,6 +118,12 @@ function test_site_kit_page_trees()
 	$search = json_encode($made['search']['tree']);
 	pg_assert_true(strpos($search, '"templateWidget":"site_search"') !== false, 'the search page keeps its widget');
 	pg_assert_true(strpos($search, 'accordion') === false, 'without hello\'s questions');
+	pg_assert_true(preg_match('/"text":"' . pg_site_kit_search_title() . '"[^{}]*"tag":"h1"|"tag":"h1"[^{}]*"text":"' . pg_site_kit_search_title() . '"/', $search) === 1, 'the search page\'s heading says Search');
+	pg_assert_true(strpos($search, lang('Support Center')) === false, 'and nothing on it says Support Center');
+	$bands = $made['search']['tree']['children'][0]['children'];
+	pg_assert_same('site_search', isset($bands[1]['props']['templateWidget']) ? $bands[1]['props']['templateWidget'] : '', 'its starter brings a container, so it has no second one around it');
+	$bands = $made['contact']['tree']['children'][0]['children'];
+	pg_assert_same('section', isset($bands[1]['props']['tag']) ? $bands[1]['props']['tag'] : '', 'the contact form, which brings none, stands in a section');
 	$contact = json_encode($made['contact']['tree']);
 	pg_assert_true(strpos($contact, '"templateWidget":"contact_form"') !== false, 'the contact page keeps its form');
 	pg_assert_true(strpos($contact, 'mailto:') === false, 'without hello\'s sample address');

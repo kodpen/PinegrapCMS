@@ -172,6 +172,9 @@
         agent: { name: 'fl_kind_agent', group: 'system', into: true, out: ['done', 'failed'] },
         // An assistant's job leaves on how the job ended
         // (ws_step_assist_outcomes()).
+        // Pinegrap AI writes a post where the site keeps its posts
+        // (flow_post_box.php).
+        write_post: { name: 'fl_kind_write_post', group: 'assist', into: true, out: ['done', 'failed'] },
         assist: { name: 'fl_kind_assist', group: 'assist', into: true, out: ['changed', 'nothing', 'question', 'partial', 'rejected', 'failed'] },
         approval: { name: 'fl_kind_approval', group: 'people', into: true, out: ['approved', 'rejected', 'expired', 'withdrawn', 'failed'] },
         condition: { name: 'fl_kind_condition', group: 'logic', into: true, out: ['yes', 'no'] },
@@ -262,6 +265,7 @@
         ['contact_group', 'fl_kind_contact_group'],
         ['ai', 'fl_kind_ai'],
         ['agent', 'fl_kind_agent'],
+        ['write_post', 'fl_kind_write_post'],
         ['assist', 'fl_kind_assist'],
         ['approval', 'fl_kind_approval'],
         ['end', 'fl_add_end'],
@@ -891,6 +895,7 @@
             groups: steps.groups || [],
             no_order: !!steps.no_order,
             ai: !!steps.ai,
+            posts: steps.posts || [],
             sms: !!steps.sms,
             whatsapp: steps.whatsapp || null,
             agents: steps.agents || [],
@@ -1079,6 +1084,10 @@
 
         if (node.kind === 'ai') {
             return aiMeta(node);
+        }
+
+        if (node.kind === 'write_post') {
+            return postBoxMeta(node);
         }
 
         if (node.kind === 'split') {
@@ -4857,6 +4866,7 @@
         contact_group: [['contact', 'fl_group_contact', 200]],
         change: [['id', 'fl_change_id', 200]],
         ai: [['prompt', 'fl_ai_prompt', 4000], ['text', 'fl_ai_text', 20000]],
+        write_post: [['prompt', 'fl_post_box_prompt', 4000]],
         assist: [['instruction', 'fl_assist_instruction', 4000]],
         task_digest: [['subject', 'fl_email_subject', 250], ['intro', 'fl_digest_intro', 2000]],
         report: [['title', 'fl_report_title', 160]],
@@ -5917,7 +5927,8 @@
     // read (ws_flow_row_tables()),
     // a box that adds or changes a row only while there is one they change,
     // a box on customers who stopped ordering only to whoever reads orders
-    // and contacts (ws_flow_no_order_refusal()).
+    // and contacts (ws_flow_no_order_refusal()), a "Write a post" box only
+    // while Pinegrap AI is ready and there is a place they may write in.
     function paletteItems() {
         var mcp = stepLists().mcp.length > 0;
         var tables = stepLists().tables.length > 0;
@@ -5930,6 +5941,7 @@
                 && ((item[0] !== 'list_records') || (((FL.steps || {}).list_pages || []).length > 0))
                 && ((item[0] !== 'contact_group') || (stepLists().groups.length > 0))
                 && ((item[0] !== 'ai') || stepLists().ai)
+                && ((item[0] !== 'write_post') || (stepLists().ai && (stepLists().posts.length > 0)))
                 && ((item[0] !== 'sms') || stepLists().sms)
                 && ((item[0] !== 'whatsapp') || !!stepLists().whatsapp)
                 && ((item[0] !== 'agent') || (stepLists().agents.length > 0))
@@ -9979,6 +9991,10 @@
             aiFields(box, node);
         }
 
+        if (node.kind === 'write_post') {
+            postBoxFields(box, node);
+        }
+
         if (node.kind === 'agent') {
             agentFields(box, node);
         }
@@ -13463,6 +13479,12 @@
             box.appendChild(el('p', 'small fg-secondary', t('fl_ai_classes_help')));
         }
 
+        aiHoursField(box, node);
+    }
+
+    // The hours a box waits for Pinegrap AI's answer.
+    function aiHoursField(box, node) {
+        var config = node.config;
         var hours = el('input', 'pg-input pg-input-sm wsf-number');
 
         hours.type = 'number';
@@ -13475,6 +13497,68 @@
             refreshNode(node);
         });
         box.appendChild(field(t('fl_ai_closes'), hours, t('fl_ai_closes_help')));
+    }
+
+    // The name of the place a "Write a post" box writes in; '' for none
+    // chosen while the site has several.
+    function postBoxHome(config) {
+        var homes = stepLists().posts;
+        var home = homes.filter(function (item) { return item.id === config.home; })[0] || null;
+
+        if (config.home) {
+            return home ? home.name : '#' + config.home;
+        }
+
+        return (homes.length === 1) ? homes[0].name : '';
+    }
+
+    // Where it writes, and whether the post goes live unread.
+    function postBoxMeta(node) {
+        var place = postBoxHome(node.config) || t('fl_post_box_home_none');
+
+        return node.config.publish ? place + ' · ' + t('fl_post_box_live') : place;
+    }
+
+    // A "Write a post" box (flow_post_box.php): the place on the site it
+    // writes in, what the post is about (takes values), the switch that puts
+    // the post on the site unread, and the hours it waits for the answer.
+    // With one place to write in, a box that names none writes there.
+    function postBoxFields(box, node) {
+        var config = node.config;
+        var homes = stepLists().posts;
+        var options = homes.map(function (item) { return [item.id, item.name]; });
+
+        if (!config.home || (homes.length > 1)) {
+            options.unshift([0, t((homes.length === 1) ? 'fl_post_box_home_only' : 'fl_post_box_home_pick')]);
+        }
+
+        if (config.home && !homes.some(function (item) { return item.id === config.home; })) {
+            options.push([config.home, '#' + config.home]);
+        }
+
+        var pick = K.select(options, config.home || 0);
+        var publish = el('input', 'pg-checkbox');
+
+        pick.setAttribute('data-refocus', 'post-box-home-' + node.id);
+        pick.addEventListener('change', function () {
+            config.home = parseInt(pick.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_post_box_home'), pick, t('fl_post_box_home_help')));
+        box.appendChild(valueField(node, t('fl_post_box_prompt'), config.prompt || '', 4000, function (value) {
+            config.prompt = value;
+            refreshNode(node);
+        }, true, t('fl_post_box_prompt_help')));
+
+        publish.type = 'checkbox';
+        publish.checked = config.publish === true;
+        publish.setAttribute('data-refocus', 'post-box-publish-' + node.id);
+        publish.addEventListener('change', function () {
+            config.publish = publish.checked;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_post_box_publish'), publish, t('fl_post_box_publish_help')));
+        aiHoursField(box, node);
     }
 
     // The arms of a Split box, as the server keeps them.
@@ -16413,6 +16497,11 @@
             config = { group_id: (groups.length === 1) ? groups[0].id : 0, way: 'add', contact: '' };
         } else if (kind === 'ai') {
             config = { mode: 'write', prompt: '', text: '', classes: [], closes_in: 24 };
+        } else if (kind === 'write_post') {
+            var homes = stepLists().posts;
+
+            // The one place there is; a draft until a person switches it on.
+            config = { home: (homes.length === 1) ? homes[0].id : 0, prompt: '', publish: false, closes_in: 24 };
         } else if (kind === 'set_variable') {
             // The flow's only variable, if it has one, set.
             var declared = flowVariables();

@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-write-post-box
-description: The flow box "Write a post" (kind write_post, flow_post_box.php): settings, rights, what the model reads and answers, draft or live, one post a run, how it is held back
+description: The flow box "Write a post" (kind write_post, flow_post_box.php): settings, rights, what the model reads and answers, draft or live, one post a run
 ---
 
 ## What is it?
@@ -25,6 +25,6 @@ description: The flow box "Write a post" (kind write_post, flow_post_box.php): s
 - A record complete but not shown by its page is done with `live` 0, its sentence saying so. An article page saved but not published fails the box and names the draft. A run cancelled while the post was written names the post on the skipped box.
 
 ## Where is it offered?
-- Nowhere yet: `ws_flow_kinds_unfinished()` holds it out of the palette, "Describe it to AI", propose_flow, GET /workspace/flow-kinds and a patch, and `ws_flow_save_check()` refuses a draft that holds it. The step that adds its canvas form takes it off that list.
+- On the canvas, in the catalogues of Pinegrap AI, the API and MCP, and in the quick setup (System): `workspace-flows-write-post-canvas.md`, with the switch an assistant never turns on.
 
 Tests: `tests/workspace_flow_post_box_test.php`.

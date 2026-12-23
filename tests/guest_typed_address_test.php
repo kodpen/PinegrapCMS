@@ -86,10 +86,12 @@ function db_q($sql, $values = array()) {
 	else $GLOBALS['written'][] = preg_replace('/\s+/', ' ', trim($sql)) . ' ' . json_encode(array_values(array_filter($values)));
 	return false;
 }
-function db_items($sql) { return array(array('id' => 3, 'ship_to_name' => 'myself', 'address_1' => 'New Street 9')); }
+function db_items($sql) { return (strpos($sql, 'FROM address_book') !== false) ? array() : array(array('id' => 3, 'ship_to_name' => 'myself', 'address_1' => 'New Street 9')); }
 function db_values($sql) { return array(3); }
 function db_item($sql) { return (strpos($sql, 'FROM orders') !== false) ? $GLOBALS['order'] : array('id' => 9, 'contact_id' => 4, 'email' => $GLOBALS['account']); }
 function pg_vat_order_ready() { return true; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_software_languages() { return array('en' => 'English'); }
 function pg_ship_to_district_save($id, $district, $country, $city) { $GLOBALS['written'][] = 'district ' . $id . $district; }
 function update_order_item_taxes() { $GLOBALS['written'][] = 'taxes'; }
 require PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php';

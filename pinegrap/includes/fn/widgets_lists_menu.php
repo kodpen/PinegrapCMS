@@ -95,6 +95,32 @@ function pg_menu_shown_current_id($items, $page_id, $can_view = null, $offline =
     return $current;
 }
 
+/**
+ * A menu item's stored address, whole: where every reader of
+ * menu_items.link_url takes it from. A row stored before the save made it
+ * whole may lack its start: a browser read "about-us" against the page shown
+ * (/blog/about-us on /blog/post) and "www.example.com" as a page of this
+ * site. The first gets the site's path, the second https://. An address that
+ * leads right as it is stays letter for letter: one with a scheme, a path,
+ * an anchor, a query, {path}, ./ and ../, and a backslash, which a browser
+ * reads as a slash. Pure.
+ *
+ * @param string $url
+ * @param string $path  the site's path, ending with /
+ * @return string
+ */
+function pg_menu_item_url_whole($url, $path)
+{
+    $url  = (string) $url;
+    $bare = trim($url);
+
+    if (($bare === '') || preg_match('~^(?:[/\\\\#?.{]|[a-z][a-z0-9+.-]*:)~i', $bare)) {
+        return $url;
+    }
+
+    return ((stripos($bare, 'www.') === 0) ? 'https://' : (string) $path) . $bare;
+}
+
 // The rows of a menu, by the id of the item they sit under (0: the top
 // level), in the menu's order: what the menu widget's main loop and its
 // lists draw. $items: the menu's rows as pg_menu_tree() reads them (id,
@@ -105,7 +131,7 @@ function pg_menu_shown_current_id($items, $page_id, $can_view = null, $offline =
 // null: none is) that the visitor may not view ($can_view(folder id), null:
 // every page may be viewed), is left out with everything under it; the address is the page's (its name
 // encoded as a path: it may hold ?, # or %), else the
-// URL, else '#'; a new window, with rel noopener, only for an item that
+// URL (pg_menu_item_url_whole()), else '#'; a new window, with rel noopener, only for an item that
 // links somewhere. The
 // item of the page shown is pg_menu_shown_current_id()'s; the
 // items above it hold it. $name_of translates a name (null: as stored).
@@ -145,7 +171,7 @@ function pg_sw_list_menu_rows($items, $page_id, $can_view = null, $name_of = nul
                 continue;
             }
             $walk($id);
-            $url  = isset($item['link_url']) ? (string)$item['link_url'] : '';
+            $url  = pg_menu_item_url_whole($item['link_url'] ?? '', defined('PATH') ? PATH : '/');
             $href = ($page !== '') ? $base . encode_url_path($page) : (($url !== '') ? $url : '');
             $target = ($href !== '' && isset($item['link_target']) && $item['link_target'] === 'New Window') ? '_blank' : '';
             $name = isset($item['name']) ? (string)$item['name'] : '';

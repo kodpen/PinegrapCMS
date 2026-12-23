@@ -14,7 +14,7 @@ description: Palette lists from the keyboard: focusable rows Enter/Space insert,
 - The Shared/System "Site-wide" toggle redraws its list; `_paletteToggleFocus` hands focus to the redrawn toggle (the Shared list redraws after a request). The static "In this design" and "New" headings do not fold and stay plain.
 
 ## What else is named or reachable?
-- The two search inputs are named Search components / Search blocks, both clear buttons Clear search, the Recently Used clear button Clear.
+- The four search inputs are named by their list (Search components, Search blocks, Search shared components, Search system widgets), their clear buttons Clear search, the Recently Used clear button Clear.
 - The bulk-select box is the v6 `check` class and the row's only tab stop in select mode (the row goes to `tabindex=-1`). The guard lets a click on the box keep its default: a cancelled checkbox click puts the box back after `pick()` set it, so it used to show the opposite of the selection.
 - `_sdPalTipWire()` shows the description card on `focusin` after the same pause as hover and hides it on `focusout`; Escape on a row hides it.
 - `style_designer.css`: `:focus-visible` rings on rows, header toggles and the clear buttons.

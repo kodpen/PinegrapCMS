@@ -23,7 +23,8 @@
  * The head's eye button is "Watch my screen": off until the person presses
  * it, kept for the session as the chosen assistant is. While it is on, the
  * Context row shows "Watching this screen" with Stop, and each line sent
- * carries the screen's text (pgAssistantWatch, pg_assistant_watch.js).
+ * carries the screen's text (pgAssistantWatch, pg_assistant_watch.js) and
+ * the fields an answer may fill (pgAssistantFill, pg_assistant_fill.js).
  *
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
@@ -128,6 +129,11 @@
         // The screen's text as it stands now; '' while the switch is off.
         function screenText() {
             return (watching && window.pgAssistantWatch) ? pgAssistantWatch.read(column, watchWords) : "";
+        }
+
+        // The screen's fields an answer may fill; '' while the switch is off.
+        function screenForm() {
+            return (watching && window.pgAssistantFill) ? pgAssistantFill.form(column) : "";
         }
 
         // "Also as a picture" (the switch's menu): this tab shared by the
@@ -537,6 +543,11 @@
                         var text = screenText();
                         var frame = text ? screenPicture() : "";
                         var sent = text ? {screen_view: text} : {};
+                        var fields = text ? screenForm() : "";
+
+                        if (fields) {
+                            sent.screen_form = fields;
+                        }
 
                         if (frame) {
                             sent.screen_picture = frame;
@@ -548,13 +559,21 @@
                         return screenText().length;
                     },
                     // An assistant looking at the screen again while it
-                    // works gets the text as the screen stands now.
+                    // works gets the text as the screen stands now, and the
+                    // fields that may be filled on it.
                     look: function () {
-                        return screenText();
+                        var text = screenText();
+
+                        return text ? {text: text, form: screenForm()} : "";
                     },
                     // With "Also as a picture", a frame beside it.
                     lookPicture: function () {
                         return screenPicture();
+                    },
+                    // The values an answer writes into this screen, and
+                    // their card (pg_assistant_fill.js).
+                    under: function (item) {
+                        return window.pgAssistantFill ? pgAssistantFill.under(item, column, pgAssistantTalk.send) : null;
                     },
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.

@@ -10,6 +10,7 @@ module: record_old_address
 
 ## When is an old name kept?
 - Only for a complete record whose earlier name was not empty and differs from the new one (`pg_record_old_address_kept()`). A draft was never on the site.
+- A complete record made incomplete keeps the name it leaves with (`pg_record_old_address_taken_off()`, from `pg_record_revision_after()` for a collection, from the list's Status for any form), so a title changed before it comes back loses no address. Before, that rename was a draft's and the old address answered 404.
 - One row per name of a record. At most 20 a record (`PG_RECORD_OLD_ADDRESS_MAX`): the oldest go.
 - There is no backfill: names are kept from the upgrade on. Import redirects stay short links (`import-redirects.md`).
 

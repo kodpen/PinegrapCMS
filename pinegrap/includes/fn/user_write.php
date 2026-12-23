@@ -379,7 +379,8 @@ function pg_user_create($fields, $editor_id)
 /**
  * Sends a new account its "New Account" mail: the single-use set password
  * link and, when the account reaches the panel or has a start page, where to
- * sign in. The mail never carries a password.
+ * sign in. The mail never carries a password. An account that reaches the
+ * panel reads it in the panel's language, anyone else in the site's.
  *
  * @param int $user_id
  * @param array $fields  As the account was created
@@ -387,7 +388,8 @@ function pg_user_create($fields, $editor_id)
  */
 function pg_user_new_account_mail($user_id, $fields)
 {
-    $login = '';
+    $login_url = '';
+    $panel = false;
 
     // An administrator, designer or manager, a user with edit rights or a
     // panel right is sent to the panel; anyone else to their start page.
@@ -419,14 +421,11 @@ function pg_user_new_account_mail($user_id, $fields)
             defined('ERP_ENABLED') && ERP_ENABLED
         ) ? 'erp_accountant.php' : '';
 
-        $login =
-            lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $screen . "\n";
+        $panel = true;
+        $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $screen;
 
     } elseif (!empty($fields['home_page'])) {
-        $login =
-            lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($fields['home_page'])) . "\n";
+        $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($fields['home_page']));
     }
 
     // The link works for whoever reads it, so the e-mail is 'secret': a
@@ -434,12 +433,19 @@ function pg_user_new_account_mail($user_id, $fields)
     // delivery-failed notice.
     $set_password_url = pg_set_password_link_issue($user_id) ? pg_set_password_link($user_id) : '';
 
+    $build = function () use ($fields, $set_password_url, $login_url) {
+        $login = ($login_url !== '') ? lang('Login') . ':' . "\n" . $login_url . "\n" : '';
+
+        return array(lang('New Account'), pg_new_user_email_body($fields['email'] ?? '', $set_password_url, $login));
+    };
+    list($subject, $body) = $panel ? pg_staff_lang($build) : pg_site_lang($build);
+
     $sent = (bool) email(array(
         'to' => $fields['email'] ?? '',
         'from_name' => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject' => lang('New Account'),
-        'body' => pg_new_user_email_body($fields['email'] ?? '', $set_password_url, $login),
+        'subject' => $subject,
+        'body' => $body,
         'secret' => true));
 
     return array('sent' => $sent, 'set_password_url' => $set_password_url);

@@ -830,7 +830,7 @@ function pg_design_ai_check_left($row, $state)
             continue;
         }
 
-        $brief = pg_design_ai_check_brief(pg_design_ai_check($tree, $result['tree']));
+        $brief = pg_design_ai_check_brief(pg_design_ai_check($tree, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
 
         if ($brief !== '') {
             $out[] = 'page ' . (int) $page['page_id'] . ': ' . $brief . '.';

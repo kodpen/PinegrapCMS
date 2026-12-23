@@ -96,6 +96,23 @@ function test_site_plan_kit_access()
 	}
 }
 
+// The search page's row is named Search, with an address from that name,
+// and every other row by the title its page has.
+function test_site_plan_kit_names_match_pages()
+{
+	$parts = array_keys(pg_site_kit_parts());
+	$rows = _site_plan_kit_rows($parts, array());
+	pg_assert_same(pg_site_kit_search_title(), _site_plan_kit_row($rows, 'search')['name']);
+	pg_assert_same(lang('search'), _site_plan_kit_row($rows, 'search')['address']);
+
+	$kit = pg_site_kit_template(_tpl_threads_tpl(pg_site_kit_source_id()), $parts);
+	$names = pg_site_plan_kit_names();
+	foreach ($kit['pages'] as $p) {
+		if ($p['key'] === 'logout') continue; // "Log Out" and "Logout", one word in Turkish
+		pg_assert_same((string) $p['title'], $names[$p['key']], $p['key'] . ': the row names the page as it is titled');
+	}
+}
+
 // A plan page that stands for a kit page is named by its address; the
 // first one only.
 function test_site_plan_kit_stands()

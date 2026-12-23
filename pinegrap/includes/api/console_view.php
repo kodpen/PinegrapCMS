@@ -77,6 +77,7 @@ function api_console_group_labels() {
 		// modules.php); without a line here they showed the bare route prefix.
 		'design'         => lang('Page Design Studio'),
 		'auth'           => lang('Sign-in'),
+		'storefront'     => lang('Storefront'),
 		'devices'        => lang('Devices'),
 		'notifications'  => lang('Notifications'),
 		'push'           => lang('Push notifications'),

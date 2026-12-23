@@ -17,8 +17,8 @@ module: image_editor_unkept
 - Until a save keeps the layers the canvas counts as unsaved (`unkept` in `pg_image_editor.js`): the head says "Unsaved changes", Close asks before it drops them, and Save writes again with nothing changed.
 - Save as a copy, Save to Files from a channel, the sizes made by Resize and the pages of "Open a design file" say it too, at their end.
 
-## Which saves do not say it yet?
-- A canvas sent to a channel or saved for a note (`workspace_file_save.php`, `ws_canvas_keep()`): issue #18803.
+## And a canvas sent to a channel or saved for a note?
+- It says it on the screen that opened the editor, which has closed, in a sentence of its own: `docs/memory/workspace/canvas-sent-layers-word.md`.
 
 ## Why?
 - The answer of the keep was not read: a document over the limit, or with a picture inside an SVG, was written as flat pixels, its words left the translation, and the editor said "Saved". The layers were gone when the canvas was opened again.

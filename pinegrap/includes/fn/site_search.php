@@ -310,7 +310,133 @@ function pg_search_fulltext_items($sql, array $params)
     $items = array();
     while ($row = mysqli_fetch_assoc($result)) $items[] = $row;
     mysqli_free_result($result);
-    return $items;
+    return pg_search_items_open($items);
+}
+
+/**
+ * The record a search_items row's address names below its page: array('code'
+ * => reference code) for ?r=, array('name' => address name) for
+ * <page>/<name>, null for any other address (the page itself, an event, a
+ * file). Pure.
+ *
+ * @param string $url       search_items.url
+ * @param string $page_name the name of the row's page
+ * @return array|null
+ */
+function pg_search_item_record($url, $page_name)
+{
+    $url = (string) $url;
+    $code = pg_search_index_record_code($url);
+    if ($code !== '') return array('code' => $code);
+    $base = encode_url_path((string) $page_name) . '/';
+    if ((string) $page_name === '' || strpos($url, $base) !== 0) return null;
+    $name = (string) substr($url, strlen($base));
+    if ($name === '' || strpbrk($name, '/?#') !== false) return null;
+    return array('name' => mb_strtolower(rawurldecode($name), 'UTF-8'));
+}
+
+/**
+ * The rows of a search whose record can still be opened: a row naming a
+ * record of a page in $open stays only when that record is listed there.
+ * Rows of other pages stay. Pure.
+ *
+ * @param array $items   search_items rows with 'url' and 'page_id'
+ * @param array $names   page id => page name
+ * @param array $open    page id => array('codes' => code => true,
+ *                       'names' => address name => true)
+ * @return array
+ */
+function pg_search_items_keep_open(array $items, array $names, array $open)
+{
+    $out = array();
+    foreach ($items as $item) {
+        $page_id = isset($item['page_id']) ? (int) $item['page_id'] : 0;
+        if (isset($open[$page_id], $names[$page_id])) {
+            $record = pg_search_item_record(isset($item['url']) ? $item['url'] : '', $names[$page_id]);
+            if (isset($record['code']) && !isset($open[$page_id]['codes'][$record['code']])) continue;
+            if (isset($record['name']) && !isset($open[$page_id]['names'][$record['name']])) continue;
+        }
+        $out[] = $item;
+    }
+    return $out;
+}
+
+/**
+ * The record views of a page built in the visual editor: form page id =>
+ * the view's settings, the first view of each form.
+ *
+ * @param int $page_id
+ * @return array
+ */
+function pg_search_page_record_views($page_id)
+{
+    $views = array();
+    foreach (pg_sw_page_widgets($page_id) as $widget) {
+        if (!isset($widget['cfg']['regionType']) || $widget['cfg']['regionType'] !== 'form_item_view') continue;
+        $form_page_id = pg_sw_form_widget_form_page_id($widget['cfg']);
+        if ($form_page_id > 0 && !isset($views[$form_page_id])) $views[$form_page_id] = $widget['cfg'];
+    }
+    return $views;
+}
+
+/**
+ * The rows of a search without the records deleted, taken off the site or
+ * filtered out of their record page since the index was built: the index
+ * lets them go only with its next full pass, a day later at most, and until
+ * then the row led to "not found". Read for the pages built in the visual
+ * editor whose record view names the records, one query a view; an earlier
+ * address name still counts, as its address answers with a redirect.
+ *
+ * @param array $items search_items rows
+ * @return array
+ */
+function pg_search_items_open(array $items)
+{
+    $page_ids = array();
+    foreach ($items as $item) {
+        if (!empty($item['page_id'])) $page_ids[(int) $item['page_id']] = (int) $item['page_id'];
+    }
+    if (!$page_ids || !function_exists('pg_sw_page_widgets')) return $items;
+
+    $names = array();
+    foreach (db_items("SELECT page_id, page_name FROM page WHERE page_type = 'standard' AND page_id IN (" . implode(',', $page_ids) . ")") as $page) {
+        $names[(int) $page['page_id']] = (string) $page['page_name'];
+    }
+
+    $asked = array();
+    foreach ($items as $item) {
+        $page_id = isset($item['page_id']) ? (int) $item['page_id'] : 0;
+        $record = isset($names[$page_id]) ? pg_search_item_record($item['url'], $names[$page_id]) : null;
+        if (isset($record['code'])) $asked[$page_id]['codes'][$record['code']] = "'" . e($record['code']) . "'";
+        if (isset($record['name'])) $asked[$page_id]['names'][$record['name']] = "'" . e($record['name']) . "'";
+    }
+
+    $open = array();
+    foreach ($asked as $page_id => $wanted) {
+        foreach (pg_search_page_record_views($page_id) as $form_page_id => $view_cfg) {
+            if (!isset($open[$page_id])) $open[$page_id] = array('codes' => array(), 'names' => array());
+
+            $filter = pg_sw_record_filter_clause($form_page_id, pg_sw_record_view_filters($view_cfg), $page_id, true);
+            $where = "forms.page_id = '" . (int) $form_page_id . "' AND forms.complete = 1";
+            $match = array();
+            if (!empty($wanted['codes'])) $match[] = 'forms.reference_code IN (' . implode(',', $wanted['codes']) . ')';
+            if (!empty($wanted['names'])) $match[] = 'forms.address_name IN (' . implode(',', $wanted['names']) . ')';
+            foreach (db_items("SELECT forms.reference_code, forms.address_name FROM forms " . $filter['join'] . "
+                WHERE $where AND (" . implode(' OR ', $match) . ')' . $filter['where']) as $row) {
+                $open[$page_id]['codes'][(string) $row['reference_code']] = true;
+                $open[$page_id]['names'][mb_strtolower((string) $row['address_name'], 'UTF-8')] = true;
+            }
+            if (!empty($wanted['names']) && function_exists('pg_record_old_address_ready') && pg_record_old_address_ready()) {
+                foreach (db_items("SELECT form_old_address.address_name FROM form_old_address
+                    INNER JOIN forms ON forms.id = form_old_address.form_id AND forms.page_id = form_old_address.page_id " . $filter['join'] . "
+                    WHERE $where AND form_old_address.address_name IN (" . implode(',', $wanted['names']) . ')' . $filter['where']) as $row) {
+                    $open[$page_id]['names'][mb_strtolower((string) $row['address_name'], 'UTF-8')] = true;
+                }
+            }
+        }
+    }
+
+    return $open ? pg_search_items_keep_open($items, $names, $open) : $items;
 }
 
 /**
@@ -834,9 +960,129 @@ function pg_search_index_delta_pages($pages, $rows)
 }
 
 /**
+ * The records of one page indexed at their address names that the delta
+ * stage re-indexes: each changed after its row was written, and each whose
+ * row still stands at a name it had before. Pure.
+ *
+ * @param array $rows  address name => the row's timestamp
+ * @param array $live  forms rows of today's names (reference_code,
+ *                     address_name, last_modified_timestamp)
+ * @param array $old   rows of earlier names (old_name, reference_code,
+ *                     address_name: today's), newest first
+ * @return array records (reference code => true), moved (earlier name =>
+ *               array(reference_code, address_name))
+ */
+function pg_search_index_delta_named(array $rows, array $live, array $old)
+{
+    $out = array('records' => array(), 'moved' => array());
+    $taken = array();
+
+    foreach ($live as $form) {
+        $name = mb_strtolower((string) $form['address_name'], 'UTF-8');
+        $taken[$name] = true;
+
+        if (isset($rows[$name]) && ((int) $form['last_modified_timestamp'] > (int) $rows[$name])) {
+            $out['records'][(string) $form['reference_code']] = true;
+        }
+    }
+
+    foreach ($old as $form) {
+        $name = mb_strtolower((string) $form['old_name'], 'UTF-8');
+
+        // A name another record has today is that record's row.
+        if (!isset($rows[$name]) || isset($taken[$name]) || isset($out['moved'][$name]) || ((string) $form['address_name'] === '')) {
+            continue;
+        }
+
+        $out['records'][(string) $form['reference_code']] = true;
+        $out['moved'][$name] = array('reference_code' => (string) $form['reference_code'], 'address_name' => (string) $form['address_name']);
+    }
+
+    return $out;
+}
+
+/**
+ * The records indexed at their address names (/<page>/<name>) that changed
+ * since their row, for the pages built in the visual editor. The row of a
+ * renamed record moves to its address of today first, so the delta stage
+ * writes that row and the record is not listed twice until the full pass.
+ *
+ * @return array reference code => true
+ */
+function pg_search_index_delta_named_targets()
+{
+    $pages = array();
+
+    foreach (db_items(
+        "SELECT search_items.url, search_items.timestamp, search_items.page_id, page.page_name
+        FROM search_items
+        INNER JOIN page ON (page.page_id = search_items.page_id) AND (page.page_type = 'standard')
+        WHERE (search_items.url LIKE '%/%') AND (search_items.url NOT LIKE '%?%')") as $row) {
+        $record = pg_search_item_record($row['url'], $row['page_name']);
+
+        if (isset($record['name'])) {
+            $pages[(int) $row['page_id']]['name'] = (string) $row['page_name'];
+            $pages[(int) $row['page_id']]['rows'][$record['name']] = (int) $row['timestamp'];
+            $pages[(int) $row['page_id']]['urls'][$record['name']] = (string) $row['url'];
+        }
+    }
+
+    $codes = array();
+    $old_ready = function_exists('pg_record_old_address_ready') && pg_record_old_address_ready();
+
+    foreach ($pages as $page_id => $page) {
+        $forms = array_keys(pg_search_page_record_views($page_id));
+
+        if (!$forms) {
+            continue;
+        }
+
+        $in_forms = "forms.page_id IN (" . implode(', ', array_map('intval', $forms)) . ") AND (forms.complete = 1)";
+
+        foreach (array_chunk($page['rows'], 500, true) as $rows) {
+            $names = array();
+
+            foreach (array_keys($rows) as $name) {
+                $names[] = "'" . e((string) $name) . "'";
+            }
+
+            $names = implode(', ', $names);
+            $found = pg_search_index_delta_named(
+                $rows,
+                (array) db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"),
+                $old_ready ? (array) db_items(
+                    "SELECT form_old_address.address_name AS old_name, forms.reference_code, forms.address_name
+                    FROM form_old_address
+                    INNER JOIN forms ON (forms.id = form_old_address.form_id) AND (forms.page_id = form_old_address.page_id)
+                    WHERE $in_forms AND (form_old_address.address_name IN ($names))
+                    ORDER BY form_old_address.id DESC") : array());
+
+            $codes += $found['records'];
+
+            foreach ($found['moved'] as $name => $record) {
+                $from = $page['urls'][$name];
+                $to = pg_sw_search_index_record_url($page['name'], $record['reference_code'], $record['address_name'], true);
+
+                if (($to === '') || ($to === $from)) {
+                    continue;
+                }
+
+                if (db_value("SELECT COUNT(*) FROM search_items WHERE url = '" . e($to) . "'")) {
+                    db("DELETE FROM search_items WHERE url = '" . e($from) . "'");
+                } else {
+                    db("UPDATE search_items SET url = '" . e($to) . "' WHERE url = '" . e($from) . "'");
+                }
+            }
+        }
+    }
+
+    return $codes;
+}
+
+/**
  * The reference code a record's indexed address carries in ?r=, '' when it
- * carries none (a record indexed at its address name waits for the full
- * pass). Pure.
+ * carries none (a record at its address name:
+ * pg_search_index_delta_named_targets()). Pure.
  *
  * @param string $url
  * @return string
@@ -880,7 +1126,7 @@ function pg_search_index_delta_records($rows, $forms)
 /**
  * What the delta stage re-indexes now: the pages of the index's scope whose
  * own row is older than the page's last change, and the reference codes of
- * the records whose ?r= row is older than the record's last change.
+ * the records whose row is older than the record's last change.
  *
  * @return array pages (int[]), records (reference code => true)
  */
@@ -938,7 +1184,7 @@ function pg_search_index_delta_targets()
 
     return array(
         'pages'   => pg_search_index_delta_pages($pages, $page_rows),
-        'records' => pg_search_index_delta_records($record_rows, $forms),
+        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets(),
     );
 }
 
@@ -1372,11 +1618,13 @@ function pg_article_suggest_query($raw)
  * catalog item, at most $limit; the excerpt cut to 160 characters. Raw
  * values: the script writes them as text. Pure.
  *
- * @param array $found ['featured' => rows, 'pages' => rows]
- * @param int   $limit
+ * @param array         $found   ['featured' => rows, 'pages' => rows]
+ * @param int           $limit
+ * @param callable|null $address turns a row's address into the one offered
+ *                               (pg_article_suggest_address())
  * @return array[] ['title', 'url', 'excerpt']
  */
-function pg_article_suggest_rows(array $found, $limit)
+function pg_article_suggest_rows(array $found, $limit, $address = null)
 {
     $rows = array();
     $seen = array();
@@ -1393,12 +1641,27 @@ function pg_article_suggest_rows(array $found, $limit)
             if (mb_strlen($excerpt, 'UTF-8') > 160) $excerpt = rtrim(mb_substr($excerpt, 0, 160, 'UTF-8')) . '…';
             $rows[] = array(
                 'title'   => isset($r['title']) ? (string) $r['title'] : '',
-                'url'     => $url,
+                'url'     => ($address !== null) ? (string) call_user_func($address, $url) : $url,
                 'excerpt' => $excerpt,
             );
         }
     }
     return $rows;
+}
+
+/**
+ * A suggestion's address in the language the form's page is in: the answer
+ * is no page, whose links get the language's directory on their way out
+ * (pg_tr_rewrite_links()).
+ *
+ * @param string $url root-relative
+ * @return string
+ */
+function pg_article_suggest_address($url)
+{
+    if (!pg_tr_active() || (string) pg_tr_language() === '') return (string) $url;
+    pg_tr_load();
+    return html_entity_decode(pg_tr_rewrite_url(h($url), pg_tr_prefix(pg_tr_language()), true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
 /**

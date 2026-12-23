@@ -16,7 +16,6 @@ module: variant_set_members, order_reorder
 - In the code: marketplace orders match by the listing's own code first, sales figures group by product id.
 
 ## What was left?
-- The designed page's quantity box keeps the stock of the first variant as its limit (#18847).
 - Renaming an option does not touch the variants' Product Names and codes, which hold the old word from their creation; the operator changes them on each product.
 
 Related: docs/memory/commerce/variant-set-members-hunt.md, docs/memory/commerce/product-off-sale-hunt.md

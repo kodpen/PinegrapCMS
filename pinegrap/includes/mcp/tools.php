@@ -25,6 +25,8 @@ if (!defined('PG_MCP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
+
 // Whether a route is offered as a tool at all, whoever asks.
 //
 // Signing in, push registration and the API's own description are about the
@@ -592,6 +594,98 @@ function pg_mcp_closed_tool_refusal($schema, $scopes, $agent, $name, $field = nu
 
 }
 
+// The tools a caller lacks a permission for, by tool name: the route with
+// 'missing', its entry of $map (api_missing_map()). Only routes that are
+// tools are here, so no answer names one that does not exist.
+function pg_mcp_missing_tools($schema, $map) {
+
+	$tools = array();
+
+	foreach ((array)$schema as $route) {
+
+		if (!isset($route['id'], $map[(string)$route['id']]) || !pg_mcp_route_is_offered($route)) {
+
+			continue;
+
+		}
+
+		$name = pg_mcp_tool_name($route['id']);
+
+		if (!isset($tools[$name])) {
+
+			$tools[$name] = array('missing' => $map[(string)$route['id']]) + $route;
+
+		}
+
+	}
+
+	return $tools;
+
+}
+
+// pg_mcp_missing_tools() for this request's caller.
+function pg_mcp_caller_missing_tools() {
+
+	return pg_mcp_missing_tools(api_schema(), api_missing_caller());
+
+}
+
+// Tools of pg_mcp_missing_tools() as an answer lists them: a row for each
+// permission, with where a person ticks it and the tools that need it.
+function pg_mcp_missing_rows($tools) {
+
+	$rows = array();
+
+	foreach ($tools as $name => $route) {
+
+		$entry = $route['missing'];
+
+		if (!isset($rows[$entry['permission']])) {
+
+			$rows[$entry['permission']] = array(
+				'permission' => $entry['permission'],
+				'label'      => $entry['label'],
+				'where'      => $entry['where'],
+				'tools'      => array()
+			);
+
+		}
+
+		$rows[$entry['permission']]['tools'][] = (string)$name;
+
+	}
+
+	return array_values($rows);
+
+}
+
+// The refusal of $name to a caller that lacks its permission, as
+// array(status, code, message, field), or null for any other name.
+function pg_mcp_missing_tool_refusal($tools, $name, $field = null) {
+
+	if (!isset($tools[$name])) {
+
+		return null;
+
+	}
+
+	$entry = $tools[$name]['missing'];
+
+	return array(403, 'insufficient_scope', 'This tool needs the permission ' . $entry['label'] . ' (' . $entry['permission'] . '), which this connection lacks. ' . $entry['where'], $field);
+
+}
+
+// Why $name is no tool of this request's caller: closed to an app connected
+// by sign-in, or behind a permission the caller lacks. Null for a name that
+// is no tool at all.
+function pg_mcp_caller_tool_refusal($name, $field = null) {
+
+	$closed = pg_mcp_caller_closed_tool_refusal($name, $field);
+
+	return ($closed !== null) ? $closed : pg_mcp_missing_tool_refusal(pg_mcp_caller_missing_tools(), $name, $field);
+
+}
+
 // The refusal of $name to this request's caller as a tool closed to a sign-in
 // connection (pg_mcp_closed_tool_refusal()), or null.
 function pg_mcp_caller_closed_tool_refusal($name, $field = null) {
@@ -659,7 +753,7 @@ function pg_mcp_tool_call($id, $params, $modern) {
 
 	$routes = pg_mcp_routes();
 
-	$closed = isset($routes[$name]) ? null : pg_mcp_caller_closed_tool_refusal($name);
+	$closed = isset($routes[$name]) ? null : pg_mcp_caller_tool_refusal($name);
 
 	if ($closed !== null) {
 
@@ -817,10 +911,11 @@ function pg_mcp_is_compact() {
 
 }
 
-// How many names tools_find answers and tools_describe takes at most.
+// How many names tools_find answers and tools_describe takes at most, and
+// how many of the tools the caller lacks tools_find names.
 function pg_mcp_compact_limits() {
 
-	return array('find' => 20, 'describe' => 5);
+	return array('find' => 20, 'describe' => 5, 'missing' => 10);
 
 }
 
@@ -947,7 +1042,7 @@ function pg_mcp_compact_meta_tools($areas) {
 		array(
 			'name'        => 'tools_find',
 			'title'       => 'Find tools',
-			'description' => 'Find the site\'s tools by words, an area or both: answers at most ' . $limits['find'] . ' tool names, best match first, with the first sentence of each, and more true when there are others. Then read the ones you need with tools_describe.',
+			'description' => 'Find the site\'s tools by words, an area or both: answers at most ' . $limits['find'] . ' tool names, best match first, with the first sentence of each, and more true when there are others; missing names tools this connection has no permission for, and where the person ticks it. Then read the ones you need with tools_describe.',
 			'inputSchema' => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -1038,10 +1133,56 @@ function pg_mcp_find_words($words) {
 // areas when it is ''), ranked by how many of the words their name, summary
 // or description holds (the name counting most), then by name. With no words
 // every tool of the area is a match, by name. Answers array('tools' =>
-// list of name and description, 'more' => bool).
-function pg_mcp_compact_find($routes, $words, $area) {
+// list of name and description, 'more' => bool), and 'missing' when a tool of
+// $missing, one the caller lacks a permission for, matches at least as many of
+// the words as the best tool it holds.
+function pg_mcp_compact_find($routes, $words, $area, $missing = array()) {
 
 	$words = pg_mcp_find_words($words);
+
+	$ranked = pg_mcp_compact_rank($routes, $words, $area);
+
+	$limits = pg_mcp_compact_limits();
+
+	$tools = array();
+
+	foreach (array_slice($ranked, 0, $limits['find']) as $row) {
+
+		$tool = pg_mcp_tool_from_route($row[3]);
+
+		$tools[] = array('name' => $tool['name'], 'description' => pg_mcp_tool_first_sentence($tool['description']));
+
+	}
+
+	$answer = array('tools' => $tools, 'more' => count($ranked) > $limits['find']);
+
+	$best = empty($ranked) ? 0 : $ranked[0][0];
+
+	$lacking = array();
+
+	foreach (pg_mcp_compact_rank($missing, $words, $area) as $row) {
+
+		if (($row[0] >= $best) && (count($lacking) < $limits['missing'])) {
+
+			$lacking[$row[2]] = $row[3];
+
+		}
+
+	}
+
+	if (!empty($lacking)) {
+
+		$answer['missing'] = pg_mcp_missing_rows($lacking);
+
+	}
+
+	return $answer;
+
+}
+
+// The routes of $routes that match, best first: a list of array(words
+// matched, score, tool name, route).
+function pg_mcp_compact_rank($routes, $words, $area) {
 
 	$ranked = array();
 
@@ -1105,19 +1246,7 @@ function pg_mcp_compact_find($routes, $words, $area) {
 
 	});
 
-	$limits = pg_mcp_compact_limits();
-
-	$tools = array();
-
-	foreach (array_slice($ranked, 0, $limits['find']) as $row) {
-
-		$tool = pg_mcp_tool_from_route($row[3]);
-
-		$tools[] = array('name' => $tool['name'], 'description' => pg_mcp_tool_first_sentence($tool['description']));
-
-	}
-
-	return array('tools' => $tools, 'more' => count($ranked) > $limits['find']);
+	return $ranked;
 
 }
 
@@ -1136,14 +1265,25 @@ function pg_mcp_compact_run_with($route) {
 }
 
 // tools_describe: each named tool's description and input schema, and the
-// names that are none of the caller's tools.
-function pg_mcp_compact_describe($routes, $names) {
+// names that are none of the caller's tools: missing for those behind a
+// permission the caller lacks, unknown for the rest.
+function pg_mcp_compact_describe($routes, $names, $missing = array()) {
 
 	$tools = array();
 
 	$unknown = array();
 
+	$lacking = array();
+
 	foreach ($names as $name) {
+
+		if (!isset($routes[$name]) && isset($missing[$name])) {
+
+			$lacking[$name] = $missing[$name];
+
+			continue;
+
+		}
 
 		if (!isset($routes[$name])) {
 
@@ -1164,7 +1304,15 @@ function pg_mcp_compact_describe($routes, $names) {
 
 	}
 
-	return array('tools' => $tools, 'unknown' => $unknown);
+	$answer = array('tools' => $tools, 'unknown' => $unknown);
+
+	if (!empty($lacking)) {
+
+		$answer['missing'] = pg_mcp_missing_rows($lacking);
+
+	}
+
+	return $answer;
 
 }
 
@@ -1175,9 +1323,11 @@ function pg_mcp_compact_describe($routes, $names) {
 // limit and log - or array('refuse' => array(status, code, message, field)).
 // $closed, when given, is a callable answering, for a name the caller is
 // refused as a tool closed to it, that refusal as array(status, code,
-// message, field) (pg_mcp_caller_closed_tool_refusal()) or true for the money
-// refusal; null or false for any other name.
-function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
+// message, field) (pg_mcp_caller_tool_refusal()) or true for the money
+// refusal; null or false for any other name. $missing is the tools the caller
+// lacks a permission for (pg_mcp_missing_tools()), which tools_find and
+// tools_describe name with that permission.
+function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null, $missing = array()) {
 
 	$refuse = function ($status, $code, $message, $field = null) {
 
@@ -1199,7 +1349,7 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 		}
 
-		if (!is_string($area) || (($area !== '') && !in_array($area, pg_mcp_compact_areas($routes), true))) {
+		if (!is_string($area) || (($area !== '') && !in_array($area, pg_mcp_compact_areas($routes + $missing), true))) {
 
 			return $refuse(422, 'validation_failed', 'area must be one of the areas tools_find lists.', 'area');
 
@@ -1211,7 +1361,7 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 		}
 
-		return array('answer' => pg_mcp_compact_find($routes, $words, $area));
+		return array('answer' => pg_mcp_compact_find($routes, $words, $area, $missing));
 
 	}
 
@@ -1239,7 +1389,7 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 		}
 
-		return array('answer' => pg_mcp_compact_describe($routes, array_values(array_unique($names))));
+		return array('answer' => pg_mcp_compact_describe($routes, array_values(array_unique($names)), $missing));
 
 	}
 
@@ -1349,9 +1499,9 @@ function pg_mcp_compact_call($id, $tool, $arguments, $modern) {
 
 	$target = pg_mcp_compact_target(pg_mcp_routes(), $tool, $arguments, function ($name) {
 
-		return pg_mcp_caller_closed_tool_refusal($name, 'name');
+		return pg_mcp_caller_tool_refusal($name, 'name');
 
-	});
+	}, in_array($tool, array('tools_find', 'tools_describe'), true) ? pg_mcp_caller_missing_tools() : array());
 
 	if (isset($target['refuse'])) {
 

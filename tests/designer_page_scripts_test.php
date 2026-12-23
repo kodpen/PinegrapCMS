@@ -319,7 +319,7 @@ function _test_page_scripts_preview_doc($raw, $js_rows)
 		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: ' . json_encode($js_rows) . ', gfFonts: [] }; }'
 		. 'function _sdAssetsInPlay(list) { return (list || []).filter(function (f) { return f && f.enabled !== false; }); }'
 		. 'function _sdFrameworkInfo() { return { css: "https://cdn.test/bootstrap.min.css", js: "https://cdn.test/bootstrap.bundle.min.js" }; }'
-		. 'function _sdThemeHeadHtml() { return ""; }'
+		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; }'
 		. 'function _sdIconsUrl() { return "https://cdn.test/bootstrap-icons.min.css"; }'
 		. 'function _sdIsBootstrapCssHref(h) { return /bootstrap(\.min)?\.css/.test(h || ""); }'
 		. 'function _sdPreviewHarness() { return ""; }'

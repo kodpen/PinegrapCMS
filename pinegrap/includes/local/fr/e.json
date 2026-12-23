@@ -2509,7 +2509,7 @@
     "Everything is read": "Tout est lu",
     "Everything is read and nothing is due today.": "Tout est lu et rien n’est dû aujourd’hui.",
     "Everything is ready. Please do not close this window while the installation runs.": "Tout est prêt. Ne fermez pas cette fenêtre pendant l’installation.",
-    "Everything is running, though system health has slipped to {var:1}%.": "Tout fonctionne, bien que la santé du système soit descendue à {var:1} %.",
+    "Everything is running, though system health is at {var:1}%.": "Tout fonctionne, bien que la santé du système soit à {var:1} %.",
     "Everything listed here is deleted permanently.": "Tout ce qui est listé ici est supprimé définitivement.",
     "Everything on an ERP purchase order came in: the purchase invoices made from it carry every line in full": "Tout le contenu d’un bon de commande ERP est arrivé : les factures d’achat qui en sont tirées portent toutes les lignes en entier",
     "Everything on site": "Tout sur place",

@@ -42,3 +42,11 @@ function test_user_left_behind_is_said_on_both_screens()
 	pg_assert_true(($count !== false) && ($count < strpos($list, 'pg_user_delete($user_id, (int) $user[')), 'counted before the account goes');
 	pg_assert_contains('pg_user_left_behind_text(pg_user_left_behind_sum($left_behind))', $list);
 }
+
+function test_user_left_behind_names_bookings_ahead()
+{
+	pg_assert_same('What is left behind: bookings ahead that lose their staff member: 3; open tasks given to the account: 1.', pg_user_left_behind_text(array('tasks' => 1, 'bookings' => 3)));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+	pg_assert_contains("bookings.status IN ('requested', 'confirmed') AND bookings.end_at >", $source, 'only what is still to come');
+}

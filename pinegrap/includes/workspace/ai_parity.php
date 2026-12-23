@@ -255,7 +255,7 @@ function ws_ai_parity()
         'agents' => array(
             'label'   => 'Outside agents and the Site API',
             'area'    => 'not_given',
-            'routes'  => array('workspace.claude.*', 'workspace.agent_requests.*', 'workspace.mcp_servers.*', 'workspace.agent_wake.*', 'workspace.agent_feedback.*', 'workspace.agent_report.*', 'workspace.agent_instructions.*', 'workspace.agent_door.*', 'workspace.assistant_requests.*', 'workspace.commands.*', 'workspace.assist_jobs.*', 'workspace.channels.agents.*', 'workspace.channels.context', 'workspace.messages.agent_feedback', 'translations.jobs.*', 'meta.*', 'guide.*', 'docs', 'docs.*', 'openapi', 'discovery', 'batch'),
+            'routes'  => array('storefront.*', 'workspace.claude.*', 'workspace.agent_requests.*', 'workspace.mcp_servers.*', 'workspace.agent_wake.*', 'workspace.agent_feedback.*', 'workspace.agent_report.*', 'workspace.agent_instructions.*', 'workspace.agent_door.*', 'workspace.assistant_requests.*', 'workspace.commands.*', 'workspace.assist_jobs.*', 'workspace.channels.agents.*', 'workspace.channels.context', 'workspace.messages.agent_feedback', 'translations.jobs.*', 'meta.*', 'guide.*', 'docs', 'docs.*', 'openapi', 'discovery', 'batch'),
             'tools'   => array(),
             'not_for' => 'plumbing',
         ),

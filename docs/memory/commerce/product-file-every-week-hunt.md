@@ -31,8 +31,7 @@ module: sheet_import
 - The ERP reads the product's stock and is not written by an import; an import announces no stock event on purpose (`api/api-webhook-stock-events.md`).
 
 ## What was left?
-- A product put back on sale by the file does not get its tag cloud keywords back, and a file with one `sfc_` or `sfu_` column removes the product's other submit form values: open issues.
 - The result does not say which products are no longer in the file; they keep their last price and stock.
 - A new product from a file with `inventory_quantity` but no `inventory` column does not follow its stock.
 
-Related: docs/memory/commerce/import-products-hunt.md, docs/memory/commerce/product-import-row-refusals.md, docs/memory/commerce/product-import-saved-numbers.md
+Related: docs/memory/commerce/import-products-hunt.md, docs/memory/commerce/product-import-row-refusals.md, docs/memory/commerce/product-import-saved-numbers.md, docs/memory/commerce/product-import-keywords-form-values.md

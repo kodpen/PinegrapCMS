@@ -436,6 +436,30 @@ function erp_late_fee_summary_text($fee)
 }
 
 /**
+ * The form behind the late payment fee button. A panel inside another form
+ * leaves it out and the screen prints it beside that form: a form inside a
+ * form is dropped, and its button sent the form around it.
+ *
+ * @param int    $account_id
+ * @param string $from
+ * @param string $as_of
+ * @param string $back      'account' or 'reconciliation'
+ * @param string $form_id
+ * @param string $button    markup inside the form
+ * @return string
+ */
+function erp_late_fee_form($account_id, $from, $as_of, $back, $form_id, $button = '')
+{
+    return '<form method="post" action="add_erp_late_fee_invoice.php"' . (($form_id !== '') ? ' id="' . h($form_id) . '"' : ' class="d-inline-flex mb-0"') . '>' . get_token_field()
+        . '<input type="hidden" name="account_id" value="' . (int) $account_id . '" />'
+        . '<input type="hidden" name="from" value="' . h((string) $from) . '" />'
+        . '<input type="hidden" name="as_of" value="' . h((string) $as_of) . '" />'
+        . '<input type="hidden" name="back" value="' . h(($back === 'reconciliation') ? 'reconciliation' : 'account') . '" />'
+        . $button
+        . '</form>';
+}
+
+/**
  * The fee line under an account's balance on the account screen and the
  * reconciliation letter screen: what the account has run up, with the
  * button that writes it on a draft; or, when such a draft is waiting, the
@@ -445,9 +469,11 @@ function erp_late_fee_summary_text($fee)
  * @param string $from     Y-m-d, '' for the default
  * @param string $as_of    Y-m-d, '' for today
  * @param string $back     account | reconciliation: where a refusal comes back to
+ * @param string $form_id  the id of the form printed elsewhere, for a panel
+ *                         that stands inside another form
  * @return string  HTML, '' for nothing to say
  */
-function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account')
+function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account', $form_id = '')
 {
     if (!erp_late_fee_ready() || ((string) $account['kind'] === 'supplier')) {
         return '';
@@ -476,13 +502,8 @@ function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account'
     $button = '';
 
     if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
-        $button = '<form method="post" action="add_erp_late_fee_invoice.php" class="d-inline-flex mb-0">' . get_token_field()
-            . '<input type="hidden" name="account_id" value="' . (int) $account['id'] . '" />'
-            . '<input type="hidden" name="from" value="' . h((string) $from) . '" />'
-            . '<input type="hidden" name="as_of" value="' . h((string) $as_of) . '" />'
-            . '<input type="hidden" name="back" value="' . h(($back === 'reconciliation') ? 'reconciliation' : 'account') . '" />'
-            . '<button type="submit" class="btn btn-sm btn-outline theme-primary"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . h(lang('Late payment fee invoice')) . '</button>'
-            . '</form>';
+        $press = '<button type="submit"' . (($form_id !== '') ? ' form="' . h($form_id) . '"' : '') . ' class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-receipt" aria-hidden="true"></i>' . h(lang('Late payment fee invoice')) . '</button>';
+        $button = ($form_id !== '') ? $press : erp_late_fee_form((int) $account['id'], $from, $as_of, $back, '', $press);
     }
 
     return '<div class="d-flex flex-wrap align-items-center gap-3 small">'
