@@ -645,6 +645,7 @@
 - image-editor-text-echo-splice.md: Text echo and splice on the Artifact Canvas (ML10): the echo and splice fields, one effect at a time with the shadow, the Text panel's Effects part, drawn the same on the stage and the save
 - image-editor-text-fill.md: A text's own fill on the Artifact Canvas (ML9): grad, pic and hollow in place of color, M.textFill(), the clip path on the stage, source-in on the canvas, the Text color part's tiles
 - image-editor-text-highlight.md: Text highlight on the Artifact Canvas (ML11): the marks field, marksRects() from the layout's character edges, marksAfterEdit() while typing, the seeded brushPath(), the Text panel's Highlight part
+- image-editor-text-kerning-weights.md: Where a letter stands on a text layer with letter spacing (its pair's kerning kept), and the one list of font weights (300 to 900, 500 and 800 included) the editor and the server read
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
 - image-editor-text-units.md: Canvas text appearing or leaving by word or letter (ML12): unit and gap, motionUnits(), unit time in motionAt(), the layout cut, the Motion popover row
 - image-editor-text.md: The Artifact Canvas's text layers: fields, the one line layout the stage and the save share, typing in place, system and site fonts, resize scaling the letters, the panel

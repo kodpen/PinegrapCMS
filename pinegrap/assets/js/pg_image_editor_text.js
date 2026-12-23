@@ -91,12 +91,14 @@
         if (!linked[name]) {
             linked[name] = new Promise(function (resolve) {
                 var link = document.createElement('link');
+                var faces = M.TEXT_WEIGHTS.map(function (w) { return '0,' + w; }).concat(['1,400', '1,700']).join(';');
 
                 link.rel = 'stylesheet';
-                link.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(name) + ':ital,wght@0,300;0,400;0,600;0,700;0,900;1,400;1,700&display=swap';
+                link.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(name) + ':ital,wght@' + faces + '&display=swap';
                 link.onload = resolve;
-                // A family without every one of those weights is refused
-                // whole: its regular face is linked instead.
+                // The list is answered with the faces the family has; only
+                // a request for one face alone it lacks is refused. Should
+                // the list fail, the regular face is linked instead.
                 link.onerror = function () {
                     var plain = document.createElement('link');
 

@@ -9,7 +9,7 @@ module: image_editor
 - `M.textMarks(marks, n)` answers them as drawn: whole numbers inside the text, an unknown kind as marker, a missing colour the kind's own (`M.TEXT_MARK_COLORS`), an empty or reversed range dropped, at most `M.TEXT_MARK_MAX` (200).
 
 ## How are they placed?
-- `textLayout()` stays the source: on a straight text with marks every line gets `stops` (each character's left edge, the last the line's width, measured over the line up to it) and `start` (its first character's place in the text). A text without marks measures nothing more; a typing cut (`textTyped()`) keeps the stops of the letters typed.
+- `textLayout()` stays the source: on a straight text with marks every line gets `stops` (each character's left edge, the last the line's width, each where its letter stands, `textLetterX()`) and `start` (its first character's place in the text). A text without marks measures nothing more; a typing cut (`textTyped()`) keeps the stops of the letters typed.
 - `M.marksRects(layout, marks)`: a rectangle per line a range touches, `{ x, y, w, h, kind, color, seed }` in the box's frame. A marker covers the letters' middle and lower part (0.55 em above the baseline, 0.72 em tall), a brush the whole line 0.12 em past the letters, an underline a 0.09 em band 0.1 em under the baseline. A curved text (ML8) has none.
 - `M.brushPath(rect, seed)`: a rough closed SVG path round the rectangle from the model's seeded generator (`seeded()`, mulberry32); the seed comes from the range's start and the line, so the stage and the save draw the same stroke.
 
