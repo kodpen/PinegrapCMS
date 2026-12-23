@@ -147,7 +147,9 @@ function ws_ai_content_menu_link($values)
     }
 
     if (($url !== null) && ($url !== '')) {
-        return array('link_url' => $url, 'link_page_id' => 0);
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
+
+        return array('link_url' => pg_menu_item_url_stored($url, defined('PATH') ? PATH : '/'), 'link_page_id' => 0);
     }
 
     $out = array();

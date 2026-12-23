@@ -5960,6 +5960,72 @@
         };
     }
 
+    // -- the font of a drawing's words (pg_image_editor_svg.js) --
+
+    // Families a computer has by itself: a list that reaches one of them
+    // before a site's family is drawn in it.
+    var SVG_SYSTEM_FONTS = ['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded',
+        'math', 'emoji', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'arial', 'helvetica', 'helvetica neue', 'verdana', 'tahoma', 'georgia', 'times',
+        'times new roman', 'courier', 'courier new', 'menlo', 'consolas', 'comic sans ms', 'impact'];
+
+    // The face a word's computed font names: the first family of its list
+    // that known (lower case family => family) has, unless a system font
+    // stands before it. family is '' without one; unknown says a family was
+    // passed that known does not have. alias is the name the face goes by in
+    // the drawing's picture and on the stage, stack the word's list with the
+    // alias before the family it stands for.
+    function svgWordFace(list, weight, style, known) {
+        var names = String(list || '').match(/"[^"]*"|'[^']*'|[^,"']+/g) || [], w = Math.round((Number(weight) || 400) / 100) * 100, out, i, name;
+
+        names = names.map(function (n) { return n.trim(); }).filter(Boolean);
+        out = { family: '', weight: Math.max(100, Math.min(900, w)), italic: /^(italic|oblique)/.test(String(style || '')), alias: '', stack: '', unknown: false };
+
+        for (i = 0; i < names.length; i++) {
+            name = names[i].replace(/^["']|["']$/g, '').trim().toLowerCase();
+
+            if (Object.prototype.hasOwnProperty.call(known, name)) {
+                out.family = known[name];
+                out.alias = 'pgie-w-' + name.replace(/[^a-z0-9]+/g, '-') + '-' + out.weight + (out.italic ? 'i' : '');
+                out.stack = names.slice(0, i).concat(['"' + out.alias + '"'], names.slice(i)).join(', ');
+                break;
+            }
+
+            if (SVG_SYSTEM_FONTS.indexOf(name) >= 0) {
+                break;
+            }
+
+            out.unknown = true;
+        }
+
+        return out;
+    }
+
+    // The weight and slant a TrueType or OpenType file says it has (its OS/2
+    // table); those asked when it says none.
+    function svgFontFacts(buf, weight, italic) {
+        var out = { weight: weight, italic: !!italic }, v, i, at, own;
+
+        try {
+            v = new DataView(buf);
+
+            for (i = 0; i < v.getUint16(4); i++) {
+                at = 12 + i * 16;
+
+                // "OS/2"
+                if (v.getUint32(at) === 0x4F532F32) {
+                    at = v.getUint32(at + 8);
+                    own = v.getUint16(at + 4);
+                    out = { weight: ((own >= 1) && (own <= 1000)) ? own : weight, italic: !!(v.getUint16(at + 62) & 1) };
+                    break;
+                }
+            }
+        } catch (err) {
+            // Cut short: as asked.
+        }
+
+        return out;
+    }
+
     // -- SVG import (Import in the top bar, pg_image_editor_svg.js) --
 
     // New ids for an imported SVG's ids, none of them already in the
@@ -6056,7 +6122,8 @@
         svgLength: svgLength, svgNumbers: svgNumbers, svgRoot: svgRoot, svgTransform: svgTransform, svgOwnBox: svgOwnBox,
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
-        svgReach: svgReach, svgFrame: svgFrame
+        svgReach: svgReach, svgFrame: svgFrame,
+        svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 
     // ---- motion (pg_image_editor_motion.js) ----

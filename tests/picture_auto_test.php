@@ -381,14 +381,19 @@ function test_picture_auto_footer_tag()
 	pg_assert_contains(h(json_encode(array(array('file_id' => 4, 'language' => 'de'), array('file_id' => 9, 'language' => 'fr')))), $tag, 'the rows: picture and language');
 	pg_assert_false(strpos($tag, 'sale') !== false, 'no picture name in the page');
 
+	// A drawing the server left to a browser names its version.
+	$drawing = pg_picture_tr_auto_tag_with(function () { return true; }, function () { return array(array('file_id' => '5', 'drawing' => '2')); }, $render);
+	pg_assert_contains(h(json_encode(array(array('file_id' => 5, 'drawing' => 2)))), $drawing, 'the drawing: picture and version');
+
 	// The panel's footer prints it, only for a signed-in person.
 	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	$footer = substr($output, strpos($output, "\nfunction output_footer("), 4000);
-	$gate = substr($output, strpos($output, "\nfunction pg_picture_tr_auto_tag("), 1200);
+	$gate = substr($output, strpos($output, "\nfunction pg_picture_tr_auto_tag("), 1500);
 
 	pg_assert_contains('pg_picture_tr_auto_tag()', substr($footer, 0, strpos($footer, "\nfunction ", 2)), 'the panel\'s footer prints the tag');
 	pg_assert_contains('USER_LOGGED_IN', $gate, 'never for a visitor');
-	pg_assert_contains("'pg_picture_tr_marked', function", $gate, 'the mark first, then the user\'s queue');
+	pg_assert_contains('return pg_picture_tr_marked() || pg_picture_tr_marked(pg_picture_drawing_mark_path());', $gate, 'the marks first, then the user\'s queue');
+	pg_assert_contains('pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array()', $gate, 'the languages\' queue only while its own mark is set');
 	pg_assert_contains('pg_picture_tr_queue_kinds(200)', $gate, 'with animations, marked, the ones too large to copy left out');
 	pg_assert_contains('pg_image_editor_includes()', $gate, 'with the Artifact Canvas\'s loader');
 	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'pg_picture_tr_auto_tag()', strpos($output, "\nfunction output_footer_secure(")) !== false, 'not in the secure footer of the site\'s pages');
@@ -404,6 +409,8 @@ function test_picture_auto_shared_draw()
 	$artboard = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
 
 	pg_assert_contains('X.drawWaiting = function (fileId, code, cache, opts)', $artboard, 'the queue\'s drawing in the bundle');
+	pg_assert_contains('X.drawPending = function (fileId, version)', $artboard, 'a drawing the server left to a browser');
+	pg_assert_contains('parts.drawPending(row.file_id, row.drawing)', $auto, 'drawn by the background draw');
 	pg_assert_contains('X.drawPicture = function (fileId)', $artboard, 'a picture\'s waiting rows, for the Artifact Canvas after a Save');
 	pg_assert_contains('X.drawPicture(fileId)', $artboard, 'drawn once the save closes the editor');
 	pg_assert_contains('parts.drawWaiting(', $queue, 'the queue view draws with it');
