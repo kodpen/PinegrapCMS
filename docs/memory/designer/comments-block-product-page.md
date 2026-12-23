@@ -12,6 +12,7 @@ module: widgets_catalog
 
 ## What does it show for a product that is gone or switched off?
 - `pg_comment_catalog_item_state()` (`fn/comments.php`) on every page that reads as catalog or catalog detail: `missing` (the address names nothing, 404) prints no block; `off` (switched off, 410) keeps the comments, with no form, sign-in invitation, "Add" link or watcher area, for staff too. Staff keep the Allow / Do Not Allow button. The page opened without an item is not affected (#18453).
+- The Comments widget of a designed page asks the same question (`$item_off` in `widgets_comments.php`): comments and the closed message, no form, invitation or watching; the staff's button still shows the thread's own setting (#18576).
 - `add_comment.php` still takes a comment on a switched-off product (a form opened before).
 
 ## When is its frame left out, and which frame?

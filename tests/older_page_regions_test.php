@@ -129,3 +129,23 @@ function test_older_page_calendar_lists_have_names()
 	pg_assert_contains('<select name="calendar_id" class="software_select" aria-label="\' . h(lang(\'Calendar\')) . \'">', $source, 'the calendar list');
 	pg_assert_contains('<select name="view" class="software_select" aria-label="\' . h(lang(\'View\')) . \'">', $source, 'the view list');
 }
+
+// The Comments widget of a designed product page asks the same question: a
+// switched-off product keeps its comments and offers nothing to fill in.
+function test_older_page_comments_widget_of_a_product_switched_off()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
+	$from = strpos($source, '$allow_new = pg_comments_allow_new($page_id, $post_type');
+	pg_assert_true($from !== false, 'the widget reads the switch');
+	$part = substr($source, (int) $from, 4200);
+
+	pg_assert_contains('$item_off = (pg_comment_catalog_item_state($post_type, $post_id) !== \'\');', $part, 'asks for the item');
+	pg_assert_contains('$takes_new = $allow_new && !$item_off;', $part, 'closed for an item that is off');
+	pg_assert_contains('if (!$questions && $takes_new &&', $part, 'no review question for it');
+	pg_assert_contains('$watching_on = ($settings[\'watcher_email_page_id\'] > 0) && !$item_off;', $part, 'nothing to watch');
+	pg_assert_contains('\'allow_new\' => $takes_new,', $part, 'the flags follow it');
+	pg_assert_contains('$allow_new ? \'disallow\' : \'allow\'', $source, 'the staff switch shows the stored setting');
+
+	$flags = pg_comments_widget_thread_flags(array('allow_new' => false, 'require_login' => true, 'review_refusal' => '', 'count' => 2, 'review' => true));
+	pg_assert_same(array(false, false, true, true), array($flags['can_comment'], $flags['must_sign_in'], $flags['has_comments'], $flags['comments_closed']), 'comments, no form, no invitation');
+}
