@@ -10,22 +10,23 @@ module: application_decisions
 
 ## How is a decision made?
 - A row's select (No decision, Accepted, Rejected, Waitlisted; "Declined the place" only when accepted) and "Save the chosen decisions", or ticked rows with Accept, Reject, Waitlist.
-- The row save changes a row only when its choice differs from the shown decision (`shown[<id>]`) and that is still stored (`pg_application_decision_changes()`, #13880).
+- Both saves touch a row only while the decision its page showed (`shown[<id>]`) is still stored (`pg_application_decision_changes()`, `pg_application_bulk_choice()`); the rest are counted in an error.
 - `pg_application_decision_allowed()`: any change to none or the three; declined (4) only from accepted (1); a declined entry never changes again, its select is disabled.
 - A change writes `decision`, `decided_at`, `decided_by`, `mailed_at` 0 (declined keeps it) and an `audit_log` line `decision`, conditional on the decision read.
 - Each change, and the waitlist call's acceptance, is announced as `application.decided` (`application-review-report.md`).
 
 ## How does the waitlist call work?
 - Set-up › Decision e-mails has the switch "When an accepted applicant declines, accept the next on the waitlist by itself" (`waitlist_auto`).
-- On: Declined calls at once. Off: the row shows "Call the next" (disabled when none waits in its category).
-- `pg_application_waitlist_next()`: the declined entry's category; among waitlisted entries the latest round, then the higher score by the current round's "Rank by", then the earlier entry. The called entry becomes Accepted with its e-mail waiting.
+- On: Declined calls at once. Off: the row shows "Call the next".
+- `pg_application_waitlist_next()`: the declined entry's category; among waitlisted entries the latest round, then the higher score by "Rank by", then the earlier entry. It becomes Accepted, its e-mail waiting.
 - Once per declined entry: the call is the `audit_log` line `waitlist_call` (after `called`) on the declined entry, and `pg_application_waitlist_called()` reads it; the called entry gets a `decision` line with `called_for`.
-- The call runs under the declined entry's `GET_LOCK` (`pg_application_waitlist_lock_name()`, 10 s; none got calls nobody): check, pick and accept inside it. Before #11773 two presses accepted two (#11758).
+- The call runs under the declined entry's `GET_LOCK` (`pg_application_waitlist_lock_name()`, 10 s; none got calls nobody): check, pick and accept inside it.
 
 ## How do the decision e-mails go?
 - Only on a press (`application-review.md`): the fill "Send the decision e-mails" opens a drawer: 1. counts per decision (e-mails, those with no address, "No text written"), 2. a preview per decision rendered with its first recipient's answers, 3. Send with the number that goes.
-- Texts: the programme's `texts.accepted|rejected|waitlisted` `{subject, body}`, plain text, `^^field^^` filled by `get_variable_submitted_form_data_for_content()`. An empty subject or text sends nothing.
+- Texts: `texts.accepted|rejected|waitlisted` `{subject, body}`, plain text, `^^field^^` filled by `get_variable_submitted_form_data_for_content()`. An empty subject or text sends nothing.
 - Address: `get_submitter_email_address()` (the contact e-mail field, else the submitting user's), checked with `validate_email_address()`.
+- The drawer posts what it drew (`mail_shown`, "id:decision,…"): only those go, later decisions wait.
 - `pg_application_mail_send()` claims each entry by `UPDATE … SET mailed_at WHERE mailed_at = 0 AND decision = ?` before `email()` (queued), then writes `audit_log` `mail`. Refused: `mail-single-server-down-hunt.md`.
 
 ## What does the submitter see?
