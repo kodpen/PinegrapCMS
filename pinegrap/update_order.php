@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
+
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
 // Tracking numbers and deliveries go through the shipment write path
@@ -32,6 +34,9 @@ function update_order($request) {
     // The addresses whose delivery this save records, and whether their
     // customer is told about it.
     $deliveries = array();
+
+    // The delivery date of each address before and after this save.
+    $corrected_deliveries = array();
 
     $order = db_item(
         "SELECT id, billing_email_address, order_number, contact_id, status,
@@ -163,6 +168,15 @@ function update_order($request) {
                 );
             }
 
+            // A date corrected or cleared also corrects the parcels that hold
+            // it. Written below, once the numbers of this save are.
+            if (isset($recipient_request['delivery_date'])) {
+                $corrected_deliveries[$recipient['id']] = array(
+                    'before' => (string) $recipient['delivery_date'],
+                    'after'  => (string) $recipient_request['delivery_date'],
+                );
+            }
+
             db(
                 "UPDATE ship_tos SET
                     ship_date = '" . e($recipient_request['ship_date']) . "',
@@ -241,6 +255,12 @@ function update_order($request) {
             // Delete old tracking numbers that were not included in this request.
             pg_shipment_prune($recipient['id'], $kept_numbers,
                 isset($recipient_request['tracking_numbers_shown']) ? (array) $recipient_request['tracking_numbers_shown'] : null);
+        }
+
+        if (isset($corrected_deliveries[$recipient['id']])) {
+            pg_shipment_correction_delivery_write($recipient['id'],
+                $corrected_deliveries[$recipient['id']]['before'],
+                $corrected_deliveries[$recipient['id']]['after']);
         }
 
         // If there are items in the request, then deal with updating shipped qty for them.

@@ -1,0 +1,16 @@
+---
+name: order-changed-by-shop-hunt
+description: Bug hunt on what staff change on a placed order: a corrected or cleared delivery date reaches the parcels, the withdrawal deadline and the tracking
+module: shipment_correction
+---
+
+## What can staff change on a placed order?
+- Status, notes (API, Workspace), PO number and custom fields (Workspace), tracking numbers with their carrier, ship and delivery date, shipped quantity, paid, refunds and returns. No screen, API call or Workspace change writes the address, contact, lines, ordered quantity, shipping method or payment method.
+- Every shipping change goes through `update_order()`; what a correction does to the parcels is `includes/fn/shipment_correction.php`.
+
+## What happens when staff correct the delivery date?
+- Before, a delivery typed with the wrong day kept that day on the parcel: the customer's withdrawal deadline ran from it, and a date cleared left the parcel "Delivered" and no longer tracked.
+- Now `pg_shipment_correction_delivery()` moves the parcels whose delivery staff entered with the old date (its noon, or the moment of the save on the day itself). Cleared, or a day to come: the delivery is taken back, the carrier is asked again and the arrival is announced when it comes. The correction itself tells nobody.
+- A time a carrier or marketplace reported stays. While another parcel of the address is on its way, a new day is that parcel's arrival and the arrived ones keep theirs.
+
+Related: docs/memory/commerce/shipment-write-path.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md

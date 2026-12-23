@@ -1,0 +1,131 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What a correction made on an order's shipping details does to the parcels
+ * the first entry was recorded on: the delivery date. Used by update_order()
+ * only, so the order screen, the API, the Workspace and the imports follow
+ * one rule. A time a carrier reported is never moved by a typed day.
+ *
+ * Loaded by update_order.php, not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether a parcel's delivery is the one staff entered as the address's
+ * delivery date, not one a carrier or a marketplace reported: it lies on
+ * that day, and is either the day's noon (an earlier day entered) or the
+ * moment the row was stamped (the same day entered), which is how
+ * pg_shipment_day_time() writes a typed day. Pure.
+ *
+ * @param  array  $row shipping_tracking_numbers: status_at, delivered_at
+ * @param  string $day the delivery date stored on the address
+ * @return bool
+ */
+function pg_shipment_correction_entered($row, $day)
+{
+    $day = pg_shipment_date($day);
+    $delivered_at = (int) ($row['delivered_at'] ?? 0);
+
+    if (($day === '') || ($delivered_at <= 0) || (date('Y-m-d', $delivered_at) !== $day)) {
+        return false;
+    }
+
+    return ($delivered_at === strtotime($day . ' 12:00:00'))
+        || (abs((int) ($row['status_at'] ?? 0) - $delivered_at) <= 2);
+}
+
+/**
+ * The delivery times a changed delivery date corrects: the parcels whose
+ * delivery staff entered with the old date take the new day, or lose the
+ * delivery (0) when the date is cleared or set to a day to come. Pure.
+ *
+ * While a parcel of the address is still on its way, a new day that has come
+ * is that parcel's arrival (pg_shipment_delivered() records it) and the ones
+ * that arrived before keep theirs.
+ *
+ * @param  array  $rows   the address's numbered parcels: id, status_at,
+ *                        delivered_at
+ * @param  string $before the delivery date before the save
+ * @param  string $after  the delivery date the save writes
+ * @param  int    $now    unix time
+ * @return array parcel id => delivered_at
+ */
+function pg_shipment_correction_delivery($rows, $before, $after, $now)
+{
+    $before = pg_shipment_date($before);
+    $after = pg_shipment_date($after);
+
+    if (($before === '') || ($before === $after)) {
+        return array();
+    }
+
+    $arrived = ($after !== '') && ($after <= date('Y-m-d', (int) $now));
+    $times = array();
+
+    foreach ((array) $rows as $row) {
+        if ($arrived && ((int) $row['delivered_at'] === 0)) {
+            return array();
+        }
+
+        if (pg_shipment_correction_entered($row, $before)) {
+            $times[(int) $row['id']] = $arrived ? pg_shipment_day_time($after, $now) : 0;
+        }
+    }
+
+    return $times;
+}
+
+/**
+ * The numbered parcels of an address with the times a correction reads. An
+ * empty list before the parcel columns exist: there is no time to correct.
+ *
+ * @param  int $ship_to_id
+ * @return array list of id, number, status, status_at, shipped_at,
+ *               delivered_at, created_at
+ */
+function pg_shipment_correction_rows($ship_to_id)
+{
+    if (!pg_shipment_rows_ready()) {
+        return array();
+    }
+
+    return (array) db_items(
+        "SELECT id, number, status, status_at, shipped_at, delivered_at, created_at
+        FROM shipping_tracking_numbers
+        WHERE (ship_to_id = '" . (int) $ship_to_id . "') AND (TRIM(number) != '')
+        ORDER BY id ASC");
+}
+
+/**
+ * Writes pg_shipment_correction_delivery() for an address. A parcel whose
+ * delivery is taken back is on its way again, so the carrier is asked about
+ * it again and its arrival is announced when it comes. Nobody is told of the
+ * correction itself.
+ *
+ * @param  int    $ship_to_id
+ * @param  string $before the delivery date before the save
+ * @param  string $after  the delivery date the save writes
+ * @return void
+ */
+function pg_shipment_correction_delivery_write($ship_to_id, $before, $after)
+{
+    $now = time();
+
+    foreach (pg_shipment_correction_delivery(pg_shipment_correction_rows($ship_to_id), $before, $after, $now) as $id => $time) {
+        db("UPDATE shipping_tracking_numbers
+            SET
+                delivered_at = '" . (int) $time . "',
+                status = '" . (($time > 0) ? 'delivered' : 'created') . "',
+                status_at = '" . $now . "'
+            WHERE (id = '" . (int) $id . "') AND (ship_to_id = '" . (int) $ship_to_id . "') AND (delivered_at > 0)");
+    }
+}
