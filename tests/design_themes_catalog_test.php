@@ -464,6 +464,22 @@ function test_design_themes_catalog_bridge_outlines_the_other_filled_parts_in_th
 	pg_assert_false((bool)preg_match('/box-shadow:[^;]*var\(--pg-(primary|secondary)-edge,/', $bridge), 'no ring falls back to a colour');
 }
 
+// Success text reads 4.5:1 in dark mode, where Bootstrap keeps its light green
+// (3.4:1); a success colour of the design's variables comes later and wins.
+function test_design_themes_catalog_bridge_gives_dark_mode_a_readable_success()
+{
+	$bridge = (string)@file_get_contents(pg_design_theme_dir() . '/bridge.css');
+	pg_assert_true(preg_match('/^\[data-bs-theme=dark\] \{[^}]*--pg-success-fg-rgb: (\d+), (\d+), (\d+);/m', $bridge, $dark) === 1, 'dark mode sets the success text shade');
+	pg_assert_true(preg_match('/^\[data-bs-theme=light\] \{[^}]*--pg-success-fg-rgb: 25, 135, 84;/m', $bridge) === 1, 'a light section inside a dark page takes the green back');
+	pg_assert_contains('.text-success {' . "\n" . '    color: rgba(var(--pg-success-fg-rgb, var(--bs-success-rgb)), var(--bs-text-opacity)) !important;', $bridge, '.text-success reads the shade');
+	pg_assert_true(strpos($bridge, '--bs-success-rgb:') === false, 'the success fill itself is left alone');
+	foreach (array(array(33, 37, 41), array(43, 48, 53)) as $ground) {
+		pg_assert_true(_pg_theme_contrast(array_map('intval', array_slice($dark, 1)), $ground) >= 4.5, 'the shade reads on ' . implode(', ', $ground));
+	}
+	list(, $chosen) = _pg_design_variable_color_tokens('success', '#0a7d3c', '#0a7d3c');
+	pg_assert_true(isset($chosen['--pg-success-fg-rgb']), 'a chosen success colour writes the shade itself');
+}
+
 // Danger text and the outline danger button read 4.5:1 in dark mode (#9097):
 // Bootstrap keeps its light red there. Light mode and fills stay Bootstrap's.
 function test_design_themes_catalog_bridge_gives_dark_mode_a_readable_danger()

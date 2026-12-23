@@ -94,7 +94,7 @@ function test_site_print_page_dark_page_is_ink_in_both_stylesheets()
 		pg_assert_same(array('#fff', '#212529'), array($base['--bs-' . $role . '-bg-subtle'] ?? '', $base['--bs-' . $role . '-text-emphasis'] ?? ''), $role . ' band');
 	}
 
-	pg_assert_same(array('33, 37, 41', '33, 37, 41', '220, 53, 69'), array($base['--pg-primary-fg-rgb'] ?? '', $base['--pg-secondary-fg-rgb'] ?? '', $base['--pg-danger-fg-rgb'] ?? ''), 'coloured words');
+	pg_assert_same(array('33, 37, 41', '33, 37, 41', '220, 53, 69', '25, 135, 84'), array($base['--pg-primary-fg-rgb'] ?? '', $base['--pg-secondary-fg-rgb'] ?? '', $base['--pg-danger-fg-rgb'] ?? '', $base['--pg-success-fg-rgb'] ?? ''), 'coloured words');
 }
 
 // The page script under Node with a page of one entrance and one count that

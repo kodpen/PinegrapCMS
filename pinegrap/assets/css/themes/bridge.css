@@ -6,8 +6,8 @@
  * Bootstrap blue whatever --bs-primary says. This file points them at the
  * variables instead, so a colour palette (palettes/<name>.css, or a custom
  * palette) reaches every component. Without a palette every fallback below
- * is Bootstrap's own value; the one colour it adds is a readable danger
- * text shade in dark mode (end of the file).
+ * is Bootstrap's own value; the two colours it adds are a readable
+ * danger and a readable success text shade in dark mode (end of the file).
  *
  * Variables a palette sets besides Bootstrap's:
  *   --pg-on-primary / --pg-on-secondary      text on the colour
@@ -421,6 +421,23 @@ a:where(:hover) {
     --bs-btn-border-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
     --bs-btn-disabled-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
     --bs-btn-disabled-border-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
+}
+
+/* ── Success in dark mode ────────────────────────────────────────────────── */
+
+/* Bootstrap keeps its green (#198754) for .text-success too, 3.4:1 on the
+   dark body: the words take its dark success text shade (#75b798: 6.6:1 on
+   #212529, 5.7:1 on bg-body-tertiary) the same way. */
+[data-bs-theme=dark] {
+    --pg-success-fg-rgb: 117, 183, 152;
+}
+
+[data-bs-theme=light] {
+    --pg-success-fg-rgb: 25, 135, 84;
+}
+
+.text-success {
+    color: rgba(var(--pg-success-fg-rgb, var(--bs-success-rgb)), var(--bs-text-opacity)) !important;
 }
 
 /* ── Paper and accent ────────────────────────────────────────────────────── */
