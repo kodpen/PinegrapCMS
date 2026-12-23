@@ -93,34 +93,16 @@ function pg_panel_upload_file($request, $action)
         respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name))));
     }
 
-    // insert file data into files table
-    $query =
-        "INSERT INTO files (
-                name,
-                folder,
-                type,
-                size,
-                user,
-                design,
-                optimized,
-                timestamp) 
-            VALUES (
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                '0',
-                '0',
-                UNIX_TIMESTAMP())";
-    $result = db_q($query, array(
-        (string) $file_name,
-        (string) $folder,
-        (string) $file_extension,
-        (string) filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
-        (string) $user['id'],
-    )) or output_error('Query failed.');
-    $file_id = mysqli_insert_id(db::$con);
+    $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, $file_extension, array(
+        'folder'    => (int) $folder,
+        'size'      => (int) filesize(FILE_DIRECTORY_PATH . '/' . $file_name),
+        'user'      => (int) $user['id'],
+        'design'    => '0',
+        'optimized' => '0'));
+
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($file_name)));
+    }
 
     log_activity(lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => h($file_name))), $_SESSION['sessionusername']);
 

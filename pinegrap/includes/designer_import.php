@@ -1901,10 +1901,16 @@ function pg_di_store_file($path, $content, $ctx)
     $design = in_array($ext, array('css', 'js', 'svg', 'ttf', 'otf', 'eot', 'woff', 'woff2', 'ico'), true) ? 1 : 0;
     // files.type is VARCHAR(4) — "woff2" is stored as "woff", same as the
     // upload screen does.
-    db("INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
-        VALUES ('" . e($name) . "', '" . (int)$folder_id . "', '', '" . e(substr($ext, 0, 4)) . "',
-                '" . (int)strlen($content) . "', '$design', '" . (int)$ctx->user_id . "', UNIX_TIMESTAMP())");
-    $file_id = (int)mysqli_insert_id(db::$con);
+    $file_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $name, $name, substr($ext, 0, 4), array(
+        'folder'      => (int)$folder_id,
+        'description' => '',
+        'size'        => strlen($content),
+        'design'      => $design,
+        'user'        => (int)$ctx->user_id));
+    if (!$file_id) {
+        $ctx->warnings[] = pg_file_not_recorded_message($path);
+        return;
+    }
     if (isset($ctx->created)) $ctx->created['files'][] = array('id' => $file_id, 'name' => $name);
 }
 

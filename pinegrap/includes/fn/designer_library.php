@@ -1140,15 +1140,20 @@ function pg_library_save($item, $user_id)
     if (check_name_availability(array('name' => $file_name)) == false) {
         return lang('The library item could not be saved.');
     }
+    // Asked before the file is written: a query that fails ends the request
+    // and would leave the file behind.
+    $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $json)) {
         return lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name));
     }
-    $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-    db("INSERT INTO files (name, folder, description, type, size, user, design, theme, timestamp)
-        VALUES ('" . e($file_name) . "', '$folder_id', '', 'json', '" . (int)strlen($json) . "', '" . (int)$user_id . "', '1', '0', UNIX_TIMESTAMP())");
-    $id = (int)mysqli_insert_id(db::$con);
-    if ($id <= 0) {
-        @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+    $id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, 'json', array(
+        'folder'      => $folder_id,
+        'description' => '',
+        'size'        => strlen($json),
+        'user'        => (int)$user_id,
+        'design'      => '1',
+        'theme'       => '0'));
+    if (!$id) {
         return lang('The library item could not be saved.');
     }
     return array('id' => $id, 'file' => $file_name);

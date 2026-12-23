@@ -243,6 +243,19 @@ function pg_explorer_move_status($moved, $errors)
     return ($moved > 0) ? 'partial' : 'error';
 }
 
+// A move's items as the screen names them, from the handler's rows of kind,
+// id and whether it came out of the bin.
+function pg_explorer_moved_items_answer($moved_items)
+{
+    $items = array();
+
+    foreach ($moved_items as $moved_item) {
+        $items[] = array('kind' => (string) $moved_item[0], 'id' => (int) $moved_item[1]);
+    }
+
+    return $items;
+}
+
 // The tree sidebar's children of one folder, loaded lazily as a branch
 // opens: the folders the person may see, with what the tree draws for each.
 function pg_explorer_handle_tree($type, $request, $user, $folders_that_user_has_access_to)
@@ -1026,6 +1039,9 @@ function pg_explorer_handle_move($type, $request, $user)
         'status' => pg_explorer_move_status($moved, $errors),
         'request' => $type,
         'moved' => $moved,
+        // Which of them, for the screen's Undo: an item that was refused, or
+        // was there already, has nothing to go back to.
+        'moved_items' => pg_explorer_moved_items_answer($moved_items),
         'errors' => $errors,
         'message' => $message));
 }

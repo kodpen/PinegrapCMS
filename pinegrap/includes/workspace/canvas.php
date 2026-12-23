@@ -218,14 +218,18 @@ function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
             continue;
         }
 
-        db("INSERT INTO files (name, folder, type, size, user, design, optimized, timestamp)
-            VALUES ('" . e($name) . "', '" . $folder . "', '" . e($type) . "', '" . (int) filesize($path) . "',
-                '" . (int) $user_id . "', '0', '0', UNIX_TIMESTAMP())");
+        // The database may have closed the connection while the picture was
+        // worked on.
+        pg_db_guard_wait_back(20);
 
-        $id = (int) mysqli_insert_id(db::$con);
+        $id = pg_file_record_new($path, $name, $type, array(
+            'folder'    => $folder,
+            'size'      => (int) filesize($path),
+            'user'      => (int) $user_id,
+            'design'    => '0',
+            'optimized' => '0'));
 
-        if ($id <= 0) {
-            @unlink($path);
+        if (!$id) {
             continue;
         }
 

@@ -16,6 +16,7 @@
  * A key is kept only while its answer is missing: the same words sent on
  * purpose after an answer are a new message.
  *
+ * The File Manager's upload queue (view_folders.php) sends through it too.
  * Also loaded by Node in tests/workspace_send_key_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -35,8 +36,8 @@
     var LOST_MS = 600000;
 
     // The actions the server keeps an answer for (pg_panel_sent_once_actions()).
-    var ACTIONS = ['ws_attach', 'ws_event_save', 'ws_library_attach', 'ws_memory_save', 'ws_note_file', 'ws_note_save',
-        'ws_personal_plan_save', 'ws_poll_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send', 'ws_task_save'];
+    var ACTIONS = ['explorer_upload', 'ws_attach', 'ws_event_save', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
+        'ws_note_save', 'ws_personal_plan_save', 'ws_poll_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send', 'ws_task_save'];
 
     function newKey() {
         var bytes = new Uint8Array(16);
