@@ -9,7 +9,7 @@ description: A form item view page's edit form posts "_was" values and keeps a c
 - A form of a design's own that posts no `_was` saves every posted field, as before.
 
 ## What of the page's hook code?
-- It runs after the kept answers are put in, so it reads what is stored now. A value it changes is written, also in a field the save would have left alone (`pg_submitted_form_hook_changed()`).
+- It runs after the kept answers are put in, so it reads what is stored now. A value it changes is written, also in a field the save would have left alone (`pg_submitted_form_untouched_by_hook()`).
 
 ## How is a pick list with several choices emptied?
 - A list without a selected choice posts nothing, and the save replaces only posted fields: "The form has been saved." and the old choices stayed. `pg_submitted_form_group_hidden_field()` now puts its hidden field before such a list on a saved record too, in the panel and on the page. The emptied list is stored empty; a required one is refused.
