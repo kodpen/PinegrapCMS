@@ -333,6 +333,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
 	upgrade_2026_11_0_user_number();            // 11.0.345
 	upgrade_2026_11_0_address_line_widths();    // 11.0.346
+	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.349
 
 }
 
@@ -11908,5 +11909,18 @@ function upgrade_2026_11_0_address_line_widths() {
 	}
 
 	install_note(lang('Address 1 and Address 2 of the orders, the recipients, the address book and the contacts hold up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.349 - The shipping address of the order a delivery note is for
+// (ship_tos.id): an order sent to several addresses takes a note for each. 0
+// is a note bound to no address: typed by hand, for an invoice without an
+// order, or written before this step. No note is changed and idx_order serves
+// the look for an order's notes.
+function upgrade_2026_11_0_erp_waybill_ship_to() {
+
+	install_add_column('erp_waybills', 'ship_to_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER order_id");
+
+	install_note(lang('An order sent to several addresses takes one delivery note for each address. The delivery notes already written are not changed.'));
 
 }

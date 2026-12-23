@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the delivery note of an order sent to several addresses: it
- * tells which line goes to whom and lists every address.
+ * Tests for the delivery notes of an order sent to several addresses
+ * (includes/erp/waybills.php): each address takes a note of its own with the
+ * lines that go there, and no goods are on two notes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,75 +30,155 @@ function _erp_several_addresses_item($product_id, $ship_to_id, $name)
 	return array('product_id' => $product_id, 'ship_to_id' => $ship_to_id, 'product_name' => $name, 'short_description' => '', 'quantity' => 2);
 }
 
-// Every line names its recipient by number and name, so two people with one
-// name stay apart; a line that is not shipped names nobody.
-function test_erp_waybill_order_lines_name_the_recipient()
+function _erp_several_addresses_two()
 {
-	$recipients = array(
+	return array(
 		_erp_several_addresses_recipient(11, 'Ayşe', 'Yılmaz', 'Gül Sk 1', 'İstanbul'),
-		_erp_several_addresses_recipient(12, 'Ayşe', 'Yılmaz', 'Kordon Cd 12', 'İzmir'),
+		_erp_several_addresses_recipient(12, 'Mehmet', 'Demir', 'Kordon Cd 12', 'İzmir'),
 	);
-	$read = erp_waybill_order_deliveries(array(
+}
+
+// The note of an address holds that address's lines only, without a name
+// after them; a line that is not shipped is on none.
+function test_erp_waybill_order_lines_of_one_address()
+{
+	$items = array(
 		_erp_several_addresses_item(1, 12, 'Mug'),
 		_erp_several_addresses_item(2, 11, 'Basket'),
 		_erp_several_addresses_item(3, 0, 'E-book'),
-	), $recipients);
+		_erp_several_addresses_item(4, 12, 'Plate'),
+	);
 
-	pg_assert_same(array('Mug (2. Ayşe Yılmaz)', 'Basket (1. Ayşe Yılmaz)', 'E-book'), array_column($read['lines'], 'description'));
-	pg_assert_same(array(1, 2, 3), array_column($read['lines'], 'product_id'));
+	$read = erp_waybill_order_deliveries($items, _erp_several_addresses_two(), 12);
+	pg_assert_same('', $read['code']);
+	pg_assert_same('', $read['error']);
+	pg_assert_same(array('Mug', 'Plate'), array_column($read['lines'], 'description'));
+	pg_assert_same(array(1, 4), array_column($read['lines'], 'product_id'));
 	pg_assert_same(2, $read['lines'][0]['quantity']);
-	pg_assert_same(11, $read['recipient']['id'], 'the note is addressed to the first recipient');
+	pg_assert_same(12, $read['recipient']['id']);
 
-	$notes = explode("\n", $read['notes']);
-	pg_assert_same(lang('The goods on this note go to several addresses:'), $notes[0]);
-	pg_assert_same(3, count($notes));
-	pg_assert_contains('1. Ayşe Yılmaz, Gül Sk 1 35220', $notes[1]);
-	pg_assert_contains('2. Ayşe Yılmaz, Kordon Cd 12 35220', $notes[2]);
-	pg_assert_contains('İzmir', $notes[2]);
+	$read = erp_waybill_order_deliveries($items, _erp_several_addresses_two(), 11);
+	pg_assert_same(array('Basket'), array_column($read['lines'], 'description'));
+	pg_assert_same(11, $read['recipient']['id']);
 }
 
-// One address: the note reads as before.
-function test_erp_waybill_order_lines_one_recipient()
+// Several addresses and none named: no note, rather than one that says that
+// all the goods go to the first.
+function test_erp_waybill_order_of_several_addresses_wants_one()
+{
+	$items = array(_erp_several_addresses_item(1, 12, 'Mug'), _erp_several_addresses_item(2, 11, 'Basket'));
+
+	$read = erp_waybill_order_deliveries($items, _erp_several_addresses_two());
+	pg_assert_same('ship_to_required', $read['code']);
+	pg_assert_true($read['error'] !== '');
+	pg_assert_same(array(), $read['lines']);
+	pg_assert_same(null, $read['recipient']);
+
+	foreach (array(99 => 'an address of another order', 13 => 'an address without a line') as $id => $what) {
+		$read = erp_waybill_order_deliveries($items, array_merge(_erp_several_addresses_two(), array(
+			_erp_several_addresses_recipient(13, 'Can', 'Ak', 'Lale Sk 3', 'Bursa'))), $id);
+		pg_assert_same('ship_to_unknown', $read['code'], $what);
+		pg_assert_same(array(), $read['lines'], $what);
+	}
+}
+
+// One address is filled by itself; an address no line goes to does not make
+// the order one of several.
+function test_erp_waybill_order_of_one_address()
 {
 	$read = erp_waybill_order_deliveries(
-		array(_erp_several_addresses_item(1, 11, 'Mug'), _erp_several_addresses_item(3, 0, 'E-book')),
-		array(_erp_several_addresses_recipient(11, 'Ayşe', 'Yılmaz', 'Gül Sk 1', 'İstanbul')));
+		array(_erp_several_addresses_item(1, 12, 'Mug'), _erp_several_addresses_item(3, 0, 'E-book')), _erp_several_addresses_two());
 
-	pg_assert_same(array('Mug', 'E-book'), array_column($read['lines'], 'description'));
-	pg_assert_same('', $read['notes']);
-	pg_assert_same(11, $read['recipient']['id']);
-
-	$read = erp_waybill_order_deliveries(array(_erp_several_addresses_item(1, 0, 'Mug')), array());
-	pg_assert_same(null, $read['recipient'], 'an order without a recipient');
-	pg_assert_same('', $read['notes']);
-}
-
-// A recipient left without a line gets nothing: the note is not addressed to
-// them, and they do not make the order one of several addresses.
-function test_erp_waybill_order_recipient_without_a_line()
-{
-	$read = erp_waybill_order_deliveries(array(_erp_several_addresses_item(1, 12, 'Mug')), array(
-		_erp_several_addresses_recipient(11, 'Ayşe', 'Yılmaz', 'Gül Sk 1', 'İstanbul'),
-		_erp_several_addresses_recipient(12, 'Mehmet', 'Demir', 'Kordon Cd 12', 'İzmir'),
-	));
-
-	pg_assert_same(12, $read['recipient']['id']);
+	pg_assert_same('', $read['code']);
 	pg_assert_same(array('Mug'), array_column($read['lines'], 'description'));
-	pg_assert_same('', $read['notes']);
+	pg_assert_same(12, $read['recipient']['id']);
 }
 
-// A long description gives way to the recipient, inside the note's 255
-// letters.
-function test_erp_waybill_order_line_keeps_the_recipient_of_a_long_name()
+// Nothing shipped, nothing to write a note for.
+function test_erp_waybill_order_without_a_shipped_line()
 {
-	$read = erp_waybill_order_deliveries(array(
-		_erp_several_addresses_item(1, 11, str_repeat('ş', 300)),
-		_erp_several_addresses_item(1, 12, 'Mug'),
-	), array(
-		_erp_several_addresses_recipient(11, 'Ayşe', 'Yılmaz', 'Gül Sk 1', 'İstanbul'),
-		_erp_several_addresses_recipient(12, 'Mehmet', 'Demir', 'Kordon Cd 12', 'İzmir'),
-	));
+	foreach (array(array(), _erp_several_addresses_two()) as $recipients) {
+		$read = erp_waybill_order_deliveries(array(_erp_several_addresses_item(3, 0, 'E-book')), $recipients);
+		pg_assert_same('nothing_shipped', $read['code']);
+		pg_assert_true($read['error'] !== '');
+		pg_assert_same(array(), $read['lines']);
+	}
+}
 
-	pg_assert_same(255, mb_strlen($read['lines'][0]['description']));
-	pg_assert_same(' (1. Ayşe Yılmaz)', mb_substr($read['lines'][0]['description'], -17));
+// One open note for each address; an earlier note for the whole order holds
+// every address until it is cancelled.
+function test_erp_waybill_address_note()
+{
+	$first = array('id' => '5', 'full_number' => 'PGFS1', 'status' => 'issued', 'ship_to_id' => '11');
+	$whole = array('id' => '4', 'full_number' => 'PGFS0', 'status' => 'issued', 'ship_to_id' => '0');
+
+	pg_assert_same(null, erp_waybill_address_note(array(), 11), 'no note yet');
+	pg_assert_same($first, erp_waybill_address_note(array($first), 11), 'the address has one');
+	pg_assert_same(null, erp_waybill_address_note(array($first), 12), 'the other address has none');
+	pg_assert_same($whole, erp_waybill_address_note(array($whole), 12), 'the whole order has one');
+	pg_assert_same($whole, erp_waybill_address_note(array($first, $whole), 0), 'asked for the whole order\'s note alone');
+	pg_assert_same(null, erp_waybill_address_note(array($first), 0));
+	pg_assert_same(array('id' => 3), erp_waybill_address_note(array(array('id' => 3)), 12), 'a row read before the upgrade is for the whole order');
+}
+
+// The order's one invoice takes the notes of all its addresses; a note tied
+// to it that is not the order's own is still the only one.
+function test_erp_waybill_invoice_of_an_order_takes_every_address()
+{
+	$notes = array(array('id' => 5, 'full_number' => 'PGFS1', 'order_id' => '7'), array('id' => 6, 'full_number' => 'PGFS2', 'order_id' => '0'));
+
+	pg_assert_same(array(6), array_column(erp_waybill_invoice_other_notes($notes, 7, 7), 'id'));
+	pg_assert_same(array(5, 6), array_column(erp_waybill_invoice_other_notes($notes, 0, 0), 'id'), 'a typed invoice takes one note');
+	pg_assert_same(array(5, 6), array_column(erp_waybill_invoice_other_notes($notes, 7, 8), 'id'), 'another order\'s invoice');
+}
+
+// The note's address holds 255 characters; the whole of a longer one goes
+// into the notes, before what was written there, and once.
+function test_erp_waybill_long_address_goes_into_the_notes()
+{
+	$long = str_repeat('ş', 250) . ' No: 14/3';
+
+	pg_assert_same('Call first', erp_waybill_long_address_notes('Gül Sk 1', 'Call first'), 'a short one stays out');
+	pg_assert_same('', erp_waybill_long_address_notes(str_repeat('ş', 255), ''), 'one that just fits');
+
+	$notes = erp_waybill_long_address_notes($long, 'Call first');
+	pg_assert_contains($long, $notes);
+	pg_assert_contains("\nCall first", $notes);
+	pg_assert_same($notes, erp_waybill_long_address_notes($long, $notes), 'written once');
+	pg_assert_contains($long, erp_waybill_long_address_notes($long, str_repeat('n', 5000)), 'long notes do not push it out');
+	pg_assert_same(5000, mb_strlen(erp_waybill_long_address_notes($long, str_repeat('n', 5000))));
+}
+
+// The writer resolves the address and looks for its note before a number is
+// taken, and writes the address on the row and on that recipient alone.
+function test_erp_waybill_writer_keeps_the_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+
+	$from = strpos($source, 'function erp_waybill_create_locked(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+	$number = strpos($body, 'erp_next_number(');
+	foreach (array('erp_waybill_order_address(', 'erp_waybill_address_note(', 'erp_waybill_invoice_other_notes(') as $call) {
+		$at = strpos($body, $call);
+		pg_assert_true(($at !== false) && ($at < $number), $call . ' before the number');
+	}
+	pg_assert_contains("ship_to_id = '", $body);
+
+	$from = strpos($source, 'function erp_waybill_write_back(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+	pg_assert_contains("['ship_to_id']", $body, 'the ship date goes onto the note\'s own address');
+}
+
+// The API takes the address, names it when it is missing and shows it.
+function test_erp_waybill_api_ship_to_id()
+{
+	$create = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
+	pg_assert_contains("api_fail(422, 'ship_to_required'", $create);
+
+	$from = strpos($registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api.php'), "'erp.waybills.create'");
+	pg_assert_contains("'name' => 'ship_to_id'", substr($registry, $from, strpos($registry, "'erp.waybills.cancel'", $from) - $from));
+
+	$resource = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	pg_assert_contains("'ship_to_id' => (int) (\$row['ship_to_id'] ?? 0)", $resource);
+	pg_assert_contains("'ship_to_id' => 'integer'", $resource);
 }

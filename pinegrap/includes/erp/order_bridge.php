@@ -682,16 +682,18 @@ function erp_payment_method_labels()
  * for erp_order_shipment_pick().
  *
  * @param int $order_id
+ * @param int $ship_to_id  Only this recipient; 0 for all of them
  * @return array rows with ship_date, shipping_method_id, name, carrier_title,
  *               carrier_vkn
  */
-function erp_order_shipment_recipients($order_id)
+function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
 {
     return (array) db_items("SELECT ship_tos.ship_date, ship_tos.shipping_method_id,
             shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn
         FROM ship_tos
         LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
         WHERE ship_tos.order_id = '" . (int) $order_id . "' AND ship_tos.complete = 1
+            " . (((int) $ship_to_id > 0) ? "AND ship_tos.id = '" . (int) $ship_to_id . "'" : '') . "
         ORDER BY ship_tos.id ASC");
 }
 
@@ -744,13 +746,14 @@ function erp_order_shipment_pick(array $recipients, $today)
  * then.
  *
  * @param int $order_id
+ * @param int $ship_to_id  Only this recipient's; 0 for the whole order
  * @return array ['shipment_date' => 'Y-m-d' or '0000-00-00', 'carrier_title' => string, 'carrier_vkn' => string]
  */
-function erp_order_shipment($order_id)
+function erp_order_shipment($order_id, $ship_to_id = 0)
 {
     $shipment = array('shipment_date' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
 
-    $pick = erp_order_shipment_pick(erp_order_shipment_recipients($order_id), date('Y-m-d'));
+    $pick = erp_order_shipment_pick(erp_order_shipment_recipients($order_id, $ship_to_id), date('Y-m-d'));
     $shipped = $pick['shipped'];
     $carrier = $pick['carrier'];
 
@@ -1367,14 +1370,15 @@ function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
 }
 
 /**
- * Tie the order's delivery note to the invoice just written for the order,
- * and put what the note knows (ship date, carrier) onto the invoice where it
- * is still empty (erp_waybill_write_back()).
+ * Tie the order's delivery notes to the invoice just written for the order,
+ * and put what they know (ship date, carrier) onto the invoice where it is
+ * still empty (erp_waybill_write_back()).
  *
- * A note written before the invoice names none, or an invoice since
+ * An order has one invoice and a note for each address, so every open note
+ * takes it. A note written before the invoice names none, or an invoice since
  * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
  * writer, so every way an order is invoiced - the order screen's card,
- * Invoice an Order, the API, the till - ties it, not the card alone. A note
+ * Invoice an Order, the API, the till - ties them, not the card alone. A note
  * tied to a live invoice is left as it is.
  *
  * @param int $order_id
@@ -1387,27 +1391,28 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
         return array();
     }
 
-    $waybill = db_item("SELECT id, invoice_id FROM erp_waybills
+    $written_back = array();
+
+    foreach ((array) db_items("SELECT id, invoice_id FROM erp_waybills
         WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled'
-        ORDER BY id ASC LIMIT 1");
+        ORDER BY id ASC") as $waybill) {
+        $old_invoice_id = (int) $waybill['invoice_id'];
+        $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
 
-    if (!is_array($waybill)) {
-        return array();
+        if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+            continue;
+        }
+
+        if (erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $invoice_id . "', updated_at = '" . time() . "'
+            WHERE id = '" . (int) $waybill['id'] . "' AND invoice_id = '" . $old_invoice_id . "'") === false) {
+            continue;
+        }
+
+        // What the first note wrote stands; the next fills what is left.
+        $written_back += (array) erp_waybill_write_back((int) $waybill['id']);
     }
 
-    $old_invoice_id = (int) $waybill['invoice_id'];
-    $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
-
-    if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
-        return array();
-    }
-
-    if (erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $invoice_id . "', updated_at = '" . time() . "'
-        WHERE id = '" . (int) $waybill['id'] . "' AND invoice_id = '" . $old_invoice_id . "'") === false) {
-        return array();
-    }
-
-    return (array) erp_waybill_write_back((int) $waybill['id']);
+    return $written_back;
 }
 
 /* ------------------------------------------------- invoicing on its own */
