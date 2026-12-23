@@ -204,3 +204,26 @@ function test_return_address_redirect_comes_early()
 	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
 	pg_assert_true(strpos($init, "waf_run('init');") < strpos($init, "pg_membership_redirect(REQUEST_URL, 'pg_tr_prefix_map', true);"));
 }
+
+// Sign Up, Forgot password and "Already have an account? Sign in" carry the
+// address the visitor came with, also when the widget has a next page of its
+// own ($send_to, the form's) (#18209).
+function test_return_address_member_widgets_pass_on_the_visitors_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$links = array(
+		'login_form'      => array('register_url', 'forgot_url'),
+		'forgot_password' => array('back_url'),
+		'registration'    => array('login_url'),
+		'membership'      => array('login_url'),
+	);
+
+	foreach ($links as $widget => $names) {
+		$start = strpos($source, 'function _render_system_widget_' . $widget . '(');
+		$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
+
+		foreach ($names as $name) {
+			pg_assert_contains('$' . $name . ' = pg_url_with_send_to($' . $name . ', pg_visitor_return_url());', $body, $widget);
+		}
+	}
+}
