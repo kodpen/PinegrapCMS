@@ -1093,6 +1093,7 @@
     "Inline style: {var}": "Satır içi stil: {var}",
     "Inline styles": "Satır içi stiller",
     "Inner Tube, 700 x 28-32": "İç Lastik, 700 x 28-32",
+    "Inner light": "İç ışık",
     "Inner ratio": "İç oran",
     "InnoDB": "InnoDB",
     "InnoDB memory ({var:1}) is smaller than this database's InnoDB tables ({var:2}): the server reads them from disk.": "InnoDB belleği ({var:1}) bu veritabanının InnoDB tablolarından ({var:2}) küçük: sunucu onları diskten okuyor.",

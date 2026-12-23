@@ -12,13 +12,13 @@ module: image_editor
 
 ## What does a style hold?
 - `M.styleOf(l)` (model, STYLE section): `{ family, ... }`, null for a picture, a sticker, an icon, a frame or a video.
-- Family `shape` (drawn kinds, paths, Elements' elements): colour, stroke, fill, `grad`, `glass`, dash, radius, a path's `ink`, shadow, blend, texture, opacity. An element gives only its paint's colour and the shared fields.
-- Family `text`: font, size, weight, italic, spacing, line height, colour, `grad` or `hollow`, outline, `echo`, `splice`, shadow, blend, texture, opacity.
+- Family `shape` (drawn kinds, paths, Elements' elements): colour, stroke, fill, `grad`, `glass`, dash, radius, a path's `ink`, shadow, `soft`, `innerLight`, blend, texture, opacity. An element gives only its paint's colour and the shared fields.
+- Family `text`: font, size, weight, italic, spacing, line height, colour, `grad` or `hollow`, outline, `echo`, `splice`, shadow, `soft`, `innerLight`, blend, texture, opacity.
 - Never the text, the box (x, y, w, h, rot) or a picture: a text's `pic` fill is not copied and gives way on the target.
 - The shadow is kept in px (a text's em times its size), so it passes between families.
 
 ## What passes between the families?
-- `M.styleOnto(l, style)` answers a copy. Same family: every field of it. Across: only `STYLE_SHARED` (colour, gradient, shadow, blend, texture, opacity).
+- `M.styleOnto(l, style)` answers a copy. Same family: every field of it. Across: only `STYLE_SHARED` (colour, gradient, shadow, soft edge, inner light, blend, texture, opacity).
 - A gradient fills a closed shape from a text; a plain colour takes a shape's gradient fill's place. A shadow passed onto a text drops its echo or splice (one effect at a time).
 - A field the target's kind cannot take stays: no fill on a line, a radius only on a rect or bubble (held to `maxRadius()`), glass only on a rect or ellipse. A line's box is refitted to a new stroke; a line, an arrow and an open path keep their own stroke when the style's is 0 (a filled box's), or nothing of them would be seen (#17550).
 - Where the canvas draws no blend or texture (`blendHere()`, `textureHere()`), or glass on an opened SVG file, `pasteStyle()` leaves those fields as they are.

@@ -172,9 +172,9 @@ function ws_canvas_guide_looks_text()
         . '- The ground of a blank canvas: background with gradient (linear, radial, or {kind blobs, colors 3-5, seed 1+, soft 0-100}) and texture, as in a style.' . "\n"
         . '- When each serves: one grainy gradient or blob ground (a gradient with texture grain, amount 20-40), one accent colour, big type (a headline a sixth to a quarter of the board\'s shorter side, weight 700 or 900). '
         . 'Glass only over a busy ground (a photo, blobs, shapes): over a flat colour it shows nothing. A blend mode lays a shape or picture into the ground (multiply darkens, screen lightens, overlay and soft-light keep contrast). '
-        . 'A soft shadow lifts one card or picture, never every layer. Duotone ties a photo to the palette: its dark and light from the board\'s colours. Curved text for a badge or a stamp; hollow, echo or splice for one display word; marks to highlight a word or two of a headline. '
+        . 'A soft shadow lifts one card or picture, never every layer. In a drawing, inner makes flat shapes read as round (one angle for the whole drawing) and soft draws the shadow on the ground, a glow or what is far away. Duotone ties a photo to the palette: its dark and light from the board\'s colours. Curved text for a badge or a stamp; hollow, echo or splice for one display word; marks to highlight a word or two of a headline. '
         . 'A bento or collage layout groups pictures in frames; a device frame shows a screenshot in a phone, tablet, laptop, desktop screen or browser window.' . "\n"
-        . '- A canvas the server must draw (an agent\'s canvas nobody opens, a translated picture) keeps away from all of these: the server draws flat fills, plain text and pictures, and leaves any canvas with a gradient, glass, blend, texture, shadow, duotone, curve, text effect, mark, frame or device to a member\'s browser, so its picture waits until someone opens it.';
+        . '- A canvas the server must draw (an agent\'s canvas nobody opens, a translated picture) keeps away from all of these: the server draws flat fills, plain text and pictures, and leaves any canvas with a gradient, glass, blend, texture, shadow, soft edge, inner light, duotone, curve, text effect, mark, frame or device to a member\'s browser, so its picture waits until someone opens it.';
 }
 
 /**
