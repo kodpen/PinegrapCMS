@@ -25,7 +25,7 @@ description: Plan task-fields-on-cards, how each part is put together: a field's
 - Both boards draw one card (`taskCard()`).
 
 ## What does the window "Task fields" say?
-- The column "On the card" keeps a switch a field; every switch saves. The foot keeps "Add a field"; the count by the title reads up to 50; the sentence about two fields is gone.
+- A new field starts "On the card"; its switch is where a person hides one, and every switch saves. The foot keeps "Add a field"; the count by the title reads up to 50.
 - A change shows at once on what is open behind the window.
 
 ## How do the Board's filters offer a field?

@@ -18,7 +18,7 @@ description: Decisions made, workspace part 91 (2026-12-23): task fields marked 
 
 ## What are the architect's readings, not his words?
 - "The card" is every place the task is drawn as a card or a row: the channel's Board, My Tasks' Board, the list lines and the task card message. Found on a sandbox the same day: only the channel's Board drew them, as one faint line, while the window offered "On the card" from a task on My Tasks, where no card showed a field.
-- "Like Trello": a badge a field on the card's front, name and value, none hidden; a field with no value draws nothing.
+- "Like Trello": a badge a field on the card's front, name and value, none hidden; a field with no value draws nothing. A new field starts "On the card", at every door; a field a site holds keeps its switch.
 - What stays: the board's share link shows no field's value (owner 2026-12-06); the seven types and the type chosen once; the Timeline, the Planning Board and the calendar draw none.
 - From the critic's reading of the same screens (message 6421), added by the architect: the Board's filters take a field, a Trello import keeps custom fields, and a column takes a new task from a line at its foot (title, Enter, the next title) in place of the button that opened "New task" each time.
 - The steps: plan `plans/task-fields-on-cards.md`.
