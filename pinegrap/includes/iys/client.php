@@ -826,6 +826,13 @@ function pg_iys_push($app, $limit = 500, $sms = false)
         foreach ($consents as $consent) {
             $answer = pg_iys_call(pg_iys_consent_request($app, $token['token'], $consent));
 
+            // The cursor is saved after the last row: a database restarted
+            // while İYS answered would end the run before it, and every consent
+            // of the run would be pushed again.
+            if (function_exists('pg_db_guard_wait_back')) {
+                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
+
             if ($answer['outcome'] === 'stop') {
                 $result['error'] = $answer['error'];
                 break 2;
