@@ -293,11 +293,13 @@ function pg_launch_journey_facts($user, $purpose)
         $facts['cron'] = $cron;
     }
 
-    // Team: another person signed in at least once (every sign-in stamps
-    // the person's dashboard row).
+    // Team: another person who can still sign in did so at least once (every
+    // sign-in stamps the person's dashboard row). An account deleted or
+    // switched off since is no team: its row stays.
     if (pg_schema_has('dashboard_layout')) {
         $facts['team_signed_in'] = (bool) db_value("SELECT 1 FROM dashboard_layout
-            WHERE user_id > 0 AND user_id <> '" . (int) $user['id'] . "' AND signed_in_at > 0 LIMIT 1");
+            INNER JOIN user ON user.user_id = dashboard_layout.user_id
+            WHERE dashboard_layout.user_id <> '" . (int) $user['id'] . "' AND dashboard_layout.signed_in_at > 0" . pg_user_enabled_sql('user') . " LIMIT 1");
     }
 
     $facts['maintenance'] = pg_maintenance_holds(pg_maintenance_settings()['on'], pg_maintenance_settings()['until'], $now);

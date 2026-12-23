@@ -26,7 +26,7 @@ module: prototype_comments
 - `api.php` designer sub-actions `proto_comments`, `proto_comment_answer`, `proto_comment_resolve`, `proto_comment_delete`: designers only (not on the content operator's list), the comment of the design named; each answers the fresh list. "Clean" for the page cache. `proto_comment_delete` with `link_id` is the Share prototype dialog's Delete comments (`prototype-comments.md`).
 
 ## What is the bell line?
-- `prototype_comment` to the link's maker (`created_by`) for a guest's comment or answer (`pg_proto_comment_bell()`), addressed (`target_user_id`), reference the comment. It opens `edit_system_style.php?id=…&page=…&comments=1`, which opens Prototype mode at the Comments tab.
+- `prototype_comment` to the link's maker (`created_by`) for a guest's comment or answer (`pg_proto_comment_bell()`), or roles 0-1 once gone (`pg_bell_readers()`). It opens `edit_system_style.php?id=…&page=…&comments=1`, which opens Prototype mode at the Comments tab.
 - At most one an hour per link. Architect (2026-11-16, agent channel message 6207): a `waf_rate_exceeded()` counter with the link id as subject, limit 1, window 3600, as `note_lock.php`; no column on the link.
 
 Related: docs/memory/designer/prototype-comments.md, docs/memory/designer/designer-prototype-comments-door.md, docs/memory/designer/designer-prototype-comments-viewer.md, docs/memory/designer/designer-parts-on-demand.md
