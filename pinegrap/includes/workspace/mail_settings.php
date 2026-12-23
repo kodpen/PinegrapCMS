@@ -1204,6 +1204,7 @@ function ws_mail_box_save_write($viewer, $box, $checked, $username)
     if ($box) {
         db("UPDATE ws_mail_boxes SET " . $set . " WHERE id = '" . (int) $box['id'] . "'");
         log_activity(lang(array('string' => 'the mailbox {var:1} was changed', 'vars' => $values['name'])), $username);
+        ws_mail_box_waiting_moved($box);
     } else {
         db("INSERT INTO ws_mail_boxes SET " . $set . ", created_by = '" . (int) $viewer['id'] . "', created_at = '" . $now . "'");
         log_activity(lang(array('string' => 'the mailbox {var:1} was added', 'vars' => $values['name'])), $username);
@@ -1213,6 +1214,75 @@ function ws_mail_box_save_write($viewer, $box, $checked, $username)
     // mailbox itself is tied to no channel.
     ws_channel_tie_lines('mailbox', ws_mail_box_tied_channel($box), ((string) ($settings['kept_in'] ?? '') === 'mailbox') ? 0 : (int) $kept['channel_id'],
         (int) $viewer['id'], (string) $values['address']);
+}
+
+/**
+ * A waiting message of a mailbox with the box's address and way to send of
+ * now. It was stored with those of the moment it was written: after a move
+ * to another server it went on to the old one with the old password. Pure.
+ *
+ * @param array $properties the message's email() properties
+ * @param array $before     ws_mail_boxes row before the save
+ * @param array $box        the row as saved
+ * @param array $route      ws_mail_reply_route() of the saved row
+ * @return array|null null when it is not this box's, or stays as it is
+ */
+function ws_mail_box_waiting_properties($properties, $before, $box, $route)
+{
+    $own_server = !empty($properties['smtp']) && is_array($properties['smtp']);
+    $own = $own_server
+        ? ((int) ($properties['smtp']['box'] ?? 0) === (int) $box['id'])
+        : ((!empty($properties['connection']) || (($properties['on_outcome'] ?? '') === WS_MAIL_SEND_HANDLER))
+            && (strcasecmp((string) ($properties['from_email_address'] ?? ''), (string) $before['address']) === 0));
+
+    if (!$own || empty($route['ok'])) {
+        return null;
+    }
+
+    $moved = $properties;
+    $moved['from_email_address'] = (string) $box['address'];
+    unset($moved['smtp'], $moved['connection']);
+
+    if (!empty($route['smtp'])) {
+        $moved['smtp'] = $route['smtp'];
+    }
+
+    if (!empty($route['connection'])) {
+        $moved['connection'] = (int) $route['connection'];
+    }
+
+    return ($moved == $properties) ? null : $moved;
+}
+
+/**
+ * Turns the waiting messages of a box just saved, and those given up that
+ * Retry would send, to its address and way to send of now
+ * (ws_mail_box_waiting_properties()). One row at a time, as a body may be
+ * large; a message being sent meanwhile is not touched.
+ *
+ * @param array $before ws_mail_boxes row before the save
+ * @return void
+ */
+function ws_mail_box_waiting_moved($before)
+{
+    $box = ws_mail_box((int) $before['id']);
+
+    if (!$box || !pg_mail_queue_ready()) {
+        return;
+    }
+
+    $route = ws_mail_reply_route($box, ws_mail_reply_site_domain());
+
+    foreach (db_values("SELECT id FROM mail_outbox WHERE status IN ('queued', 'failed')") as $id) {
+        $row = db_item("SELECT status, properties FROM mail_outbox WHERE id = '" . (int) $id . "'");
+        $properties = is_array($row) ? json_decode((string) $row['properties'], true) : null;
+        $properties = is_array($properties) ? ws_mail_box_waiting_properties($properties, $before, $box, $route) : null;
+        $json = is_array($properties) ? json_encode($properties, JSON_UNESCAPED_UNICODE) : false;
+
+        if (is_string($json)) {
+            db_q("UPDATE mail_outbox SET properties = ? WHERE (id = ?) AND (status = ?)", array($json, (int) $id, (string) $row['status']));
+        }
+    }
 }
 
 /**

@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A business that moves its e-mail to another provider and changes its own
- * address: what the mailbox reads on the new server, what waits to be sent,
- * and what E-mail sending says about the new set-up.
+ * address: what its shared mailbox reads on the new server, and by which way
+ * the answers that wait leave.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -75,4 +75,27 @@ function test_mail_provider_changed_checking_server_follows()
 	pg_assert_same('mx.new.test', ws_mail_box_auth_server_kept($box, 'imap.new.test', 'mx.new.test', ''), 'typed with the server');
 	pg_assert_same('mx.old.test', ws_mail_box_auth_server_kept($box, 'IMAP.old.test', 'mx.old.test', ''), 'the same server');
 	pg_assert_same('mx.any.test', ws_mail_box_auth_server_kept(array(), 'imap.new.test', 'mx.any.test', ''), 'a new box');
+}
+
+// What a mailbox has waiting leaves by the way the box has now, not by the
+// server and the password it was written with.
+function test_mail_provider_changed_waiting_answers_take_the_new_way()
+{
+	$before = array('id' => 5, 'address' => 'info@old.test');
+	$box = array('id' => 5, 'address' => 'hello@new.test');
+	$route = array('ok' => true, 'smtp' => array('host' => 'smtp.new.test', 'user' => 'hello@new.test', 'secret' => 'n', 'box' => 5));
+	$waiting = array('to' => 'a@customer.test', 'from_email_address' => 'info@old.test', 'smtp' => array('host' => 'smtp.old.test', 'user' => 'info@old.test', 'secret' => 'o', 'box' => 5));
+
+	$moved = ws_mail_box_waiting_properties($waiting, $before, $box, $route);
+	pg_assert_same(array('hello@new.test', 'smtp.new.test'), array($moved['from_email_address'], $moved['smtp']['host']), 'an answer on the box\'s server');
+
+	$account = ws_mail_box_waiting_properties($waiting, $before, $box, array('ok' => true, 'smtp' => null, 'connection' => 9));
+	pg_assert_same(array(false, 9), array(isset($account['smtp']), $account['connection']), 'now a connected account');
+
+	$site = array('from_email_address' => 'info@old.test', 'on_outcome' => WS_MAIL_SEND_HANDLER);
+	pg_assert_same('smtp.new.test', ws_mail_box_waiting_properties($site, $before, $box, $route)['smtp']['host'], 'an answer the site\'s settings carried');
+
+	pg_assert_same(null, ws_mail_box_waiting_properties(array('smtp' => array('box' => 6)) + $waiting, $before, $box, $route), 'another box\'s');
+	pg_assert_same(null, ws_mail_box_waiting_properties(array('from_email_address' => 'info@old.test'), $before, $box, $route), 'the site\'s own mail');
+	pg_assert_same(null, ws_mail_box_waiting_properties($moved, $before, $box, $route), 'already so');
 }
