@@ -552,9 +552,13 @@ function pg_event_tickets_page_ics(array $order, $pair)
         return '';
     }
 
-    // One occurrence: its own UID, its own times, no repeat rule.
+    // One date of a series: its own UID, its own times, no repeat rule. An
+    // event that does not repeat keeps the UID of the event page's file.
     $ics = $event['event'];
-    $ics['id'] = $ics['id'] . '-' . (int) $match[2];
+
+    if ((int) ($ics['recurrence'] ?? 0) === 1) {
+        $ics['id'] = $ics['id'] . '-' . (int) $match[2];
+    }
 
     return pg_calendar_event_ics($ics, (string) HOSTNAME_SETTING, defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', '');
 }

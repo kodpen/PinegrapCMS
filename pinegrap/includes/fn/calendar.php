@@ -1745,20 +1745,25 @@ function pg_calendar_event_exception_unremove_window(array $event, $recurrence_n
  * folded (pg_ics_text(), pg_ics_fold()), so a comma, a
  * semicolon or a line break in the name, location or short description
  * stays inside its own property. An all-day event is written as dates,
- * its DTEND the day after its last day as RFC 5545 asks; a timed event
- * keeps the site's local times.
+ * its DTEND the day after its last day as RFC 5545 asks; a timed event is
+ * written in UTC, so a visitor in another time zone gets the right hour. One
+ * with a repeat rule keeps the site's local times: UTC would move its dates
+ * by an hour across a clock change. SEQUENCE grows with every save, so a
+ * calendar that holds the entry takes the later file.
  *
- * @param array  $event     id, created_timestamp, all_day, start_date_and_time,
- *                          end_date_and_time, location, name, short_description
+ * @param array  $event     id, created_timestamp, last_modified_timestamp,
+ *                          all_day, start_date_and_time, end_date_and_time,
+ *                          location, name, short_description
  * @param string $host      PRODID's host
  * @param string $page_name PRODID's product name
  * @param string $rrule     RRULE value without the name, '' for none
  * @param string[] $removed_dates YYYY-MM-DD of the occurrences removed from
  *                          the calendar, written as EXDATE so a subscribed
  *                          calendar leaves them out too
+ * @param int|null $now     DTSTAMP, null for the time now
  * @return string CRLF line endings
  */
-function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates = array())
+function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates = array(), $now = null)
 {
     $start = strtotime((string) $event['start_date_and_time']);
     $end = strtotime((string) $event['end_date_and_time']);
@@ -1772,8 +1777,8 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
         'METHOD:PUBLISH',
         'BEGIN:VEVENT',
         'UID:' . $event['id'] . $event['created_timestamp'],
-        // DTSTAMP must be a UTC time (RFC 5545); the event times stay local.
-        'DTSTAMP:' . gmdate('Ymd\THis\Z', $start),
+        'DTSTAMP:' . gmdate('Ymd\THis\Z', ($now === null) ? time() : (int) $now),
+        'SEQUENCE:' . max(0, (int) ($event['last_modified_timestamp'] ?? 0) - (int) $event['created_timestamp']),
     );
 
     if ((string) $event['all_day'] === '1') {
@@ -1786,6 +1791,9 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
 
         $lines[] = 'DTSTART;VALUE=DATE:' . str_replace('-', '', $first_day);
         $lines[] = 'DTEND;VALUE=DATE:' . date('Ymd', strtotime($last_day . ' +1 day'));
+    } elseif ($rrule === '') {
+        $lines[] = 'DTSTART:' . gmdate('Ymd\THis\Z', $start);
+        $lines[] = 'DTEND:' . gmdate('Ymd\THis\Z', $end);
     } else {
         $lines[] = 'DTSTART:' . date('Ymd\THis', $start);
         $lines[] = 'DTEND:' . date('Ymd\THis', $end);
@@ -2424,7 +2432,8 @@ function get_calendar_event($event_id, $recurrence_number)
 
             products.out_of_stock_message,
 
-            calendar_events.created_timestamp
+            calendar_events.created_timestamp,
+            calendar_events.last_modified_timestamp
 
         FROM calendar_events
 
@@ -2488,6 +2497,7 @@ function get_calendar_event($event_id, $recurrence_number)
     $backorder = $row['backorder'];
     $out_of_stock_message = $row['out_of_stock_message'];
     $created_timestamp = $row['created_timestamp'];
+    $last_modified_timestamp = $row['last_modified_timestamp'];
     $number_of_remaining_spots = 0;
     // if reservations is enabled and limit reservations is enabled, then prepare to get number of remaining spots
     if (($reservations == 1) && ($limit_reservations == 1)) {
@@ -2594,7 +2604,8 @@ function get_calendar_event($event_id, $recurrence_number)
         'inventory_quantity' => $inventory_quantity,
         'backorder' => $backorder,
         'out_of_stock_message' => $out_of_stock_message,
-        'created_timestamp' => $created_timestamp
+        'created_timestamp' => $created_timestamp,
+        'last_modified_timestamp' => $last_modified_timestamp
     );
 }
 
