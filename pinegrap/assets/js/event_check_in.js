@@ -353,7 +353,7 @@
         });
     }
 
-    function drawResults(list) {
+    function drawResults(list, more) {
         results.textContent = '';
 
         if (!list.length) {
@@ -408,6 +408,14 @@
             row.appendChild(main);
             results.appendChild(row);
         });
+
+        if (more) {
+            var rest = document.createElement('p');
+
+            rest.className = 'pg-text-2 mt-3 mb-0';
+            rest.textContent = texts.more;
+            results.appendChild(rest);
+        }
     }
 
     function runSearch() {
@@ -427,7 +435,7 @@
             }
 
             if (data && data.ok) {
-                drawResults(data.results || []);
+                drawResults(data.results || [], data.more === true);
             }
         }, function () {
             showHint(texts.failed);

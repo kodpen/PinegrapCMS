@@ -93,7 +93,13 @@ if ($request !== '') {
     if ($request === 'search') {
         $q = (isset($_POST['q']) && is_string($_POST['q'])) ? $_POST['q'] : '';
 
-        event_check_in_json(array('ok' => true, 'results' => array_map('pg_check_in_ticket_out', pg_check_in_search($pick, $q))));
+        $found = pg_check_in_search($pick, $q);
+
+        event_check_in_json(array(
+            'ok'      => true,
+            'results' => array_map('pg_check_in_ticket_out', array_slice($found, 0, PG_CHECK_IN_SEARCH_LIMIT)),
+            'more'    => count($found) > PG_CHECK_IN_SEARCH_LIMIT,
+        ));
     }
 
     if (($request === 'scan') || ($request === 'check_in')) {
@@ -181,6 +187,7 @@ $texts = array(
     'several'     => lang('Several tickets in view'),
     'several_help' => lang('Show one ticket at a time: hold the guest\'s own code in front of the camera, or cover the others.'),
     'none'        => lang('No guest found.'),
+    'more'        => lang(array('string' => 'Only the first {var:1} are shown. Type more of the name.', 'vars' => array(PG_CHECK_IN_SEARCH_LIMIT))),
     'check_in'    => lang('Check in'),
     'checked_in'  => lang('Checked in'),
     'undo'        => lang('Undo check-in'),
@@ -221,8 +228,8 @@ if (!pg_event_tickets_ready()) {
             ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
         </div>
         <div class="pg-card p-5 mb-4">
-            <label class="pg-field-label" for="check_in_search">' . h(lang('Find a guest by name')) . '</label>
-            <input type="search" class="pg-input" id="check_in_search" placeholder="' . h(lang('Name or order number')) . '" autocomplete="off">
+            <label class="pg-field-label" for="check_in_search">' . h(lang('Find a guest')) . '</label>
+            <input type="search" class="pg-input" id="check_in_search" placeholder="' . h(lang('Name, phone or order number')) . '" autocomplete="off">
             <div id="check_in_results" class="mt-3"></div>
         </div>
     </div>';

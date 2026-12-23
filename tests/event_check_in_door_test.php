@@ -187,3 +187,26 @@ JS
 
 	pg_assert_same(array('BBBB-BBBB-BBBB'), $edge, 'a code outside the square the helper sees is left alone');
 }
+
+// A family name many guests share stopped at thirty rows without a word, as
+// if the guest looked for had no ticket.
+function test_event_door_search_says_when_there_are_more()
+{
+	$run = event_door_test_run(<<<'JS'
+let more = true;
+door.server(function (v) { return (v.request === 'search') ? { ok: true, more: more, results: [{ id: 5, name: 'Ali', of: '1 of 1', order: '#1', state: 'valid' }] } : { ok: true }; });
+door.el('search').value = 'Yılmaz';
+door.el('search').fire('input');
+await door.wait(500);
+const first = door.el('results').textContent;
+more = false;
+door.el('search').fire('input');
+await door.wait(500);
+return [first.slice(-4), door.el('results').textContent.indexOf('more')];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('more', -1), $run, 'said under the rows, and only then');
+	}
+}

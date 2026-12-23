@@ -479,3 +479,36 @@ function test_check_in_picks_leave_out_a_date_off_the_calendar()
 
 	pg_assert_contains('pg_calendar_event_date_gone_now($event_id, (int) $group[\'recurrence_number\'])', $source, 'a reserved date is asked about');
 }
+
+// A guest without a code was found neither by the full name on their own
+// ticket nor by telephone, nor by "#1001" as the screen itself writes the
+// order; "12 Ali" found order 12.
+function test_check_in_search_by_full_name_phone_and_order_number()
+{
+	$pick = pg_check_in_pick_parse('e-12-4');
+
+	pg_assert_same(1001, pg_check_in_search_order_number('1001'), 'an order number');
+	pg_assert_same(1001, pg_check_in_search_order_number(' #1001 '), 'as the list writes it');
+	pg_assert_same(1001, pg_check_in_search_order_number('Sipariş #1001'), 'with its word');
+	pg_assert_same(0, pg_check_in_search_order_number('12 Ali'), 'a name with a number is not an order');
+
+	pg_assert_same('5321112233', pg_check_in_search_phone('0532 111 22 33'), 'a phone, without its leading zero');
+	pg_assert_same('5321112233', pg_check_in_search_phone('+90 (532) 111-22-33'), 'and without its country code');
+	pg_assert_same('5550147', pg_check_in_search_phone('555-0147'), 'a short one');
+	pg_assert_same('', pg_check_in_search_phone('1001'), 'an order number is not a phone');
+	pg_assert_same('', pg_check_in_search_phone('Ali 5321112233'), 'nor is a text with letters');
+
+	$name = pg_check_in_search_sql($pick, 'Mehmet Çelik', false, '');
+	pg_assert_same(2, substr_count($name['sql'], 'FROM form_data'), 'each word of the name is looked for on the unit\'s form');
+	pg_assert_false(strpos($name['sql'], 'orders.order_number = ?') !== false, 'a name reads no order number');
+	pg_assert_same(substr_count($name['sql'], '?'), count($name['params']), 'a value for each mark');
+	pg_assert_same(4, count(array_intersect($name['params'], array('%Mehmet%', '%Çelik%'))), 'buyer and guest, both words');
+
+	$phone = pg_check_in_search_sql($pick, '0532 111 22 33', false, '');
+	pg_assert_contains('orders.billing_phone_number', $phone['sql'], 'the buyer\'s phone');
+	pg_assert_contains("'mobile_phone'", $phone['sql'], 'and the guest\'s on the form');
+	pg_assert_true(in_array('%5321112233%', $phone['params'], true), 'by its digits');
+	pg_assert_same(substr_count($phone['sql'], '?'), count($phone['params']), 'a value for each mark');
+
+	pg_assert_contains('LIMIT ' . (PG_CHECK_IN_SEARCH_LIMIT + 1), $name['sql'], 'one row more than is shown tells that there are more');
+}
