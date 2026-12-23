@@ -7,11 +7,13 @@
  * and "or pick an address" under it. An address open: its order number,
  * ship-by day and "7 of 9 units", the lines as cards, and the same field
  * for each product scanned; a refused scan turns the field's row red with
- * the reason. Every unit scanned closes the pack: the label, the
- * marketplace package and order.packed follow (includes/fn/pack.php), and
- * "Next order" waits in focus. "Short…" opens a drawer of the lines not
- * full and closes the pack short, a location's count set to what was found
- * where the packer asks; "Finish the pack" opens it again. Scans are posted to this file with
+ * the reason. What the buyer wrote for the parcel (a gift note) stands under
+ * the field, a product form's answers in its line. Every unit scanned closes
+ * the pack: the label, the marketplace package and order.packed follow
+ * (includes/fn/pack.php), and "Next order" waits in focus. "Short…" opens a
+ * drawer of the lines not full and closes the pack short, a location's count
+ * set to what was found where the packer asks; "Finish the pack" opens it
+ * again. Scans are posted to this file with
  * request=… and answered in JSON (assets/js/pack.js). Manager and up, the
  * orders right or the "Packing only" right; no price, total or e-mail.
  *
@@ -23,6 +25,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 
 $request = (isset($_POST['request']) && is_string($_POST['request'])) ? $_POST['request'] : '';
 
@@ -256,6 +259,22 @@ if ($ship_to_id > 0 && !$address) {
         ? lang(array('string' => 'Ship by {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $address['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))))
         : lang('Ship-by day not known');
 
+    // What the buyer wrote for this parcel: the shipping form's answers in a
+    // card of their own, a product form's in its line.
+    $answers = pg_pack_answers_html(pg_recipient_answers_join(pg_recipient_answers_rows($address['ship_to_id'])));
+    $line_forms = pg_pack_line_forms($pack['lines'], pg_recipient_line_forms(pg_recipient_line_rows($address['ship_to_id'])));
+    $note = ($answers !== '') ? '
+        <section class="pg-kind-card pg-tone-amber mb-4" id="pack_note" data-pg-pack-note aria-labelledby="pack_note_title">
+            <div class="pg-kind-head">
+                <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-pencil"></span></span>
+                <h2 class="pg-kind-label mb-0" id="pack_note_title">' . h(lang('Buyer\'s note')) . '</h2>
+            </div>
+            <div class="pg-kind-body text-break">' . $answers . '</div>
+        </section>' : '';
+    $note_link = ($note !== '' || $line_forms)
+        ? '<a class="pg-pill pg-tone-amber" href="#' . (($note !== '') ? 'pack_note' : 'pack_line_' . (int) key($line_forms)) . '">' . h(lang('Read the buyer\'s note')) . '</a>'
+        : '';
+
     // A full line turns green and sinks to the end.
     $cards = '';
     $order = array_keys($pack['lines']);
@@ -271,7 +290,7 @@ if ($ship_to_id > 0 && !$address) {
             : '<span class="pg-icon-tile pg-tone-gray pg-pick-image" aria-hidden="true"><span class="bi bi-box-seam"></span></span>';
 
         $cards .= '
-            <li class="pg-card pg-pack-line' . ($full ? ' is-full' : '') . '" data-pg-pack-line="' . (int) $index . '" data-pg-pack-want="' . (int) $line['quantity'] . '" data-pg-pack-place="' . (int) $index . '">
+            <li class="pg-card pg-pack-line' . (isset($line_forms[$index]) ? ' flex-wrap' : '') . ($full ? ' is-full' : '') . '" id="pack_line_' . (int) $index . '"' . (isset($line_forms[$index]) ? ' data-pg-pack-note' : '') . ' data-pg-pack-line="' . (int) $index . '" data-pg-pack-want="' . (int) $line['quantity'] . '" data-pg-pack-place="' . (int) $index . '">
                 ' . $image . '
                 <span class="pg-list-row-main">
                     <span class="pg-list-row-title">' . h($line['name']) . '</span>
@@ -279,15 +298,20 @@ if ($ship_to_id > 0 && !$address) {
                     <span class="pg-text-meta text-break">' . h($line['code']) . '</span>
                 </span>
                 <span class="pg-figure-value pg-pack-units"><span data-pg-pack-scanned>' . (int) $line['scanned'] . '</span> / ' . (int) $line['quantity'] . '</span>
+                ' . (isset($line_forms[$index]) ? pg_pack_line_notes_html($line_forms[$index]) : '') . '
             </li>';
     }
 
     if ($pack['status'] === PG_PACK_OPEN) {
         $body = '
         <div class="pg-card pg-look-pad mb-4">
-            <p class="pg-title-section" data-pg-pack-count>' . h($pack_count_text($pack)) . '</p>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <p class="pg-title-section mb-0" data-pg-pack-count>' . h($pack_count_text($pack)) . '</p>
+                ' . $note_link . '
+            </div>
             ' . $scan_field(lang('Scan each product'), lang('A product scanned or its code typed counts one unit.')) . '
         </div>
+        ' . $note . '
         <ul class="pg-pack-lines" data-pg-pack-lines>' . $cards . '</ul>';
         $foot = '<div class="pg-pack-foot">
             <button type="button" class="pg-button pg-button-quiet" data-pg-pack-short-open>' . h(lang('Short…')) . '</button>
@@ -306,6 +330,7 @@ if ($ship_to_id > 0 && !$address) {
                 <a class="pg-button pg-button-fill" href="pack.php" autofocus>' . h(lang('Next order')) . '</a>
             </div>
         </div>
+        ' . $note . '
         <ul class="pg-pack-lines">' . $cards . '</ul>';
     } else {
         $body = '
@@ -314,6 +339,7 @@ if ($ship_to_id > 0 && !$address) {
             <p class="pg-text-2 mt-3">' . h(lang('This parcel is packed and checked.')) . '</p>
             <a class="pg-button pg-button-fill" href="pack.php" autofocus>' . h(lang('Next order')) . '</a>
         </div>
+        ' . $note . '
         <ul class="pg-pack-lines">' . $cards . '</ul>';
     }
 } else {
