@@ -162,8 +162,10 @@ function pageFetch(url, options) {
 
 const PageDate = { now: function () { return now; } };
 
-new Function('window', 'document', 'navigator', 'fetch', 'Date', fs.readFileSync(process.argv[2], 'utf8'))(
-    pageWindow, pageDocument, pageNavigator, pageFetch, PageDate);
+const start = function () {
+    new Function('window', 'document', 'navigator', 'fetch', 'Date', fs.readFileSync(process.argv[2], 'utf8'))(
+        pageWindow, pageDocument, pageNavigator, pageFetch, PageDate);
+};
 
 const door = {
     wait: wait,
@@ -180,7 +182,17 @@ const door = {
     }
 };
 
-(new (Object.getPrototypeOf(async function () {}).constructor)('door', fs.readFileSync(process.argv[3], 'utf8')))(door).then(function (result) {
+// A page drawn for a user who may not undo has no undo button.
+const scenario = fs.readFileSync(process.argv[3], 'utf8');
+
+if (scenario.indexOf('door.noUndo()') === 0) {
+    delete byId.check_in_undo;
+}
+
+door.noUndo = function () {};
+start();
+
+(new (Object.getPrototypeOf(async function () {}).constructor)('door', scenario))(door).then(function (result) {
     console.log(JSON.stringify(result));
 }, function (error) {
     console.log(error.stack);

@@ -241,3 +241,41 @@ JS
 		pg_assert_same(array(true, 1, 1, true), $run, 'in view, the field focused only without a touch screen, the card in the answer\'s tone');
 	}
 }
+
+// A wrong check-in could be undone only while its answer was the last one:
+// after the next guest its row in the search said "Checked in" with no way
+// back, and the right guest was refused.
+function test_event_door_wrong_check_in_is_undone_from_the_search()
+{
+	$scenario = <<<'JS'
+let state = 'used';
+door.server(function (v) {
+    if (v.request === 'search') { return { ok: true, results: [{ id: 5, name: 'Ali Kaya', of: '1 of 2', order: '#1', state: state }] }; }
+    if (v.request === 'undo') { state = 'valid'; return { ok: true, undone: true, message: 'undone now' }; }
+    return (v.request === 'scan') ? door.valid(1) : { ok: true };
+});
+door.el('code').value = 'AAAA-AAAA-AAAA';
+door.el('code_form').fire('submit');
+await door.wait(100);
+door.el('search').value = 'Ali';
+door.el('search').fire('input');
+await door.wait(500);
+const find = function (el) { return (el.tag === 'button') ? el : el.children.map(find).filter(Boolean)[0]; };
+const button = find(door.el('results'));
+const label = button && button.textContent;
+if (button) { button.fire('click'); }
+await door.wait(200);
+const undone = door.sent.filter(function (v) { return v.request === 'undo'; }).map(function (v) { return v.ticket_id; });
+return [label, undone, door.says(), door.el('answer_detail').textContent, find(door.el('results')).textContent];
+JS;
+	$run = event_door_test_run($scenario);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('undo', array('5'), 'undone now', 'Ali Kaya · 1 of 2', 'check_in'), $run, 'the row\'s own ticket is undone, named, and can be checked in again');
+
+	$staff = event_door_test_run('door.noUndo();' . substr($scenario, 0, strpos($scenario, 'if (button)')) . 'return button === undefined;');
+	pg_assert_same(true, $staff, 'no undo in the row for a user who may not undo');
+}

@@ -367,6 +367,23 @@
         });
     }
 
+    // Takes a check-in back; the button that asked waits for the answer.
+    function undo(ticketId, whose, button) {
+        button.disabled = true;
+        post('undo', { ticket_id: String(ticketId) }).then(function (data) {
+            // The pill said "Checked in" or "Used" over "Check-in undone.".
+            drawCard((data && data.undone) ? texts.undone : '!', data.message || texts.failed, whose, 'gray');
+            undoButton.classList.add('d-none');
+            lastTicketId = 0;
+            showCounts(data);
+            refreshSearch();
+        }, function () {
+            showHint(texts.failed);
+        }).then(function () {
+            button.disabled = false;
+        });
+    }
+
     function drawResults(list, more) {
         results.textContent = '';
 
@@ -402,6 +419,20 @@
                 pill.className = 'pg-pill pg-tone-amber';
                 pill.textContent = texts.checked_in;
                 head.appendChild(pill);
+
+                // A wrong check-in is found out later, when the right guest
+                // comes: its row takes it back too.
+                if (undoButton) {
+                    var back = document.createElement('button');
+
+                    back.type = 'button';
+                    back.className = 'pg-button pg-button-ghost pg-button-sm';
+                    back.textContent = texts.undo;
+                    back.addEventListener('click', function () {
+                        undo(ticket.id, ticket.name + ' · ' + ticket.of, back);
+                    });
+                    head.appendChild(back);
+                }
             } else {
                 var button = document.createElement('button');
 
@@ -528,19 +559,7 @@
                 return;
             }
 
-            undoButton.disabled = true;
-            post('undo', { ticket_id: String(lastTicketId) }).then(function (data) {
-                // The pill said "Checked in" or "Used" over "Check-in undone.".
-                drawCard((data && data.undone) ? texts.undone : '!', data.message || texts.failed, '', 'gray');
-                undoButton.classList.add('d-none');
-                lastTicketId = 0;
-                showCounts(data);
-                refreshSearch();
-            }, function () {
-                showHint(texts.failed);
-            }).then(function () {
-                undoButton.disabled = false;
-            });
+            undo(lastTicketId, '', undoButton);
         });
     }
 
