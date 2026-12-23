@@ -63,3 +63,16 @@ function test_mail_provider_changed_sent_folder_starts_again()
 	pg_assert_true(ws_mail_sent_position_resets($box, array('connection_id' => 4) + $box), 'a connected account');
 	pg_assert_false(ws_mail_sent_position_resets($box, array('host' => 'IMAP.old.test') + $box), 'the same server in capitals');
 }
+
+// The checking server is a name of the receiving server: it is not carried
+// over to another one.
+function test_mail_provider_changed_checking_server_follows()
+{
+	$box = array('host' => 'imap.old.test', 'auth_server' => 'mx.old.test');
+
+	pg_assert_same('', ws_mail_box_auth_server_kept($box, 'imap.new.test', 'mx.old.test', ''), 'left as it was: Test connection finds the new one');
+	pg_assert_same('mx.google.com', ws_mail_box_auth_server_kept($box, 'imap.gmail.com', 'mx.old.test', 'mx.google.com'), 'the chosen service\'s own');
+	pg_assert_same('mx.new.test', ws_mail_box_auth_server_kept($box, 'imap.new.test', 'mx.new.test', ''), 'typed with the server');
+	pg_assert_same('mx.old.test', ws_mail_box_auth_server_kept($box, 'IMAP.old.test', 'mx.old.test', ''), 'the same server');
+	pg_assert_same('mx.any.test', ws_mail_box_auth_server_kept(array(), 'imap.new.test', 'mx.any.test', ''), 'a new box');
+}

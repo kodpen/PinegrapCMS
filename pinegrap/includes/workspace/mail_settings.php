@@ -1085,6 +1085,8 @@ function ws_mail_box_save_check($viewer, $box, $post)
     }
 
     $settings = ws_mail_box_settings($box);
+    $values['auth_server'] = ws_mail_box_auth_server_kept($settings, $values['host'], $values['auth_server'],
+        (string) (ws_mail_providers()[$values['provider']]['auth_server'] ?? ''));
     $settings['routes'] = $routes['routes'];
     $settings['support'] = $support;
     $settings['first_reply_hours'] = $first['hours'];
@@ -1227,6 +1229,25 @@ function ws_mail_box_tied_channel($box)
     }
 
     return max(0, (int) ($box['channel_id'] ?? 0));
+}
+
+/**
+ * The checking server a save keeps. Its name is one the receiving server
+ * writes: posted unchanged with another server it is the old one's, and gives
+ * way to the chosen service's own, or to none, which Test connection fills.
+ * Pure.
+ *
+ * @param array  $stored the box's settings as stored: host, auth_server
+ * @param string $host   the IMAP server being saved
+ * @param string $posted the checking server being saved
+ * @param string $preset the chosen service's own, '' for none
+ * @return string
+ */
+function ws_mail_box_auth_server_kept($stored, $host, $posted, $preset)
+{
+    $moved = ((string) ($stored['host'] ?? '') !== '') && (strcasecmp((string) $stored['host'], (string) $host) !== 0);
+
+    return ($moved && ((string) $posted === (string) ($stored['auth_server'] ?? ''))) ? (string) $preset : (string) $posted;
 }
 
 /**
