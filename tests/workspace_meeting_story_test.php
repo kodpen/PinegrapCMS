@@ -206,3 +206,44 @@ function test_workspace_meeting_action_item_reads_as_task_does()
 	pg_assert_same(array('12-30', '14:30'), array(substr((string) $data['due_date'], 5), substr((string) ($data['due_time'] ?? ''), 0, 5)), 'the hour is kept');
 	pg_assert_same(false, array_key_exists('due_time', ws_meeting_task_data(ws_meeting_action_task(array('id' => 3), 'Call them 30.12', null, $team), null)), 'no hour, none sent');
 }
+
+// The tags go on the note as it is then, not on the text read before.
+function test_workspace_meeting_note_tags_leave_other_words_alone()
+{
+	$marks = array(
+		array('line' => 2, 'was' => '| Send it | <@user:5> |', 'now' => '| Send it <#task:7> | <@user:5> |'),
+		array('line' => 3, 'was' => '| Call | |', 'now' => '| Call <#task:8> | |'),
+	);
+
+	pg_assert_same(
+		"New first line\n::: Action items\n| Send it <#task:7> | <@user:5> |\n| Call them | |",
+		ws_meeting_lines_marked("New first line\n::: Action items\n| Send it | <@user:5> |\n| Call them | |", $marks),
+		'a row found on its line; one changed meanwhile left alone'
+	);
+	pg_assert_same(
+		"a\nb\nc\nd\n| Send it <#task:7> | <@user:5> |\n| Call <#task:8> | |",
+		ws_meeting_lines_marked("a\nb\nc\nd\n| Send it | <@user:5> |\n| Call | |", $marks),
+		'rows found where they moved to'
+	);
+	pg_assert_same("- [ ] x <#task:1>\n- [ ] x <#task:2>", ws_meeting_lines_marked("- [ ] x\r\n- [ ] x", array(
+		array('line' => 0, 'was' => '- [ ] x', 'now' => '- [ ] x <#task:1>'),
+		array('line' => 1, 'was' => '- [ ] x', 'now' => '- [ ] x <#task:2>'),
+	)), 'two rows that say the same');
+
+	$run = pg_test_php_run(workspace_meeting_story_stubs() . '
+$reads = 0; $saves = array();
+function ws_note_for($viewer, $id, $need) { global $reads; $reads++; return array("id" => $id, "revision" => $reads, "body" => ($reads > 1 ? "Added meanwhile\n" : "") . "- [ ] Call"); }
+function ws_note_save($viewer, $data) { global $saves; $saves[] = $data; return array("ok" => count($saves) > 1, "conflict" => count($saves) === 1); }
+require $pg_dir . "/includes/workspace/meetings.php";
+ws_meeting_note_mark(array("id" => 1), 4, array(array("line" => 0, "was" => "- [ ] Call", "now" => "- [ ] Call <#task:8>")));
+echo json_encode($saves);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('note_id' => 4, 'body' => '- [ ] Call <#task:8>', 'revision' => 1),
+		array('note_id' => 4, 'body' => "Added meanwhile\n- [ ] Call <#task:8>", 'revision' => 2),
+	), $run, 'a save landing in between is read again');
+}

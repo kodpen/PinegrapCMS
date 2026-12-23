@@ -481,7 +481,7 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
 
     $read = ws_meeting_note_read($viewer, $note, $channel);
     $lines = preg_split('/\r\n|\r|\n/', (string) $note['body']);
-    $tagged = false;
+    $marks = array();
 
     foreach ($read['decisions'] as $row) {
         if (!in_array($row['index'], $decisions, true) || $row['done']) {
@@ -530,22 +530,76 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
         if ($row['table']) {
             $cells = $row['cells'];
             $cells[0] = trim($cells[0] . ' ' . $tag);
-            $lines[$row['line']] = '| ' . implode(' | ', array_map(function ($cell) {
+            $now = '| ' . implode(' | ', array_map(function ($cell) {
                 return str_replace('|', '\\|', $cell);
             }, $cells)) . ' |';
         } else {
-            $lines[$row['line']] = rtrim($lines[$row['line']]) . ' ' . $tag;
+            $now = rtrim($lines[$row['line']]) . ' ' . $tag;
         }
 
-        $tagged = true;
+        $marks[] = array('line' => (int) $row['line'], 'was' => $lines[$row['line']], 'now' => $now);
         $out['tasks']++;
     }
 
-    if ($tagged) {
-        ws_note_save($viewer, array('note_id' => (int) $note['id'], 'body' => implode("\n", $lines)));
-    }
+    ws_meeting_note_mark($viewer, (int) $note['id'], $marks);
 
     return $out;
+}
+
+/**
+ * Writes the tags of the tasks made into the note's rows. The note is read
+ * again here: writing the tasks takes a while, and words somebody saved
+ * meanwhile stay. A save landing in between is a conflict; the tags are then
+ * laid on the note as it became.
+ *
+ * @param array   $viewer
+ * @param int     $note_id
+ * @param array[] $marks   line, was (the row as it was read), now (with its tag)
+ */
+function ws_meeting_note_mark($viewer, $note_id, $marks)
+{
+    for ($try = 0; !empty($marks) && ($try < 3); $try++) {
+        $note = ws_note_for($viewer, $note_id, 'edit');
+
+        if (!$note) {
+            return;
+        }
+
+        $body = ws_meeting_lines_marked((string) $note['body'], $marks);
+
+        if ($body === (string) $note['body']) {
+            return;
+        }
+
+        $saved = ws_note_save($viewer, array('note_id' => (int) $note_id, 'body' => $body, 'revision' => (int) ($note['revision'] ?? 0)));
+
+        if (empty($saved['conflict'])) {
+            return;
+        }
+    }
+}
+
+/**
+ * A note's text with the marked rows put in: each on its line, or where the
+ * same row stands now; a row changed meanwhile is left as it is. Pure.
+ *
+ * @param string  $body
+ * @param array[] $marks line, was, now
+ * @return string
+ */
+function ws_meeting_lines_marked($body, $marks)
+{
+    $lines = preg_split('/\r\n|\r|\n/', (string) $body);
+
+    foreach ((array) $marks as $mark) {
+        $at = (($lines[$mark['line']] ?? null) === $mark['was']) ? $mark['line'] : array_search($mark['was'], $lines, true);
+
+        if ($at !== false) {
+            $lines[$at] = $mark['now'];
+        }
+    }
+
+    return implode("\n", $lines);
 }
 
 /**
