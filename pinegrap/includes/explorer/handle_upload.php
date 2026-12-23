@@ -163,6 +163,14 @@ function pg_explorer_handle_upload($type, $request, $user)
 
         $image_report = pg_process_image_file($file_path, $image_options);
 
+        // The database may have closed the connection while the picture was
+        // worked on: it is opened again for the queries below. When it stays
+        // away the file goes, as the next query would end the request.
+        if (!pg_db_guard_wait_back(20)) {
+            @unlink($file_path);
+            respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
+        }
+
         if ($convert && ($image_report['status'] === 'success')) {
 
             $webp_name = get_unique_name(array(
@@ -185,28 +193,35 @@ function pg_explorer_handle_upload($type, $request, $user)
         }
 
         @clearstatcache(true, $file_path);
+
+    } elseif ($image_report) {
+
+        // Shrinking takes as long; a database that stays away is answered
+        // when the record is written.
+        pg_db_guard_wait_back(20);
     }
 
     // Cache image dimensions on insert; getimagesize() reads only the
     // header, and it saves the lazy backfill a full pass later.
-    $sql_image_fields = '';
-    $sql_image_values = '';
+    $image_values = array();
 
     if ($is_image) {
 
         // The report already measured what it produced, so an image
         // that has just been through it is not measured twice.
         if (($image_report) && ($image_report['status'] === 'success') && ($image_report['width'] > 0)) {
-            $sql_image_fields = 'image_width, image_height,';
-            $sql_image_values = "'" . e((int) $image_report['width']) . "', '" . e((int) $image_report['height']) . "',";
+            $image_values = array(
+                'image_width'  => (int) $image_report['width'],
+                'image_height' => (int) $image_report['height']);
         } else {
 
             // As shown, EXIF orientation applied (pg_image_display_size()).
             list($image_width, $image_height) = pg_image_display_size($file_path);
 
             if ($image_width > 0) {
-                $sql_image_fields = 'image_width, image_height,';
-                $sql_image_values = "'" . e((int) $image_width) . "', '" . e((int) $image_height) . "',";
+                $image_values = array(
+                    'image_width'  => (int) $image_width,
+                    'image_height' => (int) $image_height);
             }
         }
     }
@@ -223,31 +238,17 @@ function pg_explorer_handle_upload($type, $request, $user)
 
     $description = isset($request['description']) ? trim((string) $request['description']) : '';
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            description,
-            type,
-            size,
-            design,
-            optimized,
-            " . $sql_image_fields . "
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($folder_id) . "',
-            '" . e($description) . "',
-            '" . e($file_extension) . "',
-            '" . e(filesize($file_path)) . "',
-            '" . e($design_flag) . "',
-            '" . e($optimized_flag) . "',
-            " . $sql_image_values . "
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    $file_id = pg_file_record_new($file_path, $name, $file_extension, array(
+        'folder'      => $folder_id,
+        'description' => $description,
+        'size'        => (int) filesize($file_path),
+        'design'      => $design_flag,
+        'optimized'   => $optimized_flag) + $image_values + array(
+        'user'        => (int) $user['id']));
 
-    $file_id = mysqli_insert_id(db::$con);
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
+    }
 
     pg_audit_record('create', 'files', (int) $file_id);
 
