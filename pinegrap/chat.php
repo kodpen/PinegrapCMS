@@ -1416,6 +1416,22 @@ function pg_chat_conversation_list()
         $where = "(" . $where . " OR (c.channel = 'site'))";
     }
 
+    // The fifty newest, and whoever waits: an open chat with a line the
+    // viewer has not read stays listed however many newer ones came in, as
+    // the badge counts it too (pg_chat_unread_total()). A day of junk chats
+    // pushed a real visitor's off the list.
+    $newest_ids = array_map('intval', (array) db_values("
+        SELECT c.id
+        FROM chat_conversations c
+        WHERE " . $where . "
+            AND c.last_message_id > 0
+        ORDER BY c.last_message_at DESC, c.id DESC
+        LIMIT 50"));
+
+    if (!$newest_ids) {
+        return array();
+    }
+
     $rows = db_items("
         SELECT
             c.id, c.channel, c.status,
@@ -1441,8 +1457,12 @@ function pg_chat_conversation_list()
         LEFT JOIN user op ON op.user_id = c.target_user_id
         WHERE " . $where . "
             AND c.last_message_id > 0
+            AND (
+                c.id IN (" . implode(',', $newest_ids) . ")
+                OR ((c.status = 'open') AND (c.last_message_id > IF(c.initiator_user_id = '" . e($me) . "', c.initiator_last_read_id, c.target_last_read_id)))
+            )
         ORDER BY c.last_message_at DESC, c.id DESC
-        LIMIT 50");
+        LIMIT 500");
 
     $conversations = array();
 
