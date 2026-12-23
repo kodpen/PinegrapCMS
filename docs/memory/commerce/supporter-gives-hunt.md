@@ -23,5 +23,9 @@ module: donation_amount
 ## What was read clean?
 - Typed forms 12,50 and 1.250,00; a guest's gift with honorary answers and its receipt; one-time and monthly in one order; no tax or shipping; the orders list's totals; reorder and quotes (`market-cart-donations.md`).
 
+## What is left?
+- An order discount is taken off a donation too (#18750). A gift given back, its ERP documents and the CSV were not walked.
+- The donation page sent with every box blank goes on to its next page: the page can be an optional step.
+
 ## Tests?
 - `tests/donation_amount_test.php`.
