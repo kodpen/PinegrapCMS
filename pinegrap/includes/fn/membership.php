@@ -68,3 +68,23 @@ function pg_membership_album_refusal_message($refusal, $expiration_date)
 
     return '';
 }
+
+/**
+ * The notice a designed page shows after a membership was activated on it:
+ * the widget's own confirmation message, else the default sentence. A
+ * membership that has already ended is said to have ended, before the
+ * widget's message and in place of the default one. Pure but for lang().
+ *
+ * @param mixed  $cfg             the membership widget's settings
+ * @param string $member_id       the contact's member id
+ * @param mixed  $expiration_date the contact's expiration_date (Y-m-d)
+ * @param string $today           the site's date, Y-m-d
+ * @return string HTML
+ */
+function pg_membership_activated_notice($cfg, $member_id, $expiration_date, $today)
+{
+    $ended = pg_membership_confirmation_ended_notice($member_id, $expiration_date, $today);
+    $default = ($ended === '') ? lang('Your membership is active. You are now signed in.') : '';
+
+    return $ended . pg_member_confirmation_notice($cfg, $default);
+}
