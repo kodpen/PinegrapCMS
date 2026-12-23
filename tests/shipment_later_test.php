@@ -124,3 +124,12 @@ function test_shipment_later_arrives_alone()
 	pg_assert_contains("(\$later ? \" AND (id IN (\" . implode(',', \$later) . \"))\" : '')", $body);
 	pg_assert_contains("((int) \$parcels['delivered'] === 0) && !\$later;", $body);
 }
+
+// The old invoice keeps the day its own goods left.
+function test_shipment_later_leaves_the_invoices_ship_date()
+{
+	$update = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php');
+
+	pg_assert_contains("if (!empty(\$recipient['sent_later']) && (!empty(\$recipient['shipped']) || \$parcel_added)) {\n            \$invoice_ship_date = null;", $update);
+	pg_assert_true(strpos($update, '$invoice_ship_date = null;') < strpos($update, 'pg_shipment_correction_invoice_follow('), 'before the invoice follows');
+}

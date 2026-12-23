@@ -337,6 +337,13 @@ function update_order($request) {
             $order['shipped'] = true;
         }
 
+        // The ship date saved with a parcel sent later is that parcel's day: the
+        // sale's invoice keeps the day its own goods left. A date corrected
+        // without sending anything still reaches it.
+        if (!empty($recipient['sent_later']) && (!empty($recipient['shipped']) || $parcel_added)) {
+            $invoice_ship_date = null;
+        }
+
         // Add this recipient to order array so we can pass data to create_auto_email_campaigns().
         $order['recipients'][] = $recipient;
     }
