@@ -275,6 +275,7 @@
 - canvas-overview.md: The Workspace canvas as one thing (canvas-one, #8850 to #9361): a drawing, a live page and data on one card; the decisions that bind it, how a page reaches tables, which file holds each part [decision: decisions-made-schema-17.md, decisions-made-workspace-18.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md, decisions-made-workspace-41.md]
 - canvas-parts.md: A canvas's second part (ws_canvas_parts, 11.0.194, #9258): the message's own file is the first part, a row names the other; who reads it as the part, adding one over the API, what the card shows yet
 - canvas-phone.md: The canvas screens at phone width (CO8, #9361): chips under the name, Full screen at the foot, icon tabs (.pg-seg-icons), New table floating on Data, the gaps dropped [decision: decisions-made-workspace-20.md]
+- canvas-sent-layers-word.md: A canvas sent to a channel or kept for a note without its layers says so: kept, why, why_text of workspace_file_save.php, the sentences, where each is shown
 - canvas-split-hunt.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - canvas-tables.md: The tables bound to a canvas (ws_canvas_tables, 11.0.190, #8960): who binds, read or write, 20 a canvas, the card's line of tables, cleanup, a page's read
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
@@ -514,6 +515,7 @@
 - mail-triage.md: Pinegrap AI's one suggestion on a new e-mail conversation (G8, PR #3787, decision #3744 a): the per-box switch, when it runs, the prompt, the message and its draft, what it never does [decision: decisions-made-product-10.md]
 - mail-undo-send.md: Undo send (IB13): the panel's Send keeps a mail waiting 10 seconds with Undo on a notice; then the browser sends it, the job as fallback; Undo turns it into its draft [decision: decisions-made-workspace-29.md]
 - mail-workspace-off.md: Incoming e-mail with the Workspace off (MA10c): the gate ws_mail_on(), who asks it (tab, actions, jobs, frame, API, bell), a new box kept in the mailbox itself, the test [decision: decisions-made-workspace-22.md]
+- meeting-start-to-end-hunt.md: Bug hunt of a meeting from its invitation to what follows it (2026-12-23, #18933): moved and late notices, the drawers' last day, /meeting's people, the note's action items; read clean, left
 - message-delete-trace-guest.md: The Workspace guest page draws "This message was deleted." as the panel does (#14702): which deleted rows it reads, the bare line, what it never carries [decision: here]
 - message-delete-trace.md: A message deleted for everyone leaves "This message was deleted." only when somebody else wrote after it (DT1): who counts, ws_delete_trace_from, trace, the dialog [decision: decisions-made-workspace-66.md]
 - message-edit-delete-pin-hunt.md: Bug hunt of a Workspace message's edit, delete and the channel's pinned message (pins.php, messages.php, the panel actions, the API): the six faults fixed in PR #15344 and what read clean

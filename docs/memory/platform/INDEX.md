@@ -374,6 +374,7 @@
 - office-edit-test-own-folder.md: Why the workbook save test (tests/office_edit_test.php) saves into a folder of its own run and not into the shared temporary folder (#12096)
 - office-empty-file-kept.md: An empty (0-byte) .docx, .xlsx, .pptx or .ods is refused by pg_office_open() before ZipArchive opens it, because libzip deleted it on close (#13119)
 - office-empty-sheet-document.md: An empty sheet (<sheetData/>) and a .docx with no paragraph in the file window (#15036): the sheet drawn as the New Spreadsheet grid, the document offered a first paragraph before w:sectPr [decision: here]
+- office-file-three-people-hunt.md: Bug hunt of a Word document and an Excel sheet three people work on (2026-12-23): saves at once, uploads, rename, move, delete, versions, API
 - office-files-scope.md: How far the own Word and Excel code goes: what is edited (simple formulas too), only shown, never built (charts, pivots, layout, other formulas), the rules every edit keeps [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-79.md]
 - office-files.md: Word and Excel previews (includes/fn/office.php, pg_office_view.js): read on the server without a library, drawn in the file manager and the Workspace; limits, security, what is not read [decision: decisions-made-workspace-45.md]
 - office-format-hunt.md: Bug hunt of the server's Excel cell format writer (office_format.php, 2026-12-18): the reserved fills fixed; styles, sheet splice, LibreOffice and Google Sheets files read clean; merges fixed after it
