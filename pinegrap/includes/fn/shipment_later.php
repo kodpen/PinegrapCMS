@@ -133,3 +133,40 @@ function pg_shipment_later_parcels($ship_to_id)
         WHERE (ship_to_id = '" . (int) $ship_to_id . "') AND (TRIM(number) != '')
         ORDER BY id ASC");
 }
+
+/**
+ * The parcels of an address that were sent later: those behind the last gap
+ * of more than PG_SHIPMENT_LATER_DAYS between two parcels. None while every
+ * parcel left within that time of the one before. A row whose time is not
+ * known counts with the first ones. Pure.
+ *
+ * @param  array $parcels pg_shipment_later_parcels()
+ * @return int[] ids
+ */
+function pg_shipment_later_ids($parcels)
+{
+    $times = array();
+
+    foreach ((array) $parcels as $parcel) {
+        $times[(int) $parcel['id']] = pg_shipment_later_left($parcel);
+    }
+
+    asort($times);
+    $later = array();
+    $before = 0;
+
+    foreach ($times as $id => $time) {
+        if (($before > 0) && ($time - $before > PG_SHIPMENT_LATER_DAYS * 86400)) {
+            $later = array();
+            $later[] = $id;
+        } elseif ($later) {
+            $later[] = $id;
+        }
+
+        $before = max($before, $time);
+    }
+
+    sort($later);
+
+    return $later;
+}

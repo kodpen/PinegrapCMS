@@ -95,3 +95,32 @@ function test_shipment_later_asks_for_no_review()
 	pg_assert_contains("if (!empty(\$shipped_recipient['shipped']) && empty(\$shipped_recipient['sent_later'])) {\n                pg_review_request_start((int) \$order['id']);\n                break;", $update);
 	pg_assert_same(1, substr_count($update, 'pg_review_request_start('));
 }
+
+function test_shipment_later_names_the_parcels_behind_the_gap()
+{
+	$first = shipment_later_test_parcel(1, '2024-12-25');
+	$second = shipment_later_test_parcel(2, '2025-01-10');
+	$repair = shipment_later_test_parcel(7, '2026-12-23');
+	$again = shipment_later_test_parcel(8, '2026-12-28');
+
+	pg_assert_same(array(7), pg_shipment_later_ids(array($first, $repair)));
+	pg_assert_same(array(7), pg_shipment_later_ids(array($repair, $second, $first)), 'whatever the order of the rows');
+	pg_assert_same(array(7, 8), pg_shipment_later_ids(array($first, $second, $repair, $again)), 'a repair in two boxes');
+	pg_assert_same(array(), pg_shipment_later_ids(array($first, $second)), 'an order sent in two parts');
+	pg_assert_same(array(), pg_shipment_later_ids(array($repair)), 'one parcel');
+	pg_assert_same(array(), pg_shipment_later_ids(array(shipment_later_test_parcel(1, ''), $repair)), 'when the first left is not known');
+	pg_assert_same(array(), pg_shipment_later_ids(array()));
+}
+
+// Its arrival is not the order's: no message, and the old parcels are not
+// said to have arrived with it.
+function test_shipment_later_arrives_alone()
+{
+	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
+	$at = strpos($shipping, 'function pg_shipment_delivered(');
+	$body = substr($shipping, $at, strpos($shipping, "\nfunction ", $at + 10) - $at);
+
+	pg_assert_contains('$later = pg_shipment_later_ids(pg_shipment_later_parcels($ship_to_id));', $body);
+	pg_assert_contains("(\$later ? \" AND (id IN (\" . implode(',', \$later) . \"))\" : '')", $body);
+	pg_assert_contains("((int) \$parcels['delivered'] === 0) && !\$later;", $body);
+}
