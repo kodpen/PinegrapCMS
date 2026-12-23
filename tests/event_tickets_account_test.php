@@ -75,3 +75,15 @@ function test_event_tickets_account_leaves_out_dates_off_the_calendar()
 	pg_assert_same(array(3, 1), array_column($left, 'tickets'), 'the tickets are all still there');
 	pg_assert_same(2, $asked, 'each date is asked about once');
 }
+
+// Tickets sold at the counter stood in the cashier's My Account, with the
+// link that opens them, and not in the buyer's.
+function test_event_tickets_account_counter_sale_is_the_buyers()
+{
+	$function = new ReflectionFunction('pg_event_tickets_account_rows');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains('WHERE " . pg_order_rights_orders_sql((int) $user_id) . "', $source, 'the account\'s site orders and the counter sales made to it');
+	pg_assert_false(strpos($source, 'orders.user_id =') !== false, 'never by user_id alone');
+}
