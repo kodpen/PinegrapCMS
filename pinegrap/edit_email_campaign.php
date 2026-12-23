@@ -643,15 +643,16 @@ if (!$_POST || $refusals) {
         $sql_body = "body = '" . escape($_POST['body']) . "',";
 
     // Pasted HTML is cleaned again, without the footer it was stored with,
-    // and made ready as on create.
+    // and made ready as on create, under the code its links have: a link
+    // added by a correction got one of its own, and the visits were split.
     } elseif ($body_kind === 'html') {
-        $pasted_html = pg_mail_html_clean_outgoing(pg_campaign_content_without_footer(pg_email_campaign_posted_text($_POST, 'html_body')));
+        $pasted_html = pg_email_campaign_pasted_html(pg_email_campaign_posted_text($_POST, 'html_body'));
 
         if ($pasted_html === '') {
             output_error(lang('Paste the HTML of the e-mail: nothing that can be sent was left of it.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        $sql_body = "body = '" . escape(pg_email_campaign_prepare_html_body($pasted_html, trim((string) $_POST['subject']))) . "',";
+        $sql_body = "body = '" . escape(pg_email_campaign_prepare_html_body($pasted_html, trim((string) $_POST['subject']), true, pg_email_campaign_tracking_code_in((string) db_value("SELECT body FROM email_campaigns WHERE id = '" . $id . "'"), HOSTNAME_SETTING))) . "',";
 
     // "Take the design again": a manual campaign's page drawn anew, on the
     // same terms as on create (the user may view the page).

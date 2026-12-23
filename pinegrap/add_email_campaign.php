@@ -90,7 +90,7 @@ if ($_POST) {
     $pasted_html = '';
 
     if ($body_kind === 'html') {
-        $pasted_html = pg_mail_html_clean_outgoing(pg_email_campaign_posted_text($_POST, 'html_body'));
+        $pasted_html = pg_email_campaign_pasted_html(pg_email_campaign_posted_text($_POST, 'html_body'));
 
         if ($pasted_html === '') {
             $errors['html_body'] = lang('Paste the HTML of the e-mail: nothing that can be sent was left of it.');

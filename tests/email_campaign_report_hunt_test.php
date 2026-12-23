@@ -45,3 +45,37 @@ function test_email_campaign_report_design_taken_time_kept()
 	pg_assert_same(900, pg_campaign_content_taken_at('<html><body>x</body></html>', 900), 'a body stored without a mark');
 	pg_assert_true(pg_campaign_content_design_changed(700, pg_campaign_content_taken_at($body, 900)), 'still changed after another save');
 }
+
+// A campaign made from the HTML of an earlier one counts its own visits: the
+// earlier campaign's codes leave the links, a code somebody typed stays.
+function test_email_campaign_report_copy_leaves_old_codes()
+{
+	$code = urlencode(pg_mail_page_tracking_code('Winter sale', mktime(9, 5, 0, 12, 23, 2026)));
+	$html = '<a href="https://site.test/shop?t=' . $code . '">a</a>'
+		. '<a href="https://www.site.test/blog?cat=1&amp;t=' . $code . '&amp;x=2#top">b</a>'
+		. '<a href="https://site.test/c?t=poster">c</a>'
+		. '<a href="https://other.test/d?t=' . $code . '">d</a>';
+
+	pg_assert_same(
+		'<a href="https://site.test/shop">a</a>'
+		. '<a href="https://www.site.test/blog?cat=1&amp;x=2#top">b</a>'
+		. '<a href="https://site.test/c?t=poster">c</a>'
+		. '<a href="https://other.test/d?t=' . $code . '">d</a>',
+		pg_email_campaign_without_tracking_codes($html, 'site.test'));
+	pg_assert_same('Winter sale_', substr(pg_email_campaign_tracking_code_in($html, 'site.test'), 0, 12), 'the code the body carries');
+	pg_assert_same('', pg_email_campaign_tracking_code_in('<a href="https://site.test/c?t=poster">c</a>', 'site.test'), 'a typed code is not the campaign\'s');
+
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	pg_assert_contains('pg_email_campaign_pasted_html(', $add, 'New campaign takes the old codes and footer out');
+	pg_assert_contains('pg_email_campaign_tracking_code_in(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php'), 'an edit keeps the campaign\'s one code');
+}
+
+// The visitor tables keep 100 characters of a code: a longer one lost its
+// date and never matched the visitor stored with it.
+function test_email_campaign_report_code_fits_the_visitor_tables()
+{
+	$code = pg_email_campaign_tracking_code(str_repeat('ş', 200), mktime(9, 5, 0, 12, 23, 2026));
+
+	pg_assert_same(100, mb_strlen($code, 'UTF-8'));
+	pg_assert_contains('/2026_09:05_AM', $code, 'the date and time stay');
+}
