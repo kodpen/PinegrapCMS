@@ -96,3 +96,27 @@ function test_older_page_comment_form_fields_have_names()
 	pg_assert_false(strpos($rest, '<label class="file_upload_label" for="comment_file" style="display') !== false, 'the theme decides whether it shows');
 	pg_assert_contains('<label for="publish"', $rest, 'the publish list');
 }
+
+// A design that loads no themes/base.css printed its menus, its buttons and
+// the address of every link.
+function test_older_page_print_stylesheet()
+{
+	$link = pg_design_print_link('');
+	pg_assert_true((bool) preg_match('~^<link rel="stylesheet" id="pg-site-print" media="print" href="[^"]*/assets/css/site_print\.css\?v=[1-9][0-9]*">$~', $link), 'a classic style');
+	pg_assert_same($link, pg_design_print_link(pg_design_theme_links('', 'olive')), 'a palette alone loads no base.css');
+	pg_assert_same('', pg_design_print_link(pg_design_theme_links('modern-soft', '')), 'a look prints with base.css');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/site_print.css');
+	$css = preg_replace('/\s+/', ' ', preg_replace('~/\*.*?\*/~s', '', $css));
+	$hidden = substr($css, 0, (int) strpos($css, 'display: none !important'));
+
+	foreach (array('.btn:not(.btn-check + .btn)', '.navbar-nav', '.navbar-toggler', '.software_menu', '.mobile-toggle', '.breadcrumb', 'footer form', '.social-list') as $part) {
+		pg_assert_contains($part . ',', $hidden, $part);
+	}
+
+	pg_assert_contains('a[href]:after, abbr[title]:after { content: none; }', $css, 'no address after a link');
+
+	$page = older_page_regions_part('// On paper a page is its content.', '// embed link to stylesheet');
+	pg_assert_contains('if (!$email', $page, 'not in an e-mail');
+	pg_assert_contains('$stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;', $page, 'ahead of the theme');
+}

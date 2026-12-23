@@ -6664,6 +6664,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             . $stylesheet;
     }
 
+    // On paper a page is its content. A design without the look engine gets
+    // the print stylesheet ahead of its theme, whose own print rules win.
+    if (!$email && function_exists('pg_design_print_link')) {
+        $stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;
+    }
+
     // embed link to stylesheet
     // Check before replacing so we know whether a fallback injection is needed.
     $has_stylesheet_placeholder = (stripos($content, '<stylesheet></stylesheet>') !== false);
