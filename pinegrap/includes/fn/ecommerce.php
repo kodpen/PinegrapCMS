@@ -1943,7 +1943,7 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
         return false;
     }
 
-    db("UPDATE orders SET paid_at = '" . time() . "' WHERE id = '" . e($order_id) . "' AND paid_at = 0");
+    db("UPDATE orders SET paid_at = '" . time() . "', " . pg_order_touch_sql() . " WHERE id = '" . e($order_id) . "' AND paid_at = 0");
 
     if (mysqli_affected_rows(db::$con) <= 0) {
         return false;

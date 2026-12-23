@@ -13,6 +13,7 @@ description: Bug hunt of a shop whose parcels an outside warehouse packs (2026-1
 - The packing slip and the ShipWorks feed named a bundle only as itself. The slip lists "Contents" under the line, the feed adds a private note; both count the whole line (`pg_pick_bundle_contents()`). The feed's items stay as sold.
 - The slip of a cancelled order printed like any other; it now opens with "This order was cancelled. Do not send this parcel."
 - The ShipWorks feed sends an order whose payment is awaited; a private note now says so.
+- A payment recorded as arrived did not move the order's modified time, so a client reading `modified_since` never saw the transfer arrive; `pg_order_mark_paid()` now moves it.
 - GET /orders/{id} gives each line `components`: product_id, name, description, quantity for the whole line; empty when not a bundle.
 
 ## What read clean?
@@ -21,10 +22,9 @@ description: Bug hunt of a shop whose parcels an outside warehouse packs (2026-1
 
 ## What was left?
 - The API's shipment does not count the lines as sent, the file import counts every line of the address as sent.
-- `pg_order_mark_paid()` does not move the order's modified time, so a client that reads `modified_since` does not see a transfer arrive.
 - The save on View Order does not take the ship mark lock.
 
 ## Which tests?
-- `tests/order_ship_mark_test.php`, `pick_pack_bundle_test.php`, `packing_slip_address_test.php`, `shipworks_order_feed_test.php`, `api_order_shipment_answers_test.php`. Five parallel imports into one order were run on a sandbox: before, 2 of 4 numbers stayed; now all 4.
+- `tests/order_ship_mark_test.php`, `pick_pack_bundle_test.php`, `packing_slip_address_test.php`, `shipworks_order_feed_test.php`, `api_order_shipment_answers_test.php`, `order_touch_test.php`. Five parallel imports into one order were run on a sandbox: before, 2 of 4 numbers stayed; now all 4.
 
 Related: docs/memory/commerce/shipping-bulk-import.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/pick-pack-bundles.md, docs/memory/commerce/shipworks-order-feed.md

@@ -101,6 +101,7 @@ function test_order_touch_operator_refund_mark_and_exports()
 
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_export_mark_sql'), 'export mark', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_unmark_paid_sql'), 'payment taken back', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_mark_paid'), 'payment arrived', 1);
 }
 
 // A marketplace's cancel the order only takes note of (a line cancelled after
@@ -120,4 +121,35 @@ function test_order_touch_return_and_store_credit_refunds()
 {
 	order_touch_test_assert_touched(pg_test_function_source('pg_return_refund'), 'return refund', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_credit_refund_cancelled_order_locked'), 'cancelled order given as store credit', 4);
+}
+
+// A client walking GET /orders?modified_since= finds an order once its bank
+// transfer is recorded: the statement pg_order_mark_paid() runs, then the
+// filter the list runs, on the same row.
+function test_order_marked_paid_appears_in_modified_since()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'SQLite is not available here');
+		return;
+	}
+
+	$found = preg_match('/\bdb\(("UPDATE orders SET paid_at = .*?)\);/s', pg_test_function_source('pg_order_mark_paid'), $match);
+	pg_assert_same(1, $found, 'the UPDATE of pg_order_mark_paid()');
+
+	$order_id = 9;
+	$update = str_replace('UNIX_TIMESTAMP()', (string) time(), eval('return ' . $match[1] . ';'));
+
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec('CREATE TABLE orders (id INTEGER, paid_at INTEGER, status TEXT, last_modified_timestamp INTEGER)');
+	$pdo->exec("INSERT INTO orders VALUES (9, 0, 'complete', 1000), (10, 0, 'complete', 1000)");
+
+	$where = api_orders_list_where(array('modified_since' => time() - 60), null);
+	$list = 'SELECT id FROM orders WHERE ' . (is_array($where) ? implode(' AND ', $where) : $where);
+
+	pg_assert_same(array(), $pdo->query($list)->fetchAll(PDO::FETCH_COLUMN), 'nothing changed yet');
+
+	$pdo->exec($update);
+
+	pg_assert_same(array('9'), array_map('strval', $pdo->query($list)->fetchAll(PDO::FETCH_COLUMN)), 'the paid order is listed, the other is not');
 }
