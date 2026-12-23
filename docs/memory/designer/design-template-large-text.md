@@ -30,7 +30,7 @@ module: designer
 
 ## What is left?
 - From 390 px on every page the preview can draw stays in the window, and at 320 px every home page (#18397).
-- At 320 px and 24 px text some inner pages still run over, up to 58 px: the place cards beside a map (`pg-map-card`, every template with a map), a button or badge that may not wrap (News Subscribe, Podcast Sponsor, Music Press, Bike Shop Shop, Library Catalogue), pills (Cafe Menu), an icon beside a long word (Playground, Clinic Patient Guide, Library branches, App Studio Press), hours (Veterinary Emergency, Contact), City Hall Mayor and Service Points.
+- At 320 px and 24 px text some inner pages still run over, up to 58 px: the place cards beside a map (`pg-map-card`, every template with a map), a button or badge that may not wrap (News Subscribe, Podcast Sponsor, Library Catalogue), pills (Cafe Menu), an icon beside a long word (Playground, Clinic, Library), hours (Veterinary).
 - Pages behind a sign-in and record pages with a site's own long words are not drawn by the preview and were not measured.
 
 Related: docs/memory/designer/design-template-nav-large-text.md, docs/memory/designer/design-template-fit.md, docs/memory/designer/design-template-page-fit.md
