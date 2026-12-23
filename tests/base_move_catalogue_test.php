@@ -212,7 +212,7 @@ function test_base_move_waits()
 	pg_assert_same(false, pg_base_move_waits_for(array('finished' => 9) + $through, 'catalogue', 'USD', 'USD'), 'the base was set back by hand');
 	pg_assert_same(false, pg_base_move_waits_for(null, 'catalogue', 'USD', 'USD'));
 
-	pg_assert_same(array('balances', 'catalogue', 'orders', 'erp'), pg_base_move_parts());
+	pg_assert_same(array('balances', 'catalogue', 'settings', 'orders', 'erp', 'sums'), pg_base_move_parts());
 }
 
 // Every way a price leaves the shop asks before it reads one.

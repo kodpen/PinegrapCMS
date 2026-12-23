@@ -376,6 +376,10 @@ function pg_currency_rate_store($date, $base, $code, $rate, $source = '')
  * then is the last one published. Nothing later than the date is ever used,
  * so a document keeps the rate of its own day however often the job runs.
  *
+ * A shop that moved to another base (base_move.php) keeps its history under
+ * the old one: where that has a later day than the new base's own rows, the
+ * rate is worked out from it (pg_currency_rate_of_old_base()).
+ *
  * @param string      $code  Currency code
  * @param string      $date  Y-m-d
  * @param string|null $base  Base code; the store's base when omitted
@@ -404,12 +408,69 @@ function pg_currency_rate($code, $date, $base = null)
           AND rate_date <= '" . escape($date) . "'
         ORDER BY rate_date DESC
         LIMIT 1");
+    $row = (is_array($row) && ((float) $row['rate'] > 0)) ? $row : false;
 
-    if (!is_array($row) || ((float) $row['rate'] <= 0)) {
+    if (!$row || ((string) $row['rate_date'] !== (string) $date)) {
+        $row = pg_currency_rate_later($row, pg_currency_rate_of_old_base($code, $date, $base));
+    }
+
+    if (!$row) {
         return false;
     }
 
     return array('rate' => (float) $row['rate'], 'rate_date' => (string) $row['rate_date'], 'source' => (string) $row['source']);
+}
+
+/**
+ * Of two rates the one of the later day; the first for the same day. Pure.
+ *
+ * @param array|false $row    rate, rate_date, source
+ * @param array|false $other
+ * @return array|false
+ */
+function pg_currency_rate_later($row, $other)
+{
+    if (!$row || !$other) {
+        return $row ?: $other;
+    }
+
+    return ((string) $other['rate_date'] > (string) $row['rate_date']) ? $other : $row;
+}
+
+/**
+ * A rate to the base the shop moved to, from the rows kept under its old
+ * base: both currencies' rates of one day, divided. No row is written.
+ *
+ * @param string $code
+ * @param string $date  Y-m-d, or later than any row
+ * @param string $base
+ * @return array|false  rate (units of $base for one of $code), rate_date,
+ *                      source; false for a base the shop did not move to or
+ *                      when no day has both
+ */
+function pg_currency_rate_of_old_base($code, $date, $base)
+{
+    $move = pg_base_move_decode(pg_config_text('base_currency_move'));
+
+    if (($move === null) || ($move['new'] !== $base)) {
+        return false;
+    }
+
+    // One of the old base is worth one of it on every day. Divided here: the
+    // database would cut the quotient to a few decimals.
+    $old = ($code === $move['old']);
+    $row = db_item("SELECT " . ($old ? "1" : "asked.rate") . " AS rate, base.rate AS base_rate, base.rate_date, base.source
+        FROM currency_rates AS base" . ($old ? "" : "
+        INNER JOIN currency_rates AS asked ON asked.rate_date = base.rate_date AND asked.base_code = base.base_code
+            AND asked.currency_code = '" . escape($code) . "' AND asked.rate > 0") . "
+        WHERE base.base_code = '" . escape($move['old']) . "'
+          AND base.currency_code = '" . escape($base) . "'
+          AND base.rate > 0
+          AND base.rate_date <= '" . escape($date) . "'
+        ORDER BY base.rate_date DESC
+        LIMIT 1");
+
+    return is_array($row) ? array('rate' => (float) $row['rate'] / (float) $row['base_rate']) + $row : false;
 }
 
 /**

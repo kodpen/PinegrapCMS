@@ -1380,6 +1380,7 @@ function _pg_lc_express_order_map($none)
         // Every payment method, the card's fields and the gateway's extras.
         '$credit_debit_card' => array('becomes' => 'section', 'section' => 'eo_payment_methods'),
         '$offline_payment' => $widget,
+        '$on_account' => $widget,
         '$offline_payment_allowed' => $widget,
         '$terms_url' => array('becomes' => 'section', 'section' => 'eo_terms'),
     ) + $map['if'];
@@ -1644,6 +1645,8 @@ function _pg_lc_order_preview_map($none)
             // PayPal's words on the button: kept, read only when it is chosen.
             '$paypal_express_checkout' => array('becomes' => 'flag', 'flag' => 'pays_by_paypal', 'in_tag' => 'keep'),
             '$offline_payment' => $flag('pays_offline'),
+            // The widget adds this row itself (pg_op_offer_on_account()).
+            '$on_account' => array('becomes' => 'widget'),
             '$pay_with_iyzico' => array('becomes' => 'flag', 'flag' => 'pays_by_iyzico', 'in_tag' => 'keep'),
             '$installment' => $flag('has_installments'),
             '$installment_table' => $flag('has_installment_table'),

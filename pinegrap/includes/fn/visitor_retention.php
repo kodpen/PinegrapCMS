@@ -1135,6 +1135,13 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
         return $result;
     }
 
+    // The days and the visits they are added up from are carried over to
+    // another base currency one after the other.
+    if (pg_base_move_waits('sums')) {
+        $result['state'] = 'busy';
+        return $result;
+    }
+
     if ((int) db_value("SELECT GET_LOCK(" . pg_visitor_cleanup_lock_sql() . ", 0)") !== 1) {
         $result['state'] = 'busy';
         return $result;

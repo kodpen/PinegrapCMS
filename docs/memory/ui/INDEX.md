@@ -526,6 +526,7 @@
 - image-editor-canvas-crop-keys.md: Canvas crop keys: the stage takes the focus so Enter applies; Ctrl+Z / Ctrl+Y and the Undo / Redo buttons step through the crop's own changes; no selection bar or outline
 - image-editor-canvas-crop.md: Crop on an Artifact Canvas (PP2): the Photo item's Crop mode cuts the one selected picture layer; Apply makes it a rectangle photo frame; the line when nothing is cropped; the zoom limit; tests [decision: decisions-made-product-254.md]
 - image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055) [decision: here]
+- image-editor-canvas-save-kept.md: A canvas's Save into Files that cannot keep its layers says so: kept, why and why_text in the answer, the reasons (too_large, svg_picture, picture, no_versions, failed), the notice that stays
 - image-editor-canvas-save.md: How a photo's grown or trimmed canvas and an outward frame are saved (extend step), pictures from the computer as files rows, a canvas file keeping and reopening its document
 - image-editor-canvas-svg-clean.md: A kept Artifact Canvas document's svg layers, svgDefs and svgRootId cleaned by pg_svg_sanitize() when stored and when handed back (#13864): what stays, the sheet rule, where it runs
 - image-editor-clip-bar.md: A video clip's bar on the tracks (V3b): the filmstrip of several frames from a second decoder, the clip's sound as a waveform under the frames [decision: here]
@@ -565,6 +566,7 @@
 - image-editor-eyedropper.md: Artifact Canvas eyedropper (ML15): the colour control's last button, the browser's EyeDropper, else the stage drawn by renderFrame() with a ring of enlarged pixels; Escape leaves
 - image-editor-fill-drawing.md: The drawing of the Artifact Canvas's Fill part and gradient bar (ML1 and ML2), removed at the plan's close-out: in git at 352d88f7cd, what each board showed, which step built which line [decision: decisions-made-product-251.md]
 - image-editor-fill-grounds.md: Gradient and colour blobs on the Artifact Canvas's grounds (ML2): doc.artboard.grad, a text's bgGrad, ready gradients, M.gradBlobs(), both renderers, scenes, the server
+- image-editor-fill-see-through.md: The Artifact Canvas's gradients with a see-through stop (alpha) and a radial gradient's centre (cx, cy): what is stored, what lies under a ground, the Fill part's Opacity row, centre fields and point
 - image-editor-fill.md: The Artifact Canvas's Fill part and gradient on shapes (ML1): the grad value, the model's FILL section, both renderers, the gradient bar, the server and a slide
 - image-editor-follow.md: The Artifact Canvas's Follow (Animate tool): a layer moves with an area boxed on a video, by an own template-matching tracker; its numbers, limits and checks [decision: decisions-made-product-63.md, decisions-made-product-69.md, decisions-made-product-80.md]
 - image-editor-fonts.md: The Artifact Canvas's Google Fonts choice in the Text tool and the one font catalogue it shares with the visual designer
@@ -634,7 +636,9 @@
 - image-editor-subject-brushes.md: The Artifact Canvas's Keep and Remove brushes on a selected subject (E28b, #6889): strokes as hard labels of a new cut, and the guided-filter soft edge of the layers made from it
 - image-editor-subject.md: The Artifact Canvas's Select subject (E28a, #6841): own GrabCut and Boykov-Kolmogorov max-flow in a worker, the start box, the subject op in doc.selection [decision: here]
 - image-editor-svg-motion.md: Motion in a saved SVG (AN10): layer groups pgm-n, the numbers M.svgMotion() sends, the @keyframes style the server writes, reduced motion, what reopening keeps [decision: decisions-made-product-15.md]
-- image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root or prefixed to reach use copies, what it refuses
+- image-editor-svg-picture-frame.md: How large the picture of an svg layer is in a save, in the editor and on the server: the box grown by strokes, line ends, markers, filters and letters; an imported SVG clipped to its own frame
+- image-editor-svg-rule-ranks.md: How a cleaned SVG keeps the order of its style rules (element < class < id): a class or id rule is written twice, bare for use copies and under the root's id; why not :where(); old files (#18804)
+- image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root and prefixed to reach use copies, what it refuses
 - image-editor-svg.md: The Artifact Canvas's SVG files: opened as layers on a transparent artboard, saved as SVG through the allowlist sanitizer pg_svg_sanitize()
 - image-editor-tabler.md: Tabler Icons beside Bootstrap Icons in the Artifact Canvas's Sticker tool (AC12): the set switch, the shipped file and its MIT licence, the svg path layer, its colour and stroke width
 - image-editor-text-curve.md: Curved text on the Artifact Canvas: the arc field, textCurve() bending the one line layout, a <text> per letter on the stage, typing straight, no background, left to a browser by the server

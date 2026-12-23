@@ -149,7 +149,7 @@ function test_base_move_order_reached()
 	pg_assert_same(true, pg_base_move_order_reached($move, array('id' => '90') + $order), 'made after');
 	pg_assert_same(true, pg_base_move_order_reached($move, array('order_date' => '1001') + $order), 'placed after');
 
-	$move['done'] = array('balances' => array(), 'catalogue' => array());
+	$move['done'] = array('balances' => array(), 'catalogue' => array(), 'settings' => array());
 	pg_assert_same(true, pg_base_move_order_reached($move, array('id' => '40') + $order));
 	pg_assert_same(false, pg_base_move_order_reached($move, array('id' => '39') + $order));
 	pg_assert_same(false, pg_base_move_order_reached(array('again' => array(45)) + $move, array('id' => '45') + $order));

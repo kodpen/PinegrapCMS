@@ -16,7 +16,7 @@ module: shipment_labels, carrier_labels, returns, vat_checkout
 ## Where does the classic express order page ask the tax number?
 - In `includes/templates/express_order.php`, after Email. `pg_vat_tax_boxes_prepare()` runs just before the boxes: widths, and a signed-in customer's own number and office. A guest and staff seeing the page as a customer get empty boxes.
 - Symptom fixed: that layout asked Company but no tax number, though `express_order.php` stores one, so the ERP account and the invoice had none.
-- An own (modified) layout file is not touched. The system layout in `get_express_order.php` has no tax boxes and cuts the company at 30 characters: #18676.
+- An own (modified) layout file is not touched. The system layout in `get_express_order.php`: docs/memory/commerce/express-order-system-layout-boxes.md.
 
 ## What else was found and left?
 - #18673: a part payment is not shown on View Order or My Account, and Payment Received ignores it.

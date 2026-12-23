@@ -25,7 +25,6 @@ module: ecommerce, cash_on_delivery, payments
 ## What was left?
 - A cancelled ERP receipt reopens the invoice but leaves the order marked paid; nothing takes `paid_at` back (issue #17597).
 - Pick waves and Pack read only paid orders, so a cash on delivery order never gets there (issue #17598).
-- A custom layout of the express order page draws no "Put it on my account" choice of its own.
 
 Tests: `tests/offline_payment_sweep_orders_test.php`, `tests/on_account_market_order_test.php`, `tests/order_payment_name_test.php`, `tests/sms_codes_test.php`.
 

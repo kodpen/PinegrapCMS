@@ -5,7 +5,7 @@ description: The modern looks an assistant's change_canvas or an agent's style a
 
 ## Which looks, with which ranges?
 - `includes/workspace/canvas_look_fields.php`, `ws_canvas_look_value($key, $value, $ground)`: each value checked against the editor's ranges and refused outside them (never cut), so a caller learns its mistake. `ws_canvas_look_text()` is the one line both assistants and the agents' guide read.
-- `gradient` {kind linear|radial, angle 0-359, stops 2-5 of {at 0-1, color}}; on a ground also {kind blobs, colors 3-5, seed 1+, soft 0-100} (`ui/image-editor-fill.md`, `image-editor-fill-grounds.md`).
+- `gradient` {kind linear|radial, angle 0-359, cx, cy 0-1 (on radial alone, the middle without them), stops 2-5 of {at 0-1, color, alpha 0-1 (1 without it)}}; on a ground also {kind blobs, colors 3-5, seed 1+, soft 0-100} (`ui/image-editor-fill.md`, `image-editor-fill-grounds.md`, `image-editor-fill-see-through.md`).
 - `glass` {blur 0-40, tint {color, amount 0-60}, edge}; `{}` is the default (blur 12, white 20 %, edge on) (`ui/image-editor-glass.md`).
 - `blend` normal|multiply|screen|overlay|soft-light; `texture` {kind grain|paper|dots, amount 1-100, size 1-4, seed 1+} (`ui/image-editor-blend.md`, `image-editor-texture.md`).
 - `shadow` {color, alpha 0.05-1 (missing 0.35), blur 0-500, dx, dy -1000 to 1000} in the board's pixels; a text's are divided by its size when written (`ui/image-editor-shadow.md`).

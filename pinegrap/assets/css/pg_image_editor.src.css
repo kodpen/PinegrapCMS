@@ -4854,7 +4854,7 @@ a.pgie-langthumb:focus-visible {
   margin-bottom: 34px;
 }
 
-/* Kind, angle and reverse on one row. */
+/* Kind, angle (or a radial one's centre) and reverse on one row. */
 .pgie-gway {
   display: flex;
   align-items: center;
@@ -4872,6 +4872,12 @@ a.pgie-langthumb:focus-visible {
 .pgie-gway .pgie-num {
   flex: 1;
   min-width: 0;
+}
+
+/* The centre's two fields share the angle's room: closer, so 100 fits. */
+.pgie-gway .pgie-num:not(.pgie-num-word) {
+  gap: 3px;
+  padding: 0 6px;
 }
 
 .pgie-num.pgie-num-word > i {

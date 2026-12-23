@@ -698,6 +698,14 @@ function test_order_completion_commission()
 	// A gift card paying a quarter: 350 x 0.75 = 262.5, rounded.
 	pg_assert_same(263.0, pg_order_commission($lines, 10, 0, 14999, 3750, 11250), 'less the gift cards\' share, rounded');
 	pg_assert_same(0.0, pg_order_commission(array(), 10, 0, 0, 0, 0), 'no lines');
+	// 100.00 and a donation of 200.00, 10.00 off the first: 10% of 90.00 and of 200.00.
+	$lines = array(
+		array('commissionable' => '1', 'commission_rate_limit' => '0', 'quantity' => '1', 'price' => '10000'),
+		array('commissionable' => '1', 'commission_rate_limit' => '0', 'quantity' => '1', 'price' => '20000', 'donation' => true),
+	);
+	pg_assert_same(2900.0, pg_order_commission($lines, 10, 1000, 30000, 0, 29000), 'a donation keeps its whole commission');
+	pg_assert_same(1450.0, pg_order_commission($lines, 10, 1000, 30000, 14500, 14500), 'a gift card pays for a donation too');
+	pg_assert_same(2000.0, pg_order_commission(array($lines[1]), 10, 0, 20000, 0, 20000), 'a donation alone');
 }
 
 function test_order_completion_recurring_commission_start()

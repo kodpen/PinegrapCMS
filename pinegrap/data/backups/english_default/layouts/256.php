@@ -2674,6 +2674,20 @@
 	</div>
 	<?php endif ?>
 	<?php endif ?>
+
+	<?php if ($on_account): ?>
+		<?php if ($number_of_payment_methods == 1): ?>
+			<h3><?=h($on_account['label'])?></h3>
+		<?php else: ?>
+			<div class="radio">
+				<label>
+					<input type="radio" name="payment_method" value="<?=h($on_account['value'])?>">
+					<?=h($on_account['label'])?>
+				</label>
+			</div>
+		<?php endif ?>
+		<p class="text-muted"><small><?=h($on_account['note'])?></small></p>
+	<?php endif ?>
 	<?php endif ?>
 	<?php if ($offline_payment_allowed): ?>
 	<div class="checkbox">

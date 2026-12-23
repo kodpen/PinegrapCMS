@@ -493,9 +493,12 @@ function get_express_order_content($properties) {
                     selected_method_id: ' . $recipient['shipping_method_id'] . '})
             </script>';
 
-        // If there is only one recipient or this is the myself recipient, then store ship to id,
+        // If there is only one recipient or this is the shopper's own one, stored under the word of
+        // whichever language the cart was opened in, then store ship to id,
         // so we know which recipient to copy info from for billing same as shipping.
-        if ($number_of_recipients == 1 or $recipient['ship_to_name'] == 'myself' or $recipient['ship_to_name'] == lang('myself')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+        if ($number_of_recipients == 1 or pg_own_recipient_is($recipient['ship_to_name'])) {
             $billing_same_as_shipping = true;
             $billing_same_as_shipping_id = $recipient['id'];
         }
@@ -3130,6 +3133,12 @@ function get_express_order_content($properties) {
             // or not the credit/debit card method (which sets it) is shown.
             $surcharge = 0;
             
+            // "Put it on my account" (ERP, 10.60): only for a member whose account has a
+            // credit limit; submit_order.php weighs the order against it and refuses it
+            // for a recurring line.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
+
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
             if (
@@ -3151,6 +3160,7 @@ function get_express_order_content($properties) {
                             || ($offline_payment_always_allowed == 1)
                         )
                     )
+                    || ($on_account_option !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
             ) {
@@ -3461,10 +3471,6 @@ function get_express_order_content($properties) {
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
                 }
                 
-                // "Put it on my account" (ERP, 10.60): only for a member whose account
-                // has a credit limit; submit_order.php weighs the order against it.
-                $on_account_option = pg_erp_open_account_option();
-
                 if ($on_account_option !== null) {
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_on_account', 'value'=>'On Account', 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_on_account"> ' . h($on_account_option['label']) . ' <span class="software_note">(' . h($on_account_option['note']) . ')</span></label></div>';
                 }
@@ -3533,6 +3539,7 @@ function get_express_order_content($properties) {
                     (ECOMMERCE_GIFT_CARD == FALSE)
                     && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                     && ($payment_driver_methods === array())
+                    && ($on_account_option === null)
                     &&
                     (
                         (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
@@ -4248,6 +4255,7 @@ function get_express_order_content($properties) {
         $paypal_express_checkout = false;
         $paypal_express_checkout_image_url = '';
         $offline_payment = false;
+        $on_account = null;
         $payment_driver_methods = array();
         $offline_payment_allowed = false;
         $terms_url = '';
@@ -5779,6 +5787,10 @@ function get_express_order_content($properties) {
                 $nonrecurring_transaction = true;
             }
 
+            // "Put it on my account" (ERP), when the layout that draws the page prints it.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            $on_account = pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
             if (
@@ -5800,6 +5812,7 @@ function get_express_order_content($properties) {
                             || ($offline_payment_always_allowed)
                         )
                     )
+                    || ($on_account !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
             ) {
@@ -5839,6 +5852,13 @@ function get_express_order_content($properties) {
                     )
                 ) {
                     $offline_payment = true;
+                    $number_of_payment_methods++;
+                }
+
+                // Read before a method is selected by default below.
+                $on_account_chosen = ($on_account !== null) && ($form->get('payment_method') === $on_account['value']);
+
+                if ($on_account !== null) {
                     $number_of_payment_methods++;
                 }
 
@@ -5965,7 +5985,7 @@ function get_express_order_content($properties) {
                         // If there are multiple payment methods, then output surcharge warning,
                         // because the surcharge might not have been included in the totals
                         // above until the customer selected the credit card payment method.
-                        if ($paypal_express_checkout or $payment_driver_methods or $offline_payment) {
+                        if ($paypal_express_checkout or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
                             $surcharge_message = true;
                         }
 
@@ -6067,6 +6087,13 @@ function get_express_order_content($properties) {
                     $_SESSION['ecommerce']['offline_payment_label'] = $offline_payment_label;
                 }
 
+                // The account is selected when it is the only payment method or the customer
+                // had chosen it. A card that is the only other method stays selected by default,
+                // as with the system layout.
+                if (($on_account !== null) and ($on_account_chosen or ($number_of_payment_methods == 1))) {
+                    $form->set('payment_method', $on_account['value']);
+                }
+
                 // If there is only one payment method, then add a hidden field for it so that
                 // the designer does not have to include a radio button in the custom layout.
                 if ($number_of_payment_methods == 1) {
@@ -6118,6 +6145,7 @@ function get_express_order_content($properties) {
                     (ECOMMERCE_GIFT_CARD == FALSE)
                     && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                     && ($payment_driver_methods === array())
+                    && ($on_account === null)
                     &&
                     (
                         (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
@@ -6333,6 +6361,7 @@ function get_express_order_content($properties) {
             'paypal_express_checkout' => $paypal_express_checkout,
             'paypal_express_checkout_image_url' => $paypal_express_checkout_image_url,
             'offline_payment' => $offline_payment,
+            'on_account' => $on_account,
             'payment_driver_methods' => $payment_driver_methods,
             'offline_payment_label' => $offline_payment_label,
             'offline_payment_allowed' => $offline_payment_allowed,

@@ -207,7 +207,7 @@ function base_move_in_flight_test_market(array $more = array())
 // The move while its orders' part reads the carts: ids below $before are still to read.
 function base_move_in_flight_test_reading($before, array $more = array())
 {
-	return $more + array('places' => array('orders' => array('stage' => 'carts', 'before' => $before, 'top' => 50)), 'done' => array('balances' => array(), 'catalogue' => array())) + base_move_in_flight_test_move();
+	return $more + array('places' => array('orders' => array('stage' => 'carts', 'before' => $before, 'top' => 50)), 'done' => array('balances' => array(), 'catalogue' => array(), 'settings' => array())) + base_move_in_flight_test_move();
 }
 
 // A rate is multiplied only when it was surely sealed against the old base and is still that one.

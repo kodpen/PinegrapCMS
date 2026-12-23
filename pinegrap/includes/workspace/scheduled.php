@@ -4591,6 +4591,12 @@ function ws_scheduled_rules_hold($viewer, $rules, $row = array())
                 break;
 
             case 'metric':
+                // An amount and its bound may be of two bases until the ERP's
+                // records and the settings are through.
+                if (in_array((string) $rule['metric'], ws_scheduled_money_metrics(), true) && pg_base_move_waits('erp')) {
+                    return array('ok' => false, 'reason' => lang('The shop is moving to another base currency; amounts are compared again when it is complete.'));
+                }
+
                 $count = ws_scheduled_metric_value($viewer, $rule['metric'], (int) ($rule['param'] ?? 0), (int) ($row['last_run_at'] ?? 0));
 
                 if (!$count['ok']) {

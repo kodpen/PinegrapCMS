@@ -346,3 +346,137 @@ function test_image_editor_fill_played_scene_ground()
 	pg_assert_same('linear', $r['back'], 'back on the open scene, its gradient again');
 	pg_assert_same('linear', $r['kept'], 'the open board keeps its gradient');
 }
+
+// A stop's opacity and a radial gradient's centre: kept only where they
+// change the drawing, so an older gradient's value comes out as it was.
+function test_image_editor_fill_see_through_norm()
+{
+	$r = image_editor_fill_node(
+		'var s = function (a, b) { return [Object.assign({ at: 0, color: "#ffffff" }, a), Object.assign({ at: 1, color: "#000000" }, b)]; };'
+		. 'console.log(JSON.stringify({'
+		. ' old: M.gradNorm({ kind: "radial", angle: 180, stops: s() }),'
+		. ' alpha: M.gradNorm({ stops: s({ alpha: 0.4 }, { alpha: 0 }) }).stops,'
+		. ' odd: M.gradNorm({ stops: s({ alpha: 1 }, { alpha: "x" }) }).stops, none: M.gradNorm({ stops: s({ alpha: null }, { alpha: -3 }) }).stops,'
+		. ' centre: M.gradNorm({ kind: "radial", cx: 0.25, stops: s() }), cut: M.gradNorm({ kind: "radial", cx: -1, cy: 7, stops: s() }),'
+		. ' middle: M.gradNorm({ kind: "radial", cx: 0.5, cy: 0.5, stops: s() }), linear: M.gradNorm({ kind: "linear", cx: 0.2, cy: 0.2, stops: s() }),'
+		. ' same: [M.gradSame({ stops: s() }, { stops: s({ alpha: 1 }) }), M.gradSame({ stops: s() }, { stops: s({ alpha: 0.5 }) })],'
+		. ' open: [M.gradSeeThrough({ stops: s() }), M.gradSeeThrough({ stops: s({ alpha: 0.5 }) }), M.gradSeeThrough(null)]'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	$stops = array(array('at' => 0, 'color' => '#ffffff'), array('at' => 1, 'color' => '#000000'));
+
+	pg_assert_same(array('kind' => 'radial', 'angle' => 180, 'stops' => $stops), $r['old'], 'an older gradient gains no field');
+	pg_assert_same(array(array('at' => 0, 'color' => '#ffffff', 'alpha' => 0.4), array('at' => 1, 'color' => '#000000', 'alpha' => 0)), $r['alpha'], 'the opacity is kept');
+	pg_assert_same($stops, $r['odd'], 'opaque or no number: no field');
+	pg_assert_same(array($stops[0], array('at' => 1, 'color' => '#000000', 'alpha' => 0)), $r['none'], 'null is opaque, under 0 is 0');
+	pg_assert_same(array(0.25, 0.5), array($r['centre']['cx'], $r['centre']['cy']), 'one side given: the other is the middle');
+	pg_assert_same(array(0, 1), array($r['cut']['cx'], $r['cut']['cy']), 'cut to 0-1');
+	pg_assert_true(!array_key_exists('cx', $r['middle']) && !array_key_exists('cy', $r['middle']), 'the middle is no field');
+	pg_assert_true(!array_key_exists('cx', $r['linear']), 'a linear gradient has no centre');
+	pg_assert_same(array(true, false), $r['same'], 'the opacity counts in the comparison');
+	pg_assert_same(array(false, true, false), $r['open'], 'see-through with a stop under 1');
+}
+
+// The centre moves the circle, whose edge stays on the farthest corner; the
+// CSS says the same; between two stops the CSS mixes as SVG and a canvas do.
+function test_image_editor_fill_see_through_drawn()
+{
+	$r = image_editor_fill_node(
+		'var s = [{ at: 0, color: "#ffffff" }, { at: 1, color: "#000000" }], fade = [{ at: 0, color: "#ff0000" }, { at: 1, color: "#ff0000", alpha: 0 }], mix = [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff", alpha: 0 }];'
+		. 'var g = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#ff0000", alpha: 0.2 }, { at: 1, color: "#ff0000", alpha: 0.8 }] };'
+		. 'console.log(JSON.stringify({'
+		. ' line: M.gradLine({ w: 80, h: 80 }, { kind: "radial", cx: 0.25, cy: 0.5, stops: s }), css: M.gradCss({ kind: "radial", cx: 0.25, cy: 0.5, stops: s }),'
+		. ' fade: M.gradCss({ angle: 90, stops: fade }), mix: M.gradCss({ angle: 90, stops: mix }), over: M.gradCss({ angle: 90, stops: fade }, true, 8), solid: M.gradCss({ angle: 90, stops: s }, true, 8),'
+		. ' at: [M.gradAlphaAt(g.stops, 0.5), M.gradAlphaAt(s, 0.5), M.gradAlphaAt(g.stops, 2)], add: M.gradAdd(g.stops, 0.5), rev: M.gradReverse({ kind: "radial", cx: 0.2, cy: 0.3, stops: g.stops }),'
+		. ' ground: M.groundCss({ background: "#112233", grad: { angle: 90, stops: fade } }), clear: M.groundCss({ background: "transparent", grad: { angle: 90, stops: fade } }),'
+		. ' old: M.groundCss({ background: "#112233", grad: { angle: 90, stops: s } })'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	$fade = 'linear-gradient(90deg, #ff0000 0%, rgba(255, 0, 0, 0) 100%)';
+
+	pg_assert_same(array(20, 40), array($r['line']['cx'], $r['line']['cy']), 'the centre in the box');
+	pg_assert_true(abs($r['line']['r'] - hypot(60, 40)) < 0.0001, 'the circle reaches the farthest corner');
+	pg_assert_same('radial-gradient(circle farthest-corner at 25% 50%, #ffffff 0%, #000000 100%)', $r['css'], 'the centre in CSS');
+	pg_assert_same($fade, $r['fade'], 'one colour fading out');
+	pg_assert_contains('rgba(128, 0, 128, 0.5) 50%', $r['mix'], 'two colours mix as SVG mixes them');
+	pg_assert_contains($fade . ', conic-gradient(', $r['over'], 'the bar shows the checker through it');
+	pg_assert_same('linear-gradient(90deg, #ffffff 0%, #000000 100%)', $r['solid'], 'no checker under an opaque one');
+	pg_assert_same(array(0.5, 1, 0.8), $r['at'], 'the opacity at a place');
+	pg_assert_same(array('at' => 0.5, 'color' => '#ff0000', 'alpha' => 0.5), $r['add']['stops'][1], 'an added stop takes the opacity found there');
+	pg_assert_same(array(array('at' => 0, 'color' => '#ff0000', 'alpha' => 0.8), array('at' => 1, 'color' => '#ff0000', 'alpha' => 0.2)), $r['rev']['stops'], 'reversed with its opacity');
+	pg_assert_same(array(0.2, 0.3), array($r['rev']['cx'], $r['rev']['cy']), 'the centre stays');
+	pg_assert_same($fade . ', #112233', $r['ground'], 'the ground\'s colour lies under a see-through gradient');
+	pg_assert_contains($fade . ', conic-gradient(', $r['clear'], 'the checker under one on a transparent ground');
+	pg_assert_same('linear-gradient(90deg, #ffffff 0%, #000000 100%)', $r['old'], 'an opaque ground is drawn as before');
+}
+
+// The point on a shape: where it stands and what a drag of it stores, on a
+// turned and a mirrored shape too; it holds to the middle when near it.
+function test_image_editor_fill_centre_point()
+{
+	$r = image_editor_fill_node(
+		'var s = [{ at: 0, color: "#ffffff" }, { at: 1, color: "#000000", alpha: 0 }];'
+		. 'var l = { type: "rect", x: 100, y: 50, w: 200, h: 100, rot: 0, fill: "gradient", grad: { kind: "radial", cx: 0.25, cy: 0.5, stops: s } };'
+		. 'var m = Object.assign({}, l, { mirror: true }), turned = Object.assign({}, l, { rot: 90 });'
+		. 'console.log(JSON.stringify({'
+		. ' at: M.gradPoint(l), mirror: M.gradPoint(m), linear: M.gradPoint(Object.assign({}, l, { grad: { kind: "linear", stops: s } })), solid: M.gradPoint(Object.assign({}, l, { fill: "solid" })),'
+		. ' drag: M.gradPointDrag(l, 120, 60, 0), mdrag: M.gradPointDrag(m, 120, 60, 0), tdrag: M.gradPointDrag(turned, 200, 40, 0), out: M.gradPointDrag(l, 0, 999, 0), snap: M.gradPointDrag(l, 203, 98, 5)'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	$centre = function ($g) {
+		return array(isset($g['cx']) ? $g['cx'] : null, isset($g['cy']) ? $g['cy'] : null);
+	};
+
+	pg_assert_same(array('x' => 50, 'y' => 50), $r['at'], 'in the box from its corner');
+	pg_assert_same(array('x' => 150, 'y' => 50), $r['mirror'], 'mirrored with the shape');
+	pg_assert_same(null, $r['linear'], 'none on a linear gradient');
+	pg_assert_same(null, $r['solid'], 'none on a flat fill');
+	pg_assert_same(array(0.1, 0.1), $centre($r['drag']), 'where it is let go');
+	pg_assert_same(array(0.9, 0.1), $centre($r['mdrag']), 'on a mirrored shape');
+	pg_assert_same(array(0.2, 0.5), $centre($r['tdrag']), 'on a turned shape');
+	pg_assert_same(array(0, 1), $centre($r['out']), 'it stays in the box');
+	pg_assert_same(array(null, null), $centre($r['snap']), 'near the middle it is the middle');
+	pg_assert_same(0, $r['drag']['stops'][1]['alpha'], 'the stops stay');
+}
+
+// The editor's exported gradient keeps its opacity and centre through the
+// SVG cleaner; the server's own drawing leaves such a fill to a browser.
+function test_image_editor_fill_see_through_kept()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php';
+
+	$svg = pg_svg_sanitize('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60"><g><radialGradient id="pgie-gr-1" gradientUnits="userSpaceOnUse" cx="25" cy="18" r="86">'
+		. '<stop offset="0" stop-color="#ffffff" stop-opacity="0.4"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient><path d="M0 0H100V60H0Z" fill="url(#pgie-gr-1)"/></g></svg>');
+
+	foreach (array('stop-opacity="0.4"', 'stop-opacity="0"', 'cx="25"', 'cy="18"', 'url(#pgie-gr-1)') as $kept) {
+		pg_assert_contains($kept, (string) $svg);
+	}
+
+	$doc = array(
+		'v'        => 1,
+		'artboard' => array('width' => 100, 'height' => 60, 'background' => '#ffffff'),
+		'layers'   => array(array('id' => 'a', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 50, 'h' => 50, 'rot' => 0, 'opacity' => 1, 'color' => '#000000', 'stroke' => 0, 'fill' => 'gradient',
+			'grad' => array('kind' => 'radial', 'angle' => 180, 'stops' => array(array('at' => 0, 'color' => '#ffffff', 'alpha' => 0.4), array('at' => 1, 'color' => '#000000')), 'cx' => 0.2, 'cy' => 0.5))),
+	);
+	$plan = pg_image_draw_plan($doc, array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => true, 'pictures' => array(), 'paused' => 0, 'engine' => ''));
+
+	pg_assert_same('kind', $plan['error'], 'waits for a browser, never drawn wrong');
+}
