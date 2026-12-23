@@ -209,8 +209,8 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
             $problems[] = array('code' => 'lesson_outside', 'page_id' => $page_id);
         }
 
-        // A quiz page whose form is no longer a quiz, or that was deleted,
-        // never gives a score, so the lesson can never be done.
+        // A quiz page whose form is no longer a quiz, or that was deleted or
+        // sent to the Recycle Bin, never gives a score, so the lesson can never be done.
         $quiz_page_id = (int) ($lesson['quiz_page_id'] ?? 0);
 
         if (is_array($quizzes) && ($quiz_page_id > 0) && !isset($quizzes[$quiz_page_id])) {
@@ -367,7 +367,7 @@ function pg_course_folder_pages(array $folder_ids, array $page_ids = array())
 
 /**
  * The quiz form pages a lesson can ask to pass: pages whose custom form has
- * quiz on.
+ * quiz on, those in the Recycle Bin left out.
  *
  * @return array page_id => page name
  */
@@ -382,7 +382,7 @@ function pg_course_quiz_pages()
         "SELECT page.page_id, page.page_name
         FROM custom_form_pages
         INNER JOIN page ON page.page_id = custom_form_pages.page_id
-        WHERE custom_form_pages.quiz = '1'
+        WHERE custom_form_pages.quiz = '1'" . (function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '') . "
         ORDER BY page.page_name ASC");
 
     foreach ((array) $rows as $row) {

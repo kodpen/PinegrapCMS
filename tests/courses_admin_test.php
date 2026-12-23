@@ -315,6 +315,16 @@ function test_courses_admin_problems_name_what_is_off_the_site()
 	pg_assert_same(array('folder_gone'), array_column(pg_course_problems($course, '', $lessons, array(40 => 7, 41 => 7, 42 => 7), $quizzes, array('archived' => true)), 'code'), 'a deleted folder is only that');
 }
 
+// A quiz in the Recycle Bin cannot be taken: it is no quiz to offer, and a
+// lesson that asks it is named.
+function test_courses_admin_quiz_in_the_bin_is_no_quiz()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses_admin.php');
+	$at = strpos($source, 'function pg_course_quiz_pages(');
+
+	pg_assert_contains('pg_designer_not_binned_sql(', substr($source, $at, strpos($source, "\n}\n", $at) - $at), 'the bin is left out');
+}
+
 // A buyer's first-open row carries the time of the order: it gives their day
 // but no activity, and it still gives the day when the order is not found.
 function test_courses_admin_learner_row_with_the_order_kept()
