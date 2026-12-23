@@ -2495,6 +2495,7 @@
     "The affiliate is already approved.": "Satış ortağı zaten onaylanmış.",
     "The affiliate program is off in Site Settings: the form is drawn, but sending it ends on \"The affiliate program is switched off.\"": "Site Ayarları'nda satış ortaklığı programı kapalı: form gösterilir, ancak gönderildiğinde \"Satış ortaklığı programı kapalı.\" ile sonlanır.",
     "The affiliate program is switched off.": "Satış ortaklığı programı kapalı.",
+    "The affiliate's offer code closes and opens with this switch, also one closed by hand. Recurring commissions from earlier sales go on.": "Ortağın teklif kodu bu anahtarla birlikte kapanır ve açılır; elle kapatılmış olan da açılır. Önceki satışların yinelenen komisyonları sürer.",
     "The agency": "Acente",
     "The agency summary needs the site's encryption key and the latest upgrade.": "Ajans özeti için sitenin şifreleme anahtarı ve son yükseltme gerekir.",
     "The agency team": "Acente ekibi",

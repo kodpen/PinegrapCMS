@@ -88,6 +88,7 @@ if (!$_POST) {
 
     $query =
         "SELECT
+            contacts.id,
             contacts.image,
             contacts.file_id,
             contacts.salutation,
@@ -404,6 +405,16 @@ if (!$_POST) {
         // code gave no offer.
         if ((AFFILIATE_PROGRAM == TRUE) && pg_contact_form_affiliate_key_code_due($_POST, $original_affiliate, $affiliate_code)) {
             pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
+        }
+
+        // The affiliate's key codes close and open with the switch. Going
+        // off, the code the contact had counts: the box may name another.
+        $affiliate_moved = (AFFILIATE_PROGRAM == TRUE) ? pg_affiliate_switch_moved($original_affiliate_approved, $columns['affiliate_approved']) : '';
+
+        if ($affiliate_moved === 'on') {
+            pg_affiliate_codes_switch($affiliate_code, true, $user['id']);
+        } elseif ($affiliate_moved === 'off') {
+            pg_affiliate_codes_switch((string) $original_affiliate['affiliate_code'], false, $user['id']);
         }
 
         // The approval is announced as the approval link's

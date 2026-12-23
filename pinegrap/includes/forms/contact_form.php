@@ -1144,12 +1144,16 @@ function pg_contact_form_more_card($values)
             $line = $affiliate_open ? lang('Not approved') : lang('Not an affiliate');
         }
 
+        // A new contact has no earlier sales and no code to close.
+        $switch_help = !empty($values['id']) ? '
+                                            <div class="pg-field-help" id="affiliate_approved_hint">' . lang('The affiliate\'s offer code closes and opens with this switch, also one closed by hand. Recurring commissions from earlier sales go on.') . '</div>' : '';
+
         $output .= pg_contact_form_fold('affiliate', lang('Affiliate Information'), 'bi-share', $line, $affiliate_open, '
                                         <div class="col-12 my-1">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (($switch_help !== '') ? ' aria-describedby="affiliate_approved_hint"' : '') . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
                                                 <label class="pg-text-2" for="affiliate_approved">' . lang('Approved') . '</label>
-                                            </div>
+                                            </div>' . $switch_help . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="affiliate_name" class="form-label pg-field-label">' . lang('Affiliate Name') . '</label>

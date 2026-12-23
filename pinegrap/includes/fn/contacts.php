@@ -2703,6 +2703,81 @@ function pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_na
 }
 
 /**
+ * How a save moves an affiliate's Approved switch: 'on', 'off', or '' when
+ * it stays where it was. Pure.
+ *
+ * @param mixed $was contacts.affiliate_approved before the save, null for a new contact
+ * @param mixed $is  the value saved
+ * @return string
+ */
+function pg_affiliate_switch_moved($was, $is)
+{
+    $was = ((int) $was === 1);
+    $is = ((int) $is === 1);
+
+    if ($was === $is) {
+        return '';
+    }
+
+    return $is ? 'on' : 'off';
+}
+
+/**
+ * Closes an affiliate's key codes with the Approved switch, or opens them:
+ * every key code that is the affiliate's code, whichever offer it gives.
+ * Called only when the switch moves, after the contact is written. A code an
+ * approved contact holds is not closed: contacts of older imports can share
+ * one, and an order through it still earns that affiliate a commission.
+ *
+ * @param string     $affiliate_code
+ * @param bool       $on
+ * @param int|string $user_id        who moved the switch
+ * @return void
+ */
+function pg_affiliate_codes_switch($affiliate_code, $on, $user_id)
+{
+    $affiliate_code = trim((string) $affiliate_code);
+
+    if ($affiliate_code === '') {
+        return;
+    }
+
+    if (!$on) {
+        $result = db_q("SELECT id FROM contacts WHERE affiliate_code = ? AND affiliate_approved = '1' LIMIT 1", array($affiliate_code)) or output_error('Query failed.');
+
+        if (mysqli_num_rows($result) > 0) {
+            return;
+        }
+    }
+
+    $enabled = $on ? '1' : '0';
+
+    db_q(
+        "UPDATE key_codes
+        SET enabled = ?, user = ?, timestamp = UNIX_TIMESTAMP()
+        WHERE code = ? AND enabled <> ?",
+        array($enabled, (string) (int) $user_id, $affiliate_code, $enabled)) or output_error('Query failed.');
+}
+
+/**
+ * Opens the key codes of a contact an import has just written as an
+ * approved affiliate; any other contact is left.
+ *
+ * @param int        $contact_id
+ * @param int|string $user_id
+ * @return void
+ */
+function pg_affiliate_codes_open_for($contact_id, $user_id)
+{
+    $result = db_q("SELECT affiliate_code FROM contacts WHERE id = ? AND affiliate_approved = '1'", array((string) (int) $contact_id)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    if (is_array($row)) {
+        pg_affiliate_codes_switch($row['affiliate_code'], true, $user_id);
+    }
+}
+
+/**
  * Approves a contact as an affiliate, as approve_affiliate.php (the link in
  * the sign-up e-mail) and the external API (POST /affiliates/{id}/approve)
  * do: the code is kept or made, the contact is marked approved, it gets a
@@ -2762,6 +2837,7 @@ function pg_affiliate_approve($contact_id, $user_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
     pg_contact_form_affiliate_key_code($affiliate_code, $user_id);
+    pg_affiliate_codes_switch($affiliate_code, true, $user_id);
 
     // The welcome page reads the code from the session, as the sign-up
     // form's own welcome does.
