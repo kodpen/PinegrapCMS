@@ -37,6 +37,24 @@ function pg_tcw_hidden_page_sql($folder_ids)
 }
 
 /**
+ * The condition that keeps the keywords of products and product groups in
+ * the Recycle Bin out of a read of tag_cloud_keywords. Their rows stay, so a
+ * restore brings the words back; while they are in the bin the search the
+ * word links to finds nothing. Pure.
+ *
+ * @param bool $bin_ready pg_catalog_bin_ready(): false before the upgrade that adds the bin
+ * @return string " AND ..." to append to a WHERE, or ''
+ */
+function pg_tcw_binned_item_sql($bin_ready)
+{
+    if (!$bin_ready) return '';
+    return " AND NOT (tag_cloud_keywords.item_type = 'product' AND tag_cloud_keywords.item_id IN"
+        . " (SELECT id FROM products WHERE recycled = '1'))"
+        . " AND NOT (tag_cloud_keywords.item_type = 'product_group' AND tag_cloud_keywords.item_id IN"
+        . " (SELECT id FROM product_groups WHERE recycled = '1'))";
+}
+
+/**
  * The condition that keeps a search results page in the given folders out
  * of the page lookups ('' when there are none): a page in the Drafts folder
  * or the recycle bin is not on the site, so a cloud naming it draws no
@@ -185,6 +203,7 @@ function pg_tcw_keywords($page)
         INNER JOIN (SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref
             WHERE search_results_page_id = '" . (int)$page['page_id'] . "') AS items
             ON items.item_id = tag_cloud_keywords.item_id AND items.item_type = tag_cloud_keywords.item_type
+        WHERE (tag_cloud_keywords.item_id > 0)" . pg_tcw_binned_item_sql(pg_catalog_bin_ready()) . "
         GROUP BY tag_cloud_keywords.keyword
         ORDER BY count DESC, tag_cloud_keywords.keyword ASC
         LIMIT 25");
@@ -308,7 +327,7 @@ function pg_tcw_widget_keywords($cfg)
         if ($select) {
             foreach ((array)db_items(
                 "SELECT keywords FROM product_groups
-                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")") as $row) {
+                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")" . pg_catalog_bin_live_sql('product_groups')) as $row) {
                 $lists[] = (string)$row['keywords'];
             }
         }
