@@ -116,6 +116,37 @@ if (!$_POST) {
         }
     }
 
+    // An account at zero in its own currency that still carries a home currency
+    // balance says so here, and one press writes it. Dated the day of the
+    // movement that brought it to zero, which a locked period refuses.
+    $output_fx_square = '';
+    $output_fx_square_form = '';
+    $fx_square = erp_fx_square_left($account);
+
+    if ($fx_square !== null) {
+        $output_fx_square = '<span>' . h(lang(array(
+            'string' => 'The balance in {var:1} is zero, but the exchange rates left {var:2} ({var:3}).',
+            'vars' => array($account_currency, erp_money_out(abs($fx_square['base'])), ($fx_square['base'] > 0) ? lang('owes you') : lang('you owe')),
+        ))) . '</span>';
+
+        if (!$readonly) {
+            $fx_square_locked = erp_lock_refusal($fx_square['last_date']);
+            $output_fx_square .= '<button type="submit" form="erp_fx_square_form" class="pg-button pg-button-quiet pg-button-sm"'
+                . (($fx_square_locked !== '') ? ' disabled aria-describedby="erp_fx_square_locked"' : '') . '>'
+                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(lang('Write the exchange difference')) . '</button>'
+                . (($fx_square_locked !== '') ? '<span id="erp_fx_square_locked" class="fg-secondary">' . h($fx_square_locked) . '</span>' : '');
+            // Outside the account form, which its button stands in.
+            $output_fx_square_form = '
+    <form id="erp_fx_square_form" action="' . $self_action . '" method="post">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . $account_id . '">
+        <input type="hidden" name="step" value="fx_square">
+    </form>';
+        }
+
+        $output_fx_square = '<div class="d-flex flex-column align-items-start gap-3 small">' . $output_fx_square . '</div>';
+    }
+
     $balance = (int) $account['balance'];
     $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
     // Saying which way round it is beats a minus sign the reader has to read
@@ -282,6 +313,7 @@ if (!$_POST) {
                         ' . (($output_balance_fc !== '') ? '<div>' . $output_balance_fc . '</div>' : '') . '
                         ' . $output_credit . '
                     </div>
+                    ' . (($output_fx_square !== '') ? '<div class="card-footer bg-reset">' . $output_fx_square . '</div>' : '') . '
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '
                 </div>
             </div>
@@ -298,7 +330,7 @@ if (!$_POST) {
         </div>') . '
     </div>
         ' . ($readonly ? '</fieldset>' : '') . '
-    </form>
+    </form>' . $output_fx_square_form . '
 
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '
@@ -342,7 +374,33 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1 and saved over that account,
     // (string) wrote "Array" onto the card with a notice.
-    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id')));
+    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step')));
+
+    // The Balance card's button, a form of its own beside the account's.
+    if (($_POST['step'] ?? '') === 'fx_square') {
+        $account_id = (int) ($_POST['id'] ?? 0);
+        $account = ($account_id > 0) ? erp_account($account_id) : null;
+
+        if (!is_array($account)) {
+            $liveform_list = new liveform('erp_accounts');
+            $liveform_list->mark_error('_error', lang('The account could not be found.'));
+            go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php'));
+        }
+
+        $written = erp_fx_square_post($account_id, (int) $user['id']);
+
+        if ($written['success']) {
+            log_activity(lang(array(
+                'string' => 'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})',
+                'vars' => array($account['title'], erp_money_out($written['amount'])),
+            )), $_SESSION['sessionusername']);
+            $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
+        } else {
+            $liveform->mark_error('_error', h($written['error']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
 
     $liveform->add_fields_to_session();
 
