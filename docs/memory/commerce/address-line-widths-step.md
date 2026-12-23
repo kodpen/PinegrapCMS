@@ -21,7 +21,7 @@ module: address_lengths
 
 ## Which columns stay short?
 - `verified_shipping_addresses.address_1` and `address_2` are `varchar(50)`: staff and the Site API write them, no customer's line is copied into them.
-- `erp_accounts.address`, `erp_invoices.account_address` and `erp_waybills.ship_to_address` are `varchar(255)` and take Address 1 and Address 2 joined, up to 511 letters.
+- `erp_accounts.address`, `erp_invoices.account_address` and `erp_waybills.ship_to_address` are `varchar(255)` and take Address 1 and Address 2 joined, up to 511 letters. A delivery note opened from an order keeps the whole address in its Notes when it is over 255 (`erp_waybill_order_deliveries()`).
 
 Tests: `tests/address_line_widths_test.php`.
 

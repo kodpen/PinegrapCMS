@@ -138,3 +138,12 @@ function test_erp_document_long_lines_keep_the_total_on_the_paper()
 		pg_assert_true($right < 560, $template . ': the total starts on the paper, at ' . $right);
 	}
 }
+
+// A delivery note's notes carry a whole address longer than its address
+// field holds: an unbroken text wraps there too.
+function test_erp_document_long_lines_wrap_the_delivery_notes()
+{
+	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/templates/waybill_default.html');
+
+	pg_assert_same(1, preg_match('/\.notes \{[^}]*overflow-wrap: anywhere/', $template));
+}
