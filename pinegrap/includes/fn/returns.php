@@ -4247,6 +4247,50 @@ function pg_return_refund_split($method, $amount, $remaining, $gift_card_owed)
 }
 
 /**
+ * Whether a refund gives back the last of an order's money: all the payment
+ * money left and all of the gift card part still owed, so shipping or a fee
+ * the shop keeps leaves the order open. Never while the payment has not
+ * arrived: the plan shows none of it as left then, and the sale stands. A
+ * refund of 0 gives nothing back and completes nothing. Pure.
+ *
+ * @param array $plan  pg_return_refund_plan(), read before the refund:
+ *                     remaining, gift_card_owed, payment_waiting
+ * @param array $split pg_return_refund_split() of the refund
+ * @return bool
+ */
+function pg_return_refund_completes_order($plan, $split)
+{
+    $given = (int) $split['payment'] + (int) $split['gift_card'];
+
+    return empty($plan['payment_waiting'])
+        && ($given > 0)
+        && ($given >= (int) $plan['remaining'] + (int) $plan['gift_card_owed']);
+}
+
+/**
+ * The site log line of the commissions voided by a refund that gave an order
+ * back in full.
+ *
+ * @param string $order_number
+ * @param int    $voided  commissions set to ineligible
+ * @param int    $stopped recurring commission profiles stopped
+ * @return string '' when nothing changed
+ */
+function pg_return_commission_line($order_number, $voided, $stopped)
+{
+    $voided = max(0, (int) $voided);
+    $stopped = max(0, (int) $stopped);
+
+    if (($voided === 0) && ($stopped === 0)) {
+        return '';
+    }
+
+    return pg_log_lang(array(
+        'string' => 'Order #{var:1} given back in full: {var:2} affiliate commission(s) set to Ineligible, {var:3} recurring commission profile(s) stopped.',
+        'vars'   => array((string) $order_number, $voided, $stopped)));
+}
+
+/**
  * Gives the money of a received return back and marks it refunded.
  *
  * Through the payment's driver ('driver': the one that took the order's
@@ -4266,6 +4310,9 @@ function pg_return_refund_split($method, $amount, $remaining, $gift_card_owed)
  * (pg_return_refund_split()): that part is a second order_refunds row of
  * type return_gift_card and adds nothing to the refunded amount, which is
  * payment money alone.
+ * The refund that gives back the last of the order's money also voids its
+ * affiliate commissions, as a cancellation does
+ * (pg_return_refund_completes_order(), pg_order_cancel_commissions()).
  *
  * The caller has checked the person's commerce rights.
  *
@@ -4617,6 +4664,16 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     // A referral's reward, when what is left of the order no longer counts.
     pg_referral_order_refunded($return['order_id']);
+
+    // The affiliate commissions, once nothing of the order's money is left.
+    if (pg_return_refund_completes_order($plan, $split)) {
+        $cancelled_commissions = pg_order_cancel_commissions($return['order_id'], $user_id);
+        $commission_line = pg_return_commission_line($plan['order']['order_number'], $cancelled_commissions['voided'], $cancelled_commissions['stopped']);
+
+        if ($commission_line !== '') {
+            log_activity($commission_line, $log_user);
+        }
+    }
 
     // And the folder access those lines granted.
     pg_order_folder_access_lines_refunded($return['order_id'], $returned_quantities);
