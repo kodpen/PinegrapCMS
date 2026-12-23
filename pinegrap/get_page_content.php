@@ -2854,13 +2854,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             $jsonld_offer_ends = array();
                             $jsonld_offer_prices = get_discounted_product_prices(false, $jsonld_offer_ends);
                             $jsonld_offer_price = (is_array($jsonld_offer_prices) && isset($jsonld_offer_prices[$item['id']])) ? $jsonld_offer_prices[$item['id']] : null;
-                            $jsonld_price_cents = pg_product_jsonld_price_cents((int) str_replace(',', '', $item['price']), $jsonld_offer_price);
+                            $jsonld_price = pg_product_jsonld_price($item['id'], (int) str_replace(',', '', $item['price']), $jsonld_offer_price,
+                                $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d'));
 
                             $jsonld['offers'] = array(
                                 '@type'           => 'Offer',
                                 'url'             => $canonical_url,
-                                'priceCurrency'   => BASE_CURRENCY_CODE,
-                                'price'           => sprintf('%01.2f', $jsonld_price_cents / 100),
+                                'priceCurrency'   => $jsonld_price['currency'],
+                                'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
                                 'itemCondition'   => 'https://schema.org/NewCondition',
                                 'availability'    => $availability,
                             );
@@ -2898,8 +2899,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld = pg_product_jsonld_apply_parts($jsonld, array(
                                     'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
                                     'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
-                                    'price_valid_until' => pg_product_jsonld_price_valid_until((int) str_replace(',', '', $item['price']), $jsonld_offer_price,
-                                        $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d')),
+                                    'price_valid_until' => $jsonld_price['valid_until'],
                                 ));
 
                                 $jsonld_breadcrumb = pg_product_breadcrumb_jsonld($jsonld_list_page, $jsonld['name'], $canonical_url);
