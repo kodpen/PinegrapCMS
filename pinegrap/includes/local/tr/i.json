@@ -2205,6 +2205,7 @@
     "its certificate is issued for {var:1}, not {var:2}": "sertifikası {var:2} için değil, {var:1} için verilmiş",
     "its certificate is not valid before {var:1}": "sertifikası {var:1} tarihinden önce geçerli değil",
     "its certificate is signed by an issuer this server does not know": "sertifikası bu sunucunun tanımadığı bir yayıncı tarafından imzalanmış",
+    "its file was deleted": "dosyası silindi",
     "its own design": "kendi tasarımı",
     "its pictures changed after the card was made, so they were kept.": "kart hazırlandıktan sonra ürünün görselleri değişti, bu yüzden olduğu gibi bırakıldı.",
     "its text": "metni",

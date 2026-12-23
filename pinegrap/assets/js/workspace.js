@@ -2557,8 +2557,20 @@
             pgUI.dialog.on(previewModal, 'hide', function (event) {
                 var state = previewSheets;
 
-                if (leaving || !state || state.saving || !state.view || state.view.count() <= 0) {
+                if (leaving || !state || state.sent || !state.view) {
                     leaving = false;
+                    return;
+                }
+
+                // A save on its way answers first: once it is stored the
+                // window closes, refused it stays with its changes.
+                if (state.saving) {
+                    event.preventDefault();
+                    state.closing = true;
+                    return;
+                }
+
+                if (state.view.count() <= 0) {
                     return;
                 }
 
@@ -2577,6 +2589,16 @@
                 previewSheets = null;
                 previewNow = null;
                 drawPreviewHead();
+            });
+
+            // Leaving the page closes the window too.
+            window.addEventListener('beforeunload', function (event) {
+                var state = previewSheets;
+
+                if (state && !state.sent && state.view && (state.saving || state.view.count() > 0)) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
             });
         }
 
@@ -2664,7 +2686,9 @@
                     drawPreviewHead();
                 }
 
-                var state = { view: null, saving: false };
+                // sent: the changes are stored; closing: Close was pressed
+                // while they were on their way.
+                var state = { view: null, saving: false, sent: false, closing: false };
 
                 // A .csv or .tsv, only looked at, is read again with the
                 // separator and character set chosen above its sheet.
@@ -2743,9 +2767,14 @@
 
                     request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
 
+                    // Nothing is typed into a view the saved file is about
+                    // to take the place of.
+                    state.view.hold(true);
+
                     api('ws_file_office_save', request).then(function (result) {
                         var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
 
+                        state.sent = true;
                         toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
                         if (typeof onSaved === 'function') {
@@ -2760,7 +2789,7 @@
                         // read again, where it was left; the next save is
                         // checked against the version just written. A copy
                         // sent goes as another message: the window closes.
-                        if (!fresh) {
+                        if (!fresh || state.closing) {
                             pgUI.dialog.hide(previewModal);
                             return;
                         }
@@ -2778,6 +2807,8 @@
                         });
                     }).catch(function (error) {
                         state.saving = false;
+                        state.closing = false;
+                        state.view.hold(false);
                         now.failed = (error && error.message) ? error.message : t('error_generic');
 
                         if (previewNow === now) {
@@ -2857,6 +2888,12 @@
                 };
                 drawPreviewHead();
             }).catch(function (error) {
+                // The file read again after a save: the old view goes, its
+                // changes are stored and the next ones could not be.
+                if (again && (previewNow === now)) {
+                    clear(body).appendChild(box);
+                }
+
                 if (box.isConnected) {
                     clear(box);
                     box.appendChild(el('div', 'ws-empty', (error && error.message) ? error.message : t('error_generic')));
@@ -21382,11 +21419,12 @@
                 (data.versions || []).forEach(function (version) {
                     items.push({
                         icon: 'bi-file-earmark',
-                        label: version.name + ' · ' + version.time + (version.by ? ' · ' + t('file_versions_by', version.by) : ''),
+                        // The name last: it is the same in most rows, and a
+                        // narrow menu cuts the row's end.
+                        label: [version.time, version.url ? '' : t('file_versions_gone'), version.by ? t('file_versions_by', version.by) : '', version.name].filter(Boolean).join(' · '),
+                        disabled: !version.url,
                         action: function () {
-                            if (version.url) {
-                                window.open(version.url, '_blank', 'noopener');
-                            }
+                            window.open(version.url, '_blank', 'noopener');
                         }
                     });
                 });
