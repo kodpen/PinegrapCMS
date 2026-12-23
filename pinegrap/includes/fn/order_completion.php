@@ -703,6 +703,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             'receipt' => $settings['receipt'],
             'new_account' => $registration['account'],
             'auto_registration' => $registration['type'],
+            'card_saved' => !empty($paid['saved']),
             'key_code' => $key_code,
             'affiliate_rate' => $affiliate_rate,
             'recurring_products' => $charged['recurring'],
@@ -1258,6 +1259,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_referral_order_completed($order_id, $values['affiliate_code']);
     }
 
+    // A card kept without a payment: the receipt and the bell say nothing
+    // about a missing one, and its subscription rows come after this.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+
+    if (!empty($context['card_saved'])) {
+        pg_order_receipt_card_saved($order_id, true);
+    }
+
     // The receipt, when the checkout page sends one, in the language the
     // visitor checked out in: a payment service's message has no page
     // language and mailed it in the site's own. The visitor's own request
@@ -1367,6 +1376,11 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     if (empty($context['renewal']) && pg_order_access_waits($user_id, $context['lines'])) {
         pg_order_access_notify($order_id, $order_number);
+    }
+
+    // A subscription the order kept no card for.
+    if (empty($context['renewal'])) {
+        pg_order_receipt_no_renewal_notify($order_id, $order_number);
     }
 
     return $order_number;

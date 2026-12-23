@@ -4028,6 +4028,7 @@
     "A subscription was cancelled and is not charged again; it runs until next_charge_at, which is null when a payment was due or being settled (its end is not announced)": "Bir abonelik iptal edildi ve yeniden ücretlendirilmez; next_charge_at tarihine kadar sürer, vadesi gelmiş ya da sonucu beklenen bir ödeme varken bu alan null olur (sona ermesi bildirilmez)",
     "A subscription was charged for its next period; order_id names the renewal order": "Bir abonelik bir sonraki dönemi için ücretlendirildi; order_id yenileme siparişini belirtir",
     "A subscription was paused: nothing is charged until it is resumed": "Bir abonelik duraklatıldı: devam ettirilene kadar ücret alınmaz",
+    "A subscription was sold with no card to renew it.": "Yenileme için kartı olmayan bir abonelik satıldı.",
     "A subscription whose renewal payment is still being settled cannot be paused.": "Yenileme ödemesi henüz sonuçlanmamış bir abonelik duraklatılamaz.",
     "A subscription with a payment due cannot be paused: it would stop the payment retries.": "Ödemesi bekleyen bir abonelik duraklatılamaz: ödeme denemeleri durur.",
     "A subscription you ask us for runs for three months; we write before the end and you choose whether to go on.": "Bizden istediğiniz abonelik üç ay sürer; bitmeden önce yazarız, devam edip etmemeyi siz seçersiniz.",
