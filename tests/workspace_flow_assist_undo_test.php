@@ -126,7 +126,7 @@ function test_workspace_flow_assist_undo_open_for_jobs()
 
 	$undo = workspace_flow_assist_undo_test_source('ws_agent_change_undo');
 	pg_assert_contains("applied_by_kind IN ('\" . implode(\"','\", ws_agent_undo_kinds()) . \"')", $undo, 'one conditional claim for both');
-	pg_assert_contains("ws_assist_log((int) \$change['assist_job_id'], 'undone'", $undo, 'a job\'s log says it was undone');
+	pg_assert_contains("ws_assist_log((int) \$change['assist_job_id'], 'undone'", workspace_flow_assist_undo_test_source('ws_agent_undo_said'), 'a job\'s log says it was undone');
 	pg_assert_contains('ws_agent_undo_kinds(), true)', workspace_flow_assist_undo_test_source('ws_changes_map'), 'the card offers Undo for a job\'s change');
 }
 

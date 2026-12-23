@@ -749,6 +749,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_fx_inject($content);
         }
 
+        // ── Sliders that play by themselves ─────────────────────────────────────────
+        // Bootstrap turns such a carousel whatever the visitor asked for: the page
+        // brings the script that keeps it still under reduced motion and holds it
+        // while the keyboard is inside it. Not in an e-mail.
+        if (!$email && stripos($content, 'data-bs-ride') !== false && function_exists('pg_carousel_calm_inject')) {
+            $content = pg_carousel_calm_inject($content);
+        }
+
         // ── Tooltips and popovers ───────────────────────────────────────────────────
         // Bootstrap starts neither by itself: a visual editor page holding a
         // tooltip (the panel's Tooltip option) or a popover gets the small script

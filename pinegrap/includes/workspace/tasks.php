@@ -444,7 +444,10 @@ function ws_task_detail($viewer, $task)
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
 
     $detail['channel'] = ($channel && ws_can_read_channel($viewer, $channel))
-        ? array('id' => (int) $channel['id'], 'name' => $channel['name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $task['source_message_id'])
+        ? array('id' => (int) $channel['id'], 'name' => $channel['name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $task['source_message_id'],
+            // A file is posted into the channel: none where the reader may
+            // not write (an archived channel).
+            'can_post' => ws_can_post_channel($viewer, $channel))
         : null;
 
     $department = ((int) $task['department_id'] > 0) ? ws_department($task['department_id']) : null;
@@ -675,7 +678,11 @@ function ws_task_validate($viewer, $data, $current = null)
         if ($channel_id > 0) {
             $channel = ws_channel($channel_id);
 
-            if (!ws_can_post_channel($viewer, $channel)) {
+            // A repeating task's copy stays in its channel through the
+            // archive (ws_recurrence_spawn()); nothing else is made there.
+            $asked = empty($data['channel_archived']) ? $channel : ws_channel_unarchived($channel);
+
+            if (!ws_can_post_channel($viewer, $asked)) {
                 return $fail(lang('You cannot post in that channel.'), 'channel_id');
             }
 
@@ -1299,7 +1306,8 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             ws_notify($task['creator_id'], 'completed', array('task_id' => $task['id'], 'actor_id' => $viewer['id']));
         }
 
-        if ((int) $task['channel_id'] > 0) {
+        // An archived channel is kept as it was: no line in it.
+        if (((int) $task['channel_id'] > 0) && ((int) (ws_channel($task['channel_id'])['archived_at'] ?? 0) === 0)) {
             ws_message_system($task['channel_id'], lang(array(
                 'string' => '{var:1} completed {var:2}',
                 'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . (int) $task['id'] . '>'),

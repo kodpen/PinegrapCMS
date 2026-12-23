@@ -35,6 +35,8 @@ wrote an invalid code, and the classic handlers now match it.
 is true (the code resolves and one of its offers runs today). Otherwise it
 marks the box "The coupon "…" is invalid or expired." and leaves the order's
 code as it was.
+A code sent with Checkout or Update is taken the same way
+(`cart-widget-code-with-checkout.md`).
 
 Before, it asked only `get_offer_code_for_special_offer_code()`, which finds a
 disabled or expired offer's code too: the code replaced the applied one,

@@ -7,7 +7,7 @@ description: Starter design's blog: a post's Vimeo, YouTube or SoundCloud player
 - Their Media field held an `<iframe>`. Rich text shown on the site keeps no iframe (`pg_sanitize_rich_text()`); that rule stays (#18579).
 
 ## Where does the player come from now?
-- Blog Form has three text boxes, `vimeo-id`, `youtube-id` and `soundcloud-id` (the track's number). The blog's list and post layouts hold the frame, each in its own `[[ … ]]`, so it is drawn only for a post with that ID. The video gallery (`video-gallery`) works the same way.
+- Blog Form has three text boxes, `vimeo-id`, `youtube-id` and `soundcloud-id` (the track's number). The blog's list and post layouts hold the frame, each in its own `[[ … ]]`, so it is drawn only for a post with that ID. The video gallery (`video-gallery`) works the same way, and since #18889 its frames have a name and wait too (`title`, `allow`, `loading="lazy"`).
 - Media is no longer required, as a post with a player has none.
 - The frame's `title` is the post's title. In a block the ID stands before `^^title^^`: the first field of a `[[ … ]]` decides it.
 - In a list the frame stands outside the link to the post: a player inside a link cannot be used.
