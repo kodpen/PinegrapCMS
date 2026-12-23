@@ -113,6 +113,7 @@
 - checkout-open-blocks.md: Order preview blocks opened (CB6d1): applied offers, gift cards and recurring payments as checkout lists (converter, starter), the installment choice and table drawn true; what stays closed [decision: here]
 - checkout-open-recipients.md: Order preview recipients opened (CB6d2): three checkout lists, one row builder for the section and the lists, raw values and their flags, what stays the form's
 - checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916). [decision: here]
+- chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
 - classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open [decision: decisions-made-product-3.md]
 - classic-style-design-files.md: A classic style converted to a visual design: its own linked CSS/JS files become managed file entries, editable in the designer (P7, #2484, #2532)
@@ -1282,8 +1283,10 @@
 - list-paging-hunt.md: Bug hunt of list widget paging and page scheduling (2026-12-15): the add-to-cart notice parameter left out of list links, an empty catalog listing clamped to page 1; what read clean
 - list-search-sort-price-forms.md: List widget search, sort and price forms (server box, catalog's bound form) and page links: accessible names, translated words, no router page name in hidden inputs or links (#4457, #4538).
 - listen-script.md: The "Listen" block's script pg_listen.js and its two doors: what it reads, in which language, when the button shows, the markup it expects
+- listing-until-sold-hunt.md: Bug hunt of a property listing kept as a collection record from its first day to sold (2026-12-23, #19067): what was fixed, what held, the issues, what the software does not do
 - look-dark-card-edge.md: The thin light edge of a card, list and menu on a dark page in the six looks without a card border (Pill, Layered, Display, Glass, Organic, Playful); why the light block is last
 - loop-band-canvas.md: The loop band and the element chips on the canvas: band height and tooltips, the chip row (Only when, Off, Shown when) in the flow, see-through wrappers, the Turkish band terms (#2523) [decision: decisions-made-product-48.md]
+- magazine-month-hunt.md: Bug hunt that follows a small magazine's month (2026-12-23), from a draft to an old article put back live; what was fixed, what held, what was left
 - markdown-component.md: The Markdown palette component (DO26): the reader pg_markdown_html() and its twin PGMarkdown, what it draws, the safe addresses, the part 'markdown', where the text is edited and translated
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
 - member-email-asked-once.md: Registration and membership activation ask for the email once: email_verify optional, a typed copy must match; starter layouts, templates, classic screens and the starter site changed

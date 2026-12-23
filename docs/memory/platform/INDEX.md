@@ -460,6 +460,7 @@
 - photo-location-on-upload.md: A photo's location data is removed when it is uploaded - what goes, what stays, which formats, and the function a door calls
 - photo-route-copied-photos.md: Free photos of any source the site may copy (Openverse, Pixabay): the id with its source, how a photo is read again, the hosts, the credit line by names, a photo that needs its credit shown
 - photo-route.md: The server's free photo searches go through the Kodpen API (photo_route.php): what a call sends, its own installation id, what each answer does, when Openverse is asked itself [decision: here]
+- photographer-delivers-hunt.md: Bug hunt of one story (2026-12-23, #19056): a photographer delivers a shoot to a client, from the upload to the Recycle Bin; what was fixed, what held, what was left
 - php86-audit.md: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and tests, bundled libraries, install, upgrade, panel and checkout pass, the faults and their fixes; CI on 8.6 since #13052
 - picture-motion-hunt.md: Bug hunt of the picture motion twin (includes/fn/picture_motion.php against pg_image_editor_model.js, #14798): two faults fixed, what was read clean
 - place-coordinates-fields.md: Which fields "Find from the address" and "Find missing coordinates" use: the Map of places block's chosen fields first, then the name rule; whose block wins for a form on several pages (#10628)
