@@ -573,6 +573,7 @@ description: Generated from the module field of the memory files: each includes/
 - `referral_report`: [[referral-report-and-event]]
 - `referral_source_list_edit`: [[list-table-quick-edit-referral-sources]]
 - `region_list`: [[list-table-region-lists]]
+- `rename_follow`: [[page-rename-follow]]
 - `repeat_date`: [[repeat-date-rule]]
 - `report_view`: [[look-report-erp-screens]], [[look-report-screens]], [[report-period-text]], [[report-screens-look-review]], [[report-view]], [[report-view-country-names]]
 - `request_scheme`: [[get-file-error-page-language]], [[proxy-https-trust]], [[secure-mode-proxy-offer]], [[secure-mode-test-hunt]], [[visitor-blocks-cookies-hunt]]

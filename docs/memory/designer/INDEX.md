@@ -1032,6 +1032,7 @@
 - designer-region-to-shared-component.md: A classic designer region made a designer-only shared component from the designer (R3): PHP blocks as custom_php nodes, placeholders as region nodes, nested refs
 - designer-regions-api-missing-fields.md: api.php get_designer_regions reads missing content and search fields as not sent, so the LiveSite migration's request gets clean JSON (#4722)
 - designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state [decision: here]
+- designer-save-lost-answer.md: Page Design Studio: a Save or Publish whose answer was lost ("Network error") after the server stored it; the next press asks for that answer (send_key, sent_before) and saves only what changed since
 - designer-save-publish-focus.md: Page Design Studio keyboard focus: Save keeps it while it runs and refuses a second press, the Publish window gives it back after a redraw; Preview names a subfolder once
 - designer-save-shortcut.md: Ctrl+S in the visual editor: the one save of the whole design without the Publish sheet, its two listeners, the dialogs that keep their own, and toolbar hints via _sdSetButtonTitle()
 - designer-screen-messages.md: The visual designer screen shows liveform errors, warnings and notices as its own toasts, never as the panel's alert boxes (#4892) [decision: decisions-made-panel-2.md]
