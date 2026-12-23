@@ -313,6 +313,7 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
                 title: false,
                 ' . pg_ckeditor_safety_config() . '
                 ' . pg_ckeditor_output_config() . '
+                ' . pg_ckeditor_paste_config($output_filebrowser_properties !== '') . '
                 toolbar: [
                     ["Maximize"], 
                     ["Find","Cut","PasteText","PasteFromWord"],
@@ -395,6 +396,29 @@ function pg_ckeditor_safety_config()
 function pg_ckeditor_output_config()
 {
     return 'entities: false,';
+}
+
+/**
+ * What the editor says about a paste, for get_wysiwyg_editor_code()'s config
+ * object, the line ending in a comma: config.pgPaste, a text for each thing
+ * the paste clean-up (window.pgCkeditorPasteRules, pg_ckeditor_source.js)
+ * can leave out. Pure but for lang().
+ *
+ * @param bool $upload whether this editor can upload a picture
+ * @return string
+ */
+function pg_ckeditor_paste_config($upload)
+{
+    $pictures = $upload
+        ? lang('Some pictures were left out: they are only on your computer or in your mailbox, and nobody else would see them. Copy and paste each picture by itself, or add it with the Image button.')
+        : lang('Some pictures were left out: they are only on your computer or in your mailbox, and nobody else would see them.');
+
+    return 'pgPaste: ' . json_encode(array(
+        'pictures'     => $pictures,
+        'docsPictures' => lang('The pictures copied from Google Docs are still kept by Google and can disappear later. To keep them, add them with the Image button.'),
+        'links'        => lang('Links to files on your computer were removed; their text stayed.'),
+        'comments'     => lang('Word comments and deleted text were left out.'),
+    ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . ',';
 }
 
 /**
