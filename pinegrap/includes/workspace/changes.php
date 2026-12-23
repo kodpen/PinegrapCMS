@@ -7167,6 +7167,9 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
             }
         }
 
+        // Translate on save, as the event screen does.
+        pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
+
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was added in the Workspace, on Claude\'s proposal.', 'vars' => (string) $set['name'])));
 
         return array('ok' => true, 'error' => '', 'id' => $id);
@@ -7181,6 +7184,9 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $id . "' LIMIT 1");
+
+    // Translate on save, as the event screen does.
+    pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
 
     ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
