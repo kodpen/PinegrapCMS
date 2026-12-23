@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A calendar event that changes after places on it were reserved: whether a
- * reserved date still takes place, and the messages that wait for it (the
+ * reserved date still takes place, the messages that wait for it (the
  * campaign profiles of the "calendar event reserved" action), which move
- * with the event and are cancelled when their date no longer takes place.
+ * with the event and are cancelled when their date no longer takes place,
+ * and the places left on each date when the event is made larger or smaller.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/reservation_spots.php');
 
 /**
  * Whether a reserved date of an event no longer takes place: the event is
@@ -277,4 +279,109 @@ function pg_calendar_event_messages_cancel_gone($log_user)
     }
 
     return $cancelled;
+}
+
+/**
+ * Whether an event counts its places on each of its dates: a repeating event
+ * with separate, limited reservations. Pure.
+ *
+ * @param array $event recurrence, separate_reservations, reservations,
+ *                     limit_reservations
+ * @return bool
+ */
+function pg_calendar_event_spots_by_date(array $event)
+{
+    foreach (array('recurrence', 'separate_reservations', 'reservations', 'limit_reservations') as $flag) {
+        if ((int) ($event[$flag] ?? 0) !== 1) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * How many places a date gains (or loses, below 0) when its event's initial
+ * places change. Fewer places take the whole difference off. More places add
+ * the difference, but never more than the orders leave free: a date sold
+ * past its smaller size first fills up again. Pure.
+ *
+ * @param int      $current the date's places left
+ * @param int|null $free    the new initial places less those sold on the date
+ *                          (pg_reservation_spots_recount()), null when unknown
+ * @param int      $was     the initial places before
+ * @param int      $now     the initial places after
+ * @return int
+ */
+function pg_calendar_event_spots_shift($current, $free, $was, $now)
+{
+    $shift = (int) $now - (int) $was;
+
+    if (($shift <= 0) || ($free === null)) {
+        return $shift;
+    }
+
+    return max(0, min($shift, (int) $free - (int) $current));
+}
+
+/**
+ * How an event counts its places, as stored now.
+ *
+ * @param int $event_id
+ * @return array
+ */
+function pg_calendar_event_spots_settings($event_id)
+{
+    return (array) db_item(
+        "SELECT recurrence, separate_reservations, reservations, limit_reservations, number_of_initial_spots
+        FROM calendar_events
+        WHERE id = '" . (int) $event_id . "'");
+}
+
+/**
+ * Moves the places left on the dates of a series by the difference its
+ * initial places changed by. A date nobody reserved has no row and reads the
+ * new number by itself. Read the settings before the event is saved, call
+ * this after.
+ *
+ * @param int      $event_id
+ * @param array    $before pg_calendar_event_spots_settings() before the save
+ * @param int|null $except a date whose places were typed in the same save
+ * @return int[] the dates that gained places and still take place
+ */
+function pg_calendar_event_spots_follow($event_id, array $before, $except = null)
+{
+    $event_id = (int) $event_id;
+    $after = pg_calendar_event_spots_settings($event_id);
+    $was = (int) ($before['number_of_initial_spots'] ?? 0);
+    $now = (int) ($after['number_of_initial_spots'] ?? 0);
+    $gained = array();
+
+    if (($was === $now) || !pg_calendar_event_spots_by_date($before) || !pg_calendar_event_spots_by_date($after)) {
+        return $gained;
+    }
+
+    $rows = (array) db_items(
+        "SELECT recurrence_number, MIN(number_of_remaining_spots) AS spots
+        FROM remaining_reservation_spots
+        WHERE calendar_event_id = '" . $event_id . "'
+        GROUP BY recurrence_number");
+
+    foreach ($rows as $row) {
+        $date = (int) $row['recurrence_number'];
+
+        if (($except !== null) && ($date === (int) $except)) {
+            continue;
+        }
+
+        $free = ($now > $was) ? pg_reservation_spots_recount($event_id, $date, $now) : null;
+        $shift = pg_calendar_event_spots_shift((int) $row['spots'], $free, $was, $now);
+
+        if (($shift !== 0) && pg_reservation_spots_write($event_id, $date, ($shift > 0) ? 'give' : 'take', abs($shift), $now)
+            && ($shift > 0) && !pg_calendar_event_date_gone_now($event_id, $date)) {
+            $gained[] = $date;
+        }
+    }
+
+    return $gained;
 }

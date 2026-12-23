@@ -444,6 +444,7 @@ if (!$_POST) {
         // The reminders that wait for this event, with the start they were
         // timed from.
         $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
+        $spots_before = pg_calendar_event_spots_settings($liveform->get_field_value('id'));
 
         // update calendar event
         $query =
@@ -608,6 +609,19 @@ if (!$_POST) {
                 pg_stock_notify_event_freed(array(array((int) $liveform->get_field_value('id'), (int) $liveform->get_field_value('recurrence_number'))));
             }
 
+        }
+
+        // The dates already reserved follow a new number of initial spots; the
+        // open date keeps the remaining spots typed for it.
+        $spots_gained = pg_calendar_event_spots_follow(
+            $liveform->get_field_value('id'),
+            $spots_before,
+            ($spots_decision === 'write') ? (int) $liveform->get_field_value('recurrence_number') : null);
+
+        if ($spots_gained) {
+            pg_stock_notify_event_freed(array_map(function ($date) use ($liveform) {
+                return array((int) $liveform->get_field_value('id'), $date);
+            }, $spots_gained));
         }
 
         // Translate on save: the event's texts go to the engine.

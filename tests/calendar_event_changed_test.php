@@ -115,3 +115,33 @@ function test_calendar_event_changed_is_asked_where_events_are_saved()
 		pg_assert_true(($read !== false) && ($follow !== false) && ($read < $follow), $file . ' reads the messages, saves, then moves them');
 	}
 }
+
+// A series with separate places made smaller after places were sold kept the
+// old size on every date already reserved: 100 places cut to 50 with 60 sold
+// went on selling the 40 left of the 100.
+function test_calendar_event_changed_places_follow_the_new_size()
+{
+	pg_assert_same(-50, pg_calendar_event_spots_shift(40, -10, 100, 50), 'smaller: every place taken off, the write stops at none left');
+	pg_assert_same(-50, pg_calendar_event_spots_shift(70, 20, 100, 50), 'smaller with 30 sold leaves 20');
+	pg_assert_same(20, pg_calendar_event_spots_shift(40, 60, 100, 120), 'larger: the new places are added');
+	pg_assert_same(40, pg_calendar_event_spots_shift(0, 40, 50, 100), 'larger after more was sold than fitted: only what is really free');
+	pg_assert_same(0, pg_calendar_event_spots_shift(0, 0, 50, 60), 'and none while it is still over full');
+	pg_assert_same(20, pg_calendar_event_spots_shift(30, 60, 100, 120), 'places staff held back stay held back');
+	pg_assert_same(20, pg_calendar_event_spots_shift(40, null, 100, 120), 'without a count of the orders the difference is added');
+	pg_assert_same(0, pg_calendar_event_spots_shift(40, 40, 100, 100), 'same size, nothing moves');
+}
+
+function test_calendar_event_changed_places_follow_only_a_series_counted_by_date()
+{
+	$series = array('recurrence' => 1, 'separate_reservations' => 1, 'reservations' => 1, 'limit_reservations' => 1, 'number_of_initial_spots' => 100);
+
+	pg_assert_true(pg_calendar_event_spots_by_date($series), 'separate places on every date');
+
+	foreach (array('recurrence', 'separate_reservations', 'reservations', 'limit_reservations') as $flag) {
+		pg_assert_false(pg_calendar_event_spots_by_date(array($flag => 0) + $series), 'not without ' . $flag);
+	}
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	pg_assert_true(strpos($screen, 'pg_calendar_event_spots_settings(') < strpos($screen, 'UPDATE calendar_events'), 'the size is read before the save');
+	pg_assert_true(strpos($screen, 'pg_calendar_event_spots_follow(') > strpos($screen, 'UPDATE calendar_events'), 'and the dates follow after it');
+}
