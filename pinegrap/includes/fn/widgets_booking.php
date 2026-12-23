@@ -958,7 +958,30 @@ function _render_system_widget_booking($tree_json, $widget_id, $cfg = array(), $
 
     $settings = json_encode(pg_booking_widget_settings($services, $staff), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-    return '<div data-pg-booking="' . h($settings) . '">' . $html . '</div>';
+    return '<div data-pg-booking="' . h($settings) . '">' . pg_booking_widget_no_script_html() . $html . '</div>';
+}
+
+/**
+ * What a browser that runs no scripts shows of the widget: a line that says
+ * the times need them, and the list of services. The steps behind it are
+ * empty without the script, and the details form would throw away what was
+ * typed.
+ *
+ * @return string a <noscript> element
+ */
+function pg_booking_widget_no_script_html()
+{
+    $steps = array();
+
+    foreach (array('staff', 'when', 'details', 'done') as $step) {
+        $steps[] = '[data-pg-booking] [data-pg-booking-part="step_' . $step . '"]';
+    }
+
+    return '<noscript><style>' . implode(',', $steps) . '{display:none!important}'
+        . '[data-pg-booking] [data-pg-booking-action]{pointer-events:none}</style>'
+        . '<p class="alert alert-warning" role="alert">'
+        . h(lang('Booking a time here needs JavaScript, which is switched off in your browser. Switch it on and open the page again, or contact us to book.'))
+        . '</p></noscript>';
 }
 
 /**

@@ -65,6 +65,28 @@ function test_visitor_without_scripts_designed_site()
 	pg_assert_same(1, substr_count($preview, 'pg_design_preview_strip_scripts('), 'both pictures go through it');
 }
 
+function test_visitor_without_scripts_booking()
+{
+	$html = pg_booking_widget_no_script_html();
+
+	pg_assert_true((bool) preg_match('~^<noscript>.*</noscript>$~s', $html), 'only without scripts');
+	pg_assert_contains('role="alert"', $html);
+	pg_assert_contains(h(lang('Booking a time here needs JavaScript, which is switched off in your browser. Switch it on and open the page again, or contact us to book.')), $html);
+
+	foreach (array('step_staff', 'step_when', 'step_details', 'step_done') as $part) {
+		pg_assert_true(array_key_exists($part, array_flip(array_map(function ($name) {
+			return (strpos($name, 'booking_') === 0) ? substr($name, 8) : $name;
+		}, pg_booking_widget_parts()))), "$part is a part of the widget");
+		pg_assert_contains('[data-pg-booking-part="' . $part . '"]', $html, "$part is left out");
+	}
+
+	$tree = json_encode(array('type' => 'root', 'props' => array(), 'children' => array()));
+	$service = array('id' => 3, 'name' => 'Cut', 'description' => '', 'length_minutes' => 60, 'price' => 0, 'enabled' => 1);
+	$staff = array(array('id' => 1, 'name' => 'Ann', 'service_ids' => '[3]', 'enabled' => 1));
+	pg_assert_contains('<noscript>', _render_system_widget_booking($tree, 7, array(), 'preview', array(array($service), $staff)), 'with services');
+	pg_assert_same(false, strpos(_render_system_widget_booking($tree, 7, array(), 'preview', array(array(), array())), '<noscript>'), 'nothing to book, nothing to say');
+}
+
 function test_visitor_without_scripts_product_options()
 {
 	$products = array(
