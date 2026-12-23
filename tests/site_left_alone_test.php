@@ -85,3 +85,13 @@ function test_site_left_alone_exchange_rates_card_claims_no_change()
 	$rows = pg_dashboard_v2_fx_rows(array($currency), array('EUR' => array('2026-12-14' => 1.08, '2026-12-17' => 1.08)), $dates, '$');
 	pg_assert_same(lang('no change'), $rows[0]['change'], 'a rate within the week');
 }
+
+// Failed messages are kept a month, the Sends list opens on seven days: the
+// Failed and Outcome unknown figures, which count every row kept, open the
+// list on them.
+function test_site_left_alone_sends_figures_open_what_they_count()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php');
+
+	pg_assert_contains("pg_messages_sends_url(array('state' => \$sends_tile[1], 'period' => '90') + pg_messages_sends_defaults())", $source);
+}
