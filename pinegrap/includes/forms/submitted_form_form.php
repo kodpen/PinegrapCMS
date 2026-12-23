@@ -478,6 +478,59 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
 }
 
 /**
+ * Whether a form item view page offers a field for editing: a layout text
+ * names it (^^name^^, also inside a condition), or a form drawn in that text
+ * prints it by its id. Pure.
+ *
+ * @param array $field    form_fields row: id, name
+ * @param array $layouts  the page's layout texts, one a collection
+ * @return bool
+ */
+function pg_submitted_form_page_offers($field, $layouts)
+{
+    $printed = '/\bname\s*=\s*["\']?(?:rows_)?' . (int) $field['id'] . '(?:\[[^\]]*\])?(?=["\'\s>\/])/i';
+
+    foreach ($layouts as $layout) {
+        if (
+            preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)
+            || preg_match($printed, (string) $layout)
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The layout texts that say which fields a form item view page offers, or
+ * null when the page has none.
+ *
+ * @param int|string $page_id  The form item view page
+ * @return array|null
+ */
+function pg_submitted_form_page_layouts($page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $page_id = (int) $page_id;
+    $mobile_style_id = (int) db_value("SELECT mobile_style_id FROM page WHERE page_id = '" . $page_id . "'");
+    $drawn = array(pg_layout_drawn_pages(array($page_id)));
+
+    if ($mobile_style_id > 0) {
+        $drawn[] = pg_layout_drawn_pages(array($page_id), pg_layout_style_override($mobile_style_id));
+    }
+
+    foreach ($drawn as $pages) {
+        if (($pages[$page_id]['drawn'] ?? '') === 'file') {
+            return null;
+        }
+    }
+
+    return array_column((array) db_items("SELECT layout FROM form_item_view_pages WHERE page_id = '" . $page_id . "'"), 'layout');
+}
+
+/**
  * The hidden "<field>_was" fields of Edit Submitted Form and of a form item
  * view page's edit form, and beside each "<field>_opened", the mark of the
  * same answer that the rich text editor does not respell
