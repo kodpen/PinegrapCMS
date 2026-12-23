@@ -636,6 +636,25 @@ function pg_mail_reputation_alert_parts(array $rates)
 }
 
 /**
+ * The condition of a campaign sent since a time. start_time is a DATETIME:
+ * compared with a bare Unix timestamp, MySQL 8 refuses the query ("Incorrect
+ * DATETIME value"); FROM_UNIXTIME() uses the session time zone, as the NOW()
+ * the campaign job compares the column with. A campaign sent as soon as
+ * possible has no date there (the zero date or 1000-01-01) and was left out,
+ * so the bounce rate was reckoned on too few mails: its last change, the one
+ * that released it, stands for it. Pure.
+ *
+ * @param int $since
+ * @return string
+ */
+function pg_mail_reputation_campaign_since_sql($since)
+{
+    $since = (int) $since;
+
+    return "((email_campaigns.start_time >= FROM_UNIXTIME(" . $since . ")) OR ((email_campaigns.start_time < '1970-01-02') AND (email_campaigns.last_modified_timestamp >= '" . $since . "')))";
+}
+
+/**
  * The counts of the last 7 days. Sends: delivered campaign recipients of
  * campaigns started in the window, and the queue's sent messages (the queue
  * keeps those seven days, the window's length). Bounces: addresses
@@ -655,10 +674,6 @@ function pg_mail_reputation_counts($now)
         $sent += (int) db_value("SELECT COUNT(*) FROM mail_outbox WHERE (status = 'sent') AND (sent_at >= '" . $since . "')");
     }
 
-    // email_campaigns.start_time is a DATETIME: compared with a bare Unix
-    // timestamp, MySQL 8 refuses the query ("Incorrect DATETIME value").
-    // FROM_UNIXTIME() uses the session time zone, as the NOW() the campaign
-    // job compares the column with.
     $sent += (int) db_value(
         "SELECT COUNT(*)
         FROM email_recipients
@@ -666,7 +681,7 @@ function pg_mail_reputation_counts($now)
         WHERE
             (email_recipients.complete = '1')
             AND (email_recipients.failed = '0')
-            AND (email_campaigns.start_time >= FROM_UNIXTIME(" . $since . "))");
+            AND " . pg_mail_reputation_campaign_since_sql($since));
 
     if (function_exists('pg_mail_bounces_ready') && pg_mail_bounces_ready()) {
         $row = db_item(

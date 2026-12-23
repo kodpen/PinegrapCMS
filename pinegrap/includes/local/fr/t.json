@@ -5394,7 +5394,6 @@
     "The group's products to pick from (options of a select)": "Les produits du groupe à choisir (options d’un select)",
     "The group's products to pick from (product_id) — catalog_item_view": "Les produits du groupe à choisir (product_id) — catalog_item_view",
     "The groups changed in the meantime and the list has been loaded again. Try the move once more.": "Les groupes ont changé entre-temps et la liste a été rechargée. Refaites le déplacement.",
-    "The groups were chosen when the campaign was created; a contact in an excluded group does not get it.": "Les groupes ont été choisis à la création de la campagne ; un contact d’un groupe exclu ne la reçoit pas.",
     "The guest": "Le client",
     "The guest link could not be made.": "Impossible de créer le lien d’invité.",
     "The guest link no longer works.": "Le lien d’invité ne fonctionne plus.",

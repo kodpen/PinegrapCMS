@@ -412,13 +412,18 @@ function pg_email_campaign_page_body($page_id)
  * design (its root carries props.pgEmail) goes through the mail pass first:
  * the page's style sheets out, the var() colours written as their hex, the
  * phone style in the head, and no fixed footer when the design draws its
- * own (pg_mail_pass()). Any other page is stored as before.
+ * own (pg_mail_pass()). Any other page is stored as before. The body ends
+ * with the time it was taken (pg_campaign_content_taken_mark()).
  *
  * @param int|string $page_id
  * @return string
  */
 function pg_email_campaign_design_body($page_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+
+    // Read before the page is drawn, so a change saved meanwhile is newer.
+    $taken_at = time();
     $body = pg_email_campaign_page_body($page_id);
     $with_footer = true;
     $own_footer = false;
@@ -454,7 +459,7 @@ function pg_email_campaign_design_body($page_id)
         );
     }
 
-    return $body;
+    return $body . pg_campaign_content_taken_mark($taken_at);
 }
 
 /**
@@ -478,6 +483,110 @@ function pg_email_campaign_without_token($html, $token)
 }
 
 /**
+ * The tracking code of a campaign made at this time. The visitor and order
+ * tables keep 100 characters of a code: the name is cut so that the date and
+ * time, which tell two campaigns of one name apart, stay whole.
+ *
+ * @param string $name a page's name or the subject
+ * @param int    $time
+ * @return string
+ */
+function pg_email_campaign_tracking_code($name, $time)
+{
+    $room = 100 - mb_strlen(pg_mail_page_tracking_code('', $time), 'UTF-8');
+
+    return pg_mail_page_tracking_code(mb_substr((string) $name, 0, $room, 'UTF-8'), $time);
+}
+
+/**
+ * Whether a t value is a code a mail was given
+ * (pg_mail_page_tracking_code()), not one somebody typed. Pure.
+ *
+ * @param string $code decoded
+ * @return bool
+ */
+function pg_email_campaign_tracking_code_made($code)
+{
+    return (bool) preg_match('#_\d{2}/\d{2}/\d{4}_\d{2}:\d{2}_[AP]M$#', (string) $code);
+}
+
+/**
+ * An HTML body without the tracking codes earlier mails put on its links to
+ * this site: made from the HTML of a campaign sent before, the visits of the
+ * new one were counted under the old one's code. A typed code stays, unless
+ * $all is true. Pure.
+ *
+ * @param string     $html
+ * @param string     $hostname this site's host name (HOSTNAME_SETTING)
+ * @param bool       $all      take typed codes out too
+ * @param array|null $found    the codes taken out, decoded
+ * @return string
+ */
+function pg_email_campaign_without_tracking_codes($html, $hostname, $all = false, &$found = null)
+{
+    $found = array();
+    $host = mb_strtolower(str_replace('www.', '', (string) $hostname));
+
+    return (string) preg_replace_callback('/(<\s*a\s[^>]*?\bhref\s*=\s*["\'])([^"\'?]*)\?([^"\'#]*)/i', function ($match) use ($host, $all, &$found) {
+        $link_host = @parse_url(trim($match[2]), PHP_URL_HOST);
+
+        if (!empty($link_host) && (mb_strtolower(str_replace('www.', '', $link_host)) !== $host)) {
+            return $match[0];
+        }
+
+        $kept = array();
+
+        foreach (preg_split('/&amp;|&/', $match[3]) as $part) {
+            $code = (strncmp($part, 't=', 2) === 0) ? urldecode(substr($part, 2)) : null;
+
+            if (($code !== null) && ($all || pg_email_campaign_tracking_code_made($code))) {
+                $found[] = $code;
+            } else {
+                $kept[] = $part;
+            }
+        }
+
+        // A link that carried no code stays as it was written.
+        return (count($kept) === count(preg_split('/&amp;|&/', $match[3])))
+            ? $match[0]
+            : $match[1] . $match[2] . ($kept ? '?' . implode('&amp;', $kept) : '');
+    }, (string) $html);
+}
+
+/**
+ * The tracking code a stored body's links carry, '' for none. Pure.
+ *
+ * @param string $html
+ * @param string $hostname
+ * @return string
+ */
+function pg_email_campaign_tracking_code_in($html, $hostname)
+{
+    $found = array();
+    pg_email_campaign_without_tracking_codes($html, $hostname, false, $found);
+
+    return $found ? (string) $found[0] : '';
+}
+
+/**
+ * Pasted HTML as a campaign takes it: cleaned, without the fixed footer and
+ * the tracking codes of the campaign it was copied from. The footer of a
+ * mail that was sent holds the links of the one person it went to. '' when
+ * nothing that can be sent is left.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_email_campaign_pasted_html($html)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+
+    $html = pg_mail_html_clean_outgoing(pg_campaign_content_without_footer($html));
+
+    return ($html === '') ? '' : pg_email_campaign_without_tracking_codes($html, HOSTNAME_SETTING);
+}
+
+/**
  * An HTML body made ready to send, as a campaign stores it: a base address
  * and absolute addresses when the body has no base, the visitor tracking
  * code (t=) on every link to this site that has none, and the fixed
@@ -488,9 +597,10 @@ function pg_email_campaign_without_token($html, $token)
  * @param string $body          a whole HTML document
  * @param string $tracking_name the name the tracking code starts with (a page's name)
  * @param bool   $with_footer
+ * @param string $tracking_code the code the campaign's links have already, '' for a new one
  * @return string
  */
-function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer = true)
+function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer = true, $tracking_code = '')
 {
     $body = (string) $body;
     $tracking_name = (string) $tracking_name;
@@ -504,7 +614,7 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
     // (includes/fn/mail.php, shared with the flows' and automatic campaigns'
     // mails). A link is skipped only when it has a t parameter of its own,
     // not when another parameter such as cat= ends in "t=".
-    $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($tracking_name, time()), HOSTNAME_SETTING);
+    $body = pg_mail_page_tracking_codes($body, ($tracking_code !== '') ? $tracking_code : pg_email_campaign_tracking_code($tracking_name, time()), HOSTNAME_SETTING);
 
     // get URL for page
     $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
