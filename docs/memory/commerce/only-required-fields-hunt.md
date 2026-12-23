@@ -5,7 +5,7 @@ module: widgets_catalog
 ---
 
 ## What does a product with only its Product ID / SKU show as its name?
-- Its SKU. `edit_product.php` insists on `products.name` only, so `short_description`, the name the store shows, can be empty. `pg_product_store_name($short_description, $name)` gives the name to show: catalog, classic product page, cart, order lines, wishlist, order form, page title, gallery alternative text, analytics purchase event, personal data export.
+- Its SKU. `edit_product.php` insists on `products.name` only, so `short_description`, the name the store shows, can be empty. `pg_product_store_name($short_description, $name)` gives the name to show: catalog, classic product page, site search results, cart, order lines, wishlist, order form, page title, gallery alternative text, analytics purchase event, personal data export.
 - On the classic product page (`get_catalog_detail.php`) the option script gets the products' own `short_description`: a picked variant without one keeps the group's name as the heading.
 - Where both stand side by side ("SKU - Product name") use `pg_product_pair_name($name, $short_description)`; it leaves the dash out when one is missing. Symptom fixed: "ONLYNAME - " in the checkout's refusal, Edit Featured & New Items and the New cart quote product box.
 
@@ -21,5 +21,5 @@ module: widgets_catalog
 - By code: ERP e-mails (an account's title is required), booking calendar files, product feeds, privacy and support e-mails, returns, reorder, marketplace settings.
 
 ## What was left?
-- Files held by other PRs, as `bug` issues: #18530 Order View widget, #18532 site search, #18533 volunteer e-mails, #18534 product pickers, sold out notices and plain text receipt, #18535 New Invoice order list, #18536 template rows with a label and no value.
+- Files held by other PRs, as `bug` issues: #18530 Order View widget, #18533 volunteer e-mails, #18534 product pickers, sold out notices and plain text receipt, #18535 New Invoice order list, #18536 template rows with a label and no value.
 - Not looked at: the receipt e-mail in a mail reader, a booking of a service without a person.
