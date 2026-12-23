@@ -9884,6 +9884,7 @@
     "a scheduled workspace message of {var:1} could not be posted: {var:2}": "{var:1} kişisinin zamanlanmış Çalışma Alanı mesajı gönderilemedi: {var:2}",
     "a scheduled workspace message of {var:1} was posted in #{var:2}": "{var:1} kişisinin zamanlanmış Çalışma Alanı mesajı #{var:2} kanalında paylaşıldı",
     "a seat": "koltuk başı",
+    "a shopper was signed out because a used refresh token was presented again": "kullanılmış bir yenileme jetonu yeniden gönderildiği için bir müşterinin oturumu kapatıldı",
     "a single-use key of the offer is made for each recipient when the message is queued; the order shows who used it.": "mesaj kuyruğa alınırken her alıcıya teklifin tek kullanımlık bir anahtarı üretilir; kimin kullandığı siparişte görünür.",
     "a system error during 3D Secure": "3D Secure sırasında sistem hatası",
     "a table named {var:1} is in the way": "{var:1} adlı bir tablo yolu kapatıyor",
