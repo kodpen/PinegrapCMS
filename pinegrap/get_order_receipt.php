@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+
 function get_order_receipt($properties) {
 
     // An order kept in another currency than the base prints in it, as
@@ -103,12 +105,21 @@ function get_order_receipt_content($properties) {
     // check just below already handles.
     $order_id = $row['id'] ?? '';
 
-    // If a completed order could not be found, then output error.
+    // If a completed order could not be found, then say when a receipt is shown.
     if (!$order_id) {
-        return error(lang('Sorry, it appears that you have not completed an order yet.'), 404);
+        set_response_code(404);
+
+        return pg_order_receipt_none_html();
     }
 
+    // The e-mail's recurring charges name the frequency under the description:
+    // six columns are wider than a phone, and no mail client loads the
+    // stylesheet that stacks them on the page.
+    $email = !empty(pg_sw_render_context()['email']);
+    $recurring_columns = $email ? 5 : 6;
+
     $order_number = $row['order_number'];
+    $status = $row['status'];
     $order_date = $row['order_date'];
 
     // The purchase's event id for a browser pixel pasted on the site, the id
@@ -400,7 +411,8 @@ function get_order_receipt_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'html');
+                        $original_minor = pg_order_line_original($status, $order_date, $product_id, $original_product_price * 100, $product_price * 100, $discounted);
+                        $output_product_price = pg_order_line_price_output($original_minor, $product_price * 100, $original_minor !== null, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -682,7 +694,7 @@ function get_order_receipt_content($properties) {
                                 $output_recurring_schedule_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
                                         <td class="mobile_hide">&nbsp;</td>
-                                        <td colspan="5">
+                                        <td colspan="' . ($recurring_columns - 1) . '">
                                             ' . $output_recurring_schedule_fieldset . '
                                         </td>
                                     </tr>';
@@ -693,7 +705,7 @@ function get_order_receipt_content($properties) {
                                 $output_gift_card_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
                                         <td class="mobile_hide">&nbsp;</td>
-                                        <td colspan="5">
+                                        <td colspan="' . ($recurring_columns - 1) . '">
                                             ' . $output_gift_cards . '
                                         </td>
                                     </tr>';
@@ -704,7 +716,7 @@ function get_order_receipt_content($properties) {
                                 $output_form_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
                                         <td class="mobile_hide">&nbsp;</td>
-                                        <td colspan="5">
+                                        <td colspan="' . ($recurring_columns - 1) . '">
                                             ' . $output_forms . '
                                         </td>
                                     </tr>';
@@ -714,8 +726,8 @@ function get_order_receipt_content($properties) {
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . '</td>
+                                ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>') . '
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
@@ -1025,7 +1037,7 @@ function get_order_receipt_content($properties) {
 
                         $output_recurring_ship_tos .=
                             '<tr class="ship_tos">
-                                <td colspan="6">
+                                <td colspan="' . $recurring_columns . '">
                                     <div class="heading">' . lang('Ship to') . $output_ship_to_name . '</div>
                                     <div class="data">
                                         ' . $address . '
@@ -1048,14 +1060,14 @@ function get_order_receipt_content($properties) {
                         '<tr class="products heading mobile_hide" style="border: none">
                             <th class="heading_item" style="text-align: left">' . h(lang('Item')) . '</th>
                             <th class="heading_description" style="text-align: left">' . h(lang('Description')) . '</th>
-                            <th class="heading_frequency" style="text-align: left">' . h(lang('Frequency')) . '</th>
+                            ' . ($email ? '' : '<th class="heading_frequency" style="text-align: left">' . h(lang('Frequency')) . '</th>') . '
                             <th class="heading_selection" style="text-align: left">' . $output_quantity_heading . '</th>
                             <th class="heading_price" style="text-align: right">' . $output_price_heading . '</th>
                             <th class="heading_amount" style="text-align: right">' . h(lang('Amount')) . '</th>
                         </tr>
                         ' . $output_recurring_products . '
                         <tr class="ship_tos data">
-                            <td colspan="6">&nbsp;</td>
+                            <td colspan="' . $recurring_columns . '">&nbsp;</td>
                         </tr>';
                 }
             }
@@ -1261,7 +1273,7 @@ function get_order_receipt_content($properties) {
                 if ($payment_period['exists'] == true) {
                     $output_payment_periods .=
                         '<tr class="order_totals data">
-                            <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Subtotal')) . ':</td>
+                            <td class="mobile_left" colspan="' . ($recurring_columns - 1) . '" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Subtotal')) . ':</td>
                             <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['subtotal'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
                         </tr>';
                         
@@ -1279,7 +1291,7 @@ function get_order_receipt_content($properties) {
 
                         $output_payment_periods .=
                                 '<tr class="order_totals data">
-                                    <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
+                                    <td class="mobile_left" colspan="' . ($recurring_columns - 1) . '" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
                                     <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
                                 </tr>';
 
@@ -1289,7 +1301,7 @@ function get_order_receipt_content($properties) {
                     
                     $output_payment_periods .=
                         '<tr class="order_totals data">
-                            <td class="mobile_left" colspan="5" style="text-align: right"><strong>' . h(lang($payment_period_name)) . ' ' . h(lang('Total')) . ':</strong></td>
+                            <td class="mobile_left" colspan="' . ($recurring_columns - 1) . '" style="text-align: right"><strong>' . h(lang($payment_period_name)) . ' ' . h(lang('Total')) . ':</strong></td>
                             <td class="mobile_right" style="text-align: right"><strong>' . prepare_price_for_output($payment_period_total * 100, FALSE, $discounted_price = '', 'html') . '</strong></td>
                         </tr>';
                         
@@ -1297,7 +1309,7 @@ function get_order_receipt_content($properties) {
                     if ($count < $number_of_payment_periods) {
                         $output_payment_periods .=
                             '<tr class="ship_to data">
-                                <td colspan="6">&nbsp;</td>
+                                <td colspan="' . $recurring_columns . '">&nbsp;</td>
                             </tr>';
                     }
                     
@@ -1307,7 +1319,7 @@ function get_order_receipt_content($properties) {
             
             $output_recurring_products =
                 '<div class="recurring_products">
-                <fieldset style="padding: 0px 10px 10px 10px; margin-bottom: 15px" class="software_fieldset">
+                <fieldset style="padding: ' . ($email ? '0px 4px 10px 4px' : '0px 10px 10px 10px') . '; margin-bottom: 15px" class="software_fieldset">
                     <legend class="software_legend">' . h(lang('Recurring Charges')) . '</legend>
                     <table class="products" width="100%" cellspacing="2" cellpadding="2" border="0">
                         ' . $output_recurring_ship_tos . '
@@ -2089,7 +2101,8 @@ function get_order_receipt_content($properties) {
 
                 // If this item is not a donation then prepare price.
                 if ($item['selection_type'] != 'donation') {
-                    $item['price_info'] = pg_order_line_price_output($item['product_price'] * 100, $item['price'] * 100, $item['discounted'], 'html');
+                    $original_minor = pg_order_line_original($status, $order_date, $item['product_id'], $item['product_price'] * 100, $item['price'] * 100, $item['discounted']);
+                    $item['price_info'] = pg_order_line_price_output($original_minor, $item['price'] * 100, $original_minor !== null, 'html');
                 }
 
                 $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2486,6 +2499,7 @@ function get_order_receipt_content($properties) {
 
         $content = render_layout(array(
             'page_id' => $page_id,
+            'email' => $email,
             'messages' => $form->get_messages(),
             'form' => $form,
             'order_receipt_messages' => $order_receipt_messages,
@@ -2572,7 +2586,7 @@ function get_order_receipt_content($properties) {
 
         // A mail client loads no stylesheet that hides the phone-only labels,
         // so they would stand beside the column headings at every width.
-        if (function_exists('pg_sw_render_context') && !empty(pg_sw_render_context()['email'])) {
+        if ($email) {
             $content = pg_order_receipt_email_labels_removed($content);
         }
 
