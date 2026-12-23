@@ -5761,7 +5761,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     $current_product_group_id = '';
     
     // if page is a catalog or a catalog detail page, and if meta data for item exists, then set item meta data for page
-    if (($page_type == 'catalog') || (($page_type == 'catalog detail'))) {
+    // (while the shop is switched off the page draws no item, so it keeps its own title and description)
+    if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && !pg_shop_off_page_feed($page_type)) {
         // if there is a forward slash in the page name then get the items information
         if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
             $item = get_catalog_item_from_url();
@@ -6083,7 +6084,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $og_image = pg_og_image_from_file_name($image_name);
         }
 
-        if ($page_type == 'catalog detail') {
+        if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type)) {
             $og_item = get_catalog_item_from_url();
 
             if (($og_item['type'] ?? '') == 'product') {
