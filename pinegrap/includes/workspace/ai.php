@@ -1775,7 +1775,18 @@ function ws_ai_step($row)
             return 'step';
         }
 
-        return ws_ai_finish_answer($row, $state, $text, $steps, $content);
+        // An answer in plain words says no more steps follow; a leave given
+        // for its job applies its changes all the same.
+        ws_talk_job_settle($row);
+        $done = ws_ai_finish_answer($row, $state, $text, $steps, $content);
+
+        if ($done === 'done') {
+            ws_talk_job_answered($row, false);
+        } else {
+            ws_talk_job_settled($row);
+        }
+
+        return $done;
     }
 
     // What goes back into the conversation is well-formed whatever the model
@@ -1891,6 +1902,8 @@ function ws_ai_step($row)
                 continue;
             }
 
+            // Shown once its changes are applied where a leave stands.
+            ws_talk_job_settle($row);
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id']);
 
             // Asked in the person's talk: whether more steps follow is kept
@@ -1898,6 +1911,8 @@ function ws_ai_step($row)
             // answer's changes as they come (assistant_talk_leave.php).
             if (($done === 'done') && function_exists('ws_talk_job_answered')) {
                 ws_talk_job_answered($row, !empty($call['args']['more']));
+            } else {
+                ws_talk_job_settled($row);
             }
 
             if (($done === 'done') && ($emoji !== '')) {
@@ -3143,7 +3158,7 @@ function ws_ai_deliver($row, $text, $proposals)
         return ws_digest_ai_deliver($row, (string) $text);
     }
 
-    $text = ws_ai_clean((string) $text);
+    $text = ws_answer_tags_said(ws_ai_clean((string) $text), (int) $row['requested_by'], (int) $row['channel_id']);
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);

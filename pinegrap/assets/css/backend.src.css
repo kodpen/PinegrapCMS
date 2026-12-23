@@ -6895,6 +6895,10 @@ body.toolbar {
   flex-wrap: nowrap;
   align-items: baseline;
 }
+/* Why a job stopped, between its last card and "Go on". */
+.pg-assistant-card-done.pg-assistant-leave-line {
+  margin-top: 10px;
+}
 /* A drafted message to Kodpen: its field, the count under it, the switch at
    the row's end. */
 .pg-assistant-feedback-text {
@@ -6947,9 +6951,13 @@ body.toolbar {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* A price or a code stays whole: a wide table scrolls in its own box. */
+.dialog-body .table.pg-assistant-compare {
+  margin: 0 0 16px;
+}
 .pg-assistant-compare td,
 .pg-assistant-compare th {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .pg-assistant-who {
   position: relative;

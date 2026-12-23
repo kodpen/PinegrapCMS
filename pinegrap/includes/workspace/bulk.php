@@ -69,6 +69,11 @@ define('WS_BULK_AI_STEP', 6);
 define('WS_BULK_SAMPLE', 5);
 
 /**
+ * Records kept before and after with the proposal, for the card's "Compare".
+ */
+define('WS_BULK_ROWS', 50);
+
+/**
  * The most values given one by one.
  */
 define('WS_BULK_VALUES_MAX', 500);
@@ -831,7 +836,8 @@ function ws_bulk_create_sample_row($values, $price)
 }
 
 /**
- * A few of the records, before and after, for the card.
+ * The first records, before and after, kept with the proposal: the card
+ * shows WS_BULK_SAMPLE of them, its "Compare" all.
  *
  * @param array $asker
  * @param array $spec
@@ -846,14 +852,14 @@ function ws_bulk_sample($asker, $spec, $ids)
 
     // New products: the first rows, each of the two names under its label.
     if ($spec['action'] === 'create') {
-        foreach (array_slice((array) ($spec['rows'] ?? array()), 0, WS_BULK_SAMPLE) as $values) {
+        foreach (array_slice((array) ($spec['rows'] ?? array()), 0, WS_BULK_ROWS) as $values) {
             $out[] = ws_bulk_create_sample_row($values, isset($values['price']) ? ws_change_show($spec['type'], 'price', $values['price'], 80) : '');
         }
 
         return $out;
     }
 
-    foreach (array_slice($ids, 0, WS_BULK_SAMPLE * 3) as $id) {
+    foreach (array_slice($ids, 0, WS_BULK_ROWS * 3) as $id) {
         $record = ws_change_record($spec['type'], $id);
 
         // With the user role, a page or file of a folder the person may not
@@ -884,7 +890,7 @@ function ws_bulk_sample($asker, $spec, $ids)
             );
         }
 
-        if (count($out) >= WS_BULK_SAMPLE) {
+        if (count($out) >= WS_BULK_ROWS) {
             break;
         }
     }
@@ -977,7 +983,8 @@ function ws_bulk_summary($spec, $count)
  * The card's part of a bulk change (ws_changes_map()).
  *
  * @param array $row the ws_ai_changes row
- * @return array summary, total, sample, progress, undone (how an Undo went)
+ * @return array summary, total, sample (the card's few rows), rows (all that
+ *               are kept, for "Compare"), progress, undone (how an Undo went)
  */
 function ws_bulk_present($row)
 {
@@ -986,11 +993,14 @@ function ws_bulk_present($row)
     $spec = is_array($spec) ? $spec : array();
     $state = is_array($state) ? $state : array();
     $total = (int) ($state['total'] ?? ($state['matched'] ?? 0));
+    $rows = array_values((array) ($state['sample'] ?? array()));
 
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total)) : '',
         'total'    => $total,
-        'sample'   => (array) ($state['sample'] ?? array()),
+        // A card of pictures holds every row, the ones past the first folded.
+        'sample'   => ws_bulk_pictures_is($spec) ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE),
+        'rows'     => $rows,
         'progress' => isset($state['ids']) ? array(
             'done'    => (int) ($state['done'] ?? 0),
             'skipped' => (int) ($state['skipped'] ?? 0),
