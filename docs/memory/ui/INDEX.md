@@ -565,6 +565,7 @@
 - image-editor-eyedropper.md: Artifact Canvas eyedropper (ML15): the colour control's last button, the browser's EyeDropper, else the stage drawn by renderFrame() with a ring of enlarged pixels; Escape leaves
 - image-editor-fill-drawing.md: The drawing of the Artifact Canvas's Fill part and gradient bar (ML1 and ML2), removed at the plan's close-out: in git at 352d88f7cd, what each board showed, which step built which line [decision: decisions-made-product-251.md]
 - image-editor-fill-grounds.md: Gradient and colour blobs on the Artifact Canvas's grounds (ML2): doc.artboard.grad, a text's bgGrad, ready gradients, M.gradBlobs(), both renderers, scenes, the server
+- image-editor-fill-see-through.md: The Artifact Canvas's gradients with a see-through stop (alpha) and a radial gradient's centre (cx, cy): what is stored, what lies under a ground, the Fill part's Opacity row, centre fields and point
 - image-editor-fill.md: The Artifact Canvas's Fill part and gradient on shapes (ML1): the grad value, the model's FILL section, both renderers, the gradient bar, the server and a slide
 - image-editor-follow.md: The Artifact Canvas's Follow (Animate tool): a layer moves with an area boxed on a video, by an own template-matching tracker; its numbers, limits and checks [decision: decisions-made-product-63.md, decisions-made-product-69.md, decisions-made-product-80.md]
 - image-editor-fonts.md: The Artifact Canvas's Google Fonts choice in the Text tool and the one font catalogue it shares with the visual designer
