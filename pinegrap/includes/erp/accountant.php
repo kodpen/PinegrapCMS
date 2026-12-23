@@ -215,14 +215,20 @@ function erp_accountant_base($kurus, $invoice)
  *
  * @param string $from
  * @param string $to
- * @return array  erp_invoices rows with account_* snapshot, parent_number, order_number,
- *                and return_rest on a return that completed a foreign invoice
+ * @return array  the erp_invoices columns the pack, the Accountant tabs and the VAT report
+ *                read, with the live card, parent_number, order_number, and return_rest on a
+ *                return that completed a foreign invoice
  */
 function erp_accountant_documents($from, $to)
 {
     // The account as the document kept it; a document without that copy
     // (a return written before returns kept one) falls back to the live card.
-    return erp_vat_with_return_rests((array) db_items("SELECT i.*, p.full_number AS parent_number, o.order_number,
+    // A year of documents is held at once, so only the columns read are taken.
+    return erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.full_number, i.issue_date, i.parent_invoice_id,
+            i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.withholding_total,
+            i.edoc_kind, i.gib_number, i.gib_uuid, i.supplier_invoice_no, i.supplier_invoice_date,
+            i.account_title, i.account_tax_number, i.account_tax_office, i.account_country_code,
+            p.full_number AS parent_number, o.order_number,
             a.title AS live_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office, a.country_code AS live_country_code
         FROM erp_invoices i
         LEFT JOIN erp_invoices p ON p.id = i.parent_invoice_id
@@ -414,9 +420,12 @@ function erp_accountant_collect($from, $to, $options = array())
     );
     $files = array();
 
-    foreach ($documents as $document) {
+    foreach ($documents as $index => $document) {
         $id = (int) $document['id'];
-        $figures = erp_accountant_document_figures($document, $lines[$id] ?? array());
+        $document_lines = $lines[$id] ?? array();
+        // Given back as they are used, while the sheets' rows grow.
+        unset($documents[$index], $lines[$id]);
+        $figures = erp_accountant_document_figures($document, $document_lines);
         $cancelled = ((string) $document['status'] === 'cancelled');
         $is_return = ((string) $document['doc_type'] === 'return');
         $direction = ((string) $document['direction'] === 'purchase') ? 'purchase' : 'sales';
@@ -470,10 +479,14 @@ function erp_accountant_collect($from, $to, $options = array())
             $summary[$key]['total'] += $figures['total_base'];
             $summary['withholding_' . $direction] += $is_return ? -$figures['withholding_base'] : $figures['withholding_base'];
 
-            erp_vat_add_document($bucket, $key, $document, $lines[$id] ?? array());
+            erp_vat_add_document($bucket, $key, $document, $document_lines);
         }
 
-        $files[] = array('document' => $document, 'direction' => $direction, 'return' => $is_return);
+        $files[] = array('document' => array(
+            'id' => $id,
+            'full_number' => (string) $document['full_number'],
+            'status' => (string) $document['status'],
+        ), 'direction' => $direction, 'return' => $is_return);
     }
 
     $kind_labels = array(
@@ -649,8 +662,9 @@ function erp_accountant_collect($from, $to, $options = array())
     if ($with_cash) {
         $cash_rows = array();
 
-        foreach ((array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name
+        foreach ((array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name, x.doc_type AS cancelled_doc_type
             FROM erp_cash_transactions c
+            LEFT JOIN erp_cash_transactions x ON c.doc_type = 'cancel' AND x.id = c.doc_id
             LEFT JOIN erp_accounts a ON a.id = c.account_id
             LEFT JOIN erp_cash_accounts t ON t.id = c.cash_account_id
             WHERE c.doc_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'
@@ -666,7 +680,7 @@ function erp_accountant_collect($from, $to, $options = array())
             } elseif ($type === 'expense') {
                 $expenses_paid += $in ? -$amount_base : $amount_base;
             } elseif ($type === 'cancel') {
-                $cancelled_type = (string) db_value("SELECT doc_type FROM erp_cash_transactions WHERE id = '" . (int) $movement['doc_id'] . "' LIMIT 1");
+                $cancelled_type = (string) ($movement['cancelled_doc_type'] ?? '');
                 if ($cancelled_type === 'collection') {
                     $collections += $in ? $amount_base : -$amount_base;
                 } elseif ($cancelled_type === 'payment') {
@@ -1385,6 +1399,17 @@ function erp_accountant_document_file($entry, $render, $user_id)
 }
 
 /**
+ * Five more minutes for the pack being built. The limit counts from the
+ * last call, so one that goes on document by document is not stopped half way.
+ */
+function erp_accountant_more_time()
+{
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(300);
+    }
+}
+
+/**
  * Build a pack for a period and keep it.
  *
  * @param string $from
@@ -1417,9 +1442,7 @@ function erp_accountant_build($from, $to, $options = array())
         return $fail(lang('The folder for the packs could not be made under data/temp/.'));
     }
 
-    if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
-    }
+    erp_accountant_more_time();
 
     $created_by = (int) ($options['created_by'] ?? 0);
     $with_cash = !array_key_exists('cash', $options) || !empty($options['cash']);
@@ -1466,8 +1489,13 @@ function erp_accountant_build($from, $to, $options = array())
         );
         $names = array();
 
+        // The workbook is written: its rows are not held while the PDFs are drawn.
+        unset($collected['sheets']);
+
         foreach ($collected['documents'] as $entry) {
             $document = $entry['document'];
+            // Each PDF not yet kept is drawn here, and a year holds thousands.
+            erp_accountant_more_time();
             $file = erp_accountant_document_file($entry, true, $created_by);
 
             if ($file === null) {
