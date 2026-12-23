@@ -78,7 +78,7 @@ function test_image_editor_head_options()
 	pg_assert_true(strpos($build, 'Editor.topItems.map(') !== false, 'the top items in the slot');
 	pg_assert_true(strpos($build, "help: { label: t('help')") !== false, 'Help');
 	pg_assert_true(strpos($build, "kind: { icon: 'canvas', tone: 'rose'") !== false, 'the rose tile');
-	pg_assert_true(strpos($core, "this.head.setState(this.saving ? 'saving' : (this.dirty ? 'unsaved' : null));") !== false, 'the state');
+	pg_assert_true(strpos($core, "this.head.setState(this.saving ? 'saving' : (unsaved ? 'unsaved' : null));") !== false, 'the state');
 }
 
 // The head's look without the panel's stylesheet.
