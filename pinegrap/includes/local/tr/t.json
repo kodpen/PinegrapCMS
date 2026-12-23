@@ -9268,6 +9268,7 @@
     "The still of the cards and the share image.": "Kartlarda görünen kare ve paylaşım görseli.",
     "The stock": "Stok",
     "The stock and inventory settings above are worked out from these products when you save.": "Yukarıdaki stok ve envanter ayarları kaydettiğinizde bu ürünlerden hesaplanır.",
+    "The stock became {var:1}, not {var:2}: other stock locations still held pieces.": "Stok {var:2} değil {var:1} oldu: başka stok konumlarında hâlâ adetler vardı.",
     "The stock could not be changed at this location: the change would pass the largest quantity it can hold.": "Stok bu konumda değiştirilemedi: değişiklik konumun tutabileceği en büyük miktarı aşar.",
     "The stock could not be changed. Try again.": "Stok değiştirilemedi. Yeniden deneyin.",
     "The stock could not be written.": "Stok yazılamadı.",

@@ -20,6 +20,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_count');
 
@@ -133,6 +134,9 @@ $applied = ((string) $count['status'] === 'applied');
 $items = erp_stock_count_items($count_id);
 $bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
 
+// What an applied count really changed, where the stock history knows it.
+$moved = $applied ? erp_stock_count_moved($count) : null;
+
 // With several stock locations the count is of all of them together.
 $stock_locations = $open ? pg_stock_locations() : array();
 $locations_text = erp_stock_count_locations_text($stock_locations);
@@ -147,13 +151,24 @@ foreach ($items as $item) {
     // A product that stopped tracking stock or became a bundle while the
     // count was open is not applied: it has no difference to set.
     $skip = erp_stock_count_line_skip((string) $item['inventory'] === '1', isset($bundles[(int) $item['product_id']]));
+
+    // One the apply did change shows it, whatever became of it since.
+    if (isset($moved[(int) $item['product_id']])) {
+        $skip = '';
+    }
+
     // The difference is what the apply changes (or changed): the count
     // moved by what was sold or received since the line was counted.
     $scan_stock = erp_stock_count_line_scan_stock($item);
     $diff = ($skip === '') ? erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system : 0;
-    $total_diff += abs($diff);
     $note = '';
     $places = '';
+
+    if ($applied && ($skip === '')) {
+        list($diff, $note) = erp_stock_count_line_made($moved, (int) $item['product_id'], $system, $diff);
+    }
+
+    $total_diff += abs($diff);
 
     if ($open && ($skip === '')) {
         $places = ($locations_text !== '') ? erp_stock_count_places_text($stock_locations, pg_stock_rows((int) $item['product_id']), $system) : '';

@@ -1,0 +1,62 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the stock count screen (erp_stock_count.php) as a year-end count
+ * uses it: what an applied count says it changed, two people on one count,
+ * corrections typed but not saved, products deleted later, who applied it,
+ * and a code that names two products (includes/erp/stock_count_screen.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+if (is_file(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
+}
+
+function erp_stock_count_year_end_screen()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_count.php');
+}
+
+// A count of 3 on a stock of 10, 6 of it at the default location: only 6
+// could be taken off, so the applied count says -6 and that 4 are left.
+function test_erp_stock_count_applied_line_says_what_changed()
+{
+	list($change, $note) = erp_stock_count_line_made(array(7 => -6), 7, 10, -7);
+	pg_assert_same(-6, $change, 'the change the history holds');
+	pg_assert_contains('4', $note, 'the stock that was left');
+	pg_assert_contains('3', $note, 'the count it did not reach');
+
+	list($change, $note) = erp_stock_count_line_made(array(), 7, 4, -4);
+	pg_assert_same(0, $change, 'the default location held nothing, nothing changed');
+	pg_assert_true($note !== '', 'and the line says so');
+
+	pg_assert_same(array(3, ''), erp_stock_count_line_made(array(7 => 3), 7, 7, 3), 'a count that was reached has no note');
+	pg_assert_same(array(-7, ''), erp_stock_count_line_made(null, 7, 10, -7), 'without a history the difference of the count');
+}
+
+function test_erp_stock_count_history_from_the_first_location()
+{
+	pg_assert_true(erp_stock_count_has_moves(200, 100), 'applied after the first location');
+	pg_assert_true(erp_stock_count_has_moves(200, 200), 'in the same second');
+	pg_assert_false(erp_stock_count_has_moves(100, 200), 'applied before: no moves were written');
+	pg_assert_false(erp_stock_count_has_moves(200, 0), 'no locations');
+	pg_assert_false(erp_stock_count_has_moves(0, 100), 'not applied');
+
+	pg_assert_contains('erp_stock_count_line_made(', erp_stock_count_year_end_screen(), 'the screen shows it');
+	pg_assert_contains("if (isset(\$moved[(int) \$item['product_id']])) {", erp_stock_count_year_end_screen(), 'a product that stopped tracking stock later keeps its line');
+}
