@@ -564,7 +564,7 @@
                 body.appendChild(h.el('div', 'small fw-semibold mt-5 mb-1', h.t('tt_invoices')));
 
                 data.invoices.forEach(function (invoice) {
-                    var line = h.el('div', 'ws-task-time-row');
+                    var line = h.el('div', 'ws-task-time-row mb-2');
                     var main = h.el('div', 'ws-grow');
                     var label = h.el(invoice.url ? 'a' : 'span', '', invoice.label);
 
@@ -618,7 +618,8 @@
             var form = h.el('div', 'ws-task-time-invoice row g-3 mt-3');
 
             function cell(label, control) {
-                var box = h.el('div', 'col-6 lg:col-3');
+                // Two a line at every width: the card is a narrow column.
+                var box = h.el('div', 'col-6');
                 var caption = h.el('label', 'pg-field-label', label);
 
                 control.id = h.nextId('ws-task-time-inv-');

@@ -1240,7 +1240,8 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
     $body = lang(array('string' => '{var:1} time entries, {var:2} hours → invoice draft {var:3}', 'vars' => array(
         count($entry_ids),
-        function_exists('erp_quantity_text') ? erp_quantity_text(ws_task_time_hours($minutes)) : (string) ws_task_time_hours($minutes),
+        // Two places here: a line for people to read, not the bill's quantity.
+        function_exists('erp_quantity_text') ? erp_quantity_text(round($minutes / 60, 2)) : (string) round($minutes / 60, 2),
         '<#invoice:' . $invoice_id . '>',
     )));
 
