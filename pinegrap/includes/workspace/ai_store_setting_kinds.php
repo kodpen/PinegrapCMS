@@ -492,7 +492,7 @@ function ws_ai_setting_prepare($type, $record, $values, $user_id)
             case 'referral_source':
                 return api_store_referral_source_prepare($params, $record);
             case 'currency':
-                return api_store_currency_prepare($params, $record);
+                return api_store_currency_prepare($params, $record, false);
         }
 
         return array();
@@ -567,7 +567,7 @@ function ws_ai_setting_save($type, $prepared, $user_id)
         case 'referral_source':
             return (int) pg_store_referral_source_save($id, $values, $user_id);
         case 'currency':
-            return (int) pg_store_currency_save($id, $values, $user_id, $prepared['kept']);
+            return (int) pg_base_move_save($id, $values, $user_id, $prepared['kept'])['id'];
     }
 
     return 0;

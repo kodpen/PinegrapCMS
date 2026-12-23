@@ -419,8 +419,9 @@ function test_base_move_refuses_a_second_change_of_the_base()
 	pg_assert_same(false, pg_base_move_save_refused(base_move_test_move(array('finished' => 5)), 'EUR', 'TRY'), 'the move is over');
 	pg_assert_same(false, pg_base_move_save_refused(null, 'USD', 'EUR'), 'no move');
 
-	// Every door asks before it writes, for the message, and the save itself.
-	foreach (array('/edit_currency.php', '/add_currency.php', '/includes/fn/currency_list_edit.php', '/includes/api/resources/store_currencies.php', '/includes/fn/store_currencies.php') as $file) {
+	// The one door asks before it writes, for the message, and the save itself
+	// (that every caller uses it: tests/base_move_door_test.php).
+	foreach (array('/includes/fn/base_move_door.php', '/includes/fn/store_currencies.php') as $file) {
 		pg_assert_contains('pg_base_move_save_refusal(', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file);
 	}
 }

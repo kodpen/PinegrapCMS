@@ -24,6 +24,9 @@ Decision: `workflow/decisions-made-product-298.md`. `pg_base_move_market_sealed(
 - `pg_market_cart_sync()` prices it again on any page that prices the cart; `submit_order()` asks `pg_base_move_cart_confirm()` before the payment. A customer who saw the new amounts on another page confirms once more too.
 - Cost: one small read of the move's record in a request that prices a cart.
 
+## Is the shopper told that a price changed?
+- Not of the conversion: `pg_cart_priced_key()` holds the move.
+
 ## And a form's fee or a booking's deposit left open?
 - Worked out again from the form or the service: `base-currency-move-sale-places.md`.
 

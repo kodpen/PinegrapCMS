@@ -261,8 +261,8 @@ function pg_base_move_save_refused($move, $now, $after)
 
 /**
  * Why a currency cannot be saved while the shop moves to another base: the
- * save would make another currency the base, or give the base another code.
- * '' when it may be saved.
+ * save would make another currency the base, or give one of the move's two
+ * currencies another code or rate. '' when it may be saved.
  *
  * @param int   $currency_id  0 for a new one
  * @param array $values       code, base (0/1)
@@ -282,9 +282,157 @@ function pg_base_move_save_refusal($currency_id, array $values, array $kept = ar
     $is_base = is_array($base) && ((int) $base['id'] === (int) $currency_id);
     $becomes = ((int) ($values['base'] ?? 0) === 1) && !in_array('base', $kept, true);
 
-    return pg_base_move_save_refused($move, $now, ($is_base || $becomes) ? (string) ($values['code'] ?? '') : $now)
-        ? pg_base_move_open_text($move)
-        : '';
+    if (pg_base_move_save_refused($move, $now, ($is_base || $becomes) ? (string) ($values['code'] ?? '') : $now)) {
+        return pg_base_move_open_text($move);
+    }
+
+    $row = ((int) $currency_id > 0) ? db_item("SELECT code, exchange_rate FROM currencies WHERE id = '" . (int) $currency_id . "'") : null;
+
+    return (is_array($row) && pg_base_move_touches($move, $row, $values, $kept)) ? pg_base_move_touched_text($move) : '';
+}
+
+/**
+ * Whether a save or a delete touches what an open move goes by: neither of
+ * its currencies gets another code or is deleted, the old one keeps its rate.
+ * Pure.
+ *
+ * @param array|null $move
+ * @param array      $row     the currency as it is stored: code, exchange_rate
+ * @param array|null $values  code, exchange_rate; null for a delete
+ * @param array      $kept    columns the save does not write
+ * @return bool
+ */
+function pg_base_move_touches($move, array $row, $values, array $kept)
+{
+    $code = pg_order_currency_code($row['code']);
+
+    if (!pg_base_move_is_open($move) || !in_array($code, array($move['old'], $move['new']), true)) {
+        return false;
+    }
+
+    if (($values === null) || (pg_order_currency_code($values['code'] ?? '') !== $code)) {
+        return true;
+    }
+
+    return ($code === $move['old']) && !in_array('exchange_rate', $kept, true) && isset($values['exchange_rate'])
+        && (pg_store_currency_rate_text($values['exchange_rate']) !== pg_store_currency_rate_text($row['exchange_rate']));
+}
+
+/**
+ * What the refusal of such a save or delete says. Pure but for lang().
+ *
+ * @param array $move
+ * @return string
+ */
+function pg_base_move_touched_text(array $move)
+{
+    return lang(array(
+        'string' => '{var:1} and {var:2} cannot be deleted or given another code or rate now: the shop is still moving from {var:1} to {var:2}. Try again when the move is complete.',
+        'vars' => array($move['old'], $move['new']),
+    ));
+}
+
+/**
+ * Why a currency cannot be deleted now, '' when it can.
+ *
+ * @param int $currency_id
+ * @return string  plain text
+ */
+function pg_base_move_delete_refusal($currency_id)
+{
+    pg_base_move_orphan_drop();
+    $move = pg_base_move_decode((string) pg_base_move_read());
+
+    if (!pg_base_move_is_open($move)) {
+        return '';
+    }
+
+    $row = db_item("SELECT code, exchange_rate FROM currencies WHERE id = '" . (int) $currency_id . "'");
+
+    return (is_array($row) && pg_base_move_touches($move, $row, null, array())) ? pg_base_move_touched_text($move) : '';
+}
+
+/**
+ * The lock a change of the currencies is saved under, from before a move is
+ * opened until its base is written. Ends with the connection when the process
+ * dies. Taken twice by one request it is given back twice.
+ *
+ * @param bool $take     false gives it back
+ * @param int  $seconds  how long to wait for another request
+ * @return bool
+ */
+function pg_base_move_lock($take = true, $seconds = 5)
+{
+    static $depth = 0;
+
+    if (!$take) {
+        $depth = max(0, $depth - 1);
+
+        if ($depth === 0) {
+            db_q("SELECT RELEASE_LOCK(CONCAT('pg_base_move_save_', MD5(DATABASE())))");
+        }
+
+        return true;
+    }
+
+    if (($depth === 0) && ((int) db_value("SELECT GET_LOCK(CONCAT('pg_base_move_save_', MD5(DATABASE())), " . (int) $seconds . ")") !== 1)) {
+        return false;
+    }
+
+    $depth++;
+
+    return true;
+}
+
+/**
+ * Removes a move whose save ended without writing the base: nobody holds the
+ * save's lock and the base is still the old one. Nothing was converted.
+ *
+ * @return bool  whether one was removed
+ */
+function pg_base_move_orphan_drop()
+{
+    $unwritten = function () {
+        $text = (string) pg_base_move_read();
+        $move = pg_base_move_decode($text);
+
+        return (pg_base_move_is_open($move) && in_array(pg_base_move_ready($move, (string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1"), time()), array('wait', 'drop'), true))
+            ? array($text, $move) : null;
+    };
+
+    if (($unwritten() === null) || !pg_base_move_lock(true, 0)) {
+        return false;
+    }
+
+    // Read again: the save may have ended between the two.
+    $found = $unwritten();
+    $dropped = ($found !== null) && pg_base_move_give_up($found[0], $found[1]);
+    pg_base_move_lock(false);
+
+    return $dropped;
+}
+
+/**
+ * Gives up a move that converted nothing.
+ *
+ * @param string $text  the record's stored text
+ * @param array  $move
+ * @return bool
+ */
+function pg_base_move_give_up($text, array $move)
+{
+    if (!db_q("DELETE FROM config_text WHERE name = 'base_currency_move' AND value = ?", array($text)) || (mysqli_affected_rows(db::$con) !== 1)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_copy.php');
+    pg_base_move_copy_drop();
+    log_activity(pg_log_lang(array(
+        'string' => 'The move from {var:1} to {var:2} was given up: the base currency was not changed. No record was written.',
+        'vars' => array($move['old'], $move['new']),
+    )), 'SYSTEM');
+
+    return true;
 }
 
 /**
@@ -362,8 +510,8 @@ function pg_base_move_record($old, $new, $rate, $now, array $places)
 /**
  * Opens a move. Called before the new base is written, so every order placed
  * up to this second is one of the old base; the job waits until the base is
- * the new one, and gives the move up when it never becomes it
- * (PG_BASE_MOVE_UNWRITTEN).
+ * the new one, and gives the move up when it never becomes it. Called by
+ * pg_base_move_save() alone, under pg_base_move_lock().
  *
  * @param string $old   the base's code now
  * @param string $new   the code of the currency to become the base
@@ -412,7 +560,13 @@ function pg_base_move_start($old, $new, $rate)
         // Another request opened one first, or the write failed.
         $refusal = pg_base_move_refusal();
 
-        return ($refusal !== '') ? $refusal : lang('Query failed.');
+        if ($refusal !== '') {
+            return $refusal;
+        }
+
+        pg_base_move_copy_drop();
+
+        return lang('Query failed.');
     }
 
     log_activity(pg_log_lang(array(
@@ -874,20 +1028,14 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS, $only = '')
     }
 
     if ($ready === 'drop') {
-        if (db_q("DELETE FROM config_text WHERE name = 'base_currency_move' AND value = ?", array($text)) && (mysqli_affected_rows(db::$con) === 1)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_copy.php');
-            pg_base_move_copy_drop();
-            log_activity(pg_log_lang(array(
-                'string' => 'The move from {var:1} to {var:2} was given up: the base currency was not changed. No record was written.',
-                'vars' => array($move['old'], $move['new']),
-            )), 'SYSTEM');
-        }
+        pg_base_move_give_up($text, $move);
 
         return 'none';
     }
 
+    // The save that opened it is still at work, or was killed.
     if ($ready === 'wait') {
-        return 'open';
+        return pg_base_move_orphan_drop() ? 'none' : 'open';
     }
 
     // One run at a time: two would take the rows' locks from each other. Ends
