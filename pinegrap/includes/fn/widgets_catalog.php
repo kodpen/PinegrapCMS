@@ -7941,7 +7941,7 @@ function _pg_catalog_rss_product_columns()
             products.meta_description, products.price, products.image_name,
             products.timestamp, products.inventory, products.inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
-            products.google_product_category";
+            products.google_product_category, products.selection_type";
 }
 
 // The feed's ORDER BY for the listing's own sort setting: 'created_at',
@@ -8231,8 +8231,14 @@ function _pg_catalog_product_group_paths($root_id)
 //   'gallery'          — gallery file names (_pg_product_rss_galleries()) for
 //                        <g:additional_image_link>; given only under the
 //                        Structured data switch
+// A donation with an open amount has no price to name, and a feed item may
+// not go without one or say 0.00: no item ('').
 function _pg_build_product_rss_item($product, $detail_url, $extra = array())
 {
+    if (pg_catalog_product_open_amount($product)) {
+        return '';
+    }
+
     if (!is_array($extra)) $extra = array();
     $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $title       = _pg_product_rss_title($product);
@@ -8539,29 +8545,33 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
     $price_cents = pg_product_jsonld_price_cents(isset($product['price']) ? $product['price'] : 0, $offer_price);
 
-    $data['offers'] = array(
-        '@type'           => 'Offer',
-        'url'             => $canonical_url,
-        'priceCurrency'   => $currency_code,
-        'price'           => sprintf('%01.2f', $price_cents / 100),
-        'itemCondition'   => 'https://schema.org/NewCondition',
-        'availability'    => pg_product_jsonld_availability(
-            isset($product['inventory']) ? $product['inventory'] : 0,
-            isset($product['inventory_quantity']) ? $product['inventory_quantity'] : 0,
-            isset($product['backorder']) ? $product['backorder'] : 0
-        ),
-    );
+    // A donation with an open amount has no price to name: no offer, rather
+    // than one of 0.00.
+    if (!pg_catalog_product_open_amount($product)) {
+        $data['offers'] = array(
+            '@type'           => 'Offer',
+            'url'             => $canonical_url,
+            'priceCurrency'   => $currency_code,
+            'price'           => sprintf('%01.2f', $price_cents / 100),
+            'itemCondition'   => 'https://schema.org/NewCondition',
+            'availability'    => pg_product_jsonld_availability(
+                isset($product['inventory']) ? $product['inventory'] : 0,
+                isset($product['inventory_quantity']) ? $product['inventory_quantity'] : 0,
+                isset($product['backorder']) ? $product['backorder'] : 0
+            ),
+        );
 
-    // Google's merchant listing facts ride on the offer (shipping cost and
-    // time, return policy). Site-wide values from Settings; nothing is added
-    // until the operator configures them, and nothing for digital products.
-    if (pg_merchant_jsonld_configured()) {
-        $merchant_shippable = isset($product['shippable'])
-            ? (int) $product['shippable']
-            : (int) db_value("SELECT shippable FROM products WHERE id = '" . e(isset($product['id']) ? $product['id'] : 0) . "'");
+        // Google's merchant listing facts ride on the offer (shipping cost and
+        // time, return policy). Site-wide values from Settings; nothing is added
+        // until the operator configures them, and nothing for digital products.
+        if (pg_merchant_jsonld_configured()) {
+            $merchant_shippable = isset($product['shippable'])
+                ? (int) $product['shippable']
+                : (int) db_value("SELECT shippable FROM products WHERE id = '" . e(isset($product['id']) ? $product['id'] : 0) . "'");
 
-        foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
-            $data['offers'][$merchant_key] = $merchant_value;
+            foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+                $data['offers'][$merchant_key] = $merchant_value;
+            }
         }
     }
 
