@@ -2997,6 +2997,42 @@ function pg_catalog_browse_product_item($row, $full_description)
 
     return $item;
 }
+
+/**
+ * The product groups and products of a catalog page in the order the visitor
+ * sees them: by the position given to each, then by name in the order of the
+ * page's language (pg_geo_label_compare()), so "Çanta" stands after "Bardak"
+ * and not after "Zarf". Items equal in both keep their order. Pure.
+ *
+ * @param array $items each with 'name' and, where it has one, 'sort_order'
+ * @return array
+ */
+function pg_catalog_browse_sort($items)
+{
+    $items = array_values((array) $items);
+    $order = array_keys($items);
+    // Without intl the names are compared by their bytes in lower case.
+    $lower = !class_exists('Collator');
+
+    usort($order, function ($x, $y) use ($items, $lower) {
+        $by_position = (int) ($items[$x]['sort_order'] ?? 0) - (int) ($items[$y]['sort_order'] ?? 0);
+
+        if ($by_position !== 0) {
+            return $by_position;
+        }
+
+        $name_x = (string) ($items[$x]['name'] ?? '');
+        $name_y = (string) ($items[$y]['name'] ?? '');
+        $by_name = $lower ? strcmp(mb_strtolower($name_x), mb_strtolower($name_y)) : pg_geo_label_compare($name_x, $name_y);
+
+        return ($by_name !== 0) ? $by_name : ($x - $y);
+    });
+
+    return array_map(function ($at) use ($items) {
+        return $items[$at];
+    }, $order);
+}
+
 // get product groups and products that should appear in search results for the site search and for the catalog search
 // the logic below might seem more complex than necessary, which is because we are trying to minimize the number of database queries,
 // in order to get good performance for sites with many product groups and products
@@ -3352,7 +3388,12 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
         }
     }
     // sort the items by name, or by their translated rank
-    array_multisort($item_names, $items);
+    if ($rank === null) {
+        $items = pg_catalog_browse_sort($items);
+    } else {
+        array_multisort($item_names, $items);
+    }
+
     return array(
         'items' => $items,
         'added_items' => $added_items
