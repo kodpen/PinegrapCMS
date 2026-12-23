@@ -69,6 +69,48 @@ function ws_change_decision_left_out($type, $named = true)
 }
 
 /**
+ * Which fields a change says it changed where its record goes by kind and
+ * number only (ws_change_decision_named()): their labels, no value. Pure, but
+ * for lang().
+ *
+ * @param array   $kind   the kind (ws_change_types())
+ * @param string  $type
+ * @param array[] $fields name, from, to
+ * @return string[]
+ */
+function ws_change_decision_changed($kind, $type, $fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $item) {
+        $name = (string) ($item['name'] ?? '');
+        $field = ws_change_field($kind, $name);
+
+        if (($field === null) || in_array($name, ws_change_decision_left_out($type, false), true)
+            || (ws_change_decision_private($type) && !in_array($name, ws_change_decision_open($type), true))) {
+            continue;
+        }
+
+        $out[] = $field[2];
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a bulk change's summary keeps its values and its search words: not
+ * for a private kind, nor for one whose record a decision names by kind and
+ * number only.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_change_bulk_values_said($type)
+{
+    return !ws_change_decision_private($type) && ws_change_decision_named(array('id' => 0), $type, null, null);
+}
+
+/**
  * Whether a field's new value is shown to each reader as they may see it: a
  * new campaign's contact groups (ws_ai_cn_groups_show()). Pure.
  *
