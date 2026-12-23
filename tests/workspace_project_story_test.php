@@ -78,6 +78,21 @@ function test_workspace_project_a_change_of_days_or_load_asks_for_everybody()
 	pg_assert_same(2, substr_count($check, 'foreach ($told as $user_id) {'), 'the department and the days are told of them alone');
 }
 
+function test_workspace_project_template_keeps_the_order_of_the_tasks()
+{
+	// 8 is due first but waits for 6, which waits for 9.
+	pg_assert_same(array(9 => array(), 6 => array(0), 8 => array(1), 4 => array()),
+		ws_template_tasks_in_order(array(8, 6, 9, 4), array(8 => array(6), 6 => array(9))));
+	pg_assert_same(array(3 => array(), 5 => array(), 7 => array(0, 1)),
+		ws_template_tasks_in_order(array(3, 5, 7), array(7 => array(3, 5, 99))), 'a task that is not in the template is no link');
+	pg_assert_same(array(1, 2), array_keys(ws_template_tasks_in_order(array(1, 2), array(1 => array(2), 2 => array(1)))), 'a loop ends');
+	pg_assert_same(array(), ws_template_tasks_in_order(array(), array()));
+
+	$draft = workspace_project_story_test_source('ws_template_from_channel');
+	pg_assert_contains("'depends_on'       => \$after", $draft);
+	pg_assert_contains('ws_task_links_map(', $draft);
+}
+
 function test_workspace_project_repeat_stays_in_its_archived_channel()
 {
 	pg_assert_same(array('id' => 2, 'archived_at' => 0), ws_channel_unarchived(array('id' => 2, 'archived_at' => 99)));
