@@ -5,7 +5,8 @@ module: translate
 ---
 
 ## What happens when a menu item is saved?
-- `pg_tr_owner_auto_saved('menu', <menu id>, <user id>)`: the owner is the menu, not the item, as in `translation_uses` (`owner_type` `menu`, the item id in `node_id`). The scope is `menu:<menu id>`, so two items saved one after the other share one open job.
+- `pg_tr_owner_auto_saved('menu', <menu id>, <user id>)`: the owner is the menu, not the item, as in `translation_uses` (`owner_type` `menu`, the item id in `node_id`). The scope is `menu:<menu id>`.
+- Items are saved one after the other under that one scope, so `pg_tr_auto_update()` opens a further job while one is open, with only the texts no open job of the scope carries: no name waits for a later save and none goes to the engine twice. Other scopes open none meanwhile ([[content-translation-jobs-duplicates]]).
 - `pg_tr_extract_owner()` reads the menu's item names again (`pg_tr_extract_menu()`); only names without a translation go into the job.
 
 ## Which menus enter?

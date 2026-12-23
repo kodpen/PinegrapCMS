@@ -336,6 +336,10 @@ if (!$_POST) {
         }
         
         /* end: update sort orders for menu items */
+
+        // The menu's names in the languages that translate on save.
+        pg_tr_owner_auto_saved('menu', (int) $menu_id, (int) $user['id']);
+
         log_activity(lang(array('string'=>'menu item ({var:1}) on menu ({var:2}) was modified','vars'=>array($_POST['name'],$menu_name) )), $_SESSION['sessionusername']);
 
         include_once('liveform.class.php');
