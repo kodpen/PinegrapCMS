@@ -75,4 +75,20 @@ function test_post_vars_lost_multipart_form()
 	pg_assert_false(pg_post_vars_lost($full, array('token' => 'a'), $type, 1000), 'the token is in the address');
 	pg_assert_false(pg_post_vars_lost(array('a' => '1'), array(), $type, 1000), 'a short form without a token');
 	pg_assert_false(pg_post_vars_lost($full, array(), 'application/x-www-form-urlencoded', 1000), 'not multipart');
+
+	$error = array('type' => 2, 'message' => 'PHP Request Startup: Input variables exceeded 1000. To increase the limit change max_input_vars in php.ini.');
+	pg_assert_true(pg_post_vars_lost($full + array('token' => 'a'), array(), $type, 1000, $error), 'the token came, a later field did not');
+	pg_assert_false(pg_post_vars_lost($full + array('token' => 'a'), array(), $type, 1000, array('message' => 'Undefined variable')), 'another warning');
+}
+
+// The firewall must see the completed fields, and the session must be known.
+function test_post_vars_restore_runs_before_the_firewall()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/init.php');
+	$user = strpos($source, "\ninitialize_user();");
+	$restore = strpos($source, 'pg_post_vars_restore();');
+	$firewall = strpos($source, "\nwaf_run('init');");
+
+	pg_assert_true(($user !== false) && ($restore !== false) && ($firewall !== false), 'the three calls');
+	pg_assert_true(($user < $restore) && ($restore < $firewall), 'in this order');
 }

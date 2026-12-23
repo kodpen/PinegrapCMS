@@ -27,6 +27,10 @@ if (defined('PG_INIT_LOADED')) {
 
 define('PG_INIT_LOADED', true);
 
+// What PHP said while it read the request, before a later error takes its
+// place (pg_post_vars_refuse_lost()).
+$pg_request_error = error_get_last();
+
 // Query errors are handled where the query is written: "or exit(...)", a
 // false return, an @ in front of the call. Since PHP 8.1 mysqli reports them
 // as exceptions instead, which none of those checks ever see - the request
@@ -1048,6 +1052,11 @@ define('PRIVATE_LABEL', $private_label);
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();
 
+// A form with more fields than max_input_vars, completed before the firewall
+// reads it (includes/fn/post_vars.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/post_vars.php');
+pg_post_vars_restore();
+
 // ── Web Application Firewall (second pass) ───────────────────────────────
 // Runs after initialize_user() so a "remember me" administrator is already
 // recognised. Anything the router pass already did is latched and skipped;
@@ -1221,6 +1230,9 @@ define('VISITOR_MARKET_ROUNDING', isset($visitor_market['rounding']) ? $visitor_
 
 //initialize the developer security page redirect for pin locked pages.
 initialize_developer_security();
+
+// A multipart form that lost its last fields at max_input_vars.
+pg_post_vars_refuse_lost($pg_request_error);
 
 
 // Presence ("who is online"). This check used to run here, then moved to the

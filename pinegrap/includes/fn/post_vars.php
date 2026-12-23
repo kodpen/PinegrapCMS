@@ -127,19 +127,28 @@ function pg_post_vars_complete($body, $limit, $session_token)
 /**
  * Whether a multipart form lost its last fields at the limit. PHP keeps no raw
  * body for one, so it cannot be completed: the visitor is told the reason
- * instead of the "session expired" notice a lost token gives.
+ * instead of the "session expired" notice a lost token gives. PHP's own warning
+ * says so even when the token came before the lost fields; without it, a full
+ * form that has no token does.
  *
  * @param array  $post          $_POST
  * @param array  $get           $_GET
  * @param string $content_type
  * @param int    $limit         max_input_vars
+ * @param array|null $error     error_get_last() of the request's start
  * @return bool
  */
-function pg_post_vars_lost($post, $get, $content_type, $limit)
+function pg_post_vars_lost($post, $get, $content_type, $limit, $error = null)
 {
-    return ($limit > 0)
-        && (stripos($content_type, 'multipart/form-data') === 0)
-        && !isset($post['token'])
+    if (($limit <= 0) || (stripos($content_type, 'multipart/form-data') !== 0)) {
+        return false;
+    }
+
+    if (isset($error['message']) && (strpos($error['message'], 'Input variables exceeded') !== false)) {
+        return true;
+    }
+
+    return !isset($post['token'])
         && !isset($get['token'])
         && (pg_post_vars_count($post) >= $limit);
 }
@@ -189,13 +198,14 @@ function pg_post_vars_restore()
 /**
  * Stop a multipart form that lost fields at the limit, with the reason.
  *
+ * @param array|null $error error_get_last() of the request's start
  * @return void
  */
-function pg_post_vars_refuse_lost()
+function pg_post_vars_refuse_lost($error = null)
 {
     $type = isset($_SERVER['CONTENT_TYPE']) ? (string) $_SERVER['CONTENT_TYPE'] : '';
 
-    if (isset($_COOKIE[session_name()]) && pg_post_vars_lost($_POST, $_GET, $type, (int) ini_get('max_input_vars'))) {
+    if (isset($_COOKIE[session_name()]) && pg_post_vars_lost($_POST, $_GET, $type, (int) ini_get('max_input_vars'), $error)) {
         output_error(lang(array(
             'string' => 'Sorry, this form has more fields than the server accepts at once, so nothing was saved. Please {var:1} and send fewer items at a time, or ask the site administrator to raise the max_input_vars setting of PHP.',
             'vars' => '<a href="javascript:history.go(-1)">' . lang('go back') . '</a>',

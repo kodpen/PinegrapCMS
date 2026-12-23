@@ -10,7 +10,7 @@ module: post_vars
 ## What happens when a form has more fields than `max_input_vars`?
 - PHP drops the last fields without a word (default 1,000). In the cart the CSRF token went with them, so every update and the checkout answered "session expired" and the order could not be placed.
 - `pg_post_vars_restore()` (`includes/fn/post_vars.php`, called in `init.php` before the firewall's second pass) reads an urlencoded body again from `php://input`, up to `PG_POST_VARS_MAX` (10,000) fields, only when the body carries the session's token.
-- A multipart body cannot be read again: `pg_post_vars_refuse_lost()` stops the request, says nothing was saved and names `max_input_vars`.
+- A multipart body cannot be read again: `pg_post_vars_refuse_lost()` stops the request, says nothing was saved and names `max_input_vars`. It goes by PHP's own warning, read at the top of `init.php` (later code clears it), so a form whose token came before the lost fields is stopped too.
 
 ## What else was fixed?
 - Printed order, packing slip, picking list: a long SKU pushed quantity and amounts off the sheet. The cells break (`overflow-wrap: anywhere`; `break-word` does not narrow a column), figures do not; long tables repeat their head.
