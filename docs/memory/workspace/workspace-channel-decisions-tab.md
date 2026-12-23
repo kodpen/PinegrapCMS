@@ -8,5 +8,8 @@ description: The channel's Decisions tab draws each decision as a card of its ow
 - In the conversation the same messages keep the rhythm of the ones around them.
 - In an agent channel a This channel / All agent channels choice sits above the cards, and a card from another agent channel names it (`agent-channel-decisions.md`).
 
+## Are all decisions reached?
+- 300 at a time (`WS_DECISIONS_PAGE`): `ws_channel_decisions` takes `from` and answers `more` and `next` (`ws_channel_decisions_page()`), Show older decisions under the last card draws the next page. The export reads up to 5,000 (`ws_channel_decisions()`'s limit).
+
 ## Why?
 - Owner (2026-10-31): the decisions stood stuck one under the other; "belli bir standartta düzen olsun", as in the drawn design (`workspace-channel-screen.md`).
