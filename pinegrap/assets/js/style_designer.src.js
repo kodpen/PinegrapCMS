@@ -83421,7 +83421,9 @@ const StyleDesigner = (function () {
                 var mrLink = function (cls, name, extra) {
                     var p = { tag: 'a', cssClass: cls, text: _sdT('Menu item'), href: '#', customName: name,
                         _bindings: { href: '__menu_item_url', text: '__menu_item_name' } };
-                    Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+                    // The condition joins the link's own bindings: in their
+                    // place, the link kept no address and no name.
+                    Object.keys(extra || {}).forEach(function (k) { p[k] = Object.assign({}, p[k], extra[k]); });
                     return createNode('semantic', p);
                 };
                 var mrLoop = createNode('loop_area', {}, [

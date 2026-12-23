@@ -52,6 +52,31 @@ function pg_mw_stamp_targets(&$node)
 }
 
 /**
+ * Give the starter's plain top-level link its address and name back. The
+ * starter wrote its condition in the place of both bindings, so on every
+ * saved widget made from it an item without sub-items read "Menu item" and
+ * led to "#". Only that link is changed: an <a> with that one binding, that
+ * condition and no address of its own.
+ *
+ * @param array $node a widget tree node, changed in place
+ */
+function pg_mw_heal_starter_links(&$node)
+{
+    if (!is_array($node)) return;
+    $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+    if (isset($props['tag'], $props['_bindings']) && $props['tag'] === 'a'
+        && $props['_bindings'] === array('show_if' => '__menu_item_has_children')
+        && isset($props['_bindParams']['show_if']['op']) && $props['_bindParams']['show_if']['op'] === 'empty'
+        && (!isset($props['href']) || in_array($props['href'], array('', '#'), true))) {
+        $node['props']['_bindings'] += array('href' => '__menu_item_url', 'text' => '__menu_item_name');
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) pg_mw_heal_starter_links($child);
+        unset($child);
+    }
+}
+
+/**
  * Whether the user may edit the items of menu $menu_id, as the classic
  * region's edit button asks: a manager or above, or a user granted the
  * menu.
@@ -116,6 +141,7 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
     $top = isset($by_parent[0]) ? $by_parent[0] : array();
 
     _eo_apply_visibility_bindings($tree, array('has_menu_items' => (bool)$top, 'no_menu_items' => !$top));
+    pg_mw_heal_starter_links($tree);
     pg_mw_stamp_targets($tree);
     _pg_inject_messages_node($tree, 'menu_region');
 

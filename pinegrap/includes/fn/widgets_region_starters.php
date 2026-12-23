@@ -46,8 +46,10 @@ function pg_ltd_widget_tree($kind)
             $when = function ($op) {
                 return array('_bindings' => array('show_if' => '__menu_item_has_children'), '_bindParams' => array('show_if' => array('op' => $op)));
             };
+            // The condition joins the link's own bindings: in their place, the
+            // link kept no address and no name.
             $link = function ($cls, $extra = array()) use ($el) {
-                return $el(array_merge(array('tag' => 'a', 'cssClass' => $cls, 'text' => lang('Menu item'), 'href' => '#', 'customName' => lang('Link'),
+                return $el(array_replace_recursive(array('tag' => 'a', 'cssClass' => $cls, 'text' => lang('Menu item'), 'href' => '#', 'customName' => lang('Link'),
                     '_bindings' => array('href' => '__menu_item_url', 'text' => '__menu_item_name')), $extra));
             };
             $loop = pg_di_mk('loop_area', array(), array(

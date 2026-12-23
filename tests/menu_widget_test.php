@@ -238,3 +238,46 @@ function test_menu_widget_current_item_is_shown()
 
 	pg_assert_contains('pg_menu_shown_current_id(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the classic menu asks the same');
 }
+
+function _mw_links($node, $class)
+{
+	$found = array();
+	if (isset($node['props']['cssClass'], $node['props']['tag']) && $node['props']['tag'] === 'a'
+		&& in_array($class, explode(' ', $node['props']['cssClass']), true)) {
+		$found[] = $node;
+	}
+	foreach (isset($node['children']) ? $node['children'] : array() as $child) {
+		$found = array_merge($found, _mw_links($child, $class));
+	}
+	return $found;
+}
+
+// The starter's link of an item without sub-items carries the item's address
+// and name beside its condition, and one saved without them gets them back.
+function test_menu_widget_starter_plain_link()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/designer_import.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_region_starters.php';
+
+	$tree = pg_ltd_widget_tree('menu_region');
+	$whole = array('href' => '__menu_item_url', 'text' => '__menu_item_name', 'show_if' => '__menu_item_has_children');
+	$links = _mw_links($tree, 'nav-link');
+	pg_assert_same($whole, $links[0]['props']['_bindings'], 'address, name and condition');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$at = strpos($js, "case 'menu_region': {");
+	pg_assert_contains('p[k] = Object.assign({}, p[k], extra[k]);', substr($js, $at, 2500), 'the editor\'s starter joins them too');
+
+	$saved = array('type' => 'root', 'props' => array(), 'children' => array($links[0], $links[1], $links[0], $links[0]));
+	$saved['children'][0]['props']['_bindings'] = array('show_if' => '__menu_item_has_children');
+	$saved['children'][2]['props']['_bindings'] = array('show_if' => '__menu_item_has_children');
+	$saved['children'][2]['props']['href'] = '/offers';
+	$saved['children'][3]['props']['_bindings'] = array('show_if' => '__menu_item_has_children');
+	$saved['children'][3]['props']['_bindParams']['show_if']['op'] = 'not_empty';
+	pg_mw_heal_starter_links($saved);
+	pg_assert_same('__menu_item_url', $saved['children'][0]['props']['_bindings']['href'], 'a saved starter link gets its address');
+	pg_assert_same('__menu_item_name', $saved['children'][0]['props']['_bindings']['text'], 'and its name');
+	pg_assert_same($links[1], $saved['children'][1], 'the toggle stays');
+	pg_assert_false(isset($saved['children'][2]['props']['_bindings']['href']), 'a link with an address of its own stays');
+	pg_assert_false(isset($saved['children'][3]['props']['_bindings']['href']), 'so does one with another condition');
+}
