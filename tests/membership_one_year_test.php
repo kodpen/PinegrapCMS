@@ -36,6 +36,17 @@ function test_membership_one_year_designed_activation_uses_the_notice()
 	pg_assert_same(1, substr_count($source, 'pg_membership_activated_notice('), 'the designed page asks about the end');
 }
 
+function test_membership_one_year_my_account_marks_an_ended_membership()
+{
+	foreach (array('my_account.php', 'my_account_system.php') as $template) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/' . $template);
+
+		pg_assert_same(1, preg_match(
+			'/if \(pg_membership_ended\(USER_EXPIRATION_DATE, date\(\'Y-m-d\'\)\)\): \?>\s*\(<\?=h\(lang\(\'Ended\'\)\)\?>\)/', $source),
+			$template . ' says that the membership ended');
+	}
+}
+
 function test_membership_one_year_album_names_the_end()
 {
 	$message = pg_membership_album_refusal_message('expired', '2026-12-11');
