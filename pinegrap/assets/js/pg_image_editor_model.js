@@ -18032,17 +18032,29 @@
         };
     }
 
-    // The credit a layer keeps, from a record or read back from a layer;
-    // null without the source or under another licence.
+    // The credit a layer keeps, from a record or read back from a layer. A
+    // photo of another source, or under a licence the panel has no words
+    // for, is shown by the names it came with (sourceName, licenseName),
+    // null without them. Twin of ws_canvas_photo_layer_credit().
     function openverseCreditOf(c) {
-        if (!c || (OPENVERSE_LICENCES.indexOf(c.license) < 0)) {
+        var name = function (v) { return (typeof v === 'string') ? v.trim() : ''; };
+        var source = c ? (name(c.source) || 'openverse') : '', own = (source === 'openverse') && (OPENVERSE_LICENCES.indexOf(c.license) >= 0), credit;
+
+        if (!c || (source === 'unsplash') || (!own && (!name(c.sourceName) || !name(c.licenseName)))) {
             return null;
         }
 
-        return {
-            source: 'openverse', title: String(c.title || ''), creator: String(c.creator || ''), creatorUrl: openverseLink(c.creatorUrl),
-            license: c.license, licenseUrl: openverseLink(c.licenseUrl), page: openverseLink(c.page)
+        credit = {
+            source: source, title: String(c.title || ''), creator: String(c.creator || ''), creatorUrl: openverseLink(c.creatorUrl),
+            license: name(c.license), licenseUrl: openverseLink(c.licenseUrl), page: openverseLink(c.page)
         };
+
+        if (!own) {
+            credit.sourceName = name(c.sourceName);
+            credit.licenseName = name(c.licenseName);
+        }
+
+        return credit;
     }
 
     // A picked photo (openverseRecord()) as a picture layer in the middle of
@@ -18069,9 +18081,9 @@
         return layer;
     }
 
-    // A picture layer's Openverse credit as its panel shows it, else null.
+    // A picture layer's free photo credit as its panel shows it, else null.
     function openverseCredit(l) {
-        return (l && l.credit && (l.credit.source === 'openverse')) ? openverseCreditOf(l.credit) : null;
+        return (l && l.credit && (typeof l.credit.source === 'string') && l.credit.source) ? openverseCreditOf(l.credit) : null;
     }
 
     // The Photos mode's topics, asked in English whatever the panel's

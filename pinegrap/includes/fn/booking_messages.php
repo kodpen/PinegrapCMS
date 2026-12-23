@@ -711,6 +711,9 @@ function pg_booking_message_send($row, $event, $hours = 0)
     }
 
     $values = pg_booking_message_values($row, pg_booking_message_context($row));
+    // In the language of the visitor's request, as the manage link is; the
+    // mail's sentences carry the name in the middle of a text.
+    $values['service'] = pg_tr_data_text($values['service']);
 
     if ((string) $row['email'] !== '') {
         $contact_id = (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $row['email']) . "' ORDER BY id LIMIT 1");

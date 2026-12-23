@@ -296,9 +296,9 @@ function test_workspace_quick_create_card_keeps_a_new_draft()
 	$send = workspace_quick_create_test_js($js, 'send');
 	$card = workspace_quick_create_test_js($js, 'drawCreatePreview');
 
-	pg_assert_contains('if (this.tokens(this.inputText()) === sent) {', $sent, 'the box is emptied only while it holds the sent text');
+	pg_assert_contains('if (now === sent) {', $sent, 'the box is emptied only while it holds the sent text');
 	pg_assert_contains('this.clearInput();', $sent, 'and then it is emptied');
-	pg_assert_contains("if (options && (typeof options.body === 'string')) {\n                    self.clearSent(options.body);", $send, 'a request with the card\'s text keeps a new draft');
+	pg_assert_contains("self.clearSent((options && (typeof options.body === 'string')) ? options.body : body);", $send, 'a request with the card\'s text keeps a new draft');
 	pg_assert_contains('self.clearSent(drawn);', $card, '"All fields" keeps a new draft too');
 	pg_assert_false(strpos($card, 'self.clearInput();') !== false, 'and never empties the box outright');
 }

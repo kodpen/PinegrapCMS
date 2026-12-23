@@ -125,7 +125,7 @@ if ($bm_error !== '') {
 }
 
 $bm_facts = array(
-    lang('Service') => (string) $bm_row['service_name'],
+    lang('Service') => pg_tr_data_text((string) $bm_row['service_name']),
     lang('With')    => (string) $bm_row['staff_name'],
     lang('Date')    => $bm_times['date'],
     lang('Time')    => $bm_times['time'],

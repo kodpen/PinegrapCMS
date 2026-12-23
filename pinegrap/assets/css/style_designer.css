@@ -9224,8 +9224,12 @@ a.sd-publish-main .bi { color: #fff; }
     .sd-publish-cmp { width: 26px; height: 26px; padding: 0; justify-content: center; }
     .sd-publish-cmp-txt { display: none; }
 }
-/* A held or blocking page published anyway: its reason under its card. */
+/* The field under a card: the reason of a held or blocking page published
+   anyway, the name of a page without one. The sheet is dark in both schemes
+   of the panel, and so is the field. */
 .sd-publish-reason { padding: .5rem .75rem .75rem 2.3rem; background: #11151a; border: 1px solid #2a313b; border-top: 0; }
+.sd-publish-reason .form-control { --bs-control-bg: var(--sdp-bg); --bs-control-border-color: var(--sdp-ln2); color: var(--sdp-tx); }
+.sd-publish-reason .form-text { margin-top: 6px; font-size: 12px; color: var(--sdp-lb); }
 /* The suggestions view, the window's second view: Back in the head and the
    foot, the page's name, a segmented row of the five groups, a card a
    finding (a 28 px tile, the sentence 12.5/600, its how-to line, the path,
