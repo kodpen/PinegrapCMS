@@ -279,3 +279,44 @@ JS;
 	$staff = event_door_test_run('door.noUndo();' . substr($scenario, 0, strpos($scenario, 'if (button)')) . 'return button === undefined;');
 	pg_assert_same(true, $staff, 'no undo in the row for a user who may not undo');
 }
+
+// "N of M checked in" moved only with the telephone's own scans: the helper
+// at the other door read a number that was an hour old.
+function test_event_door_counts_follow_the_other_telephone()
+{
+	$run = event_door_test_run(<<<'JS'
+let text = '10 of 400';
+let asked = 0;
+let hold = null;
+door.server(function (v) { if (v.request === 'counts') { asked++; return hold || { ok: true, counts: { text: text } }; } return door.valid(1); });
+await door.wait(16000);
+const seen = [door.el('counts').textContent];
+text = '60 of 400';
+await door.wait(15000);
+seen.push(door.el('counts').textContent);
+const before = asked;
+door.hide(true);
+await door.wait(60000);
+seen.push(asked - before);
+text = '90 of 400';
+door.hide(false);
+await door.wait(100);
+seen.push(door.el('counts').textContent);
+let give;
+hold = new Promise(function (resolve) { give = resolve; });
+await door.wait(16000);
+door.el('code').value = 'AAAA-AAAA-AAAA';
+door.el('code_form').fire('submit');
+await door.wait(100);
+give({ ok: true, counts: { text: 'old' } });
+await door.wait(100);
+seen.push(door.el('counts').textContent);
+return seen;
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('10 of 400', '60 of 400', 0, '90 of 400', '1 of 2'), $run,
+			'read every fifteen seconds, not while the screen is off, at once when it is back, and never over the number of a later scan');
+	}
+}

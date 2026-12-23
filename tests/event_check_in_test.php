@@ -419,11 +419,11 @@ function test_check_in_answer_of_an_old_pick_is_dropped()
 {
 	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
 
-	foreach (array('function check(', 'function runSearch(', 'function choose(') as $start) {
+	foreach (array('function check(', 'function runSearch(', 'function readCounts(') as $start) {
 		$body = substr($script, strpos($script, $start), 1200);
 
 		pg_assert_contains('var asked = pick.value;', $body, $start . ' notes its pick');
-		pg_assert_contains('pick.value !== asked', $body, $start . ' drops an answer of another pick');
+		pg_assert_same(1, preg_match('/pick\.value (!==|===) asked/', $body), $start . ' drops an answer of another pick');
 	}
 }
 
@@ -526,4 +526,34 @@ function test_check_in_undo_hands_the_survey_to_another_ticket_that_came()
 
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
 	pg_assert_contains('pg_check_in_survey_after_undo($ticket);', $screen, 'the undo runs it');
+}
+
+// A series' first day stays in the list until a day after its end and stood
+// above today's date, chosen already on a telephone left open: a guest of
+// day two was told "Already checked in".
+function test_check_in_a_date_that_ended_says_so()
+{
+	$at = function ($text) { return strtotime($text); };
+	$event = array('start_date_and_time' => '2026-06-10 20:00:00', 'end_date_and_time' => '2026-06-11 01:00:00', 'show_end_time' => 1, 'all_day' => 0);
+
+	pg_assert_false(pg_check_in_date_ended($event, $at('2026-06-11 00:30:00')), 'past midnight and still running');
+	pg_assert_true(pg_check_in_date_ended($event, $at('2026-06-11 01:01:00')), 'over');
+
+	$open = array('end_date_and_time' => '2026-06-10 20:00:00', 'show_end_time' => 0) + $event;
+	pg_assert_false(pg_check_in_date_ended($open, $at('2026-06-11 00:30:00')), 'no end time given: not over the moment it starts');
+	pg_assert_true(pg_check_in_date_ended($open, $at('2026-06-11 09:00:00')), 'over by the next morning');
+
+	$day = array('end_date_and_time' => '2026-06-10 00:00:00', 'all_day' => 1) + $event;
+	pg_assert_false(pg_check_in_date_ended($day, $at('2026-06-10 15:00:00')), 'an all-day event runs on its day');
+	pg_assert_false(pg_check_in_date_ended(array(), 1), 'no date to go by');
+
+	$rows = pg_check_in_picks_sorted(array(
+		array('value' => 'yesterday', 'start' => '2026-06-09 20:00:00', 'ended' => true),
+		array('value' => 'tomorrow', 'start' => '2026-06-11 20:00:00', 'ended' => false),
+		array('value' => 'today', 'start' => '2026-06-10 20:00:00', 'ended' => false),
+	));
+	pg_assert_same(array('today', 'tomorrow', 'yesterday'), array_column($rows, 'value'), 'a date that is over comes last');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+	pg_assert_contains("lang('This date has ended: choose the one that runs now.')", $screen, 'said beside the numbers and under each answer');
 }

@@ -80,10 +80,16 @@ if ($request !== '') {
     }
 
     $ticket_id = (isset($_POST['ticket_id']) && is_string($_POST['ticket_id']) && ctype_digit($_POST['ticket_id'])) ? (int) $_POST['ticket_id'] : 0;
-    $counts_out = function () use ($pick) {
+    // A telephone left open keeps yesterday's date of a series: today's
+    // guests would be refused as "Already checked in" there.
+    $pick_event = ($pick['kind'] === 'event') ? get_calendar_event((int) $pick['event_id'], (int) $pick['recurrence_number']) : null;
+    $ended = (is_array($pick_event) && pg_check_in_date_ended($pick_event, time()))
+        ? lang('This date has ended: choose the one that runs now.') : '';
+    $counts_out = function () use ($pick, $ended) {
         $counts = pg_check_in_counts($pick);
 
-        return $counts + array('text' => lang(array('string' => '{var:1} of {var:2} checked in', 'vars' => array($counts['checked_in'], $counts['sold']))));
+        return $counts + array('text' => pg_check_in_detail_join(array(
+            lang(array('string' => '{var:1} of {var:2} checked in', 'vars' => array($counts['checked_in'], $counts['sold']))), $ended)));
     };
 
     if ($request === 'counts') {
@@ -123,11 +129,14 @@ if ($request !== '') {
             pg_announce('ticket.checked_in', pg_check_in_ticket_event($ticket));
         }
 
+        $text = pg_check_in_answer_text($result['answer'], $ticket,
+            ($result['answer'] === 'other') ? pg_check_in_ticket_for($ticket) : '');
+        $text['detail'] = pg_check_in_detail_join(array($text['detail'], $ended));
+
         event_check_in_json(array(
             'ok'     => true,
             'answer' => $result['answer'],
-            'text'   => pg_check_in_answer_text($result['answer'], $ticket,
-                ($result['answer'] === 'other') ? pg_check_in_ticket_for($ticket) : ''),
+            'text'   => $text,
             'ticket' => is_array($ticket) && pg_check_in_ticket_matches($ticket, $pick)
                 ? array('id' => (int) $ticket['id'], 'state' => (string) $ticket['state'])
                 : null,

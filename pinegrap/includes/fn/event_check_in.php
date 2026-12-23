@@ -890,6 +890,49 @@ function pg_check_in_series_first_open(array $numbers, $end_of, $since)
 }
 
 /**
+ * Whether an event's date is over. One with no end time shown, or an all-day
+ * one, runs until six in the morning after its last day. Pure.
+ *
+ * @param array $event get_calendar_event() of the date
+ * @param int   $now
+ * @return bool
+ */
+function pg_check_in_date_ended(array $event, $now)
+{
+    $end = strtotime((string) ($event['end_date_and_time'] ?? ''));
+
+    if (!$end) {
+        return false;
+    }
+
+    if (!empty($event['all_day']) || empty($event['show_end_time'])) {
+        $end = strtotime(date('Y-m-d', $end) . ' +1 day 06:00');
+    }
+
+    return $end < (int) $now;
+}
+
+/**
+ * The dates to pick from, by their start; those that are over come last, so
+ * a series' first day does not stand above today. Pure.
+ *
+ * @param array $rows start, ended
+ * @return array
+ */
+function pg_check_in_picks_sorted(array $rows)
+{
+    usort($rows, function ($a, $b) {
+        if ($a['ended'] !== $b['ended']) {
+            return $a['ended'] ? 1 : -1;
+        }
+
+        return strcmp($a['start'], $b['start']);
+    });
+
+    return $rows;
+}
+
+/**
  * The event dates and products a user may check tickets in for, from the
  * tickets sold: an event's date with its name, date and place, a product
  * with its name. An event that ended more than a day ago is left out, and so
@@ -945,6 +988,7 @@ function pg_check_in_picks(array $user, $event_access)
                 'label'  => (string) $event['name'],
                 'detail' => trim(pg_check_in_event_date($event) . (((string) $event['location'] !== '') ? ' · ' . strip_tags((string) $event['location']) : '')),
                 'start'  => (string) $event['start_date_and_time'],
+                'ended'  => pg_check_in_date_ended($event, time()),
             );
 
             if (++$open >= PG_CHECK_IN_SERIES_PICKS) {
@@ -953,14 +997,12 @@ function pg_check_in_picks(array $user, $event_access)
         }
     }
 
-    $dated = array_values($dated);
+    foreach (pg_check_in_picks_sorted(array_values($dated)) as $row) {
+        if ($row['ended']) {
+            $row['detail'] .= ' · ' . lang('Ended');
+        }
 
-    usort($dated, function ($a, $b) {
-        return strcmp($a['start'], $b['start']);
-    });
-
-    foreach ($dated as $row) {
-        unset($row['start']);
+        unset($row['start'], $row['ended']);
         $picks[] = $row;
     }
 

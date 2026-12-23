@@ -51,6 +51,7 @@
     var readAgainAt = 0;
     var lastTicketId = 0;
     var searchTimer = 0;
+    var countsDrawn = 0;
 
     // How long a request may go without an answer: a dropped connection
     // leaves it hanging for minutes, and the queue at the door with it.
@@ -114,7 +115,25 @@
     function showCounts(data) {
         if (data && data.counts && counts) {
             counts.textContent = data.counts.text;
+            countsDrawn++;
         }
+    }
+
+    // The numbers move with the other telephones too. An answer that was
+    // overtaken by a later one (a scan's) or by a new pick is dropped.
+    function readCounts() {
+        var asked = pick.value;
+        var drawn = countsDrawn;
+
+        if ((asked === '') || document.hidden) {
+            return;
+        }
+
+        post('counts', {}).then(function (data) {
+            if ((pick.value === asked) && (countsDrawn === drawn)) {
+                showCounts(data);
+            }
+        }, function () {});
     }
 
     function showHint(text) {
@@ -511,15 +530,7 @@
             // The address keeps its old pick.
         }
 
-        var asked = pick.value;
-
-        post('counts', {}).then(function (data) {
-            if (pick.value !== asked) {
-                return;
-            }
-
-            showCounts(data);
-        }, function () {});
+        readCounts();
     }
 
     pick.addEventListener('change', choose);
@@ -572,7 +583,11 @@
         if (document.hidden && stream) {
             stopCamera();
         }
+
+        readCounts();
     });
+
+    window.setInterval(readCounts, 15000);
 
     if (pick.value !== '') {
         choose();

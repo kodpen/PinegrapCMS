@@ -172,6 +172,8 @@ const door = {
     sent: sent,
     el: function (id) { return byId['check_in_' + id]; },
     see: function (list) { codes = list; },
+    // The telephone's screen goes off or comes back.
+    hide: function (off) { pageDocument.hidden = off; pageDocument.fire('visibilitychange'); },
     server: function (fn) { answer = fn; },
     // What the answer card says, '' while it is hidden.
     says: function () { return byId.check_in_answer.classList.contains('d-none') ? '' : byId.check_in_answer_title.textContent; },
