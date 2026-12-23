@@ -103,6 +103,19 @@ function test_list_screen_phone_touch_outside_hides_a_title_popover()
 	pg_assert_true(preg_match("/document\.addEventListener\('touchstart', pgTouchHidesTitlePopovers, \{ capture: true, passive: true \}\)/", $source) === 1, 'it listens to every touch, before the page does');
 }
 
+function test_list_screen_phone_touch_keeps_a_folding_callout()
+{
+	// The settings a switch folds out (`.collapse.popover`: an event's
+	// reservations, a page type's options) carry .show and an id but no
+	// control describes them: a touch anywhere else removed them from the
+	// page, and the save lost their fields.
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = (int) strpos($source, 'function pgTouchHidesTitlePopovers(');
+	$body = substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, "'.popover.show[id]:not(.collapse), .tooltip.show[id]'") !== false, 'a folding callout is not taken for a hover popover');
+}
+
 function test_list_screen_phone_bulk_buttons_keep_one_line()
 {
 	// A selected row on Contacts grew the bar from one line to five and
