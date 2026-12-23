@@ -13,11 +13,14 @@ module: order_currency
 - While an order in another currency than the base is drawn, `prepare_price_for_output()`, `pg_visitor_amount()` and `pg_visitor_money()` use rate 1 and its symbol plus ` CODE` (`pg_visitor_currency_parts()`), and `pg_order_display_converts()` is false, so the "(base total) *" note and its disclaimer are left out.
 - The receipt, the preview and, since #12360, the express order's four totals ask `pg_order_display_converts()`; before, the express order asked `VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE` and named a EUR cart's total as a base amount.
 - The express order widget's "Amount charged" row (`has_foreign_currency`) and `_eo_currency_disclaimer()` (also the order preview widget's note) ask it too since #12844.
-- An order in base keeps the visitor's display currency, as before; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
+- One rule says whether a site screen prints an order as it is kept: `pg_order_prints_as_kept()` (#18483): another currency than the base, a market's order, or any order while the visitor is in a market. Else (an order in base, no market) it is shown in the currency the visitor picked; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
 - The order view widget, order_invoice_print.php, the account order history and the Workspace (`ws_order_money_out()`) call `pg_order_money()` for such an order.
-- The classic My Account (`get_my_account.php`) prints its order totals with `pg_order_total_html()`; before, a EUR order's 50,00 read ₺50,00.
-- The order SMS (Order received, Order shipped, Order delivered) fills `^^total^^` through `pg_sms_order_fields()` with `pg_order_money_parts()`; before, a EUR order's text named its total with the base symbol.
+- The classic My Account (`get_my_account.php`) prints its order totals with `pg_order_total_html()`.
+- The order SMS (Order received, Order shipped, Order delivered) fills `^^total^^` through `pg_sms_order_fields()` with `pg_order_money_parts()`.
 - The cancellation e-mail (`_send_order_cancellation_email()`) names the total with `pg_order_money()` (PR #12964).
+
+- My Account's View Order (`get_view_order_screen_content.php`, both layouts) runs inside the order display too since #18483; before, €152,55 read ₺152,55 (#18431).
+- The price struck through beside a line an offer lowered is `products.price`, a base figure: `pg_order_line_price_output()` leaves it out on an order in another currency.
 
 ## What does the personal data export print?
 - `_pg_privacy_export_order_currency()` (`includes/fn/privacy_export.php`): the charged currency, else `currency_code` on an older marketplace order, else the base. The PDF summary's Orders table names the total with it; in the JSON file each order carries it as `currency`, the unit of its lines, returns and refunds too.

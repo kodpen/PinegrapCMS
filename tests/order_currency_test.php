@@ -164,6 +164,22 @@ function test_order_currency_display_scope()
 	pg_assert_same(null, pg_order_display(), 'ended');
 }
 
+// A visitor in a market has every price converted at today's rate and rounded
+// by the market's rule: an order's own amounts are never among them, or its
+// lines would not add up to its total.
+function test_order_currency_prints_as_kept()
+{
+	pg_assert_true(pg_order_prints_as_kept(array('charged_currency' => 'EUR'), 'TRY', false), 'in another currency');
+	pg_assert_true(pg_order_prints_as_kept(array('charged_currency' => '', 'market_id' => '2'), 'TRY', false), 'a market order in base');
+	pg_assert_true(pg_order_prints_as_kept(array('charged_currency' => ''), 'TRY', true), 'an order in base, read in a market');
+	pg_assert_false(pg_order_prints_as_kept(array('charged_currency' => ''), 'TRY', false), 'an order in base keeps the picked currency');
+	pg_assert_false(pg_order_prints_as_kept(array('charged_currency' => 'TRY', 'market_id' => '0'), 'TRY', false), 'the base code');
+
+	pg_assert_contains('pg_order_prints_as_kept($row, $base, pg_market_pricing())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php'), 'the receipt and the account');
+	pg_assert_contains('pg_order_prints_as_kept($order_charged, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_invoice_print.php'), 'the print page');
+	pg_assert_contains('pg_order_prints_as_kept($row, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_entity_fields.php'), 'the order fields');
+}
+
 // The orders list prints an order in base as before (an order in another
 // currency reads its symbol from the currencies table, pg_order_money()).
 function test_order_currency_list_amount()
@@ -184,4 +200,36 @@ function test_order_currency_report_row_in_base()
 	pg_assert_same(4130, pg_order_report_order($row + array('charged_currency' => 'ZZZ', 'charged_rate' => '3.5'))['total'], 'at its rate');
 	pg_assert_same(630, pg_order_report_order($row + array('charged_currency' => 'ZZZ', 'charged_rate' => '3.5'))['tax'], 'every figure');
 	pg_assert_same(0, pg_order_report_order($row + array('charged_currency' => 'ZZZ', 'charged_rate' => '0'))['total'], 'rate not known');
+}
+
+// The order page of My Account draws an order as the receipt does: in the
+// currency it is kept in, never converted at today's rate as a base amount.
+function test_order_currency_view_order_screen()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+
+	pg_assert_contains('$display = pg_order_display_begin($order_id);', $source, 'drawn in the order\'s currency');
+	pg_assert_contains('pg_order_display_end($display);', $source, 'ended after it');
+	pg_assert_same(0, substr_count($source, 'VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE'), 'no base total beside an amount not converted');
+	pg_assert_same(2, substr_count($source, 'if (pg_order_display_converts()) {'), 'asked in both layouts');
+	pg_assert_same(0, substr_count($source, "'currency_symbol' => VISITOR_CURRENCY_SYMBOL"), 'a custom layout is given the order\'s symbol');
+}
+
+// The price struck through beside a discounted line is the product's, a base
+// figure: an order in another currency never prints it under its own symbol,
+// and a line no offer lowered prints its own price.
+function test_order_currency_line_price_before_discount()
+{
+	pg_assert_same(null, pg_order_line_was_minor_for(599950, 14900, false, true), 'no offer, in euro');
+	pg_assert_same(null, pg_order_line_was_minor_for(599950, 14900, true, true), 'the base figure is not the order\'s');
+	pg_assert_same(100000, pg_order_line_was_minor_for('100000', '90000', true, false), 'in base: the product\'s price');
+	pg_assert_same(null, pg_order_line_was_minor_for(100000, 80000, false, false), 'an agreed price is the line\'s own');
+	pg_assert_same(6780, pg_order_line_was_minor_for(67.8 * 100, 6000, true, false), 'rounded, not cut');
+
+	foreach (array('get_order_receipt.php' => 2, 'get_view_order_screen_content.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $file => $count) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($count, substr_count($source, 'pg_order_line_price_output('), $file);
+		pg_assert_same(0, substr_count($source, 'prepare_price_for_output($original_product_price * 100'), $file . ': not the base price');
+		pg_assert_same(0, substr_count($source, "prepare_price_for_output(\$item['product_price'] * 100"), $file . ': not the base price (layout)');
+	}
 }
