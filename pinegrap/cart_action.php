@@ -775,7 +775,8 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors() && !$lf->check_form_notic
     $items_left = (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '$oid'"
         . (pg_schema_has('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : ''));
     if ($items_left > 0 && preg_match('#^/#', $checkout_to) && stripos($checkout_to, '://') === false && strpos($checkout_to, '//') !== 0) {
-        $send_to = $checkout_to;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
+        $send_to = pg_cart_checkout_url($oid, $checkout_to, (int)($_POST['page_id'] ?? 0));
     }
 }
 

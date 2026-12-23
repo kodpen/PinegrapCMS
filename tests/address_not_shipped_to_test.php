@@ -183,3 +183,39 @@ function test_address_not_shipped_checkout_checks_every_finished_recipient()
 
 	pg_assert_contains('pg_cart_checkout_shipping_check($oid);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php'));
 }
+
+// The designer cart opened the address step naming no recipient, and that
+// page answered "delivery information can only be taken at checkout".
+function test_address_not_shipped_cart_names_the_recipient()
+{
+	$file = PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php';
+
+	$run = function ($waiting, $billing_complete, $express, $to) use ($file) {
+		$code = 'define("PG_FUNCTIONS_DIR", "x"); define("PATH", "/");'
+			. '$_SESSION = array("ecommerce" => array("shipping_address_and_arrival_page_id" => 1, "billing_information_page_id" => 2, "order_preview_page_id" => 3));'
+			. 'function get_page_name($id) { return array(1 => "address", 2 => "billing", 3 => "preview")[$id]; }'
+			. 'function pg_live_page_name($id) { return get_page_name($id); }'
+			. 'function encode_url_path($name) { return $name; }'
+			. 'function pg_checkout_page_is_express($id) { return ' . var_export($express, true) . '; }'
+			. 'function pg_checkout_next_page_id($step, $page, $next) { return $next; }'
+			. 'function pg_ship_to_active_sql() { return ""; }'
+			. 'function db_values($sql) { return ' . var_export($waiting, true) . '; }'
+			. 'function db_value($sql) { return ' . var_export($billing_complete, true) . '; }'
+			. 'require ' . var_export($file, true) . ';'
+			. 'echo pg_cart_checkout_url(5, ' . var_export($to, true) . ', 9);';
+
+		return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
+	};
+
+	if (!function_exists('shell_exec') || (PHP_BINARY === '')) {
+		return;
+	}
+
+	pg_assert_same('/address?ship_to_id=7', $run(array('7', '9'), '0', false, '/address'), 'the first without shipping');
+	pg_assert_same('/billing', $run(array(), '0', false, '/address'), 'every recipient has its shipping');
+	pg_assert_same('/preview', $run(array(), '1', false, '/address'), 'the billing information is there too');
+	pg_assert_same('/address', $run(array('7'), '0', true, '/address'), 'an express order page takes every recipient');
+	pg_assert_same('/other', $run(array('7'), '0', false, '/other'), 'any other page is left');
+
+	pg_assert_contains('$send_to = pg_cart_checkout_url($oid, $checkout_to', (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php'));
+}
