@@ -277,6 +277,88 @@ function test_workspace_flow_ai_box_run_wiring()
 	pg_assert_contains('ws_step_ai_queue(', $recheck);
 }
 
+// The calls that gave no answer: one line for each reason in a row, with its
+// first and last moment, its words cut; the first one stays when many differ.
+function test_workspace_flow_ai_box_tries_add()
+{
+	$tries = ws_step_ai_tries_add(array(), 1000, 'Pinegrap AI answered HTTP 503.');
+	$tries = ws_step_ai_tries_add($tries, 4600, 'Pinegrap AI answered HTTP 503.');
+	$tries = ws_step_ai_tries_add($tries, 8200, 'Pinegrap AI did not answer in time.');
+
+	pg_assert_same(array(
+		array('at' => 1000, 'last' => 4600, 'count' => 2, 'why' => 'Pinegrap AI answered HTTP 503.'),
+		array('at' => 8200, 'last' => 8200, 'count' => 1, 'why' => 'Pinegrap AI did not answer in time.'),
+	), $tries);
+
+	$many = array();
+
+	for ($i = 0; $i < 40; $i++) {
+		$many = ws_step_ai_tries_add($many, 1000 + $i, 'Reason ' . $i . ' ' . str_repeat('ü', 600));
+	}
+
+	pg_assert_same(WS_STEP_AI_TRIES_MAX, count($many));
+	pg_assert_same(1000, $many[0]['at'], 'the first stays');
+	pg_assert_same(1039, $many[WS_STEP_AI_TRIES_MAX - 1]['at'], 'and the newest');
+	pg_assert_same(WS_STEP_AI_TRY_CHARS, mb_strlen($many[0]['why']));
+
+	// The longest text still fits beside the longest list of tries.
+	$data = ws_step_ai_kept(str_repeat('ş', 5000), str_repeat('ü', 40000)) + array('asked' => 1000, 'tries' => $many);
+	$packed = json_decode(ws_flow_result_pack(str_repeat('ü', 600), $data), true);
+	pg_assert_same($data['text'], $packed['data']['text'] ?? null, 'the text is not left out for the tries');
+	pg_assert_same($many, $packed['data']['tries'] ?? null);
+}
+
+// Who may change the flow reads, once the box is done, every call before
+// that gave no answer; the others read the box's sentence alone.
+function test_workspace_flow_ai_box_tries_read()
+{
+	$tries = ws_step_ai_tries_add(array(), 1800000000, 'Pinegrap AI answered HTTP 503.');
+	$one = ws_flow_result_pack('Pinegrap AI answered.', array('answer' => 'Hello', 'tries' => $tries));
+	$tries = ws_step_ai_tries_add($tries, 1800003600, 'Pinegrap AI answered HTTP 503.');
+	$two = ws_flow_result_pack('Pinegrap AI answered.', array('answer' => 'Hello', 'tries' => $tries));
+	$first = pg_short_time_text(1800000000);
+
+	pg_assert_same('Pinegrap AI answered. Calls without an answer: ' . $first . ': Pinegrap AI answered HTTP 503.', ws_flow_text_with_reason('Pinegrap AI answered.', 'done', $one, true));
+
+	$text = ws_flow_text_with_reason('Pinegrap AI answered.', 'done', $two, true);
+	pg_assert_contains($first, $text);
+	pg_assert_contains(pg_short_time_text(1800003600), $text);
+	pg_assert_contains('2 times', $text);
+
+	$other = ws_flow_result_pack('Pinegrap AI answered.', array('tries' => ws_step_ai_tries_add($tries, 1800007200, 'No room.')));
+	pg_assert_contains('HTTP 503. · ' . pg_short_time_text(1800007200) . ': No room.', ws_flow_text_with_reason('Pinegrap AI answered.', 'done', $other, true), 'two reasons read as two');
+	pg_assert_same('Pinegrap AI answered.', ws_flow_text_with_reason('Pinegrap AI answered.', 'done', $two, false), 'only for whoever may change the flow');
+	pg_assert_same('No answer yet.', ws_flow_text_with_reason('No answer yet.', 'waiting', $one, true), 'one call: the sentence says it already');
+	pg_assert_contains('2 times', ws_flow_text_with_reason('No answer yet.', 'waiting', $two, true));
+	pg_assert_same('Posted.', ws_flow_text_with_reason('Posted.', 'done', ws_flow_result_pack('Posted.', array('tries' => 'junk')), true));
+	pg_assert_same(array(), ws_step_ai_tries(ws_flow_result_pack('x', array('tries' => array('junk', array('why' => 'no moment'))))));
+
+	// The tries are no value a later box could fill into a text.
+	$values = ws_step_node_values(array(array('node_id' => 'ai1', 'result' => $two, 'outcome' => 'done', 'status' => 'done')));
+	pg_assert_same(array('text' => 'Pinegrap AI answered.', 'outcome' => 'done', 'status' => 'done', 'answer' => 'Hello'), $values['ai1']);
+}
+
+// A call that never came back (its request ended, or its answer could not
+// be kept) is named by the look after it.
+function test_workspace_flow_ai_box_tries_cut_off()
+{
+	$data = ws_step_ai_look_data(array('prompt' => 'P', 'text' => 'T', 'asked' => 1000), 4600);
+
+	pg_assert_same(4600, $data['asked'], 'asked again now');
+	pg_assert_same('P', $data['prompt']);
+	pg_assert_same(1, count($data['tries']));
+	pg_assert_same(1000, $data['tries'][0]['at']);
+	pg_assert_same('The request ended before the answer was kept.', $data['tries'][0]['why']);
+
+	$told = ws_step_ai_look_data(array('prompt' => 'P', 'text' => 'T', 'tries' => $data['tries']), 8200);
+	pg_assert_same($data['tries'], $told['tries'], 'a call that said why is not counted twice');
+	pg_assert_same(array('prompt' => 'P', 'text' => 'T', 'asked' => 8200), ws_step_ai_look_data(array('prompt' => 'P', 'text' => 'T'), 8200));
+
+	pg_assert_contains("'asked'", workspace_flow_ai_box_test_source('ws_step_ai_wait'));
+	pg_assert_contains('ws_step_ai_look_data(', workspace_flow_ai_box_test_source('ws_step_ai_recheck'));
+	pg_assert_contains('ws_step_ai_tries_add(', workspace_flow_ai_box_test_source('ws_step_ai_call'));
+}
+
 // A reader who may not change the flow learns only whether it answered.
 function test_workspace_flow_ai_box_reader()
 {

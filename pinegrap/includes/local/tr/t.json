@@ -8203,6 +8203,7 @@
     "The request did not finish": "İstek tamamlanmadı",
     "The request did not get an answer; try again.": "İstek yanıt almadı; yeniden deneyin.",
     "The request did not reach the server. Check the connection and try again.": "İstek sunucuya ulaşmadı. Bağlantıyı denetleyip yeniden deneyin.",
+    "The request ended before the answer was kept.": "İstek, yanıt saklanamadan sona erdi.",
     "The request failed.": "İstek başarısız oldu.",
     "The request failed. Please try again.": "İstek başarısız oldu. Lütfen tekrar deneyin.",
     "The request failed. Try again.": "İstek başarısız oldu. Yeniden deneyin.",
