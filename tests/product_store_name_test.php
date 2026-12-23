@@ -61,3 +61,20 @@ function test_product_store_name_classic_pages()
 	pg_assert_contains("['short_description'] = pg_product_store_name(", file_get_contents(PG_FUNCTIONS_DIR . '/get_order_form.php'));
 	pg_assert_contains("trim((string) \$product['name'])", pg_test_function_source('pg_sw_page_item'), 'the page title');
 }
+
+// The checkout's refusal and the panel's pickers name a product by both its
+// boxes; a missing one leaves no dash or empty brackets behind.
+function test_product_pair_name()
+{
+	pg_assert_same('TS-01 - Blue shirt', pg_product_pair_name('TS-01', 'Blue shirt'));
+	pg_assert_same('TS-01', pg_product_pair_name('TS-01', ''));
+	pg_assert_same('TS-01', pg_product_pair_name('TS-01', null));
+	pg_assert_same('Blue shirt', pg_product_pair_name(' ', 'Blue shirt'));
+	pg_assert_same('0 - 0', pg_product_pair_name('0', '0'), 'a zero is a name');
+
+	foreach (array('express_order.php', 'shipping.php', 'edit_featured_and_new_items.php', 'add_cart_quote.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_product_pair_name(', $source, $file);
+		pg_assert_false(strpos($source, "' - ' . \$item['short_description']") !== false, $file . ' joins no empty name');
+	}
+}

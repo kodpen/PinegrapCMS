@@ -4354,6 +4354,20 @@ function pg_product_store_name($short_description, $name)
 }
 
 /**
+ * A product named by both its boxes, "SKU - Product Name", for a message or
+ * a picker. A product with one of them is named by it alone, without the
+ * dash that would join them. Plain text.
+ *
+ * @param string|null $name
+ * @param string|null $short_description
+ * @return string
+ */
+function pg_product_pair_name($name, $short_description)
+{
+    return implode(' - ', array_filter(array(trim((string)$name), trim((string)$short_description)), 'strlen'));
+}
+
+/**
  * The picker's "No Thanks" options. A product of the set without an option
  * of an attribute stands for that attribute's no-value option, and the
  * option is offered only where such a product exists, as the classic
