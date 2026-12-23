@@ -54,7 +54,12 @@ if (!defined('REQUEST_URL')) {
 // the due ones are charged and each paid renewal becomes an order
 // (includes/fn/subscription_renewal.php). First, so a legacy gateway that
 // stops the job below never holds them up.
-pg_subscription_renewals_run(time());
+// A paid renewal writes the amount of its recurring commission profile: while
+// the shop moves to another base currency the profiles are converted first,
+// else the next run charges.
+if (pg_base_move_settle('recurring_commission_profiles')) {
+    pg_subscription_renewals_run(time());
+}
 
 // A subscription the customer cancelled runs until the end of the period
 // already paid, then ends here (includes/fn/subscriptions_account.php).

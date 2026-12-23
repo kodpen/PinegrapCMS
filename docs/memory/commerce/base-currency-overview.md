@@ -22,6 +22,7 @@ module: base_move, store_currencies
 ## Which file holds the move?
 - The frame (`includes/fn/base_move.php`): its record in `config_text`, how it is started, how every row is written once, when a change of the base is refused: `base-currency-move-job.md`.
 - Balances (`includes/fn/base_move_balances.php`): gift cards, store credit, commissions, and every way of spending them meanwhile: `base-currency-move-balances.md`.
+- A card short only by the move's rounding: `base-currency-move-card-rounding.md`. An order priced before the move and completed after it, its currency and its commission (`includes/fn/base_move_in_flight.php`): `base-currency-move-in-flight.md`.
 - Orders (`includes/fn/base_move_orders.php`): the old code and rate on an order, a third currency's rate, carts with a payment under way: `base-currency-move-orders.md`.
 - What each part still to come writes: catalogue `base-currency-move-catalogue.md`, settings `base-currency-move-settings.md`, the ERP `erp/erp-base-currency-move.md`.
 

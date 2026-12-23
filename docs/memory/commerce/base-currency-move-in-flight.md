@@ -21,6 +21,9 @@ Never by a date or by "a payment was started": by what the completing request ho
 - A cart the job marked with the old code, whose payment was asked in the new base (started between the save and the job), is put back to the new code, rate 1.
 - A finished move still counts for a message and a return: the job may be faster than the shopper. For the request's own base it counts only when it ended after the request began, so an old record says nothing of a base set back by hand.
 
+## Which base is its commission in?
+- The new one: `pg_order_complete_commission()` gives `pg_order_commission_base()` the move's new code when the request is of the old base (`pg_base_move_old_request()`), for the commission and the recurring commission profile (5.00 at 0.8 is 4.00).
+
 ## What does it cost a shop that does not move?
 - One read of the record (`pg_base_move_read()`, a primary key) for each `pg_order_complete()`; measured 90 to 91 queries. A message or a return asks nothing while the payment's currency is the order's.
 
@@ -31,7 +34,7 @@ Never by a date or by "a payment was started": by what the completing request ho
 - The rules for the first two are decided and not built yet (`workflow/decisions-made-product-298.md`).
 - A market's order in a third currency completed around the move keeps a `charged_rate` to the old base: the job skips it by its date.
 - The order preview page does not price the cart again: opened before the move and sent after it, it is charged the old figure in the new base. Nothing at completion tells it from a cart priced since.
-- An affiliate's commission and the visit's total written by a request of the old base are in the old base.
+- The commission of such a market's order, completed by a request of the old base, is worked out with that rate, so in the old base. So is the visit's total of any order such a request completes.
 
 Tests: `tests/base_move_in_flight_test.php`.
 
