@@ -148,7 +148,8 @@ function pg_application_juror_find($token)
 }
 
 /**
- * Mails an outside juror their link.
+ * Mails an outside juror their link, in the site's language: a member of
+ * staff sends it.
  *
  * @param array $program
  * @param array $reviewer application_reviewers row
@@ -170,15 +171,20 @@ function pg_application_juror_send(array $program, array $reviewer)
         return false;
     }
 
-    $body = lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $reviewer['name']))) . "\n\n"
-        . lang(array('string' => 'You are a reviewer of "{var:1}". Your entries to score open with this link. It needs no sign-in and is yours alone: do not pass it on.', 'vars' => array($program['name']))) . "\n\n"
-        . $url;
+    list($subject, $body) = pg_site_lang(function () use ($program, $reviewer, $url) {
+        return array(
+            lang(array('string' => '{var:1}: your link to review entries', 'vars' => array($program['name']))),
+            lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $reviewer['name']))) . "\n\n"
+                . lang(array('string' => 'You are a reviewer of "{var:1}". Your entries to score open with this link. It needs no sign-in and is yours alone: do not pass it on.', 'vars' => array($program['name']))) . "\n\n"
+                . $url,
+        );
+    });
 
     email(array(
         'to'                 => (string) $reviewer['email'],
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => '{var:1}: your link to review entries', 'vars' => array($program['name']))),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'type'               => 'system',
@@ -279,7 +285,8 @@ function pg_application_fix_link_state($entry, $status, $closes_at, $now)
 
 /**
  * Mails a not eligible entry's submitter a correction link for the fields
- * its reasons name. A new link replaces the one sent before.
+ * its reasons name, in the site's language. A new link replaces the one
+ * sent before.
  *
  * @param array $application pg_application_entry_for_form()
  * @return string '' when sent, else what stopped it, in words
@@ -314,17 +321,26 @@ function pg_application_fix_send(array $application)
         $labels[] = '- ' . ((($form_fields[$field]['label'] ?? '') !== '') ? $form_fields[$field]['label'] : $field);
     }
 
-    $until = ((int) $program['closes_at'] > 0) ? ' ' . lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
+    $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/application_fix.php?t=' . $token;
+
+    list($subject, $body) = pg_site_lang(function () use ($program, $labels, $url) {
+        $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
+
+        return array(
+            lang(array('string' => '{var:1}: please correct your entry', 'vars' => array($program['name']))),
+            lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet. Correct these answers with the link below:', 'vars' => array($program['name']))) . "\n\n"
+                . implode("\n", $labels) . "\n\n"
+                . $url . "\n\n" . $until,
+        );
+    });
 
     email(array(
         'to'                 => $to,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => '{var:1}: please correct your entry', 'vars' => array($program['name']))),
+        'subject'            => $subject,
         'format'             => 'plain_text',
-        'body'               => lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet. Correct these answers with the link below:', 'vars' => array($program['name']))) . "\n\n"
-            . implode("\n", $labels) . "\n\n"
-            . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/application_fix.php?t=' . $token . "\n\n" . trim($until),
+        'body'               => $body,
         'type'               => 'system',
         'queue'              => true,
     ));
