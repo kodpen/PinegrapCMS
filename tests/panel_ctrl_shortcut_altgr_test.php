@@ -88,5 +88,5 @@ function test_panel_ctrl_shortcut_used_by_the_handlers()
 	$source = panel_ctrl_shortcut_altgr_test_source();
 
 	pg_assert_contains('switch (window.pgCtrlShortcut(event)) {', $source, 'the Ctrl+D/E/G/Q/S handler reads its letter through pgCtrlShortcut()');
-	pg_assert_contains("if ((window.pgCtrlShortcut(e) !== '') && (String(e.key).toLowerCase() === 'k')) {", $source, 'Ctrl+K leaves AltGr alone');
+	pg_assert_contains("if ((window.pgCtrlShortcut(event) !== '') && (String(event.key).toLowerCase() === 'k')) {", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_panel_search.js'), 'Ctrl+K leaves AltGr alone');
 }
