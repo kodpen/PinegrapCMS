@@ -192,3 +192,17 @@ function test_workspace_meeting_command_invites_typed_names_and_the_team_only()
 	$away = ws_command_away_data('2026-10-22 Trip', '2026-10-21');
 	pg_assert_same($away, ws_command_meeting_people($viewer, $away, $team), 'leave is left as it is');
 }
+
+// An action item is read as /task reads its line.
+function test_workspace_meeting_action_item_reads_as_task_does()
+{
+	$team = array(array('id' => 5, 'username' => 'ayse.yilmaz'));
+	$parsed = ws_meeting_action_task(array('id' => 3), 'Send the offer @ayse.yilmaz 30.12 14:30', null, $team);
+
+	pg_assert_same('Send the offer', $parsed['title'], 'the title');
+	pg_assert_same(array(5), $parsed['assignees'], 'the typed name is the one on the task');
+
+	$data = ws_meeting_task_data($parsed, null);
+	pg_assert_same(array('12-30', '14:30'), array(substr((string) $data['due_date'], 5), substr((string) ($data['due_time'] ?? ''), 0, 5)), 'the hour is kept');
+	pg_assert_same(false, array_key_exists('due_time', ws_meeting_task_data(ws_meeting_action_task(array('id' => 3), 'Call them 30.12', null, $team), null)), 'no hour, none sent');
+}

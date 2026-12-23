@@ -318,6 +318,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
 {
     $lines = preg_split('/\r\n|\r|\n/', (string) $note['body']);
     $out = array('decisions' => array(), 'actions' => array());
+    $team = ws_team_members();
 
     foreach (ws_meeting_block_rows($lines, ws_meeting_block_titles('decisions')) as $index => $row) {
         $text = trim(implode(' — ', array_filter($row['cells'], 'strlen')));
@@ -344,7 +345,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
             continue;
         }
 
-        $parsed = ws_command_parse_task($text);
+        $parsed = ws_meeting_action_task($viewer, $text, $channel, $team);
 
         // Brought over already: the row carries its task's tag.
         $done = (bool) preg_match('/<#task:[0-9]{1,10}>/', $text);
@@ -378,13 +379,28 @@ function ws_meeting_note_read($viewer, $note, $channel)
             'task'   => $parsed,
             'title'  => $parsed['title'],
             'people' => array_values(ws_people($parsed['assignees'])),
-            'due'    => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'status' => 'todo')) : lang('No due date'),
+            'due'    => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo')) : lang('No due date'),
             'error'  => $error,
             'done'   => $done,
         );
     }
 
     return $out;
+}
+
+/**
+ * An action item read as /task reads its line: a username typed after @ is
+ * its person, a #name a label offered on the channel's tasks.
+ *
+ * @param array      $viewer
+ * @param string     $text
+ * @param array|null $channel
+ * @param array[]    $team    ws_team_members()
+ * @return array ws_command_parse_task() with label_ids and labels
+ */
+function ws_meeting_action_task($viewer, $text, $channel, $team)
+{
+    return ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), $team));
 }
 
 /**
@@ -396,7 +412,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
  */
 function ws_meeting_task_data($parsed, $channel)
 {
-    return array(
+    $data = array(
         'title'            => $parsed['title'],
         'priority'         => $parsed['priority'],
         'start_date'       => $parsed['start_date'],
@@ -407,6 +423,14 @@ function ws_meeting_task_data($parsed, $channel)
         'assignees'        => $parsed['assignees'],
         'refs'             => $parsed['refs'],
     );
+
+    // Checked and written by ws_task_reminder_validate() when the site has
+    // the column.
+    if ($parsed['due_time'] !== null) {
+        $data['due_time'] = $parsed['due_time'];
+    }
+
+    return $data;
 }
 
 /**
@@ -490,6 +514,9 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
             $out['failed'][] = $row['title'] . ': ' . $created['error'];
             continue;
         }
+
+        // Before the card is posted, so that it shows the labels.
+        ws_command_task_labels_write($viewer, (int) $created['task_id'], $row['task']);
 
         $sent = ws_message_send($viewer, $channel, '', array('kind' => 'task', 'task_id' => $created['task_id']));
 
