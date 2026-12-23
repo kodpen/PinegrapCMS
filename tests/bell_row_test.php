@@ -59,6 +59,7 @@ function test_bell_row_module_of_every_known_action()
 		'order_return'     => 'shop',
 		'out_stock'        => 'shop',
 		'oversold'         => 'shop',
+		'access_waits'     => 'shop',
 		'booking_refused'  => 'shop',
 		'whatsapp_message' => 'shop',
 		'erp_overdue'      => 'erp',
@@ -235,7 +236,7 @@ function test_bell_row_short_titles_say_what_happened()
 	}
 
 	// No short title is a label with a colon or a greeting.
-	foreach (array('new_order', 'order_return', 'out_stock', 'form_submited', 'erp_auto_invoice') as $action) {
+	foreach (array('new_order', 'order_return', 'out_stock', 'access_waits', 'form_submited', 'erp_auto_invoice') as $action) {
 		$display = pg_notification_display(array('action' => $action, 'title' => '1', 'order_total' => '1', 'order_id' => '1', 'form_id' => '1', 'product_id' => '1'));
 		pg_assert_false(strpos($display['short'], ':') !== false, $action . ' has no colon');
 	}

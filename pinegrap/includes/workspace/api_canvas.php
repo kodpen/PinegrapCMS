@@ -225,10 +225,10 @@ function ws_canvas_api_routes()
             'handler'     => 'ws_api_canvas_photos',
             'returns'     => array('source' => 'string', 'page' => 'integer', 'more' => 'boolean', 'photos' => array(array('id' => 'string', 'preview' => 'string', 'width' => 'integer', 'height' => 'integer', 'author' => 'string', 'license' => 'string', 'credit' => 'string'))),
             'summary'     => 'Search stock photos for a canvas',
-            'description' => 'A page of stock photos from a source the image editor\'s Import offers: openverse (Free photos: CC0 and public domain only) or unsplash (where the site has its Unsplash access key on Connections, else 422 on source). Each photo has its id (to place with POST /workspace/messages/{id}/canvas/photo), a preview address, its size, author, license (cc0, pdm or unsplash) and the credit line it keeps on the canvas; more says a next page is there.',
-            'details'     => 'Openverse is searched with words (q, else 422 on q); Unsplash without words lists its popular photos. The openverse photos are found through the Kodpen API, which is sent the words and no name of the site, or on Openverse itself while that does not answer; they end with page 25, and a page past the last one is empty. Unsplash is asked itself, with the site\'s key. A busy source (its rate limit) or one that does not answer is 503 service_unavailable.',
+            'description' => 'A page of stock photos from a source the image editor\'s Import offers: openverse (free photos of Openverse, Pixabay and any other source whose photos the site may keep a copy of) or unsplash (where the site has its Unsplash access key on Connections, else 422 on source). Each photo has its id (to place with POST /workspace/messages/{id}/canvas/photo), a preview address, its size, author, license (cc0, pdm, unsplash or the source\'s own, such as pixabay) and the credit line it keeps on the canvas; more says a next page is there.',
+            'details'     => 'The free photos (openverse) are searched with words (q, else 422 on q); Unsplash without words lists its popular photos. The free photos come through the Kodpen API, which is sent the words and no name of the site, or on Openverse itself while that does not answer; they end with page 25, and a page past the last one is empty. Unsplash is asked itself, with the site\'s key. A busy source (its rate limit) or one that does not answer is 503 service_unavailable.',
             'params'      => array(
-                array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => ws_canvas_photo_sources(), 'required' => true, 'description' => 'openverse or unsplash.'),
+                array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => ws_canvas_photo_sources(), 'required' => true, 'description' => 'openverse for the free photos, or unsplash.'),
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'The words to search for; Unsplash lists its popular photos without them.'),
                 array('name' => 'page', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 1, 'description' => 'The page, from 1.'),
             ),
@@ -243,13 +243,13 @@ function ws_canvas_api_routes()
             'dry_run'     => true,
             'returns'     => ws_api_canvas_returns() + array('photo' => array('layer' => 'string', 'source' => 'string', 'id' => 'string', 'credit' => 'string')),
             'summary'     => 'Place a stock photo on a canvas',
-            'description' => 'Puts a photo of GET /workspace/canvas/photos on a canvas of the channel as a picture layer with its credit line, a new version as an edit makes. An Openverse photo is downloaded and kept as a file beside the canvas\'s file; an Unsplash photo keeps Unsplash\'s address and is counted as a download. Answers the canvas and photo (the new layer\'s id and the credit). 409 conflict for a stale version.',
-            'details'     => 'The photo is read again from its source, so its licence and credit are the source\'s own; an id the source does not know, or an Openverse photo under another licence, is 422 on photo. The downloaded file is within the channel\'s upload size and checked as a picture (PNG, JPEG, GIF or WebP; the last two kept as PNG), then held to the site\'s upload cap as a File Manager upload is. The layer is sized as an added picture (at most 40 % of the board, centred) unless x, y, w, h are given; name names it. The read gives the credit on the layer as credit. Who may edit, the version and the refusals are those of POST /workspace/messages/{id}/canvas; a source that is busy or does not answer is 503.',
+            'description' => 'Puts a photo of GET /workspace/canvas/photos on a canvas of the channel as a picture layer with its credit line, a new version as an edit makes. A free photo (source openverse) is downloaded and kept as a file beside the canvas\'s file; an Unsplash photo keeps Unsplash\'s address and is counted as a download. Answers the canvas and photo (the new layer\'s id and the credit). 409 conflict for a stale version.',
+            'details'     => 'The photo is read again from its source, so its licence and credit are the source\'s own; an id the source does not know, or a photo the site may not keep, is 422 on photo. The downloaded file is within the channel\'s upload size and checked as a picture (PNG, JPEG, GIF or WebP; the last two kept as PNG), then held to the site\'s upload cap as a File Manager upload is. The layer is sized as an added picture (at most 40 % of the board, centred) unless x, y, w, h are given; name names it. The read gives the credit on the layer as credit. Who may edit, the version and the refusals are those of POST /workspace/messages/{id}/canvas; a source that is busy or does not answer is 503.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
                 array('name' => 'source', 'in' => 'body', 'type' => 'enum', 'values' => ws_canvas_photo_sources(), 'required' => true, 'description' => 'openverse or unsplash, as searched.'),
-                array('name' => 'photo', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'required' => true, 'description' => 'The photo\'s id from GET /workspace/canvas/photos.'),
+                array('name' => 'photo', 'in' => 'body', 'type' => 'string', 'max_length' => PG_PHOTO_ROUTE_ID, 'required' => true, 'description' => 'The photo\'s id from GET /workspace/canvas/photos.'),
                 array('name' => 'x', 'in' => 'body', 'type' => 'int', 'min' => -16000, 'max' => 16000, 'description' => 'Left edge on the board, in pixels.'),
                 array('name' => 'y', 'in' => 'body', 'type' => 'int', 'min' => -16000, 'max' => 16000, 'description' => 'Top edge on the board, in pixels.'),
                 array('name' => 'w', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 16000, 'description' => 'Width in pixels.'),
@@ -1047,7 +1047,7 @@ function ws_api_canvas_keep_failed($file_id, $version)
 }
 
 /**
- * The Unsplash access key a source needs: '' for Openverse; for Unsplash
+ * The Unsplash access key a source needs: '' for the free photos; for Unsplash
  * the site's key, or the refusal when it is not set up. Never returns on a
  * refusal; the key itself is never in an answer.
  *
@@ -1089,7 +1089,7 @@ function ws_api_canvas_photos($params)
     $page = max(1, (int) ($params['page'] ?? 1));
 
     if (($source === 'openverse') && ($q === '')) {
-        api_fail_validation(lang('q is the words to search Openverse for.'), 'q');
+        api_fail_validation(lang('q is the words to search the free photos for.'), 'q');
     }
 
     $found = ws_canvas_photo_search($source, $q, $page, $key);

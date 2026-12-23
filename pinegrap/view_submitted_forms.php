@@ -32,7 +32,7 @@ if (pg_list_edit_requested()) {
         return ((int) $user['role'] < 3) || (($user['manage_forms'] ?? false) == true);
     });
 
-    $saved = pg_submitted_form_quick_update($edit['user'], $edit['id'], $edit['field'], $edit['value']);
+    $saved = pg_submitted_form_quick_update($edit['user'], $edit['id'], $edit['field'], $edit['value'], $_GET['list_tab'] ?? '');
 
     pg_list_edit_reply($saved, ($saved['ok'] ?? false) ? 200 : (((($saved['code'] ?? '') === 'denied')) ? 403 : 422));
 }

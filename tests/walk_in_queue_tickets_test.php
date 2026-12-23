@@ -266,6 +266,30 @@ function test_walk_in_queue_tickets_a_second_press_gets_the_number_just_taken()
 	pg_assert_contains('pg_waiting_take_repeated(', $kiosk);
 }
 
+function test_walk_in_queue_tickets_are_counted_and_written_one_at_a_time()
+{
+	// People pressing in the same second all counted the day's numbers before
+	// any of them was written: more were given than the day's limit, and one
+	// booking got several.
+	$name = pg_waiting_take_lock_name('site', 4, 20251124);
+
+	pg_assert_true($name !== pg_waiting_take_lock_name('site', 5, 20251124), 'a lock for each place');
+	pg_assert_true($name !== pg_waiting_take_lock_name('site', 4, 20251125), 'and day');
+	pg_assert_true($name !== pg_waiting_take_lock_name('other', 4, 20251124), 'names belong to the whole server');
+	pg_assert_true(strlen($name) <= 64);
+
+	$take = pg_test_function_source('pg_waiting_take');
+	$lock = strpos($take, 'GET_LOCK(');
+	$write = strpos($take, 'pg_waiting_take_write(');
+	$release = strpos($take, 'RELEASE_LOCK(');
+
+	pg_assert_true(($lock !== false) && ($lock < $write) && ($write < $release), 'the check and the insert are under the lock');
+	pg_assert_true($release < strpos($take, 'pg_waiting_notify('), 'nobody waits for a message to be sent');
+
+	$source = pg_test_function_source('pg_waiting_take_write');
+	pg_assert_true(strpos($source, 'pg_waiting_take_check(') < strpos($source, 'INSERT INTO waiting_tickets'));
+}
+
 function test_walk_in_queue_tickets_people_ahead_of_a_new_number_follow_the_calling_order()
 {
 	// A booking that came early stands at its booked time, after a walk-in

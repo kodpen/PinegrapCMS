@@ -934,6 +934,19 @@ function ws_conflict_type($cell)
 }
 
 /**
+ * The order of the conflicts list: by day, then by the person's name in the
+ * current language's order. Pure.
+ *
+ * @param array $a a row of ws_conflicts()
+ * @param array $b
+ * @return int
+ */
+function ws_conflict_order($a, $b)
+{
+    return strcmp($a['date'], $b['date']) ?: pg_geo_label_compare($a['name'], $b['name']);
+}
+
+/**
  * Everyone who is over their day, or has work while away, in a range - the
  * list a lead reads on Monday morning.
  *
@@ -981,9 +994,7 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
         }
     }
 
-    usort($out, function ($a, $b) {
-        return strcmp($a['date'] . $a['name'], $b['date'] . $b['name']);
-    });
+    usort($out, 'ws_conflict_order');
 
     return $out;
 }

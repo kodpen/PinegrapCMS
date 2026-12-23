@@ -354,6 +354,8 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
     $saved_message = lang('The file was edited successfully.');
     $created = null;
+    // The name of the SVG a picture takes the place of.
+    $replaced_name = null;
     // The digest of the text written, which the window's next Save sends.
     $content_digest = null;
 
@@ -427,19 +429,16 @@ function pg_explorer_handle_file_save($type, $request, $user)
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $copy_name))));
         }
 
-        db(
-            "INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
-            VALUES (
-                '" . e($copy_name) . "',
-                '" . e($folder_id) . "',
-                '" . e($description) . "',
-                '" . e($svg_raster['extension']) . "',
-                '" . e((int) filesize($copy_path)) . "',
-                '" . e($design) . "',
-                '" . e($user['id']) . "',
-                UNIX_TIMESTAMP())");
+        $copy_id = pg_file_record_new($copy_path, $copy_name, $svg_raster['extension'], array(
+            'folder'      => $folder_id,
+            'description' => $description,
+            'size'        => (int) filesize($copy_path),
+            'design'      => (string) $design,
+            'user'        => (int) $user['id']));
 
-        $copy_id = (int) mysqli_insert_id(db::$con);
+        if (!$copy_id) {
+            respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($copy_name)));
+        }
 
         pg_audit_record('create', 'files', $copy_id);
         log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $copy_name)), $_SESSION['sessionusername']);
@@ -450,21 +449,18 @@ function pg_explorer_handle_file_save($type, $request, $user)
     } elseif ($svg_raster) {
 
         // The SVG is replaced by the picture: written whole under the
-        // picture's name first, and the SVG removed only then, so a full
-        // disk or a folder PHP may not write keeps the SVG. The save below
-        // stores the picture's name, type and size in the same row; with
-        // the SVG gone from the disk, its rename there is skipped.
+        // picture's name first. The save below stores the picture's name,
+        // type and size in the same row, and the SVG is removed only then,
+        // so a full disk or a refused save keeps the SVG.
         $raster_path = FILE_DIRECTORY_PATH . '/' . $svg_raster['name'];
 
         if (!pg_file_write_whole($raster_path, $svg_raster['bytes'])) {
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $svg_raster['name']))));
         }
 
-        @unlink($old_path);
         clearstatcache(true, $raster_path);
 
-        log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($name, strtoupper($svg_raster['extension'])))), $_SESSION['sessionusername']);
-
+        $replaced_name = $name;
         $name = $svg_raster['name'];
         $new_path = $raster_path;
         $size_sql = "size = '" . e((int) filesize($raster_path)) . "',";
@@ -474,7 +470,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
     // The record's name is the address, so the disk file moves first
     // and the row is only told if it did -- a row pointing at nothing
     // is exactly the state this order exists to prevent.
-    if ($name != $file['name']) {
+    if (($name != $file['name']) && ($replaced_name === null)) {
         if ((file_exists($old_path) == true) && (@rename($old_path, $new_path) == false)) {
             respond(array('status' => 'error', 'message' => lang('The file could not be renamed on the file system. Check write permission for the file directory.')));
         }
@@ -506,18 +502,45 @@ function pg_explorer_handle_file_save($type, $request, $user)
     $theme = pg_explorer_file_save_theme($request, $user, $file, $extension, ($extension === 'css') && pg_explorer_file_is_system_theme($file_id));
     $theme_sql = ($theme === null) ? '' : "theme = '" . e($theme) . "',";
 
-    db(
+    // db_q() and not db(), which would end the request on a refused save.
+    $saved = db_q(
         "UPDATE files SET
-            name = '" . e($name) . "',
-            folder = '" . e($folder_id) . "',
-            description = '" . e($description) . "',
-            type = '" . e($extension) . "',
-            design = '" . e($design) . "',
+            name = ?,
+            folder = ?,
+            description = ?,
+            type = ?,
+            design = ?,
             " . $theme_sql . "
             " . $size_sql . "
             timestamp = UNIX_TIMESTAMP(),
-            user = '" . e($user['id']) . "'
-        WHERE id = '" . e($file_id) . "'");
+            user = ?
+        WHERE id = ?",
+        array($name, $folder_id, $description, $extension, (string) $design, (int) $user['id'], (int) $file_id));
+
+    if (!$saved) {
+
+        error_log('Pinegrap: query failed: ' . mysqli_error(db::$con));
+
+        // The record still has the old name: the picture written for it goes,
+        // the SVG is still there; a renamed file gets its name back.
+        if ($replaced_name !== null) {
+            @unlink($new_path);
+        } elseif (($name != $file['name']) && !file_exists($old_path)) {
+            @rename($new_path, $old_path);
+        }
+
+        // The digest of a text already written, so the next Save is not
+        // refused as older than the file.
+        respond(array(
+            'status' => 'error',
+            'message' => pg_file_not_recorded_message($name),
+            'content_digest' => $content_digest));
+    }
+
+    if ($replaced_name !== null) {
+        @unlink($old_path);
+        log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($replaced_name, strtoupper($extension)))), $_SESSION['sessionusername']);
+    }
 
     // A new name or the design flag may have made a stored file one that
     // has to be on the disk.

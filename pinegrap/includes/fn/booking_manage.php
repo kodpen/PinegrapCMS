@@ -185,6 +185,27 @@ function pg_booking_manage_find($id, $token, $now)
 }
 
 /**
+ * Whether a manage link pg_booking_manage_find() refused is a past booking's
+ * own link.
+ *
+ * @param mixed $id
+ * @param mixed $token
+ * @param int   $now
+ * @return bool
+ */
+function pg_booking_manage_ended($id, $token, $now)
+{
+    if (!is_scalar($id) || !is_scalar($token) || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
+        return false;
+    }
+
+    $row = pg_booking_message_row((int) $id);
+
+    return $row && ((string) $row['status'] !== 'held')
+        && pg_booking_manage_token_ended((string) $token, (string) $row['manage_token'], (int) $row['end_at'], $now);
+}
+
+/**
  * The service and staff member a booking may be moved with: the same ones,
  * while the service is still offered and the staff member still gives it.
  *

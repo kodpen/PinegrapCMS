@@ -379,6 +379,10 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
         return array('ok' => false, 'code' => 'invalid', 'message' => $market_error);
     }
 
+    if (($move_error = pg_base_move_save_refusal($currency_id, $values)) !== '') {
+        return array('ok' => false, 'code' => 'invalid', 'message' => $move_error);
+    }
+
     $changed = false;
 
     foreach ($values as $column => $new) {

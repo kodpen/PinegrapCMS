@@ -136,7 +136,7 @@ function test_catalog_group_restore_marks_seo_stale()
 	$start = strpos($source, 'function pg_explorer_handle_catalog_restore(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	pg_assert_contains("UPDATE product_groups\n                SET recycled = '0',\n                    enabled = recycled_enabled,\n                    seo_analysis_current = '0'\n                WHERE id IN (", $body, 'the restored groups are marked');
+	pg_assert_contains("UPDATE product_groups\n                SET recycled = '0',\n                    enabled = recycled_enabled,\n                    seo_analysis_current = '0',\n                    timestamp = UNIX_TIMESTAMP()\n                WHERE id IN (", $body, 'the restored groups are marked');
 }
 
 // A paste lists only a product that is still in the shop: one deleted or

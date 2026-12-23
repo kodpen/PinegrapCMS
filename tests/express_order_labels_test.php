@@ -150,3 +150,36 @@ function test_express_order_designed_rows_say_their_product()
 	pg_assert_contains('name="donations[9]"', $donation);
 	pg_assert_contains('aria-label="Amount: One-Time Donation"', $donation, 'a donation is asked for its amount');
 }
+
+// Between its − and + the box may shrink to nothing in a narrow cell, so it
+// carries a floor that grows with the text. Saved layouts get it as they are
+// drawn; a floor or a fixed width of the layout's own stays.
+function test_express_order_quantity_box_keeps_room_for_its_number()
+{
+	$box = function ($id, $style = null) {
+		return _eo_labels_test_node('input', array('type' => 'number', 'name' => 'quantity[' . $id . ']') + ($style === null ? array() : array('style' => $style)));
+	};
+	$set_in_panel = $box(6);
+	$set_in_panel['props']['inlineStyle'] = 'width: 5rem';
+	$tree = _eo_labels_test_node('div', array(), array(), array(
+		$box(1), $box(2, 'min-width:6rem'), $box(3, 'color:red; '), $box(4, 'color:red;width:4rem'), $box(5, 'width:100%;max-width:9rem'), $set_in_panel,
+		_eo_labels_test_node('input', array('type' => 'text', 'name' => 'special_offer_code')),
+	));
+	_eo_apply_field_bindings($tree, null, 0);
+	$kids = $tree['children'];
+
+	pg_assert_same('min-width:4em', _eo_labels_test_attr($kids[0], 'style'), 'a floor in the box\'s own text size');
+	pg_assert_same('min-width:6rem', _eo_labels_test_attr($kids[1], 'style'), 'own floor kept');
+	pg_assert_same('color:red;min-width:4em', _eo_labels_test_attr($kids[2], 'style'), 'own style kept beside the floor');
+	pg_assert_same('color:red;width:4rem', _eo_labels_test_attr($kids[3], 'style'), 'own width kept');
+	pg_assert_same('width:100%;max-width:9rem;min-width:4em', _eo_labels_test_attr($kids[4], 'style'), 'a share of the cell is no floor');
+	pg_assert_same(null, _eo_labels_test_attr($kids[5], 'style'), 'a width set in the Style panel kept');
+	pg_assert_same(null, _eo_labels_test_attr($kids[6], 'style'), 'other boxes untouched');
+}
+
+function test_express_order_built_in_rows_keep_room_for_the_number()
+{
+	$html = _eo_render_cart_summary(array(_eo_labels_test_item(7, 'Mug')), 1, 'f', '_eo_labels_test_money');
+
+	pg_assert_contains('style="min-width:4em" name="quantity[7]"', $html, 'built-in cart rows');
+}

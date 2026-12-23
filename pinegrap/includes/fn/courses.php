@@ -1092,6 +1092,9 @@ function pg_course_gate($page_id, $folder_id, $access_type)
 /**
  * The classroom page with the notice a closed lesson left for it: taken
  * once, on that page only. The page is then drawn for this member alone.
+ * get_page.php calls this for every page it draws, so the sentence a site
+ * form sent again leaves for its confirmation (form_sent_once.php), said once
+ * in the same strip, is put in here too.
  *
  * @param string $content the page
  * @param int    $page_id the page being drawn
@@ -1099,6 +1102,11 @@ function pg_course_gate($page_id, $folder_id, $access_type)
  */
 function pg_course_notice_inject($content, $page_id)
 {
+    if (isset($_SESSION['software']['form_sent_again'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_sent_once.php');
+        $content = pg_form_sent_again_notice_inject($content);
+    }
+
     $notice = $_SESSION['software']['course_notice'] ?? null;
 
     if (!is_array($notice) || ((int) ($notice['page_id'] ?? 0) !== (int) $page_id)) {

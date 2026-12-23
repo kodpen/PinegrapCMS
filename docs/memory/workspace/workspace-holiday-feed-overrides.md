@@ -12,7 +12,8 @@ description: Holiday calendar addresses (ws_ical_events()): which yearly rules s
 
 ## And any other yearly rule?
 - Read as its days by `ws_ical_yearly_dates()`, each a one-off row with the uid `<UID>|<Ymd>`, up to the sync window's end (`$until` of `ws_ical_events()`, the sync passes today + `WS_HOLIDAY_FEED_AHEAD_DAYS`): BYMONTH with BYDAY and a week number (`4TH`, `-1MO`), UNTIL, COUNT, INTERVAL. A year left out (EXDATE) or moved (RECURRENCE-ID) is not given. Later years arrive on the next daily read.
-- A rule it does not follow (BYSETPOS, BYYEARDAY, BYWEEKNO, BYDAY without a number) gives its first day only, as the personal reader does.
+- Also a BYMONTHDAY below 0 (the last day of February) and one BYSETPOS over the BYMONTHDAY of one month ([[end-of-month-hunt]]).
+- A rule it does not follow (BYSETPOS on weekdays, BYYEARDAY, BYWEEKNO, BYDAY without a number) gives its first day only, as the personal reader does.
 - Why: before this hunt (2026-11-29, bug hunt `working-calendar`) every FREQ=YEARLY was one fixed-date row: Thanksgiving (`BYMONTH=11;BYDAY=4TH`) read on 27 Nov 2025 fell on 27 Nov every year (2026's is the 26th), a rule that ended counted for ever, and a moved or left-out year kept its old date as a day off, so repeating tasks moved off working days.
 - A feed whose day turns from yearly to its days loses the yearly row on the next read, with any "left out" choice made on it; each day row can be left out on its own.
 

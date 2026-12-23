@@ -254,7 +254,7 @@ function ws_talk_work_label($tool)
         return lang('Read today\'s AI allowance');
     }
 
-    if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting', 'find_screen'), true)) {
+    if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting', 'find_screen', 'match_product_pictures'), true)) {
         return lang('Searched');
     }
 
@@ -540,6 +540,23 @@ function ws_talk_change_card($change, $icon)
         }
     }
 
+    // Pictures for many products (bulk_pictures.php): every row is on the
+    // card, those past the first ones folded; a row that was not written
+    // is named with its reason.
+    $pictures = $bulk && !empty($bulk['pictures']);
+
+    if ($pictures) {
+        $more = 0;
+
+        foreach ($rows as $index => $row) {
+            $rows[$index]['row'] = (int) ($fields[$index]['row'] ?? 0);
+        }
+
+        if (is_array($progress) && !empty($progress['errors'])) {
+            $note .= ' · ' . implode(' · ', (array) $progress['errors']);
+        }
+    }
+
     // An MCP call runs with the asker's own account: which one, or what is
     // missing before it can run.
     if ($mcp && is_array($change['account'] ?? null)) {
@@ -566,7 +583,9 @@ function ws_talk_change_card($change, $icon)
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
-        'rows'        => array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'rows'        => $pictures ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'fold'        => $pictures ? WS_TALK_CARD_ROWS : 0,
+        'take_out'    => $pictures && !empty($bulk['take_out']),
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
@@ -831,7 +850,9 @@ function ws_talk_work_running($open)
  * @param array  $talk      the talk
  * @param int    $change_id
  * @param string $decision  apply | dismiss | undo | open | step (the next
- *                          slice of a bulk change the person applied)
+ *                          slice of a bulk change the person applied) |
+ *                          take_out:<product> (its row leaves a card of
+ *                          pictures for many products)
  * @return array ok, error, card (ws_talk_change_card() as it stands after);
  *               after open also flow_url and left (what the flow did not
  *               keep of a drafted scheduled action)
@@ -839,13 +860,20 @@ function ws_talk_work_running($open)
 function ws_talk_decide($viewer, $talk, $change_id, $decision)
 {
     $actions = ws_talk_decide_actions();
+    $given = array();
+
+    if (preg_match('/^take_out:([0-9]{1,10})$/', (string) $decision, $match)) {
+        $decision = 'take_out';
+        $given = array('field' => 'take_out', 'value' => $match[1]);
+    }
+
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
 
     if (!isset($actions[$decision]) || !is_array($row) || ((int) $row['channel_id'] !== (int) $talk['id'])) {
         return array('ok' => false, 'error' => lang('That proposal could not be found.'), 'card' => null);
     }
 
-    $done = ws_handle_action($actions[$decision], array('change_id' => (int) $row['id']));
+    $done = ws_handle_action($actions[$decision], array('change_id' => (int) $row['id']) + $given);
 
     if (($done['status'] ?? '') !== 'success') {
         return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
@@ -877,7 +905,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step');
+    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit');
 }
 
 /**
@@ -889,7 +917,7 @@ function ws_talk_decide_actions()
  */
 function ws_talk_answer_cards($viewer, $message_id)
 {
-    $changes = (array) (ws_changes_map($viewer, array((int) $message_id))[(int) $message_id] ?? array());
+    $changes = (array) (ws_bulk_pictures_entries(ws_changes_map($viewer, array((int) $message_id)))[(int) $message_id] ?? array());
     $icons = $changes ? ws_talk_change_icons($viewer) : array();
     $cards = array();
 

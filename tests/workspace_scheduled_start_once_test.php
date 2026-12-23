@@ -137,6 +137,7 @@ function test_workspace_scheduled_start_once_its_own_time_is_wired()
 	$sent = strpos($message, 'ws_message_send(');
 	$ended = strpos($message, 'ws_scheduled_run_end(');
 	pg_assert_true(($begun !== false) && ($begun < $sent), 'the run is written before the message is posted');
+	pg_assert_contains("\$started = (int) \$row['running_at'];", $message, 'under the second of the claim, also when the clock moved on in between');
 	pg_assert_true(($ended > $sent) && ($ended < strpos($message, 'ws_message_ask_assistants(')), 'and reads as ended as soon as it is');
 }
 
@@ -151,4 +152,51 @@ function test_workspace_scheduled_start_once_a_run_that_left_at_once_is_skipped(
 	pg_assert_true(($left !== false) && ($left > $started), 'asked once the flow was started');
 	pg_assert_true($left < strpos($execute, 'ws_scheduled_run_end('), 'before the result is written');
 	pg_assert_contains("status = 'left'", pg_test_function_source('ws_scheduled_flow_run_left'));
+}
+
+// A message whose request died is looked for in the channel: what is there
+// was posted, whatever the run says.
+function test_workspace_scheduled_start_once_the_posted_message_is_found()
+{
+	$rows = array(array('id' => '40', 'body' => 'Good morning'), array('id' => '41', 'body' => 'Good Morning'), array('id' => '42', 'body' => 'Good Morning'));
+
+	pg_assert_same(41, ws_scheduled_message_same($rows, 'Good Morning'), 'the first with the very same words');
+	pg_assert_same(0, ws_scheduled_message_same($rows, 'Good evening'));
+	pg_assert_same(0, ws_scheduled_message_same(array(array('id' => '43', 'body' => '')), ''), 'a deleted one keeps no words');
+	pg_assert_same(0, ws_scheduled_message_same(array(), 'Good Morning'));
+
+	$settle = pg_test_function_source('ws_scheduled_settle');
+	$looked = strpos($settle, 'ws_scheduled_message_found(');
+	pg_assert_true(($looked !== false) && ($looked < strpos($settle, 'ws_scheduled_stopped_steps(')), 'looked for before it is told as failed');
+}
+
+function test_workspace_scheduled_start_once_a_stale_claim_is_let_go()
+{
+	$now = 1764500700;
+
+	pg_assert_false(ws_scheduled_message_claim_stale(array('running_at' => '0'), $now), 'not claimed');
+	pg_assert_false(ws_scheduled_message_claim_stale(array(), $now));
+	pg_assert_false(ws_scheduled_message_claim_stale(array('running_at' => (string) ($now - 5)), $now), 'being posted');
+	pg_assert_false(ws_scheduled_message_claim_stale(array('running_at' => (string) ($now - WS_SCHEDULED_LOCK)), $now), 'the same limit as the claim of the next run');
+	pg_assert_true(ws_scheduled_message_claim_stale(array('running_at' => (string) ($now - WS_SCHEDULED_LOCK - 1)), $now));
+
+	// Edit, Delete and Send now, in the panel and the API, read the row here.
+	pg_assert_contains('ws_scheduled_message_let_go(', pg_test_function_source('ws_scheduled_message_mine'));
+	pg_assert_contains('ws_scheduled_message_let_go(', pg_test_function_source('ws_scheduled_messages_list'));
+
+	$let_go = pg_test_function_source('ws_scheduled_message_let_go');
+	$settle = strpos($let_go, 'ws_scheduled_settle(');
+	pg_assert_true(($settle !== false) && ($settle < strpos($let_go, 'running_at = 0')), 'what was begun is closed before the claim is dropped');
+	pg_assert_same(1, preg_match('/running_at = 0\s.*AND running_at = .{1,6}\(int\) \$row/s', $let_go), 'only the claim that was read');
+}
+
+// It may have been posted: Send now says so once before it posts.
+function test_workspace_scheduled_start_once_send_now_tells_first()
+{
+	foreach (array('ws_scheduled_message_send_check', 'ws_scheduled_message_send_now') as $name) {
+		$source = pg_test_function_source($name);
+		$told = strpos($source, "\$row['stopped']");
+		$next = strpos($source, ($name === 'ws_scheduled_message_send_now') ? 'ws_scheduled_execute(' : 'ws_message_send_check(');
+		pg_assert_true(($told !== false) && ($told < $next), $name);
+	}
 }

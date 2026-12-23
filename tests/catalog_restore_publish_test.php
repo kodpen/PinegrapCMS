@@ -60,7 +60,7 @@ function test_catalog_restore_variants_are_announced()
 	$body = catalog_restore_publish_test_flat(catalog_restore_publish_test_body('includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_restore'));
 	$group = substr($body, 0, strpos($body, "elseif (\$item_kind == 'product')"));
 
-	pg_assert_true(strpos($group, "seo_analysis_current = '0' WHERE (id IN (\" . \$sql_variant_ids . \")) AND (recycled = '1')") !== false, 'variants marked stale');
+	pg_assert_true(strpos($group, "seo_analysis_current = '0', timestamp = UNIX_TIMESTAMP() WHERE (id IN (\" . \$sql_variant_ids . \")) AND (recycled = '1')") !== false, 'variants marked stale');
 	pg_assert_true(strpos($group, 'pg_marketplace_product_changed(') !== false, 'variants sent');
 }
 

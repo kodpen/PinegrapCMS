@@ -110,7 +110,7 @@ function test_workspace_editor_media_wiring()
 	pg_assert_true(strpos($editor, 'mediaLine: mediaLine') !== false, 'the reader is shared with the screen');
 	pg_assert_true(strpos($screen, 'media: options.media') !== false, 'richField() passes media on');
 	pg_assert_true(strpos($screen, 'field.rich.insertLink(') === false, 'notes add files with insertFile()');
-	pg_assert_same(2, substr_count($screen, 'field.rich.insertFile('), 'attach() and drawCanvas()');
+	pg_assert_same(3, substr_count($screen, 'field.rich.insertFile('), 'attach(), drawCanvas() and a file whose note was left and opened again');
 	pg_assert_true(strpos($screen, '!inline[match[2]]') !== false, 'a lone recording is not listed again');
 	pg_assert_true(strpos($config, "'files'     => URL_SCHEME . HOSTNAME_SETTING . PATH") !== false, 'the site\'s file address is in the config');
 }

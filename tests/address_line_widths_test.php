@@ -4,7 +4,7 @@
  *
  * Tests for the width of an address line: the step that widens Address 1 and
  * Address 2 of orders, ship_tos, address_book and contacts
- * (upgrade_2026_11_0_address_line_widths(), 11.0.345) and the function that
+ * (upgrade_2026_11_0_address_line_widths(), 11.0.346) and the function that
  * says the limit (pg_address_line_length()), which answers 255 only where
  * all ten columns are that wide. The step runs in a child process on the
  * real runner, against a database layer answered from an array.
@@ -150,10 +150,10 @@ function test_address_line_widths_step_is_called_once_under_a_label_of_its_own()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
-	pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_address_line_widths\(\);\s+\/\/ 11\.0\.345$/m', $source), 'called once, its label beside the call');
+	pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_address_line_widths\(\);\s+\/\/ 11\.0\.346$/m', $source), 'called once, its label beside the call');
 	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
 	preg_match_all('#// (11\.0\.\d+)\n#', isset($entry[1]) ? $entry[1] : '', $labels);
-	pg_assert_same(1, count(array_keys($labels[1], '11.0.345', true)), 'no other step carries 11.0.345');
+	pg_assert_same(1, count(array_keys($labels[1], '11.0.346', true)), 'no other step carries 11.0.346');
 }
 
 function test_address_line_widths_step_alters_each_table_once_and_runs_twice()

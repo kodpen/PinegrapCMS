@@ -8,7 +8,7 @@ description: The File Manager's file window converts an SVG to PNG, JPEG or WebP
 - Save draws the SVG (its stored file, not unsaved text) onto a canvas at its natural size, at most 4096 px on the longest side, white behind a JPEG (`drawSvgForSave()`), and sends `svg_convert_data` and `svg_convert_create_copy` with `explorer_file_save`. A drawing that does not load is "SVG could not be rendered for conversion…" in the window's error line.
 - The server (`pg_explorer_handle_file_save()`, `includes/explorer/handle_file_window.php`) takes only a PNG, JPEG or WebP data URL (`pg_explorer_svg_raster_decode()`; JPEG stored as `.jpg`), checked before anything is written. The picture's name is the saved SVG name with the new extension (`pg_explorer_svg_raster_name()`).
 - Copy: a new file under a free name in the folder, with the description and design flag the window saves, written whole (`pg_file_write_whole()`) before its row; the SVG's own fields are saved as by any Save. The window then opens on the copy, as Edit File went to the copy.
-- Replace: a name already used is refused first; the picture is written whole, the SVG removed only then, and the same row takes the picture's name, type and size; site settings naming the SVG follow (`pg_file_rename_follow_settings()`). The window opens again on the picture.
+- Replace: a name already used is refused first; the picture is written whole, the same row takes its name, type and size, and the SVG is removed only then; site settings naming the SVG follow (`pg_file_rename_follow_settings()`). The window opens again on the picture.
 - The head's ⋯ rows "Save a copy as PNG/JPG/WEBP" (`rasterizeSvg()`, through `explorer_upload`) stay beside it.
 
 ## Why does Save send no text for an SVG?

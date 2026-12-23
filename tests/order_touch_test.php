@@ -112,3 +112,12 @@ function test_order_touch_marketplace_notes()
 	order_touch_test_assert_touched(pg_test_function_source('mp_order_line_cancel_warn'), 'marketplace line cancel warned', 1);
 	order_touch_test_assert_touched(pg_test_function_source('mp_order_note'), 'marketplace order note', 1);
 }
+
+// Money given back changes the refunded_amount GET /orders/{id} answers: a
+// return refund and a cancelled order's store credit move the stamp as the
+// order screen's own refund does.
+function test_order_touch_return_and_store_credit_refunds()
+{
+	order_touch_test_assert_touched(pg_test_function_source('pg_return_refund'), 'return refund', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_credit_refund_cancelled_order_locked'), 'cancelled order given as store credit', 4);
+}

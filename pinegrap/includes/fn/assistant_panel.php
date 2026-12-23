@@ -433,6 +433,11 @@ function pg_assistant_panel_words()
         'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
+        // A card of pictures for many products: its rows folded, and the
+        // button that takes one out; {n} is a count, {name} the product.
+        'rows_all'      => lang(array('string' => 'Show all {var:1}', 'vars' => '{n}')),
+        'rows_fewer'    => lang('Show fewer'),
+        'take_out'      => lang(array('string' => 'Leave {var:1} out', 'vars' => '{name}')),
         'compare_title' => lang('Before and after'),
         'field_name'    => lang('Field'),
         'before'        => lang('Before'),

@@ -1918,7 +1918,7 @@ function install_heavy_tables() {
 		// the eight-decimal exchange rate (11.0.316) where the server cannot
 		// change the column in place. perf_stats (up to PERF_MONITOR_MAX_ROWS
 		// rows) is rebuilt once for its new primary key (11.0.341).
-		// The wider address lines (11.0.345) copy orders, ship_tos, contacts
+		// The wider address lines (11.0.346) copy orders, ship_tos, contacts
 		// and address_book, one row per saved address, once each.
 		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book'),
 	);

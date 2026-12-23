@@ -19,6 +19,9 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+// pg_dashboard_days_back() and pg_dashboard_year_back().
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
 /**
  * The time windows one query sums: the period ("now"), the window its
  * change is measured against ("before": the period before, or the same
@@ -47,7 +50,12 @@ function pg_dashboard_v2_shop_windows($period, $compare, $midnight, $now = null)
     $end = ($now === null) ? $tomorrow : min($tomorrow, max((int) $midnight, (int) $now));
 
     if ($compare === 1) {
-        $windows['before'] = array((int) strtotime('-1 year', $from), (int) strtotime('-1 year', $end));
+        // A whole last day ends a day after its own start: a year before the
+        // next midnight is another day beside a 29 February.
+        $windows['before'] = array(
+            pg_dashboard_year_back_start($midnight, $days),
+            ($end < $tomorrow) ? pg_dashboard_year_back($end) : (int) strtotime('+1 day', pg_dashboard_year_back($midnight)),
+        );
     } else {
         $windows['before'] = array((int) strtotime('-' . $days . ' days', $from), (int) strtotime('-' . $days . ' days', $end));
     }

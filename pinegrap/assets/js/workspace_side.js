@@ -1927,7 +1927,7 @@
         // (includes/workspace/assistant_talk_side.php): the last line's
         // time, a dot while an answer waits; staff's AI Chat last ──
 
-        var finding = talksOnly ? state.find.trim().toLowerCase() : '';
+        var finding = talksOnly ? window.pgFoldTR(state.find.trim()) : '';
         var chatAi = (data.chat && data.chat.config && data.chat.config.ai) ? data.chat.config.ai : null;
         var assistantRows = (!talksOnly && data.assistants && data.assistants.rows) ? data.assistants.rows : [];
         // Before the chat's script has said how many conversations it
@@ -1947,7 +1947,7 @@
         });
 
         function nameFits(name) {
-            return !finding || (String(name || '').toLowerCase().indexOf(finding) !== -1);
+            return !finding || (window.pgFoldTR(name).indexOf(finding) !== -1);
         }
 
         if (sections.indexOf('directs') !== -1) {

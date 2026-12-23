@@ -2,11 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests the panel search box (backend.src.js) when a request fails: the
- * server's own reason (an ended session: "Your session has expired. Reload
- * the page and sign in again.") is shown instead of a bare "An error
- * occurred.", an answer that is no object does not throw, and the same text
- * typed again is sent again. pgPanelSearchFailText() runs in Node.
+ * Tests the line a search box shows when a request fails
+ * (pgPanelSearchFailText(), backend.src.js, run in Node): the server's own
+ * reason (an ended session: "Your session has expired. Reload the page and
+ * sign in again.") instead of a bare "An error occurred.", and an answer that
+ * is no object does not throw. The box itself: panel_search_box_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,18 +81,4 @@ function test_panel_search_fail_text()
 		'An error occurred.',
 		'An error occurred.',
 	), $got);
-}
-
-function test_panel_search_failures_use_the_reason()
-{
-	$js = panel_search_failure_source();
-	$start = strpos($js, 'function runSearch(query, offset) {');
-	pg_assert_true($start !== false, 'runSearch found');
-	$body = substr($js, $start, 9000);
-
-	pg_assert_contains("if (!resp || resp.status !== 'success') {", $body, 'a first page that is no object or no success is a failure');
-	pg_assert_contains('firstPageFailed(resp)', $body, 'first page failure shows the reason');
-	pg_assert_contains('firstPageFailed(xhr.responseJSON)', $body, 'an HTTP error shows the JSON reason');
-	pg_assert_contains('loadMoreFailed(resp)', $body, 'a later page failure shows the reason');
-	pg_assert_contains("currentQuery = '';", substr($js, strpos($js, 'function firstPageFailed('), 600), 'the same text typed again is sent again');
 }

@@ -2664,7 +2664,7 @@
     "{var:1} started the flow {var:2}.": "{var:1} inició el flujo {var:2}.",
     "{var:1} started this discussion": "{var:1} inició esta discusión",
     "{var:1} starter site": "Sitio inicial {var:1}",
-    "{var:1} starts at {var:2}": "{var:1} empieza a las {var:2}",
+    "{var:1} starts at {var:2}": "{var:1} empieza el {var:2}",
     "{var:1} statements": "{var:1} sentencias",
     "{var:1} stays a user and no longer reads the accounting.": "{var:1} sigue siendo usuario y ya no lee la contabilidad.",
     "{var:1} stays connected: the site's e-mail is still sent through it.": "{var:1} sigue conectado: el correo del sitio todavía se envía a través de él.",

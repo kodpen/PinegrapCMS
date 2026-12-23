@@ -1,11 +1,11 @@
 ---
 name: assistant-page-photo
-description: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (Openverse), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
+description: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (free photos), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
 module: designer_ai_photo
 ---
 
 ## Which tools are there?
-- `find_photos` in a Studio request (`pg_design_ai_photo_find_tool()`): Openverse alone, whose photos (CC0, public domain) need no credit on the page. The search is the canvas's (`workspace/assistant-canvas-photos.md`), with its refusals; a phrase that finds nothing is searched by fewer words (`site-photos-search.md`). Unsplash is not offered: its photos need their credit shown.
+- `find_photos` in a Studio request (`pg_design_ai_photo_find_tool()`): free photos that need no credit on the page (`platform/photo-route-copied-photos.md`). The search is the canvas's (`workspace/assistant-canvas-photos.md`), with its refusals; a phrase that finds nothing is searched by fewer words (`site-photos-search.md`). Unsplash is not offered: its photos need their credit shown.
 - `place_photo` `{node, id, alt}`: the photo goes into an image of the page. The call reads the photo again from its source, so the title, credit and size on the card are the source's own; at most 6 a proposal.
 - `draw_illustration` `{node, svg, alt, name}`: one SVG Pinegrap AI writes, at most 60,000 bytes. `draw_picture` stays for a chosen file or a colour with words over it (`assistant-draw-picture.md`).
 - A bound picture, an element that is no image and a shared component are refused.
@@ -19,7 +19,7 @@ module: designer_ai_photo
 - At Apply `_sdAiPictureAll()` (`style_designer.src.js`) posts `designer/ai_photo_keep` for each: a photo is kept as a run keeps its own (`pg_site_photos_keep()`, 2,560 px at most), a drawing as the banner (`pg_site_banner_keep()`), in the public folder "Photos". The address, alt and, where the image has none, its size go into the image, on the page it was applied to whichever tab is open by then.
 
 ## What does the card show?
-- "Free photo “…”" with its source, or "Picture drawn by Pinegrap AI", each with the picture itself (`preview`: Openverse's small copy built from the id, or the cleaned SVG as a data address), its alternative text and "When applied".
+- "Free photo “…”" with its source, or "Picture drawn by Pinegrap AI", each with the picture itself (`preview`: the source's small copy, on a photo host only, or the cleaned SVG as a data address), its alternative text and "When applied".
 - Work list: "Looked for free photos: “…”", "Placed a free photo", "Drew a picture".
 
 ## Tests?

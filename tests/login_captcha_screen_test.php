@@ -50,10 +50,9 @@ function test_login_captcha_screen_prints_forgot_password_link_after_form()
 
 	pg_assert_contains('FORGOT_PASSWORD_LINK == true', $body);
 	pg_assert_contains("lang('Forgot password?')", $body);
-	pg_assert_contains("'/forgot_password.php?send_to='", $body);
+	pg_assert_contains("pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/forgot_password.php', \$send_to)", $body);
 	pg_assert_contains('$links = \'\';', $body);
 	pg_assert_true($form_end !== false && $links !== false && $links > $form_end, 'links printed after the form');
-	pg_assert_contains("h(urlencode(\$send_to))", $body);
 }
 
 function test_login_captcha_screen_prints_signin_buttons()

@@ -126,7 +126,8 @@ class PgTestErpAuditErase
 	}
 }
 
-function erp_audit_erased_address_changes(array $account_ids)
+// What an erasure of these accounts and addresses finds: changes and left.
+function erp_audit_erased_address_result(array $account_ids, array $emails = array(), array $shared = array())
 {
 	static $loaded = false;
 
@@ -149,8 +150,13 @@ function erp_audit_erased_address_changes(array $account_ids)
 	}
 
 	return \PgTestErpAuditEraseRun\erp_audit_erase_changes($account_ids, pg_privacy_erase_erp_audit_fields(), 'Deleted customer', function ($value) {
-		return ($value === '') ? '' : 'token:' . strtolower($value);
-	});
+		return ($value === '') ? '' : hash('sha256', strtolower($value));
+	}, $emails, $shared);
+}
+
+function erp_audit_erased_address_changes(array $account_ids)
+{
+	return erp_audit_erased_address_result($account_ids)['changes'];
 }
 
 function erp_audit_erased_address_lines(array $account_ids)
@@ -193,15 +199,15 @@ function test_erp_audit_erase_addresses_of_the_account()
 	$add(14, 'Accountant pack for 2026-11 sent to mm@example.com.');
 
 	pg_assert_same(array(
-		1 => 'erp reconciliation letter for account (Deleted customer) was e-mailed to token:defne@example.com',
-		2 => 'erp cari (Deleted customer) mutabakat mektubu token:defne@example.com adresine e-postayla gönderildi',
-		3 => 'erp invoice FTR-1 was e-mailed to token:defne@example.com, token:muhasebe@example.net',
-		4 => 'erp faturası FTR-1, token:defne@example.com, token:muhasebe@example.net adresine e-postalandı',
-		5 => 'ERP invoice FTR-1 was e-mailed to token:defne@example.com through the API. (API: Depo, k1)',
-		6 => 'erp quote TKL-1 was e-mailed to token:defne@example.com',
-		7 => 'ERP quote TKL-1 was e-mailed to token:defne@example.com through the API. (API: Depo, k1)',
-		8 => 'erp purchase order SIP-1 was e-mailed to token:defne@example.com',
-		9 => 'ERP purchase order SIP-1 was e-mailed to token:defne@example.com through the API. (API: Depo, k1)',
+		1 => 'erp reconciliation letter for account (Deleted customer) was e-mailed to ' . hash('sha256', 'defne@example.com'),
+		2 => 'erp cari (Deleted customer) mutabakat mektubu ' . hash('sha256', 'defne@example.com') . ' adresine e-postayla gönderildi',
+		3 => 'erp invoice FTR-1 was e-mailed to ' . hash('sha256', 'defne@example.com') . ', ' . hash('sha256', 'muhasebe@example.net'),
+		4 => 'erp faturası FTR-1, ' . hash('sha256', 'defne@example.com') . ', ' . hash('sha256', 'muhasebe@example.net') . ' adresine e-postalandı',
+		5 => 'ERP invoice FTR-1 was e-mailed to ' . hash('sha256', 'defne@example.com') . ' through the API. (API: Depo, k1)',
+		6 => 'erp quote TKL-1 was e-mailed to ' . hash('sha256', 'defne@example.com'),
+		7 => 'ERP quote TKL-1 was e-mailed to ' . hash('sha256', 'defne@example.com') . ' through the API. (API: Depo, k1)',
+		8 => 'erp purchase order SIP-1 was e-mailed to ' . hash('sha256', 'defne@example.com'),
+		9 => 'ERP purchase order SIP-1 was e-mailed to ' . hash('sha256', 'defne@example.com') . ' through the API. (API: Depo, k1)',
 	), erp_audit_erased_address_sorted(erp_audit_erased_address_lines(array(5))), 'the lines of the account only');
 }
 
@@ -254,7 +260,7 @@ function test_erp_audit_erase_earlier_titles()
 	pg_assert_same(array(
 		2 => array('description' => 'erp account (Deleted customer) was sent to Paraşüt'),
 		3 => array('description' => 'ERP account #5 (Deleted customer) was changed through the API: title. (API: Depo, k1)'),
-		4 => array('description' => 'erp reconciliation letter for account (Deleted customer) was e-mailed to token:defne@example.com'),
+		4 => array('description' => 'erp reconciliation letter for account (Deleted customer) was e-mailed to ' . hash('sha256', 'defne@example.com')),
 		5 => array('description' => 'erp price list of account (Deleted customer) was changed'),
 		6 => array('description' => 'erp account (Deleted customer) was changed'),
 	), $changes, 'the titles the rows of the account carry');
@@ -297,8 +303,103 @@ function test_erp_audit_sentences_with_an_address_are_complete()
 // the person is among them.
 function test_privacy_erase_says_what_it_does_not_clean()
 {
-	$note = pg_privacy_erase_left_note(array('erp_accounts' => array('rows' => 1)));
-	pg_assert_true($note !== '', 'with an account');
-	pg_assert_same($note, pg_privacy_erase_left_note(array('erp_audit_log' => array('rows' => 2))), 'with lines of the trail');
-	pg_assert_same('', pg_privacy_erase_left_note(array('orders' => array('rows' => 3))), 'without the accounting');
+	$notes = pg_privacy_erase_left_notes(array('erp_accounts' => array('rows' => 1)), 0);
+	pg_assert_same(2, count($notes), 'with an account: the lines of a namesake, and an old address');
+	pg_assert_same($notes, pg_privacy_erase_left_notes(array('erp_audit_log' => array('rows' => 2)), 0), 'with lines of the trail');
+	pg_assert_same(array(), pg_privacy_erase_left_notes(array('orders' => array('rows' => 3)), 0), 'without the accounting');
+
+	$counted = pg_privacy_erase_left_notes(array('orders' => array('rows' => 3)), 4);
+	pg_assert_same(3, count($counted), 'with lines left for a shared address');
+	pg_assert_contains('4', $counted[1], 'how many they are');
+}
+
+// The person's own address leaves every sending line, whoever the line is
+// about: the title or the number says nothing of them there and stays.
+function test_erp_audit_erase_the_persons_address_in_any_sending_line()
+{
+	erp_audit_erased_address_reset(array(5 => 'Defne Son', 6 => 'Aynı Unvan', 7 => 'Aynı Unvan', 8 => 'Örnek A.Ş.'), array(
+		'erp_invoices' => array(array(2, 8, 'FTR-2')),
+	));
+	$add = array('PgTestErpAuditErase', 'log');
+	$token = hash('sha256', 'defne@example.com');
+	$add(1, 'erp reconciliation letter for account (Defne Panel) was e-mailed to defne@example.com');
+	$add(2, 'erp cari (Aynı Unvan) mutabakat mektubu Defne@Example.com adresine e-postayla gönderildi');
+	$add(3, 'erp invoice FTR-2 was e-mailed to muhasebe@example.net, defne@example.com');
+	$add(4, 'erp quote TKL-9 was e-mailed to defne@example.com.tr');
+	$add(5, 'erp quote TKL-9 was e-mailed to a.defne@example.com');
+	$add(6, 'erp quote TKL-9 was e-mailed to defne@example.org');
+	$add(7, 'erp quote TKL-9 was e-mailed to baska@example.com');
+	$add(8, 'erp till (defne@example.com) was opened');
+	$add(9, 'Accountant pack for 2026-11 sent to defne@example.com.');
+
+	$expected = array(
+		1 => array('description' => 'erp reconciliation letter for account (Defne Panel) was e-mailed to ' . $token),
+		2 => array('description' => 'erp cari (Aynı Unvan) mutabakat mektubu ' . $token . ' adresine e-postayla gönderildi'),
+		3 => array('description' => 'erp invoice FTR-2 was e-mailed to muhasebe@example.net, ' . $token),
+	);
+
+	foreach (array(array(5), array()) as $account_ids) {
+		$result = erp_audit_erased_address_result($account_ids, array('defne@example.com'));
+		ksort($result['changes']);
+		pg_assert_same($expected, $result['changes'], 'the exact address only, with ' . count($account_ids) . ' account(s)');
+		pg_assert_same(0, $result['left'], 'none is left');
+	}
+
+	foreach ($expected as $id => $change) {
+		PgTestErpAuditErase::$trail[$id]['description'] = $change['description'];
+	}
+
+	pg_assert_same(array('changes' => array(), 'left' => 0), erp_audit_erased_address_result(array(5), array('defne@example.com')), 'a second erasure changes nothing');
+
+	// The other recipient of that e-mail, erased later.
+	$later = erp_audit_erased_address_result(array(), array('muhasebe@example.net'));
+	pg_assert_same(array(3 => array('description' => 'erp invoice FTR-2 was e-mailed to ' . hash('sha256', 'muhasebe@example.net') . ', ' . $token)), $later['changes'], 'beside a replaced address');
+}
+
+// On the person's own letters and documents an address another living record
+// has goes too, so no line of theirs is counted as left. A line under a title
+// or a number another account has is not theirs for certain: it keeps the
+// shared address and is counted.
+function test_erp_audit_erase_takes_a_shared_address_from_the_persons_own_lines()
+{
+	erp_audit_erased_address_reset(array(5 => 'Defne Son', 6 => 'Aynı Unvan', 7 => 'Aynı Unvan'), array(
+		'erp_invoices' => array(array(1, 5, 'FTR-1'), array(2, 5, 'FTR-2'), array(3, 7, 'FTR-2')),
+	));
+	PgTestErpAuditErase::log(1, 'erp invoice FTR-1 was e-mailed to ortak@example.com, defne@example.com');
+	PgTestErpAuditErase::log(2, 'erp reconciliation letter for account (Defne Son) was e-mailed to ORTAK@example.com');
+	PgTestErpAuditErase::log(3, 'erp invoice FTR-2 was e-mailed to ortak@example.com');
+	PgTestErpAuditErase::log(4, 'erp reconciliation letter for account (Aynı Unvan) was e-mailed to ortak@example.com');
+
+	$result = erp_audit_erased_address_result(array(5, 6), array('defne@example.com', 'ortak@example.com'), array('ortak@example.com'));
+
+	pg_assert_same(false, strpos($result['changes'][1]['description'] ?? '@', '@'), 'both addresses leave their invoice');
+	pg_assert_same(false, strpos($result['changes'][2]['description'] ?? '@', '@'), 'and their letter');
+	pg_assert_false(isset($result['changes'][3]), 'a number another account has too');
+	pg_assert_false(isset($result['changes'][4]), 'a title two accounts have');
+	pg_assert_same(2, $result['left'], 'only those two are counted');
+}
+
+// On a line that is not the person's own an address another living record has
+// stays, and the line is counted once.
+function test_erp_audit_erase_leaves_a_shared_address()
+{
+	erp_audit_erased_address_reset(array(5 => 'Defne Son'), array('erp_invoices' => array(array(1, 5, 'FTR-1'))));
+	PgTestErpAuditErase::log(1, 'erp invoice FTR-1 was e-mailed to ortak@example.com, defne@example.com');
+	PgTestErpAuditErase::log(2, 'erp quote TKL-9 was e-mailed to ortak@example.com');
+	PgTestErpAuditErase::log(3, 'erp reconciliation letter for account (Defne Son) was e-mailed to ORTAK@example.com');
+	PgTestErpAuditErase::log(4, 'erp quote TKL-9 was e-mailed to baska@example.com');
+
+	$result = erp_audit_erased_address_result(array(5), array('defne@example.com', 'ortak@example.com'), array('ortak@example.com'));
+	ksort($result['changes']);
+	pg_assert_same(array(
+		1 => array('description' => 'erp invoice FTR-1 was e-mailed to ' . hash('sha256', 'ortak@example.com') . ', ' . hash('sha256', 'defne@example.com')),
+		3 => array('description' => 'erp reconciliation letter for account (Deleted customer) was e-mailed to ' . hash('sha256', 'ortak@example.com')),
+	), $result['changes'], 'the title and the addresses go from their own lines');
+	pg_assert_same(1, $result['left'], 'the line that keeps it');
+}
+
+// Fields hold one address or several, in any case and with spaces around.
+function test_privacy_erase_addresses_in_fields()
+{
+	pg_assert_same(array('defne@example.com', 'iki@example.com'), pg_privacy_erase_field_emails(array(' Defne@Example.com ', 'iki@example.com; defne@example.com', '', null, 'no address', str_repeat('a', 64))), 'the addresses');
 }

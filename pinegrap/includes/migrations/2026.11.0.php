@@ -331,7 +331,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_screen_read_indexes();    // 11.0.342
 	upgrade_2026_11_0_block_rule_fixes_earlier(); // 11.0.343
 	upgrade_2026_11_0_erp_returns_index();      // 11.0.344
-	upgrade_2026_11_0_address_line_widths();    // 11.0.345
+	upgrade_2026_11_0_user_number();            // 11.0.345
+	upgrade_2026_11_0_address_line_widths();    // 11.0.346
 
 }
 
@@ -11765,7 +11766,41 @@ function upgrade_2026_11_0_erp_returns_index() {
 
 }
 
-// 11.0.345 - Address 1 and Address 2 of the orders, the recipients, the
+// 11.0.345 - A new account never takes a number used before: the highest
+// number the database knows is kept in the config_text row
+// user_number_highest, which pg_user_insert() (includes/fn/user_number.php)
+// raises with every account. Only that row is written, and a value already
+// kept stays. The tables are read whole, so the step starts in a pass of its
+// own once this one's budget is spent.
+function upgrade_2026_11_0_user_number() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
+
+	if (pg_user_number_kept() > 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ' . PG_USER_NUMBER_ROW)));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang('The highest account number is read in the next pass'));
+
+	}
+
+	$found = pg_user_number_found();
+
+	if (($found > 0) && pg_config_text_save(PG_USER_NUMBER_ROW, (string) $found)) {
+
+		install_ran(lang('A new account never takes a number used before. No account is changed.'));
+
+	}
+
+}
+
+// 11.0.346 - Address 1 and Address 2 of the orders, the recipients, the
 // address book and the contacts hold 255 characters: a street address longer
 // than the old 50 had to be split by hand. Ten columns, one ALTER a table, so
 // each table is rebuilt once at most. Each column keeps its own collation (and

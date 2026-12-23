@@ -24,7 +24,7 @@ module: order_opened_earlier
 ## How is a refund held to the figure its screen showed?
 - The Refund window and a return's refund card post `refunded_was`, the order's refunded amount. `pg_order_refund_moved_error()` (`includes/fn/payments.php`), asked under the payment refund lock before any money moves, refuses with the amount refunded meanwhile; the screen opens again with the current figures.
 - For a return it is the `refunded_was` option of `pg_return_refund()` (code `changed`). An amount of 0 only marks the return and is not compared.
-- Not compared: `POST /returns/{id}` (the caller names the amount) and a return refund proposed in the Workspace (#18117). A cancelled order's store credit refund and "Mark refund as processed" are held by the order's refund status.
+- A return refund proposed in the Workspace sends the figure of its proposal (`workspace/assistant-return-refund-moved.md`). Not compared: `POST /returns/{id}` (the caller names the amount). A cancelled order's store credit refund and "Mark refund as processed" are held by the order's refund status.
 
 ## And a form opened before the update?
 - Without `_was` or `refunded_was` it is written as posted.
