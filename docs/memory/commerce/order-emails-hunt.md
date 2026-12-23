@@ -22,7 +22,6 @@ description: The bug hunt of the e-mails an order sends its customer (2026-12-02
 ## What was left?
 - At 390 px the starter's receipt e-mail page is 432 px wide: its stored content pads 40 px inside a 20 px frame, leaving 310 px for the five-column table. The same stored layout tells the reader to print the page and that an e-mail copy will follow. Both live in `data/backups` starters.
 - The return refund mail (`pg_return_money_text()`) and the store credit mails write amounts with the base symbol; returns have no order currency anywhere yet.
-- A cancellation or a return answered from the panel is mailed in the panel's language, though `orders.legal_acceptance` keeps the checkout's: `pg_order_mail_lang()` is there for them (`core/reader-language.md`).
 
 ## Which BCC fault was found later?
 - `pg_order_receipt_bcc_list()` compared addresses case-sensitively, so a product's receipt BCC typed as `orders@shop.com` beside the store's `Orders@shop.com` (or two products in different capitals) mailed that inbox one receipt copy per spelling. It now keeps one copy per lowercase address, the first spelling kept (bug hunt #15783).

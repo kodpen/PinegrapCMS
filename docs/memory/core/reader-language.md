@@ -12,7 +12,7 @@ module: lang, mail
 - Staff read it (a Workspace line or task, the bell, a coordinator's e-mail): `pg_staff_lang($build)`, one line `pg_log_lang()`; a text stored for the bell is worded then, so it is held when it is written.
 - Somebody outside whose language is not known (a comment's watcher, a survey's customer, the asker of a product question, a volunteer): `pg_site_lang($build)` (`includes/fn/lang.php`), the site's source language.
 - The same, where the request may be the reader's own (a queue number just taken): `pg_site_lang($build, true)` keeps the language of the translated page they are on.
-- The customer of a placed order: `pg_order_mail_lang($order, $build)` (`includes/fn/mail.php`), the checkout's language from `orders.legal_acceptance`, else the source language.
+- The customer of a placed order: `pg_order_mail_lang($order, $build)` (`includes/fn/mail.php`), the checkout's language from `orders.legal_acceptance`, else the source language. The cancellation and return e-mails: [[order-mails-language]].
 - The names of months and days are worded with the text: build a date inside the holder, not before it.
 - A page drawn for an e-mail goes through `pg_staff_lang()`: a page in the source language takes its software words from the panel's language, as on the site.
 
