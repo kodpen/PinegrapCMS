@@ -10,6 +10,10 @@ module: pack
 - An amber pill "Read the buyer's note" beside the unit count leads to them, so a phone's first screen holds the scan field and the word that something is written.
 - Before, neither was read: who packed from the screen without printing the slip sent a present without its card.
 
+## What does a user with only the packing right read?
+- Architect (2026-12-23): the buyer's notes for the parcel stay, they are what the packer works with; the right's own row on Edit User says so. The answer of an e-mail address field is not drawn (a parcel with no other answer has no card and no pill), an uploaded file is its name without a link. The orders right reads all of it.
+- `pg_pack_rows_shown($rows, $sees_orders)` (pure) decides, on the readers' rows before they are joined. It goes by `field_type`, the field's own type: `form_data.type` is "standard" for an e-mail field.
+
 ## What stays after the last scan?
 - `drawDone()` (`assets/js/pack.js`) empties the screen for "Packed" and "Next order", but keeps the notes card and the lines with answers under it: a one-product parcel closes on its first scan, before the card is written. A pack opened again after it closed shows them too.
 

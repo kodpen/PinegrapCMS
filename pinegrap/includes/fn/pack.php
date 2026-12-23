@@ -14,7 +14,8 @@
  * includes/fn/pick_pack.php.
  *
  * Nothing here reads a price, a total or a customer's e-mail: the screen is
- * open to a user with the "Packing only" right.
+ * open to a user with the "Packing only" right, whom pg_pack_rows_shown()
+ * keeps from an e-mail address among the buyer's answers too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -316,6 +317,36 @@ function pg_pack_line_forms(array $lines, array $forms)
     }
 
     return $out;
+}
+
+/**
+ * The buyer's answers as a user of the Pack screen reads them. Who sees
+ * orders reads all of them. The "Packing only" right alone reads the notes
+ * for the parcel: the answer of an e-mail address field is emptied, which
+ * leaves it out, and a file is its name as text, since get_file.php opens a
+ * product answer's file to the buyer and to order staff only. A row emptied
+ * stays, so a line's pieces keep their numbers. Pure.
+ *
+ * @param array $rows        pg_recipient_answers_rows() or pg_recipient_line_rows()
+ * @param bool  $sees_orders pg_pick_user_sees_orders()
+ * @return array the rows, to be joined as they are
+ */
+function pg_pack_rows_shown(array $rows, $sees_orders)
+{
+    if ($sees_orders) {
+        return $rows;
+    }
+
+    foreach ($rows as $index => $row) {
+        if ((string) ($row['field_type'] ?? '') === 'email address') {
+            $rows[$index]['data'] = '';
+        } elseif ((string) ($row['file_name'] ?? '') !== '') {
+            $rows[$index]['data'] = (string) $row['file_name'];
+            $rows[$index]['file_name'] = '';
+        }
+    }
+
+    return $rows;
 }
 
 /**
