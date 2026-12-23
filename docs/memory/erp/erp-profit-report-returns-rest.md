@@ -1,6 +1,6 @@
 ---
 name: erp-profit-report-returns-rest
-description: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; its net is the VAT report's, line by line; where the rounding rest sits and why
+description: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; each document's net is the VAT report's; where the rounding rest sits and why
 ---
 
 ## Does a foreign invoice given back in parts cancel out?
