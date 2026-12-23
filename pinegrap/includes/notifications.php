@@ -449,6 +449,12 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
+	// A repeating invoice that ended or was not written: for whoever may use
+	// the ERP.
+	if ($action == 'erp_invoice_repeat') {
+		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+	}
+
 	// Unpaid bank transfer orders held back from being cancelled, and old
 	// ones cancelled although their payment is not known
 	// (includes/fn/transfer_cancel_wait.php): for whoever may manage orders,
@@ -1324,6 +1330,46 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = 'erp_profitability.php?' . http_build_query(array('range' => 'dates', 'from' => date('Y-m-d', strtotime('-29 days', $day)), 'to' => date('Y-m-d', $day)));
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_invoice_repeat') {
+
+		// title is what happened, form_id the repeat and order_total the date
+		// it happened at (erp_alert_invoice_repeat(), includes/erp/alerts.php).
+		// The link opens the repeat's card on the invoice it copies, where the
+		// reason stands and it is started again.
+		$repeat = db_item("SELECT r.source_invoice_id, a.title AS account_title
+			FROM erp_invoice_recurrences r
+			LEFT JOIN erp_accounts a ON a.id = r.account_id
+			WHERE r.id = '" . (int) ($notification['form_id'] ?? 0) . "' LIMIT 1");
+		$repeat = is_array($repeat) ? $repeat : array('source_invoice_id' => 0, 'account_title' => '');
+		$vars = array(h((string) $repeat['account_title']), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)));
+
+		switch ((string) $notification['title']) {
+			case 'ended':
+				$display['title']       = lang('A repeating invoice has ended');
+				$display['description'] = lang(array('string' => '{var:1}: the last date of the repeat was {var:2}. Start it again if the agreement goes on.', 'vars' => $vars));
+				break;
+
+			case 'skipped':
+				$display['title']       = lang('A repeating invoice was left out');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => $vars));
+				break;
+
+			case 'stopped':
+				$display['title']       = lang('A repeating invoice has stopped');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice it repeats was cancelled, so the one of {var:2} was not written.', 'vars' => $vars));
+				break;
+
+			default:
+				$display['title']       = lang('A repeating invoice was not written');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice of {var:2} could not be written and is tried again every day. The reason is on the repeat.', 'vars' => $vars));
+		}
+
+		$display['url']         = ((int) $repeat['source_invoice_id'] > 0) ? 'edit_erp_invoice.php?id=' . (int) $repeat['source_invoice_id'] . '#erp-recurring' : 'erp_invoice_recurrences.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-arrow-repeat';
 		$display['action']      = $action;
 
 	} elseif ($action == 'mail_failed') {

@@ -797,6 +797,10 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
                 $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
             }
 
+            foreach ($made['tell'] as $kind) {
+                erp_alert_invoice_repeat((int) $recurrence['id'], $kind, $date);
+            }
+
             if ($made['next_date'] === '') {
                 break;
             }
@@ -822,12 +826,13 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
  * @param array  $skipped  Dates this run has skipped before it, Y-m-d: kept
  *                         on the repeat beside the invoice written after
  * @return array ['state' => 'written' | 'skipped' | 'stopped' | 'failed' | 'gone',
- *               'next_date' => string ('' when nothing more is to be written), 'error' => string]
+ *               'next_date' => string ('' when nothing more is to be written), 'error' => string,
+ *               'tell' => string[] (what the bell says of the date, kinds of erp_alert_invoice_repeat())]
  */
 function erp_invoice_recurring_write($id, $date, $skipped = array())
 {
-    $answer = function ($state, $next_date = '', $error = '') {
-        return array('state' => $state, 'next_date' => $next_date, 'error' => $error);
+    $answer = function ($state, $next_date = '', $error = '', $tell = array()) {
+        return array('state' => $state, 'next_date' => $next_date, 'error' => $error, 'tell' => $tell);
     };
 
     if (!erp_tx_begin()) {
@@ -858,7 +863,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(mb_substr(trim($error . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255)) . "', updated_at = UNIX_TIMESTAMP()
             WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
 
-        return $answer('failed', '', $error);
+        return $answer('failed', '', $error, array('failed'));
     };
 
     // The invoice it repeats was cancelled since: stopped, and said so on
@@ -868,7 +873,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
                 last_error = '" . escape(mb_substr(lang('Stopped: the invoice it repeats was cancelled.'), 0, 255)) . "'
             WHERE id = '" . (int) $id . "'");
 
-        return erp_tx_commit() ? $answer('stopped') : $fail(lang('The repeat could not be saved.'));
+        return erp_tx_commit() ? $answer('stopped', '', '', array('stopped')) : $fail(lang('The repeat could not be saved.'));
     }
 
     $following = erp_expense_recurring_step($date, (int) $recurrence['every_months'], (int) $recurrence['day_of_month']);
@@ -882,7 +887,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_invoice_recurrences SET " . $moved . ", last_error = '" . escape(mb_substr($told, 0, 255)) . "'
             WHERE id = '" . (int) $id . "'");
 
-        return erp_tx_commit() ? $answer('skipped', $next_date) : $fail(lang('The repeat could not be saved.'));
+        return erp_tx_commit() ? $answer('skipped', $next_date, '', $ended ? array('skipped', 'ended') : array('skipped')) : $fail(lang('The repeat could not be saved.'));
     }
 
     $saved = erp_invoice_recurring_make($recurrence, $date);
@@ -907,7 +912,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         log_activity($saved['log'], 'SYSTEM');
     }
 
-    return $answer('written', $next_date);
+    return $answer('written', $next_date, '', $ended ? array('ended') : array());
 }
 
 /**
