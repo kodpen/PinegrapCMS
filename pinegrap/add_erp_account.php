@@ -255,7 +255,7 @@ if (!$_POST) {
     $result = erp_account_save(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', $result['error']);
+        $liveform->mark_error('_error', h($result['error']));
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_account.php');
     }
 

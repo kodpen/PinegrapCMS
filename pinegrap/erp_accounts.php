@@ -42,12 +42,24 @@ if ($_POST && (($_POST['erp_action'] ?? '') === 'sync_contacts')) {
 
     log_activity(lang(array('string' => 'erp accounts were opened for {var:1} contact(s) with orders', 'vars' => (int) $synced['created'])), $_SESSION['sessionusername']);
 
-    $liveform->add_notice(((int) $synced['created'] > 0)
-        ? lang(array('string' => '{var:1} account(s) opened from contacts with orders.', 'vars' => (int) $synced['created']))
-        : lang('Every contact with an order already has an account.'));
+    if ((int) $synced['created'] > 0) {
+        $liveform->add_notice(lang(array('string' => '{var:1} account(s) opened from contacts with orders.', 'vars' => (int) $synced['created'])));
+    } elseif (empty($synced['long_address'])) {
+        $liveform->add_notice(lang('Every contact with an order already has an account.'));
+    }
 
     if ((int) $synced['skipped'] > 0) {
         $liveform->add_notice(lang(array('string' => '{var:1} contact(s) could not be given an account: the card carries no name or company.', 'vars' => (int) $synced['skipped'])));
+    }
+
+    if (!empty($synced['long_address'])) {
+        // Ten names; a store's whole list would bury the sentence.
+        $named = array_slice($synced['long_address'], 0, 10);
+
+        $liveform->add_warning(lang(array(
+            'string' => '{var:1} contact(s) could not be given an account, as the address is longer than {var:2} characters: {var:3}. Open the account from the contact, with a shorter address.',
+            'vars' => array(count($synced['long_address']), erp_account_address_max(), h(implode(', ', $named)) . ((count($synced['long_address']) > count($named)) ? ' …' : '')),
+        )));
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php');

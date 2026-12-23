@@ -408,7 +408,7 @@ if (!$_POST) {
         $payment_days, $overdue_notify_days, '') + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', $result['error']);
+        $liveform->mark_error('_error', h($result['error']));
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
     }
 

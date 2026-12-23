@@ -184,6 +184,11 @@ function erp_notice_sentence($key, $vars = array())
         case 'no_contact':
             return lang('This order is not linked to a contact, so there is no account to bill.');
 
+        // Value: how many characters an account's Address holds. Names nobody,
+        // like tax_number_differs; the row says which order it is.
+        case 'account_address_long':
+            return lang(array('string' => 'The customer has no account yet and one could not be opened: the address is longer than {var:1} characters. Open the account from the customer\'s contact, with a shorter address.', 'vars' => array($first)));
+
         // Values: the provider's name, the missing fields.
         case 'account_fields':
             return lang(array('string' => '{var:1} will not take the invoice until these are on the account card: {var:2}.', 'vars' => array($first, erp_edoc_fix_summary($second))));

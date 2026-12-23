@@ -45,7 +45,7 @@ define('OUTPUT_PATH', '/site/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('MEMBER_ID_LABEL', 'Member ID');
 
-$contact = array('member_id' => '', 'file_id' => '9', 'image' => '', 'mobile_phone' => '', 'business_address_1' => 'Pier 4', 'business_city' => 'Konak',
+$contact = array('member_id' => '', 'file_id' => '9', 'image' => '', 'mobile_phone' => '', 'business_address_1' => 'Pier 4', 'business_address_2' => '', 'business_city' => 'Konak',
 	'business_state' => 'Izmir', 'business_zip_code' => '35000', 'business_country' => 'TR', 'tax_number' => '1234567890', 'tax_office' => 'Konak');
 $GLOBALS['rows'] = array(
 	'contacts' => array(

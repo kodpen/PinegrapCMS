@@ -10,3 +10,11 @@ description: The Address of an ERP account holds both address lines of the conta
 ## What happens when the two are over 255 characters?
 - `erp_accounts.address` and `erp_invoices.account_address` are `varchar(255)`, the lines up to 511 together. The rule is the carriers' (`commerce/address-text-lengths.md`): the whole address or the shop is told, never a cut one (#18645).
 - `erp_account_save()` refuses a longer address and names the account, so every writer is covered; the invoice copies the account and cannot be longer.
+- What the shop is told: the account form marks Address; an order's invoice (screen, API, automatic invoice's bell) gives the reason `account_address_long`, which names nobody as the bell goes to phones; **Open accounts** on ERP > Accounts names up to ten contacts. The way out is the same: open the account from the contact, with a shorter address.
+- A field the operator may not read (no contacts right) is left out on save as a whole address, with a warning on the next screen (`erp_account_data_filled_from_contact()`).
+- `erp_account_for_contact()` answers 0 for this as for a contact that is gone; its last, by-reference argument holds the name when the address was the reason. A new caller reads it before it says the contact is missing.
+
+## Why is the rest of the address not put in a note?
+- An invoice's notes outlive the erasing of a person's data, and one provider does not send them. A wider column is not needed: a real address fits 255.
+
+Tests: `tests/erp_account_whole_address_test.php`. Related: docs/memory/erp/erp-account-contact-link.md, docs/memory/erp/erp-notice-texts.md
