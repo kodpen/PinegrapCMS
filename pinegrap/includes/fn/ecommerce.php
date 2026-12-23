@@ -15013,7 +15013,8 @@ function _order_has_shipped($order_id)
  * The deposit of a booking that still stands is paid on arrival, so its
  * order is left out until the booking is cancelled or missed.
  * An order with nothing to pay (total 0) expects no transfer either.
- * Pure.
+ * An order placed before the store's limit (pg_transfer_cancel_limit()) is
+ * left out: its paid_at 0 means not known, not unpaid. Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
  * @param bool $on_account    orders.erp_on_account exists
@@ -15022,12 +15023,14 @@ function _order_has_shipped($order_id)
  * @param array $facts        'restores' => the audit trail can be read;
  *                            'bookings' => bookings point at their deposit
  *                            order (pg_booking_deposit_ready());
- *                            'order_id' => ask about this order alone
+ *                            'order_id' => ask about this order alone;
+ *                            'limit' => orders placed before it are left
+ *                            out, 0 (not known) leaves out every order
  * @return string
  */
 function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false, $facts = array())
 {
-    return "SELECT orders.id, orders.order_number
+    return "SELECT orders.id, orders.order_number, orders.order_date
         FROM orders
         WHERE
             (orders.payment_method = 'Offline Payment')
@@ -15043,6 +15046,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
             " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
             " . (!empty($facts['order_id']) ? "AND (orders.id = '" . (int) $facts['order_id'] . "')" : '') . "
+            " . (isset($facts['limit']) ? (((int) $facts['limit'] > 0) ? "AND (orders.order_date >= '" . (int) $facts['limit'] . "')" : 'AND (1 = 0)') : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC
         LIMIT " . max(1, (int) $limit);
 }

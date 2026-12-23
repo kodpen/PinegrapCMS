@@ -90,6 +90,7 @@ function test_bell_row_module_of_every_known_action()
 		'bundle_held'      => 'content',
 		'campaign_held'    => 'system',
 		'transfer_cancel_wait' => 'shop',
+		'transfer_cancel_old' => 'shop',
 	);
 	$known = bell_row_known_actions();
 
