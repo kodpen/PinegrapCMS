@@ -218,6 +218,7 @@ function erp_api_waybills_create($params)
 
     $invoice_id = (int) ($params['invoice_id'] ?? 0);
     $order_id = (int) ($params['order_id'] ?? 0);
+    $ship_to_id = (int) ($params['ship_to_id'] ?? 0);
     $owner = (int) erp_api_owner()['id'];
 
     if (($invoice_id > 0) && ($order_id > 0)) {
@@ -231,9 +232,23 @@ function erp_api_waybills_create($params)
     // What the invoice or the order gives, as the panel fills the form with
     // it. Read first without writing anything; a customer who has no account
     // yet gets one only once the rehearsal is over.
-    $read = function ($open_account) use ($invoice_id, $order_id, $owner) {
+    $read = function ($open_account) use ($invoice_id, $order_id, $ship_to_id, $owner) {
+        // The address is asked for by its own code, so a caller can tell an
+        // order of several addresses from one it cannot ship.
+        $check_address = function ($from) {
+            $code = (string) ($from['code'] ?? '');
+
+            if ($code === 'ship_to_required') {
+                api_fail(422, 'ship_to_required', $from['error'], 'ship_to_id');
+            }
+            if ($code === 'ship_to_unknown') {
+                api_fail_validation($from['error'], 'ship_to_id');
+            }
+        };
+
         if ($invoice_id > 0) {
-            $from = erp_waybill_data_from_invoice($invoice_id, $owner, $open_account);
+            $from = erp_waybill_data_from_invoice($invoice_id, $owner, $open_account, $ship_to_id);
+            $check_address($from);
 
             if (!$from['success']) {
                 api_fail(409, 'invoice_not_shippable', $from['error']);
@@ -243,7 +258,8 @@ function erp_api_waybills_create($params)
         }
 
         if ($order_id > 0) {
-            $from = erp_waybill_data_from_order($order_id, $owner, $open_account);
+            $from = erp_waybill_data_from_order($order_id, $owner, $open_account, $ship_to_id);
+            $check_address($from);
 
             if (!$from['success']) {
                 api_fail_validation($from['error'], 'order_id');
@@ -288,7 +304,7 @@ function erp_api_waybills_create($params)
             api_fail_validation(lang('The invoice could not be found.'), 'invoice_id');
         }
 
-        $shipped = erp_waybills_for_invoice($invoice_id);
+        $shipped = erp_waybill_invoice_other_notes(erp_waybills_for_invoice($invoice_id), (int) $invoice['order_id'], (int) $invoice['order_id']);
 
         if ($shipped) {
             api_fail(409, 'invoice_already_shipped', lang(array('string' => 'Invoice {var:1} already has delivery note {var:2}.', 'vars' => array((string) $invoice['full_number'], (string) $shipped[0]['full_number']))));
@@ -309,17 +325,37 @@ function erp_api_waybills_create($params)
         }
     }
 
-    if ($ships_order > 0) {
-        $shipped = erp_waybills_for_order($ships_order);
-
-        if ($shipped) {
-            $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $ships_order . "' LIMIT 1");
-
-            api_fail(409, 'order_already_shipped', lang(array('string' => 'Order #{var:1} already has delivery note {var:2}.', 'vars' => array(($order_number !== '') ? $order_number : (string) $ships_order, (string) $shipped[0]['full_number']))));
-        }
+    if (($ship_to_id > 0) && ($ships_order <= 0)) {
+        api_fail_validation(lang('A shipping address belongs to an order: send ship_to_id with order_id, or with the invoice of an order.'), 'ship_to_id');
     }
 
+    // The order's notes: one for the whole order stands in the way of every
+    // address, one for an address of that address alone.
+    $order_waybills = erp_waybills_for_order($ships_order);
+    $check_note = function ($address_id) use ($order_waybills, $ships_order, $invoice_id) {
+        $shipped = erp_waybill_address_note($order_waybills, $address_id);
+
+        if ($shipped === null) {
+            return;
+        }
+
+        if (($invoice_id > 0) && ((int) $shipped['invoice_id'] === $invoice_id)) {
+            api_fail(409, 'invoice_already_shipped', lang(array('string' => 'Invoice {var:1} already has delivery note {var:2}.', 'vars' => array((string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1"), (string) $shipped['full_number']))));
+        }
+
+        $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $ships_order . "' LIMIT 1");
+
+        api_fail(409, 'order_already_shipped', lang(array('string' => 'Order #{var:1} already has delivery note {var:2}.', 'vars' => array(($order_number !== '') ? $order_number : (string) $ships_order, (string) $shipped['full_number']))));
+    };
+
+    $check_note(0);
+
     $data = $compose($read(false));
+
+    if ($ships_order > 0) {
+        $check_note((int) $data['ship_to_id']);
+    }
+
     $to_open = ((int) $data['account_id'] <= 0);
 
     $header = erp_waybill_header_build($data, !$to_open);
@@ -341,6 +377,7 @@ function erp_api_waybills_create($params)
     api_dry_run_stop('created', 'erp_waybill', array(
         'account_id' => (int) $data['account_id'],
         'order_id' => (int) ($data['order_id'] ?? 0),
+        'ship_to_id' => (int) ($data['ship_to_id'] ?? 0),
         'invoice_id' => (int) ($data['invoice_id'] ?? 0),
         'lines' => count($built['lines']),
     ));

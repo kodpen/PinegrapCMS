@@ -337,6 +337,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_places_taken();           // 11.0.348
 	upgrade_2026_11_0_block_rule_fixes_on_primary(); // 11.0.349
 	upgrade_2026_11_0_wtable_row_flow();        // 11.0.350
+	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
 
 }
 
@@ -12079,5 +12080,18 @@ function upgrade_2026_11_0_wtable_row_flow() {
 	}
 
 	install_note(lang('A Data table row that a flow adds for a form submission is deleted with the submission by its retention rule or an erasure. Rows added before are not changed.'));
+
+}
+
+// 11.0.351 - The shipping address of the order a delivery note is for
+// (ship_tos.id): an order sent to several addresses takes a note for each. 0
+// is a note bound to no address: typed by hand, for an invoice without an
+// order, for an order without an address, or written before this step. No note
+// is changed and idx_order serves the look for an order's notes.
+function upgrade_2026_11_0_erp_waybill_ship_to() {
+
+	install_add_column('erp_waybills', 'ship_to_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER order_id");
+
+	install_note(lang('An order sent to several addresses takes one delivery note for each address. The delivery notes already written are not changed.'));
 
 }

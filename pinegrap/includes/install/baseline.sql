@@ -3114,6 +3114,7 @@ CREATE TABLE `erp_waybills` (
   `full_number` varchar(32) NOT NULL DEFAULT '',
   `account_id` int(10) unsigned NOT NULL DEFAULT 0,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `ship_to_id` int(10) unsigned NOT NULL DEFAULT 0,
   `invoice_id` int(10) unsigned NOT NULL DEFAULT 0,
   `issue_date` date NOT NULL DEFAULT '0000-00-00',
   `ship_date` date NOT NULL DEFAULT '0000-00-00',

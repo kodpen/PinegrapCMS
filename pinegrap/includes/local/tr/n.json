@@ -2151,6 +2151,7 @@
     "No limits set": "Sınır yok",
     "No line is linked to a product, so stock and cost are unchanged.": "Hiçbir satır bir ürüne bağlı değil; stok ve maliyet değişmedi.",
     "No line matches these filters.": "Bu filtrelere uyan satır yok.",
+    "No line of this order goes to that shipping address.": "Bu siparişin hiçbir satırı bu teslimat adresine gitmiyor.",
     "No lines": "Satır yok",
     "No lines yet. Add what the customer should send: a logo, texts, domain access.": "Henüz satır yok. Müşterinin göndermesi gerekenleri ekleyin: logo, metinler, alan adı erişimi.",
     "No link has been given.": "Henüz bağlantı verilmedi.",
