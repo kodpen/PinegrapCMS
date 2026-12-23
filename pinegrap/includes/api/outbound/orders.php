@@ -1897,15 +1897,25 @@ function mp_order_take_stock($matched, $order_ref = '') {
 			// The guard above makes the flag and the warning happen once per
 			// product, as a web order's (order_completion.php): a product
 			// already out of stock is not announced again by every order.
-			if ((mysqli_affected_rows(db::$con) > 0) && function_exists('create_notification')) {
+			if (mysqli_affected_rows(db::$con) > 0) {
 
-				create_notification(array(
-					'action'     => 'out_stock',
-					'type'       => 'warning',
-					'title'      => $product['name'],
-					'product_id' => $product_id,
-					'user'       => 'system'
-				));
+				if (function_exists('pg_page_cache_mark_dirty')) {
+
+					pg_page_cache_mark_dirty();
+
+				}
+
+				if (function_exists('create_notification')) {
+
+					create_notification(array(
+						'action'     => 'out_stock',
+						'type'       => 'warning',
+						'title'      => $product['name'],
+						'product_id' => $product_id,
+						'user'       => 'system'
+					));
+
+				}
 
 			}
 

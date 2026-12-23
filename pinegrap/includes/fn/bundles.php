@@ -454,6 +454,19 @@ function pg_bundle_ids_containing($product_id)
 }
 
 /**
+ * Whether a bundle's new stock turns its out of stock mark. Pure.
+ *
+ * @param int|string $was_flagged products.out_of_stock before the refresh
+ * @param int        $inventory   1 while the bundle tracks stock
+ * @param int        $quantity
+ * @return bool
+ */
+function pg_bundle_sold_out_flips($was_flagged, $inventory, $quantity)
+{
+    return ((string) $was_flagged === '1') !== (((int) $inventory === 1) && ((int) $quantity <= 0));
+}
+
+/**
  * Recompute one bundle's cached stock and price from its components and
  * write what changed. A stock change is announced like any other
  * (pg_product_stock_changed(), source 'bundle'); a price change is recorded
@@ -506,6 +519,12 @@ function pg_bundle_refresh($bundle_id)
 
     if ($price_changed) {
         pg_price_history_record($bundle_id, 'panel');
+    }
+
+    // Sold out or back on sale with its products: the stored lists say the
+    // other, whichever visitor, job or panel write moved them.
+    if (pg_bundle_sold_out_flips($bundle['out_of_stock'], $stock['inventory'], $stock['inventory_quantity']) && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
     }
 
     if ($stock_changed) {
