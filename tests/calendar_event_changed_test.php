@@ -114,6 +114,15 @@ function test_calendar_event_changed_is_asked_where_events_are_saved()
 
 		pg_assert_true(($read !== false) && ($follow !== false) && ($read < $follow), $file . ' reads the messages, saves, then moves them');
 	}
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$start = strpos($source, 'function ws_change_write_calendar_event(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+	$read = strpos($body, 'pg_calendar_event_messages_waiting($id)');
+	$write = strpos($body, 'UPDATE calendar_events SET');
+	$follow = strpos($body, 'pg_calendar_event_messages_follow($id, $waiting_messages)');
+
+	pg_assert_true(($read !== false) && ($follow !== false) && ($read < $write) && ($write < $follow), 'an approved change reads the messages, saves, then moves them');
 }
 
 // A series with separate places made smaller after places were sold kept the

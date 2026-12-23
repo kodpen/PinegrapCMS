@@ -7186,8 +7186,15 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         $parts[] = $column . " = '" . e($value) . "'";
     }
 
+    // The reminders that wait for the event go with it to its new time.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
+
     db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $id . "' LIMIT 1");
+
+    pg_calendar_event_messages_follow($id, $waiting_messages);
 
     // Translate on save, as the event screen does.
     pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);

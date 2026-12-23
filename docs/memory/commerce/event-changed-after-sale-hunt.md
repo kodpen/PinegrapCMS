@@ -7,7 +7,7 @@ module: calendar_event_changed
 ## What happens to a reminder that waits for the event?
 - A profile "before/after a reserved event" writes its campaign when the order is placed, with the start of that day. Nothing looked at the event again, so holders were sent to the old day, or to a deleted event.
 - The event is deleted, or its date is removed from the series or cut off by a shorter one: `email_campaign_job.php` marks the campaign `cancelled` before it sends and writes a log line (`pg_calendar_event_messages_cancel_gone()`).
-- The event is moved on Edit Event or through the API: the waiting campaign's start is worked out again from the new one (`pg_calendar_event_messages_waiting()` before the write, `pg_calendar_event_messages_follow()` after). A start changed by hand is not touched; one already sent is not repeated.
+- The event is moved on Edit Event, through the API or by a change approved in the Workspace: the waiting campaign's start is worked out again from the new one (`pg_calendar_event_messages_waiting()` before the write, `pg_calendar_event_messages_follow()` after). A start changed by hand is not touched; one already sent is not repeated.
 - An unpublished event keeps its reminders and tickets: off the site is not cancelled.
 
 ## What do the holder and the door see?
