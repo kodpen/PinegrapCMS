@@ -12,7 +12,12 @@ description: What the ERP account form's contact search answers: names and compa
 
 ## What of a contact not linked yet?
 - A picked contact, one a refused save carries and one `add_erp_account.php?contact_id=N` names is read by the same function: a clerk without the contacts right sees name and company, no user, picture or order count. The form is then filled with the account's name alone (`erp_account_data_names_only()`), and from the order's own billing block when an order opened it and the viewer has the commerce right.
-- A new account saved with a contact gets its empty e-mail, phone and address from it, for every viewer and after the checks (`erp_account_data_filled_from_contact()`): a refused save shows only what was typed. The address moves whole with its country, and not when a tax number was typed for another country. The tax number is never filled, the form says so. Editing fills nothing; the API fills nothing.
+- A new account saved with a contact gets from it every field the form took before and the clerk left empty: e-mail, phone, address with country, tax number, tax office (`erp_account_data_filled_from_contact()`), for every viewer and after the checks, so a refused save shows only what was typed. Name and taxpayer type stand on the form already. Editing fills nothing; the API fills nothing.
+- Address and tax number belong to a country: the contact's country comes with them while the form still holds the store's and neither was typed; a country the clerk chose stays and nothing of another one is taken. The address moves whole. The tax office is not put beside another number than the contact's.
+
+## What if the contact's value would be refused?
+- It stays out and the account is created: the clerk was not shown the value and could not correct it. An invalid e-mail address or postcode is left empty.
+- A tax number that fails its country's check, or that another active account has, is left out with a warning on Accounts; the sentence names neither the number nor the other account. A number that was filled is asked at VIES like a typed one (`erp_account_vat_answer()`).
 - Linking and unlinking leave a line with both numbers on the site log and the audit trail (`erp_account_contact_log()`), from `erp_account_link_contact()` and from an account created with a contact, whoever creates it.
 
 ## How is it tested?
