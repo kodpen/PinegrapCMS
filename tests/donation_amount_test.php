@@ -80,6 +80,17 @@ function test_donation_amount_boxes_refuse()
 	pg_assert_contains("pg_donation_amount_unreadable(\$_POST['donations'][\$order_item['id']])", $express, 'a row of express order');
 }
 
+// The storefront button sends no amount: a donation is added at its price,
+// and one without a price is refused.
+function test_add_to_cart_writes_no_zero_donation()
+{
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_to_cart.php');
+	$guard = strpos($src, 'if (pg_catalog_product_open_amount($stock_row)) {');
+	$add = strpos($src, 'add_order_item($product_id, $quantity, $donation_amount,');
+
+	pg_assert_true(($guard !== false) && ($add !== false) && ($guard < $add), 'refused before the line is written');
+}
+
 // The counter has no amount box: a donation is sold at its price or refused.
 function test_counter_donation()
 {
