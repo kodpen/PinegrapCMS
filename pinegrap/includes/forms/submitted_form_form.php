@@ -1419,6 +1419,29 @@ function pg_submitted_form_status_row($label, $value)
 }
 
 /**
+ * The Summary card's line naming the submission's contact, as the submitted
+ * forms list names it: a link for a viewer who may open the contact, else
+ * the name alone. Pure but for lang().
+ *
+ * @param int    $contact_id  0 for a submission without a contact
+ * @param string $name
+ * @param bool   $may_open    pg_can_open_contact()
+ * @return string  HTML, '' without a contact
+ */
+function pg_submitted_form_contact_row($contact_id, $name, $may_open)
+{
+    if ((int) $contact_id < 1) {
+        return '';
+    }
+
+    $name = (trim((string) $name) === '') ? '[' . lang('No Name') . ']' : trim((string) $name);
+
+    return pg_submitted_form_status_row(lang('Contact'), $may_open
+        ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $contact_id . '">' . h($name) . '</a>'
+        : h($name));
+}
+
+/**
  * A card of the status column. Pure.
  *
  * @param string $title  Plain text

@@ -150,3 +150,43 @@ function test_design_template_large_text_rows_that_ran_over_give_way()
 	$css = (string)_tpl_threads_tpl('pinegrap-law')['assets']['css'];
 	pg_assert_contains('(min-width:768px) and (max-width:47.99rem){.plw-matter.plw-matter{', $css, 'law: the matters open their columns by the text size too');
 }
+
+// The rows of the inner pages that ran over at 24 px text: the class that
+// lets each give way, and the two narrow-window rules of a template's own.
+function test_design_template_large_text_inner_rows_that_ran_over_give_way()
+{
+	$wanted = array(
+		'pinegrap-appstudio' => '/^tpl-large-fit$/',
+		'pinegrap-bikeshop' => '/border-4 border-dark tpl-large-wrap$/',
+		'pinegrap-bookshop' => '/^tpl-large-fit$/',
+		'pinegrap-boutique' => '/link-body-emphasis tpl-large-wrap$/',
+		'pinegrap-charity' => '/mt-auto tpl-large-wrap$/',
+		'pinegrap-cityhall' => '/^fw-semibold tpl-large-fit$/',
+		'pinegrap-courses' => '/^flex-grow-1 tpl-large-fit$/',
+		'pinegrap-gym' => '/ pgy-focus$/',
+		'pinegrap-hotel' => '/gap-2 mb-4 tpl-large-wrap$/',
+		'pinegrap-launch' => '/ plx-column-buy$/',
+		'pinegrap-music' => '/^tpl-large-fit$/',
+		'pinegrap-pharmacy' => '/^prx-price text-nowrap fw-semibold text-end$/',
+		'pinegrap-photo' => '/flex-shrink-0 tpl-large-fit$/',
+		'pinegrap-planetarium' => '/mb-2 tpl-large-wrap$/',
+		'pinegrap-restaurant' => '/^prt-price text-nowrap /',
+		'pinegrap-skiresort' => '/^psk-price text-nowrap /',
+		'pinegrap-theatre' => '/py-2 border-bottom tpl-large-wrap$/',
+		'pinegrap-travel' => '/^flex-grow-1 pt-1 tpl-large-fit$/',
+		'pinegrap-zoo' => '/tpl-large-fit tpl-large-wrap/',
+	);
+	foreach ($wanted as $id => $pattern) {
+		$tpl = _tpl_threads_tpl($id);
+		$classes = array();
+		foreach (_tpl_threads_trees($tpl) as $tree) {
+			foreach (_tpl_threads_nodes($tree) as $node) $classes[] = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
+		}
+		pg_assert_true(count(preg_grep($pattern, $classes)) > 0, "$id: $pattern");
+	}
+	// A window of the usual 16 px text is never this narrow.
+	foreach (array('pinegrap-carrental' => 14.99, 'pinegrap-gym' => 14.99, 'pinegrap-launch' => 19.99) as $id => $rem) {
+		pg_assert_contains('@media (max-width:' . $rem . 'rem){.p', (string)_tpl_threads_tpl($id)['assets']['css'], "$id: its rule for a narrow window");
+		pg_assert_true($rem * 16 < 320, "$id: not at 320 px and 16 px text");
+	}
+}

@@ -87,19 +87,26 @@ function pg_membership_account_page_url()
 
 /**
  * What a members' page tells the signed-in account whose membership ended:
- * the end date, and the way to the account page. Pure but for lang().
+ * the end date, the way to the account page, and to the order that sold it,
+ * from which it can be bought again. Pure but for lang().
  *
  * @param mixed  $expiration_date 'Y-m-d', the account's own
  * @param string $account_url     pg_membership_account_page_url()
+ * @param string $order_number    pg_order_access_last_order()
+ * @param string $order_url       '' for no order
  * @return string HTML
  */
-function pg_membership_page_ended_message($expiration_date, $account_url)
+function pg_membership_page_ended_message($expiration_date, $account_url, $order_number = '', $order_url = '')
 {
     $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
     $message = h(lang(array('string' => 'Access denied. The page that you requested requires membership. Your membership ended on {var:1}. Please contact us for more information.', 'vars' => $date)));
 
     if ((string) $account_url !== '') {
         $message .= ' <a class="pg-error-link" href="' . h($account_url) . '">' . h(lang('View your membership status')) . '</a>';
+    }
+
+    if ((string) $order_url !== '') {
+        $message .= (((string) $account_url !== '') ? '.' : '') . ' ' . pg_order_access_order_link_html($order_number, $order_url);
     }
 
     return $message;

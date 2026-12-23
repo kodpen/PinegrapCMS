@@ -545,7 +545,9 @@ function pg_label_aras_shipment_error($shipment)
         return lang('Aras Kargo needs the name, address, district, province and phone number of the shipping address.');
     }
 
-    return '';
+    // ReceiverAddress is one field with no second line. The WSDL names no
+    // length for it; 250 characters is what this driver sends at most.
+    return pg_address_carrier_limit_error('Aras Kargo', pg_label_aras_field($recipient, 'address_1'), pg_label_aras_field($recipient, 'address_2'), 250);
 }
 
 /**
@@ -587,7 +589,7 @@ function pg_label_aras_order($shipment, $account, $code)
         'TradingWaybillNumber' => $order_number,
         'InvoiceNumber'        => $order_number,
         'ReceiverName'         => mb_substr($field($recipient, 'name'), 0, 100),
-        'ReceiverAddress'      => mb_substr(trim($field($recipient, 'address_1') . ' ' . $field($recipient, 'address_2')), 0, 250),
+        'ReceiverAddress'      => trim($field($recipient, 'address_1') . ' ' . $field($recipient, 'address_2')),
         'ReceiverPhone1'       => pg_label_aras_phone($field($recipient, 'phone')),
         'ReceiverCityName'     => $field($recipient, 'state'),
         'ReceiverTownName'     => pg_label_recipient_district($recipient),

@@ -45,3 +45,15 @@ function test_packing_slip_address_no_comma_before_empty_state()
 	pg_assert_true(strpos($source, "h(\$ship_to['city']) . ', ' . h(\$ship_to['state'])") === false, 'recipient: comma before an empty state');
 	pg_assert_true(strpos($source, "h(ORGANIZATION_CITY) . ', ' . h(ORGANIZATION_STATE)") === false, 'organization: comma before an empty state');
 }
+
+// An address line takes 255 characters: it wraps inside its half of the slip
+// instead of squeezing the shipping method beside it or running off the paper.
+function test_packing_slip_address_long_line_wraps_in_its_half()
+{
+	$source = packing_slip_address_source();
+
+	pg_assert_same(1, preg_match('/\.slip_addresses td\s*\{([^}]*)\}/', $source, $rule), 'a rule for the address block');
+	pg_assert_contains('overflow-wrap: anywhere', $rule[1] ?? '');
+	pg_assert_contains('width: 50%', $rule[1] ?? '');
+	pg_assert_contains('<table class="slip_addresses"', $source);
+}

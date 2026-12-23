@@ -385,7 +385,7 @@ $request_facts = function ($kind = 'service', $class = 'row row-cols-2 row-cols-
 $person_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $portrait, $people) {
     $t = $people[$n];
     return $col(array(
-        $el('article', 'd-flex gap-3 h-100 p-3 bg-body-tertiary border-start border-4 border-dark', lang('Staff Member'), array(
+        $el('article', 'd-flex gap-3 h-100 p-3 bg-body-tertiary border-start border-4 border-dark tpl-large-wrap', lang('Staff Member'), array(
             $image($portrait($t['name'], 192), $t['name'], 'flex-shrink-0', array('_attrs' => array($attr('width', '96'), $attr('height', '96'), $attr('loading', 'lazy')))),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $t['name'], 'pbs-display h5 text-uppercase mb-1'),

@@ -445,6 +445,12 @@ function _apply_shopping_cart_bindings(&$node, $context)
         }
     }
 
+    // The row's picture says the name the store shows: designs bind it to
+    // __item_name, which is the product's code.
+    if (($bindings['src'] ?? '') === '__item_image' && ($bindings['alt'] ?? '') === '__item_name') {
+        $node['props']['_bindings']['alt'] = '__item_short_description';
+    }
+
     // ── remove_from_cart action — universal per-row remove ─────────────
     // Designer wires `_bindings.action='remove_from_cart'` on any clickable
     // element inside the cart loop_area. Handler is element-aware:
@@ -456,6 +462,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
     // The per-row token `^^__item_remove_url^^` is substituted later by
     // the loop renderer with the actual CSRF-tokenized remove URL.
     if (isset($bindings['action']) && $bindings['action'] === 'remove_from_cart') {
+        _eo_name_remove_link($node);
         if (isset($node['type']) && $node['type'] === 'content'
             && isset($node['props']['contentType']) && $node['props']['contentType'] === 'link') {
             $node['props']['href'] = '^^__item_remove_url^^';
@@ -1934,6 +1941,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
                 '__item_remove_url'        => h($item['remove_url']),
+                // The accessible name of the row's remove link (_eo_name_remove_link()).
+                '__item_remove_label'      => h(pg_sw_remove_label(pg_product_store_name($item['short_description'], $item['name']))),
                 // Discount tokens — empty when no discount applies (auto-
                 // hides strike-through via CSS :empty rule). When discount
                 // is active, designer can strike+colour these to show savings.
@@ -3528,7 +3537,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.
     $_eo_cod_html = ($total_cents > 0) ? pg_sms_cod_field_html() : '';
-    $payment_html = ($total_cents > 0)
+    // A line paid again later needs a method at a total of 0 too.
+    $payment_html = ($total_cents > 0 || pg_payment_order_recurring((int)($_SESSION['ecommerce']['order_id'] ?? 0)))
         ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html) . $_eo_cod_html
         : '<div class="alert alert-info mb-3">' . h(lang('No payment is required for this order.')) . '</div>';
 

@@ -483,10 +483,87 @@ function pg_sw_finish_hide_empty($html, $kind)
 {
     if (!is_string($html) || strpos($html, 'pg-hide-if-empty') === false) return $html;
     $wait = ($kind === 'catalog_item_view' && strpos($html, 'pgCivVariants.push(') !== false);
-    $out  = pg_sw_hide_empty_fields($html, null, $wait);
+    $out  = pg_sw_finish_drop_tabs($html, pg_sw_hide_empty_fields($html, null, $wait));
     $rule = '<style>[data-pg-empty-wait][hidden]{display:none!important}</style>';
     if ($wait && strpos($out, 'pg-hide-if-empty') !== false && strpos($out, $rule) === false) $out = $rule . $out;
     return $out;
+}
+
+// Bootstrap tabs whose marked pane went: a tab pane with pg-hide-if-empty
+// and an id that $before (the markup the empty elements were judged in)
+// holds and $after no longer does takes its trigger along, with the li or
+// .nav-item around it. When it was the open one, the first tab left opens;
+// the last pane of a tab set takes the empty menu and frame with it. A pane
+// that waits for a variant is still in $after and keeps its tab.
+function pg_sw_finish_drop_tabs($before, $after)
+{
+    if ($before === $after || strpos($before, 'tab-pane') === false) return $after;
+    if (!preg_match_all('#<[a-z][a-z0-9]*\b[^>]*\bclass="[^"]*\btab-pane\b[^"]*"[^>]*>#i', $before, $panes)) return $after;
+    foreach ($panes[0] as $pane) {
+        if (!_pg_sw_finish_tag_has_class($pane, 'pg-hide-if-empty') || !preg_match('#\sid="([^"]+)"#', $pane, $m)) continue;
+        if (strpos($after, ' id="' . $m[1] . '"') !== false) continue;
+        $to = preg_quote('#' . $m[1], '~');
+        if (!preg_match('~<(a|button)\b[^>]*\s(?:data-bs-target|href)="' . $to . '"[^>]*>~i', $after, $t, PREG_OFFSET_CAPTURE)) continue;
+        $tag   = strtolower($t[1][0]);
+        $start = $t[0][1];
+        $from  = $start + strlen($t[0][0]);
+        if (preg_match('#<(li|div)\b[^>]*>\s*$#i', substr($after, 0, $start), $holder, PREG_OFFSET_CAPTURE)
+            && (strtolower($holder[1][0]) === 'li' || _pg_sw_finish_tag_has_class($holder[0][0], 'nav-item'))) {
+            $tag   = strtolower($holder[1][0]);
+            $start = $holder[0][1];
+            $from  = $start + strlen(rtrim($holder[0][0]));
+        }
+        $close = pg_sw_closing_tag($after, $tag, $from);
+        if ($close === null) continue;
+        $after = substr($after, 0, $start) . substr($after, $close[1]);
+
+        // The menu the trigger stood in: the last .nav opened before it.
+        if (!preg_match_all('#<([a-z][a-z0-9]*)\b[^>]*\bclass="(?:[^"]*\s)?nav(?:\s[^"]*)?"[^>]*>#i', substr($after, 0, $start), $navs, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) continue;
+        $nav       = end($navs);
+        $nav_from  = $nav[0][1] + strlen($nav[0][0]);
+        $nav_close = pg_sw_closing_tag($after, strtolower($nav[1][0]), $nav_from);
+        if ($nav_close === null || $nav_close[0] < $start) continue;
+
+        $menu = substr($after, $nav_from, $nav_close[0] - $nav_from);
+        if (preg_match('#<(?:a|button)\b[^>]*\sdata-bs-toggle="(?:tab|pill)"[^>]*>#i', $menu, $first, PREG_OFFSET_CAPTURE)) {
+            if (!_pg_sw_finish_tag_has_class($pane, 'active')) continue;
+            $open   = $first[0][0];
+            $opened = _pg_sw_finish_tag_add_classes($open, 'active');
+            $opened = (strpos($opened, ' aria-selected="') !== false)
+                ? preg_replace('#\saria-selected="[^"]*"#', ' aria-selected="true"', $opened, 1)
+                : substr($opened, 0, -1) . ' aria-selected="true">';
+            $after = substr_replace($after, $opened, $nav_from + $first[0][1], strlen($open));
+            if (preg_match('~\s(?:data-bs-target|href)="#([^"]+)"~', $open, $m)
+                && preg_match('~<[a-z][a-z0-9]*\b[^>]*\sid="' . preg_quote($m[1], '~') . '"[^>]*>~i', $after, $next, PREG_OFFSET_CAPTURE)) {
+                $shown = _pg_sw_finish_tag_add_classes($next[0][0], _pg_sw_finish_tag_has_class($next[0][0], 'fade') ? 'show active' : 'active');
+                $after = substr_replace($after, $shown, $next[0][1], strlen($next[0][0]));
+            }
+            continue;
+        }
+
+        // No tab left: the menu goes, and the frame behind it when it holds
+        // nothing any more.
+        $rest = substr($after, $nav_close[1]);
+        if (preg_match('#^\s*<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\btab-content\b[^"]*"[^>]*>#i', $rest, $frame)
+            && ($end = pg_sw_closing_tag($rest, strtolower($frame[1]), strlen($frame[0]))) !== null
+            && trim(substr($rest, strlen($frame[0]), $end[0] - strlen($frame[0]))) === '') {
+            $rest = substr($rest, $end[1]);
+        }
+        $after = substr($after, 0, $nav[0][1]) . $rest;
+    }
+    return $after;
+}
+
+// Whether an opening tag's class attribute holds $class.
+function _pg_sw_finish_tag_has_class($open, $class)
+{
+    return preg_match('#\sclass="([^"]*)"#', $open, $m) && in_array($class, preg_split('/\s+/', trim($m[1])), true);
+}
+
+// An opening tag with $classes added to its class attribute.
+function _pg_sw_finish_tag_add_classes($open, $classes)
+{
+    return preg_replace('#(\sclass="[^"]*)"#', '$1 ' . $classes . '"', $open, 1);
 }
 
 // The finish pass of one widget's markup. What the renderer published for

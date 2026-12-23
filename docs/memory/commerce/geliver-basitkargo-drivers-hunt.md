@@ -1,6 +1,6 @@
 ---
 name: geliver-basitkargo-drivers-hunt
-description: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address cut to 200 characters, what read clean against both public references, what was left
+description: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address limit of 200 characters, what read clean against both public references, what was left
 module: shipping
 ---
 
@@ -8,7 +8,7 @@ module: shipping
 - `includes/shipping/geliver.php` and `includes/shipping/basitkargo.php` whole, except the webhook readers (`carrier-webhook-hunt.md`) and the shared layer (`carrier-api-hunt.md`, `shipment-labels-hunt.md`). Both were held against the public references fetched that day (docs.geliver.io `llms-full.txt`, basitkargo.com/api). Tests: `tests/carrier_label_geliver_test.php`, `tests/carrier_label_basitkargo_test.php`.
 
 ## What was fixed?
-- Basit Kargo: an address (lines 1 and 2 joined) over 200 characters was refused on every create; its order rule takes 11 to 200. Now cut on a character (`carrier-label-basitkargo-body.md`).
+- Basit Kargo: an address (lines 1 and 2 joined) over 200 characters was refused on every create; its order rule takes 11 to 200. Now the shop is told before the call (`carrier-label-basitkargo-body.md`).
 
 ## What was read clean?
 - Geliver: the shipment body (phone +90 and ten digits, plate as `cityCode`, district first, sizes cm/kg without trailing zeros, order total minor units / 100, TRY as TL), the offer pick and the asked service (refused, never another service bought), the offer wait, the purchase and its unclear cases, the read-again for the barcode, the label host check, cancel, track and its status map, rate quotes (rounded, not cut), the token test.
