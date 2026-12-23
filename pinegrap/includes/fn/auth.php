@@ -4846,7 +4846,7 @@ function pg_session_store_report()
         $place = pg_session_store_place((string) ini_get('session.save_handler'), (string) ini_get('session.save_path'), sys_get_temp_dir());
 
         if (pg_session_store_reported($place, time()) === 0) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'The server could not keep a visitor\'s session, so nobody can sign in or send a form. Check that the folder is writable and its disk is not full ({var:1}). This is written at most once a day.',
                 'vars'   => $place,
             )), 'SYSTEM');
@@ -4860,7 +4860,7 @@ function pg_session_store_report()
 
 /**
  * When the last day's Site Log line about this place was written. The place is
- * looked for rather than the sentence, which is in the visitor's language.
+ * looked for rather than the sentence, whose language a setting changes.
  *
  * @param string $place pg_session_store_place()
  * @param int    $now
