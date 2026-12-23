@@ -2143,7 +2143,8 @@ function ws_app_reads_channel($reader, $channel)
  * a discussion, or in a private channel that lets it be asked, brings it in
  * for that request, so the owner of its application need not be in the room.
  * The words stay the application's own message; the reader only answers
- * whether they may be written there. Never through inspection: the work is
+ * whether they may be written there. A disabled account is neither of the
+ * two: nothing is written in its name. Never through inspection: the work is
  * carried on by whichever screen asks for it, and a private channel an
  * administrator opened for inspection in that session must not let anybody
  * in, so each is asked the way an application's reader is
@@ -2158,6 +2159,9 @@ function ws_app_reads_channel($reader, $channel)
  */
 function ws_assistant_writer($owner, $asker, $channel)
 {
+    $owner = (is_array($owner) && pg_user_id_is_disabled((int) ($owner['id'] ?? 0))) ? null : $owner;
+    $asker = (is_array($asker) && pg_user_id_is_disabled((int) ($asker['id'] ?? 0))) ? null : $asker;
+
     // A talk with an assistant is answered through its one person alone
     // (assistant_talk_ask.php).
     if (function_exists('ws_talk_answer_writer') && ws_channel_is_assistant_talk($channel)) {

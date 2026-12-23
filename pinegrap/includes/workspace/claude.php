@@ -351,6 +351,12 @@ function ws_claude_missing()
             $missing[] = lang('The application chosen for Claude is not active.');
         }
 
+        // The API refuses the key of a disabled owner, so no answer could
+        // come back.
+        if (pg_user_id_is_disabled((int) $app['owner_user_id'])) {
+            $missing[] = lang('The account that owns the application chosen for Claude is disabled.');
+        }
+
         $lacking = array_diff(ws_claude_required_scopes(), $app['scopes']);
 
         if (!empty($lacking)) {

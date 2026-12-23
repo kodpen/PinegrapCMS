@@ -2296,6 +2296,7 @@
     "The account keeps as many passkeys as it may": "Hesapta olabilecek en fazla geçiş anahtarı var",
     "The account may only read this property, so the sitemap was not submitted.": "Hesap bu mülkü yalnız okuyabiliyor, bu yüzden site haritası gönderilmedi.",
     "The account must sign in again.": "Hesabın yeniden oturum açması gerekiyor.",
+    "The account that owns the application chosen for Claude is disabled.": "Claude için seçilen uygulamanın sahibi olan hesap devre dışı.",
     "The account that owns this application cannot edit this folder.": "Bu uygulamanın sahibi olan hesabın bu klasörde düzenleme yetkisi yok.",
     "The account that owns this application is no longer available.": "Bu uygulamanın sahibi olan hesap artık kullanılamıyor.",
     "The account that owns this application may not create calendars.": "Bu uygulamanın sahibi olan hesap takvim oluşturamaz.",
