@@ -702,6 +702,7 @@ description: Generated from the module field of the memory files: each includes/
 - `update`: [[ca-store-choice]], [[disk-full-backup-hunt]], [[integrity-beta-build-update]], [[migration-screen]], [[software-repair-hunt]], [[update-backup-resumable]], [[update-replace-window]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]], [[updated-while-open-hunt]], [[vendor-api-update-file-unavailable]], [[vendor-api-update-two-signatures]]
 - `user_list`: [[user-list-folder-filters]], [[user-screens-names-and-dates]]
 - `user_list_edit`: [[list-table-quick-edit-users]]
+- `user_number`: [[user-number]]
 - `user_picker`: [[user-picker-search]]
 - `user_write`: [[api-users-write-checks]], [[import-users-hunt]], [[rights-changed-while-signed-in-hunt]], [[two-people-one-record-hunt]], [[user-write]], [[users-hunt]]
 - `var_chips`: [[variable-chips]]
