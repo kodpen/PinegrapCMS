@@ -250,10 +250,22 @@ if (!$_POST) {
         $kvkk = pg_legal_kvkk_settings();
         $register_opts['kvkk_consent'] = pg_legal_kvkk_consent_given($_POST['legal_kvkk'] ?? null, $kvkk['consent']);
 
+        // An account opened mails the address typed for it, so how many one
+        // address may open is limited. An error marked here comes back with
+        // the form; only an account that was opened is counted, so a
+        // mistyped password costs the visitor nothing.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
+        if (pg_visitor_write_throttled('account', false)) {
+            $register_form->mark_error('', lang('Too many submissions. Please try again later.'));
+        }
+
         $registered = pg_member_register($register_form, $register_opts);
 
         // if an error does not exist
         if ($registered['ok']) {
+
+            pg_visitor_write_throttled('account');
 
             // The welcome e-mail, when the registration widget names a page
             // for it (the posted widget, else the site's live one).

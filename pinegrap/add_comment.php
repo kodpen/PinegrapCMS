@@ -207,6 +207,8 @@ if ($sent_already_id > 0) {
     go(pg_comment_return_url(pg_safe_redirect_path($send_to), $sent_already_id, false) . '#' . $form_names['anchor']);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
 // if CAPTCHA is enabled then validate CAPTCHA
 if (CAPTCHA == TRUE) {
     validate_captcha_answer($liveform);
@@ -621,6 +623,15 @@ if (
 // if there is not a name to save, then save anonymous
 if ($name == '') {
     $name = 'Anonymous';
+}
+
+// Every comment rings the staff (bell, device, e-mail), so what one address
+// may send in a while is limited. Counted here, once every check has passed
+// and before the attachment is stored; the form comes back with what was
+// typed.
+if (pg_visitor_write_throttled('comment')) {
+    $liveform->add_error(lang('Too many comments in a short time. Try again in a few minutes.'));
+    go(pg_safe_redirect_path($liveform->get_field_value('send_to')) . '#' . $form_names['anchor']);
 }
 
 $file_id = 0;
