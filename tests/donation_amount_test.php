@@ -103,3 +103,12 @@ function test_counter_donation()
 	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
 	pg_assert_same(false, strpos($api, "=== 'donation') ? 0"), 'POST /orders writes no donation of 0');
 }
+
+// The old cart page answers its amount boxes as express order does.
+function test_old_cart_page_refuses_amounts()
+{
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/shopping_cart.php');
+
+	pg_assert_contains('pg_donation_amount_refusal($typed_donation, $donation_amount', $src, 'quick add');
+	pg_assert_contains("pg_donation_amount_unreadable(\$_POST['donations'][\$order_item['id']])", $src, 'a row');
+}

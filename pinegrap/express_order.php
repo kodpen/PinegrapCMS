@@ -448,12 +448,6 @@ if ($order_submitted == false) {
 
         // if this order item is a donation
         if (isset($_POST['donations'][$order_item['id']]) == true) {
-            // A text with no figure in it is no amount: the gift stays as it is.
-            if (pg_donation_amount_unreadable($_POST['donations'][$order_item['id']])) {
-                $liveform->mark_error('donations[' . $order_item['id'] . ']', lang('Please enter an amount.'));
-                continue;
-            }
-
             // read the amount as typed (1.250,00 / 1,250.00 / 1250,5)
             $donation_amount = pg_parse_amount($_POST['donations'][$order_item['id']]);
             
@@ -462,18 +456,21 @@ if ($order_submitted == false) {
             // figure the box was filled with keeps the stored amount.
             $donation_amount = pg_market_cart_typed_minor($donation_amount, $order_item['price']);
             
-            // An amount past what a line holds is refused, the gift kept.
-            if (pg_parse_amount($_POST['donations'][$order_item['id']]) > 0) {
-                $donation_refusal = pg_donation_amount_refusal($_POST['donations'][$order_item['id']], max(1, $donation_amount));
+            // A text with no figure is no amount, and one past what a line holds
+            // is refused: the gift stays as it is.
+            $donation_refusal = '';
 
-                if ($donation_refusal !== '') {
-                    $liveform->mark_error('donations[' . $order_item['id'] . ']', $donation_refusal);
-                    continue;
-                }
+            if (pg_donation_amount_unreadable($_POST['donations'][$order_item['id']])) {
+                $donation_refusal = lang('Please enter an amount.');
+            } elseif (pg_parse_amount($_POST['donations'][$order_item['id']]) > 0) {
+                $donation_refusal = pg_donation_amount_refusal($_POST['donations'][$order_item['id']], max(1, $donation_amount));
             }
 
+            if ($donation_refusal !== '') {
+                $liveform->mark_error('donations[' . $order_item['id'] . ']', $donation_refusal);
+
             // if donation is less than or equal to 0, then remove order item from order
-            if ($donation_amount <= 0) {
+            } elseif ($donation_amount <= 0) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
                 
