@@ -147,6 +147,14 @@ function test_office_three_people_leaving_the_page_asks()
 	pg_assert_contains('!(fileEdit && (fileEdit.saving || fileEditDirty()))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the file window');
 }
 
+function test_office_three_people_deleted_version_says_so()
+{
+	$versions = office_three_people_part('/assets/js/workspace.js', 'fileVersions: function (', "\n        // Every picture in the conversation");
+	pg_assert_contains("t('file_versions_gone')", $versions);
+	pg_assert_contains('disabled: !version.url', $versions);
+	pg_assert_contains("'file_versions_gone'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php'));
+}
+
 // A file renamed or written over while a save was being built.
 function test_office_three_people_save_meets_a_file_moved_meanwhile()
 {

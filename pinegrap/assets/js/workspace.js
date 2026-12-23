@@ -21385,11 +21385,12 @@
                 (data.versions || []).forEach(function (version) {
                     items.push({
                         icon: 'bi-file-earmark',
-                        label: version.name + ' · ' + version.time + (version.by ? ' · ' + t('file_versions_by', version.by) : ''),
+                        // The name last: it is the same in most rows, and a
+                        // narrow menu cuts the row's end.
+                        label: [version.time, version.url ? '' : t('file_versions_gone'), version.by ? t('file_versions_by', version.by) : '', version.name].filter(Boolean).join(' · '),
+                        disabled: !version.url,
                         action: function () {
-                            if (version.url) {
-                                window.open(version.url, '_blank', 'noopener');
-                            }
+                            window.open(version.url, '_blank', 'noopener');
                         }
                     });
                 });
