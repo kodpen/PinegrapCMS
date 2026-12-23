@@ -594,10 +594,13 @@ $enquiry_widgets = array(
                 $detail(lang('Budget'), '', lang('Budget'), $bound($sample_budget, 'budget')),
                 $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
                 array(
-                    $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Mood board or floor plan'))),
-                    $el('dd', 'col-sm-8 text-break', lang('Documents'), array(
-                        $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                            '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
+                    $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Mood board or floor plan'))),
+                        $el('dd', 'col-sm-8 text-break', lang('Documents'), array(
+                            $span('mood-board.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
+                            $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+                                '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
+                        )),
                     )),
                 ),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))

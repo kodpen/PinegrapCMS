@@ -296,7 +296,8 @@ $private_widgets = array(
                 $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
                 $detail(lang('Name'), '', lang('Name'), $guest_name(), true),
                 $detail(lang('Company'), 'pg-hide-if-empty', lang('Company'), $bound(lang('Sample Company'), 'company')),
-                $detail(lang('Seating plan or menu ideas'), 'pg-hide-if-empty text-break', lang('Documents'), array(
+                $detail(lang('Seating plan or menu ideas'), 'text-break', lang('Documents'), array(
+                    $span('seating-plan.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                     $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                 ), true),

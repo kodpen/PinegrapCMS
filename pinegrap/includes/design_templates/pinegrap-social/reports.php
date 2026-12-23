@@ -399,8 +399,10 @@ $report_list = function ($page_key, $form_key, $view_key, $direction, $ipp, $fil
 // A detail of a report's card: the label, then the value's nodes.
 $report_fact = function ($label, $children, $class = '') use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class), $label, $children),
+        )),
     );
 };
 // A long text the report carries, in a soft box that leaves when empty.

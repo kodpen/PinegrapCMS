@@ -5133,7 +5133,7 @@ $widgets['topic_aside'] = array(
                 $el('dl', 'mb-3', lang('Facts'), array(
                     $fact(lang('Board'), array($link($topic['board'], '#', 'link-body-emphasis', array(),
                         array_merge($page_link('board', array('board' => 'board')), array('_bindings' => array('text' => 'board', 'href' => '__page_link')))))),
-                    $fact(lang('Status'), array($span($topic['status'], '', lang('Status'), $bind('status')))),
+                    $fact(lang('Status'), array($span($topic['status'], 'pg-field-value', lang('Status'), $bind('status'))), true),
                     $fact(lang('Posted'), array($span(lang('2 days ago'), '', lang('Time'), $bind_date('submitted_date_and_time', 'relative')))),
                     $fact(lang('Last activity'), array($span(lang('2 hours ago'), '', lang('Time'), $bind_date('newest_activity_date_and_time', 'relative')))),
                     $fact(lang('Last reply by'), array($span($topic['replier'], 'pg-field-value', lang('Name'), $bind('newest_comment_name'))), true),
@@ -6368,7 +6368,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

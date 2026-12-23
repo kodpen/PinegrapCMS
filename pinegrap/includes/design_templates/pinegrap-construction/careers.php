@@ -549,6 +549,7 @@ $career_widgets = array(
                                         $detail(lang('Experience'), '', lang('Experience'), $bound($experience_choices[2], 'experience')),
                                         $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
                                         $detail(lang('CV'), 'text-break', lang('CV'), array(
+                                            $span('cv.pdf', 'pg-field-value d-none', lang('Value'), $bind('cv')),
                                             $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
                                         ), true),

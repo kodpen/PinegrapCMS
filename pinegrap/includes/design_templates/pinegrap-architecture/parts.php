@@ -823,9 +823,9 @@ $enquiry_band = function () use ($el, $heading, $para, $link, $container, $row, 
 $project_facts = function ($sample_key = 'courtyard_house') use ($el, $span, $bind, $projects, $project_types, $locations, $services, $project_stages) {
     $p = $projects[$sample_key];
     $fact = function ($label, $text, $token, $name) use ($el, $span, $bind) {
-        return $el('div', '', $name, array(
+        return $el('div', 'pg-hide-if-empty', $name, array(
             $el('dt', '', lang('Label'), array(), array('text' => $label)),
-            $el('dd', '', $name, array($span($text, '', $name, $bind($token)))),
+            $el('dd', '', $name, array($span($text, 'pg-field-value', $name, $bind($token)))),
         ));
     };
     return $el('dl', 'pg-arch-facts border-top mb-0', lang('Project Facts'), array(

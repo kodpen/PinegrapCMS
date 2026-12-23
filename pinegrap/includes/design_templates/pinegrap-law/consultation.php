@@ -447,14 +447,19 @@ $application_row = function () use ($el, $span, $icon, $bind, $person_name) {
 // nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 // A file the record carries, as a link that opens it.
-$file_link = function ($field, $sample) use ($link) {
-    return array($link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-        '_bindings' => array('href' => $field, 'text' => $field))));
+$file_link = function ($field, $sample) use ($link, $span, $bind) {
+    return array(
+        $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
+        $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+            '_bindings' => array('href' => $field, 'text' => $field))),
+    );
 };
 
 // A record's page (a consultation, an application): the not-found notice,
@@ -792,6 +797,7 @@ $consultation_widgets = array(
                             $detail(lang('Applicant'), '', lang('Applicant'), $person_name(), true),
                             $detail(lang('Sent'), '', lang('Sent'), array_merge(array('text' => lang('Date')), $bind('submitted_date_and_time'))),
                             $detail(lang('Profile link'), 'text-break', lang('Link'), array(
+                                $span('https://example.com/profile', 'pg-field-value d-none', lang('Value'), $bind('profile_link')),
                                 $link('https://example.com/profile', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                     '_bindings' => array('href' => 'profile_link', 'text' => 'profile_link'))),
                             ), true),
