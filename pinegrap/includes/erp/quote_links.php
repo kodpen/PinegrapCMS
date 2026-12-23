@@ -436,7 +436,7 @@ function erp_quote_panel_sign($quote_id, $png, $signer_name, $shown_hash, $user_
     }
 
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'), 'record' => null);
+        return array('success' => false, 'error' => erp_tx_error(), 'record' => null);
     }
 
     $stored = null;
@@ -537,7 +537,7 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
     // statement: a plain read before it would fix the snapshot, and a quote
     // saved while this request waits would be signed by its old lines.
     if (!erp_tx_begin()) {
-        return $refuse(lang('Could not start a database transaction.'));
+        return $refuse(erp_tx_error());
     }
 
     $stored = null;

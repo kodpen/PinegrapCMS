@@ -206,7 +206,7 @@ if (!$_POST) {
     // saw it, and the whole thing is one transaction so a failed issue rolls
     // the save back too.
     if (!erp_tx_begin()) {
-        $liveform->mark_error('_error', lang('Could not start a database transaction.'));
+        $liveform->mark_error('_error', erp_tx_error());
         go($self_url);
     }
 

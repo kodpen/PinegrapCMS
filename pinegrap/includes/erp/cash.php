@@ -760,7 +760,7 @@ function erp_post_receipt($data)
     $exchange_rate = ($currency === $base) ? 1.0 : (float) ($data['exchange_rate'] ?? 0);
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The till, then the invoice, before the account (erp_lock_rows()): a
@@ -883,7 +883,7 @@ function erp_post_receipt($data)
         // Once a foreign invoice is paid off, the base-currency sides no longer
         // agree by whatever the rate did between issue and receipt; the gap is
         // posted here, in the same transaction as the receipt that closed it.
-        if (($currency !== $base) && erp_fx_auto_diff()) {
+        if (erp_fx_auto_diff()) {
             $status_now = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
 
             if (($status_now === 'paid') && !erp_fx_post_difference($invoice, (int) $shared['created_by'])) {
@@ -1007,7 +1007,7 @@ function erp_post_transfer($data)
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Both tills at once: two transfers in opposite directions would each
@@ -1272,7 +1272,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
     $invoice_ids = array_column(erp_txn_settlements($ledger_id), 'invoice_id');
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The till before its movement (erp_lock_rows()): a receipt being saved

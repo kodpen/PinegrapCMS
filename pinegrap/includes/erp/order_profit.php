@@ -1006,6 +1006,12 @@ function erp_order_profit_run($time_left, $enabled = null)
         return array('reason' => 'off', 'done' => 0);
     }
 
+    // The costs are kept in the base: none is read while the shop's move to
+    // another one is half way through them.
+    if (pg_base_move_erp_refusal() !== '') {
+        return array('reason' => 'more', 'done' => 0);
+    }
+
     $rates = erp_order_profit_rates();
     $columns = erp_order_profit_order_columns();
     $done = 0;

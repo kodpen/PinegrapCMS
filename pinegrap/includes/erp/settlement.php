@@ -1069,7 +1069,7 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
     $invoice_id = (int) $settlement['invoice_id'];
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The invoice before its allocation, as every other step takes them.
@@ -1108,7 +1108,7 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
  */
 function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
 {
-    if (strtoupper(trim((string) $currency)) === erp_base_currency()) {
+    if (erp_document_in_base(array('currency' => $currency, 'exchange_rate' => db_value("SELECT exchange_rate FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
         return true;
     }
 
@@ -1249,7 +1249,7 @@ function erp_settlement_allocate($data)
     $cash_account_id = (int) db_value("SELECT cash_account_id FROM erp_cash_transactions WHERE id = '" . $till_id . "' LIMIT 1");
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // The till before its movement (erp_lock_rows()): a receipt being saved
@@ -1321,7 +1321,7 @@ function erp_settlement_allocate($data)
 
     // A foreign invoice that is paid off now carries the gap between what was
     // invoiced and what was collected in the base currency.
-    if (($currency !== $base) && erp_fx_auto_diff()) {
+    if (erp_fx_auto_diff()) {
         $status_now = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
         if (($status_now === 'paid') && !erp_fx_post_difference($invoice, $created_by)) {
             $error = erp_db_error();

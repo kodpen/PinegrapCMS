@@ -629,7 +629,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $header_sql = "
@@ -856,7 +856,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $invoice = db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
@@ -1161,7 +1161,7 @@ function erp_invoice_draft_delete($invoice_id)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $invoice = db_item("SELECT id, status FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
@@ -1225,7 +1225,7 @@ function erp_invoice_create_manual($data)
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $saved = erp_invoice_draft_save($data, 0);

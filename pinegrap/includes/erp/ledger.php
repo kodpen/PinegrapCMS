@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_erp.php');
+
 /**
  * Run a statement without ending the request when it fails.
  *
@@ -69,7 +71,12 @@ function erp_db_error()
  * only one of them reset would leave the next posting in the request believing
  * a transaction was already open when none was.
  *
- * @return bool
+ * Nothing is entered while the shop moves to another base currency and the
+ * books are not carried over yet: every writer of an amount comes through
+ * here, and its record is read under a lock that lasts as long as the entry
+ * (pg_base_move_erp_refusal()).
+ *
+ * @return bool  false with the reason in erp_tx_error()
  */
 function erp_tx_begin()
 {
@@ -79,11 +86,34 @@ function erp_tx_begin()
         if (!@mysqli_begin_transaction(db::$con)) {
             return false;
         }
+
+        $refusal = pg_base_move_erp_refusal(true);
+
+        if ($refusal !== '') {
+            @mysqli_rollback(db::$con);
+            erp_lock_refused($refusal);
+
+            return false;
+        }
     }
 
     $GLOBALS['_erp_tx_depth'] = $depth + 1;
 
     return true;
+}
+
+/**
+ * Why erp_tx_begin() said no: the refusal it left, else that the database
+ * did not open a transaction.
+ *
+ * @return string  plain text
+ */
+function erp_tx_error()
+{
+    $refusal = (string) ($GLOBALS['_erp_refusal'] ?? '');
+    $GLOBALS['_erp_refusal'] = '';
+
+    return ($refusal !== '') ? $refusal : lang('Could not start a database transaction.');
 }
 
 /**
