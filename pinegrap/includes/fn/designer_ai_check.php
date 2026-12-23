@@ -380,8 +380,8 @@ function pg_design_ai_check_findings($found, $known)
     };
 
     // Resolved as the router answers a visitor: a page in the Recycle Bin
-    // or an archived folder, or a file in the Recycle Bin, leads nowhere
-    // (pg_link_seo_verdict()).
+    // or an archived folder, a file in the Recycle Bin, or a product or
+    // product group off sale leads nowhere (pg_link_seo_verdict()).
     $resolve = function ($address) use ($maps, $env, $languages) {
         $parsed = pg_link_parse($address, $env);
 
