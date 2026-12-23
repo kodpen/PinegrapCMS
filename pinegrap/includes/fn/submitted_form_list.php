@@ -559,7 +559,8 @@ function pg_submitted_form_list_page_pick($state)
  * form's order.
  *
  * @param string[] $page_ids
- * @return array list of array('id', 'page_id', 'name', 'label', 'form_name')
+ * @return array list of array('id', 'page_id', 'name', 'label', 'form_name',
+ *               'options' => list of array('label', 'value'))
  */
 function pg_submitted_form_list_field_rows($page_ids)
 {
@@ -589,6 +590,22 @@ function pg_submitted_form_list_field_rows($page_ids)
         $fields[] = $row;
     }
 
+    // The options a field offers, for a filter that names one of them.
+    $options = array();
+    $result = db_q(
+        "SELECT form_field_id, label, value FROM form_field_options
+        WHERE page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")
+        ORDER BY sort_order, id",
+        $page_ids);
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $options[(string) $row['form_field_id']][] = array('label' => (string) $row['label'], 'value' => (string) $row['value']);
+    }
+
+    foreach ($fields as $index => $field) {
+        $fields[$index]['options'] = $options[(string) $field['id']] ?? array();
+    }
+
     return $fields;
 }
 
@@ -602,7 +619,8 @@ function pg_submitted_form_list_field_rows($page_ids)
  * @param string[] $page_ids the checked pages, in the list's order
  * @param array    $fields   pg_submitted_form_list_field_rows()'s answer
  * @return array list of array('id', 'page_id', 'name', 'label',
- *               'fields' => page id => field id)
+ *               'fields' => page id => field id,
+ *               'options' => page id => the field's options)
  */
 function pg_submitted_form_list_field_boxes($page_ids, $fields)
 {
@@ -627,11 +645,13 @@ function pg_submitted_form_list_field_boxes($page_ids, $fields)
                     'page_id' => $page_id,
                     'name' => (string) $field['name'],
                     'label' => (string) $field['label'],
-                    'fields' => array());
+                    'fields' => array(),
+                    'options' => array());
             }
 
             if (!isset($boxes[$index[$key]]['fields'][$page_id])) {
                 $boxes[$index[$key]]['fields'][$page_id] = (string) $field['id'];
+                $boxes[$index[$key]]['options'][$page_id] = $field['options'] ?? array();
             }
         }
     }
@@ -641,7 +661,8 @@ function pg_submitted_form_list_field_boxes($page_ids, $fields)
 
 /**
  * The field filters as conditions by page: each box with a value asks every
- * page of the box for a stored value of its own field holding the text.
+ * page of the box for a stored value of its own field holding the text, or
+ * being the option the text names (pg_submitted_form_list_field_option()).
  * Pure.
  *
  * @param array $boxes pg_submitted_form_list_field_boxes()'s answer
@@ -660,7 +681,8 @@ function pg_submitted_form_list_field_filters($boxes, $state)
         }
 
         foreach ($box['fields'] as $page_id => $field_id) {
-            $condition = pg_submitted_form_list_field_condition($field_id, $value);
+            $condition = pg_submitted_form_list_field_condition($field_id, $value,
+                pg_submitted_form_list_field_option($box['options'][$page_id] ?? array(), $value));
 
             if (!isset($filters[(string) $page_id])) {
                 $filters[(string) $page_id] = array('sql' => array(), 'params' => array());
@@ -1250,17 +1272,59 @@ function pg_submitted_form_list_waiting($user, $now)
 }
 
 /**
+ * The stored values a filter text names when it is one of the field's
+ * options, by its value or its text, without case; none for any other text.
+ * An option is often a part of another one ("Satisfied" of "Dissatisfied",
+ * 1 of 10), so a named one is asked for as itself. Pure.
+ *
+ * @param array  $options list of array('label', 'value')
+ * @param string $value   the filter text
+ * @return string[]
+ */
+function pg_submitted_form_list_field_option($options, $value)
+{
+    // The default lower case and the Turkish one ("Iğdır" is "ığdır").
+    $forms = function ($text) {
+        $text = trim((string) $text);
+
+        return ($text === '') ? array() : array(mb_strtolower($text, 'UTF-8'), mb_strtolower(strtr($text, array('I' => 'ı', 'İ' => 'i')), 'UTF-8'));
+    };
+    $text = $forms($value);
+    $found = array();
+
+    foreach ((array) $options as $option) {
+        $stored = (string) ($option['value'] ?? '');
+
+        if (($stored !== '') && !in_array($stored, $found, true)
+            && (array_intersect($text, $forms($stored)) || array_intersect($text, $forms($option['label'] ?? '')))) {
+            $found[] = $stored;
+        }
+    }
+
+    return $found;
+}
+
+/**
  * The condition a field's filter value puts on a submitted form: one of its
- * stored values holds the text. A condition, not a join: a check box group
+ * stored values holds the text, or is one of $exact when the text names an
+ * option. A condition, not a join: a check box group
  * keeps one form_data row per ticked box, and a join listed and counted a
  * form once for every row the text matched. Pure.
  *
- * @param int    $field_id
- * @param string $value the filter text
+ * @param int      $field_id
+ * @param string   $value the filter text
+ * @param string[] $exact pg_submitted_form_list_field_option()'s answer
  * @return array array('sql' => condition, 'params' => its values)
  */
-function pg_submitted_form_list_field_condition($field_id, $value)
+function pg_submitted_form_list_field_condition($field_id, $value, array $exact = array())
 {
+    if ($exact) {
+        return array(
+            'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data IN (' . implode(', ', array_fill(0, count($exact), '?')) . '))))',
+            'params' => array_merge(array((string) (int) $field_id), array_values($exact)),
+        );
+    }
+
     return array(
         'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data LIKE ?)))',
         'params' => array((string) (int) $field_id, pg_list_like_pattern((string) $value)),

@@ -526,3 +526,26 @@ function test_submitted_form_list_older_empty()
 	pg_assert_contains('start_month=3&amp;start_day=5&amp;start_year=2026&amp;stop_month=12&amp;stop_day=23&amp;stop_year=2026', $html);
 	pg_assert_contains('list_tab=T1', $html);
 }
+
+// A filter that names an option asks for that option: "Satisfied" listed the
+// "Dissatisfied" answers too, and 1 on a 0 to 10 scale every 10.
+function test_submitted_form_list_field_filter_names_an_option()
+{
+	$fields = array(
+		array('id' => '5', 'page_id' => '30', 'name' => 'mood', 'label' => 'Mood', 'form_name' => 'Survey', 'options' => array(
+			array('label' => 'Satisfied', 'value' => 'Satisfied'), array('label' => 'Dissatisfied', 'value' => 'Dissatisfied'))),
+		array('id' => '9', 'page_id' => '31', 'name' => 'mood', 'label' => 'Mood', 'form_name' => 'Survey', 'options' => array(
+			array('label' => 'Satisfied', 'value' => 'S'))),
+	);
+	$boxes = pg_submitted_form_list_field_boxes(array('30', '31'), $fields);
+	$filters = pg_submitted_form_list_field_filters($boxes, array('form_field_5' => ' satisfied'));
+
+	pg_assert_same(array('5', 'Satisfied'), $filters['30']['params'], 'the option itself, without case');
+	pg_assert_same(array('9', 'S'), $filters['31']['params'], 'on another page of the form by that page\'s stored value');
+	pg_assert_same(false, strpos($filters['30']['sql'][0], 'LIKE'), 'no part match');
+
+	$filters = pg_submitted_form_list_field_filters($boxes, array('form_field_5' => 'satis'));
+	pg_assert_same(array('5', pg_list_like_pattern('satis')), $filters['30']['params'], 'any other text is searched inside the answers');
+	pg_assert_same(array(), pg_submitted_form_list_field_option(array(array('label' => '', 'value' => '')), ''), 'no text names nothing');
+	pg_assert_same(array('Iğdır'), pg_submitted_form_list_field_option(array(array('label' => 'Iğdır', 'value' => 'Iğdır')), 'ığdır'), 'the Turkish lower case');
+}
