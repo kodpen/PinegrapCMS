@@ -21,6 +21,8 @@ module: ecommerce, commission_list
 
 ## What does the Commissions screen show?
 - `pg_commission_list_cancelled_badge(orders.status)`: a "Cancelled order" badge beside the status on the commissions list and beside the order number on the recurring profiles list, for every status (a paid one is seen for clawback). Totals stay by status; no separate total.
+- An order refunded without a cancel: "Refunded order" or "Partly refunded order" beside the status and in Edit Commission's Summary (`pg_commission_list_refunded_badge()`, PR #18823); the commission itself does not move.
+- View Order and its print name the commission's status beside its amount (`pg_commission_order_status_label()`): before, a voided one read as owed.
 - It reads `orders.status`, so commissions of orders cancelled before the upgrade are marked although their status did not move (no backfill).
 
 ## Which schema and edges?
