@@ -2355,16 +2355,22 @@ function pg_contact_display_name($first_name, $last_name, $nickname = '')
 }
 
 /**
- * The name a contact is shown by in a heading or a list row: the full name,
- * else the company, else the e-mail address ('' when it has none of them).
- * A contact created from a user account has only the e-mail address. Pure.
+ * The one name of a contact on the panel, in a heading, a list row, a search
+ * result, a picker or a notice: the full name, else the company, else the
+ * e-mail address ('' when it has none of them). A contact created from a user
+ * account has only the e-mail address. Pure.
+ *
+ * A reader who may not be shown the address gets a row read without it: the
+ * name then ends at the company. Public pages use pg_contact_display_name().
  *
  * @param array $contact first_name, last_name, company, email_address
  * @return string unescaped
  */
 function pg_contact_heading_name($contact)
 {
-    foreach (array(trim(($contact['first_name'] ?? '') . ' ' . ($contact['last_name'] ?? '')), $contact['company'] ?? '', $contact['email_address'] ?? '') as $name) {
+    $full = trim((string) ($contact['first_name'] ?? '')) . ' ' . trim((string) ($contact['last_name'] ?? ''));
+
+    foreach (array($full, $contact['company'] ?? '', $contact['email_address'] ?? '') as $name) {
         $name = trim((string) $name);
 
         if ($name !== '') {

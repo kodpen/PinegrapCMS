@@ -877,6 +877,7 @@ function local_sale_customer()
     $customer['contact_id'] = (int) ($customer['contact_id'] ?? 0);
     $customer['account_id'] = (int) ($customer['account_id'] ?? 0);
     $customer['label'] = (string) ($customer['label'] ?? '');
+    $customer['name'] = (string) ($customer['name'] ?? $customer['label']);
 
     if (($customer['contact_id'] <= 0) && ($customer['account_id'] <= 0)) {
         return null;
@@ -926,7 +927,7 @@ function local_sale_set_customer($contact_id, $account_id)
         return local_sale_fail(lang('That customer could not be found.'));
     }
 
-    $label = $customer['label'];
+    $label = $customer['name'];
     $_SESSION['ecommerce']['local_sale_customer'] = $customer;
 
     return local_sale_ok(lang(array('string' => 'Customer: {var:1}', 'vars' => array($label))), array('customer_changed' => true, 'level' => 'info'));
@@ -1510,7 +1511,7 @@ function local_sale_render_customer($user)
 
     return '<div class="pg-sale-cust">'
         . '<span class="pg-sale-av is-picked" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
-        . '<span class="pg-sale-who"><b>' . h($customer['label']) . '</b><small>' . h(implode(' · ', array_filter($sub, 'strlen'))) . '</small></span>'
+        . '<span class="pg-sale-who"><b>' . h($customer['name']) . '</b><small>' . h(implode(' · ', array_filter(array_diff($sub, array($customer['name'])), 'strlen'))) . '</small></span>'
         . '<button type="button" class="btn btn-sm btn-text theme-secondary no-submit" data-sale-cust="change">' . lang('Change') . '</button>'
         . '<button type="button" class="btn btn-sm btn-text theme-secondary no-submit" data-sale-cust="clear" aria-label="' . h(lang('Remove the customer')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'
         . '</div>';
