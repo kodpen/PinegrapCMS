@@ -20,7 +20,7 @@ module: designer
 ## What does a new template do?
 - Nothing for the shared rules. A flex row with a price, a badge or a picture at its end takes one of the two classes.
 - `tpl-large-wrap` first: it puts the text under its icon or picture. `tpl-large-fit` alone in a column narrower than about 12rem (an icon and a heading in a `col-lg-3`) fits the window but breaks the words letter by letter: look at the picture, not only at the number.
-- A rule of the template's own for a narrow window is `@media (max-width:14.99rem)` (360 px at 24 px text) or `19.99rem` (480 px): at 16 px both lie under 320 px, so nothing moves. Launch (`plx-column-buy`), Gym (`pgy-focus`) and Car Rental (the receipt) have one.
+- A rule of the template's own for a narrow window is `@media (max-width:14.99rem)` (360 px at 24 px text) or `19.99rem` (480 px): at 16 px both lie under 320 px, so nothing moves. Launch (`plx-column-buy`), Gym (`pgy-focus`) and Car Rental (`pcr-quote`) have one, each on a class of its own: a template's CSS never names a block class (`pg-…`).
 - A sentence with a price in it, whose own class says `white-space:nowrap`, takes `text-nowrap` too: the shared rule then lets it wrap.
 - A block rule is not changed for this (it needs a row in `block-rule-fixes.md` and an upgrade step): law's matters list has its own `plw-matter` rule, which keeps the columns stacked until the window is 48rem wide.
 
