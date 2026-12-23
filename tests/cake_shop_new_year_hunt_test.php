@@ -70,3 +70,18 @@ function test_cake_shop_a_cutoff_still_ahead_is_accepted_at_checkout()
 	pg_assert_same('error', cake_shop_method_status($day, '', $ready), 'no last hour: the preparation days decide');
 	pg_assert_same('success', cake_shop_method_status($ready, '', $ready), 'ready on the day');
 }
+
+function test_cake_shop_a_closed_pickup_place_is_not_accepted_for_that_day()
+{
+	$day = date('Y-m-d', strtotime('+3 days'));
+
+	pg_assert_same('error', cake_shop_method_status($day, '', $day, true), 'the place is closed on the chosen day');
+	pg_assert_same('success', cake_shop_method_status($day, '', $day, false), 'the place is open');
+	pg_assert_same('success', cake_shop_method_status($day, date('Y-m-d H:i:s', time() + 3600), $day, true), 'a last hour set for that very day and place opens it');
+
+	// Every list and check of the day asks the same question.
+	$root = dirname(__DIR__) . '/pinegrap/';
+	foreach (array('shipping.php' => 2, 'get_shipping_method.php' => 2, 'shipping_address_and_arrival.php' => 1, 'includes/fn/forms.php' => 1) as $file => $count) {
+		pg_assert_same($count, substr_count((string) file_get_contents($root . $file), 'pg_stock_pickup_closed_on('), $file);
+	}
+}

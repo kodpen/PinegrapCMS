@@ -567,8 +567,9 @@ function get_shipping_method_content($properties) {
                         $delivery_date = $response['delivery_date'];
 
                         // If a delivery date could not be found, or it is after the requested arrival date,
+                        // or the pickup place is closed that day,
                         // then this shipping method is not valid, so remove it.
-                        if (!$delivery_date or $delivery_date > $arrival_date) {
+                        if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                             unset($shipping_methods[$key]);
                         }
                     }
@@ -1290,8 +1291,9 @@ function get_shipping_method_content($properties) {
                         $delivery_date = $response['delivery_date'];
 
                         // If a delivery date could not be found, or it is after the requested arrival date,
+                        // or the pickup place is closed that day,
                         // then this shipping method is not valid, so remove it.
-                        if (!$delivery_date or $delivery_date > $requested_arrival_date) {
+                        if (!$delivery_date or $delivery_date > $requested_arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $requested_arrival_date)) {
                             unset($shipping_methods[$key]);
                         }
                     }
