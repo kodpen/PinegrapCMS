@@ -238,10 +238,7 @@ pg_page_shell(array(
     <div class="row">
         <div class="col-12">
             <div class="d-flex justify-content-end mb-3">
-                <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                    <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                    <input type="search" class="form-ghost" data-pg-list-search="view_audit_log" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                </label>
+                ' . pg_list_table_search_box('view_audit_log') . '
             </div>
             <div class="mb-5" data-pg-audit-failed="' . h(lang('Query failed.')) . '" data-pg-audit-loading="' . h(lang('Loading...')) . '">
                 ' . pg_list_table_html($audit_view_source, $audit_view_page, lang('Audit trail')) . '
