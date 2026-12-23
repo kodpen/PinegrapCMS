@@ -262,7 +262,8 @@ function test_menu_item_form_edit_screen_orders_ties_by_id()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
 
-	pg_assert_contains('pg_menu_item_form_id_above(', $source, 'the position comes from the level order');
+	pg_assert_contains('pg_menu_item_form_stored(', $source, 'the form is drawn from the stored item');
+	pg_assert_contains("pg_menu_item_form_id_above(\$level_ids", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php'), 'the position comes from the level order');
 	pg_assert_same(0, preg_match('/AND \(sort_order < \?\)/', $source), 'no sort order comparison, which skips tied siblings');
 	pg_assert_same(0, preg_match('/ORDER BY sort_order\s*"/', $source), 'every level read breaks ties by id');
 }
@@ -357,4 +358,40 @@ function test_menu_item_form_delete_unseen_items()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
 	pg_assert_contains('name="items_under"', $source, 'the form carries the items it was drawn with');
 	pg_assert_true(strpos($source, 'pg_menu_item_unseen_ids(') < strpos($source, 'DELETE FROM menu_items'), 'asked before the delete');
+}
+
+// Two people on one item: a field this form did not move keeps what the
+// other one saved.
+function test_menu_item_form_keep_unmoved()
+{
+	$drawn = array('name' => 'News', 'parent_id' => '4', 'sort_order' => '7', 'link_page_id' => '12', 'link_url' => '', 'link_target' => 'Same Window', 'security' => '0', 'class' => '');
+	$post = array('name' => 'Blog', 'parent_id' => '4', 'sort_order' => '7', 'link_page_id' => '12', 'link_url' => '', 'link_target' => 'Same Window', 'class' => '');
+	$stored = array('name' => 'News', 'parent_id' => 0, 'sort_order' => '', 'link_page_id' => 0, 'link_url' => '/new', 'link_target' => 'New Window', 'security' => 1, 'class' => 'x');
+
+	$kept = pg_menu_item_form_keep_unmoved($post, json_encode($drawn), $stored);
+	pg_assert_same('Blog', $kept['name'], 'the field this form changed');
+	pg_assert_same('0', $kept['parent_id'], 'the place the other one gave it');
+	pg_assert_same('top', $kept['sort_order'], 'and its position there');
+	pg_assert_same('', $kept['link_page_id'], 'the link is one value: the page ...');
+	pg_assert_same('/new', $kept['link_url'], '... and the address');
+	pg_assert_same('New Window', $kept['link_target'], 'the window');
+	pg_assert_same('1', $kept['security'], 'the security switch');
+	pg_assert_same('x', $kept['class'], 'the classes');
+
+	$moved = pg_menu_item_form_keep_unmoved(array('parent_id' => '9', 'link_url' => '/mine', 'link_page_id' => '') + $post, json_encode($drawn), $stored);
+	pg_assert_same('9', $moved['parent_id'], 'a parent chosen here wins');
+	pg_assert_same('7', $moved['sort_order'], 'its position is the form\'s');
+	pg_assert_same('/mine', $moved['link_url'], 'a link typed here wins');
+
+	$placed = pg_menu_item_form_keep_unmoved(array('sort_order' => '8') + $post, json_encode($drawn), $stored);
+	pg_assert_same('top', $placed['sort_order'], 'a position on the level it left names nothing on the new one');
+	$placed = pg_menu_item_form_keep_unmoved(array('sort_order' => '8') + $post, json_encode($drawn), array('parent_id' => 4) + $stored);
+	pg_assert_same('8', $placed['sort_order'], 'a position chosen on the same level wins');
+
+	pg_assert_same($post, pg_menu_item_form_keep_unmoved($post, null, $stored), 'a form without the drawn values is saved as posted');
+	pg_assert_same($post, pg_menu_item_form_keep_unmoved($post, 'x', $stored), 'nor with values that cannot be read');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+	pg_assert_contains('name="item_was"', $source, 'the form carries the values it was drawn with');
+	pg_assert_true(strpos($source, 'pg_menu_item_form_keep_unmoved($_POST') < strpos($source, '$liveform->add_fields_to_session()'), 'kept before the form is checked');
 }
