@@ -1447,6 +1447,12 @@ function pg_audience_recompute($group_id, $budget)
         return null;
     }
 
+    // While the shop moves to another base currency, "Total spent" would
+    // compare orders and a bound of two bases.
+    if (pg_base_move_waits('orders')) {
+        return pg_audience_busy_answer();
+    }
+
     $group_id = (int) $group_id;
 
     // One pass of a group at a time: the job's tick, Refresh now and the

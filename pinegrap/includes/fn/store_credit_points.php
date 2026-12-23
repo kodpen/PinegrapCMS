@@ -103,13 +103,22 @@ function pg_credit_points_rate_for_input($stored)
  */
 function pg_credit_points_settings()
 {
+    $moved = pg_base_move_settings_rate('credit_points_per_unit');
+    $moved_smallest = pg_base_move_settings_rate('credit_points_smallest');
     $rate = (defined('ECOMMERCE_REWARD_PROGRAM') && ECOMMERCE_REWARD_PROGRAM) ? pg_config_text('credit_points_per_unit') : '';
     $smallest = pg_config_text('credit_points_smallest');
 
-    return pg_credit_points_settings_moved(array(
+    $settings = array(
         'rate'     => is_numeric($rate) ? max(0.0, (float) $rate) : 0.0,
         'smallest' => ctype_digit($smallest) ? (int) $smallest : 0,
-    ), pg_base_move_settings_rate(), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    );
+    $code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+
+    // Each by itself: one of them may have been saved since.
+    return array(
+        'rate'     => pg_credit_points_settings_moved($settings, $moved, $code)['rate'],
+        'smallest' => pg_credit_points_settings_moved($settings, $moved_smallest, $code)['smallest'],
+    );
 }
 
 /**

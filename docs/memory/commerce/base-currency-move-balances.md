@@ -24,7 +24,7 @@ module: base_move_balances
 | Payment's answer to an older cart | `pg_order_complete_gift_cards()` asks the rate first: that converts the cards and brings `applied_gift_cards.old_balance` in line; the job does it for the rest |
 | Checkout begun before the change | holds its cards: ends in the old base, the card is converted after it; without the lock the rate is times the move's |
 | Refund onto a card | new base; an order in a third currency not rebased yet is read times the move's rate (`pg_base_move_third_rate()`) |
-| Points, referral reward | settings still of the old base are converted when read, until a part named `settings` is through (`pg_base_move_settings_rate()`) |
+| Points, referral reward | a setting still as the copy has it is converted when read (`pg_base_move_settings_rate($name)`) |
 | Credit issued by a request begun before | converted right after it is written (`pg_base_move_request_card()`) |
 | Void, take-back, expiry, staff's balance | the card is converted first; a form opened before is refused with the new balance |
 | Commission set paid, daily commissions, renewals (`recurring_payment_job.php`) | the row or the profiles first; a renewal the service confirms later waits (`base-currency-move-priced-before.md`) |

@@ -28,6 +28,9 @@
  *   amounts  columns with an amount
  *   text     column => a name for the part: a text with amounts inside
  *   digest   those of 'text' the copy keeps only as their MD5
+ *   keep     a function (row) that answers what the copy holds of a row,
+ *            column => value, when that is not what the columns hold; null
+ *            leaves the row out
  *   read     column => expression it is read with
  *   from, where  a join and a condition for the rows
  *   touch    a column that gets the time of the write
@@ -107,13 +110,31 @@ function pg_base_move_copy_texts($table, array $rows)
  */
 function pg_base_move_copy_read($table, array $about, $keys = null)
 {
-    $key = $table . "." . ($about['key'] ?? 'id');
-    $select = array($key . " AS pg_key", (isset($about['by']) ? $table . "." . $about['by'] : "''") . " AS pg_by");
+    $select = array($table . "." . ($about['key'] ?? 'id') . " AS pg_key", (isset($about['by']) ? $table . "." . $about['by'] : "''") . " AS pg_by");
+
+    foreach (pg_base_move_copy_columns($about) as $column) {
+        $select[] = ($about['read'][$column] ?? $table . "." . $column) . " AS " . $column;
+    }
+
+    $result = db_q("SELECT " . implode(', ', $select) . pg_base_move_copy_from($table, $about, $keys) . (($keys === null) ? " ORDER BY pg_by, pg_key" : ""));
+
+    return ($result instanceof mysqli_result) ? $result : null;
+}
+
+/**
+ * The rows of pg_base_move_copy_read(), from FROM on. Pure but for escaping.
+ *
+ * @param string     $table
+ * @param array      $about
+ * @param array|null $keys
+ * @return string  SQL
+ */
+function pg_base_move_copy_from($table, array $about, $keys = null)
+{
     $where = isset($about['where']) ? array($about['where']) : array();
     $any = array();
 
     foreach (pg_base_move_copy_columns($about) as $column) {
-        $select[] = ($about['read'][$column] ?? $table . "." . $column) . " AS " . $column;
         $any[] = $table . "." . $column . (isset($about['text'][$column]) ? " <> ''" : " <> 0");
     }
 
@@ -123,12 +144,44 @@ function pg_base_move_copy_read($table, array $about, $keys = null)
 
     $where[] = ($keys === null)
         ? "(" . implode(" OR ", $any) . ")"
-        : $key . " IN (" . implode(', ', array_map('intval', $keys)) . ")";
+        : $table . "." . ($about['key'] ?? 'id') . " IN (" . implode(', ', array_map('intval', $keys)) . ")";
 
-    $result = db_q("SELECT " . implode(', ', $select) . " FROM " . ($about['from'] ?? $table) . " WHERE " . implode(' AND ', $where)
-        . (($keys === null) ? " ORDER BY pg_by, pg_key" : ""));
+    return " FROM " . ($about['from'] ?? $table) . " WHERE " . implode(' AND ', $where);
+}
 
-    return ($result instanceof mysqli_result) ? $result : null;
+/**
+ * How many rows of its tables a part would convert now, for the question
+ * before a move. Reads only.
+ *
+ * @param array $tables
+ * @return array  table => rows; a table without any, or not read, is missing
+ */
+function pg_base_move_copy_count(array $tables)
+{
+    $counts = array();
+
+    foreach ($tables as $table => $about) {
+        if (!pg_schema_has($table)) {
+            continue;
+        }
+
+        if (isset($about['keep'])) {
+            $result = pg_base_move_copy_read($table, $about);
+            $count = 0;
+
+            while (($result !== null) && ($row = mysqli_fetch_assoc($result))) {
+                $count += (call_user_func($about['keep'], $row) === null) ? 0 : 1;
+            }
+        } else {
+            $count = (int) db_value("SELECT COUNT(*)" . pg_base_move_copy_from($table, $about));
+        }
+
+        if ($count > 0) {
+            $counts[$table] = $count;
+        }
+    }
+
+    return $counts;
 }
 
 /**
@@ -177,10 +230,16 @@ function pg_base_move_copy_take($part, array $tables, $fits)
                 return (string) $table;
             }
 
+            $held = isset($about['keep']) ? call_user_func($about['keep'], $read) : $read;
+
+            if ($held === null) {
+                continue;
+            }
+
             $row = array((int) $read['pg_key']);
 
             foreach (pg_base_move_copy_columns($about) as $column) {
-                $row[] = (in_array($column, $about['digest'] ?? array(), true) && ($read[$column] !== null)) ? md5($read[$column]) : $read[$column];
+                $row[] = (in_array($column, $about['digest'] ?? array(), true) && ($held[$column] !== null)) ? md5($held[$column]) : $held[$column];
             }
 
             if (isset($about['by'])) {

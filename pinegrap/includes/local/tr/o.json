@@ -2786,6 +2786,7 @@
     "Orders fall on more than {var:1} days of this window. Ask for a shorter one, or by month.": "Bu aralıkta siparişler {var:1} günden fazlasına dağılıyor. Daha kısa bir aralık ya da aylık döküm isteyin.",
     "Orders from the site, the marketplaces and the counter show here.": "Siteden, pazaryerlerinden ve tezgâhtan gelen siparişler burada görünür.",
     "Orders from your account start at {var:1}. Add {var:2} more to place your order.": "Hesabınızdan verilen siparişler {var:1} tutarından başlar. Siparişinizi verebilmek için {var:2} daha ekleyin.",
+    "Orders in another currency": "Başka para birimindeki siparişler",
     "Orders keep shipping": "Siparişler kargoya verilmeye devam ediyor",
     "Orders of the member": "Üyenin siparişleri",
     "Orders of the product {var:1}": "{var:1} ürününün siparişleri",

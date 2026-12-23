@@ -87,6 +87,7 @@ function test_bell_row_module_of_every_known_action()
 		'webhook_scope'    => 'system',
 		'tax_rate_change'  => 'system',
 		'zone_whole_country' => 'system',
+		'base_currency_moved' => 'system',
 		'bundle_held'      => 'content',
 		'campaign_held'    => 'system',
 		'transfer_cancel_wait' => 'shop',

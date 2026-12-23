@@ -63,13 +63,16 @@ define('PG_BASE_MOVE_SETTLE_SECONDS', 10);
  * The parts of the move, in the order they run. A part joins the move by its
  * name here and its module base_move_<name>.php. The balances are first: a
  * request that needs one waits for it (pg_base_move_settle()). The catalogue
- * follows: until it is through the shop has the old figures.
+ * follows: until it is through the shop has the old figures. The settings
+ * are third, before what is worked out from them: a marketplace's price
+ * floor, which waits for 'erp', reads the cost rates. The visit figures are
+ * last, as they hold nothing back.
  *
  * @return array  names
  */
 function pg_base_move_parts()
 {
-    return array('balances', 'catalogue', 'orders', 'erp');
+    return array('balances', 'catalogue', 'settings', 'orders', 'erp', 'sums');
 }
 
 /**
@@ -559,7 +562,9 @@ function pg_base_move_turn($text, array $parts, array $ops)
  * Pure.
  *
  * @param array      $write  table, ids, was (column => value), set (column =>
- *                           value), key (the key column, 'id' without it),
+ *                           value), key (the key column, 'id' without it; ''
+ *                           for a row found by where alone, or the only one
+ *                           of its table: ids is array(0) then),
  *                           where (column => value the rows are found by
  *                           beside the key; not written)
  * @param array|null $extra  column, token, text
@@ -568,7 +573,7 @@ function pg_base_move_turn($text, array $parts, array $ops)
 function pg_base_move_write_query(array $write, $extra = null)
 {
     $key = $write['key'] ?? 'id';
-    $names = array_merge(array($write['table'], $key), array_keys($write['where'] ?? array()), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
+    $names = array_merge(array($write['table']), ($key === '') ? array() : array($key), array_keys($write['where'] ?? array()), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
 
     foreach ($names as $name) {
         if (preg_match('/^[a-z][a-z0-9_]*$/', (string) $name) !== 1) {
@@ -581,7 +586,7 @@ function pg_base_move_write_query(array $write, $extra = null)
     }
 
     $sets = array();
-    $where = array();
+    $where = ($key === '') ? array() : array($key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ")");
     $params = array();
 
     foreach ($write['set'] as $column => $value) {
@@ -607,7 +612,7 @@ function pg_base_move_write_query(array $write, $extra = null)
     }
 
     return array("UPDATE `" . $write['table'] . "` SET " . implode(', ', $sets)
-        . " WHERE " . $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND " . implode(' AND ', $where), $params);
+        . " WHERE " . implode(' AND ', $where), $params);
 }
 
 /**
@@ -643,8 +648,8 @@ function pg_base_move_missed_query(array $write, $extra = null)
 
     $key = $write['key'] ?? 'id';
 
-    return array("SELECT " . $key . " FROM `" . $write['table'] . "`
-        WHERE " . $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND " . $where . "NOT (" . implode(' AND ', $same) . ")", $params);
+    return array("SELECT " . (($key === '') ? '0' : $key) . " FROM `" . $write['table'] . "`
+        WHERE " . (($key === '') ? '' : $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND ") . $where . "NOT (" . implode(' AND ', $same) . ")", $params);
 }
 
 /**
@@ -911,6 +916,9 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS, $only = '')
         'vars' => array($move['old'], $move['new'], $move['rate']),
     )), 'SYSTEM');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_told.php');
+    pg_base_move_tell(pg_base_move_decode((string) pg_base_move_read()));
+
     return 'done';
 }
 
@@ -1116,16 +1124,40 @@ function pg_base_move_request_amount($amount, $refund = false)
 }
 
 /**
- * The rate by which an amount kept in a setting is still in the old base: an
- * open move whose part 'settings' is not through, read by a request that
- * counts in the new base. '' when settings are read as they are.
+ * A settings text (config_text) with amounts as the move found it, for a
+ * reader that needs them in the new base before the settings' part has
+ * written them. An amount still equal to the copy's is in the old base; one
+ * that differs was converted or saved since. The copy is asked before the
+ * setting itself, so a request that meets the end of the part between the two
+ * reads the converted setting.
  *
- * @return string
+ * @param string $name  the setting's name
+ * @return array|null  rate, code (the new base's), text (the copy); null when
+ *                     the setting is read as it is
  */
-function pg_base_move_settings_rate()
+function pg_base_move_settings_copy($name)
 {
     $move = pg_order_open_move();
 
-    return (($move !== null) && !array_key_exists('settings', $move['done']) && defined('BASE_CURRENCY_CODE')
-        && (pg_order_currency_code(BASE_CURRENCY_CODE) === $move['new'])) ? (string) $move['rate'] : '';
+    if (!pg_base_move_part_open($move, 'settings') || !defined('BASE_CURRENCY_CODE') || (pg_order_currency_code(BASE_CURRENCY_CODE) !== $move['new'])) {
+        return null;
+    }
+
+    $copy = pg_config_text('base_currency_move_settings_' . $name);
+
+    return ($copy === '') ? null : array('rate' => (string) $move['rate'], 'code' => (string) $move['new'], 'text' => $copy);
+}
+
+/**
+ * The rate by which one amount kept in a setting is still in the old base, ''
+ * when it is read as it is (pg_base_move_settings_copy()).
+ *
+ * @param string $name  a config_text name that holds nothing but the amount
+ * @return string
+ */
+function pg_base_move_settings_rate($name)
+{
+    $copy = pg_base_move_settings_copy($name);
+
+    return (($copy !== null) && ($copy['text'] === pg_config_text($name))) ? $copy['rate'] : '';
 }
