@@ -7,7 +7,7 @@ description: Magazine template publishing: the shared live rule and leak closure
 - Who may submit, the live rule on every public list and the story view, scheduling, structured data and the leak closures are the news ones ([[design-template-news-publishing]]). "Public" in the tests is every folder but `private` and `contributors`, so `registration` pages hold no story view.
 - Test 3 checks every story view's filter rows against the form's control names and the renderer's operators. A list whose filter names a missing field shows nothing, not drafts (#1299, [[form-list-filters-fail-closed]]).
 - Update Search Index needs a manager or above (`update_search_index.php`), else the daily job: the notes send editors to one. A story item indexes its whole page, More from the magazine and Most read too: a title also finds the story pages that listed it.
-- Feeds date and order stories by `submitted_timestamp` (`widgets.php`): an issue's stories reach feeds dated when sent. The staff notes say both.
+- Feeds date and order stories by the moment they went live ([[form-feed-item-dates]]); the structured data by the day they were sent. The staff notes say both.
 
 ## Which desk lists are there?
 - Waiting for review, Being edited (`In review`), With the writer (`Changes requested`), Scheduled to go live, Live but no publication time, Live now, Every story (the page's one paginated list, with a search over title, byline, section, status, issue and tags).
