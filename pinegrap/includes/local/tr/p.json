@@ -2317,6 +2317,7 @@
     "Please use the fallback form below to upload your files like in the olden days.": "Dosyalarınızı eski günlerdeki gibi yüklemek için lütfen aşağıdaki yedek formu kullanın.",
     "Please verify that you want to reinstall.": "Lütfen yeniden yüklemek istediğinizi doğrulayın.",
     "Please wait": "Lütfen bekleyin",
+    "Please write {var:1} as {var:2}, or as {var:3} if a fraction is meant.": "{var:1} değerini {var:2} olarak, kesir kastediyorsanız {var:3} olarak yazın.",
     "Please {var:1} first.": "Lütfen önce {var:1}.",
     "Please {var:1} to add your {var:2} or get notified when a {var:2} is added.": "{var:2|c} eklemek ya da yenilerinden haberdar olmak için lütfen {var:1}.",
     "Please {var:1} to add your {var:2}.": "{var:2|c} eklemek için lütfen {var:1}.",

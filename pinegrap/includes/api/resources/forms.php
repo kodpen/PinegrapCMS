@@ -3324,6 +3324,13 @@ function api_form_submission_create($params) {
 
 	}
 
+	// A number of the API has the point as its decimal mark on every site.
+	foreach ($fields as $i => $field) {
+
+		$fields[$i]['number_read'] = true;
+
+	}
+
 	pg_submitted_form_create_check($liveform, $fields, $id, $complete, $office_use_only_access, $pretty_urls, $given);
 
 	$errors = $liveform->field_error_texts();
