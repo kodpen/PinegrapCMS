@@ -112,6 +112,92 @@ function test_image_editor_look_apply_maps()
 	pg_assert_same(array(1, 2, 3, 4, 5, 6), $r['ids'], 'layers and ids stay');
 }
 
+// The canvas's own colour under a see-through gradient ground takes the
+// look's ground colour; where much of it shows, the stops take accents, so
+// a gradient that fades out in one colour does not vanish into the canvas.
+function test_image_editor_look_canvas_colour_under_gradient()
+{
+	$r = image_editor_look_node('var on = function (background, stops) { var d = M.clone(doc), out; d.artboard.background = background; d.artboard.grad = { kind: "linear", angle: 90, stops: stops }; out = M.lookApply(d, look); return [out.artboard.background].concat(out.artboard.grad.stops.map(function (s) { return s.color; })); };' . "\n"
+		. 'console.log(JSON.stringify({' . "\n"
+		. ' fades: on("#ffee00", [{ at: 0, color: "#123456" }, { at: 1, color: "#123456", alpha: 0 }]),' . "\n"
+		. ' faint: on("#ffee00", [{ at: 0, color: "#123456" }, { at: 1, color: "#654321", alpha: 0.9 }]),' . "\n"
+		. ' opaque: on("#ffee00", [{ at: 0, color: "#123456" }, { at: 1, color: "#654321" }]),' . "\n"
+		. ' none: on("transparent", [{ at: 0, color: "#123456" }, { at: 1, color: "#654321", alpha: 0 }])' . "\n"
+		. '}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same('#fafafa', $r['fades'][0], 'the canvas takes the ground');
+	pg_assert_true(($r['fades'][1] !== '#fafafa') && ($r['fades'][1] === $r['fades'][2]), 'a gradient fading out in one colour stays seen');
+	pg_assert_same('#fafafa', $r['faint'][0], 'a little seen through: the canvas takes the ground');
+	pg_assert_same('#fafafa', $r['faint'][1], 'and the largest stop too');
+	pg_assert_same('#ffee00', $r['opaque'][0], 'under an opaque gradient the colour stays');
+	pg_assert_same('#fafafa', $r['opaque'][1], 'and the first stop is the ground as before');
+	pg_assert_same('transparent', $r['none'][0], 'a canvas with no colour stays so');
+	pg_assert_same('#fafafa', $r['none'][1], 'its stops are mapped as before');
+}
+
+// The same under a shape that covers the whole board: by its opacity or its
+// gradient's stops; a photo over the board changes nothing.
+function test_image_editor_look_canvas_colour_under_shape()
+{
+	$r = image_editor_look_node('var on = function (set, look2) { var d = M.clone(doc), out; Object.assign(d.layers[0], { w: 1000, h: 600 }, set); out = M.lookApply(d, look2 || look); return [out.artboard.background, out.layers[0].color || null, out.layers[3].color]; };' . "\n"
+		. 'var dark = { id: "d", colors: ["#111111", "#f0f0f0", "#eeeeee", "#cccccc", "#ffffff"], head: look.head, body: look.body };' . "\n"
+		. 'console.log(JSON.stringify({' . "\n"
+		. ' half: on({ opacity: 0.5 }),' . "\n"
+		. ' faint: on({ opacity: 0.9 }),' . "\n"
+		. ' stops: on({ fill: "gradient", grad: { kind: "linear", angle: 0, stops: [{ at: 0, color: "#ff0000", alpha: 0.2 }, { at: 1, color: "#ff0000", alpha: 0.2 }] } }),' . "\n"
+		. ' thin: on({ opacity: 0.1 }, dark),' . "\n"
+		. ' solid: on({}),' . "\n"
+		. ' hidden: on({ opacity: 0.5, hidden: true }),' . "\n"
+		. ' photo: on({ type: "image", src: "a.png", opacity: 0.5 })' . "\n"
+		. '}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same('#fafafa', $r['half'][0], 'half seen through: the canvas takes the ground');
+	pg_assert_true($r['half'][1] !== '#fafafa', 'the shape an accent');
+	pg_assert_same(array('#fafafa', '#fafafa'), array_slice($r['faint'], 0, 2), 'a little seen through: both take the ground');
+	pg_assert_same('#fafafa', $r['stops'][0], 'the shape\'s see-through stops count too');
+	pg_assert_same('#f0f0f0', $r['thin'][2], 'a text is checked against the ground as seen, here nearly the canvas');
+	pg_assert_same('#0000aa', $r['solid'][0], 'under an opaque shape as before');
+	pg_assert_same('#0000aa', $r['hidden'][0], 'a hidden shape is not looked through');
+	pg_assert_same('#fafafa', $r['photo'][0], 'a photo is no ground: the canvas is mapped as before');
+}
+
+// A text over a see-through gradient is checked against what is seen where
+// it stands: at the faded end that is the canvas's colour.
+function test_image_editor_look_canvas_colour_text_at_its_place()
+{
+	$r = image_editor_look_node('var stops = [{ at: 0, color: "#123456" }, { at: 1, color: "#123456", alpha: 0 }];' . "\n"
+		. 'var on = function (set) { var d = M.clone(doc), out; d.layers = [d.layers[3], d.layers[4]]; d.layers[0].y = 0; d.layers[0].h = 40; d.layers[1].y = 560; set(d); out = M.lookApply(d, look); return out.layers.filter(function (l) { return l.type === "text"; }).map(function (l) { return l.color; }); };' . "\n"
+		. 'var shape = function (extra) { return function (d) { d.layers.unshift(Object.assign({ id: 9, type: "rect", x: 0, y: 0, w: 1000, h: 600, fill: "gradient", color: "#123456", grad: { kind: "linear", angle: 180, stops: stops } }, extra)); }; };' . "\n"
+		. 'console.log(JSON.stringify({' . "\n"
+		. ' down: on(function (d) { d.artboard.grad = { kind: "linear", angle: 180, stops: stops }; }),' . "\n"
+		. ' radial: on(function (d) { d.artboard.grad = { kind: "radial", cx: 0.65, cy: 0, stops: stops }; }),' . "\n"
+		. ' shape: on(shape({})),' . "\n"
+		. ' turned: on(shape({ rot: 180 }))' . "\n"
+		. '}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+
+	foreach (array('down', 'radial', 'shape') as $at) {
+		pg_assert_same(array('#fafafa', '#101010'), $r[$at], $at . ': light on the accent, dark at the faded end');
+	}
+
+	pg_assert_same(array('#101010', '#fafafa'), $r['turned'], 'a turned shape the other way round');
+}
+
 // A text under 4.5:1 against its ground takes the palette's darkest or
 // lightest, whichever stands out more.
 function test_image_editor_look_contrast_fallback()
