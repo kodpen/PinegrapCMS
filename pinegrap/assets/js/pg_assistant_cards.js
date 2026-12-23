@@ -22,7 +22,9 @@
  *   actions; a decided card shows one quiet line, "Applied · 15:24" with
  *   "Undo" where the change can be undone, or "Dismissed", and its buttons
  *   are gone from the tab order. "Compare" shows the before and after in a
- *   dialog. A bulk change's Apply asks first, naming how many records it
+ *   dialog. A card of pictures for many products holds every row, folded
+ *   past the first six ("Show all 12"), each with a button that takes its
+ *   product out. A bulk change's Apply asks first, naming how many records it
  *   reaches; once applied its card asks for the next slice while it is
  *   drawn ("Being applied… 40 of 120 done"). An MCP call's card names the
  *   account it runs with, or what is missing before it can run. A flow
@@ -234,6 +236,9 @@
         pgUI.dialog.show(compareDialog.root);
     }
 
+    // The cards whose folded rows the reader opened, by id.
+    var unfolded = {};
+
     // A proposal's card. decide(id, decision) answers with the card as it
     // stands after, or rejects with the server's sentence.
     function card(data, words, decide) {
@@ -256,7 +261,12 @@
         title.appendChild(what);
         node.appendChild(title);
 
-        data.rows.forEach(function (row) {
+        // A card of pictures for many products holds every row; the ones
+        // past the first few are folded, and stay open once opened.
+        var folded = [];
+        var takes = [];
+
+        data.rows.forEach(function (row, index) {
             var line = el("div", "pg-assistant-card-row");
             if (row.label) {
                 line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
@@ -273,8 +283,45 @@
             } else {
                 line.appendChild(document.createTextNode(row.to || row.from));
             }
+            if (data.take_out && row.row) {
+                var held = el("div", "pg-assistant-card-take");
+                var out = el("button", "pg-icon-button pg-icon-button-sm");
+                out.type = "button";
+                out.title = String(words.take_out || "").replace("{name}", row.label);
+                out.setAttribute("aria-label", out.title);
+                out.appendChild(icon("bi-x-lg"));
+                out.addEventListener("click", function () {
+                    act("take_out:" + row.row, takes, index);
+                });
+                takes.push(out);
+                held.appendChild(line);
+                held.appendChild(out);
+                line = held;
+            }
+            if (data.fold && index >= data.fold) {
+                line.hidden = !unfolded[data.id];
+                folded.push(line);
+            }
             node.appendChild(line);
         });
+
+        if (folded.length) {
+            var fold = el("button", "pg-assistant-card-undo pg-assistant-card-fold");
+            fold.type = "button";
+            var tellFold = function () {
+                fold.textContent = unfolded[data.id] ? words.rows_fewer : String(words.rows_all || "").replace("{n}", data.rows.length);
+                fold.setAttribute("aria-expanded", unfolded[data.id] ? "true" : "false");
+            };
+            fold.addEventListener("click", function () {
+                unfolded[data.id] = !unfolded[data.id];
+                folded.forEach(function (line) {
+                    line.hidden = !unfolded[data.id];
+                });
+                tellFold();
+            });
+            tellFold();
+            node.appendChild(fold);
+        }
 
         if (data.more) {
             node.appendChild(el("div", "pg-text-meta pg-assistant-card-row", count(words, "more_one", "more", data.more)));
@@ -302,7 +349,8 @@
             trouble.hidden = false;
         }
 
-        function act(decision, buttons) {
+        // place: the row a button took out, whose place the focus keeps.
+        function act(decision, buttons, place) {
             buttons.forEach(function (one) {
                 one.disabled = true;
             });
@@ -317,7 +365,10 @@
                 }
                 var fresh = card(after || data, words, decide);
                 node.parentNode.replaceChild(fresh, node);
-                var focus = fresh.querySelector("button") || fresh;
+                var next = (place === undefined) ? [] : Array.prototype.filter.call(fresh.querySelectorAll(".pg-assistant-card-take button"), function (one) {
+                    return !one.parentNode.hidden;
+                });
+                var focus = next.length ? next[Math.min(place, next.length - 1)] : (fresh.querySelector(".pg-assistant-card-foot button") || fresh.querySelector("button") || fresh);
                 if (focus === fresh) {
                     fresh.tabIndex = -1;
                 }

@@ -228,7 +228,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Right or Wrong on an agent's reply, for the asker and the
         // channel's managers only (agent_feedback.php).
         'feedback'   => function_exists('ws_agent_feedback_map') ? ws_agent_feedback_map($viewer, $ids) : array(),
-        'changes'    => function_exists('ws_changes_map') ? ws_changes_map($viewer, $ids) : array(),
+        'changes'    => function_exists('ws_changes_map') ? ws_bulk_pictures_entries(ws_changes_map($viewer, $ids)) : array(),
         // Page changes the answers propose (includes/designer_ai.php).
         'design'     => (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_proposals_map($viewer, $ids) : array(),
         // How many earlier versions of an edited file the viewer may list

@@ -6760,6 +6760,26 @@ body.toolbar {
 .pg-assistant-card-label {
   color: var(--pg-fg-2);
 }
+/* A card of pictures for many products: a row with the button that takes
+   it out, and the line that opens the folded rows. */
+.pg-assistant-card-take {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pg-assistant-card-take[hidden] {
+  display: none;
+}
+.pg-assistant-card-take > .pg-assistant-card-row {
+  min-width: 0;
+}
+.pg-assistant-card-take > .pg-icon-button {
+  flex: none;
+}
+.pg-assistant-card-fold {
+  justify-self: start;
+}
 .pg-assistant-card p {
   margin: 4px 0 0;
 }
@@ -31463,6 +31483,21 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.ws-change-fields .ws-bulk-take {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.ws-change-fields .ws-bulk-take[hidden] {
+  display: none;
+}
+.ws-bulk-take > .ws-change-to {
+  min-width: 0;
+}
+.ws-bulk-take > .pg-icon-button {
+  flex: none;
 }
 .ws-change-from {
   color: var(--pg-fg-2);
