@@ -78,6 +78,14 @@ function test_site_dark_page_order_dates_read()
 	pg_assert_true(site_dark_page_ratio('#adb5bd', '#212529') >= 4.5, 'reads');
 }
 
+// A palette's own colour can be as dark as the page (Onyx: #0b0b0f).
+function test_site_dark_page_liked_comment_shows()
+{
+	pg_assert_contains('.pg-comment-like.pg-comment-liked{color:var(--pg-liked,var(--bs-primary))!important}', site_dark_page_css(), 'a liked comment');
+	pg_assert_contains('--pg-liked: var(--bs-link-color, #6ea8fe);', site_dark_page_mode('dark'), 'dark: the colour of a link');
+	pg_assert_contains('--pg-liked: var(--bs-primary);', site_dark_page_mode('light'), 'a light part');
+}
+
 // Stripe draws its labels in a frame of its own, near black on nothing.
 // Skipped without Node.
 function test_site_dark_page_card_fields_take_the_mode()

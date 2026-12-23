@@ -116,11 +116,13 @@ a[data-fancybox] img,
         --pg-price-now: var(--bs-success-text-emphasis, #75b798);
         --pg-price-was: var(--bs-danger-text-emphasis, #ea868f);
         --pg-order-date: var(--bs-secondary-color, #adb5bd);
+        --pg-liked: var(--bs-link-color, #6ea8fe);
     }
     [data-bs-theme=light] {
         --pg-price-now: #198754;
         --pg-price-was: #dc3545;
         --pg-order-date: #6c757d;
+        --pg-liked: var(--bs-primary);
     }
 }
 
@@ -213,7 +215,7 @@ button.pg-civ-out-of-stock {
 /* The starter layout's Like, once the member liked the comment
    (pg-comment-liked, set by the widget and the script): the colour of a
    link, over the link-secondary it is drawn in. */
-.pg-comment-like.pg-comment-liked{color:var(--bs-primary)!important}
+.pg-comment-like.pg-comment-liked{color:var(--pg-liked,var(--bs-primary))!important}
 
 /* ── Products bought together (the catalog detail view's cross-sell part) */
 /* Square pictures, cropped; the grey box without a picture keeps the same
