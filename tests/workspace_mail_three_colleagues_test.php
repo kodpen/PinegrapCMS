@@ -82,3 +82,29 @@ function test_workspace_mail_three_no_answer_reminder_outlives_an_early_mail()
 	pg_assert_true(strpos(ws_mail_no_answer_over_sql(7, false), 'send_state') === false, 'before the send time is kept');
 	pg_assert_contains('ws_mail_no_answer_over_sql(', pg_test_function_source('ws_mail_remind_new_mail'));
 }
+
+// ── An old screen ────────────────────────────────────────────────────────
+
+function test_workspace_mail_three_moved_text()
+{
+	$text = ws_mail_moved_text(array('direction' => 'in', 'from_name' => 'Deniz', 'from_email' => 'd@x.test', 'body_text' => "One\n\nmore  thing", 'created_at' => 1000));
+
+	pg_assert_contains('Deniz', $text);
+	pg_assert_contains('One more thing', $text, 'its words, on one line');
+	pg_assert_contains('d@x.test', ws_mail_moved_text(array('direction' => 'in', 'from_name' => '', 'from_email' => 'd@x.test', 'body_text' => '', 'created_at' => 1000)), 'no name');
+	pg_assert_true(mb_strlen(ws_mail_moved_text(array('direction' => 'out', 'from_name' => 'Bora', 'from_email' => '', 'body_text' => str_repeat('ab ', 5000), 'created_at' => 1000))) < 500, 'cut');
+}
+
+function test_workspace_mail_three_stale_answer_wiring()
+{
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	$moved = pg_test_function_source('ws_mail_reply_moved');
+
+	pg_assert_contains("ws_mail_reply_moved(\$viewer, \$conversation_id, \$request['seen']", $actions, 'Send asks');
+	pg_assert_true(strpos($actions, 'ws_mail_reply_moved($viewer') < strpos($actions, '$result = ws_mail_send($viewer, array(\'conversation_id\''), 'before the mail is written');
+	pg_assert_true(strpos($moved, 'ws_mail_reply_target(') < strpos($moved, 'SELECT'), 'nothing is read out to a person who may not answer');
+	pg_assert_contains('ws_mail_auto_reply_sql()', $moved, 'an automatic answer is no colleague\'s');
+	pg_assert_contains('post.seen', $script);
+	pg_assert_contains("error.code === 'moved'", $script);
+}

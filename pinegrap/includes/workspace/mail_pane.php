@@ -682,7 +682,7 @@ function ws_mail_pane_phone_reply($box, $conversation, $now)
  *               write), reply_off (why the box cannot send, '' when it
  *               can), phone (ws_mail_pane_phone_reply(), '' for e-mail),
  *               phone_window, to, channel_id, state, members, others (how many
- *               Reply to all adds, mail_reply.php)
+ *               Reply to all adds, mail_reply.php), seen
  */
 function ws_mail_pane_tools($pane, $viewer)
 {
@@ -732,6 +732,8 @@ function ws_mail_pane_tools($pane, $viewer)
         'state'      => $state,
         'members'    => $members,
         'others'     => $others,
+        // The newest mail this pane shows (ws_mail_reply_moved()).
+        'seen'       => (int) ($pane['last_id'] ?? 0),
         // Remind me later, for whoever reads it (mail_remind.php).
         'remind'     => function_exists('ws_mail_remind_tool')
             ? ws_mail_remind_tool(!empty($viewer['member']), ws_mail_remind_ready(), ws_mail_remind_waiting((int) $viewer['id'], (int) $conversation['id'])) : null,

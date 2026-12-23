@@ -1401,5 +1401,6 @@ function ws_mail_send_js_strings()
         'mail_send_again_done' => lang('The e-mail is on its way again.'),
         'mail_send_anyway'     => lang('Send anyway'),
         'mail_change_address'  => lang('Change the address'),
+        'mail_keep_writing'    => lang('Keep writing'),
     );
 }
