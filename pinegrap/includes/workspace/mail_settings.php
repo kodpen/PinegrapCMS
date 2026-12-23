@@ -1186,8 +1186,8 @@ function ws_mail_box_save_write($viewer, $box, $checked, $username)
         reply_via = '" . e($values['reply_via']) . "', auto_reply = '" . (int) $auto['auto_reply'] . "', auto_reply_text = '" . e($auto['auto_reply_text']) . "',
         enabled = '" . (int) $values['enabled'] . "', updated_at = '" . $now . "'";
 
-    // The Sent folder's position starts again when reading it stops or
-    // another folder is named, so the next first read begins at the present.
+    // The Sent folder's position starts again when reading it stops, or
+    // another folder, server or account is named, so the next first read begins at the present.
     if ($box && ws_mail_sent_position_resets(ws_mail_box_settings($box), $settings) && pg_schema_has('ws_mail_boxes', 'sent_last_uid')) {
         $set .= ", sent_uidvalidity = 0, sent_last_uid = 0";
     }
@@ -1253,7 +1253,8 @@ function ws_mail_box_position_resets($before, $after)
 
 /**
  * Whether a box's save forgets the Sent folder's position: reading it is
- * off now, or it was on and another Sent folder is named. Pure.
+ * off now, or it was on and another Sent folder, server, sign-in user or
+ * connected account is named. Pure.
  *
  * @param array $before the box's settings as stored
  * @param array $after  the settings being saved
@@ -1265,7 +1266,8 @@ function ws_mail_sent_position_resets($before, $after)
         return true;
     }
 
-    return !empty($before['read_sent']) && ((string) ($before['sent_folder'] ?? '') !== (string) ($after['sent_folder'] ?? ''));
+    return !empty($before['read_sent'])
+        && (((string) ($before['sent_folder'] ?? '') !== (string) ($after['sent_folder'] ?? '')) || ws_mail_box_position_resets($before, $after));
 }
 
 /**

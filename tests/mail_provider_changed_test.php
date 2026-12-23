@@ -51,3 +51,15 @@ function test_mail_provider_changed_test_connection_is_no_read()
 	pg_assert_false(ws_mail_box_test_counts_as_read(array('uidvalidity' => '0')), 'the box was moved and not read yet');
 	pg_assert_true(ws_mail_box_test_counts_as_read(array('uidvalidity' => '1700')), 'a box that is being read');
 }
+
+// The Sent folder's position belongs to one account on one server, as the
+// box's own does: kept, copies of old answers came in as new ones.
+function test_mail_provider_changed_sent_folder_starts_again()
+{
+	$box = array('read_sent' => 1, 'host' => 'imap.old.test', 'user' => 'info@old.test', 'connection_id' => 0);
+
+	pg_assert_true(ws_mail_sent_position_resets($box, array('host' => 'imap.new.test') + $box), 'another server');
+	pg_assert_true(ws_mail_sent_position_resets($box, array('user' => 'hello@new.test') + $box), 'another account');
+	pg_assert_true(ws_mail_sent_position_resets($box, array('connection_id' => 4) + $box), 'a connected account');
+	pg_assert_false(ws_mail_sent_position_resets($box, array('host' => 'IMAP.old.test') + $box), 'the same server in capitals');
+}
