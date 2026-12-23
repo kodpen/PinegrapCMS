@@ -239,3 +239,32 @@ function test_workspace_site_calendars_switch_is_drawn_only_when_offered()
 		pg_assert_contains("'site_calendars' => ws_site_calendars_switch(\$viewer)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
 	}
 }
+
+// The days of a site event as the screens read them: first, last, and
+// whether the day drawn is a later one.
+function test_workspace_site_calendars_later_days_continue()
+{
+	$read = function ($event) {
+		$days = array();
+
+		foreach (array('2026-11-10', '2026-11-11', '2026-11-12') as $date) {
+			$days[$date] = array('date' => $date, 'events' => array());
+		}
+
+		$out = array();
+
+		foreach (ws_site_calendar_place($days, array(workspace_site_calendars_test_event($event)), '/pg/') as $day) {
+			foreach ($day['events'] as $item) {
+				$out[] = $item['first'] . ' ' . $item['last'] . ($item['continues'] ? ' later' : '');
+			}
+		}
+
+		return $out;
+	};
+
+	pg_assert_same(array('2026-11-10 2026-11-12', '2026-11-10 2026-11-12 later', '2026-11-10 2026-11-12 later'), $read(array('end_time' => '2026-11-12 16:00:00')));
+	pg_assert_same(array('2026-11-10 2026-11-11', '2026-11-10 2026-11-11 later'), $read(array('end_time' => '2026-11-12 00:00:00')), 'midnight is still the day before');
+	pg_assert_same(array('2026-11-10 2026-11-10'), $read(array()), 'one day');
+	pg_assert_same(array('2026-11-10 2026-11-10', '2026-11-11 2026-11-11', '2026-11-12 2026-11-12'),
+		$read(array('recurrence_number' => '2', 'recurrence_type' => 'day', 'recurrence_day_tue' => '1', 'recurrence_day_wed' => '1', 'recurrence_day_thu' => '1')), 'each time of a repeating one begins anew');
+}

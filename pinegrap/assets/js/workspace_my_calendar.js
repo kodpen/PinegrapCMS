@@ -453,7 +453,8 @@
             }
         }
 
-        // The days a plan (or this time of it) covers, '' for one day.
+        // The days a plan (or this time of it), a plan item or an event covers,
+        // '' for one day.
         function planSpan(event) {
             return (event.last && event.last > event.first) ? h.dmy(event.first) + ' – ' + h.dmy(event.last) : '';
         }
@@ -756,7 +757,7 @@
 
             day.events.forEach(function (event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
-                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')),
+                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),
                     event.continues && event.time ? '' : (event.time || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
             });

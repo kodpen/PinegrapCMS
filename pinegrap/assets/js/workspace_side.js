@@ -35,6 +35,31 @@
 (function () {
     'use strict';
 
+    // The page's language, which is the panel's; '' on a page without one.
+    function pageLanguage() {
+        return document.documentElement.lang || '';
+    }
+
+    // Two names in the order of the page's language. One the browser refuses
+    // ("tr_TR") leaves the browser's own order.
+    function byName(a, b) {
+        try {
+            return String(a || '').localeCompare(String(b || ''), pageLanguage() || undefined);
+        } catch (e) {
+            return String(a || '').localeCompare(String(b || ''));
+        }
+    }
+
+    // First letters in capitals as the page's language writes them: "irem"
+    // is İ in Turkish, I elsewhere.
+    function upperLetters(text) {
+        try {
+            return String(text).toLocaleUpperCase(pageLanguage() || undefined);
+        } catch (e) {
+            return String(text).toUpperCase();
+        }
+    }
+
     // ── The composer's unsent text, kept on this browser ──
     // One slot per site, viewer, channel and discussion, so two people on one
     // browser or two sites on one host never read each other's text. The
@@ -477,10 +502,10 @@
         } else if (data.avatar_kind === 'user') {
             // A login without a name: the grey rounded square.
             face.classList.add('avatar-subtle', 'theme-secondary', 'pg-avatar-user');
-            face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();
+            face.textContent = data.initials ? String(data.initials) : upperLetters(String(data.name || '?').charAt(0));
         } else {
             face.classList.add(AVATAR_THEMES[((parseInt(data.tone, 10) || 0) % 8 + 8) % 8]);
-            face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();
+            face.textContent = data.initials ? String(data.initials) : upperLetters(String(data.name || '?').charAt(0));
         }
 
         if (['online', 'away', 'offline'].indexOf(data.presence) !== -1) {
@@ -699,7 +724,7 @@
         });
 
         Object.keys(children).forEach(function (key) {
-            children[key].sort(function (a, b) { return (a.sort - b.sort) || a.name.localeCompare(b.name); });
+            children[key].sort(function (a, b) { return (a.sort - b.sort) || byName(a.name, b.name); });
         });
 
         return children;
