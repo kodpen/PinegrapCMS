@@ -260,6 +260,61 @@ function test_search_window_filters_and_the_empty_field()
 	pg_assert_same('zz', $got['query']);
 }
 
+// A group's last line reads further ones: Enter on it keeps the window open,
+// the new lines stand under the old ones with the first of them active, and
+// the line goes with the last page. A page that fails says why above it and
+// can be asked again; words typed meanwhile drop its answer.
+function test_search_window_reads_more_of_a_group()
+{
+	$got = search_window_js_test_run('
+		var pages = [];
+		var more = function () { return { label: "More", load: function () { return new Promise(function (resolve, reject) { pages.push({ resolve: resolve, reject: reject }); }); } }; };
+		var page = opened({ choose: function (item) { page.log.push(item.title); return null; } });
+		var titles = function () { return page.list.children.map(function (node) { return node.textContent; }); };
+		var out = {};
+		var first = { query: "ab", groups: [{ title: "G", count: false, items: [{ title: "one" }, { title: "two" }], more: more() }, { title: "H", count: false, items: [{ title: "last" }] }] };
+		page.type("ab");
+		await page.answer(first);
+		out.drawn = titles(); out.live = page.live();
+		page.key("ArrowDown"); page.key("ArrowDown"); out.onMore = page.active();
+		page.key("Enter"); page.key("Enter");
+		out.askedOnce = pages.length;
+		pages[0].reject({ status: "error", message: "No." }); await page.pause(0);
+		out.failed = titles(); out.failedActive = page.active(); out.role = page.all("fg-danger")[0].getAttribute("role");
+		page.key("Enter");
+		pages[1].resolve({ items: [{ title: "three" }], more: null }); await page.pause(0);
+		out.read = titles(); out.readActive = page.active(); out.readLive = page.live();
+		out.ids = page.all("pg-search-window-item").map(function (node) { return node.id; });
+		page.key("Enter");
+		page.type("abc");
+		await page.answer({ query: "abc", groups: [{ title: "G", count: false, items: [{ title: "new" }], more: more() }] });
+		page.key("ArrowDown"); page.key("Enter");
+		page.type("abcd");
+		pages[2].resolve({ items: [{ title: "late" }] }); await page.pause(0);
+		out.dropped = titles();
+		out.log = page.log; out.open = page.box.isOpen();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('G', 'one', 'two', 'More', 'H', 'last'), $got['drawn'], 'the line stands under its group');
+	pg_assert_same('count 3', $got['live'], 'and is not counted');
+	pg_assert_same('More', $got['onMore'], 'the arrows reach it');
+	pg_assert_same(1, $got['askedOnce'], 'a second Enter waits for the first');
+	pg_assert_same(array('G', 'one', 'two', 'No.', 'More', 'H', 'last'), $got['failed'], 'the reason stands above it');
+	pg_assert_same('More', $got['failedActive'], 'Enter asks again');
+	pg_assert_same('alert', $got['role']);
+	pg_assert_same(array('G', 'one', 'two', 'three', 'H', 'last'), $got['read'], 'the last page takes the line away');
+	pg_assert_same('three', $got['readActive'], 'the first new line is active');
+	pg_assert_same('count 4', $got['readLive']);
+	pg_assert_same(array('box-opt-0', 'box-opt-1', 'box-opt-2', 'box-opt-3'), $got['ids'], 'each line has an id of its own');
+	pg_assert_same(array('G', 'new', 'More'), $got['dropped'], 'a page of the words before is dropped');
+	pg_assert_same(array('three'), $got['log'], 'the line itself is no choice');
+	pg_assert_true($got['open']);
+}
+
 // The window is a panel part: no word, action or address of the Workspace
 // stands in it, and the Workspace's box is drawn with it.
 function test_search_window_knows_no_workspace()
