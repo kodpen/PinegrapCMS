@@ -105,3 +105,16 @@ function test_workspace_meeting_late_colleague_is_told_and_one_taken_off_is_not_
 	$run = workspace_meeting_story_saved(array('reminded_at' => 0) + $current, $now, array(1, 2, 3), array());
 	pg_assert_same(array(array(), array()), array($run['notified'], $run['deleted']), 'before the notice nothing is told');
 }
+
+// A weekly plan: last week's reminder, still unread, must not swallow this
+// week's.
+function test_workspace_plan_reminder_replaces_the_unread_one()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php');
+	$start = strpos($source, 'function ws_personal_plan_reminders_run(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$delete = strpos($body, "ws_inbox_delete(\"user_id = '\" . (int) \$plan['user_id'] . \"' AND kind = 'plan_reminder' AND plan_id = '\" . (int) \$plan['id'] . \"' AND read_at = 0\")");
+
+	pg_assert_true($delete !== false, 'the unread line of an earlier time is taken away');
+	pg_assert_true(($delete !== false) && ($delete < strpos($body, "ws_notify((int) \$plan['user_id'], 'plan_reminder'")), 'before the new one is written');
+}
