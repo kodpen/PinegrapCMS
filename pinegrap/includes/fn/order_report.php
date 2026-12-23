@@ -342,6 +342,57 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
 }
 
 /**
+ * A phone filter's comparison: the value as typed, or the same number
+ * written another way (pg_phone_search_digits()). The two negations ask that
+ * neither matches. Any other column, a size comparison and a value that is
+ * no phone number compare as prepare_sql_operation() does.
+ *
+ * @param string $operator  the filter's operator
+ * @param string $column    the filter's column
+ * @param string $operand_2 the value it is compared with
+ * @return string
+ */
+function pg_order_report_compare_sql($operator, $column, $operand_2)
+{
+    $typed = prepare_sql_operation($operator, $column, $operand_2);
+
+    if (!in_array($column, array('orders.billing_phone_number', 'ship_tos.phone_number'), true)) {
+        return $typed;
+    }
+
+    $digits = pg_phone_search_digits($operand_2);
+
+    if ($digits === '') {
+        return $typed;
+    }
+
+    $stripped = pg_sms_number_sql($column);
+
+    switch ($operator) {
+        case 'contains':
+            return '(' . $typed . ' OR ' . prepare_sql_operation($operator, $stripped, $digits) . ')';
+
+        case 'does not contain':
+            return '(' . $typed . ' AND ' . prepare_sql_operation($operator, $stripped, $digits) . ')';
+
+        case 'is equal to':
+        case 'is not equal to':
+            // Every prefix pg_phone_search_digits() drops.
+            $spellings = array();
+
+            foreach (array('', '0', '90', '+90', '0090', '+', '00') as $prefix) {
+                $spellings[] = "'" . $prefix . $digits . "'";
+            }
+
+            $equal = ($operator === 'is equal to');
+
+            return '(' . $typed . ($equal ? ' OR ' : ' AND ') . 'IFNULL(' . $stripped . ", '') " . ($equal ? 'IN' : 'NOT IN') . ' (' . implode(', ', $spellings) . '))';
+    }
+
+    return $typed;
+}
+
+/**
  * A filter's condition on its column (pg_order_report_filter_column()). A
  * column of the order's lines or recipients is read through the joined row,
  * so a comparison keeps an order when one of its lines or recipients
@@ -362,11 +413,11 @@ function pg_order_report_filter_sql($column, $operator, $operand_2)
     foreach (array('order_items', 'ship_tos') as $table) {
         if ((strpos($column, $table . '.') === 0) && isset($negations[$operator])) {
             return "NOT EXISTS (SELECT 1 FROM orders AS filter_order LEFT JOIN " . $table . " ON " . $table . ".order_id = filter_order.id"
-                . " WHERE (filter_order.id = orders.id) AND (" . prepare_sql_operation($negations[$operator], $column, $operand_2) . "))";
+                . " WHERE (filter_order.id = orders.id) AND (" . pg_order_report_compare_sql($negations[$operator], $column, $operand_2) . "))";
         }
     }
 
-    return prepare_sql_operation($operator, $column, $operand_2);
+    return pg_order_report_compare_sql($operator, $column, $operand_2);
 }
 
 /**
