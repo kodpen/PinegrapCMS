@@ -15,4 +15,11 @@ module: ecommerce
 - An offer that drops because of one of these conditions is taken off without a sentence about the reason.
 - The guest view for feeds and the price history (`pg_offer_guest_view()`) has no address, so every customer there is new ([[product-price-history-offers]]).
 
+## How are the addresses compared, and what does it cost?
+- `pg_offer_customer_orders_sql()` (pure) builds the one condition both read; `pg_offer_current_customer_orders_sql()` gives it the signed-in account or the cart. An answer is kept in the request per offer and condition, so an address written between two checks is seen.
+- Folded as `pg_referral_fold_email()` folds: letter case, +tag, Gmail dots, googlemail.com. The database does it, so no column holds a folded address.
+- LIKE prefixes before the exact comparison let the `billing_email_address` index be read: on 200,000 orders 9 rows were read, by `EXPLAIN` a range for a guest and an index merge with `user_id` for a member (MariaDB 10.11). Do not wrap the column of those LIKEs in a function: the whole table would be read.
+- Not found: a stored Gmail address with two dots in a row in its first four characters, which is no valid address.
+- Test: `tests/offer_same_customer_test.php`.
+
 Related: docs/memory/commerce/offer-use-at-submit.md, docs/memory/commerce/offer-group-condition.md
