@@ -425,7 +425,7 @@ description: Generated from the module field of the memory files: each includes/
 - `markets`: [[market-currency-change]], [[markets]], [[markets-overview]], [[markets-price-lists-hunt]]
 - `markets_site`: [[market-site-prices]], [[markets-overview]]
 - `measure_units`: [[measure-units-helpers]], [[measure-units-shipping-tests-hunt]]
-- `membership`: [[member-account-by-session-id]], [[membership-designed-sign-in]]
+- `membership`: [[member-account-by-session-id]], [[membership-designed-sign-in]], [[membership-one-year-hunt]]
 - `menu_duplicate`: [[duplicate-menu-hunt]]
 - `menu_list_edit`: [[list-table-quick-edit-menus]]
 - `merchant_center`: [[connections-address-merchant-page]], [[merchant-center]], [[merchant-center-issues]]
