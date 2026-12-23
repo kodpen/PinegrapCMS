@@ -88,9 +88,7 @@ function test_card_to_be_charged_state_and_pill()
 
 			pg_assert_same($sample[3], pg_order_card_uncharged($sample[0]), 'the state of ' . $id);
 			pg_assert_same($sample[2], pg_order_awaiting_payment($sample[0]), 'awaited ' . $id);
-			if ($sample[1] !== 'card') {
-				pg_assert_same(_card_to_be_charged_label($sample[1]), ($payment === null) ? '' : $payment[0], 'the pill of ' . $id);
-			}
+			pg_assert_same(_card_to_be_charged_label($sample[1]), ($payment === null) ? '' : $payment[0], 'the pill of ' . $id);
 		}
 
 		pg_assert_same('amber', pg_order_view_states(_card_to_be_charged_order(), array(), '2026-12-23')['payment'][1]);
