@@ -102,6 +102,7 @@ function test_preferences_link_builders_give_the_contact()
 {
 	foreach (array(
 		'send_email_campaign.php' => array("pg_email_preferences_query(\$email_recipient['email_address'], \$email_recipient['contact_id'])", "pg_email_preferences_placeholder_value(\$email_recipient['email_address'], \$email_recipient['contact_id'])"),
+		'email_campaign_job.php' => array("pg_email_preferences_query(\$email_recipient['email_address'], \$email_recipient['contact_id'])", "pg_email_preferences_placeholder_value(\$email_recipient['email_address'], \$email_recipient['contact_id'])"),
 		'view_email_campaign.php' => array('pg_email_preferences_placeholder_value($email_address, $contact_id)'),
 		'includes/workspace/scheduled.php' => array("pg_email_preferences_placeholder_value(\$address, \$properties['contact_id'])", "pg_email_preferences_url(\$address, \$properties['contact_id'])"),
 		'confirm_email_address.php' => array('pg_email_preferences_url($pg_eap_new, '),
