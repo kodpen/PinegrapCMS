@@ -426,7 +426,7 @@ function _pg_sw_badge_html($row, $badge_column, $label_column)
 // drawing, and everything else is escaped the way the classic screens escape it.
 // A format that is a text filter chain (%%upper%%, %%number:2%%;
 // widgets_fill.php) works on that output, a date in its default format
-// included, and on an $extra value.
+// included, and on an $extra value; a signature takes no filter.
 //
 // Each token is replaced once per match rather than globally, because the same
 // identifier may appear twice with two different formats and a global replace
@@ -542,7 +542,12 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
             $date_format = pg_sw_default_date_format($type);
         }
 
-        $data = prepare_form_data_for_output($data, $type, $prepare_for_html, $date_format);
+        if ($type === 'signature' && $data !== '') {
+            $data    = pg_sw_signature_output($data, pg_sw_token_wants_text($template, $whole_string));
+            $filters = null;
+        } else {
+            $data = prepare_form_data_for_output($data, $type, $prepare_for_html, $date_format);
+        }
 
         if ($is_standard) {
             switch ($name) {
@@ -602,6 +607,34 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
     }
 
     return $template;
+}
+
+// What a signature field prints: $names is the drawing's file name, several
+// joined with ', ' (pg_sw_index_form_data()). In text the pictures, as a
+// written layout prints them; with $as_text the first one's address, escaped.
+function pg_sw_signature_output($names, $as_text)
+{
+    $names = explode(', ', (string)$names);
+    if ($as_text) return h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($names[0]));
+    $out = array();
+    foreach ($names as $name) $out[] = prepare_form_data_for_output($name, 'signature');
+    return implode(' ', $out);
+}
+
+// Whether the first $token in $template stands where markup is no markup: in
+// a tag (an attribute's value), in an element that holds text alone, or in
+// the hidden carrier a condition or an attribute reads (widgets_finish.php),
+// which keeps the words and drops the tags.
+function pg_sw_token_wants_text($template, $token)
+{
+    $at = strpos($template, $token);
+    if ($at === false) return false;
+    $before = substr($template, 0, $at);
+    $open = strrpos($before, '<');
+    if ($open === false) return false;
+    $tail = substr($before, $open);
+    if (strpos($tail, '>') === false) return (bool)preg_match('/^<[a-z]/i', $tail);
+    return (bool)preg_match('/^<(?:!--pg-cv:[^>]*--|(?:textarea|title|option|script|style)\b[^>]*)>/i', $tail);
 }
 
 // Whether the first $token in $template opens an href, action, formaction,
@@ -1094,6 +1127,11 @@ function pg_sw_sweep_tokens($html)
 // A file upload's value is the file's address; its name stands beside it under
 // the same identifiers with pg_sw_file_name_suffix() added (cv__file_name),
 // unless the form has a field of that very name.
+//
+// A signature is a file too, but it is there to be seen: its value is the
+// file's name and its type stays, and pg_sw_apply_tokens() prints the picture.
+// Two signatures under one label are joined like other values; a signature
+// and another answer never are, the first that was given stands.
 function pg_sw_index_form_data($data_rows)
 {
     $index = array();
@@ -1112,6 +1150,8 @@ function pg_sw_index_form_data($data_rows)
             $file_name = (string)$data_row['file_name'];
             $value = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . $data_row['file_name'];
             $type  = '';
+        } elseif ($type === 'signature') {
+            $value = isset($data_row['file_name']) ? (string)$data_row['file_name'] : '';
         }
 
         $keys = array();
@@ -1138,6 +1178,8 @@ function pg_sw_index_form_data($data_rows)
             if ($key === '') continue;
             if ($file_name !== '') $file_names[$form_id][$key . pg_sw_file_name_suffix()][] = $file_name;
             if (isset($index[$form_id][$key]) && $index[$form_id][$key]['data'] !== '') {
+                $signed = ($type === 'signature') + ($index[$form_id][$key]['type'] === 'signature');
+                if ($signed === 1 || ($signed === 2 && $value === '')) continue;
                 $index[$form_id][$key]['data'] .= ', ' . $value;
             } else {
                 $index[$form_id][$key] = array(
