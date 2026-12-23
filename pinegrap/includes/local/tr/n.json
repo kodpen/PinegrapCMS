@@ -4286,6 +4286,7 @@
     "Number {var:1} waits again, once.": "{var:1} numara bir kereliğine yeniden bekliyor.",
     "Number {var:1} was given.": "{var:1} numarası verildi.",
     "Number, GİB number, ETTN, account, tax number or order": "Belge no, GİB no, ETTN, cari, VKN/TCKN veya sipariş",
+    "Number, account, phone, note or line": "Numara, cari, telefon, not veya satır",
     "Number, name, user or IP": "Numara, ad, kullanıcı ya da IP",
     "Number: how 1234.56 is written in this language, for example 1.234,56. Date: PHP date letters (j day, n month, Y year; d and m with a leading zero). og:locale: language_COUNTRY, for example tr_TR; any other shape is cleared on save. An empty number or date box uses the language's own format.": "Sayı: 1234.56 bu dilde nasıl yazılır, örneğin 1.234,56. Tarih: PHP tarih harfleri (j gün, n ay, Y yıl; d ve m başında sıfırla). og:locale: dil_ÜLKE, örneğin tr_TR; başka bir biçim kaydederken silinir. Boş bırakılan sayı veya tarih kutusu dilin kendi biçimini kullanır.",
     "Number: how 1234.56 is written in this language, for example 1.234,56. Date: PHP date letters (j day, n month, Y year; d and m with a leading zero). og:locale: language_COUNTRY, for example tr_TR; the save refuses any other shape. An empty number or date box uses the language's own format.": "Sayı: 1234.56 bu dilde nasıl yazılır, örneğin 1.234,56. Tarih: PHP tarih harfleri (j gün, n ay, Y yıl; d ve m başında sıfırla). og:locale: dil_ÜLKE, örneğin tr_TR; başka bir biçim kaydedilmez. Boş bırakılan sayı veya tarih kutusu dilin kendi biçimini kullanır.",
