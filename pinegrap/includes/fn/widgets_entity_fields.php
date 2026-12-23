@@ -397,6 +397,8 @@ function pg_sw_entity_post_values($data_rows, $custom)
     foreach (is_array($data_rows) ? $data_rows : array() as $data_row) {
         $role = isset($data_row['field_rss']) ? (string)$data_row['field_rss'] : '';
         if (isset($roles[$role]) && $out[$roles[$role]] === '') {
+            // A signature's value is its file's name: no words to read.
+            if (isset($data_row['field_type']) && $data_row['field_type'] === 'signature') continue;
             $key = mb_strtolower((string)(isset($data_row['field_name']) ? $data_row['field_name'] : ''), 'UTF-8');
             $text = (isset($custom[$key]['data']) && $key !== '') ? (string)$custom[$key]['data'] : (string)$data_row['data'];
             // Rich text as its words: a block's end is a space, the tags go.
