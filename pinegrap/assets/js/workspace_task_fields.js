@@ -165,7 +165,7 @@
         search.setAttribute('aria-label', h.t('tr_search_people'));
 
         function draw() {
-            var words = search.value.trim().toLowerCase();
+            var words = window.PGWsKit.foldText(search.value.trim());
 
             h.clear(list);
             list.appendChild(parts.option(ctx, h.el('span', 'pg-text-meta', t('tf_none_choice')), row.form === '', function () {
@@ -173,7 +173,7 @@
             }));
 
             (h.boot().people || []).forEach(function (member) {
-                if (words && member.name.toLowerCase().indexOf(words) === -1) {
+                if (words && window.PGWsKit.foldText(member.name).indexOf(words) === -1) {
                     return;
                 }
 
