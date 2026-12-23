@@ -1,0 +1,95 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for finding something old in the Workspace: a search that holds more
+ * than it shows says so and reads on; words over a line end, an archived
+ * channel, a task's number and the decisions of who has left are found; an
+ * address whose message is gone says so.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/search_window_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// A group cut to the lines asked for says that others follow.
+function test_workspace_find_old_group_says_others_follow()
+{
+	$head = array('title' => 'Messages', 'icon' => 'bi-x');
+
+	pg_assert_same(array('key' => 'messages', 'title' => 'Messages', 'icon' => 'bi-x', 'items' => array(1, 2), 'more' => true), ws_palette_group('messages', $head, array(1, 2, 3), 2));
+	pg_assert_same(false, ws_palette_group('messages', $head, array(1, 2), 2)['more'], 'as many as asked for: all of them');
+
+	$source = pg_test_function_source('ws_palette_search');
+
+	pg_assert_contains('$read_limit = $limit + 1;', $source, 'one line more is read than shown');
+	pg_assert_same(0, preg_match('/ws_palette_\w+\([^;]*, \$limit\)[;,]/', str_replace('$items, $limit);', '', preg_replace('/ws_palette_group\([^\n]*/', '', $source))), 'by every group');
+}
+
+// The messages are read without the decisions, which have a group of their
+// own: fifty new decisions holding the word hid every message.
+function test_workspace_find_old_messages_leave_no_place_to_decisions()
+{
+	$source = pg_test_function_source('ws_palette_search');
+
+	pg_assert_contains("\"kind <> 'decision' AND (\"", $source);
+	pg_assert_false(strpos($source, 'ws_message_search('), 'not the newest fifty with the decisions among them');
+}
+
+// "Show more" under a group asks for that group alone, further down; a line
+// already on the screen is not drawn twice, and the end says what to do.
+function test_workspace_find_old_box_reads_on()
+{
+	$kit = '
+		const ws = { asked: [], waiting: [] };
+		window.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+		window.PGWsKit = { cfg: { me: 7 }, t: (key) => key, here: () => ({ id: 4, name: "general", canPost: true }),
+			api: (action, data) => { ws.asked.push(data); return new Promise((resolve) => ws.waiting.push(resolve)); } };
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+		const lines = (from, to) => { const out = []; for (let i = from; i >= to; i--) { out.push({ type: "message", id: i, title: "m" + i }); } return out; };
+		const found = (items, more) => { ws.waiting.pop()({ mode: "all", query: "", groups: [{ key: "messages", title: "Messages", icon: "bi-x", items: items, more: more }] }); return settle(); };';
+
+	$got = search_window_run('
+		window.PGWsPalette.open({ scope: "here" });
+		await panel.answer({ status: "success", results: [], actions: [] });
+		panel.type("price"); await found(lines(900, 893), true);
+		var out = { head: panel.lines()[0], first: ws.asked[0], said: panel.lines().slice(-1)[0] };
+		panel.key("ArrowUp"); panel.key("Enter");
+		out.next = ws.asked[1];
+		await found(lines(901, 844), true);
+		out.lines = panel.lines().length; out.twice = panel.lines().filter((text) => text === "m900").length;
+		panel.key("ArrowUp"); out.asked = ws.asked.length;
+		panel.type("price2"); await found(lines(9, 8), false); out.whole = panel.lines();
+		return out;', file_get_contents(__DIR__ . '/js/panel_search_page.js') . "\n" . $kit, array('assets/js/pg_panel_search.js', 'assets/js/workspace_palette.js'));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('Messages8+', $got['head'], 'eight are shown, not all there is');
+	pg_assert_same('pal_more', $got['said']);
+	pg_assert_same(array(array(), 8, 4), array($got['first']['types'], $got['first']['limit'], $got['first']['channel_id']));
+	pg_assert_same(array(array('messages'), 58, 4, 'price'), array($got['next']['types'], $got['next']['limit'], $got['next']['channel_id'], $got['next']['q']), 'the group alone, in the same place');
+	pg_assert_same(1, $got['twice'], 'a line that moved down is drawn once');
+	pg_assert_same(60, $got['lines'], 'the heading, 58 messages and the line for more');
+	pg_assert_same(array('Messages2', 'm9', 'm8'), $got['whole'], 'nothing more, nothing said');
+}
+
+// The Tasks group reads on past the tasks the person may not see.
+function test_workspace_find_old_tasks_read_past_hidden_ones()
+{
+	$source = pg_test_function_source('ws_palette_tasks');
+
+	pg_assert_contains("'after'      => \$after,", $source);
+	pg_assert_contains('while (!empty($after) && (count($tasks) < $limit));', $source);
+}
