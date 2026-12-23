@@ -383,11 +383,35 @@ function pg_tr_sanitize_incoming($text, $format = 'text')
 
     // A plain text: the renderer escapes it, so it is kept as words. Markup
     // that came back anyway is stripped; entities the engine wrote are
-    // resolved so the page does not show "&amp;".
+    // resolved so the page does not show "&amp;". A "<" no tag can start with
+    // ("<5 kg") is a sign to the browser too; strip_tags() would take the
+    // rest of the text with it.
+    $text = preg_replace('~<(?![a-zA-Z/!?])~', '&lt;', $text);
     $text = strip_tags($text);
     $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     return pg_tr_normalize($text, 'text');
+}
+
+/**
+ * Whether pg_tr_sanitize_incoming() would leave out part of a plain text
+ * because it reads as a tag ("Size <M>"). For a text typed by hand, which is
+ * then refused instead of stored without those words. An inline text's tags
+ * are compared with the source's by pg_tr_result_check().
+ *
+ * @param string $text
+ * @param string $format text | inline
+ * @return bool
+ */
+function pg_tr_text_loses_words($text, $format)
+{
+    if ($format === 'inline') {
+        return false;
+    }
+
+    $whole = pg_tr_normalize(html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'text');
+
+    return $whole !== pg_tr_sanitize_incoming($text, 'text');
 }
 
 /* ---------------------------------------------------------------------------

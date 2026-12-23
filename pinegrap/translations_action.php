@@ -374,6 +374,10 @@ if (!$translations_is_import && !$translations_is_export) {
                 translations_require_page_scope($string_id, $translations_page_id, $user);
             }
 
+            if (pg_tr_text_loses_words($text, $string['format'])) {
+                translations_respond(array('status' => 'error', 'message' => lang('Part of the translation reads as an HTML tag, from a “<” sign on, and this text cannot hold tags. Write it without that sign.')));
+            }
+
             $clean = pg_tr_sanitize_incoming($text, $string['format']);
 
             translations_require_unchanged($string_id, $language, $request, $clean);

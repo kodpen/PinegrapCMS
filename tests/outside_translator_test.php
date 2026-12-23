@@ -141,3 +141,34 @@ function test_outside_translator_words_typed_during_a_save_stay()
 	pg_assert_same('Erste Fassung', $done['value'], 'nothing typed since: the box shows what was stored');
 	pg_assert_false($done['dirty'], 'the row is saved');
 }
+
+// strip_tags() read "<5" as a tag and took the rest of the sentence with it.
+function test_outside_translator_a_sign_in_a_plain_text_is_not_cut()
+{
+	foreach (array('Gewicht <5 kg: frei', 'Preis < 5 €', '3<4 und 6>5', 'Ich <3 Tee', 'Lieferung <=2 Tage') as $text) {
+		pg_assert_same($text, pg_tr_sanitize_incoming($text, 'text'), $text);
+		pg_assert_false(pg_tr_text_loses_words($text, 'text'), 'kept whole: ' . $text);
+	}
+
+	pg_assert_same('Fett', pg_tr_sanitize_incoming('<b>Fett</b>', 'text'), 'a tag still goes');
+	pg_assert_same('a & b', pg_tr_sanitize_incoming('a &amp; b', 'text'), 'an entity is still resolved');
+	pg_assert_same('', pg_tr_sanitize_incoming('<!--pg-login-->', 'text'), 'a marker still goes');
+	pg_assert_same('<b>Bis</b> &lt;5 kg', pg_tr_sanitize_incoming('<b>Bis</b> <5 kg', 'inline'), 'inline text as before');
+}
+
+// "<M>" cannot be told from a tag. Typed by hand it is refused with a reason,
+// where it was dropped, and the translation deleted when nothing else was left.
+function test_outside_translator_words_that_read_as_a_tag_are_refused()
+{
+	pg_assert_true(pg_tr_text_loses_words('Größe <M>', 'text'), 'a word in angle brackets');
+	pg_assert_true(pg_tr_text_loses_words('<M>', 'text'), 'nothing else in the box');
+	pg_assert_true(pg_tr_text_loses_words('x<y und y>z', 'text'), 'between two signs');
+	pg_assert_false(pg_tr_text_loses_words("  Ev  &amp; Yaşam\r\n", 'text'), 'spaces and entities are no words');
+	pg_assert_false(pg_tr_text_loses_words('', 'text'), 'an emptied box');
+	pg_assert_false(pg_tr_text_loses_words('<b>Fett</b>', 'inline'), 'an inline text is checked by its tags');
+
+	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
+	$check = strpos($action, 'pg_tr_text_loses_words($text');
+
+	pg_assert_true(($check !== false) && ($check < strpos($action, 'DELETE FROM translations WHERE string_id')), 'a save checks before an emptied box deletes');
+}
