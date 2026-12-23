@@ -71,7 +71,7 @@ if ($_POST) {
     }
 
     if ($action === 'save') {
-        $saved = erp_stock_count_save($count_id, (array) ($_POST['counted'] ?? array()), $counted_shown);
+        $saved = erp_stock_count_screen_save($count_id, (array) ($_POST['counted'] ?? array()), $counted_shown);
 
         if (!$saved['success']) {
             $liveform->mark_error('_error', h($saved['error']));
@@ -86,7 +86,7 @@ if ($_POST) {
         // What is typed in the boxes counts as saved: the operator applies
         // what the screen shows.
         if (isset($_POST['counted'])) {
-            $saved = erp_stock_count_save($count_id, (array) $_POST['counted'], $counted_shown);
+            $saved = erp_stock_count_screen_save($count_id, (array) $_POST['counted'], $counted_shown);
 
             if (!$saved['success']) {
                 $liveform->mark_error('_error', h($saved['error']));

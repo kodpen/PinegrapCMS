@@ -22,6 +22,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
 
 if (is_file(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
@@ -59,4 +60,23 @@ function test_erp_stock_count_history_from_the_first_location()
 
 	pg_assert_contains('erp_stock_count_line_made(', erp_stock_count_year_end_screen(), 'the screen shows it');
 	pg_assert_contains("if (isset(\$moved[(int) \$item['product_id']])) {", erp_stock_count_year_end_screen(), 'a product that stopped tracking stock later keeps its line');
+}
+
+// Two people on one count: a line the other one scanned after this screen was
+// drawn is not overwritten by a correction of the figure it used to show.
+function test_erp_stock_count_correction_over_a_newer_read()
+{
+	$shown = array(5 => '10', 6 => '4', 7 => '2', 8 => '3');
+	$typed = array(5 => '9', 6 => '4', 7 => '1', 8 => '5');
+	$stored = array(5 => 12, 6 => 6, 7 => 2, 8 => 5);
+
+	pg_assert_same(array(5 => 12), erp_stock_count_overtaken($typed, $shown, $stored),
+		'only the changed box whose line moved; the same figure from both is no clash');
+	pg_assert_same(array(5 => null), erp_stock_count_overtaken(array(5 => '9'), array(5 => '10'), array()), 'a line taken off meanwhile');
+	pg_assert_same(array(), erp_stock_count_overtaken(array(5 => ''), array(5 => '10'), array()), 'taken off by both');
+	pg_assert_same(array(), erp_stock_count_overtaken(array(5 => '9'), array(), array(5 => 12)), 'a form without the shown figures writes, as before');
+
+	$screen = erp_stock_count_year_end_screen();
+	pg_assert_same(0, preg_match('/erp_stock_count_save\(/', $screen), 'the screen saves through the check');
+	pg_assert_contains('erp_stock_count_screen_save(', $screen, 'on save and on apply');
 }

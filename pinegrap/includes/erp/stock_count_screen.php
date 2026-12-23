@@ -85,3 +85,68 @@ function erp_stock_count_line_made($moved, $product_id, $system, $diff)
         'vars' => array(erp_quantity_text((int) $system + $made), erp_quantity_text((int) $system + (int) $diff)),
     )));
 }
+
+/**
+ * The corrections that would undo somebody else's read: a box the operator
+ * changed whose line no longer holds the figure the box showed. Pure.
+ *
+ * @param array $values  product id => typed text
+ * @param array $shown   product id => the figure the box showed
+ * @param array $stored  product id => the line's count now
+ * @return array  product id => the count now, null when the line is gone
+ */
+function erp_stock_count_overtaken($values, $shown, $stored)
+{
+    $overtaken = array();
+
+    foreach (erp_stock_count_changed_values($values, $shown) as $product_id => $text) {
+        if (!isset($shown[$product_id]) || !is_scalar($shown[$product_id])) {
+            continue;
+        }
+
+        $now = isset($stored[$product_id]) ? (string) (int) $stored[$product_id] : '';
+
+        if (($now !== trim((string) $shown[$product_id])) && ($now !== $text)) {
+            $overtaken[$product_id] = ($now === '') ? null : (int) $now;
+        }
+    }
+
+    return $overtaken;
+}
+
+/**
+ * Save the corrections typed on the screen, leaving out the ones that would
+ * undo a read made on the same count since the screen was drawn. The rest
+ * are saved, and the refusal names the lines to look at again.
+ *
+ * @param int   $count_id
+ * @param array $values  product id => typed text
+ * @param array $shown   product id => the figure the box showed
+ * @return array ['success' => bool, 'error' => string]
+ */
+function erp_stock_count_screen_save($count_id, $values, $shown)
+{
+    $stored = array();
+
+    foreach ((array) db_items("SELECT product_id, counted FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "'") as $row) {
+        $stored[(int) $row['product_id']] = (int) $row['counted'];
+    }
+
+    $overtaken = erp_stock_count_overtaken($values, $shown, $stored);
+    $saved = erp_stock_count_save($count_id, array_diff_key((array) $values, $overtaken), $shown);
+
+    if (!$saved['success'] || !$overtaken) {
+        return $saved;
+    }
+
+    $lines = array();
+
+    foreach ($overtaken as $product_id => $now) {
+        $lines[] = erp_stock_count_line_label($product_id) . ' (' . (($now === null) ? lang('no longer on the count') : erp_quantity_text($now)) . ')';
+    }
+
+    return array('success' => false, 'error' => lang(array(
+        'string' => 'Not saved, because the count changed after this screen was opened: {var:1}. Check these products and type the figure again if it is still right.',
+        'vars' => implode(', ', $lines),
+    )));
+}
