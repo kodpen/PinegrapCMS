@@ -4489,6 +4489,11 @@ function pg_form_list_view_filter_value_for_screen($value, $type)
 // This function is used by form list view to create sql for filters.
 function prepare_sql_operation($operator, $operand_1, $operand_2)
 {
+    // An e-mail address that is not proven matches no record: only the two
+    // operators that ask for a difference are true.
+    if ((string) $operand_2 === pg_filter_unproven_value()) {
+        return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
+    }
     $quote = '';
     // If the operator is a size operator and the second operand is not numeric,
     // then prepare to add single quotes around the second operand.  We have to eliminate
@@ -4538,13 +4543,24 @@ function pg_filter_viewer_account()
     }
     return $account;
 }
+// What stands in a record filter for an e-mail address that is not proven: a
+// value made for this request. prepare_sql_operation() knows it and matches
+// no record with it.
+function pg_filter_unproven_value()
+{
+    static $value = null;
+    if ($value === null) {
+        $value = 'unproven-' . bin2hex(random_bytes(16));
+    }
+    return $value;
+}
 // The value a record filter compares with for "viewer's e-mail address": the
-// proven address. An address that is not proven gives a text no address
-// holds, so that no operator finds a match with it. Pure.
+// proven address, pg_filter_unproven_value() when it is not proven, and ''
+// without an address.
 function pg_filter_viewer_email($stored, $proven)
 {
     if ((trim((string) $stored) !== '') && ((string) $proven === '')) {
-        return '@unproven@';
+        return pg_filter_unproven_value();
     }
     return (string) $proven;
 }

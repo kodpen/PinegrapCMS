@@ -47,6 +47,26 @@ function test_proven_email_viewer_filter()
 
 	$value = pg_filter_viewer_email('a@example.com', '');
 
-	pg_assert_true(($value !== '') && (strpos('a@example.com', $value) === false), 'not proven: neither empty nor part of an address');
-	pg_assert_same("IFNULL(x, '') LIKE '%" . $value . "%'", prepare_sql_operation('contains', 'x', $value), 'contains compares with that text');
+	pg_assert_same(pg_filter_unproven_value(), $value, 'not proven: the value of this request');
+	pg_assert_same(1, preg_match('/^unproven-[0-9a-f]{32}$/', $value), 'made at random, not a fixed text');
+
+	foreach (array('contains', 'is equal to', 'is less than', 'is less than or equal to', 'is greater than', 'is greater than or equal to') as $operator) {
+		pg_assert_same('(TRUE = FALSE)', prepare_sql_operation($operator, 'x', $value), $operator . ' matches no record');
+	}
+
+	foreach (array('is not equal to', 'does not contain') as $operator) {
+		pg_assert_same('(TRUE = TRUE)', prepare_sql_operation($operator, 'x', $value), $operator . ' is true for every record');
+	}
+
+	pg_assert_same("IFNULL(x, '') = 'a@example.com'", prepare_sql_operation('is equal to', 'x', 'a@example.com'), 'any other value compares as before');
+}
+
+// The filter's address comes from the one measure; the panel's reports keep
+// the stored address.
+function test_proven_email_viewer_filter_source()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+
+	pg_assert_contains("return pg_filter_viewer_email(\$viewer['email_address'], pg_proven_email_address(\$viewer['id'], \$viewer['email_address']));", $source, 'record filters');
+	pg_assert_contains("return pg_filter_viewer_account()['email_address'];", $source, 'reports');
 }

@@ -12,9 +12,12 @@ module: forms, widgets, widgets_comments, application_decisions
 - A form list's viewer filter (submitter and watcher audiences) matches by address too: the classic list view (`get_form_list_view.php`), its RSS feed (`get_page.php`), the form view directory (`get_form_view_directory_screen_content.php`) and the designed list widget (`_render_system_widget_form_list()`), all through `pg_viewer_email_match_sql()` ([[form-list-viewer-filter]]).
 
 ## Why must a blank address never match?
-- A submission without an e-mail field has no `form_data` row (null), and a watcher added by user id has `email_address = ''`. The old `mb_strtolower(USER_EMAIL_ADDRESS) == mb_strtolower($submitter)` turned null into '' and let a member with no stored address view any such submission and its attachments; `email_address = ''` matched every user-id watcher row likewise.
-- Fix (#5015 for the watcher handler, #5100 for the form item view and file access, #6992 for posting a comment, where the old comparison let such a member comment on any such submission): the submitter check is `pg_email_address_matches()`; a watcher lookup by address adds `AND (email_address != '')`.
-- The list readers compared the contact e-mail field and `watchers.email_address` with the viewer's address in SQL, so a member with no stored address saw every record with an empty contact e-mail and every record anybody follows by user id (#13977). `pg_viewer_email_match_sql($column, $address)` gives `(TRUE = FALSE)` for a blank address, else the comparison plus `$column != ''`.
+- A submission without an e-mail field has no `form_data` row (null), and a watcher added by user id has `email_address = ''`: neither names anybody.
+- The submitter check is `pg_email_address_matches()`; a watcher lookup by address adds `AND (email_address != '')` (#5015, #5100, #6992).
+- In SQL, `pg_viewer_email_match_sql($column, $address)` gives `(TRUE = FALSE)` for a blank address, else the comparison plus `$column != ''` (#13977).
+
+## What does a filter on the viewer's e-mail address compare with?
+- The proven address too (`get_dynamic_value()`, "viewers email address"), in every list, feed, directory and record view. A not proven one matches no record; "is not equal to" and "does not contain" let every record through (`pg_filter_unproven_value()`, `prepare_sql_operation()`). Panel reports keep the stored address.
 
 ## Where do the helpers live?
 - `pg_proven_email_address($user_id, $address)` gives the address when it is proven, else '' (which matches nothing), asked once per account and request; its pure rule is `pg_email_verified_at_counts()`. A new reader passes it to the two match helpers, never `USER_EMAIL_ADDRESS` itself. It sits beside `pg_email_address_matches()`.
