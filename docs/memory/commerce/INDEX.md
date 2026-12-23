@@ -182,7 +182,7 @@
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips
 - checkout-arrival-date-offered.md: Which arrival dates the checkout offers (pg_arrival_dates_offered_sql()): status, Start and End Date, the arrival day itself; who reads it; which shipping cut-off counts
-- checkout-cart-and-order-next-page.md: The classic cart's next pages and the page after a placed order, when not set, deleted or in the Recycle Bin: the next live checkout step, the site's receipt page
+- checkout-cart-and-order-next-page.md: Classic cart, placed order and the cart's Remove link: where they go when the next page is not set, deleted or in the Recycle Bin (next live step, receipt page, cart)
 - checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card [decision: here]
 - checkout-driver-keys-required.md: The checkout offers a redirect payment driver (PayTR, PayPal Checkout) only while it is switched on with every required key stored; Disconnect takes it off the checkout (#13893)
 - checkout-form-fields-form-type.md: The custom billing and shipping form readers take only the form_fields rows of their own form_type, so a page type change cannot turn a custom form's fields into checkout fields (#13895). [decision: decisions-made-product-173.md]

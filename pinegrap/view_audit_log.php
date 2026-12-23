@@ -63,9 +63,27 @@ $audit_view_condition = pg_audit_view_condition($audit_view_filters);
 $audit_view_limits = pg_audit_view_limits();
 $audit_view_columns = 'id, created_at, request_id, source, user_id, username, ip, action, entity_type, entity_id, label, before_json, after_json';
 
-// The CSV file: the lines the filters select, newest first, read in slices
-// by id so a long trail is never held in memory at once.
+// The CSV file: the lines the filters select, newest first. It is written to
+// a temporary file and sent, and recorded in the trail, only once it is whole:
+// a file that ends at a failed read looks like the complete trail.
 if (isset($_GET['export']) && ($_GET['export'] === 'csv')) {
+    $audit_view_file = fopen('php://temp', 'w+b');
+    $audit_view_written = $audit_view_file ? pg_audit_view_csv_write($audit_view_file, function ($last, $count) use ($audit_view_columns, $audit_view_condition) {
+        $result = db_q(
+            "SELECT " . $audit_view_columns . " FROM audit_log
+            WHERE " . $audit_view_condition['sql'] . (($last > 0) ? " AND (id < ?)" : '') . "
+            ORDER BY id DESC
+            LIMIT " . (int) $count,
+            array_merge($audit_view_condition['params'], ($last > 0) ? array($last) : array())
+        );
+
+        return $result ? mysqli_fetch_all($result, MYSQLI_ASSOC) : false;
+    }, $audit_view_limits['export']) : false;
+
+    if ($audit_view_written === false) {
+        output_error(lang('The export file could not be created. Please try again.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 500);
+    }
+
     pg_audit('export', 'audit', 0, array(), array('format' => pg_list_excel_asked() ? 'xlsx' : 'csv') + pg_audit_view_query($audit_view_filters), lang('Audit trail'));
     pg_list_excel_capture(array('ID' => 'number', lang('Date') => 'date', lang('User ID') => 'number', lang('Record ID') => 'number'), lang('Audit trail'));
 
@@ -74,42 +92,9 @@ if (isset($_GET['export']) && ($_GET['export'] === 'csv')) {
     header('Cache-Control: no-store, private');
     header('X-Content-Type-Options: nosniff');
 
-    $audit_view_out = fopen('php://output', 'w');
-
-    // Byte order mark, so Excel opens the file as UTF-8.
-    fwrite($audit_view_out, "\xEF\xBB\xBF");
-    fputcsv($audit_view_out, array_values(pg_audit_view_csv_columns()), ',', '"', pg_csv_escape_char());
-
-    $audit_view_left = $audit_view_limits['export'];
-    $audit_view_last = 0;
-
-    while ($audit_view_left > 0) {
-        $audit_view_result = db_q(
-            "SELECT " . $audit_view_columns . " FROM audit_log
-            WHERE " . $audit_view_condition['sql'] . (($audit_view_last > 0) ? " AND (id < ?)" : '') . "
-            ORDER BY id DESC
-            LIMIT " . min(1000, $audit_view_left),
-            array_merge($audit_view_condition['params'], ($audit_view_last > 0) ? array($audit_view_last) : array())
-        );
-        $audit_view_rows = array();
-
-        while ($audit_view_result && ($audit_view_row = mysqli_fetch_assoc($audit_view_result))) {
-            $audit_view_rows[] = $audit_view_row;
-        }
-
-        if (!$audit_view_rows) {
-            break;
-        }
-
-        foreach ($audit_view_rows as $audit_view_row) {
-            fputcsv($audit_view_out, pg_audit_view_csv_line($audit_view_row), ',', '"', pg_csv_escape_char());
-            $audit_view_last = (int) $audit_view_row['id'];
-        }
-
-        $audit_view_left -= count($audit_view_rows);
-    }
-
-    fclose($audit_view_out);
+    rewind($audit_view_file);
+    fpassthru($audit_view_file);
+    fclose($audit_view_file);
     exit();
 }
 

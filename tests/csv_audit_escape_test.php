@@ -37,9 +37,12 @@ function test_csv_escape_char_keeps_json_with_quotes_whole()
 // Both audit exports write with it.
 function test_csv_audit_exports_write_with_the_reader_escape()
 {
-	$audit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_audit_log.php');
-	pg_assert_same(0, substr_count($audit, "'\"', '\\\\')"), 'view_audit_log.php has no backslash escape');
-	pg_assert_same(2, substr_count($audit, "'\"', pg_csv_escape_char())"), 'view_audit_log.php heading and lines');
+	$audit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/audit_view.php');
+	$start = strpos($audit, 'function pg_audit_view_csv_write(');
+	pg_assert_true($start !== false, 'pg_audit_view_csv_write() exists');
+	$block = substr($audit, $start, strpos($audit, "\n}\n", $start) - $start);
+	pg_assert_same(0, substr_count($block, "'\"', '\\\\')"), 'pg_audit_view_csv_write() has no backslash escape');
+	pg_assert_same(2, substr_count($block, "'\"', pg_csv_escape_char())"), 'pg_audit_view_csv_write() heading and lines');
 
 	$erp = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/audit.php');
 	$start = strpos($erp, 'function erp_audit_csv(');
