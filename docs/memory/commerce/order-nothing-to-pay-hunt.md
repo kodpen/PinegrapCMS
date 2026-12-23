@@ -20,9 +20,9 @@ module: ecommerce
 - View Order's payment state, Orders' quick filters, the digest sheet; the cancel form's refund warning and a return's refund (nothing to give back).
 - The automatic ERP invoice (nothing to pay counts as paid), Xero and QuickBooks zero parts, a counter sale at zero.
 - The order report's shares of a period of free orders. The Site API has no call that writes an order.
+- The Order View widget asks `pg_order_payment_method_shown()` too, so an old order with nothing to pay names no method there, and `pg_ov_stamp_payment_card()` leaves its payment card out.
 
 ## What is left?
 - The completion settles a fee or deposit only when it writes `paid_at` (`$paid_in_full` in `pg_order_complete()`): a `bug` issue.
-- The order view widget still names the leftover method of older orders (#18488).
 
 Related: docs/memory/commerce/cash-on-delivery-pick-pack.md, docs/memory/commerce/offline-payment-hunt.md, docs/memory/commerce/gift-card-short-awaiting-payment.md

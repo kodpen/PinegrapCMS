@@ -1157,3 +1157,30 @@ function pg_sw_list_order_return_rows($returns, $form)
     }
     return $out;
 }
+
+// The Order View widget's drawn markup with its long words (a product code,
+// an answer) breakable inside their place, as on the classic order pages
+// (pg_order_long_words_breakable()). The page and each row of its lists come
+// here once. What the finish pass still reads is set aside first: the values
+// carried for conditions, attributes and lists, and a value with a format
+// (^^name^^(%%format%%)), which a box around it would change.
+function pg_sw_order_long_words($html)
+{
+    $html = (string)$html;
+    if ($html === '') return '';
+
+    $nonce = preg_quote(pg_sw_marker_nonce(), '~');
+    $kept  = array();
+    $text  = preg_replace_callback(
+        '~<!--(pg-[cl]v:' . $nonce . ':[^>]*?)-->.*?<!--/\\1-->|\^\^[^\^\s<>]+\^\^(?:\(%%.*?%%\))?~s',
+        function ($match) use (&$kept) {
+            $key = '<!--pg-kept:' . count($kept) . '-->';
+            $kept[$key] = $match[0];
+            return $key;
+        },
+        $html
+    );
+    if ($text === null) return $html;
+
+    return strtr(pg_order_long_words_breakable($text), $kept);
+}

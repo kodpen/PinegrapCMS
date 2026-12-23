@@ -8961,6 +8961,33 @@ function pg_ov_stamp_surcharge_row(&$node)
     unset($child);
 }
 
+// The order view's payment card printed its label over nothing on an order
+// that names no payment method. The outermost node that names the method and
+// no value of anything but the payment gets has_payment_method; a node that
+// already has a condition is left alone.
+function pg_ov_stamp_payment_card(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['eo_visible_if']) && (string)$node['props']['_bindings']['eo_visible_if'] !== '') {
+        return;
+    }
+    preg_match_all('/"(__[a-z0-9_]+)"|\^\^(__[a-z0-9_]+)\^\^/', (string)json_encode($node), $found);
+    $names = array_unique(array_filter(array_merge($found[1], $found[2])));
+    if (!array_intersect($names, array('__payment_method', '__payment_method_pretty'))) return;
+    if (!array_diff($names, array('__payment_method', '__payment_method_pretty', '__card_number_masked', '__card_type',
+        '__transaction_id', '__installment_count', '__installment_charges', '__installment_per_month'))) {
+        if (!isset($node['props']) || !is_array($node['props'])) $node['props'] = array();
+        if (!isset($node['props']['_bindings']) || !is_array($node['props']['_bindings'])) $node['props']['_bindings'] = array();
+        $node['props']['_bindings']['eo_visible_if'] = 'has_payment_method';
+        return;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as &$child) {
+        pg_ov_stamp_payment_card($child);
+    }
+    unset($child);
+}
+
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
 // the PO number, tax exemption, gift card discount and custom fields of
@@ -9285,11 +9312,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Unicode glyph by the time it hits h(). ENT_QUOTES | ENT_HTML5 covers
     // numeric (&#8378;), hex (&#x20BA;), and named (&#nbsp;) entities.
     $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    // An order kept in another currency than the base prints in it, as
-    // charged (pg_order_money()); any other in the visitor's currency.
-    $order_charged = array('charged_currency' => pg_order_charged_ready()
-        ? (string)db_value("SELECT charged_currency FROM orders WHERE id = '$oid_esc' LIMIT 1") : '');
-    $order_own_currency = (pg_order_display_for($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', array()) !== null);
+    // An order kept in another currency than the base, a market's order, and
+    // any order a visitor in a market reads print as charged
+    // (pg_order_money()); any other in the visitor's currency.
+    $order_charged = pg_order_kept_in($order['id']);
+    $order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
     $fmt_money = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
         if ($order_own_currency) {
             return pg_order_money($order_charged, (int)$cents);
@@ -9526,7 +9553,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'has_form_data'     => false,
                 'has_gift_card'     => false,
                 'item_number'       => (string)$r['product_name'],  // Product ID / SKU
-                'short_description' => (string)($r['short_description'] ?? ''),
+                'short_description' => pg_product_store_name($r['short_description'], $r['product_name']),
                 'full_description'  => (string)($r['full_description'] ?? ''),
                 'qty'               => $qty,
                 'unit_cents'        => $unit_cents,
@@ -9548,7 +9575,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Payment method — translate common machine keys to friendly labels.
     // Computed here (rather than later, with $static_values) so it can
     // feed the visibility-binding context below.
-    $payment_method_raw = (string)$order['payment_method'];
+    // An order with nothing to pay names none.
+    $payment_method_raw = pg_order_payment_method_shown($order);
     $payment_method_pretty = $payment_method_raw;
     $pm_pretty_map = array(
         'Credit/Debit Card' => lang('Credit/Debit Card'),
@@ -9659,26 +9687,25 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
     }
     // A step says Shipped or Delivered only when a record backs it: a
-    // numbered parcel or a shipped quantity for Shipped, a parcel's
+    // numbered parcel or a shipped quantity for Shipped, every parcel's
     // delivered_at for Delivered (pg_shipment_timeline_steps()). Without one
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
-    // delivered when the first arrives.
+    // delivered when the last parcel arrives with nothing left to ship.
     $st_dates = db_items(
         "SELECT id, ship_date, delivery_date FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
     );
-    $st_shipped_rows = db_items(
-        "SELECT ship_to_id, COALESCE(SUM(shipped_quantity), 0) AS shipped_quantity
+    $st_line_rows = db_items(
+        "SELECT ship_to_id, quantity, shipped_quantity, show_shipped_quantity
          FROM order_items
-         WHERE order_id = '$oid_esc' AND ship_to_id > 0
-         GROUP BY ship_to_id"
+         WHERE order_id = '$oid_esc' AND ship_to_id > 0"
     );
-    $st_shipped = array();
-    foreach ((is_array($st_shipped_rows) ? $st_shipped_rows : array()) as $_sq) {
-        $st_shipped[(int)$_sq['ship_to_id']] = (int)$_sq['shipped_quantity'];
+    $st_lines = array();
+    foreach ((is_array($st_line_rows) ? $st_line_rows : array()) as $_sq) {
+        $st_lines[(int)$_sq['ship_to_id']][] = $_sq;
     }
     $st_parcels = array();
     foreach ((is_array($tracking_rows) ? $tracking_rows : array()) as $_tr) {
@@ -9693,8 +9720,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $st_addresses[] = array(
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
-            'shipped_quantity' => isset($st_shipped[$_st_id]) ? $st_shipped[$_st_id] : 0,
+            'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
+            'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),
         );
     }
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
@@ -9754,6 +9782,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'ts'       => $_fmt_ts($shipment_steps['delivered']['ts'], false),
             'kind'     => 'delivered',
             'estimate' => $shipment_steps['delivered']['estimate'],
+            'note'     => pg_shipment_delivered_note($shipment_steps['delivered']),
         );
     }
     if ($cancelled_at_ts > 0) {
@@ -9963,6 +9992,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             && (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)$order['id'] . "' AND show_shipped_quantity = '1'") > 0;
         $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_ov_layout_flags(array_merge($order, is_array($_ov_more) ? $_ov_more : array()), $_ov_shipped));
     }
+    pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
@@ -10260,13 +10290,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if ($static_html === '') {
         // No loop_area — replace tokens in the single rendered template
         $rendered = pg_sw_fill_longest($loop_template, $static_values, $_ov_typed);
-        return $_ov_css . pg_sw_sweep_tokens($rendered);
+        return $_ov_css . pg_sw_order_long_words(pg_sw_sweep_tokens($rendered));
     }
 
     $static_html = pg_sw_fill_longest($static_html, $static_values, $_ov_typed);
     $static_html = pg_sw_sweep_tokens($static_html);
 
-    return $_ov_css . str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
+    return $_ov_css . pg_sw_order_long_words(str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html));
 }
 
 // Render a 'membership' system widget: the membership activation form.
