@@ -482,6 +482,12 @@ function pg_local_order_payment_unrecorded_warning($pay_method, $can_cash, $tota
  */
 function pg_local_order_check($user, $order_id, $lines, $input)
 {
+    // No sale while the shop's prices are carried over to another base
+    // currency: at the counter and through the API.
+    if (pg_base_move_sale_held()) {
+        return local_sale_fail(pg_base_move_sale_text(), array('code' => 'prices_updating', 'level' => 'warning'));
+    }
+
     // No order holds no lines (local_sale_lines() of 0 is empty); the API
     // checks lines it has not written yet.
     if (empty($lines)) {

@@ -581,7 +581,15 @@ if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
 // the redirect below. Without its own redirect: the function would otherwise
 // send the visitor to the page named by page_id, which this form does not
 // post, so the site root, and skip the offer refresh below.
-if (!empty($_POST['pending_offers']) && $oid > 0 && function_exists('add_pending_offers')) {
+// Neither a gift nor a quick add goes in while the shop's prices are carried
+// over to another base currency.
+$add_held = (!empty($_POST['pending_offers']) || !empty($_POST['quick_add'])) && pg_base_move_sale_refuse($lf, 'quick_add_product_id');
+
+if ($add_held) {
+    $did_mutate = true;
+}
+
+if (!$add_held && !empty($_POST['pending_offers']) && $oid > 0 && function_exists('add_pending_offers')) {
     add_pending_offers($lf, false);
     $did_mutate = true;
 }
@@ -598,7 +606,7 @@ if (!empty($_POST['pending_offers']) && $oid > 0 && function_exists('add_pending
 // qualifies the cart for a discount, and the new offer engine adds the gift
 // itself (apply_offer_gift_to_cart) instead of leaving a pending claim, so
 // the visitor sees the result on the very next render.
-if (!empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')) {
+if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('add_order_item')) {
     $qa_pid = isset($_POST['quick_add_product_id']) ? (int)$_POST['quick_add_product_id'] : 0;
     $qa_ship_to = isset($_POST['quick_add_ship_to']) ? (string)$_POST['quick_add_ship_to'] : '';
     $qa_add_name = isset($_POST['quick_add_add_name']) ? (string)$_POST['quick_add_add_name'] : '';

@@ -4,7 +4,7 @@
  *
  * New sales while the shop moves to another base currency (base_move.php).
  * The new base is written at once, the job converts the prices later: until
- * its catalogue part has ended a price of the old base reads as one of the
+ * its catalogue part has ended (PG_BASE_MOVE_SALE_PART) a price of the old base reads as one of the
  * new. So every way that takes a price from the catalogue asks
  * pg_base_move_sale_held() first and, while it holds, answers
  * pg_base_move_sale_text(). The measure is pg_base_move_waits(); no place
@@ -18,7 +18,7 @@
  * service as it is today, never multiplied by the rate, and shown before
  * anything is charged.
  *
- * A move whose catalogue part is still open after PG_BASE_MOVE_SALE_STUCK
+ * A move whose prices are still not converted after PG_BASE_MOVE_SALE_STUCK
  * seconds is an error on System Status and is told to the shop once; Edit
  * Currency then runs the job's next turn on a press of a button.
  *
@@ -32,6 +32,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The part of the move that has to end before the shop sells again
+// (pg_base_move_sale_part()).
+define('PG_BASE_MOVE_SALE_PART', 'catalogue');
+
 // Seconds after which a held sale counts as stuck.
 define('PG_BASE_MOVE_SALE_STUCK', 900);
 
@@ -43,6 +47,27 @@ define('PG_BASE_MOVE_SALE_RETRY', 60);
    --------------------------------------------------------------------------- */
 
 /**
+ * The part a new sale waits for: PG_BASE_MOVE_SALE_PART, or the catalogue
+ * where the job has no part of that name. Pure.
+ *
+ * @param string $part
+ * @param array  $parts  pg_base_move_parts()
+ * @return string
+ */
+function pg_base_move_sale_part_for($part, array $parts)
+{
+    return in_array($part, $parts, true) ? $part : 'catalogue';
+}
+
+/**
+ * @return string  the part a new sale waits for
+ */
+function pg_base_move_sale_part()
+{
+    return pg_base_move_sale_part_for(PG_BASE_MOVE_SALE_PART, pg_base_move_parts());
+}
+
+/**
  * Whether a new sale has to wait: the shop is moving to another base currency
  * and its prices are not converted yet. A refused sale of a stuck move tells
  * the shop, as the general job that would tell it may be what has stopped.
@@ -51,7 +76,7 @@ define('PG_BASE_MOVE_SALE_RETRY', 60);
  */
 function pg_base_move_sale_held()
 {
-    if (!pg_base_move_waits()) {
+    if (!pg_base_move_waits(pg_base_move_sale_part())) {
         return false;
     }
 
@@ -119,7 +144,7 @@ function pg_base_move_sale_checkout(array $files)
  */
 function pg_base_move_sale_stuck($move, $now)
 {
-    return pg_base_move_part_open($move, 'catalogue') && (((int) $now - (int) $move['at']) > PG_BASE_MOVE_SALE_STUCK);
+    return pg_base_move_part_open($move, pg_base_move_sale_part()) && (((int) $now - (int) $move['at']) > PG_BASE_MOVE_SALE_STUCK);
 }
 
 /**
@@ -197,7 +222,7 @@ function pg_base_move_sale_card($currency_id)
 }
 
 /**
- * Runs the job's next turn up to the end of the catalogue part, for the
+ * Runs the job's next turn up to the end of the part a sale waits for, for the
  * button. The run's own lock keeps a second one out, the general job's too.
  *
  * @return array  ok (bool), message (plain text)
@@ -209,7 +234,7 @@ function pg_base_move_sale_turn()
     }
 
     try {
-        pg_base_move_run(PG_BASE_MOVE_SECONDS, 'catalogue');
+        pg_base_move_run(PG_BASE_MOVE_SECONDS, pg_base_move_sale_part());
     } catch (RuntimeException $exception) {
         log_activity($exception->getMessage(), 'SYSTEM');
 
@@ -218,7 +243,7 @@ function pg_base_move_sale_turn()
 
     pg_system_status_forget();
 
-    if (pg_base_move_part_open(pg_base_move_decode((string) pg_base_move_read()), 'catalogue')) {
+    if (pg_base_move_part_open(pg_base_move_decode((string) pg_base_move_read()), pg_base_move_sale_part())) {
         return array('ok' => true, 'message' => lang('A part of the prices is converted. Press the button again to go on.'));
     }
 
@@ -251,7 +276,7 @@ function pg_base_move_payment_text()
  */
 function pg_base_move_payment_note($id, $move, $base)
 {
-    if (pg_base_move_part_open($move, 'catalogue')) {
+    if (pg_base_move_part_open($move, pg_base_move_sale_part())) {
         return null;
     }
 

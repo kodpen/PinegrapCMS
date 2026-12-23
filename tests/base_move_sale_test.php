@@ -29,7 +29,7 @@ function base_move_sale_test_move(array $more = array())
 // The catalogue is converted, orders and ERP are not.
 function base_move_sale_test_priced(array $more = array())
 {
-	return base_move_sale_test_move($more + array('done' => array('balances' => array(), 'catalogue' => array())));
+	return base_move_sale_test_move($more + array('done' => array('balances' => array(), 'catalogue' => array(), pg_base_move_sale_part() => array())));
 }
 
 // Every file of the software with a call of a function, not its definition,
@@ -89,6 +89,17 @@ function test_base_move_sale_submit_stops()
 
 	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	pg_assert_contains('!$payment_returned && pg_base_move_cart_confirm(', $submit, 'a payment that has started goes on');
+}
+
+// The part a sale waits for has one name; a job without it goes by the catalogue.
+function test_base_move_sale_part()
+{
+	pg_assert_same('settings', pg_base_move_sale_part_for('settings', array('balances', 'catalogue', 'settings', 'orders')));
+	pg_assert_same('catalogue', pg_base_move_sale_part_for('settings', array('balances', 'catalogue', 'orders')));
+	pg_assert_true(in_array(pg_base_move_sale_part(), pg_base_move_parts(), true));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/base_move_sale.php');
+	pg_assert_same(2, substr_count($source, "'catalogue'"), 'the constant and the fallback, nowhere else');
 }
 
 // Held for more than a quarter of an hour, until the catalogue part has ended.
@@ -196,6 +207,20 @@ function test_base_move_sale_payments_are_wired()
 	pg_assert_true((strpos($charge, 'pg_form_payment_settle(') !== false) && (strpos($charge, 'pg_form_payment_settle(') < strpos($charge, "'authorize'")));
 	pg_assert_contains('pg_base_move_form_refusal(', $form);
 	pg_assert_contains("'priced' => pg_base_move_order_note(", $form);
+}
+
+// The counter and the API pass one check; the API says when to come back.
+function test_base_move_sale_api_answer()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
+
+	$error = api_local_sale_refusal(array('ok' => false, 'code' => 'prices_updating', 'message' => 'Wait.'), array(), 'later');
+	pg_assert_same(array('status' => 503, 'code' => 'service_unavailable', 'field' => null, 'message' => 'Wait.'), $error);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+	$check = substr($source, (int) strpos($source, 'function pg_local_order_check('), 500);
+	pg_assert_contains('pg_base_move_sale_held()', $check);
+	pg_assert_contains("api_extra_headers('Retry-After'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php'));
 }
 
 // The button of Edit Currency: a POST behind the screen's own checks.

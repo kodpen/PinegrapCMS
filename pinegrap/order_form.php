@@ -69,6 +69,12 @@ if (check_view_access($folder_id) == false) {
 
 // if the add button was clicked or the enter key was pressed, then proceed with adding products to order
 if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_session('submit_skip') == false)) {
+    // Nothing is sold while the shop's prices are carried over to another base currency.
+    if (pg_base_move_sale_refuse($liveform)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+        exit();
+    }
+
     // process products differently depending on page layout
     switch ($product_layout) {
         case '':
