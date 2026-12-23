@@ -115,3 +115,10 @@ function test_month_figures_profitability_says_what_its_units_count()
 {
 	pg_assert_contains("lang('Units are the ones sold; returned units are not taken off.')", _month_figures_source('erp_profitability.php'), 'under the tables');
 }
+
+// The assistant's sales report hands on the totals as charged.
+function test_month_figures_assistant_knows_the_sales_total()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+	pg_assert_contains('refunds not taken off', ws_report_ai_catalogue()['sales']['about'], 'what the sales total holds');
+}
