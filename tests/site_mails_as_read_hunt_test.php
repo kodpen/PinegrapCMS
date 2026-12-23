@@ -121,3 +121,13 @@ function test_site_mails_long_request_address_wraps()
 
 	pg_assert_contains('word-break: break-all;">/aaa', $html, 'the request\'s address breaks');
 }
+
+function test_site_mails_form_subject_never_empty()
+{
+	pg_assert_same('Thanks, Ada', pg_cf_form_mail_subject('Thanks, Ada', 'Contact Us'), 'the page\'s own subject');
+	pg_assert_same('Contact Us', pg_cf_form_mail_subject('', 'Contact Us'), 'left empty');
+	pg_assert_same('Contact Us', pg_cf_form_mail_subject(" \n", ' Contact Us '), 'only empty fields');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
+	pg_assert_same(2, substr_count($source, "'subject' => pg_cf_form_mail_subject("), 'the sender\'s and the staff\'s');
+}
