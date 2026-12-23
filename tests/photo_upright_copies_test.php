@@ -67,3 +67,25 @@ function test_photo_upright_bytes_turn_the_pixels()
 	pg_assert_same('', pg_image_upright_bytes('/no/such/file.jpg'));
 	pg_assert_contains('pg_image_upright_bytes($path)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'the ERP document\'s logo');
 }
+
+function test_photo_upright_in_a_notes_word_file()
+{
+	$path = photo_upright_picture(6);
+
+	if (($path === '') || !class_exists('ZipArchive')) {
+		pg_assert_true(true, 'GD or zip is not installed');
+		return;
+	}
+
+	$out = tempnam(sys_get_temp_dir(), 'pg_upright_docx_');
+	file_put_contents($out, pg_note_docx_document('T', '[Photo](https://shop.test/photo.jpg)', array('photo.jpg' => $path), 'shop.test/'));
+	$zip = new ZipArchive();
+	$zip->open($out);
+	$xml = (string) $zip->getFromName('word/document.xml');
+	$zip->close();
+	unlink($out);
+	unlink($path);
+
+	pg_assert_contains('<a:xfrm rot="5400000">', $xml, 'the drawing is turned a quarter');
+	pg_assert_true((bool) preg_match('/<wp:extent cx="(\d+)" cy="(\d+)"/', $xml, $extent) && ((int) $extent[1] === 2 * (int) $extent[2]), 'and keeps its stored sides');
+}
