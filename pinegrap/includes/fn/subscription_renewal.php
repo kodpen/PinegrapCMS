@@ -46,7 +46,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The query of the subscriptions due for a charge, oldest due first, after
- * the last row read. Placeholders: now, the last row's next_charge_at twice
+ * the last row read. Placeholders: the end of today
+ * (pg_subscription_renewal_day_end()), the last row's next_charge_at twice
  * and its id (0 for the first batch), and how many rows. next_charge_at 0 is
  * a row held until an outcome is settled, never due.
  *
@@ -62,7 +63,23 @@ function pg_subscription_renewal_due_sql()
 }
 
 /**
- * Whether a row read inside the lock is still due.
+ * The last second of a day. A subscription is charged on the day its screens
+ * and mails name, whatever hour the daily job runs at: compared by the hour,
+ * a charge due in the afternoon waited for the next day's run, and a
+ * membership it renews had ended the midnight before.
+ *
+ * @param int $now
+ * @return int unix time, in the site's time zone
+ */
+function pg_subscription_renewal_day_end($now)
+{
+    $now = (int) $now;
+
+    return (int) mktime(23, 59, 59, (int) date('n', $now), (int) date('j', $now), (int) date('Y', $now));
+}
+
+/**
+ * Whether a row read inside the lock is still due: its day has come.
  *
  * @param array|null $row
  * @param int        $now
@@ -73,7 +90,7 @@ function pg_subscription_renewal_is_due($row, $now)
     return is_array($row)
         && in_array((string) ($row['status'] ?? ''), array('active', 'past_due'), true)
         && ((int) ($row['next_charge_at'] ?? 0) > 0)
-        && ((int) $row['next_charge_at'] <= (int) $now);
+        && ((int) $row['next_charge_at'] <= pg_subscription_renewal_day_end($now));
 }
 
 /**
@@ -359,8 +376,10 @@ function pg_subscription_renewal_plan($row, $outcome, $answer, $now, $item = arr
         case 'paid':
             // The series starts with the first charge: the order's time, or
             // the start date of a line that started later.
+            // Counted from the end of the day: the date paid now may be later
+            // today, and would be due again at the next run.
             $first_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', (int) ($row['created_at'] ?? 0));
-            $fields['next_charge_at'] = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : (int) ($row['created_at'] ?? 0), (string) ($row['period'] ?? ''), $now);
+            $fields['next_charge_at'] = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : (int) ($row['created_at'] ?? 0), (string) ($row['period'] ?? ''), pg_subscription_renewal_day_end($now));
             $fields['retry_count'] = 0;
             $to = $last ? 'ended' : (($status === 'past_due') ? 'active' : '');
             $event = 'renewed';
@@ -656,7 +675,7 @@ function pg_subscription_renewal_io()
             return db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
         },
         'due' => function ($now, $after_at, $after_id, $count) {
-            $result = db_q(pg_subscription_renewal_due_sql(), array((int) $now, (int) $after_at, (int) $after_at, (int) $after_id, (int) $count));
+            $result = db_q(pg_subscription_renewal_due_sql(), array(pg_subscription_renewal_day_end($now), (int) $after_at, (int) $after_at, (int) $after_id, (int) $count));
             $rows = array();
 
             while ($result && ($found = mysqli_fetch_assoc($result))) {
