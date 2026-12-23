@@ -343,6 +343,7 @@ if (!$_POST) {
     // Predefine variables
     $product_imported_count = 0;
     $product_updated_count = 0;
+    $product_unchanged_count = 0;
 
     $update_existing_products = isset($_POST['update_existing_products']) ? $_POST['update_existing_products'] : '';
 
@@ -997,21 +998,24 @@ if (!$_POST) {
                             || ((trim($new_details) != '') && (trim($details) != trim($new_details)))
                         )
                     ) {
-                        $sql_seo_analysis_current = "seo_analysis_current = '0',";
+                        $sql_seo_analysis_current = ", seo_analysis_current = '0'";
                     }
                     
                     $audit_before = pg_audit_fetch('products', $product_id);
+                    $side_before = pg_products_import_side_state($product_id);
 
                     // Update row into products table
                     $query = "
                         UPDATE products 
                         SET
-                            $update_values,
+                            $update_values
                             $sql_seo_analysis_current
-                            user = '" . $user['id'] . "',
-                            timestamp = UNIX_TIMESTAMP()
                         WHERE id = '" . (int) $product_id . "'";
                     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+                    // MySQL counts a row here only when a column took another
+                    // value than it had.
+                    $row_changed = (mysqli_affected_rows(db::$con) > 0);
 
                     // The row may have switched tracking: rows follow it.
                     if ($stock_locations) {
@@ -1037,6 +1041,8 @@ if (!$_POST) {
                     pg_price_history_queue($product_id, 'import');
                     pg_audit_record('update', 'products', $product_id, $audit_before);
 
+                    // Queued even when the row changes nothing: a run that was
+                    // stopped half way wrote its products and queued none.
                     if ($marketplace_columns_in_file) {
                         $marketplace_product_ids[] = $product_id;
                     }
@@ -1125,13 +1131,27 @@ if (!$_POST) {
                         }
                     }
 
+                    // Only a product the row changed is stamped as edited, by
+                    // whom and when: the same file every week would otherwise
+                    // make the whole catalogue look edited each time.
+                    $row_changed = $row_changed || (pg_products_import_side_state($product_id) !== $side_before);
+
+                    if ($row_changed) {
+                        db_q("UPDATE products SET user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $user['id'], (string) $product_id));
+                    }
+
                     // A code met before in this file wrote over its earlier row
                     // and is one product in the counts.
                     if (isset($product_rows[(int) $product_id])) {
                         $rows_repeated[] = $row_label;
                     } else {
                         $product_rows[(int) $product_id] = $row_number;
-                        $product_updated_count ++;
+
+                        if ($row_changed) {
+                            $product_updated_count ++;
+                        } else {
+                            $product_unchanged_count ++;
+                        }
                     }
 
                     $rows_cut = array_merge($rows_cut, $row_cut_labels);
@@ -1665,6 +1685,10 @@ if (!$_POST) {
 
     if ($rows_left_alone) {
         $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($rows_left_alone))));
+    }
+
+    if ($product_unchanged_count > 0) {
+        $liveform_view_products->add_notice(lang(array('string' => '{var:1} {var:2} already held what the file says and were left as they are.', 'vars' => array($product_unchanged_count, lang('product(s)')))));
     }
 
     // Display notices to tell the user what has been done. Redirect them to proper page.

@@ -123,3 +123,20 @@ function test_products_import_weekly_new_product_on_sale()
 		import_products_weekly_test_source(),
 		'an empty cell counts as no column');
 }
+
+// A product the file changes nothing of is not stamped as edited nor counted
+// as updated, but is still queued for the marketplaces: the run before may
+// have been stopped before it queued anything.
+function test_products_import_weekly_unchanged_rows()
+{
+	$source = import_products_weekly_test_source();
+	$update = strpos($source, "UPDATE products \n                        SET\n                            \$update_values");
+	$affected = strpos($source, '$row_changed = (mysqli_affected_rows(db::$con) > 0);');
+	$side = strpos($source, 'pg_products_import_side_state($product_id) !== $side_before');
+	$stamp = strpos($source, "UPDATE products SET user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?");
+	$queue = strpos($source, '$marketplace_product_ids[] = $product_id;');
+
+	pg_assert_true(($update !== false) && ($affected > $update) && ($side > $affected) && ($stamp > $side), 'stamped after everything the row writes was compared');
+	pg_assert_true(($queue !== false) && ($queue < $side), 'queued either way');
+	pg_assert_contains('$product_unchanged_count ++;', $source, 'counted apart');
+}

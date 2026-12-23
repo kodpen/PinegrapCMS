@@ -262,6 +262,31 @@ function pg_products_import_gtin_holder($gtin, $holders)
     return (($key !== '') && isset($holders[$key])) ? (string) $holders[$key] : '';
 }
 
+// What an import row may write beside the products row itself, as one text to
+// compare: the stock count and mark, the stock and shelf of each location, the
+// fixed market prices and the submit form fields.
+function pg_products_import_side_state($product_id)
+{
+    $id = "'" . (int) $product_id . "'";
+    $state = array(db_items("SELECT inventory_quantity, out_of_stock FROM products WHERE id = " . $id));
+
+    if (pg_stock_has_locations()) {
+        $state[] = db_items("SELECT location_id, quantity FROM product_stock WHERE product_id = " . $id . " ORDER BY location_id");
+    }
+
+    if (pg_bins_ready()) {
+        $state[] = db_items("SELECT location_id, bin FROM product_bins WHERE product_id = " . $id . " ORDER BY location_id");
+    }
+
+    if (pg_market_prices_ready()) {
+        $state[] = db_items("SELECT market_id, price FROM market_prices WHERE product_id = " . $id . " ORDER BY market_id");
+    }
+
+    $state[] = db_items("SELECT action, form_field_id, value FROM product_submit_form_fields WHERE product_id = " . $id . " ORDER BY action, form_field_id, value");
+
+    return serialize($state);
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns

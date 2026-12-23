@@ -3032,6 +3032,7 @@
     "{var:1} {suffix:1} waiting for you in the channels.": "Kanallarda seni bekleyen {var:1} var.",
     "{var:1} {suffix:1} waiting on your answer.": "{var:1} yanıtını bekliyor.",
     "{var:1} {var:2}": "{var:2} {var:1}",
+    "{var:1} {var:2} already held what the file says and were left as they are.": "{var:1} {var:2} zaten dosyada yazdığı gibiydi, olduğu gibi bırakıldı.",
     "{var:1} {var:2} have been imported.": "{var:1} {var:2} içe aktarıldı.",
     "{var:1} {var:2} have been updated.": "{var:1} {var:2} güncellendi.",
     "{var:1} {var:2} is not a working day.": "{var:1} {var:2} mesai günü değil.",
