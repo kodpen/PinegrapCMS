@@ -92,3 +92,77 @@ PHP
 	pg_assert_same(array(13, 14, 15), $result['answers'] ?? $result, 'three accounts, three numbers');
 	pg_assert_same(array('lock', 'read', 'keep 13', 'insert 13', 'release', 'lock', 'read', 'keep 14', 'insert 14', 'release'), array_slice($result['log'], 0, 10), 'read, kept and written under the lock');
 }
+
+// Every INSERT INTO user stands in pg_user_insert(): a new way to create an
+// account calls it instead of writing the row itself.
+function test_user_number_one_insert()
+{
+	$found = array();
+	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+		new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS),
+		function ($file) {
+			return !$file->isDir() || !in_array($file->getFilename(), array('data', 'vendor', 'node_modules'), true);
+		}));
+
+	foreach ($files as $file) {
+		if ($file->getExtension() !== 'php') {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (stripos($source, 'into') === false) {
+			continue;
+		}
+
+		$count = preg_match_all('/["\'\s](?:INSERT(?:\s+IGNORE)?|REPLACE)\s+INTO\s+`?user`?\s*(?:\(|SET\b|SELECT\b|VALUES\b)/i', pg_test_user_number_without_comments($source));
+
+		if ($count) {
+			$found[str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1))] = $count;
+		}
+	}
+
+	pg_assert_same(array('includes/fn/user_number.php' => 1), $found);
+}
+
+function pg_test_user_number_without_comments($source)
+{
+	if (preg_match('/INTO\s+`?user`?\s/i', $source) !== 1) {
+		return '';
+	}
+
+	$text = '';
+
+	foreach (token_get_all($source) as $token) {
+		$text .= is_array($token) ? (in_array($token[0], array(T_COMMENT, T_DOC_COMMENT), true) ? ' ' : $token[1]) : $token;
+	}
+
+	return $text;
+}
+
+function test_user_number_callers()
+{
+	foreach (array('includes/fn/auth.php', 'includes/fn/user_write.php', 'import_users.php', 'install/index.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains("/includes/fn/user_number.php'", $source, $file . ' loads the module');
+		pg_assert_contains('pg_user_insert(', $source, $file . ' creates the row through it');
+	}
+}
+
+// The upgrade keeps the first value, once, and changes no table.
+function test_user_number_upgrade_step()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$start = strpos($source, 'function upgrade_2026_11_0_user_number()');
+
+	pg_assert_true($start !== false, 'the step exists');
+	pg_assert_same(2, substr_count($source, 'upgrade_2026_11_0_user_number()'), 'the step is called once');
+
+	$end = strpos($source, "\n}", $start);
+	$step = substr($source, $start, $end - $start);
+
+	pg_assert_contains('pg_user_number_kept()', $step, 'a kept value stays');
+	pg_assert_contains('pg_config_text_save(PG_USER_NUMBER_ROW, (string) $found)', $step);
+	pg_assert_false(stripos($step, 'ALTER TABLE') !== false, 'no table is changed');
+}

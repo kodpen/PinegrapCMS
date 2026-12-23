@@ -311,6 +311,8 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 // A backup restored on another address.
 require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
 
+require_once(dirname(__FILE__) . '/../includes/fn/user_number.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -5754,30 +5756,12 @@ else {
 
 			// Add the administrator. No home page: the first sign-in opens the dashboard, not a
 			// page of the site.
-			$result = db_q(
-
-			"INSERT INTO user (
-
-					user_username,
-
-					user_email,
-
-					user_password,
-
-					user_role,
-
-					user_home,
-
-					user_timestamp)
-
-				VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())",
-
-			array(
-				(string) $liveform->get_field_value('admin_username'),
-				(string) $liveform->get_field_value('admin_email_address'),
-				md5($liveform->get_field_value('admin_password')))) or exit(mysqli_error(db::$con));
-
-			$user_id = mysqli_insert_id(db::$con);
+			$user_id = pg_user_insert(
+				"user_username, user_email, user_password, user_role, user_home, user_timestamp",
+				"'" . escape($liveform->get_field_value('admin_username')) . "',
+				'" . escape($liveform->get_field_value('admin_email_address')) . "',
+				'" . md5($liveform->get_field_value('admin_password')) . "',
+				'0', '0', UNIX_TIMESTAMP()");
 
 			$install_admin_created = true;
 

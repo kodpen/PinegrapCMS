@@ -27,6 +27,7 @@ include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
 $liveform = new liveform('import_users');
 $liveform_view_users = new liveform('view_users');
 $user = validate_user();
@@ -789,9 +790,8 @@ if (!$_POST) {
         }
 
         // insert row into user table
-        $query =
-            "INSERT INTO user (
-                user_username,
+        $user_id = pg_user_insert(
+            "user_username,
                 user_email,
                 user_password,
                 {$sql_password['algo_column']}
@@ -824,9 +824,8 @@ if (!$_POST) {
                 user_set_page_type_photo_gallery,
                 $sql_set_page_type_columns
                 user_timestamp,
-                user_user)
-            VALUES (
-                '" . escape($username) . "',
+                user_user",
+            "'" . escape($username) . "',
                 '" . escape($email_address) . "',
                 " . $sql_password['password'] . ",
                 {$sql_password['algo_value']}
@@ -859,9 +858,7 @@ if (!$_POST) {
                 '" . escape($_POST['set_page_type_photo_gallery'] ?? '') . "',
                 $sql_set_page_type_values
                 UNIX_TIMESTAMP(),
-                '$user[id]')";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        $user_id = mysqli_insert_id(db::$con);
+                '$user[id]'");
 
         // The same post-insert stamps a user created on the add-user screen
         // gets: the creation date offers read, the notification history marked
