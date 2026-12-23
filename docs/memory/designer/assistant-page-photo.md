@@ -7,7 +7,7 @@ module: designer_ai_photo
 ## Which tools are there?
 - `find_photos` in a Studio request (`pg_design_ai_photo_find_tool()`): free photos that need no credit on the page (`platform/photo-route-copied-photos.md`). The search is the canvas's (`workspace/assistant-canvas-photos.md`), with its refusals; a phrase that finds nothing is searched by fewer words (`site-photos-search.md`). Unsplash is not offered: its photos need their credit shown.
 - `place_photo` `{node, id, alt}`: the photo goes into an image of the page. The call reads the photo again from its source, so the title, credit and size on the card are the source's own; at most 6 a proposal.
-- `draw_illustration` `{node, svg, alt, name}`: one SVG Pinegrap AI writes, at most 60,000 bytes. `draw_picture` stays for a chosen file or a colour with words over it (`assistant-draw-picture.md`).
+- `draw_illustration` `{node, svg, alt, name}`: one SVG Pinegrap AI writes, at most 60,000 bytes and 120 elements, by the drawing guide's part Illustration in the tool's description (`workspace/agent-canvas-guide-illustration.md`). `draw_picture` stays for a chosen file or a colour with words over it (`assistant-draw-picture.md`).
 - A bound picture, an element that is no image and a shared component are refused.
 
 ## Who may have one drawn?

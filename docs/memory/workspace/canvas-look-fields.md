@@ -19,7 +19,7 @@ description: The modern looks an assistant's change_canvas or an agent's style a
 - `ws_canvas_look_patch()` (an agent's style) and `assistLooks()` in the model's ASSIST section (the assistant's) write it as the panels do: a gradient or glass fill drops the other's value and goes back to solid when taken away; a text's gradient drops a picture or hollow; one of echo, splice, shadow on a text at a time; duotone as `filter` with `duo`.
 
 ## Where is it used?
-- The assistant's change_canvas: `workspace/assistant-talk-canvas.md`. An agent's `style` (`ws_canvas_edit_apply()`, refusal code `look`) and `background` (`ws_canvas_board_background()`: gradient and texture, a flat colour drops the gradient): `agent-canvas-layer-writes.md`. The guide's Looks part: `agent-canvas-guide.md`.
+- The assistant's change_canvas: `workspace/assistant-talk-canvas.md`. An agent's `style` and `add` (`ws_canvas_edit_apply()`, refusal code `look`) and `background` (`ws_canvas_board_background()`: gradient and texture, a flat colour drops the gradient): `agent-canvas-layer-writes.md`. The guide's Looks part: `agent-canvas-guide.md`.
 - The edit route's item schema does not list the looks: with them `workspace_messages_canvas_edit` was 4,702 bytes, over the 4,096 budget (`api/mcp-tool-budget.md`). The router passes the keys through; the route's `details` and the guide name them.
 
 ## Tests?

@@ -19,7 +19,7 @@ description: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIM
 
 ## What could make Pinegrap AI slow, and what is measured first?
 - Owner (2026-10-24, after long tests ran inefficiently): measure first, change limits after. Not the key.
-- The levers: nobody picks the model (`ws_ai_model()` keeps the first one GET /models lists); `WS_AI_MAX_STEPS` 8; past `WS_AI_BUDGET` 20 s the next call waits for an open screen or the hourly job; `max_tokens` 3000; 20-30 channel messages of context (`ws_ai_channel_context()`, fewer on a retry); the size of `ws_ai_tools()` and `ws_ai_system_prompt()`.
+- The levers: nobody picks the model (`ws_ai_model()` keeps the first one GET /models lists); `WS_AI_MAX_STEPS` 8; past `WS_AI_BUDGET` 20 s the next call waits for an open screen or the hourly job; `max_tokens` 3000, 8000 where a page or a drawing may be written (`ws_ai_step_room()`); 20-30 channel messages of context (`ws_ai_channel_context()`, fewer on a retry); the size of `ws_ai_tools()` and `ws_ai_system_prompt()`.
 - What to measure in `ws_ai_requests` (agent `ai`): `ai_steps`, `ai_attempts`, `claimed_at` to `answered_at`, `error`, the size of `ai_state`; tokens are not kept.
 
 ## Tests

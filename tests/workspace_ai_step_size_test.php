@@ -263,7 +263,9 @@ function test_workspace_ai_step_size_load_tools()
 	$run = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains("if (\$name === 'load_tools') {\n        return ws_ai_load_tools_run(", $run, 'handled');
-	pg_assert_contains("'tools'       => ws_ai_tools_offered(\$row, \$state),", $run, 'every step is sent the picked tools');
+	pg_assert_contains("\$tools = ws_ai_tools_offered(\$row, \$state);", $run, 'the step picks its tools');
+	pg_assert_contains("'tools'       => \$tools,", $run, 'every step is sent the picked tools');
+	pg_assert_contains("'max_tokens'  => ws_ai_step_room(\$state, \$tools),", $run, 'with the room they need');
 	pg_assert_true(in_array('load_tools', ws_ai_tool_names(), true), 'named');
 	pg_assert_same(null, ws_talk_work_line('load_tools', array(), array(), 1), 'not a line of the talk\'s work list');
 }
@@ -294,4 +296,17 @@ function test_workspace_ai_step_size_design_group()
 	foreach (pg_design_ai_tools() as $tool) {
 		pg_assert_true(in_array($tool['function']['name'], $groups['design']['tools'], true), $tool['function']['name'] . ' is in the design group');
 	}
+}
+
+// A reply that may be a drawing or a page has more room than an answer.
+function test_workspace_ai_step_size_room()
+{
+	$tool = function ($name) {
+		return array('type' => 'function', 'function' => array('name' => $name));
+	};
+
+	pg_assert_same(3000, ws_ai_step_room(array(), array($tool('answer'), $tool('read_canvas'))), 'an answer');
+	pg_assert_same(8000, ws_ai_step_room(array(), array($tool('answer'), $tool('draw_canvas'))), 'a drawing written as SVG');
+	pg_assert_same(8000, ws_ai_step_room(array('design' => array('page' => 1)), array()), 'a page');
+	pg_assert_same(3000, ws_ai_step_room(array(), array()), 'no tools');
 }

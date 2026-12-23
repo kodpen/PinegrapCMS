@@ -153,3 +153,24 @@ function test_designer_ai_photo_wiring()
 	pg_assert_true(in_array('ai_photo_keep', pg_page_cache_panel_sub_actions()['designer']['clean'], true), 'it writes no page');
 	pg_assert_contains("_pgApiPost('ai_photo_keep'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'), 'the Studio asks at Apply');
 }
+
+/**
+ * draw_illustration is given the drawing guide's Illustration part alone.
+ */
+function test_designer_ai_photo_illustration_guide()
+{
+	$tools = array();
+
+	foreach (pg_design_ai_photo_tools() as $tool) {
+		$tools[$tool['function']['name']] = $tool['function'];
+	}
+
+	$draw = $tools['draw_illustration'];
+	$svg = ((array) $draw['parameters']['properties'])['svg']['description'];
+
+	pg_assert_contains(ws_canvas_guide_illustration_text(), $draw['description']);
+	pg_assert_false(strpos($draw['description'], 'Chart kinds') !== false, 'the part alone');
+	pg_assert_contains('at most 120 elements', $svg);
+	pg_assert_contains('no filter, mask or blend mode', $svg, 'the server draws it alone');
+	pg_assert_false(strpos($tools['place_photo']['description'], 'Illustration:') !== false, 'a photo needs none of it');
+}
