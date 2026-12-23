@@ -4392,6 +4392,12 @@
         return titleOf(node) || (titleMissing(node) ? t('fl_untitled_box') : metaOf(node));
     }
 
+    // What a box is called to a screen reader: its kind, then its title and
+    // what it does, without a sign for the one it does not have.
+    function boxLabel(kindName, title, meta) {
+        return [kindName, [title, meta].filter(Boolean).join('. ')].filter(Boolean).join(': ');
+    }
+
     function fillBox(box, node) {
         var title = titleOf(node);
         var meta = metaOf(node);
@@ -4405,7 +4411,7 @@
         // then the box's problems and warnings (markProblems()).
         box.setAttribute('data-face', [t(kindOf(node).name), titleNode.textContent, (title || missing) ? meta : ''].filter(Boolean).join('\n'));
         boxTip(box);
-        box.setAttribute('aria-label', t(kindOf(node).name) + ': ' + (title || (missing ? t('fl_untitled_box') : '')) + '. ' + meta);
+        box.setAttribute('aria-label', boxLabel(t(kindOf(node).name), title || (missing ? t('fl_untitled_box') : ''), meta));
         paintMark(box, box.querySelector('.wsf-node-head'), node);
         paintTry(box, node);
         paintRun(box, node);
