@@ -73,7 +73,22 @@ if (!$_POST) {
                 ? db_item("SELECT * FROM orders WHERE id = '" . $from_order . "' AND contact_id = '" . $from_contact . "' LIMIT 1")
                 : null;
 
-            $prefill = erp_account_data_for_contact($from_contact, is_array($order) ? $order : null);
+            // Without the contacts right the form names the contact and no
+            // more; the order's own billing block still fills it for who may
+            // open the order. The save takes the rest from the contact.
+            if (erp_contact_search_scope($user, $from_contact) === 'all') {
+                $prefill = erp_account_data_for_contact($from_contact, is_array($order) ? $order : null);
+            } else {
+                $prefill = erp_account_data_from_contact($from_contact);
+
+                if (is_array($prefill)) {
+                    $prefill = erp_account_data_names_only($prefill);
+
+                    if (is_array($order) && USER_MANAGE_ECOMMERCE) {
+                        $prefill = erp_account_data_with_order($prefill, $order, $from_contact);
+                    }
+                }
+            }
 
             if (is_array($prefill)) {
                 foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode') as $field) {
@@ -86,7 +101,7 @@ if (!$_POST) {
         }
     }
 
-    $linked_contact = ((int) $liveform->get_field_value('contact_id') > 0) ? erp_contact_summary((int) $liveform->get_field_value('contact_id')) : null;
+    $connected = erp_connected_records(0, (int) $liveform->get_field_value('contact_id'), $user);
 
     echo
     pg_page_shell([
@@ -114,7 +129,7 @@ if (!$_POST) {
         ' . get_token_field() . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
-                ' . erp_account_form_cards($liveform, true, false, $linked_contact, null, false) . '
+                ' . erp_account_form_cards($liveform, true, false, $connected, null, false) . '
             </div>
 
             <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -231,9 +246,12 @@ if (!$_POST) {
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_account.php');
     }
 
-    // An empty country choice takes the store's country.
-    $result = erp_account_save(array('id' => 0) + erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
-        $payment_days, $overdue_notify_days, erp_default_country_code()) + array('created_by' => (int) $user['id']));
+    // An empty country choice takes the store's country. What was left empty
+    // comes from the contact, after the checks: a refused save shows only
+    // what was typed.
+    $fields = erp_account_data_filled_from_contact(erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
+        $payment_days, $overdue_notify_days, erp_default_country_code()), $contact_id);
+    $result = erp_account_save(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
         $liveform->mark_error('_error', $result['error']);
