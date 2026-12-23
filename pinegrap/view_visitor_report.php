@@ -846,7 +846,7 @@ if (!$_POST) {
         if ($number_of_summarize_bys > 0) {
             usort($group_rows, function ($a, $b) use ($number_of_summarize_bys) {
                 for ($i = 1; $i <= $number_of_summarize_bys; $i++) {
-                    $order = strcmp(mb_strtolower(trim((string) $a['sb' . $i])), mb_strtolower(trim((string) $b['sb' . $i])));
+                    $order = pg_visitor_report_group_compare($a['sb' . $i], $b['sb' . $i]);
                     if ($order != 0) {
                         return $order;
                     }
@@ -900,7 +900,7 @@ if (!$_POST) {
         }
 
         $name_1 = trim((string) $row['sb1']);
-        $key_1  = mb_strtolower($name_1);
+        $key_1  = pg_visitor_report_group_key($name_1);
 
         if (!isset($group_index[$key_1])) {
             $group_index[$key_1] = count($results);
@@ -916,7 +916,7 @@ if (!$_POST) {
         }
 
         $name_2 = trim((string) $row['sb2']);
-        $key_2  = $key_1 . "\x00" . mb_strtolower($name_2);
+        $key_2  = $key_1 . "\x00" . pg_visitor_report_group_key($name_2);
 
         if (!isset($group_index[$key_2])) {
             $group_index[$key_2] = isset($results[$k1]['results']) ? count($results[$k1]['results']) : 0;
@@ -931,7 +931,7 @@ if (!$_POST) {
         }
 
         $name_3 = trim((string) $row['sb3']);
-        $key_3  = $key_2 . "\x00" . mb_strtolower($name_3);
+        $key_3  = $key_2 . "\x00" . pg_visitor_report_group_key($name_3);
 
         if (!isset($group_index[$key_3])) {
             $group_index[$key_3] = isset($results[$k1]['results'][$k2]['results']) ? count($results[$k1]['results'][$k2]['results']) : 0;
@@ -1118,7 +1118,7 @@ if (!$_POST) {
                 continue;
             }
 
-            $key_1 = mb_strtolower(trim((string) $row['sb1']));
+            $key_1 = pg_visitor_report_group_key($row['sb1']);
             if (!isset($group_index[$key_1])) continue;
             $k1 = $group_index[$key_1];
 
@@ -1127,7 +1127,7 @@ if (!$_POST) {
                 continue;
             }
 
-            $key_2 = $key_1 . "\x00" . mb_strtolower(trim((string) $row['sb2']));
+            $key_2 = $key_1 . "\x00" . pg_visitor_report_group_key($row['sb2']);
             if (!isset($group_index[$key_2])) continue;
             $k2 = $group_index[$key_2];
 
@@ -1136,7 +1136,7 @@ if (!$_POST) {
                 continue;
             }
 
-            $key_3 = $key_2 . "\x00" . mb_strtolower(trim((string) $row['sb3']));
+            $key_3 = $key_2 . "\x00" . pg_visitor_report_group_key($row['sb3']);
             if (!isset($group_index[$key_3])) continue;
             $k3 = $group_index[$key_3];
 

@@ -5,7 +5,7 @@ module: forms
 ---
 
 ## What send_to do a Form List View's item links carry?
-- The current address passed through `pg_form_list_back_url()`: every `send_to` parameter is dropped (also the spellings PHP reads as `send_to`: `send.to`, `send+to`, `send%5Fto`, `send_to[]`), the rest of the query and any fragment stay, and a query left empty loses its `?`.
+- The current address passed through `pg_form_list_back_url()`, which is `pg_url_without_send_to()` ([[return-address-send-to]], the rule of the sign-in links): every `send_to` parameter is dropped (also the spellings PHP reads as `send_to`: `send.to`, `send+to`, `send%5Fto`, `send_to[]`), the rest of the query and any fragment stay, and a query left empty loses its `?`.
 - It is used in `get_form_list_view.php` for the layout's `r=^^reference_code^^` links and the `url` of filter rows and items. A list prepared for an e-mail still names the list page itself.
 - One level back is all the item view's Back button needs.
 

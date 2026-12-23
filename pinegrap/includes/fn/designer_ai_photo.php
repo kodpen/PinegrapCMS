@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_banner.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
 /** The most free photos one proposal places. */
 define('PG_DESIGN_AI_PHOTOS', 6);
@@ -91,10 +92,10 @@ function pg_design_ai_photo_op($tree, $op)
     $place = array('kind' => 'picture', 'node' => $node_id, 'alt' => _pg_dai_site_words($op['alt'] ?? '', 250));
 
     if (strtolower((string) $op['op']) === 'place_photo') {
-        $place['photo'] = pg_design_ai_photo_id($op['id'] ?? '');
+        $place['photo'] = pg_photo_route_id($op['id'] ?? '');
 
         if ($place['photo'] === '') {
-            return $fail('id: a photo\'s id as find_photos gives it (Openverse).');
+            return $fail('id: a photo\'s id as find_photos gives it.');
         }
 
         $line = 'place_photo: ' . $place['photo'] . ' in ' . $node_id;
@@ -111,19 +112,6 @@ function pg_design_ai_photo_op($tree, $op)
 
     return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'dropped' => array(),
         'line' => $line . ' (kept and placed in the Studio when applied)', 'place' => $place);
-}
-
-/**
- * An Openverse id (a UUID, lower case), '' for anything else. Pure.
- *
- * @param mixed $id
- * @return string
- */
-function pg_design_ai_photo_id($id)
-{
-    $id = is_string($id) ? strtolower(trim($id)) : '';
-
-    return preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) ? $id : '';
 }
 
 /**
@@ -158,16 +146,35 @@ function pg_design_ai_photo_ready($op, $earlier, $asker)
         return array('error' => 'Free photos cannot be searched here.');
     }
 
-    $found = ws_canvas_photo_find('openverse', pg_design_ai_photo_id($op['id'] ?? ''), '');
+    $found = ws_canvas_photo_find('openverse', pg_photo_route_id($op['id'] ?? ''), '');
 
     if ($found['error'] !== '') {
         return array('error' => ($found['error'] === 'missing') ? 'There is no such photo; find_photos gives the ids (source openverse).' : 'The photo source did not answer; try again later.');
     }
 
-    $record = $found['record'];
+    return pg_design_ai_photo_filled($op, $found['record']);
+}
+
+/**
+ * A place_photo operation with what its source says of the photo: title,
+ * credit, size, preview, and the title as the alternative text when none was
+ * given. A photo that has to stand beside its credit is refused: a page has
+ * no place for one. Pure but for lang().
+ *
+ * @param array $op
+ * @param array $record ws_canvas_photo_find()'s
+ * @return array the operation, or error
+ */
+function pg_design_ai_photo_filled($op, $record)
+{
+    if (!empty($record['creditRequired'])) {
+        return array('error' => 'This photo may be shown only with its credit beside it, which a page has no place for; choose another one.');
+    }
+
     $op['title'] = mb_substr($record['title'], 0, 120);
     $op['credit'] = ws_canvas_photo_credit_line(ws_canvas_photo_layer_credit('openverse', $record));
     $op['size'] = array($record['width'], $record['height']);
+    $op['preview'] = $record['thumb'];
 
     if (trim((string) ($op['alt'] ?? '')) === '') {
         $op['alt'] = $op['title'];
@@ -224,8 +231,14 @@ function pg_design_ai_photo_present($ops)
             $title = _pg_dai_site_words($op['title'] ?? '', 120);
             $credit = _pg_dai_site_words($op['credit'] ?? '', 250);
             $line = ($title !== '') ? lang(array('string' => 'Free photo “{var:1}”', 'vars' => array($title))) : lang('Free photo');
-            $id = pg_design_ai_photo_id($op['id'] ?? '');
-            $preview = ($id !== '') ? 'https://api.openverse.org/v1/images/' . $id . '/thumb/' : '';
+            $id = pg_photo_route_id($op['id'] ?? '');
+            // Its small copy as the source named it, on a photo host only: an
+            // operation may come from a proposal written by hand.
+            $preview = pg_photo_route_host_allowed($op['preview'] ?? null) ? $op['preview'] : '';
+
+            if (($id !== '') && (strpos($id, ':') === false)) {
+                $preview = 'https://api.openverse.org/v1/images/' . $id . '/thumb/';
+            }
 
             if ($credit !== '') {
                 $values[] = array('label' => lang('Source'), 'value' => $credit);
@@ -268,7 +281,7 @@ function pg_design_ai_photo_keep($request, $user)
     }
 
     $alt = _pg_dai_site_words($request['alt'] ?? '', 250);
-    $id = pg_design_ai_photo_id($request['photo'] ?? '');
+    $id = pg_photo_route_id($request['photo'] ?? '');
 
     if ($id !== '') {
         $kept = pg_site_photos_keep($id, $user);

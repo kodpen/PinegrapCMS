@@ -9756,6 +9756,7 @@ function pg_image_editor_strings_openverse()
         'openverseError'      => lang('Openverse could not be reached.'),
         'openverseBusy'       => lang('Openverse is busy. Try again later.'),
         'openverseMore'       => lang('More photos'),
+        'photoCredit'         => lang('Photo by {var:1} on {var:2}'),
         'openverseCredit'     => lang('Photo by {var:1} via Openverse'),
         'openverseCc0'        => lang('CC0 (no rights reserved)'),
         'openversePdm'        => lang('Public domain'),

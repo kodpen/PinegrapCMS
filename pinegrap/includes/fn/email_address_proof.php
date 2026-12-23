@@ -409,6 +409,9 @@ function pg_eap_confirm($old, $new)
 
     pg_audit_site_record_many('update', 'contacts', $audit_before);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+    pg_email_move_waiting_mail($old, $new);
+
     if (function_exists('pg_mail_bounce_clear')) {
         pg_mail_bounce_clear($new);
     }

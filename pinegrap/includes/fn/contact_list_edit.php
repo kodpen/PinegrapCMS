@@ -411,9 +411,10 @@ function pg_contact_quick_stored($contact_id)
 /**
  * Write one quick edit from the contacts list by the contact screen's
  * rules: the editor reaches the contact (validate_contact_access()), an
- * e-mail address is valid, and a new address or opt-in status is given to
- * every contact with that address as the screen's save gives it
- * (pg_contact_form_sync_opt_in()). The row is stamped, the audit trail and
+ * e-mail address is valid, a new opt-in status is given to every contact
+ * with that address as the screen's save gives it
+ * (pg_contact_form_sync_opt_in()), and an address that opted out stays so
+ * when a contact is moved to it (pg_email_keep_opt_out()). The row is stamped, the audit trail and
  * the site log told. The answer draws the row as the list does, in the
  * view it shows: a name change redraws the picture's letters too.
  *
@@ -432,6 +433,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
     $refuse = function ($message, $code = 'invalid') {
         return array('ok' => false, 'code' => $code, 'message' => $message);
@@ -489,9 +491,13 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
 
         $after = pg_contact_quick_stored($contact_id) ?: $stored;
 
-        // The other contacts with this address take its opt-in status.
-        if (($field === 'email') || ($field === 'opt_in')) {
+        // The other contacts with this address take a switched opt-in; a new
+        // address keeps an opt-out one of its contacts has.
+        if ($field === 'opt_in') {
             pg_contact_form_sync_opt_in($contact_id, (string) $after['email_address'], (string) $after['opt_in']);
+        } elseif ($field === 'email') {
+            pg_email_keep_opt_out($contact_id, (string) $after['email_address']);
+            pg_email_move_waiting_mail($stored['email_address'], $after['email_address']);
         }
 
         pg_audit_record('update', 'contacts', $contact_id, $audit_before);

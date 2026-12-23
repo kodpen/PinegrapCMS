@@ -10,7 +10,8 @@
  *
  * The set-ups are a list (pg_design_template_publish_setups()): each has a
  * preview, the lines the sheet shows, and a run, what it does: 'features'
- * here, 'booking' (the template's sample services and hours) in
+ * here, 'booking' (the template's sample services and hours) and
+ * 'booking_mail' (its confirmation e-mail) in
  * includes/fn/design_template_booking.php, 'events' (its sample calendar
  * events) in includes/fn/design_template_events.php.
  *
@@ -319,6 +320,11 @@ function pg_design_template_publish_setups()
             'preview' => 'pg_design_template_booking_preview',
             'run'     => 'pg_design_template_booking_run',
             'note'    => lang('Sample services for the booking page: change them, or add your team, in Settings, Bookings.'),
+        ),
+        'booking_mail' => array(
+            'preview' => 'pg_design_template_booking_mail_preview',
+            'run'     => 'pg_design_template_booking_mail_run',
+            'note'    => lang('The customer gets this e-mail once a booking is confirmed: change its words in Communication, Automatic sends.'),
         ),
         'events' => array(
             'preview' => 'pg_design_template_events_preview',
