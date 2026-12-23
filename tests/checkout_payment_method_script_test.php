@@ -54,12 +54,22 @@ function report(script, page, picks) {
         };
     }
 
-    function part(name, there) {
-        return {
+    // A part of the page as jQuery and the browser treat it: a class with a display of its own
+    // (page.flex, Bootstrap's d-flex) beats a plain inline "none", not an !important one.
+    function part(name, there, flex) {
+        var display = '', priority = '';
+        var element = { style: {
+            getPropertyPriority: function () { return priority; },
+            setProperty: function (key, value, important) { display = value; priority = important || ''; }
+        } };
+        function look() { if (there) { shown[name] = display !== 'none' || (!!flex && !priority); } }
+        var set = {
             length: there ? 1 : 0,
-            slideDown: function () { if (there) { shown[name] = true; } },
-            slideUp: function () { if (there) { shown[name] = false; } }
+            queue: function (fn) { if (there) { fn.call(element, function () {}); } return set; },
+            slideDown: function () { if (display === 'none' && !priority) { display = ''; } look(); return set; },
+            slideUp: function (done) { if (display !== 'none') { display = 'none'; priority = ''; } if (there && done) { done.call(element); } look(); return set; }
         };
+        return set;
     }
 
     var parts = {
@@ -68,9 +78,9 @@ function report(script, page, picks) {
         'input[name=cardholder]': field('cardholder', false),
         'input[name=card_verification_number]': field('card_verification_number', page.card && page.cvc !== false),
         '.credit_debit_card': part('card', page.card),
-        '.surcharge_row': part('surcharge', page.surcharge),
-        '.surcharge_total_row': part('surcharge_total', page.surcharge),
-        '.total_row': part('total', true),
+        '.surcharge_row': part('surcharge', page.surcharge, page.flex),
+        '.surcharge_total_row': part('surcharge_total', page.surcharge, page.flex),
+        '.total_row': part('total', true, page.flex),
         '.purchase_button': {
             is: function () { return true; },
             val: function (value) { if (!arguments.length) { return button.value; } button.value = value; },
@@ -199,5 +209,18 @@ function test_checkout_with_card_fields_follows_the_choice()
 		}
 
 		pg_assert_same(array('card_number', 'expiration', 'card_verification_number'), $answer['enhanced'], $file . ': the fields are formatted');
+	}
+}
+
+function test_checkout_rows_with_a_display_class_follow_the_choice()
+{
+	$page = array('card' => true, 'surcharge' => true, 'flex' => true);
+	$picks = array('Credit/Debit Card', 'Offline Payment', 'Credit/Debit Card');
+
+	foreach (checkout_payment_method_script_test_run($page, $picks) as $file => $answer) {
+		$shown = array_column($answer['states'], 'shown');
+		pg_assert_same(array(false, true, false, true), array_column($shown, 'surcharge'), $file . ': the surcharge');
+		pg_assert_same(array(false, true, false, true), array_column($shown, 'surcharge_total'), $file . ': the total with it');
+		pg_assert_same(array(true, false, true, false), array_column($shown, 'total'), $file . ': the total without it');
 	}
 }

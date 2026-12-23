@@ -12,6 +12,9 @@ description: software.init_payment_method() (frontend.src.js and its .min twin):
 - The card fields are left alone (`require_card_fields()`); everything else works as on a page with one.
 - Symptom before (#18428): with card payments off, `Cannot read properties of undefined (reading 'prop')` in the console, and the surcharge rows and the button's label no longer followed the choice.
 
+## Why are the rows hidden with `!important`?
+- The Order Preview widget's rows carry Bootstrap's `d-flex` (`display: flex !important`), which beats the plain inline `none` of jQuery's `slideUp()`. `hide()` in the function sets `display: none !important` after the slide, `show()` takes it back first. Symptom before: the widget listed the total, the card surcharge and the total with it for every method.
+
 ## Where is the test?
 - `tests/checkout_payment_method_script_test.php` runs both twins under Node on a stand-in for jQuery. The twin is patched by hand: edit both.
 

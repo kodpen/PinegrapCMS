@@ -4304,6 +4304,29 @@ var software = {
             card_verification_number.prop('required', required);
         }
 
+        // Bootstrap's d-flex on a row is display: flex !important, which a plain inline "none"
+        // does not beat: the row is hidden with !important once it has slid up, and that is
+        // taken back before it slides down.
+        function show(selector) {
+
+            software_$(selector).queue(function(next) {
+
+                if (this.style.getPropertyPriority('display')) {
+                    this.style.setProperty('display', 'none');
+                }
+
+                next();
+
+            }).slideDown();
+        }
+
+        function hide(selector) {
+
+            software_$(selector).slideUp(function() {
+                this.style.setProperty('display', 'none', 'important');
+            });
+        }
+
         function update() {
 
             // First check for a value from a hidden payment method field, in case there are no
@@ -4318,7 +4341,7 @@ var software = {
 
             if (payment_method == 'Credit/Debit Card') {
 
-                software_$('.credit_debit_card').slideDown();
+                show('.credit_debit_card');
 
                 require_card_fields(true);
 
@@ -4326,16 +4349,16 @@ var software = {
                 if (software_$('.surcharge_row').length) {
 
                     // Hide total row that does not include surcharge.
-                    software_$('.total_row').slideUp();
+                    hide('.total_row');
 
                     // Show surcharge row and total row that includes surcharge.
-                    software_$('.surcharge_row').slideDown();
-                    software_$('.surcharge_total_row').slideDown();
+                    show('.surcharge_row');
+                    show('.surcharge_total_row');
                 }
 
             } else {
 
-                software_$('.credit_debit_card').slideUp();
+                hide('.credit_debit_card');
 
                 require_card_fields(false);
 
@@ -4343,11 +4366,11 @@ var software = {
                 if (software_$('.surcharge_row').length) {
 
                     // Hide surcharge row and total row that includes surcharge.
-                    software_$('.surcharge_row').slideUp();
-                    software_$('.surcharge_total_row').slideUp();
+                    hide('.surcharge_row');
+                    hide('.surcharge_total_row');
 
                     // Show total row that does not include surcharge.
-                    software_$('.total_row').slideDown();
+                    show('.total_row');
                 }
             }
 
