@@ -62,8 +62,8 @@ function pg_market_prices_for_product($product_id)
 
 /**
  * The fixed price of a product in a market, null when it has none (the
- * base price converted and rounded is used). Read once a request per
- * market and product.
+ * base price converted and rounded is used). A page with many products
+ * reads them together first (pg_market_fixed_prices()).
  *
  * @param int $market_id
  * @param int $product_id
@@ -71,30 +71,55 @@ function pg_market_prices_for_product($product_id)
  */
 function pg_market_fixed_price($market_id, $product_id)
 {
+    return pg_market_fixed_prices($market_id, array($product_id))[(int) $product_id] ?? null;
+}
+
+/**
+ * The fixed prices of several products in a market, in one query. Each
+ * product is read once a request, one without a fixed price too, so a list
+ * that asks here first costs one query whatever pg_market_fixed_price() is
+ * asked after it.
+ *
+ * @param int   $market_id
+ * @param array $product_ids
+ * @return array  product id => minor units, only products that have one
+ */
+function pg_market_fixed_prices($market_id, array $product_ids)
+{
     static $kept = array();
 
     $market_id = (int) $market_id;
-    $product_id = (int) $product_id;
+    $product_ids = array_unique(array_filter(array_map('intval', $product_ids), function ($id) {
+        return $id > 0;
+    }));
 
-    if (($market_id < 1) || ($product_id < 1)) {
-        return null;
+    if (($market_id < 1) || !$product_ids || !pg_market_prices_ready()) {
+        return array();
     }
 
-    $key = $market_id . ':' . $product_id;
+    $unread = array_values(array_filter($product_ids, function ($id) use (&$kept, $market_id) {
+        return !isset($kept[$market_id][$id]);
+    }));
 
-    if (!array_key_exists($key, $kept)) {
-        $kept[$key] = null;
+    if ($unread) {
+        foreach ($unread as $id) {
+            $kept[$market_id][$id] = false;
+        }
 
-        if (pg_market_prices_ready()) {
-            $price = db_value("SELECT price FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id = '" . $product_id . "' LIMIT 1");
-
-            if (($price !== null) && ($price !== '') && ($price !== false)) {
-                $kept[$key] = (int) $price;
-            }
+        foreach ((array) db_items("SELECT product_id, price FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id IN (" . implode(',', $unread) . ")") as $row) {
+            $kept[$market_id][(int) $row['product_id']] = (int) $row['price'];
         }
     }
 
-    return $kept[$key];
+    $prices = array();
+
+    foreach ($product_ids as $id) {
+        if ($kept[$market_id][$id] !== false) {
+            $prices[$id] = $kept[$market_id][$id];
+        }
+    }
+
+    return $prices;
 }
 
 /**
