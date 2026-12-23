@@ -17,6 +17,8 @@
  */
 
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
+
 function get_membership_entrance($properties = array()) {
 
     // The default screen (forms.php, a site without a Membership Entrance
@@ -62,6 +64,20 @@ function get_membership_entrance($properties = array()) {
     // else software is not in secure mode, so just use relative URL
     } else {
         $action_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/membership_entrance.php';
+    }
+
+    // A signed-in member account links its membership here; the sign-in and
+    // sign-up forms are for a visitor who is not signed in.
+    if (pg_membership_link_visitor()) {
+        $output = pg_membership_link_screen(
+            $form,
+            $action_url,
+            (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '',
+            !$page_id ? 'default' : (($layout_type == 'system' || !$layout_type) ? 'system' : 'custom'));
+
+        $form->remove_form();
+
+        return $output;
     }
 
     // A refused submit comes back with what was typed, but never with a
