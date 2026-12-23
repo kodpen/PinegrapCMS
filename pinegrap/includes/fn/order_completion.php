@@ -1678,6 +1678,82 @@ function pg_order_receipt_order_id($properties, $session)
 }
 
 /**
+ * What a placed order tells of the arrival its recipient asked for. The
+ * arrival_dates row is read as it is now, long after the order: one that is
+ * disabled or past its End Date still names the choice, and of a deleted one
+ * the day kept on the recipient (ship_tos.arrival_date) is left to tell.
+ * Pure.
+ *
+ * @param string|null $day    ship_tos.arrival_date, Y-m-d
+ * @param string|null $name   arrival_dates.name, null when the row is gone
+ * @param mixed       $custom arrival_dates.custom: the buyer typed the day
+ * @return array 'day'  the day to print, '' when the name is printed,
+ *               'name' the name to print; both '' when nothing was asked for
+ */
+function pg_order_arrival_shown($day, $name, $custom)
+{
+    $day = substr((string) $day, 0, 10);
+    $dated = ($day !== '') && ($day !== '0000-00-00');
+
+    if (($name !== null) && !$custom) {
+        return array('day' => '', 'name' => (string) $name);
+    }
+
+    return array('day' => $dated ? $day : '', 'name' => '');
+}
+
+/**
+ * The recipients of a placed order with the arrival each asked for, as the
+ * receipt and order view layouts read it: arrival_date_custom prints the
+ * day, else arrival_date_name is printed.
+ *
+ * @param array $recipients with arrival_date, arrival_date_name, arrival_date_custom
+ * @return array 'recipients' and 'any', whether one of them asked for an arrival
+ */
+function pg_order_arrival_recipients(array $recipients)
+{
+    $any = false;
+
+    foreach ($recipients as $key => $recipient) {
+        $shown = pg_order_arrival_shown($recipient['arrival_date'] ?? '', $recipient['arrival_date_name'] ?? null, $recipient['arrival_date_custom'] ?? 0);
+        $recipients[$key]['arrival_date_custom'] = ($shown['day'] !== '');
+        $recipients[$key]['arrival_date_name'] = $shown['name'];
+        $any = $any || ($shown['day'] !== '') || ($shown['name'] !== '');
+    }
+
+    return array('recipients' => $recipients, 'any' => $any);
+}
+
+/**
+ * The same for the classic pages and the receipt mail: "; Requested Arrival
+ * Date: …", '' when nothing was asked for.
+ *
+ * @param string     $day             ship_tos.arrival_date
+ * @param string|int $arrival_date_id ship_tos.arrival_date_id
+ * @param bool       $plain           plain text, else escaped for HTML
+ * @return string
+ */
+function pg_order_arrival_line($day, $arrival_date_id, $plain = false)
+{
+    $result = db_q("SELECT name, custom FROM arrival_dates WHERE id = ?", array((string) $arrival_date_id)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+    $shown = pg_order_arrival_shown($day, $row ? (string) $row['name'] : null, $row ? $row['custom'] : 0);
+    $text = $shown['name'];
+
+    if ($shown['day'] !== '') {
+        $text = get_absolute_time(array('timestamp' => strtotime($shown['day']), 'type' => 'date', 'size' => 'long', 'format' => $plain ? 'plain_text' : 'html'));
+    } elseif (!$plain) {
+        $text = h($text);
+    }
+
+    if ($text === '') {
+        return '';
+    }
+
+    return '; ' . ($plain ? lang('Requested Arrival Date') : h(lang('Requested Arrival Date'))) . ': ' . $text;
+}
+
+/**
  * A receipt's shipping description: the method's name, the requested
  * arrival date and the method's description, the empty ones left out, joined
  * by "; ". Pure.

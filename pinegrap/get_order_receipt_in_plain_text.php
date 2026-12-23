@@ -608,25 +608,9 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                     $shipping_description = $shipping_method_name;
 
-                    // get arrival date information
-                    $query = "SELECT name, custom FROM arrival_dates WHERE id = ?";
-                    $result = db_q($query, array((string) $arrival_date_id)) or output_error('Query failed.');
-                    
-                    // if an arrival date was selected, then prepare requested arrival date content
-                    if (mysqli_num_rows($result) > 0) {
-                        $row = mysqli_fetch_assoc($result);
-                        
-                        $shipping_description .= '; ' . lang('Requested Arrival Date') . ': ';
-                        
-                        // if selected arrival date had a custom field, use actual date in description
-                        if ($row['custom'] == 1) {
-                            $shipping_description .= get_absolute_time(array('timestamp' => strtotime($arrival_date), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'));
-
-                        // else selected arrival date did not have a custom field, so use arrival date name
-                        } else {
-                            $shipping_description .= $row['name'];
-                        }
-                    }
+                    // The arrival the buyer asked for, also when the shop has
+                    // since ended or deleted that arrival date.
+                    $shipping_description .= pg_order_arrival_line($arrival_date, $arrival_date_id, true);
 
                     // A method without a description leaves no "; " at the end.
                     $shipping_description = pg_order_receipt_shipping_line(array($shipping_description, $shipping_method_description));

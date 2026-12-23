@@ -85,3 +85,26 @@ function test_cake_shop_a_closed_pickup_place_is_not_accepted_for_that_day()
 		pg_assert_same($count, substr_count((string) file_get_contents($root . $file), 'pg_stock_pickup_closed_on('), $file);
 	}
 }
+
+function test_cake_shop_the_day_asked_for_outlives_its_arrival_date()
+{
+	pg_assert_same(array('day' => '2026-12-24', 'name' => ''), pg_order_arrival_shown('2026-12-24', null, 0), 'deleted: the day kept on the order');
+	pg_assert_same(array('day' => '', 'name' => 'New Year'), pg_order_arrival_shown('2026-12-31', 'New Year', '0'), 'a fixed one is told by its name');
+	pg_assert_same(array('day' => '2026-12-30', 'name' => ''), pg_order_arrival_shown('2026-12-30', 'Pick a day', '1'), 'the typed day');
+	pg_assert_same(array('day' => '', 'name' => ''), pg_order_arrival_shown('0000-00-00', null, 0), 'nothing was asked for');
+
+	$answer = pg_order_arrival_recipients(array(
+		array('id' => '0'),
+		array('id' => '5', 'arrival_date' => '2026-12-24', 'arrival_date_name' => null, 'arrival_date_custom' => null),
+	));
+	pg_assert_true($answer['any'], 'the layouts print the arrival');
+	pg_assert_true($answer['recipients'][1]['arrival_date_custom'], 'as the day itself');
+	pg_assert_same('', $answer['recipients'][0]['arrival_date_name'], 'a line without a recipient asks for none');
+	pg_assert_true(!pg_order_arrival_recipients(array(array('id' => '6', 'arrival_date' => '0000-00-00')))['any'], 'no arrival, no line');
+
+	foreach (array('get_order_receipt.php', 'get_view_order_screen_content.php') as $file) {
+		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		pg_assert_true(strpos($source, 'pg_order_arrival_recipients(') !== false, $file . ' does not ask whether a date is offered today');
+		pg_assert_true(strpos($source, 'FROM arrival_dates') === false, $file . ' reads the arrival through the shared helper');
+	}
+}
