@@ -8,7 +8,7 @@ description: process_order_cancellation as the only cancel path, admin cancel UI
 - It does status/shipment gates + DB update + log + optional email + optional refund through the payment method's driver, and cancels a waiting review request e-mail (`pg_review_request_cancel()`, product-review-request-email.md). Returns `['status' => 'success'|'already'|'shipped'|'not_found'|'error', 'refund_status' => ...]`.
 - 5th `$attempt_refund`: `null` = config, `true`/`false` = force; the detail modal passes `true`. 6th `$put_stock_back` (the modal passes its switch): `order-cancel-stock.md`.
 - Cancels once: the status UPDATE carries `AND status <> 'cancelled'` and a request that changes no row returns `already`. Two cancellations at once (double submit, row and bulk Cancel) used to both void the payment, mail the customer and announce `order.cancelled`; the second void's failure overwrote the first one's `refunded` (#733, #962).
-- Gift cards (issued by the order or that paid it) and commissions on cancel and restore: docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/commerce/order-cancel-commissions.md
+- Gift cards (issued by the order or that paid it) and commissions on cancel and restore: docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/commerce/order-cancel-commissions.md; folder access and membership days: `order-cancel-folder-access.md`, `order-cancel-membership-days.md`
 
 ## Enum spelling
 - Write `'cancelled'` (double L). The old single-L `'canceled'` is accepted only on the READ side (`view_orders.php` filter/badge) and is NEVER written.
