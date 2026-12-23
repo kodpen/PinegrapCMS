@@ -24,7 +24,6 @@ module: ecommerce
 ## What is left?
 - A variant set all of whose variants are off sale, on the classic pages: 200 with nothing to buy and no word why (#18633).
 - Tag Cloud: a product sent to the Recycle Bin keeps its keywords in the cloud, while one switched off loses them (#18634).
-- The deposit product picker (Settings › Bookings) and the form's fee product picker list products in the Recycle Bin (#18635).
 
 Tests: `tests/offer_gift_off_sale_test.php`, `tests/seo_link_router_parity_test.php`, `tests/erp_stock_plan_screen_test.php`.
 

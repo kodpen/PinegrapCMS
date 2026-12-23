@@ -337,7 +337,7 @@ const StyleDesigner = (function () {
     // comment for the SQL rationale). The "0" key holds the full unfiltered
     // list for backwards compat.
     var _formItemViewPagesByForm = {}; // form_id → [{page_id, page_name, page_title}, …]
-    var _feeProductsCache         = null; // [{id, name, title, price}, …] — a form fee's product list
+    var _feeProductsCache         = null; // [{id, name, title, price, deleted}, …] — a form fee's product list
     var _productGroupsCache       = null; // [{id, name, parent_id, sort_order}, …] — catalog group list
     var _catalogDetailPagesCache  = null; // [{page_id, page_name, page_title}, …] — catalog detail-page candidates
     // [{id, name, parent_id, archived}, …] — the Photo Gallery widget's Folder
@@ -2938,7 +2938,11 @@ const StyleDesigner = (function () {
         var productSel = '<select class="form-control form-control-sm sd-cf-pay" data-k="product_id">' +
             opt(0, _sdT('— No fee —'), pay.product_id === 0) +
             (products || []).map(function (pr) {
+                // A deleted product stays only where the form already names
+                // it; the mark comes first, as the narrow select cuts the end.
+                if (pr.deleted && pr.id !== pay.product_id) return '';
                 var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + sym + _cfMinorToBox(pr.price || 0);
+                if (pr.deleted) label = _sdT('(deleted)') + ' ' + label;
                 return opt(pr.id, label, pr.id === pay.product_id);
             }).join('') +
             ((products && pay.product_id > 0 && !products.some(function (pr) { return pr.id === pay.product_id; }))
