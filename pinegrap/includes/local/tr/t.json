@@ -4489,6 +4489,7 @@
     "The draft no longer reads this value in that box.": "Taslak bu değeri o kutuda artık okumuyor.",
     "The draft was added to the bundle.": "Taslak pakete eklendi.",
     "The draft was added to the bundle. Its own publish time was cleared: the bundle publishes it.": "Taslak pakete eklendi. Kendi yayın zamanı silindi: onu paket yayımlar.",
+    "The draft was already issued when the button was pressed, so that press saved nothing. An issued invoice is corrected with a return.": "Düğmeye basıldığında taslak zaten kesilmişti; bu yüzden o basış hiçbir şey kaydetmedi. Kesilmiş bir fatura iade ile düzeltilir.",
     "The draft was deleted.": "Taslak silindi.",
     "The draft was not deleted: it is no longer a draft.": "Taslak silinmedi: artık taslak değil.",
     "The draft was not saved.": "Taslak kaydedilmedi.",
