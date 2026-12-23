@@ -6575,10 +6575,12 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
 // The records a form feed lists, as rows, picked as the feed picks them:
 // the record page's own filters, or the list's together with its detail
 // page's, complete records only, the newest first by the moment each was
-// made, 50 at most. The feed and the flows' list box (flow_records.php) read
-// through it; $extra widens the pick for the box alone: `select` columns,
-// a `join`, a `where` condition and a `limit`, each SQL its caller built,
-// or a function given the filters and the form that answers them.
+// made, or first shown where the filters hold one date field to now
+// (`feed_timestamp`, ws_flow_records_date()), 50 at most. The feed and the
+// flows' list box (flow_records.php) read through it; $extra widens the
+// pick for the box alone: `select` columns, a `join`, a `where` condition
+// and a `limit`, each SQL its caller built, or a function given the filters
+// and the form that answers them.
 // Returns records, cfg, form_page_id, detail_page_name, detail_page_id
 // (0 without a detail page), detail_pretty,
 // filter_clause and filters (the filters applied).
@@ -6625,8 +6627,35 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
 
     if (is_callable($extra)) $extra = (array)$extra($filters, $form_page_id);
 
+    // The date field that holds a post planned ahead back, and its rules:
+    // the flows' reading of the filters, so that a feed, a flow and a
+    // Fediverse post date one record alike.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+    $live_name     = ws_flow_records_live_field($filters);
+    $live_field_id = ws_flow_records_live_field_id($form_page_id, $live_name);
+    $live_rules    = ($live_field_id > 0) ? ws_flow_records_live_rules($filters, $live_name) : array();
+    $limit         = pg_sw_form_feed_limit($extra);
+    if ($live_field_id > 0) {
+        $extra['select'] = (isset($extra['select']) ? (string)$extra['select'] : '') . pg_sw_form_feed_live_select($live_field_id);
+    }
+
+    $records = pg_sw_form_feed_newest(db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)), $live_rules, $limit);
+
+    // Every record of the right 50 is among the 50 sent last or, of those
+    // sent before them, the 50 that went live last: the second lot is asked
+    // only when the first is full.
+    $planned_from = ($live_field_id > 0) ? pg_sw_form_feed_planned_from($records, $limit) : '';
+    if ($planned_from !== '') {
+        $sent    = min(array_map('intval', array_column($records, 'submitted_timestamp')));
+        $planned = array_column((array)db_items(pg_sw_form_feed_planned_sql($live_field_id, $planned_from, $sent)), 'id');
+        if ($planned) {
+            $planned = db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, pg_sw_form_feed_planned_extra($extra, $planned)));
+            $records = pg_sw_form_feed_newest(array_merge($records, (array)$planned), $live_rules, $limit);
+        }
+    }
+
     return array(
-        'records'          => (array)db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)),
+        'records'          => $records,
         'cfg'              => $cfg,
         'form_page_id'     => $form_page_id,
         'detail_page_name' => $detail_page_name,
@@ -6637,18 +6666,92 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
     );
 }
 
+// How many records a feed's pick gives: 50, or the `limit` of $extra. Pure.
+function pg_sw_form_feed_limit($extra)
+{
+    return isset($extra['limit']) ? max(1, (int)$extra['limit']) : 50;
+}
+
+// The column of a record's date field $field_id, read as the filters read
+// it (pg_sw_form_list_filter_sql()). Pure.
+function pg_sw_form_feed_live_select($field_id)
+{
+    return ", (SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . (int)$field_id . "') LIMIT 1) AS pg_feed_live_value";
+}
+
+// The rows of a pick with their `feed_timestamp` (ws_flow_records_date() by
+// $rules, the list's rules on its date field), each record once, the newest
+// $limit first. Without rules the rows stay as the query gave them. Pure.
+function pg_sw_form_feed_newest($rows, $rules, $limit)
+{
+    if (!$rules) {
+        return array_map(function ($row) {
+            return $row + array('feed_timestamp' => (int)$row['submitted_timestamp']);
+        }, array_values((array)$rows));
+    }
+    $dated = array();
+    foreach ((array)$rows as $row) {
+        $id = (int)$row['id'];
+        if (isset($dated[$id])) continue;
+        $sent = (int)$row['submitted_timestamp'];
+        $row['feed_timestamp'] = ws_flow_records_date($sent, (string)($row['pg_feed_live_value'] ?? ''), $rules);
+        $dated[$id] = array('at' => $row['feed_timestamp'], 'sent' => $sent, 'place' => count($dated), 'row' => $row);
+    }
+    // By place last: PHP 7 does not keep the order of equal rows.
+    usort($dated, function ($a, $b) {
+        return ($b['at'] <=> $a['at']) ?: (($b['sent'] <=> $a['sent']) ?: ($a['place'] <=> $b['place']));
+    });
+    return array_slice(array_column($dated, 'row'), 0, (int)$limit);
+}
+
+// The day from which a value of the date field can belong to a record that
+// is newer than the oldest of $records (pg_sw_form_feed_newest()); '' when
+// they are fewer than $limit, every record then being there. Two days
+// earlier than that oldest date: a value can show its record only from the
+// next midnight, after a day of 25 hours. Pure.
+function pg_sw_form_feed_planned_from($records, $limit)
+{
+    if (!$records || count($records) < (int)$limit) return '';
+    $oldest = end($records);
+    return date('Y-m-d', strtotime('-2 days', (int)$oldest['feed_timestamp']));
+}
+
+// The query of the records planned ahead that a pick can miss: sent no later
+// than $sent, their date field $field_id holding $from or later. It asks for
+// ids alone, before the list's filters: joined to them, the database tried
+// the filters on every record of the form. Pure.
+function pg_sw_form_feed_planned_sql($field_id, $from, $sent)
+{
+    return "SELECT DISTINCT forms.id
+         FROM form_data
+         INNER JOIN forms ON forms.id = form_data.form_id
+         WHERE form_data.form_field_id = '" . (int)$field_id . "'
+           AND form_data.data >= '" . e($from) . "'
+           AND forms.submitted_timestamp <= '" . (int)$sent . "'";
+}
+
+// The $extra of a pick's second query: only the records $ids, the latest
+// value of the date field first. Pure.
+function pg_sw_form_feed_planned_extra($extra, $ids)
+{
+    $extra['where'] = (isset($extra['where']) ? (string)$extra['where'] : '')
+        . ' AND forms.id IN (' . implode(', ', array_map('intval', (array)$ids)) . ')';
+    $extra['order'] = 'pg_feed_live_value DESC';
+    return $extra;
+}
+
 // The query of pg_sw_form_feed_pick(): the feed's own without $extra.
 // Pure.
 function pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)
 {
-    $limit = isset($extra['limit']) ? max(1, (int)$extra['limit']) : 50;
+    $limit = pg_sw_form_feed_limit($extra);
     return "SELECT forms.id, forms.reference_code, forms.address_name, forms.submitted_timestamp" . (isset($extra['select']) ? (string)$extra['select'] : '') . "
          FROM forms
          " . $filter_clause['join'] . (isset($extra['join']) ? (string)$extra['join'] : '') . "
          WHERE forms.page_id = '" . (int)$form_page_id . "'
            AND forms.complete = 1
            " . $filter_clause['where'] . (isset($extra['where']) ? (string)$extra['where'] : '') . "
-         ORDER BY forms.submitted_timestamp DESC
+         ORDER BY " . (isset($extra['order']) ? (string)$extra['order'] : 'forms.submitted_timestamp DESC') . "
          LIMIT " . $limit;
 }
 
@@ -7036,7 +7139,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'link'        => $link,
             'guid'        => $guid,
             'description' => $text['description'] !== '' ? $text['description'] : lang('There is not an RSS description specified in the form.'),
-            'pubDate'     => date('r', (int)$record['submitted_timestamp']),
+            'pubDate'     => date('r', (int)$record['feed_timestamp']),
             'categories'  => $categories,
             'enclosure'   => $enclosure,
             'creator'     => pg_feed_item_author($form_id, $teaser),

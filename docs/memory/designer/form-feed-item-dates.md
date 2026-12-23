@@ -10,8 +10,8 @@ module: widgets
 - Before #18886 always the day it was sent: a post written on the 1st and planned for the 23rd reached readers dated the 1st, below posts already read, and never when 50 newer records existed.
 
 ## How are the 50 picked?
-- `pg_sw_form_feed_pick()`: first the 50 sent last. Only when that query is full, a second one (`pg_sw_form_feed_planned_sql()`) takes the 50 with the latest value of the date field, not older than the oldest date already picked; the two are merged by date (`pg_sw_form_feed_newest()`). Any record of the right 50 is among the last sent or the last to go live, so none is lost, and the date rule stays in PHP alone.
-- The second query reads the date field's rows from that day on, not the whole form.
+- `pg_sw_form_feed_pick()`: first the 50 sent last. Only when that query is full, it looks up the ids of the records sent before them whose date field reaches the oldest date picked (`pg_sw_form_feed_planned_sql()`) and, when there are any, runs the list's query for those ids, the latest 50 by that field; the two are merged by date (`pg_sw_form_feed_newest()`). Any record of the right 50 is among the last sent or the last to go live, so none is lost, and the date rule stays in PHP alone.
+- Cost, MariaDB 10.11, News template with 20,085 records: 241 ms for the pick, 197 ms before (that one query tries the filters on every record); 355 ms when a third of the last 90 days' records are planned up to 400 days ahead. Asked in one query with a join or IN instead of ids first, the database tried the filters on every record twice (460 ms).
 - The flows' box "Read the records of a list" picks through the same function, so it gives the same 50.
 
 ## What stays the same for a subscriber?
@@ -19,6 +19,6 @@ module: widgets
 - `lastBuildDate` and Last-Modified are the newest item's date (`pg_feed_newest_date()`), so they move when a planned post goes live.
 
 ## What is not covered?
-- A classic form list or blog page's feed (`get_page.php`) still dates and orders by the day the record was sent.
+- A classic form list or blog page's feed (`get_page.php`) still dates and orders by the day the record was sent (#19001).
 
 Tests: `tests/form_feed_dates_test.php`. Related: docs/memory/designer/page-list-feeds.md, docs/memory/designer/design-template-news-publishing.md, docs/memory/designer/rss-feeds-hunt.md
