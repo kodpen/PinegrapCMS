@@ -158,3 +158,25 @@ function test_workspace_channel_long_earlier_version_reads_on()
 	pg_assert_contains('ws_messages_era_after($era, $after, 50)', $source);
 	pg_assert_contains("'has_newer' => !empty(\$rows) && ws_era_has_newer(\$era,", $source);
 }
+
+// A message sent from an old part of the conversation is shown: the newest
+// page takes its place, where the message is. Without it the message sent
+// did not appear at all.
+function test_workspace_channel_long_sent_message_is_shown()
+{
+	$result = workspace_channel_long_test_node(workspace_channel_long_test_method('sync') . '
+var calls = [];
+function screen(newer, busy) {
+	return { channel: { id: 1 }, hasNewer: newer, syncing: busy, showNewest: function () { calls.push("newest"); }, schedule: function () { calls.push("timer"); } };
+}
+sync.call(screen(true, false), true);
+sync.call(screen(true, true), true);
+sync.call(screen(false, true), true);
+console.log(JSON.stringify(calls));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('newest', 'timer', 'newest', 'timer'), $result, 'sent in a window: the newest page, and the looks go on');
+}

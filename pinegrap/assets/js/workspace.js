@@ -31198,6 +31198,14 @@
                 self.countsAt = 0;
             }
 
+            // Sent from an old part of the conversation: the line is on the
+            // newest page, which takes that part's place.
+            if (scroll && self.channel && self.hasNewer) {
+                self.showNewest();
+                self.schedule();
+                return;
+            }
+
             // A look is under way: one more follows as soon as it is back
             // (right after sending, the new line must not wait for the timer).
             if (self.syncing) {
