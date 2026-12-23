@@ -354,6 +354,18 @@ function test_event_waiting_list_shared_places()
 	pg_assert_contains('pg_stock_notify_event_shared(', pg_test_function_source('pg_stock_notify_event_start'), 'the export names no single date');
 }
 
+// A place given back on a date that was removed from the series mailed its
+// waiting list that a place is free: refunding the holders of a cancelled
+// date is what gives the places back.
+function test_event_waiting_list_a_removed_date_mails_nobody()
+{
+	$send = pg_test_function_source('pg_stock_notify_event_send');
+	$gone = strpos($send, 'pg_calendar_event_date_gone_now($event_id, $date)');
+
+	pg_assert_true($gone !== false, 'the sender asks whether the date still takes place');
+	pg_assert_true($gone < strpos($send, 'pg_stock_notify_claim('), 'before a request is claimed, so it waits on for a date put back');
+}
+
 // A limit reached on the waiting list speaks of waiting lists, not products.
 function test_event_waiting_list_limit_sentence()
 {
