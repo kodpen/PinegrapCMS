@@ -2125,6 +2125,19 @@ function pg_payment_unclear_line($key, $order_id, $answer)
 }
 
 /**
+ * What a payment alert is about, for the once-a-day rule of pg_ops_alert():
+ * its order. The checkout and the payment callback both use it, so one order
+ * is told once between them and another order is not held back. Pure.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_payment_alert_subject($order_id)
+{
+    return 'order_' . (int) $order_id;
+}
+
+/**
  * Whether one of these alert texts is about an order: it names the order as
  * #<id>, as every line about a payment does. Pure.
  *
@@ -2210,7 +2223,7 @@ function pg_payment_unclear_alert($line, $order, $return, $io = array())
         return false;
     }
 
-    $result = $io['alert']('payment_notice', (string) $line, 'order_' . $order_id);
+    $result = $io['alert']('payment_notice', (string) $line, pg_payment_alert_subject($order_id));
 
     return !empty($result['sent']);
 }

@@ -740,7 +740,7 @@ function pg_payment_callback_receive()
     }
 
     if ($outcome['alert'] !== '') {
-        pg_ops_alert('payment_notice', $outcome['alert']);
+        pg_ops_alert('payment_notice', $outcome['alert'], pg_payment_alert_subject((int) $order['id']));
     }
 
     $reply = pg_payment_callback_reply($answer, $outcome);

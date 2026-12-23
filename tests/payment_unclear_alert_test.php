@@ -117,6 +117,17 @@ function test_payment_unclear_alert_is_the_orders_own()
 	pg_assert_true(isset(pg_ops_alert_codes()['payment_notice']));
 }
 
+// The payment callback names the order the same way, so the two hold each
+// other back for one order and never for another.
+function test_payment_unclear_alert_shares_the_callbacks_subject()
+{
+	pg_assert_same('order_438', pg_payment_alert_subject('438'));
+
+	$callback = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+
+	pg_assert_contains("pg_ops_alert('payment_notice', \$outcome['alert'], pg_payment_alert_subject((int) \$order['id']));", $callback);
+}
+
 // The service's own message was told while the checkout waited: not again.
 function test_payment_unclear_alert_not_after_the_callbacks()
 {

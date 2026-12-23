@@ -13,12 +13,13 @@ module: payments
 - An exception's own message is never put in it: it can carry what was sent.
 
 ## How often is it told?
-- Once per order in 24 hours: the subject of `pg_ops_alert()` is `order_<id>` (`platform/ops-alerts.md`), so another order's payment is told the same day and a repeated request is not. A second unanswered try on the same order writes only its Site Log line.
+- Once per order in 24 hours: the subject of `pg_ops_alert()` is `order_<id>`, `pg_payment_alert_subject()` (`platform/ops-alerts.md`), so another order's payment is told the same day and a repeated request is not. A second unanswered try on the same order writes only its Site Log line.
 - None when a `payment_notice` row of the last day already names the order (`pg_payment_notice_names_order()`): the service's own message can be read before the checkout's wait ends.
 - None when that message completed the order with the payment the visitor went away with (`pg_payment_unclear_settled()`).
 
 ## What does the callback's alert do after it?
-- `payment_callback.php` sends without a subject, so any `payment_notice` row of the last 24 hours holds it: the same order is not told twice, but another order's message is then only in the Site Log.
+- `payment_callback.php` passes the same subject (`pg_payment_alert_subject()`), so for one order whichever comes first is told, and another order's alert is not held back. Before, any `payment_notice` alert held every callback alert for 24 hours.
+- A subscription renewal's alert names no order and has no subject: any `payment_notice` row of the last 24 hours still holds it.
 
 ## Which payments are not covered?
 - The gateways without a driver in `submit_order.php`, the booking deposit and the form payment step.
