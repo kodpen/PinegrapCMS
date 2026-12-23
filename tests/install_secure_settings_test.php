@@ -66,6 +66,27 @@ function test_install_secure_settings_baseline_row()
 	}
 }
 
+// The classic starter's own dump, read by the column order of its table.
+function test_install_secure_settings_classic_starter_dump()
+{
+	$sql = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/data/backups/english_default/sql.sql');
+	$found = preg_match('/^CREATE TABLE `config` \((.*?)^\)/ms', $sql, $table) === 1
+		&& preg_match('/^INSERT INTO `config` VALUES \((.*)\);\s*$/m', $sql, $match) === 1;
+	pg_assert_true($found, 'the config table and its row are read');
+
+	if (!$found) {
+		return;
+	}
+
+	preg_match_all('/^\s+`(\w+)` /m', $table[1], $columns);
+	preg_match_all("/'(?:[^'\\\\]|\\\\.|'')*'|[^,']+/", $match[1], $values);
+	pg_assert_same(count($columns[1]), count($values[0]), 'one value for each column');
+	$row = (count($columns[1]) === count($values[0])) ? array_combine($columns[1], $values[0]) : array();
+
+	pg_assert_same('1', isset($row['strong_password']) ? $row['strong_password'] : null, 'strong password');
+	pg_assert_same('0', isset($row['password_hint']) ? $row['password_hint'] : null, 'password hint');
+}
+
 // Every starter, the baseline and a starter folder alike, ends with the
 // values: the step runs after the versions, which add the firewall's columns.
 function test_install_secure_settings_every_starter_owes_them()
