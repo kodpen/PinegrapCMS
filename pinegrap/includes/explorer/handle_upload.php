@@ -370,9 +370,12 @@ function pg_explorer_upload_store($type, $request, $user)
             'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')),
         'message' => lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name)));
 
-    // One file is a video or a photo, never both.
-    if (($codec_warning !== '') || ($picture_warning !== '')) {
-        $answer['warning'] = $codec_warning . $picture_warning;
+    if ($picture_warning !== '') {
+        $answer['warning'] = $picture_warning;
+    }
+
+    if ($codec_warning !== '') {
+        $answer['warning'] = $codec_warning;
     }
 
     return $answer;

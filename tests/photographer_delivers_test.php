@@ -64,7 +64,7 @@ function test_photographer_upload_says_a_photo_is_heic()
 	$asked = strpos($source, '$picture_warning = pg_explorer_upload_picture_warning($file_path);');
 	pg_assert_true($asked !== false, 'the upload asks');
 	pg_assert_true($asked < strpos($source, 'pg_image_upload_cap_apply($file_path'), 'before the engine writes the photo again, whole');
-	pg_assert_contains("\$answer['warning'] = \$codec_warning . \$picture_warning;", $source, 'and answers it');
+	pg_assert_contains("\$answer['warning'] = \$picture_warning;", $source, 'and answers it');
 }
 
 // Both layouts hand the browser the small copies; a small picture's width is
