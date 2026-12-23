@@ -3044,7 +3044,7 @@ function get_form_list_view($properties) {
             foreach ($conditionals as $conditional) {
                 $whole_string = $conditional[0];
                 $positive_string = $conditional[1];
-                $negative_string = $conditional[4];
+                $negative_string = $conditional[4] ?? '';
                 $field_name = mb_strtolower($conditional[2]);
                 
                 // if field name is reference code and there is another field, use the other field,
