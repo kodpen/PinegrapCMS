@@ -1660,6 +1660,11 @@ function pg_signin_finish($params)
     if (!is_array($pending)) {
         log_activity(pg_log_lang(array('string' => 'sign-in refused: no sign-in started in this browser session was waiting for the answer')), '');
 
+        // The session was lost on the server, not in the browser.
+        if (pg_session_store_failed()) {
+            return $fail(pg_session_refusal_message($_COOKIE, true, true));
+        }
+
         return $fail(lang('This sign-in could not be verified, because this browser did not come back with the session the sign-in started in. This happens when the browser blocks or clears this site\'s cookies, when the sign-in finished in another browser or app, or when the return address was opened again (from the history, a bookmark or a copied link: each one works once). Please start the sign-in again from this site.'));
     }
 
