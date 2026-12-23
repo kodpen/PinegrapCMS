@@ -7666,6 +7666,7 @@
     "The price is too large.": "Fiyat çok büyük.",
     "The price of a place, with the currency.": "Bir kişilik yerin fiyatı, para birimiyle.",
     "The price of this product": "Bu ürünün fiyatı",
+    "The price of {var:1} has changed from {var:2} to {var:3}. Please check the total before you continue.": "{var:1} ürününün fiyatı {var:2} iken {var:3} oldu. Devam etmeden önce lütfen toplamı kontrol edin.",
     "The price of {var:1} is sent once TikTok Shop approves its product.": "{var:1} fiyatı, TikTok Shop ürünü onayladığında gönderilir.",
     "The price on the card is the price you pay, with nothing added at the desk.": "Kartta yazan fiyat ödediğiniz fiyattır; masada hiçbir şey eklenmez.",
     "The price on the confirmation was the price I paid. No surprises at the desk, which is rare.": "Onayda yazan fiyat, ödediğim fiyattı. Ofiste sürpriz yok; bu pek sık görülmez.",

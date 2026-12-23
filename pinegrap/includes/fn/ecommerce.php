@@ -2937,6 +2937,10 @@ function update_order_item_prices()
 
                 order_items.offer_id,
 
+                order_items.price,
+
+                " . (pg_schema_has('order_items', 'saved_for_later') ? 'order_items.saved_for_later' : '0') . " AS saved,
+
                 order_items.product_name,
 
                 order_items.ship_to_id,
@@ -2968,6 +2972,9 @@ function update_order_item_prices()
     // The signed-in member's agreed prices (pg_erp_member_prices()): an item
     // no offer has touched costs that member their price, not the list price.
     $member_prices = pg_erp_member_prices();
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    $comparable = pg_cart_priced_as($order_id)
+        && !pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
     // loop through all order items
     foreach ($order_items as $key => $value) {
         // If a product was found for the order item and the product is enabled,
@@ -2987,15 +2994,19 @@ function update_order_item_prices()
             if (($order_items[$key]['offer_id'] == 0) && ($order_items[$key]['product_selection_type'] != 'donation')) {
                 // A member's agreed price is in base and spent at the
                 // cart's rate; a list price is converted as the market rounds.
-                $price = isset($member_prices[(int) $order_items[$key]['product_id']])
+                $agreed = isset($member_prices[(int) $order_items[$key]['product_id']]);
+                $price = $agreed
                     ? pg_market_cart_amount($member_prices[(int) $order_items[$key]['product_id']]['price'])
                     : pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']);
-                $query = "UPDATE order_items
-
-                         SET price = ?
-
-                         WHERE id = ?";
-                $result = db_q($query, array((string) $price, (string) $order_items[$key]['id'])) or output_error(lang('Query failed.'));
+                $list_price = $agreed ? pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']) : $price;
+                // A price the shop changed is told on the next cart or
+                // checkout page, before the shopper pays it.
+                if (pg_cart_line_price_moved(array('product_price' => $list_price) + $order_items[$key], $price, $agreed, $comparable)) {
+                    pg_cart_price_change_keep($order_id, $order_items[$key]['id'], $order_items[$key], $order_items[$key]['price'], $price);
+                }
+                if ((string) $order_items[$key]['price'] !== (string) $price) {
+                    db_q("UPDATE order_items SET price = ? WHERE id = ?", array((string) $price, (string) $order_items[$key]['id'])) or output_error(lang('Query failed.'));
+                }
             }
             // Otherwise a product was not found for order item (an admin recently deleted product),
             // or product is now disabled, so remove order item from cart.
@@ -10856,6 +10867,10 @@ function check_quantity($liveform)
     pg_cart_take_unshipped_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     foreach (pg_cart_unshipped_line_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $unshipped_notice) {
         $liveform->add_notice($unshipped_notice);
+    }
+    // The same for a line whose price the shop changed, up or down.
+    foreach (pg_cart_price_change_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $price_notice) {
+        $liveform->add_notice($price_notice);
     }
     // Get order items that have a minimum or maximum quantity.
     $order_items = db_items("SELECT
