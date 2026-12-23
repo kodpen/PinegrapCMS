@@ -79,6 +79,7 @@
     "\"{var:1}\" is longer than 50 characters.": "\"{var:1}\" 50 karakterden uzun.",
     "\"{var:1}\" is not an expiration date.": "\"{var:1}\" bir son kullanma tarihi değil.",
     "\"{var:1}\" is open in the Page Design Studio.": "\"{var:1}\" Sayfa Tasarım Stüdyosu'nda açık.",
+    "\"{var:1}\" is still a recipient of the site's e-mails in: {var:2}. Change it where it should stop.": "\"{var:1}\" şuralarda hâlâ sitenin e-postalarının alıcısı: {var:2}. Durması gereken yerde değiştirin.",
     "\"{var:1}\" is still written in: {var:2}. Find & Replace changes it in all of them.": "\"{var:1}\" hâlâ şuralarda yazılı: {var:2}. Bul ve Değiştir hepsinde değiştirir.",
     "\"{var:1}\" is used on {var:2} pages:": "\"{var:1}\" {var:2} sayfada kullanılıyor:",
     "\"{var:1}\" keeps a single column.": "\"{var:1}\" tek bir sütunda kalır.",
