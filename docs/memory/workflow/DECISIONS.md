@@ -628,6 +628,21 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-30.md: The image editor's eraser takes shapes too (owner, 2026-11-05)
 - decisions-made-product-30.md: A corner keeps the proportions on a touch screen (owner, 2026-11-05)
 - decisions-made-product-300.md: What does the receipt tell the buyer while access the order sold still waits? (architect, 2026-12-23)
+- decisions-made-product-301.md: How does a membership bought as a guest reach an account the buyer already has? (owner, 2026-12-23, agent channel poll 383, message 5816)
+- decisions-made-product-301.md: Can "Manage Reservations Separately" change once places of the event are sold? (owner, 2026-12-23, agent channel poll 382, message 5790)
+- decisions-made-product-301.md: Are the people who reserved told when an event's date moves or is cancelled? (owner, 2026-12-23, agent channel poll 380, message 5735)
+- decisions-made-product-302.md: Which tax rate does a recurring ERP invoice take after the rate changed? (owner, 2026-12-23, agent channel poll 377, message 5728)
+- decisions-made-product-302.md: What does a subscription renewal do when the tax rate changed? (owner, 2026-12-23, agent channel poll 379, message 5730)
+- decisions-made-product-302.md: What happens when a new subscription's first amount falls to 0? (owner, 2026-12-23, agent channel poll 376, message 5689)
+- decisions-made-product-303.md: Does the old address of a renamed product or product group keep working? (owner, 2026-12-23, agent channel poll 375, message 5682)
+- decisions-made-product-303.md: How does a copied product start? (owner, 2026-12-23, agent channel poll 374, message 5676)
+- decisions-made-product-303.md: Do Site Settings › Bookings keep "Heading" and "Introduction"? (architect, 2026-12-23, issue #18637)
+- decisions-made-product-303.md: When is a form submission "Answered" once the visitor writes again? (architect, 2026-12-23)
+- decisions-made-product-303.md: How many tickets does a line get when fewer places were free than asked? (architect, 2026-12-23)
+- decisions-made-product-304.md: What does the one-page checkout keep of a typed form when the visitor signs in? (architect, 2026-12-23)
+- decisions-made-product-304.md: Whose orders does an offer count for "new customer" and for its limit per customer? (architect, 2026-12-23)
+- decisions-made-product-304.md: What does the receipt of an order that sold a membership tell the buyer? (architect, 2026-12-23)
+- decisions-made-product-304.md: Does a personal data erasure keep a digest of the erased address? (architect, 2026-12-23)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
@@ -1049,6 +1064,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
 - decisions-made-schema-81.md: Does erp_invoices get an index on parent_invoice_id? (owner, 2026-12-22, agent channel poll, message 5343, #17942)
 - decisions-made-schema-82.md: Does a Data table row keep which flow added it? (owner, 2026-12-22, agent channel poll 363, message 5453)
+- decisions-made-schema-83.md: Does an order line keep how many places it took? (owner, 2026-12-23, agent channel poll 372, message 5667)
+- decisions-made-schema-83.md: Is a delivery note written an address when an order ships to several? (owner, 2026-12-23, agent channel poll 381, message 5738)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -2353,6 +2370,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again
 - workflow/drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05)
 - workflow/drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08)
+- workflow/environment-variables-never-listed.md: A session never lists its environment variables, not even filtered: a key's value lands in the transcript. How a named variable is checked, what to do when a value was printed
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file
