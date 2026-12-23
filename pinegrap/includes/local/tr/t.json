@@ -11712,6 +11712,7 @@
     "This link opens the page “{var:1}” by its id: renaming the page keeps it.": "Bu bağlantı “{var:1}” sayfasını kimliğiyle açar: sayfanın adı değişse de bağlantı korunur.",
     "This link to connect {var:1} is not from this browser session. Please open your account page and press the button there.": "{var:1} bağlama bağlantısı bu tarayıcı oturumuna ait değil. Lütfen hesap sayfanızı açın ve oradaki düğmeye basın.",
     "This link was withdrawn.": "Bu bağlantı geri alındı.",
+    "This link worked until {var:1}. Ask for a new one, or choose the products in the shop.": "Bu bağlantı {var:1} tarihine kadar geçerliydi. Yenisini isteyin veya ürünleri mağazadan seçin.",
     "This link works until {var:1}.": "Bu bağlantı {var:1} tarihine kadar geçerlidir.",
     "This link would close a loop: its address leads back to it through the short link {var:1}.": "Bu bağlantı bir döngü oluştururdu: adresi {var:1} kısa bağlantısı üzerinden yeniden kendisine çıkıyor.",
     "This link would send visitors to its own address.": "Bu link ziyaretçileri kendi adresine gönderirdi.",

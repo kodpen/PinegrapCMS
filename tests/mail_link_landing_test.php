@@ -39,7 +39,7 @@ function test_mail_link_way_on_leads_to_the_site()
 
 function test_mail_link_pages_end_with_a_way_on()
 {
-	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php', 'erp_quote.php') as $file) {
+	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php', 'erp_quote.php', 'cart_quote.php') as $file) {
 		pg_assert_contains('pg_mail_link_', mail_link_landing_test_source($file), $file);
 	}
 }
@@ -71,4 +71,11 @@ function test_mail_link_expired_quote_names_its_last_day()
 	pg_assert_contains('5/1/2026', erp_quote_link_expired_text('5/1/2026'), 'the date');
 	pg_assert_same(lang('This quote can no longer be accepted through this link.'), erp_quote_link_expired_text(''), 'no date to name');
 	pg_assert_contains('erp_quote_link_expired_text(', mail_link_landing_test_source('erp_quote.php'), 'on the page');
+}
+
+function test_mail_link_expired_cart_quote_names_its_last_day()
+{
+	pg_assert_contains('5/1/2026', pg_cart_quote_ended_text(array('state' => 'expired', 'valid_until' => 1), '5/1/2026'), 'the date');
+	pg_assert_same(lang('This cart quote can no longer be used.'), pg_cart_quote_ended_text(array('state' => 'cancelled', 'valid_until' => 1), '5/1/2026'), 'a cancelled quote has no last day');
+	pg_assert_same(lang('This cart quote can no longer be used.'), pg_cart_quote_ended_text(array('state' => 'expired', 'valid_until' => 0), ''), 'no date to name');
 }
