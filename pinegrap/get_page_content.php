@@ -598,10 +598,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // an e-mail or another page drawn meanwhile neither adds to it nor
         // clears it.
         $pg_cw_prev = function_exists('pg_comments_widget_pages') ? pg_comments_widget_pages(array()) : null;
-        $content = _expand_system_widgets($content, $mode, $email);
         // A widget's own layout can place shared components and other
-        // widgets; their markers come out of the widget's render.
-        $content = pg_expand_nested_components($content, $mode, $email);
+        // widgets; their markers come out of the widget's render. The Cart
+        // Link widgets are drawn last, once the cart is priced.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
+        $content = pg_cart_link_expand_last($content, $mode, $email, $page_type);
         if (is_array($pg_cw_prev)) $pg_cw_pages = pg_comments_widget_pages($pg_cw_prev);
         if (is_array($pg_sw_prev_ctx)) pg_sw_render_context($pg_sw_prev_ctx);
 
@@ -1846,82 +1847,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
     
-    // if ecommerce is enabled and there is a cart region, then prepare to output content for cart region
-    if ((ECOMMERCE == true) && (preg_match('/<cart><\/cart>/i', $content) != 0)) {
-        $number_of_items = 0;
-        if(isset($_SESSION['ecommerce']['order_id'])){
-            // get the number of items in the order
-            $query = "SELECT SUM(quantity) FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
-            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-            $row = mysqli_fetch_row($result);
-            $number_of_items = $row[0];
-            
-            $cart_region_content = '';
-
-        }
-        
-        // if there is at least 1 item in the order, then output cart region
-        if ($number_of_items > 0) {
-            // assume that the visitor has not visited a shopping cart or express order page until we find out otherwise
-            $shopping_cart_or_express_order_page_id = 0;
-            
-            // if the visitor has visited a shopping cart page last, then use that page
-            if (isset($_SESSION['ecommerce']['shopping_cart_page_id']) == TRUE) {
-                $shopping_cart_or_express_order_page_id = $_SESSION['ecommerce']['shopping_cart_page_id'];
-                
-            // else if the visitor has visited an express order page last, then use that page
-            } else if (isset($_SESSION['ecommerce']['express_order_page_id']) == TRUE) {
-                $shopping_cart_or_express_order_page_id = $_SESSION['ecommerce']['express_order_page_id'];
-            }
-            
-            // assume that we are not going to output a link until we find out otherwise
-            $output_link_start = '';
-            $output_link_end = '';
-            
-            // if the visitor has visited a shopping cart or express order page then prepare to link cart region
-            if ($shopping_cart_or_express_order_page_id != 0) {
-                // get page name in order to verify that page still exists and to prepare link
-                $shopping_cart_or_express_order_page_name = get_page_name($shopping_cart_or_express_order_page_id);
-                
-                // if a page name was found, then prepare to link cart region
-                if ($shopping_cart_or_express_order_page_name != '') {
-                    $output_link_start = '<a class="cart-url" href="' . OUTPUT_PATH . h(encode_url_path($shopping_cart_or_express_order_page_name)) . '">';
-                    $output_link_end = ' <span style="font-size: 120%" class="arrows">&raquo;</span></a>';
-                }
-            }
-            
-            $plural_suffix = '';
-            // if the number of items is greater than 1, then prepare to output plural suffix
-            if ($number_of_items > 1) {
-                $plural_suffix = 's';
-            }
-			
-            $item_label =lang(array('string'=>'Item{suffix:1}','suffix'=>$plural_suffix ));
-
-            // A cart in a market keeps its amounts in the market's currency: the
-            // subtotal is printed as it is, never converted a second time.
-            $cart_region_display = pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-            // prepare cart region content
-            $cart_region_content =
-                '<div class="software_cart_region full">
-                    ' . $output_link_start . '
-						<span class="cart-number-of-items">' . pg_format_number($number_of_items, 0) . '</span>
-                        <span class="items"> ' . $item_label . '&nbsp;</span>
-                        <span class="cart-subtotal-prices">' . prepare_price_for_output(get_order_subtotal(), FALSE, $discounted_price = '', 'html') . '</span>
-                    ' . $output_link_end . '
-                </div>';
-
-            pg_order_display_end($cart_region_display);
-
-        // Otherwise output empty cart region div with class so it can be styled by designers.
-        } else {
-            $cart_region_content =
-                '<div class="software_cart_region empty"></div>';
-        }
-        
-        // replace cart region tag with cart region content
-        $content = preg_replace('/<cart><\/cart>/i', pg_regex_replacement($cart_region_content), $content);
+    // The cart region waits until the System Regions below are drawn: the cart
+    // and the express order price the lines while they are drawn.
+    $cart_region_placeholder = '';
+    if (ECOMMERCE == true) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
+        list($content, $cart_region_placeholder) = pg_cart_region_hold($content);
     }
     
     // replace login region with login form
@@ -5599,6 +5530,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // This render fills its own tag: a widget placed twice is rendered
         // once for each place, with its own inline editing ids.
         $content = pg_system_region_fill($content, $system_page_name, $system_output);
+    }
+
+    if ($cart_region_placeholder !== '') {
+        $content = str_replace($cart_region_placeholder, pg_cart_region_html(), $content);
     }
 
     // If a comments_block placeholder was used, replace it with the collected comments HTML.
