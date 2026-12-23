@@ -19,5 +19,6 @@ module: image_editor_unkept
 ## Why?
 - `ws_canvas_keep()` returned `kept` and no answer passed it on: the canvas closed as sent and opened again as one flat picture (#18803).
 - Tests: `tests/workspace_canvas_sent_kept_test.php`.
+- A canvas an agent or Pinegrap AI draws or changes in a channel: `agent-canvas-layers-unkept.md`.
 
 Related: docs/memory/ui/image-editor-canvas-save-kept.md, docs/memory/ui/image-editor-workspace.md, docs/memory/ui/image-editor-data-show.md

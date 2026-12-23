@@ -56,9 +56,9 @@ function ws_canvas_api_routes()
             'handler'     => 'ws_api_canvases_create',
             'dry_run'     => true,
             'status'      => 201,
-            'returns'     => ws_api_canvas_words_returns() + array('message' => 'WorkspaceMessage', 'canvas' => ws_api_canvas_returns(), 'design' => array('pages' => 'integer[]', 'count' => 'integer', 'truncated' => 'boolean', 'texts' => 'integer', 'pictures' => 'integer', 'shapes' => 'integer', 'fonts' => array(array('family' => 'string', 'stand_in' => 'string')), 'left' => 'object')),
+            'returns'     => ws_api_canvas_words_returns() + array('message' => 'WorkspaceMessage', 'canvas' => ws_api_canvas_returns(), 'layers_kept' => 'boolean', 'layers_why' => 'string', 'design' => array('pages' => 'integer[]', 'count' => 'integer', 'truncated' => 'boolean', 'texts' => 'integer', 'pictures' => 'integer', 'shapes' => 'integer', 'fonts' => array(array('family' => 'string', 'stand_in' => 'string')), 'left' => 'object')),
             'summary'     => 'Draw a canvas in a channel from SVG',
-            'description' => 'Posts a canvas into a channel as the application\'s message: a picture people open in the image editor, its layers editable. Give exactly one of svg (sanitized, at most 1 MB, each side 16 to 8000), template (GET /workspace/canvas/templates, with fill), layout (a ready layout, with fill and theme), chart or design (a .pptx in the channel). Only an agent of the channel draws (403 forbidden). A refusal is 422 on the parameter at fault. canvas.picture is pending until drawn. Draw by the drawing guide: GET /workspace/canvas/guide.',
+            'description' => 'Posts a canvas into a channel as the application\'s message: a picture people open in the image editor, its layers editable. Give exactly one of svg (sanitized, at most 1 MB, each side 16 to 8000), template (GET /workspace/canvas/templates, with fill), layout (a ready layout, with fill and theme), chart or design (a .pptx in the channel). Only an agent of the channel draws (403 forbidden). A refusal is 422 on the parameter at fault. canvas.picture is pending until drawn; layers_kept false: the message carries an empty picture, layers_why says why. Draw by the drawing guide: GET /workspace/canvas/guide.',
             'details'     => 'Posts a canvas into a channel as a message of the application: the SVG becomes a picture people see and open in the image editor, its layers editable. Only an agent of the channel draws one: an application with a row in GET /workspace/channels/{id}/agents (or Claude, where Claude may be asked), in a channel the owner may post in. The SVG is sanitized (scripts, outside addresses and events go), at most 1 MB; the artboard is its root\'s width and height (the view box when they are missing, 300 x 150 when both are), each side 16 to 8000 pixels, the drawing one layer covering it, or with layers split a layer per top-level element as the image editor\'s Break apart makes them (each where it was drawn, named by its element\'s id; a group stays one layer; definitions and style rules kept for the layers that use them): a text becomes a text layer when the editor can hold it (one colour, no outline, a font the editor offers, lines as tspans under one another), a picture whose address is a file of the site - one a message of the channel carries, or with files:read one any visitor may fetch - a picture layer; anything else stays an svg layer. With layers words: the art as one layer, its texts and the pictures of the site\'s files, at any depth, apart as text and picture layers (the art is cut only where something drawn later covers one). With words the answer has texts (how many became text layers), texts_left (text, reason) and pictures_left (picture, reason): write those again as text or picture layers where it matters. Reasons: filter, mask, clip, blend (on it or on a group of it), path (on a path), slant (skewed, stretched or mirrored), font (not offered), part (a part of it has a look of its own), line (letters placed one by one), fill, stroke or style (a look the layer lacks), rtl (written right to left), long (over 2000 letters), covered (something over it that cannot be parted from it), reused (drawn through a use or a pattern), file (a picture whose file is out of reach, which is not drawn). A picture inside it must be an address, not data. The canvas\'s picture is blank in the background colour until a member\'s browser draws it: canvas.picture is pending until then. Where the server\'s ImageMagick draws the whole canvas as the image editor would (shapes, SVG through librsvg, pictures of the site\'s files, icons, text in a font the server holds), it is drawn at once and canvas.picture answers drawn; a member\'s browser that shows it draws it again. Or, instead of svg, template: a copy of a canvas template a person marked in Files (GET /workspace/canvas/templates), with fill giving the words and pictures of its named layers; background and layers are ignored then. Or layout: a ready layout shipped with Pinegrap (figures_chart, report_page, comparison, slide; listed under layouts of GET /workspace/canvas/templates) drawn by the drawing guide in theme light or dark, with fill giving the words of its named text layers and chart_values the numbers of its bars. Or chart: a chart drawn from data by the drawing guide (the chart parameter). Or design: a design file (.pptx made in PowerPoint, Canva or Keynote) that a message of this channel carries, opened as the Artifact Canvas opens it: each page asked for in pages (every page when left out, at most 30) becomes a scene in page order, the first one open, a single page a canvas without scenes; the board is the slide size (1920 pixels wide), texts become text layers, pictures picture layers kept as files beside the canvas, shapes drawn layers, and a font the canvas lacks is replaced; the answer\'s design says what came in (pages, texts, pictures, shapes), which fonts were replaced (family, stand_in) and what was left out by kind (chart, table, diagram, media and the like). Refusals: nothing left to draw, over 1 MB, a picture as data or a background that is no colour 422 validation_failed on svg or background; not exactly one of svg, template, layout and chart 422 on svg; a template that is not one 422 on template; a fill that does not fit 422 on fill; a chart that does not fit 422 on chart; a message that carries no .pptx of this channel, or a file the reader cannot read, 422 on design; a page the file lacks or more than 30 pages 422 on pages; not an agent of the channel 403 forbidden. Claude draws only in the channel or discussion of a request it is working on (403 forbidden elsewhere), under that request\'s message (422 on parent_id). ' . ws_canvas_guide_short()
                 . ' chart: ' . ws_canvas_chart_op_text()
                 . ' layout: figures_chart is three figures over a bar chart, report_page two figures, a summary and a bar chart, comparison two things side by side, slide a title, three points and a bar chart.'
@@ -640,7 +640,7 @@ function ws_api_canvases_create($params)
     $doc->by = (object) $agent;
 
     if (ws_canvas_doc_json($doc) === '') {
-        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'svg');
+        api_fail_validation(pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)), 'svg');
     }
 
     $text = (string) ($params['text'] ?? '');
@@ -704,13 +704,17 @@ function ws_api_canvases_create($params)
 
     // The version keeps the document beside the blank picture, which the
     // server draws at once where it can.
-    if (pg_image_editor_canvas_keep((int) $row['file_id'], $doc, (int) $viewer['id'], 'agent')) {
+    $why = '';
+
+    if (pg_image_editor_canvas_keep((int) $row['file_id'], $doc, (int) $viewer['id'], 'agent', false, 0, $why)) {
         ws_canvas_draw_now($row);
     }
 
     $answer = array(
         'message' => ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))),
         'canvas'  => ws_api_canvas_present($row, $doc),
+        'layers_kept' => ($why === ''),
+        'layers_why'  => pg_image_editor_canvas_layers_why_text($why),
     );
 
     if ($source !== null) {
@@ -997,13 +1001,13 @@ function ws_api_canvas_edited_doc($target, $edited)
     $doc = ws_canvas_edit_doc_object($edited);
 
     if ($doc === null) {
-        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'operations');
+        api_fail_validation(pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)), 'operations');
     }
 
     $doc->by = (object) $target['agent'];
 
     if (ws_canvas_doc_json($doc) === '') {
-        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'operations');
+        api_fail_validation(pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)), 'operations');
     }
 
     return $doc;
@@ -1023,8 +1027,10 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
 {
     $message = $target['message'];
 
-    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $target['version'])) {
-        ws_api_canvas_keep_failed((int) $message['file_id'], $target['version']);
+    $why = '';
+
+    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $target['version'], $why)) {
+        ws_api_canvas_keep_failed((int) $message['file_id'], $target['version'], $why);
     }
 
     pg_file_versions_prune((int) $message['file_id']);
@@ -1045,13 +1051,15 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
 /**
  * The refusal of an agent's version that was not kept: 409 conflict when
  * somebody saved the canvas while the change was being made (a person in
- * the Artifact Canvas, another agent), else 503. Never returns.
+ * the Artifact Canvas, another agent), else 503 with the reason. Never
+ * returns.
  *
- * @param int $file_id
- * @param int $version the version the change was made against
+ * @param int    $file_id
+ * @param int    $version the version the change was made against
+ * @param string $why     pg_image_editor_canvas_keep()'s reason
  * @return void
  */
-function ws_api_canvas_keep_failed($file_id, $version)
+function ws_api_canvas_keep_failed($file_id, $version, $why)
 {
     $newest = pg_file_versions_newest((int) $file_id);
     $now = $newest ? (int) $newest['version_no'] : 0;
@@ -1060,7 +1068,7 @@ function ws_api_canvas_keep_failed($file_id, $version)
         api_fail(409, 'conflict', lang(array('string' => 'The canvas changed since: its newest version is {var:1}. Read it again.', 'vars' => $now)));
     }
 
-    api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
+    api_fail(503, 'service_unavailable', pg_image_editor_canvas_layers_why_text($why));
 }
 
 /**
@@ -1241,7 +1249,7 @@ function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
     $doc->by = (object) $agent;
 
     if (ws_canvas_doc_json($doc) === '') {
-        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'svg');
+        api_fail_validation(pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)), 'svg');
     }
 
     return $doc;
@@ -1280,8 +1288,10 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
         'layers'     => count($doc->layers),
     ) + $words);
 
-    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $version)) {
-        ws_api_canvas_keep_failed((int) $message['file_id'], $version);
+    $why = '';
+
+    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $version, $why)) {
+        ws_api_canvas_keep_failed((int) $message['file_id'], $version, $why);
     }
 
     pg_file_versions_prune((int) $message['file_id']);
