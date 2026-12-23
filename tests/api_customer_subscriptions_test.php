@@ -169,6 +169,32 @@ function test_subscription_webhook_data()
 	pg_assert_same('1093', $named['order_number'], 'the renewal order\'s number');
 }
 
+// A price change told but not charged yet stands beside the amount, as on My
+// Account and the subscriptions screen; amount keeps its meaning.
+function test_subscription_webhook_data_names_an_announced_price_change()
+{
+	$pending = array('amount' => 5200, 'date' => '2097-03-31');
+	$data = function ($over) {
+		$sent = pg_subscription_webhook_data(api_customer_subscriptions_test_row($over), 12, 'renewed', 'active', 812);
+
+		return array($sent['amount'], $sent['new_amount'], $sent['new_amount_date']);
+	};
+
+	foreach (array('active', 'past_due', 'paused') as $status) {
+		pg_assert_same(array(17688, 5200, '2097-03-31'), $data(array('status' => $status, 'price_pending' => $pending)), $status);
+	}
+
+	foreach (array('cancelled', 'ended') as $status) {
+		pg_assert_same(array(17688, null, null), $data(array('status' => $status, 'price_pending' => $pending)), $status . ': the new amount is never charged');
+	}
+
+	pg_assert_same(array(17688, null, null), $data(array('price_pending' => null)), 'no change told');
+	pg_assert_same(array(17688, null, null), $data(array()), 'not read');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains("\$row['price_pending'] = pg_subscription_price_pending(\$row);", $source, 'the announcer reads it');
+}
+
 // The stored date stays on a row that is never charged again: the event names
 // it only while the subscription runs until it, as the subscriptions screen does.
 function test_subscription_webhook_data_names_no_charge_that_will_not_come()
