@@ -174,7 +174,7 @@ function pg_order_part_payment_notice($part, $money = null)
         };
     }
 
-    return '<div class="order_state order_part_payment alert alert-warning" role="status" style="margin-bottom: 15px">'
+    return '<div class="order_state order_part_payment alert alert-warning" role="status" style="margin-bottom: 15px">' /* @pg-site-output */
         . '<strong>' . h(lang('Partially paid')) . '</strong><br />'
         . h(lang('Received so far')) . ': ' . $money($part['received']) . '<br />'
         . h(lang('Still to be paid')) . ': ' . $money($part['left']) . '</div>';
