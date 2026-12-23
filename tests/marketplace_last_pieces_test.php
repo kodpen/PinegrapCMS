@@ -66,3 +66,22 @@ function test_marketplace_last_pieces_a_change_given_up_on_is_not_sent_over_a_ne
 	pg_assert_same(array('n11 1=0'), $out['told']);
 	pg_assert_same(array('failed', 'done'), array_column($out['queue'], 'status'));
 }
+
+// The refusal of a batch a newer one had replaced stopped the listing: the
+// piece sold next was never taken off that marketplace.
+function test_marketplace_last_pieces_late_refusal_of_an_older_batch_stops_nothing()
+{
+	$out = marketplace_last_pieces_run('older_batch_refused_late');
+
+	pg_assert_same(array('n11 1=2', 'n11 1=1', 'n11 1=0'), $out['told']);
+	pg_assert_same('active', $out['map'][0]['status']);
+	pg_assert_same('', $out['map'][0]['last_error']);
+}
+
+function test_marketplace_last_pieces_a_refused_newer_batch_still_stops_the_listing()
+{
+	$out = marketplace_last_pieces_run('newer_batch_refused');
+
+	pg_assert_same('error', $out['map'][0]['status']);
+	pg_assert_same('closed listing', $out['map'][0]['last_error']);
+}

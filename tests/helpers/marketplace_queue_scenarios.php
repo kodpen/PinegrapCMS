@@ -85,3 +85,68 @@ function scenario_given_up_then_changed(&$out)
 	pass(120);
 	pass();
 }
+
+// Two batches of the product are out; the marketplace answers for the newer
+// one first, and $late for the older one on the pass after.
+function late_answer($late)
+{
+	global $answers;
+
+	shop(array('n11'), 3);
+	$answers = array('t1' => 'running', 't2' => 'running');
+	stock(2);
+	pass();
+	stock(1);
+	pass();
+	pass();
+	$answers['t2'] = array();
+	pass();
+	pass();
+	$answers['t1'] = $late;
+	pass(16);
+	pass();
+}
+
+function scenario_older_batch_refused_late(&$out)
+{
+	late_answer(array('C1' => array('ok' => false, 'error' => 'superseded')));
+	stock(0);
+	pass();
+	pass();
+}
+
+function scenario_older_batch_applied_late(&$out)
+{
+	late_answer(array());
+	pass();
+	pass();
+}
+
+// The newer figure is refused, and the older batch reported done after it.
+function scenario_newer_batch_refused(&$out)
+{
+	global $answers;
+
+	shop(array('n11'), 3);
+	$answers = array('t1' => 'running', 't2' => array('C1' => array('ok' => false, 'error' => 'closed listing')));
+	stock(2);
+	pass();
+	stock(1);
+	pass();
+	pass();
+	$answers['t1'] = array();
+	pass();
+	pass();
+}
+
+// Both batches are found finished on the same pass.
+function scenario_both_batches_done_at_once(&$out)
+{
+	shop(array('n11'), 3);
+	stock(2);
+	pass(0);
+	stock(1);
+	pass();
+	pass();
+	pass();
+}

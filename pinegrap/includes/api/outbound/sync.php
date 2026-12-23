@@ -1109,6 +1109,31 @@ function mp_sync_task_unreadable($task_id, $result, &$summary) {
 
 }
 
+// The status of the product's last stock and price row written after this
+// one on the account, or '' when there is none.
+function mp_sync_later_status($account_id, $product_id, $row_id) {
+
+	return (string) db_value("SELECT status FROM marketplace_sync_queue
+		WHERE (account_id = '" . e((int)$account_id) . "')
+		  AND (product_id = '" . e((int)$product_id) . "')
+		  AND (operation = 'stock_price')
+		  AND (id > '" . e((int)$row_id) . "')
+		ORDER BY id DESC
+		LIMIT 1");
+
+}
+
+// Whether a row's verdict is written on its mapping, given the status of the
+// product's later row. A refusal is not while a later row went through or is
+// still to be answered: that one speaks for the listing, and an error written
+// here would stop its stock for good. An acceptance is not when the later row
+// was refused: it would clear the reason. Pure.
+function mp_sync_verdict_is_current($ok, $later_status) {
+
+	return $ok ? ($later_status !== 'failed') : in_array($later_status, array('', 'failed'), true);
+
+}
+
 // The per-SKU verdict, written back onto the rows and onto the mapping.
 //
 // A code the marketplace did not mention is treated as done. They answer per
@@ -1164,13 +1189,19 @@ function mp_sync_apply_results($account, $task_id, $results, &$summary) {
 
 		}
 
+		// Whether this answer still speaks for the listing: a stock and price
+		// batch can be answered after a later one of the same product.
+		$current = ((string)$row['operation'] !== 'stock_price')
+			|| mp_sync_verdict_is_current(!empty($verdict['ok']),
+				mp_sync_later_status((int)$account['id'], (int)$row['product_id'], (int)$row['id']));
+
 		if (!empty($verdict['ok'])) {
 
 			mp_sync_finish_row((int)$row['id'], 'done', '');
 
 			$summary['done']++;
 
-			if ($row['map_id']) {
+			if ($row['map_id'] && $current) {
 
 				db("UPDATE marketplace_product_map
 					SET last_pushed = UNIX_TIMESTAMP(), last_error = '', status = 'active'
@@ -1192,7 +1223,7 @@ function mp_sync_apply_results($account, $task_id, $results, &$summary) {
 		// refuses is a mapping problem - a stock code that is not theirs, a
 		// listing that was closed - and the operator fixes it on the mapping
 		// screen, where the row now says why.
-		if ($row['map_id']) {
+		if ($row['map_id'] && $current) {
 
 			db("UPDATE marketplace_product_map
 				SET last_error = '" . e(mb_substr($error, 0, 500)) . "', status = 'error'
