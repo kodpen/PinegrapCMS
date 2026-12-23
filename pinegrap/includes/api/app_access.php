@@ -9,9 +9,11 @@
  */
 
 // Helpers for Application Access (api_settings.php): which OAuth application
-// the site serves, and each application's own request log for the drawer.
+// the site serves, and each application's own request log for the drawer. The
+// state of an application (api_app_state()) is also what the webhook
+// dispatcher and the Workspace ask before anything goes out to it.
 
-if (!defined('PG_API_PANEL')) {
+if (!defined('PG_API_PANEL') && !defined('PG_INIT_LOADED')) {
 	exit;
 }
 
@@ -70,11 +72,13 @@ function api_app_oauth_unused($row, $served_id) {
 }
 
 // Why nothing leaves the site for the subscriptions of an application, or ''
-// when they are delivered: 'gone' (no row, $app null), 'expired' or 'off'
-// (switched off). The dispatcher's rule (api_webhook_app_usable()) with its
-// reason, so the screen neither shows "Active" beside a subscription nothing
-// is sent to nor queues a sample or a retry the dispatcher then deletes.
-// $app holds status and expires_at. Pure.
+// when they are delivered: 'gone' (no row, $app null), 'expired', 'off'
+// (switched off) or 'owner' (a key whose owner is disabled or deleted), as
+// api_app_state() tells them. The dispatcher asks it
+// (api_webhook_app_usable()), so the screen neither shows "Active" beside a
+// subscription nothing is sent to nor queues a sample or a retry the
+// dispatcher then deletes. An OAuth application the site does not serve is
+// no reason. $app holds the columns of api_app_state_columns(). Pure.
 function api_app_hooks_blocked($app, $now) {
 
 	if (!is_array($app)) {
@@ -83,21 +87,48 @@ function api_app_hooks_blocked($app, $now) {
 
 	}
 
-	$expires = isset($app['expires_at']) ? (int)$app['expires_at'] : 0;
+	$state = api_app_state($app, $now, 0);
 
-	if (($expires > 0) && ($expires < (int)$now)) {
+	return in_array($state, array('expired', 'off', 'owner'), true) ? $state : '';
 
-		return 'expired';
+}
+
+// The columns api_app_state() tells an application's state from, for a query
+// that reads api_apps with api_app_state_join(); each name begins with
+// $prefix where the query has a status of its own. A column its upgrade has
+// not added yet is read as null.
+function api_app_state_columns($prefix = '') {
+
+	$kind = pg_schema_has('api_apps', 'kind') ? 'api_apps.kind' : 'NULL';
+
+	$disabled = pg_user_has_disabled_at() ? 'user.user_disabled_at' : 'NULL';
+
+	return 'api_apps.status AS ' . $prefix . 'status, api_apps.expires_at AS ' . $prefix . 'expires_at, '
+		. $kind . ' AS ' . $prefix . 'kind, user.user_username AS ' . $prefix . 'owner_username, '
+		. $disabled . ' AS ' . $prefix . 'owner_disabled_at';
+
+}
+
+// The join api_app_state_columns() needs, after api_apps.
+function api_app_state_join() {
+
+	return ' LEFT JOIN user ON user.user_id = api_apps.owner_user_id';
+
+}
+
+// The application's own columns of a row read with a prefix, as
+// api_app_state() takes them. Pure.
+function api_app_state_row($row, $prefix) {
+
+	$app = array();
+
+	foreach (array('status', 'expires_at', 'kind', 'owner_username', 'owner_disabled_at') as $name) {
+
+		$app[$name] = isset($row[$prefix . $name]) ? $row[$prefix . $name] : null;
 
 	}
 
-	if (!isset($app['status']) || ((string)$app['status'] !== 'active')) {
-
-		return 'off';
-
-	}
-
-	return '';
+	return $app;
 
 }
 
