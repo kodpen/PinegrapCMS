@@ -14,7 +14,7 @@ description: Rollup columns of workflow tables (type rollup, wtable_rollup.php, 
 
 ## How is the value worked out?
 - `ws_wtable_rollup_fill($viewer, $columns, $rows)`: one read of each other table the reader reads per page: the linking rows from ws_refs (`ws_wtable_linking_rows()`, every row of the table before ws_refs takes the source), formulas worked out; `ws_wtable_rollup_values()` (pure) groups them by `link`, keeps those meeting `where` and totals them with `ws_wtable_rows_totals()`.
-- Money stays in minor units, its average `round()`ed. A count of no row is 0; a sum, average, smallest or largest of no value is empty. A table the reader does not read gives an empty cell, a count too (owner 2026-11-09, `workflow/decisions-made-product-40.md`). A flow reads with its owner's rights.
+- Money stays in minor units, its average `round()`ed. Conditions that no longer fit the other table's columns leave the cell empty (`ws_wtable_rollup_unfit()`). A count of no row is 0; a sum, average, smallest or largest of no value is empty. A table the reader does not read gives an empty cell, a count too (owner 2026-11-09, `workflow/decisions-made-product-40.md`). A flow reads with its owner's rights.
 - `ws_wtable_joined_fill()` runs lookups then rollups; every reader of 6a calls it (screen page, row form, board, Excel download, API and MCP rows, Read a row, Read rows). `ws_wtable_joined_targets()`: a count and a number total show as a number, a money total as its money column.
 
 ## Screen

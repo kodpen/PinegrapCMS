@@ -18,7 +18,7 @@ description: The workflow tables screen workspace_wtables.php (T1e #2966, redraw
 
 ## How are columns and shares edited?
 - Column options from the form (`ws_wtable_screen_options_from_form()`): decimals, currency, date time, link kinds (comma list), formula expression.
-- Status choices one label a line, a label kept keeps its key and colour (`ws_wtable_screen_status_choices()`), so cells keep their choice; with the line count unchanged a label changed on its line is a rename and keeps the key; a new label never takes a key a current choice or a row holds (`ws_wtable_column_held_values()`). The type is chosen once (`type_fixed`).
+- Status choices one label a line, a label kept keeps its key and colour (`ws_wtable_screen_status_choices()`), so cells keep their choice; with the line count unchanged a label changed on its line is a rename and keeps the key; a new label never takes a key a choice, a row or a deleted row holds; one in use stays `choices_held`. The type is chosen once (`type_fixed`).
 - "Belongs to" drawer: the table's channel and the move (`workflow-table-channel.md`).
 - Shares drawer: whoever reaches the table sees the list; whoever manages it shares with a team member (view/edit) or a public/private channel they read (view), and takes a share back. The `wtable_shared` bell line opens `workspace_wtables.php?scope=shared` (the inbox row names no table).
 
