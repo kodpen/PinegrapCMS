@@ -103,3 +103,13 @@ function test_products_import_weekly_renamed_products()
 	pg_assert_true(($check !== false) && ($check < strpos($source, 'INSERT INTO products (')), 'the code is checked against barcodes before the product is made');
 	pg_assert_contains('pg_products_import_gtin_holder(', $source, 'the barcode is looked up');
 }
+
+// One code twice in a file is one product: named, and counted once.
+function test_products_import_weekly_repeated_codes()
+{
+	$source = import_products_weekly_test_source();
+
+	pg_assert_same(2, substr_count($source, '$product_rows[(int) $product_id] = $row_number;'), 'an updated and a new product are remembered by id');
+	pg_assert_contains('$rows_repeated[] = $row_label;', $source, 'a later row is named');
+	pg_assert_contains('is also in line {var:2}, so this line was not imported.', $source, 'and has its own reason while Update Existing Products is off');
+}

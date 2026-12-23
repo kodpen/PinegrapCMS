@@ -492,6 +492,11 @@ if (!$_POST) {
     // products that carry the GTIN of a product already on file.
     $rows_code_is_barcode = array();
     $rows_gtin_on_file = array();
+    // The line each product was first written or left alone by, by product id
+    // (two spellings the column takes for one code are one product), and the
+    // later rows of a product already written.
+    $product_rows = array();
+    $rows_repeated = array();
     $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
@@ -1120,8 +1125,21 @@ if (!$_POST) {
                         }
                     }
 
-                    $product_updated_count ++;
+                    // A code met before in this file wrote over its earlier row
+                    // and is one product in the counts.
+                    if (isset($product_rows[(int) $product_id])) {
+                        $rows_repeated[] = $row_label;
+                    } else {
+                        $product_rows[(int) $product_id] = $row_number;
+                        $product_updated_count ++;
+                    }
+
                     $rows_cut = array_merge($rows_cut, $row_cut_labels);
+
+                // A product an earlier row of this file created is not one the
+                // shop had: the row says so.
+                } elseif (isset($product_rows[(int) $product_id])) {
+                    $rows_left_alone[] = array($row_number, lang(array('string' => 'The product ID "{var:1}" is also in line {var:2}, so this line was not imported.', 'vars' => array((string) $row[$name_key], $product_rows[(int) $product_id]))));
 
                 // Otherwise the product is left as it is; say so, so the row
                 // is not taken for imported.
@@ -1446,6 +1464,7 @@ if (!$_POST) {
                     $rows_gtin_on_file[] = $row_label . ': ' . h($gtin_holder);
                 }
 
+                $product_rows[(int) $product_id] = $row_number;
                 $product_imported_count ++;
                 $rows_cut = array_merge($rows_cut, $row_cut_labels);
             }
@@ -1625,6 +1644,12 @@ if (!$_POST) {
     if ($rows_gtin_on_file) {
         $rows_listed = implode(', ', array_slice($rows_gtin_on_file, 0, 50)) . ((count($rows_gtin_on_file) > 50) ? ', ...' : '');
         $liveform_view_products->add_warning(lang(array('string' => 'These new products have the GTIN of a product you already had, which is named after each: {var:1}. If you changed the ID of that product, it now exists twice: delete the new one and write the changed ID in the file.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows whose product an earlier row of the file had written.
+    if ($rows_repeated) {
+        $rows_listed = implode(', ', array_slice($rows_repeated, 0, 50)) . ((count($rows_repeated) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These rows have a product ID that an earlier row of the file has too, and were written over it: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Cells the workbook cut to the 32,767 characters an Excel cell holds,
