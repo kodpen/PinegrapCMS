@@ -327,6 +327,10 @@ if ($_POST) {
         if ($result['success']) {
             log_activity(lang(array('string' => 'erp document ({var:1}) was cancelled', 'vars' => $invoice['full_number'])), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The document has been cancelled.'));
+
+            foreach (erp_stock_shortage_warnings($invoice_id) as $stock_warning) {
+                $liveform->add_warning($stock_warning);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
