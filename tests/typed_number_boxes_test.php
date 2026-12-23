@@ -194,3 +194,13 @@ function test_key_code_quantity_is_read_as_the_panel_groups()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_key_code.php');
 	pg_assert_same(1, preg_match("/'type' => 'text',\s+'id' => 'quantity'/", $source), 'the box keeps what is typed');
 }
+
+// Letters in the tax rate of a task time invoice made a draft at 0 percent.
+function test_task_time_invoice_refuses_an_unreadable_tax_rate()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/task_time.php');
+	$refusal = strpos($source, "pg_tax_rate_problem(\$typed_tax_rate) !== ''");
+	pg_assert_true($refusal !== false, 'the rate is checked');
+	pg_assert_true($refusal < strpos($source, 'erp_tx_begin()', $refusal), 'before anything is written');
+	pg_assert_contains("lang('Enter a tax rate between 0 and 100.'), 'tax_rate')", $source, 'and the box is named');
+}
