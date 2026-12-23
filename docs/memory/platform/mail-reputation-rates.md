@@ -5,7 +5,8 @@ module: mail_domain_health
 ---
 
 ## How are the rates counted?
-- `pg_mail_reputation_counts()` over `PG_MAIL_REPUTATION_WINDOW` (7 days): sends = delivered campaign recipients (`complete = 1, failed = 0`) of campaigns whose `start_time` is in the window + `mail_outbox` rows `sent` in the window; bounces = `mail_bounces` rows hard/soft with `last_at` in the window (one per address), complaints likewise. Direct `email()` sends are not counted.
+- `pg_mail_reputation_counts()` over `PG_MAIL_REPUTATION_WINDOW` (7 days): sends = delivered campaign recipients (`complete = 1, failed = 0`) of campaigns whose `start_time` is in the window, or that have no send time and were last changed in it + `mail_outbox` rows `sent` in the window; bounces = `mail_bounces` rows hard/soft with `last_at` in the window (one per address), complaints likewise. Direct `email()` sends are not counted.
+- A campaign without a send time holds no date in `start_time`: its last change stands for it (`pg_mail_reputation_campaign_since_sql()`, #18817). Before, every campaign sent as soon as possible was left out and the rate read too high.
 - The card and the alert say "Last 7 days". `pg_mail_reputation_rates()`: over when bounces > 5 % or complaints > 0.3 % (constants in the module); below 100 sends nothing is judged.
 
 ## Why 7 days and not 30?

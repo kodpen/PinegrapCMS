@@ -124,7 +124,8 @@ function test_subscription_renewal_due_rows()
 	}
 
 	pg_assert_false(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => '0')), $now), 'held');
-	pg_assert_false(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => (string) ($now + 1))), $now), 'not yet');
+	pg_assert_true(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => (string) mktime(23, 59, 59, 4, 1, 2027))), $now), 'due the whole day');
+	pg_assert_false(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('next_charge_at' => (string) mktime(0, 0, 0, 4, 2, 2027))), $now), 'not the day before');
 	pg_assert_false(pg_subscription_renewal_is_due(null, $now));
 }
 
@@ -1197,4 +1198,75 @@ function test_subscription_renewal_order_after_the_base_currency_moved()
 		pg_subscription_renewal_currency_columns($first, array('currency' => 'TRY', 'rate' => '0.02000000')),
 		'written in the currency charged, at the rate of the day'
 	);
+}
+
+// Bought at 15:00 on 10 January; the daily job runs at 03:00. The charge is
+// made on the day the customer was told, not on the day after, and once.
+function test_subscription_renewal_is_charged_on_the_day_it_names()
+{
+	$store = subscriptions_renewal_test_row(array('created_at' => (string) mktime(15, 0, 0, 1, 10, 2027), 'next_charge_at' => (string) mktime(15, 0, 0, 2, 10, 2027)));
+	$calls = array();
+	$io = subscriptions_renewal_test_io($store, $calls, array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'));
+
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, mktime(3, 0, 0, 2, 9, 2027), $io), 'the day before');
+	pg_assert_same('paid', pg_subscription_renewal_run_row(7, mktime(3, 0, 0, 2, 10, 2027), $io), 'on the day');
+	pg_assert_same('2027-03-10 15:00', date('Y-m-d H:i', (int) $store['next_charge_at']), 'the next month, not later the same day');
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, mktime(20, 0, 0, 2, 10, 2027), $io), 'a second run that day');
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, mktime(3, 0, 0, 2, 11, 2027), $io), 'the day after');
+	pg_assert_same(1, subscriptions_renewal_test_charges($calls), 'one charge');
+
+	// A retry is due on its day too when the job starts a second earlier than
+	// on the day of the failure.
+	$retry = pg_subscription_renewal_plan(subscriptions_renewal_test_row(), 'failed', array('error' => 'Expired card'), mktime(3, 0, 2, 3, 31, 2027));
+	pg_assert_true(pg_subscription_renewal_is_due(subscriptions_renewal_test_row(array('status' => 'past_due', 'next_charge_at' => (string) $retry['fields']['next_charge_at'])), mktime(3, 0, 1, 4, 1, 2027)), 'the first retry a day later');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains('pg_subscription_renewal_due_sql(), array(pg_subscription_renewal_day_end($now), ', $source, 'the query asks for the whole day');
+}
+
+// The renewal order's line carries the schedule of the first order's line:
+// its receipt named no period for a recurring product.
+function test_subscription_renewal_line_keeps_the_payment_schedule()
+{
+	$now = mktime(3, 0, 0, 2, 10, 2027);
+
+	pg_assert_same(
+		array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => 12, 'recurring_start_date' => '2027-01-10'),
+		pg_subscription_renewal_schedule_columns(array('recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => '12', 'recurring_start_date' => '2027-01-10'), $now));
+
+	foreach (array('0000-00-00', '', '2027-05-01') as $start_date) {
+		$columns = pg_subscription_renewal_schedule_columns(array('recurring_payment_period' => 'Yearly', 'recurring_start_date' => $start_date), $now);
+		pg_assert_same('2027-02-10', $columns['recurring_start_date'], 'a real date, no later than the renewal: "' . $start_date . '"');
+		pg_assert_true(pg_order_line_charged_today(true, $columns['recurring_start_date'], 30, '2027-02-10', false), 'a line of its order that was charged');
+	}
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	pg_assert_contains('+ pg_subscription_renewal_schedule_columns($item, $now)', $source);
+	pg_assert_contains('recurring_payment_period, recurring_start_date, recurring_number_of_payments"', $source, 'read with the first line');
+}
+
+// The driver is told when the customer opened the service's card page since
+// the last renewal, with the cards of their other subscriptions.
+function test_subscription_renewal_tells_the_driver_of_a_changed_card()
+{
+	foreach (array(true, false) as $opened) {
+		$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'retry_count' => '1'));
+		$calls = array();
+		$io = subscriptions_renewal_test_io($store, $calls, array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'));
+		$io['card_page_opened'] = function ($id) use ($opened) {
+			return $opened;
+		};
+		$io['cards_elsewhere'] = function ($row) {
+			return array('u|other');
+		};
+		pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), $io);
+		$charge = array_values(array_filter($calls, function ($call) {
+			return is_array($call) && ($call[0] === 'charge');
+		}))[0][2];
+
+		pg_assert_same($opened, !empty($charge['card_page_opened']));
+		pg_assert_same($opened ? array('u|other') : array(), $charge['cards_elsewhere'] ?? array());
+	}
+
+	pg_assert_contains("'card_update_opened'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link writes the event as My Account does');
 }

@@ -2138,6 +2138,31 @@
   transform: rotate(180deg);
 }
 
+/* The texts left in a drawing, each with why (its fold). */
+.pgie .pgie-wordsleft {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pgie-wordsleft b,
+.pgie-wordsleft small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pgie-wordsleft b {
+  font-weight: 650;
+}
+
+.pgie-wordsleft small {
+  color: var(--pgie-muted);
+}
+
 /* A choice of five or more (a text's weight) is the editor's select, in
    the slider row's place for the track and its value. */
 .pgie .pgie-slide > select {
@@ -4700,6 +4725,26 @@ a.pgie-langthumb:focus-visible {
    shadow (set on the tile). */
 .pgie-ratio-shape i.pgie-fk-sh {
   background: var(--pgie-surface);
+}
+
+/* -- Soft edge and Inner light (pg_image_editor_light.js) -- */
+
+/* An inner light's tile: a disc in a middle tone, lit above left and dark
+   below right, in both themes alike. */
+.pgie-ratio-shape i.pgie-fk-il {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pgie-knob) 52%, var(--pgie-on-primary));
+}
+
+.pgie-ratio-shape i.pgie-fk-il-light {
+  box-shadow: inset 2px 2px 3px color-mix(in srgb, var(--pgie-knob) 55%, transparent), inset -2px -2px 3px color-mix(in srgb, var(--pgie-on-primary) 35%, transparent);
+}
+
+.pgie-ratio-shape i.pgie-fk-il-strong {
+  box-shadow: inset 4px 4px 5px color-mix(in srgb, var(--pgie-knob) 85%, transparent), inset -4px -4px 5px color-mix(in srgb, var(--pgie-on-primary) 75%, transparent);
 }
 
 /* -- Text effects (pg_image_editor_text.js) -- */

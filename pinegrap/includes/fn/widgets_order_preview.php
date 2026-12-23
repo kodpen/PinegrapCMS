@@ -170,13 +170,14 @@ function _pg_op_stamp_method_node(&$node, $surcharge)
 }
 
 /**
- * Offer "Put it on my account" (pg_erp_open_account_option()) beside the
- * methods the classic computation found, as the express order does: never
+ * Offer "Put it on my account" (pg_erp_open_account_option()) with the
+ * methods the classic computation found, or alone when it found none: never
  * for an order with a recurring line (submit_order.php refuses it), only
- * with a payment due and another method to choose from. It counts as a
- * method; when it makes the one method two, the branch's hidden
- * payment_method field leaves $d['system'], or init_payment_method() would
- * read it before the radios.
+ * with something to pay today. It counts as a method. When it makes the one
+ * method two, the branch's hidden payment_method field leaves $d['system'],
+ * or init_payment_method() would read it before the radios. Alone, it gets
+ * that hidden field, and the payment section and the purchase button, which
+ * the branch leaves out while a shop without gift cards has no method.
  *
  * @param array      $d      the layout values, changed in place
  * @param array|null $option pg_erp_open_account_option()
@@ -184,12 +185,93 @@ function _pg_op_stamp_method_node(&$node, $surcharge)
  */
 function pg_op_offer_on_account(&$d, $option)
 {
-    if (!is_array($d) || !is_array($option) || empty($d['payment']) || !empty($d['recurring_transaction'])) return false;
+    if (!is_array($d) || !is_array($option) || !empty($d['recurring_transaction'])) return false;
+    if (empty($d['payment']) && empty($d['nonrecurring_transaction'])) return false;
+    $hidden = '<input type="hidden" name="payment_method">';
     $methods = (int)($d['number_of_payment_methods'] ?? 0);
-    if ($methods < 1) return false;
     $d['number_of_payment_methods'] = $methods + 1;
-    if ($methods === 1) $d['system'] = str_replace('<input type="hidden" name="payment_method">', '', (string)($d['system'] ?? ''));
+    if ($methods === 1) $d['system'] = str_replace($hidden, '', (string)($d['system'] ?? ''));
+    if ($methods < 1) {
+        $d['system'] = $hidden . (string)($d['system'] ?? '');
+        $d['payment'] = true;
+        $d['purchase_now_button'] = true;
+    }
+    // The card is not the only method any more, so its surcharge is not certain.
+    if (!empty($d['show_surcharge'])) $d['surcharge_message'] = true;
     return true;
+}
+
+/**
+ * The payment method the visitor sent and the error it was sent back with,
+ * read before get_order_preview() selects a method and marks its own error.
+ *
+ * @param liveform $form
+ * @return array method, error (null when there is none)
+ */
+function pg_op_posted_method($form)
+{
+    $field = $_SESSION['software']['liveforms'][$form->form][$form->index]['payment_method'] ?? array();
+    return array(
+        'method' => (string)$form->get('payment_method'),
+        'error' => $form->check_field_error('payment_method') ? (string)($field['error_message'] ?? '') : null,
+    );
+}
+
+/**
+ * Select the account on the form when it is the only method or the visitor
+ * had chosen it, as the custom layouts do. While the payment section was
+ * closed the form says that there is no payment method: that error goes, and
+ * the one the visitor was sent back with is put back.
+ *
+ * @param liveform $form
+ * @param array    $on_account pg_erp_open_account_option()
+ * @param array    $posted     pg_op_posted_method()
+ * @param int      $others     the other methods offered
+ * @param bool     $open       the payment section was open without the account
+ * @return void
+ */
+function pg_op_choose_on_account($form, $on_account, $posted, $others, $open)
+{
+    if ((int)$others < 1 || $posted['method'] === (string)$on_account['value']) {
+        $form->set('payment_method', (string)$on_account['value']);
+    }
+    if ($open) return;
+    $form->unmark_error('payment_method');
+    if ($posted['error'] !== null) $form->mark_error('payment_method', $posted['error']);
+}
+
+/**
+ * Name the account in the tree when it is the only method: the radios are
+ * not drawn then, and a saved tree has no other place that says how the
+ * order is paid. Its name and the available credit stand before the box of
+ * the radios (many_payment_methods), or before the first method's part
+ * (pays_by_*) where there is no box, in the box's own classes. Run before
+ * the visibility bindings, which drop those parts.
+ *
+ * @param array $tree       the widget tree, changed in place
+ * @param array $on_account pg_erp_open_account_option()
+ * @return bool the place was found
+ */
+function pg_op_add_single_method(&$tree, $on_account)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return false;
+    $tree['children'] = array_values($tree['children']);
+    foreach ($tree['children'] as $i => $child) {
+        $flag = is_array($child) ? (string)($child['props']['_bindings']['eo_visible_if'] ?? '') : '';
+        if ($flag !== 'many_payment_methods' && strpos($flag, 'pays_') !== 0) continue;
+        if (!isset(_pg_op_subtree_marks($child)['controls']['payment_method'])) continue;
+        $css = $flag === 'many_payment_methods' ? (string)($child['props']['cssClass'] ?? '') : 'mb-3';
+        array_splice($tree['children'], $i, 0, array(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => $css), 'children' => array(
+            array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'fw-semibold', 'text' => (string)$on_account['label'])),
+            array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'small text-muted', 'text' => (string)$on_account['note'])),
+        ))));
+        return true;
+    }
+    foreach ($tree['children'] as &$child) {
+        if (pg_op_add_single_method($child, $on_account)) return true;
+    }
+    unset($child);
+    return false;
 }
 
 /**
@@ -908,15 +990,23 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     $page_id = _pg_sa_page_id();
     _pg_op_page_settings($page_id, $cfg);
     if (!function_exists('get_order_preview')) require_once(PG_FUNCTIONS_DIR . '/get_order_preview.php');
+    $posted = pg_op_posted_method(new liveform('order_preview'));
     $d = get_order_preview(array('page_id' => $page_id, 'device_type' => '', 'layout_data_only' => true));
     if (!is_array($d)) return '';
     $form = $d['form'];
 
     // On Account and the redirect drivers' methods have no row in a saved
-    // tree: their rows are copies of the tree's own radio rows.
-    $on_account = (!empty($d['payment']) && empty($d['recurring_transaction']) && function_exists('pg_erp_open_account_option'))
-        ? pg_erp_open_account_option() : null;
-    if (!pg_op_offer_on_account($d, $on_account)) $on_account = null;
+    // tree: their rows are copies of the tree's own radio rows; the account
+    // alone is named where the radios would stand.
+    $on_account = function_exists('pg_erp_open_account_option') ? pg_erp_open_account_option() : null;
+    $others = (int)$d['number_of_payment_methods'];
+    $open = !empty($d['payment']);
+    if (pg_op_offer_on_account($d, $on_account)) {
+        pg_op_choose_on_account($form, $on_account, $posted, $others, $open);
+        if ($others < 1) pg_op_add_single_method($tree, $on_account);
+    } else {
+        $on_account = null;
+    }
     $currencies = pg_sw_currency_rows();
     $op_flags = pg_op_flags($d, $currencies);
     if ($op_flags['many_payment_methods']) pg_op_add_method_rows($tree, pg_op_method_rows($d, $on_account));

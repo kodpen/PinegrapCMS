@@ -14,6 +14,10 @@
  * in a page view: one that failed waits for the next page. Nothing is
  * shown; the queue view draws its own rows.
  *
+ * A row with drawing in place of a language is a picture written into Files
+ * that the server left to a browser (pg_picture_drawing_queue()): its
+ * version is drawn by PgImageEditor.parts.drawPending().
+ *
  * An animation's copy is heavier: the stills are drawn first, then at most
  * one animation in a page view, only under a bound of frames times pixels
  * (BOUND, M.languageAnimWork()); a larger one waits for the queue view.
@@ -58,7 +62,7 @@
     }
 
     function rowKey(row) {
-        return row.file_id + ':' + row.language;
+        return row.file_id + ':' + (row.drawing ? 'drawing' : row.language);
     }
 
     // The rows in the order they are drawn: the stills first, then the
@@ -284,6 +288,10 @@
                 watch.cancel();
             }
         };
+
+        if (row.drawing) {
+            return root.PgImageEditor.parts.drawPending(row.file_id, row.drawing);
+        }
 
         if (!row.anim) {
             return root.PgImageEditor.parts.drawWaiting(row.file_id, row.language, cache);

@@ -718,7 +718,11 @@ function ws_wtable_screen_cell_text($column, $value, $people = array())
             return '';
 
         case 'link':
-            return (is_array($value) && isset($value['kind'], $value['id'])) ? $value['kind'] . ' #' . (int) $value['id'] : '';
+            if (!is_array($value) || !isset($value['kind'], $value['id'])) {
+                return '';
+            }
+
+            return (string) ($people[WS_WTABLE_RECORDS_KEY][$value['kind'] . ':' . (int) $value['id']] ?? ($value['kind'] . ' #' . (int) $value['id']));
 
         case 'row':
             return ws_wtable_link_cell_text($value, $people);

@@ -23,6 +23,7 @@
 // - Putting visual-designer pages on the site, and taking them off it, at
 //     their scheduled times
 // - Publishing release bundles at their scheduled times
+// - Making kept pages old when a record's planned moment has passed
 // - Creating order abandoned auto campaigns
 // - Unpublishing old calendar events so they don't appear on the calendar
 //     or in search results.
@@ -1046,9 +1047,32 @@ if (function_exists('pg_page_schedule_run')) {
         log_activity(lang(array('string' => 'page ({var:1}) waits for approval on a prototype link, so it stayed a draft at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
 
+    // The hold's own sentence names the page and what holds it.
+    foreach ($page_schedule['kept'] as $page_schedule_reason) {
+        log_activity($page_schedule_reason, 'UNKNOWN');
+    }
+
     foreach ($page_schedule['home'] as $page_schedule_name) {
         log_activity(lang(array('string' => 'page ({var:1}) is the home page, so it stayed on the site at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('record_live');
+try {
+// Records a list or a record page holds to a date field compared with now
+// (includes/fn/record_live_time.php): one whose moment has passed since the
+// last tick went on the site or came off it without a save, so the pages the
+// page cache keeps and the kept sitemap.xml are made old, and the Fediverse
+// outbox below compares what is published in this same tick.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+
+if (pg_record_live_run() && (pg_config_text('ap_settings') !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    pg_ap_heard('form.live');
 }
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);

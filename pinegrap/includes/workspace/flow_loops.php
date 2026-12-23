@@ -186,14 +186,14 @@ function ws_flow_loop_item_keys($config)
 
 /**
  * The kinds of box whose work inside a loop counts against
- * WS_FLOW_LOOP_EFFECTS_MAX: those that open a task, ask for an approval or
- * send an e-mail.
+ * WS_FLOW_LOOP_EFFECTS_MAX: those that open a task, ask for an approval,
+ * send an e-mail or write a post.
  *
  * @return string[]
  */
 function ws_flow_loop_effect_kinds()
 {
-    return array('task', 'task_open', 'approval', 'email');
+    return array('task', 'task_open', 'approval', 'email', 'write_post');
 }
 
 /**
@@ -1341,7 +1341,7 @@ function ws_flow_loop_effects_refusal($opened)
         return '';
     }
 
-    return lang(array('string' => 'The boxes inside loops opened {var:1} tasks, approvals or e-mails in this run, its limit; this one was not opened.', 'vars' => WS_FLOW_LOOP_EFFECTS_MAX));
+    return lang(array('string' => 'The boxes inside loops opened {var:1} tasks, approvals, e-mails or posts in this run, its limit; this one was not opened.', 'vars' => WS_FLOW_LOOP_EFFECTS_MAX));
 }
 
 /* ---------------------------------------------------------------------------

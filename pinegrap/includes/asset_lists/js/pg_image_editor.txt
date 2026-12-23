@@ -61,5 +61,6 @@ assets/js/pg_image_editor_colors.js
 assets/js/pg_image_editor_actions.js
 assets/js/pg_image_editor_assistant.js
 assets/js/pg_image_editor_shadow.js
+assets/js/pg_image_editor_light.js
 assets/js/pg_image_editor_style.js
 assets/js/pg_image_editor_menu.js

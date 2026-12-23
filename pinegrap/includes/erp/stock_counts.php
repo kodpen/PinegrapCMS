@@ -622,6 +622,62 @@ function erp_stock_count_line_skip_text($skip)
 }
 
 /**
+ * What an open count says on a site that keeps stock at several locations:
+ * it sets the stock of all of them together, so a count of one shelf takes
+ * the pieces of the others off. Pure.
+ *
+ * @param array $locations  pg_stock_locations()
+ * @return string  '' with one location or none
+ */
+function erp_stock_count_locations_text(array $locations)
+{
+    if (count($locations) < 2) {
+        return '';
+    }
+
+    $default_id = pg_stock_pick_default($locations);
+    $default = '';
+
+    foreach ($locations as $location) {
+        if ((int) $location['id'] === $default_id) {
+            $default = (string) $location['name'];
+        }
+    }
+
+    return lang(array(
+        'string' => 'Count the pieces at every stock location together: pieces of a counted product that you leave out are taken off its stock. The difference is written to {var:1}. To correct one location alone, change its quantity on the product screen.',
+        'vars' => array($default),
+    ));
+}
+
+/**
+ * Where the pieces of a counted product are, under its stock figure: each
+ * location that holds some. Pure.
+ *
+ * @param array $locations  pg_stock_locations()
+ * @param array $rows       location id => quantity (pg_stock_rows())
+ * @param int   $total      the product's stock
+ * @return string  '' with one location or none
+ */
+function erp_stock_count_places_text(array $locations, array $rows, $total)
+{
+    if (count($locations) < 2) {
+        return '';
+    }
+
+    $quantities = pg_stock_screen_quantities($locations, $rows, $total);
+    $places = array();
+
+    foreach ($locations as $location) {
+        if ($quantities[(int) $location['id']] > 0) {
+            $places[] = (string) $location['name'] . ': ' . erp_quantity_text($quantities[(int) $location['id']]);
+        }
+    }
+
+    return implode(' · ', $places);
+}
+
+/**
  * The warning after an apply for the products whose stock stayed above the
  * count: with stock locations a decrease takes only what the default
  * location holds (pg_stock_total_delta()), so pieces kept at another

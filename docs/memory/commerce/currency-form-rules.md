@@ -28,11 +28,11 @@ They are rebased in the same save, no wait for the next refresh: each rate divid
 - Tests: `tests/store_currency_market_rebase_test.php`.
 
 ## When is a new base refused?
-- While a move to another base is open (`base-currency-move-job.md`): making another currency the base, or a new code for the base, by every door (`pg_base_move_save_refusal()`).
+- While a move to another base is open: `base-currency-move-job.md`.
 
 ## What does a new base currency not do?
-- It converts no stored amount: product prices, shipping rates, offers, gift card balances and placed orders without a currency of their own keep their figures and read in the new base.
-- `pg_store_currency_base_move_note()` says so: in the form while Base is ticked, as a warning after Create or Save, as the list's toast after a quick edit of Base (`tests/currency_base_move_note_test.php`).
+- A shop with orders or balances is asked first (`base-currency-move-door.md`). Otherwise it converts no stored amount: product prices, shipping rates, offers, gift card balances and placed orders without a currency of their own keep their figures and read in the new base.
+- In a shop that is not asked `pg_store_currency_base_move_note()` says so: in the form while Base is ticked, as a warning after Create or Save, as the list's toast after a quick edit of Base (`tests/currency_base_move_note_test.php`).
 - The API and an assistant's card say nothing. Subscriptions keep their own currency (`subscriptions-market-currency.md`).
 
 ## Which codes are accepted?

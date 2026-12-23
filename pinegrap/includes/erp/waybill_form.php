@@ -197,6 +197,7 @@ function erp_waybill_form_prefill($liveform, $data)
     $liveform->assign_field_value('account_id', (string) (int) ($data['account_id'] ?? 0));
     $liveform->assign_field_value('order_id', (string) (int) ($data['order_id'] ?? 0));
     $liveform->assign_field_value('invoice_id', (string) (int) ($data['invoice_id'] ?? 0));
+    $liveform->assign_field_value('ship_to_id', (string) (int) ($data['ship_to_id'] ?? 0));
     $liveform->assign_field_value('issue_date', $date_out($data['issue_date'] ?? date('Y-m-d')));
     $liveform->assign_field_value('ship_date', $date_out($data['ship_date'] ?? ''));
     $liveform->assign_field_value('ship_time', (string) ($data['ship_time'] ?? ''));
@@ -454,7 +455,9 @@ function erp_waybill_form_cards($liveform, $options = array())
 /**
  * What the note is for, when it is for an order or an invoice.
  *
- * @param array  $options  order, invoice: as erp_waybill_form_cards() takes them
+ * @param array  $options  order, invoice: as erp_waybill_form_cards() takes them;
+ *                         address, address_url: which of the order's several
+ *                         addresses the note is for, and where to pick another
  * @param string $kind     alert: a row of the Delivery Note card; card: a
  *                         card of its own for a status column
  * @return string  HTML, empty for a note written by hand
@@ -468,6 +471,12 @@ function erp_waybill_form_source($options, $kind = 'alert')
         $icon = 'bi-cart';
         $text = h(lang(array('string' => 'For order #{var:1}. The goods and the address are the order\'s; the ship date and the carrier are what the order screen recorded. Correct anything that differs from what left the door.', 'vars' => (string) $order['order_number'])))
             . (($invoice !== null) ? ' ' . h(lang(array('string' => 'The note is tied to invoice {var:1}.', 'vars' => (string) $invoice['full_number']))) : '');
+
+        // One of the order's several addresses, and the way to another.
+        if ((string) ($options['address'] ?? '') !== '') {
+            $text .= ' ' . h(lang(array('string' => 'This note is for the address of {var:1} only.', 'vars' => (string) $options['address'])))
+                . (((string) ($options['address_url'] ?? '') !== '') ? ' <a href="' . h($options['address_url']) . '">' . lang('Choose another address') . '</a>' : '');
+        }
     } elseif ($invoice !== null) {
         $icon = 'bi-receipt';
         $text = h(lang(array('string' => 'For invoice {var:1}. The goods are its lines; the address is the account\'s. Say how they went and correct what differs.', 'vars' => (string) $invoice['full_number'])));
@@ -571,6 +580,7 @@ function erp_waybill_form_read($liveform, $user)
         'account_id' => (int) $liveform->get_field_value('account_id'),
         'order_id' => (int) $liveform->get_field_value('order_id'),
         'invoice_id' => (int) $liveform->get_field_value('invoice_id'),
+        'ship_to_id' => (int) $liveform->get_field_value('ship_to_id'),
         'issue_date' => ($issue_date !== '') ? $issue_date : date('Y-m-d'),
         'ship_date' => $ship_date,
         'ship_time' => trim((string) $liveform->get_field_value('ship_time')),

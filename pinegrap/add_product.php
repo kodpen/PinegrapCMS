@@ -82,6 +82,11 @@ if ($_POST) {
 
     $result = pg_pb_save_new_product();
 
+    // A single product created into a variant set gets the set's form.
+    if ($result['mode'] === 'single') {
+        pg_variant_set_form_joined_groups($result['product_ids'][0], array());
+    }
+
     foreach ($result['product_ids'] as $audit_product_id) {
         pg_audit_record('create', 'products', (int) $audit_product_id);
     }

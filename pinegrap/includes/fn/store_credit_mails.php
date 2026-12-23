@@ -196,24 +196,29 @@ function pg_credit_mail_send($card_id, $action)
     }
 
     $rows = pg_credit_account_cards(array($card), array(), time());
-    $kinds = pg_credit_kinds();
     $money = function ($cents) {
         return html_entity_decode(pg_format_money((int) $cents / 100, BASE_CURRENCY_SYMBOL), ENT_QUOTES, 'UTF-8');
     };
     $account = get_page_type_url('my account');
 
-    $values = array(
-        'amount'      => $money($card['amount']),
-        'left'        => $money($card['balance']),
-        'balance'     => $money(pg_credit_balance((int) $card['user_id'])),
-        'source'      => isset($kinds[$card['kind']]) ? $kinds[$card['kind']] : '',
-        'reason'      => (string) $card['reason'],
-        'last_day'    => ($rows[0]['last_day'] !== '')
-            ? get_absolute_time(array('timestamp' => strtotime($rows[0]['last_day']), 'type' => 'date', 'format' => 'plain_text'))
-            : '',
-        'name'        => trim((string) $card['first_name'] . ' ' . (string) $card['last_name']),
-        'account_url' => ($account && defined('URL_SCHEME')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
-    );
+    // The names of the source and of the month beside the profile's own text,
+    // whether a member of staff, the job or an order gave the credit.
+    $values = pg_site_lang(function () use ($card, $rows, $money, $account) {
+        $kinds = pg_credit_kinds();
+
+        return array(
+            'amount'      => $money($card['amount']),
+            'left'        => $money($card['balance']),
+            'balance'     => $money(pg_credit_balance((int) $card['user_id'])),
+            'source'      => isset($kinds[$card['kind']]) ? $kinds[$card['kind']] : '',
+            'reason'      => (string) $card['reason'],
+            'last_day'    => ($rows[0]['last_day'] !== '')
+                ? get_absolute_time(array('timestamp' => strtotime($rows[0]['last_day']), 'type' => 'date', 'format' => 'plain_text'))
+                : '',
+            'name'        => trim((string) $card['first_name'] . ' ' . (string) $card['last_name']),
+            'account_url' => ($account && defined('URL_SCHEME')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
+        );
+    });
 
     create_auto_email_campaigns(array(
         'action'           => $action,

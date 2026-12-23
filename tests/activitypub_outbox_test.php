@@ -236,3 +236,18 @@ function test_activitypub_outbox_tree_names_sql_is_binary_and_covers_both_spelli
 	pg_assert_same('(TRUE = FALSE)', pg_ap_tree_names_sql('t', array()), 'no id matches no page');
 	pg_assert_same('(TRUE = FALSE)', pg_ap_tree_names_sql('t', array('x', 0)));
 }
+
+// A record its page holds back until a planned moment went out at that
+// moment: dated when it was written, a follower's server files it days down
+// the timeline. One not held back keeps the time it was sent.
+function test_activitypub_outbox_a_planned_record_is_dated_when_it_went_live()
+{
+	$live = array('field' => 'publish_date', 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date and time');
+	$written = strtotime('2026-12-01 10:00:00');
+
+	pg_assert_same(strtotime('2026-12-23 09:00:00'), pg_ap_record_published($written, '2026-12-23 09:00', array($live)), 'planned ahead');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-11-20 09:00', array($live)), 'an earlier date typed');
+	pg_assert_same($written, pg_ap_record_published($written, '', array($live)), 'no date');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-12-23 09:00', array()), 'nothing holds it back');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-12-23 09:00', array(array('field' => 'end_date', 'operator' => 'is greater than') + $live)), 'an end date is no start');
+}

@@ -2765,7 +2765,7 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
             create_notification(array(
                 'action' => 'custom',
                 // Stored raw; pg_notification_display() escapes it for the panel.
-                'title' => lang('New site chat message') . ': ' . $preview,
+                'title' => pg_log_lang(array('string' => 'New site chat message')) . ': ' . $preview,
                 'user' => $operator['username']
             ));
         }

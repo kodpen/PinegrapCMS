@@ -388,6 +388,7 @@ function ws_direct_action_classes()
         'ws_channel_open'      => 'message',
         'ws_channel_unread'    => 'message',
         'ws_messages_before'   => 'message',
+        'ws_messages_after'    => 'message',
         'ws_sync'              => 'message',
         'ws_send'              => 'message',
         'ws_edit'              => 'message',

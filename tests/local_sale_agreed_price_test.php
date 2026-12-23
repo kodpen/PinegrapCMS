@@ -76,9 +76,9 @@ function test_local_sale_agreed_price_account_that_buys()
 	pg_assert_same(false, local_sale_account_buys(null, 9), 'no account');
 }
 
-// POST /orders completes through the same function and names no account: its
-// lines keep the list price.
-function test_local_sale_agreed_price_is_named_by_the_counter_only()
+// Both ways of selling name the account to the shared completion, which prices
+// the lines again: one that names none would put the list price back.
+function test_local_sale_agreed_price_account_reaches_the_completion()
 {
 	$sale = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
@@ -86,5 +86,5 @@ function test_local_sale_agreed_price_is_named_by_the_counter_only()
 
 	pg_assert_contains("\$input['price_account_id'] = local_sale_price_account()", $sale, 'the counter names the account');
 	pg_assert_contains("local_sale_lines(\$order_id, (int) (\$input['price_account_id'] ?? 0))", $order, 'the completion prices for it');
-	pg_assert_false(strpos($api, 'price_account_id'), 'the API names none');
+	pg_assert_contains("'price_account_id' => \$price_account_id", $api, 'POST /orders names the account');
 }

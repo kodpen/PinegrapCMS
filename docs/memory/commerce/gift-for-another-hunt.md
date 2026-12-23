@@ -22,7 +22,7 @@ module: recipient_answers
 - Ordering again does not copy the note.
 
 ## What is left?
-- The packing screen shows both since #18731: docs/memory/commerce/pick-pack-notes.md. The API's order leaves out the shipping form's answers: #18732.
+- The packing screen shows both since #18731: docs/memory/commerce/pick-pack-notes.md. The API's order carries the shipping form's answers on each shipment (#18732): docs/memory/api/api-order-shipment-answers.md.
 - A present sent without naming the recipient is stored under "myself", so the receiver's address replaces the buyer's own in the address book. It needs a product choice, as does a "hide prices" option.
 
 Tests: `tests/gift_for_another_test.php`. Related: docs/memory/commerce/order-several-addresses-hunt.md, docs/memory/commerce/shipworks-order-feed.md

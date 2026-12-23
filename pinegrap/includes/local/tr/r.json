@@ -1009,6 +1009,7 @@
     "Refunded amount (with symbol)": "İade edilen tutar (simgeyle)",
     "Refunded before the cancellation": "İptalden önce iade edilen",
     "Refunded on this order so far": "Bu siparişte şimdiye kadar iade edilen",
+    "Refunded order": "İade edilmiş sipariş",
     "Refunded {var:1} {var:2} for order #{var:3}.": "#{var:3} numaralı sipariş için {var:1} {var:2} iade edildi.",
     "Refunds": "Para iadeleri",
     "Refunds to the card you paid with": "İade, ödediğiniz karta",

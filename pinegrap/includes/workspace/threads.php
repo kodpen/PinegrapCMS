@@ -1574,6 +1574,23 @@ function ws_thread_present($viewer, $thread, $channel)
 }
 
 /**
+ * The message a discussion is about, as the screen draws it for this reader
+ * (who reads the discussion, so its channel too).
+ *
+ * @param array $viewer
+ * @param array $channel the discussion
+ * @return array|null null when it is no longer there
+ */
+function ws_thread_about($viewer, $channel)
+{
+    $thread = ws_thread((int) $channel['id']);
+    $message = $thread ? ws_message((int) $thread['message_id']) : null;
+    $drawn = $message ? ws_message_payloads($viewer, array($message), array('hidden_as_deleted' => true)) : array();
+
+    return $drawn[0] ?? null;
+}
+
+/**
  * The discussions about these messages, for the bar under each.
  *
  * @param array $viewer

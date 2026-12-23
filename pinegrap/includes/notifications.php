@@ -1004,7 +1004,7 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['details'] = $told['details'];
 		$display['short']   = lang('The base currency changed');
 		$display['brief']   = $told['brief'];
-		$display['url']     = 'view_log.php';
+		$display['url']     = pg_base_move_sale_url();
 		$display['action']  = $action;
 
 	} elseif ($action == 'software_update') {

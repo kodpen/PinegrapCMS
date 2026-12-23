@@ -226,7 +226,7 @@ function test_canvas_look_fields_guide()
 {
 	$text = ws_canvas_guide_text();
 
-	foreach (array('Looks, for a post', 'one grainy gradient or blob ground', 'one accent colour, big type', 'Glass only over a busy ground', 'A canvas the server must draw', 'blend normal|multiply|screen|overlay|soft-light') as $words) {
+	foreach (array('Looks, for a post', 'one grainy gradient or blob ground', 'one accent colour, big type', 'Glass only over a busy ground', 'A canvas the server must draw', 'An edit\'s add takes them', 'blend normal|multiply|screen|overlay|soft-light') as $words) {
 		pg_assert_contains($words, $text);
 	}
 }
@@ -361,4 +361,70 @@ function test_canvas_look_fields_see_through_gradient()
 
 	pg_assert_contains('alpha', ws_canvas_look_text());
 	pg_assert_contains('cx', ws_canvas_look_text());
+}
+
+// Soft edge and inner light: ranges, what takes one away, which kinds take
+// them, and the layer's own fields.
+function test_canvas_look_fields_soft_edge_and_inner_light()
+{
+	$value = function ($key, $given) {
+		return ws_canvas_look_value($key, $given);
+	};
+
+	pg_assert_same(40, $value('soft', 40)['value']);
+	pg_assert_same(3, $value('soft', 2.6)['value'], 'a whole number');
+	pg_assert_same(array('light' => 45, 'shade' => 30, 'size' => 40, 'angle' => 225), $value('inner', array())['value'], 'an empty one is the slight one');
+	pg_assert_same(array('light' => 80, 'shade' => 0, 'size' => 40, 'angle' => 0), $value('inner', array('light' => 80, 'shade' => 0, 'angle' => 0))['value']);
+
+	foreach (array(array('soft', 0), array('soft', null), array('soft', 'none'), array('inner', null), array('inner', 'none')) as $off) {
+		$got = $value($off[0], $off[1]);
+		pg_assert_true($got['ok'] && ($got['value'] === null), 'none: ' . json_encode($off));
+	}
+
+	foreach (array(
+		array('soft', 101), array('soft', -1), array('soft', '20'), array('soft', array('blur' => 4)),
+		array('inner', array('light' => 101)), array('inner', array('light' => 0, 'shade' => 0)), array('inner', array('size' => 0)),
+		array('inner', array('angle' => 360)), array('inner', array('color' => '#ffffff')), array('inner', 0.48), array('inner', 'strong'),
+	) as $bad) {
+		$got = $value($bad[0], $bad[1]);
+		pg_assert_true(!$got['ok'], json_encode($bad));
+		pg_assert_contains('"' . $bad[0] . '"', $got['error']);
+	}
+
+	foreach (array('text', 'rect', 'star', 'line', 'path', 'svg', 'sticker', 'glyph', 'image', 'frame') as $kind) {
+		pg_assert_same(array(), array_values(array_diff(array('soft', 'inner'), ws_canvas_look_kind_keys($kind))), $kind);
+	}
+
+	pg_assert_false(ws_canvas_look_fields(array('soft' => 4), 'data')['ok'], 'a table takes neither');
+
+	$star = ws_canvas_look_patch(array('type' => 'star', 'inner' => 0.4), array('soft' => 20, 'inner' => $value('inner', array())['value']));
+	pg_assert_same(array(0.4, 20, 225), array($star['inner'], $star['soft'], $star['innerLight']['angle']), 'the depth of a star\'s points stays');
+	pg_assert_same(array('type' => 'star', 'inner' => 0.4), ws_canvas_look_patch($star, array('soft' => null, 'inner' => null)));
+
+	foreach (array('soft 0-100', 'inner {light, shade 0-100, size 1-100, angle 0-359') as $words) {
+		pg_assert_contains($words, ws_canvas_look_text());
+		pg_assert_contains($words, ws_canvas_guide_looks_text());
+	}
+}
+
+// The editor writes the two as the server does, with the same defaults.
+function test_canvas_look_fields_soft_edge_and_inner_light_browser()
+{
+	$got = canvas_look_fields_node(<<<'JS'
+var doc = M.newDocument({ blank: { width: 100, height: 100, background: '#ffffff' } });
+doc.layers = [{ id: 'l1', type: 'star', x: 0, y: 0, w: 50, h: 50, rot: 0, color: '#123456', fill: 'solid', stroke: 0, points: 5, inner: 0.4 }];
+var make = { name: function (l) { return l.name || l.type; } }, request = { scope: 'canvas', sel: [] };
+var on = M.clone(doc), r = M.assistApply(on, { op: 'style', layer: 'l1', soft: 20, inner: {} }, request, make), off = M.clone(on);
+M.assistApply(off, { op: 'style', layer: 'l1', soft: null, inner: null }, request, make);
+console.log(JSON.stringify({ ok: r.ok, soft: on.layers[0].soft, innerLight: on.layers[0].innerLight, inner: on.layers[0].inner, same: JSON.stringify(off.layers) === JSON.stringify(doc.layers) }));
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($got['error']), $got['error'] ?? '');
+	pg_assert_same(array(true, 20, 0.4, true), array($got['ok'], $got['soft'], $got['inner'], $got['same']));
+	pg_assert_same(ws_canvas_look_value('inner', array())['value'], $got['innerLight'], 'one set of defaults');
 }

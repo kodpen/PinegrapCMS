@@ -1338,10 +1338,52 @@ function pg_contact_form_affiliate_code_refusal($post, $contact_id, $affiliate_o
 }
 
 /**
+ * The refusal of a posted affiliate code that would take a code with
+ * commissions away from its contact, marked on the code box; array()
+ * otherwise, or while the affiliate program is off (the box is not saved
+ * then). A contact without its code can be switched off and on again; with
+ * another one its commissions would name nobody. Pure but for $loses.
+ *
+ * @param array    $post
+ * @param int      $contact_id   0 for a new contact
+ * @param bool     $affiliate_on whether the affiliate program is on
+ * @param callable $loses        pg_contact_form_affiliate_code_loses() (tests stub it)
+ * @return array  array('field', 'message') or array()
+ */
+function pg_contact_form_affiliate_code_change_refusal($post, $contact_id, $affiliate_on, $loses = 'pg_contact_form_affiliate_code_loses')
+{
+    if (!$affiliate_on || ((int) $contact_id <= 0) || !call_user_func($loses, trim(pg_contact_form_posted($post, 'affiliate_code')), (int) $contact_id)) {
+        return array();
+    }
+
+    return array('field' => 'affiliate_code', 'message' => lang('This affiliate code has commissions, so it stays as it is: they are found by the code. To stop new commissions, switch Approved off.'));
+}
+
+/**
+ * Whether saving the contact with the posted code would leave commissions
+ * without a person: the stored code has earned (pg_aff_code_earned()), the
+ * posted one is another as the database compares them, and no other contact
+ * holds the stored one.
+ *
+ * @param string $affiliate_code the posted code, trimmed
+ * @param int    $contact_id
+ * @return bool
+ */
+function pg_contact_form_affiliate_code_loses($affiliate_code, $contact_id)
+{
+    $result = db_q("SELECT affiliate_code FROM contacts WHERE id = ? AND affiliate_code <> '' AND affiliate_code <> ?", array((string) (int) $contact_id, (string) $affiliate_code)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    return is_array($row)
+        && !pg_contact_form_affiliate_code_taken($row['affiliate_code'], $contact_id)
+        && pg_aff_code_earned($row['affiliate_code']);
+}
+
+/**
  * Why the posted contact cannot be saved and the box it is marked on,
  * array() when it can: an e-mail address that is not one, a refusal of
- * pg_contact_form_refusal_at(), an affiliate code another contact uses, or
- * a user with the user role leaving it in no group they may edit
+ * pg_contact_form_refusal_at(), an affiliate code another contact uses or
+ * one taken from commissions, or a user with the user role leaving it in no group they may edit
  * (pg_contact_form_keeps_a_group()).
  *
  * @param array $user           the viewer (validate_user())
@@ -1366,7 +1408,8 @@ function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
 
     // Refused here, the form comes back with what was typed; the code's own
     // check at the save (pg_contact_form_affiliate_code()) drew an error page.
-    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
+    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)
+        ?: pg_contact_form_affiliate_code_change_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
 
     if ($refusal) {
         return $refusal;
@@ -1682,6 +1725,26 @@ function pg_contact_form_keep_unmoved($post, $opt_in, $states)
 }
 
 /**
+ * Whether the opt-in switch of Edit Contact was moved: the posted position
+ * differs from the one the form was drawn with (pg_contact_form_was_fields()).
+ * Measured against the form, not against the row, which may have changed
+ * while the screen was open. A post without the drawn value moved nothing:
+ * nobody is known to have answered. Call it before
+ * pg_contact_form_keep_unmoved(). Pure.
+ *
+ * @param array $post
+ * @return bool
+ */
+function pg_contact_form_opt_in_moved($post)
+{
+    if (!isset($post['opt_in_was']) || !is_string($post['opt_in_was'])) {
+        return false;
+    }
+
+    return (pg_contact_form_posted($post, 'opt_in') === '1') !== ($post['opt_in_was'] === '1');
+}
+
+/**
  * Every contact group, unordered, for the save.
  *
  * @return array  Rows of id, name, email_subscription
@@ -1754,6 +1817,26 @@ function pg_contact_form_save_groups($user, $contact_id, $contact_groups, $post)
             }
         }
     }
+}
+
+/**
+ * Whether saving the contact owes its affiliate code a key code for the
+ * affiliate group offer: the contact is approved with this save, or was and
+ * its code changed. Pure.
+ *
+ * @param array  $post
+ * @param array  $stored         the contact before the save: affiliate_approved, affiliate_code
+ * @param string $affiliate_code the code saved
+ * @return bool
+ */
+function pg_contact_form_affiliate_key_code_due($post, $stored, $affiliate_code)
+{
+    if (pg_contact_form_number_posted($post, 'affiliate_approved') != 1) {
+        return false;
+    }
+
+    return ((int) ($stored['affiliate_approved'] ?? 0) !== 1)
+        || (mb_strtolower(trim((string) ($stored['affiliate_code'] ?? ''))) !== mb_strtolower((string) $affiliate_code));
 }
 
 /**

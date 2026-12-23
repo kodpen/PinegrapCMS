@@ -206,6 +206,24 @@ function pg_volunteer_sms_text(array $message, $when, $link)
  */
 function pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
 {
+    return (string) pg_site_lang(function () use ($programme, $shift, $person, $kind, $allowed) {
+        return _pg_volunteer_send($programme, $shift, $person, $kind, $allowed);
+    });
+}
+
+/**
+ * pg_volunteer_send() with the site's language held, for its e-mail, text
+ * message and WhatsApp alike.
+ *
+ * @param array  $programme
+ * @param array  $shift
+ * @param array  $person
+ * @param string $kind
+ * @param array  $allowed
+ * @return string
+ */
+function _pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
+{
     $email = (string) ($person['email_address'] ?? '');
     $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''));
     $channels = pg_volunteer_message_channels((string) ($person['call_channel'] ?? ''), $allowed, $phone !== '', validate_email_address($email));
@@ -217,7 +235,9 @@ function pg_volunteer_send(array $programme, array $shift, array $person, $kind,
 
     foreach ($channels as $channel) {
         if ($channel === 'email') {
-            _pg_volunteer_mail($email, array('subject' => $message['subject'], 'body' => $message['body'] . "\n\n" . $when . (($link !== '') ? "\n\n" . $link : '')));
+            _pg_volunteer_mail($email, function () use ($message, $when, $link) {
+                return array('subject' => $message['subject'], 'body' => $message['body'] . "\n\n" . $when . (($link !== '') ? "\n\n" . $link : ''));
+            });
 
             return 'email';
         }
@@ -440,13 +460,19 @@ function pg_volunteer_document_notices_run($today)
             continue;
         }
 
-        $date = get_absolute_time(array('timestamp' => strtotime((string) $row['valid_until']), 'type' => 'date', 'format' => 'plain_text'));
+        // The date is worded with the text, in each reader's language.
+        $text = function ($who) use ($row) {
+            return pg_volunteer_document_notice_text($row['kind'], get_absolute_time(array('timestamp' => strtotime((string) $row['valid_until']), 'type' => 'date', 'format' => 'plain_text')), $who);
+        };
         $name = trim($row['first_name'] . ' ' . $row['last_name']);
         $name = ($name !== '') ? $name : (string) $row['email_address'];
 
         if (validate_email_address((string) $row['email_address'])) {
-            $text = pg_volunteer_document_notice_text($row['kind'], $date, '');
-            _pg_volunteer_mail((string) $row['email_address'], array('subject' => $row['programme'] . ': ' . $text['subject'], 'body' => pg_volunteer_greeting($row['first_name']) . "\n\n" . $text['body']));
+            _pg_volunteer_mail((string) $row['email_address'], function () use ($text, $row) {
+                $words = $text('');
+
+                return array('subject' => $row['programme'] . ': ' . $words['subject'], 'body' => pg_volunteer_greeting($row['first_name']) . "\n\n" . $words['body']);
+            });
         }
 
         $ids = array_filter(array_map('intval', (array) json_decode((string) $row['coordinators'], true)));
@@ -457,8 +483,11 @@ function pg_volunteer_document_notices_run($today)
             }
 
             if (validate_email_address($coordinators[$user_id])) {
-                $text = pg_volunteer_document_notice_text($row['kind'], $date, $name);
-                _pg_volunteer_mail($coordinators[$user_id], array('subject' => $row['programme'] . ': ' . $text['subject'], 'body' => $text['body']));
+                _pg_volunteer_mail($coordinators[$user_id], function () use ($text, $row, $name) {
+                    $words = $text($name);
+
+                    return array('subject' => $row['programme'] . ': ' . $words['subject'], 'body' => $words['body']);
+                }, 'staff');
             }
         }
 

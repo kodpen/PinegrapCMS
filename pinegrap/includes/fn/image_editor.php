@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'light', 'style', 'menu');
 }
 
 /**
@@ -2234,6 +2234,28 @@ function pg_image_editor_strings_shadow()
         'shadowBlur'     => lang('Blurriness'),
         'shadowDistance' => lang('Distance'),
         'shadowAngle'    => lang('Angle'),
+    );
+}
+
+// -- Soft edge and Inner light (pg_image_editor_light.js) --
+
+/**
+ * The two parts after Shadow of the same panels: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_light()
+{
+    return array(
+        'softEdge'    => lang('Soft edge'),
+        'innerLight'  => lang('Inner light'),
+        'innerNone'   => lang('None'),
+        'innerSlight' => lang('Slight'),
+        'innerStrong' => lang('Strong'),
+        'innerLit'    => lang('Lit edge'),
+        'innerShaded' => lang('Shaded edge'),
+        'innerSize'   => lang('Size'),
+        'innerAngle'  => lang('Angle'),
     );
 }
 
@@ -5547,6 +5569,34 @@ function pg_image_editor_strings_svg()
         'svgKind_image'     => lang('Picture'),
         'svgKind_kept'      => lang('Kept element'),
         'svgBreakApart'     => lang('Break apart'),
+        'svgWordsNote'      => lang('{n} texts in this drawing cannot be edited or translated.'),
+        'svgWordsNoteOne'   => lang('1 text in this drawing cannot be edited or translated.'),
+        'svgWordsTake'      => lang('Take the words out'),
+        'svgWordsSome'      => lang('{n} texts are layers now, {m} stayed in the drawing.'),
+        'svgWordsSomeOne'   => lang('1 text is a layer now, {m} stayed in the drawing.'),
+        'svgWordsAll'       => lang('{n} texts are layers now.'),
+        'svgWordsAllOne'    => lang('1 text is a layer now.'),
+        'svgWordsNone'      => lang('No text of this drawing can be a layer.'),
+        'svgWordsLeft'      => lang('Texts left in the drawing'),
+        'svgWordsLayer'     => lang('Make it a text layer'),
+        'svgWordsLayerNote' => lang('It can then be edited and translated.'),
+        'svgWordsError'     => lang('The words could not be taken out. Please try again.'),
+        'svgWord_filter'    => lang('It has an effect a text layer does not have.'),
+        'svgWord_mask'      => lang('It is faded by a mask.'),
+        'svgWord_clip'      => lang('A shape cuts it.'),
+        'svgWord_blend'     => lang('It is blended with what lies under it.'),
+        'svgWord_path'      => lang('It follows a path.'),
+        'svgWord_slant'     => lang('It is slanted, stretched or mirrored.'),
+        'svgWord_font'      => lang('Its font is not one of the site or of Google Fonts.'),
+        'svgWord_part'      => lang('Its parts look different.'),
+        'svgWord_line'      => lang('Its lines are not set like the lines of a text layer.'),
+        'svgWord_fill'      => lang('A text layer cannot have its fill.'),
+        'svgWord_stroke'    => lang('A text layer cannot have its outline.'),
+        'svgWord_style'     => lang('Its letters have a setting a text layer does not have.'),
+        'svgWord_rtl'       => lang('It is written from right to left.'),
+        'svgWord_long'      => lang('It is too long for one text layer.'),
+        'svgWord_covered'   => lang('A part of the drawing that cannot be split lies over it.'),
+        'svgWord_reused'    => lang('The drawing uses it more than once.'),
     );
 }
 

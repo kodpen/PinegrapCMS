@@ -60,6 +60,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
                     business_phone,
                     business_fax,
                     email_address,
+                    affiliate_name,
                     company,
                     website,
                     affiliate_code,
@@ -85,6 +86,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 'business_phone',
                 'business_fax',
                 'email_address',
+                'affiliate_name',
                 'company',
                 'website',
                 'affiliate_code',
@@ -103,9 +105,9 @@ function get_affiliate_sign_up_form_screen_content($properties)
         $liveform->assign_field_value('phone_number', $row['business_phone']);
         $liveform->assign_field_value('fax_number', $row['business_fax']);
         $liveform->assign_field_value('email_address', $row['email_address']);
-        $liveform->assign_field_value('affiliate_name', $row['company']);
-        // An approved affiliate sees the code it keeps (pg_aff_kept_code()).
-        $liveform->assign_field_value('affiliate_code', pg_aff_kept_code('', $row['affiliate_code'], $row['affiliate_approved']));
+        $liveform->assign_field_value('affiliate_name', pg_aff_name_box($row['affiliate_name'], $row['company']));
+        // The affiliate sees the code it keeps (pg_aff_kept_code()).
+        $liveform->assign_field_value('affiliate_code', pg_aff_kept_code('', $row['affiliate_code'], $row['affiliate_approved'], pg_aff_code_earned($row['affiliate_code'])));
         
         if ($row['website']) {
             $liveform->assign_field_value('affiliate_website', $row['website']);

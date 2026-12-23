@@ -17,7 +17,7 @@ description: Form, calendar and default screen warnings of the PHP 8.5 error log
 - `view_submitted_forms.php`, Export Forms with no form chosen: no `custom_forms[0]`, no `custom_form_pages` row, so no quiz column.
 - `edit_submitted_form.php`: a posted `form_item_view_page_id` with no form item view row reads every setting empty (no form matches, no edit allowed, no hook); a send-to address without a query string adds none.
 - `create_or_update_page_type_record()`: a form list or item view record without `collection` gets `a`.
-- `prepare_form_data_for_output()`, type `date`, no format: a value that is not `Y-m-d` (typed or imported text) reads its missing parts empty and prints as before (`//17.11.2026`).
+- `prepare_form_data_for_output()`, type `date`, no format: a value that is not `Y-m-d` (typed or imported text) prints as given, with no warning (`ui/form-stored-date-answers.md`).
 
 ## Which date does a recurring event instance get when its recurrence kind is unknown?
 - `get_calendar_event()` (`includes/fn/calendar.php`) sets `$event_start_date = $start_date` before the recurrence switch. Before, an unknown `recurrence_type` (or monthly kind) left it unset, and `strtotime(' ' . $start_time)` read today's date: the instance showed on the day the page was opened. Now it stays on the event's own date.

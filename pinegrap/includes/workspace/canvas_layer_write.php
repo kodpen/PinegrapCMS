@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_tabler.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_styles.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
 
 /**
@@ -168,6 +169,90 @@ function ws_canvas_write_colour($op, $key, $default = null)
 }
 
 /**
+ * The plain style fields of a layer, whatever its type. Pure.
+ *
+ * @return string[]
+ */
+function ws_canvas_write_style_keys()
+{
+    return array('font', 'size', 'weight', 'italic', 'align', 'color', 'bg', 'lineHeight', 'spacing', 'stroke', 'dash', 'fill', 'radius', 'opacity');
+}
+
+/**
+ * The first field of an add operation that its layer does not know, '' when
+ * it knows them all. The style and look fields are known to every single
+ * layer, whose type then says whether they fit; layers split or words makes
+ * many layers, which take a box only. A line's place is its ends. Pure.
+ *
+ * @param array  $op
+ * @param string $mode ws_canvas_split_mode(): one, split or words
+ * @return string
+ */
+function ws_canvas_write_add_unknown($op, $mode = 'one')
+{
+    $type = array_key_exists('type', $op) ? $op['type'] : 'svg';
+    $own = array(
+        'svg'     => array('svg', 'layers'),
+        'text'    => array('text', 'preset'),
+        'picture' => array('file', 'file_id'),
+        'shape'   => array('shape'),
+        'icon'    => array('icon'),
+        'data'    => array('data'),
+    );
+    $box = array('x', 'y', 'w', 'h');
+
+    if (($type === 'shape') && (($op['shape'] ?? null) === 'line')) {
+        $box = array('x1', 'y1', 'x2', 'y2');
+    }
+
+    $known = array_merge(array('op', 'type', 'rot'), $box, $own[$type] ?? array());
+
+    if ($mode === 'one') {
+        $known = array_merge($known, array('name', 'lock'), ws_canvas_write_style_keys(), ws_canvas_look_keys());
+    }
+
+    foreach (array_keys($op) as $key) {
+        if (!in_array((string) $key, $known, true)) {
+            return (string) $key;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A new layer with the style and the looks its add operation gives, by the
+ * check and the patch of a style operation. A text and a shape carry their
+ * plain style already (ws_canvas_write_layer()). Pure but for the font
+ * catalogue.
+ *
+ * @param array    $layer
+ * @param array    $op
+ * @param string[] $catalog
+ * @return array|string the layer, or the refusal (look, style, font, color)
+ */
+function ws_canvas_write_add_look($layer, $op, $catalog)
+{
+    $looks = ws_canvas_look_fields($op, (string) ($layer['type'] ?? ''));
+
+    if (!$looks['ok']) {
+        return 'look';
+    }
+
+    if (!in_array($op['type'] ?? 'svg', array('text', 'shape'), true)) {
+        $fields = ws_canvas_write_style_fields($layer, $op, $catalog);
+
+        if (!is_array($fields)) {
+            return $fields;
+        }
+
+        $layer = array_merge($layer, $fields);
+    }
+
+    return ws_canvas_look_patch($layer, $looks['looks']);
+}
+
+/**
  * The fields of a layer's style an operation sets, checked for its type: a
  * text's font, size, weight, italic, align, colour, background, line height
  * and spacing; a drawn shape's colour, fill, stroke, dash and (rect,
@@ -200,9 +285,8 @@ function ws_canvas_write_style_fields($layer, $op, $catalog)
     }
 
     $out = array();
-    $style = array('font', 'size', 'weight', 'italic', 'align', 'color', 'bg', 'lineHeight', 'spacing', 'stroke', 'dash', 'fill', 'radius', 'opacity');
 
-    foreach ($style as $key) {
+    foreach (ws_canvas_write_style_keys() as $key) {
         if (!array_key_exists($key, $op)) {
             continue;
         }
