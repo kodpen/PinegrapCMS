@@ -113,6 +113,15 @@
         return s.replace(/\s+/g, ' ').trim();
     }
 
+    // What the map shows once a point to measure from is set: that point
+    // and the nearest place the list shows, as two corners; null when no
+    // shown place has coordinates.
+    function nearBounds(rows, from) {
+        var first = rows[0];
+
+        return (first && typeof first.km === 'number') ? [[from.lat, from.lng], [first.place.lat, first.place.lng]] : null;
+    }
+
     // Whether a place holds every word of what was typed.
     function matches(place, query) {
         var words = fold(query).split(' ').filter(Boolean);
@@ -249,7 +258,7 @@
         };
     }
 
-    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
+    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, nearBounds: nearBounds, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
@@ -420,7 +429,13 @@
             view.show();
 
             if (view.leaflet) {
-                view.leaflet.setView([lat, lng], Math.max(view.leaflet.getZoom(), 11));
+                var bounds = nearBounds(arrange(view.places, search ? search.value : '', view.from), view.from);
+
+                if (bounds) {
+                    view.leaflet.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
+                } else {
+                    view.leaflet.setView([lat, lng], Math.max(view.leaflet.getZoom(), 11));
+                }
             }
         }
 

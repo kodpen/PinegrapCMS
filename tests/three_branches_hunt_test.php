@@ -98,3 +98,18 @@ function test_place_map_refusal_is_no_empty_list()
 	pg_assert_contains("t('The places could not be loaded.')", $load);
 }
 
+function test_place_map_near_me_shows_the_nearest_place()
+{
+	$rows = '[{name: "Far", lat: 38.32, lng: 26.3}, {name: "Near", lat: 38.4, lng: 27.1}, {name: "No point"}]';
+	$bounds = three_branches_test_map_script('[m.nearBounds(m.arrange(' . $rows . ', "", {lat: 39.9, lng: 32.8}), {lat: 39.9, lng: 32.8}),'
+		. ' m.nearBounds(m.arrange(' . $rows . ', "far", {lat: 39.9, lng: 32.8}), {lat: 39.9, lng: 32.8}),'
+		. ' m.nearBounds(m.arrange(' . $rows . ', "no point", {lat: 39.9, lng: 32.8}), {lat: 39.9, lng: 32.8}), m.nearBounds([], {lat: 1, lng: 2})]');
+
+	if ($bounds === null) {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+
+	pg_assert_same(array(array(array(39.9, 32.8), array(38.4, 27.1)), array(array(39.9, 32.8), array(38.32, 26.3)), null, null), $bounds, 'the point and the nearest shown place');
+}
+
