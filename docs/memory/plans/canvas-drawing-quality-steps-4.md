@@ -1,6 +1,6 @@
 ---
 name: canvas-drawing-quality-steps-4
-description: CQ12-CQ14 of plans/canvas-drawing-quality.md: see-through gradient stops and a radial centre, Soft edge and Inner light, words the server draws by itself; what the plan leaves out and what is open
+description: CQ12-CQ14b of plans/canvas-drawing-quality.md: see-through gradient stops and a radial centre, Soft edge and Inner light, words the server draws by itself; what the plan leaves out and what is open
 ---
 
 ## What does CQ12 change?
@@ -17,6 +17,11 @@ description: CQ12-CQ14 of plans/canvas-drawing-quality.md: see-through gradient 
 - The fetch inside `pg_image_editor_action_font()` becomes a function of its own; before it draws, the job calls it once for each face the waiting documents name, with the action's limits. An agent's save does so within the time its request has left, else the canvas waits for a browser as today; a visitor's request never does.
 - An agent's text has an estimated width (half its size a letter) until a browser fits it. The server lays it out at its real width from the box's left side, so a centred or right-aligned word stands off: 6.4 px for "TR" at 36 px, 8.2 px for the two lines of the bubble. `pg_image_draw_plan()` moves the box as the model's `textFit()` does.
 - Measure: `scene-plain.svg` with its words as text layers, by the server and by the editor: every word within a pixel.
+
+## What does CQ14b change?
+- CQ14's measure left two of the scene's fourteen words off, "Tarih yeni," 3.6 px and "Yedek parça" 2.2 px: `pg_image_draw_text_layout()` adds up single letters.
+- A new file reads the pair adjustments of a font file in `data/fonts` (the GPOS pair table, else `kern`), once a face a request; the layout asks it for each pair, as the model's `textLayout()` places letters (CQ10). A table that cannot be read: drawn as today.
+- Measure: all fourteen words within a pixel.
 
 ## What is not in the plan?
 - A 3D scene or an HTML artifact as a layer: a 3D render comes in as a picture with words laid over it, which works today.
