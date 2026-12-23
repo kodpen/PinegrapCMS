@@ -442,7 +442,7 @@ function ws_claude_channel_allowed($channel)
  * long as the request does. Never through inspection: the person is asked
  * the way an application's reader is (ws_app_reads_channel()). Whether
  * Claude may be asked there at all is the caller's question
- * (ws_claude_channel_allowed()).
+ * (ws_claude_channel_allowed()). A disabled account is passed over.
  *
  * @param array $channel
  * @return array|null ws_viewer() of the person who asked, null when nobody did
@@ -473,7 +473,8 @@ function ws_claude_channel_asker($channel)
     }
 
     foreach (ws_claude_asker_order($rows) as $user_id) {
-        $asker = ws_change_viewer_for_id($user_id);
+        // A disabled account stands for nobody: the next request's asker is tried.
+        $asker = pg_user_id_is_disabled($user_id) ? null : ws_change_viewer_for_id($user_id);
 
         if ($asker && ws_app_reads_channel($asker, $channel)) {
             return $asker;
