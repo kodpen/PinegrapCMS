@@ -403,7 +403,8 @@ function erp_account_price_pointer_save($account_id, $target_id)
 }
 
 /**
- * An account's per-product terms, with the products' names and list prices.
+ * An account's per-product terms, with the products' names and list prices:
+ * every row, as the store and the documents use every row.
  *
  * @param int $account_id
  * @return array
@@ -419,8 +420,7 @@ function erp_account_price_rows($account_id)
         FROM erp_account_prices e
         INNER JOIN products p ON p.id = e.product_id
         WHERE e.account_id = '" . (int) $account_id . "'
-        ORDER BY p.short_description ASC, p.name ASC
-        LIMIT 1000");
+        ORDER BY p.short_description ASC, p.name ASC");
 }
 
 /**
