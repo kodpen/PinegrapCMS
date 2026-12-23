@@ -72,8 +72,10 @@ $fm_sender_name = function () use ($span, $bind) {
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -580,6 +582,7 @@ $enquiry_request = array(
         $detail(lang('Company'), '', lang('Company'), $bound($sample_company, 'company')),
         $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
         $detail(lang('Brief or References'), 'text-break', lang('Brief or References'), array(
+            $span('brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('brief')),
             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'brief', 'text' => 'brief__file_name'))),
         ), true),

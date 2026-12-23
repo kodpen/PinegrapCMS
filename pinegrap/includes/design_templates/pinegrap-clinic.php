@@ -2771,8 +2771,10 @@ $widgets = array(
                                         $el('dd', 'col-sm-8 fw-semibold', lang('Time'), array(), array_merge(array('text' => lang('Morning (08:00–12:00)')), $bind('preferred_time'))),
                                         $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Doctor'))),
                                         $el('dd', 'col-sm-8', lang('Doctor'), array(), array_merge(array('text' => lang('No preference')), $bind('doctor'))),
-                                        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Visit type'))),
-                                        $el('dd', 'col-sm-8', lang('Visit type'), array(), array_merge(array('text' => lang('At the practice')), $bind('visit_mode'))),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Visit type'))),
+                                            $el('dd', 'col-sm-8 pg-field-value', lang('Visit type'), array(), array_merge(array('text' => lang('At the practice')), $bind('visit_mode'))),
+                                        )),
                                         $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Patient'))),
                                         $el('dd', 'col-sm-8', lang('Patient'), array(
                                             $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
@@ -3827,7 +3829,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.4',
+    'version'     => '1.5.5',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

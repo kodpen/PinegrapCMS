@@ -356,9 +356,9 @@ $status_badge = function ($text, $class = 'badge rounded-0 text-bg-secondary tex
 // preferred date. The dates are the sample's, counted from today.
 $request_facts = function ($kind = 'service', $class = 'row row-cols-2 row-cols-md-3 g-3 mb-0') use ($el, $bind, $job_kinds, $bike_kinds, $fit_kinds, $riding_styles, $ride_on) {
     $fact = function ($label, $text, $token) use ($el, $bind) {
-        return $el('div', 'col', $label, array(
+        return $el('div', 'col pg-hide-if-empty', $label, array(
             $el('dt', 'small fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-            $el('dd', 'fw-semibold mb-0', $label, array(), array_merge(array('text' => $text), $bind($token))),
+            $el('dd', 'pg-field-value fw-semibold mb-0', $label, array(), array_merge(array('text' => $text), $bind($token))),
         ));
     };
     if ($kind === 'fit') {

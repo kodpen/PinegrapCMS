@@ -357,8 +357,10 @@ $quote_row = function ($staff = false) use ($el, $span, $icon, $bind, $client_na
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -576,6 +578,7 @@ $quote_widgets = array(
                                         $detail(lang('Best time for the visit'), '', lang('Visit Time'), $bound($visit_times[0], 'visit_time')),
                                         $detail(lang('Client'), '', lang('Client'), $client_name(), true),
                                         $detail(lang('Plans and Photos'), 'text-break', lang('Plans and Photos'), array(
+                                            $span('site-plan.pdf', 'pg-field-value d-none', lang('Value'), $bind('plans')),
                                             $link('site-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'plans', 'text' => 'plans__file_name'))),
                                         ), true),

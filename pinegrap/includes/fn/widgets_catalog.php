@@ -1609,7 +1609,9 @@ function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subt
         case 'price':
             return array('sql' => 'products.price ' . $dir, 'xref' => false);
         case 'created_at':
-            return array('sql' => 'products.timestamp ' . $dir, 'xref' => false);
+            // products.timestamp is the last edit, so the id, given in the
+            // order the products were added, is read.
+            return array('sql' => 'products.id ' . $dir, 'xref' => false);
         case 'sort_order':
             if ((int) $active_group_id <= 0) {
                 return array('sql' => 'products.id ' . $dir, 'xref' => false);
@@ -4977,7 +4979,7 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
-    $image_url  = $image_name !== '' ? $base_path . encode_url_path($image_name) : '';
+    $image_url  = pg_file_page_address($image_name, $base_path);
     $address    = isset($it['address_name']) ? (string)$it['address_name'] : '';
     // Built from the detail page the widget names, whichever tier gave the
     // item: get_cross_sell_items() writes '//address' without a page, a
@@ -6521,9 +6523,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     $_p_back        = !empty($_vr['product_backorder']) ? 1 : 0;
                     $_p_oos_notice  = ($_p_inv && $_p_inv_qty <= 0) ? 1 : 0;
                     $_p_oos         = ($_p_oos_notice && !$_p_back) ? 1 : 0;
-                    $_p_image_url   = !empty($_vr['product_image'])
-                        ? $base_path . encode_url_path((string)$_vr['product_image'])
-                        : '';
+                    // Drawn by a script when the variant is picked, so with its
+                    // version here: the page's output does not reach it.
+                    $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -6534,8 +6536,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'name'            => (string)$_vr['product_name'],
                         'address_name'    => (string)$_vr['product_address'],
                         'short_description' => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
-                        'description'     => (string)$_vr['product_full_desc'],
-                        'details'         => (string)$_vr['product_details'],
+                        'description'     => pg_version_html_answer($_vr['product_full_desc']),
+                        'details'         => pg_version_html_answer($_vr['product_details']),
                         // Price tokens — `price` reflects the EFFECTIVE
                         // price (after discount when one applies);
                         // `price_formatted` and `price_range` are what the
@@ -6665,7 +6667,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 foreach ($_gx_rows as $_gx) {
                     $_pid = (int)$_gx['product'];
                     if (isset($vproducts[$_pid]) && !empty($_gx['file_name'])) {
-                        $vproducts[$_pid]['gallery'][] = $base_path . encode_url_path((string)$_gx['file_name']);
+                        $vproducts[$_pid]['gallery'][] = pg_file_page_address((string)$_gx['file_name'], $base_path);
                     }
                 }
             }
@@ -7805,6 +7807,28 @@ function _pg_catalog_rss_product_columns()
             products.google_product_category";
 }
 
+// The feed's ORDER BY for the listing's own sort setting: 'created_at',
+// 'newest' and 'id' are the order the products were added, as in
+// pg_catalog_listing_sort_sql(). In a group anything else is the group's
+// order (_pg_sort); without one, the products added last come first.
+function _pg_catalog_rss_order_sql($field, $direction, $in_group)
+{
+    $direction = ($direction === 'ASC') ? 'ASC' : 'DESC';
+
+    switch ((string) $field) {
+        case 'name':
+            return 'products.short_description ' . $direction . ', products.id DESC';
+        case 'price':
+            return 'products.price ' . $direction . ', products.id DESC';
+        case 'newest':
+        case 'created_at':
+        case 'id':
+            return 'products.id ' . $direction;
+    }
+
+    return $in_group ? ('_pg_sort ' . $direction . ', products.id DESC') : 'products.id DESC';
+}
+
 // Pull the enabled product rows a catalog_listing RSS/JSON-LD feed should
 // list, without the search/attribute-filter/pagination state (a feed lists
 // the browsable set, not one visitor's current page/query).
@@ -7824,7 +7848,6 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
 
     $group_join    = '';
     $extra_select  = '';
-    $order_sql     = 'products.id DESC';
     if ($active_group_id > 0) {
         $subtree = _pg_catalog_group_subtree_ids(array($active_group_id));
         $ids     = isset($subtree[$active_group_id]) ? $subtree[$active_group_id] : array($active_group_id);
@@ -7837,23 +7860,9 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
         // per-group sort_order has to be aggregated rather than read raw —
         // otherwise which row wins is arbitrary.
         $extra_select = ", MIN(xref.sort_order) AS _pg_sort";
-        $field_map = array(
-            'sort_order' => '_pg_sort',
-            'name'       => 'products.short_description',
-            'price'      => 'products.price',
-            'newest'     => 'products.timestamp',
-        );
-        $field = isset($field_map[$order_by_field]) ? $field_map[$order_by_field] : '_pg_sort';
-        $order_sql = "$field $order_by_direction, products.id DESC";
+        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, true);
     } else {
-        $field_map = array(
-            'name'   => 'products.short_description',
-            'price'  => 'products.price',
-            'newest' => 'products.timestamp',
-        );
-        if (isset($field_map[$order_by_field])) {
-            $order_sql = $field_map[$order_by_field] . " $order_by_direction, products.id DESC";
-        }
+        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, false);
     }
 
     return db_items(

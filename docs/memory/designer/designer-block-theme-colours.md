@@ -18,7 +18,7 @@ description: Which classes keep a ready-made designer block in step with the des
 - Links and buttons on a `text-bg-primary` surface inherit the on-primary colour with `text-reset`; a focus ring there uses `currentColor`.
 
 ## Which contrast traps were measured (WCAG 1.4.3, 5 looks x 5 palettes, light and dark)?
-- The palette builder makes `--pg-primary-fg` readable against `bg-body` only: small `text-primary` / `link-primary` / `btn-outline-primary` text on `bg-body-tertiary` or `bg-body-secondary` fails in dark mode and with light palettes (amber). Put such text on `bg-body`, or use `text-body-emphasis`.
+- The palette builder makes `--pg-primary-fg` readable against `bg-body` only: small `text-primary` / `link-primary` / `btn-outline-primary` text on `bg-body-tertiary` or `bg-body-secondary` fails in dark mode and with light palettes (amber). A block's small text never takes it ([[designer-blocks-small-primary-text]]).
 - Status text: `text-success` / `text-danger` fail on tinted surfaces; use `text-success-emphasis` / `text-danger-emphasis`, always with an icon or sign as well (colour is never the only cue).
 - `.blockquote-footer` is a literal grey in Bootstrap 5.3.8 and does not follow dark mode: add `text-body-secondary`.
 - On a dark band without a palette `btn-outline-primary` is 3.4:1 (use `btn-primary`) and `btn-outline-secondary` 3.2:1 (use `btn-secondary`, Hero Section, PR #3510).

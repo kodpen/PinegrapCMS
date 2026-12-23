@@ -180,8 +180,10 @@ $bk_sender_name = function () use ($span, $bind) {
 // $children, the nodes it is made of.
 $bk_detail = function ($label, $value, $children = false, $class = '') use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $label, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $label, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bk_bound = function ($sample, $field) use ($bind) {
@@ -678,6 +680,7 @@ $request_widgets = array(
                 $bk_detail(lang('Delivery address'), $bk_bound($sample_address, 'address')),
                 $bk_detail(lang('Allergies and diets'), $bk_bound($sample_allergies, 'allergies')),
                 $bk_detail(lang('A picture or a sketch'), array(
+                    $span('cake-idea.jpg', 'pg-field-value d-none', lang('Value'), $bind('inspiration')),
                     $link('cake-idea.jpg', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'inspiration', 'text' => 'inspiration'))),
                 ), true, 'text-break'),

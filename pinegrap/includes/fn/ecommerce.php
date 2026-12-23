@@ -17129,6 +17129,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
             order_items.calendar_event_id,
             order_items.recurrence_number,
             order_items.quantity,
+            " . pg_order_places_taken_column() . ",
             calendar_events.reservations,
             calendar_events.limit_reservations,
             calendar_events.recurrence,
@@ -17138,20 +17139,40 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql());
 
     // Places a refunded return took gave themselves back with the refund
-    // (pg_event_tickets_return_places()): only the rest moves here.
-    $lines = pg_event_tickets_places_left((array) $lines, pg_event_tickets_refunded_units($order_id));
+    // (pg_event_tickets_return_places()): only the rest moves here, and a
+    // cancel gives back no more than the lines got.
+    $refunded = pg_event_tickets_refunded_units($order_id);
+    $lines = ($direction === 'give')
+        ? pg_reservation_lines_to_open((array) $lines, $refunded)
+        : pg_event_tickets_places_left((array) $lines, $refunded);
     if (is_array($tickets_back)) {
         $lines = pg_order_event_places_ticketed_lines($lines, $tickets_back);
     }
     $moved = array();
 
-    foreach (pg_order_event_places((array) $lines, $on) as $place) {
-        if (pg_reservation_spots_write($place[0], $place[1], ($direction === 'give') ? 'give' : 'retake', $place[2])) {
-            $moved[] = array($place[0], $place[1]);
+    if ($direction === 'give') {
+        foreach (pg_order_event_places($lines, $on) as $place) {
+            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
+                $moved[] = array($place[0], $place[1]);
+            }
+        }
+
+        return $moved;
+    }
+
+    // A restore takes line by line, as the completion did: each line keeps
+    // the places it got now, beside those its refunds gave back.
+    foreach ($lines as $line) {
+        $order_item_id = (int) $line['order_item_id'];
+
+        foreach (pg_order_event_places(array($line), $on) as $place) {
+            if (pg_reservation_spots_write($place[0], $place[1], 'retake', $place[2], 0, $had, $order_item_id, $refunded[$order_item_id] ?? 0)) {
+                $moved[$place[0] . ':' . $place[1]] = array($place[0], $place[1]);
+            }
         }
     }
 
-    return $moved;
+    return array_values($moved);
 }
 
 /**

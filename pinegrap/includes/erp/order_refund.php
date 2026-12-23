@@ -649,3 +649,48 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             })();
                             </script>';
 }
+
+/** Refunds a session keeps the quantities of, for their return invoices. */
+if (!defined('ERP_RETURN_HAND_OFFS_KEPT')) {
+    define('ERP_RETURN_HAND_OFFS_KEPT', 20);
+}
+
+/**
+ * Keep the quantities a refund gave back for the return invoice screen
+ * (add_erp_return.php?refund=<key>).
+ *
+ * In the address, a quantity per line passed what a server takes after a few
+ * hundred lines, and max_input_vars dropped the last ones. The session keeps
+ * them past the first reading, so a reload or Back shows them again.
+ *
+ * @param int   $invoice_id
+ * @param array $quantities  invoice line id => quantity
+ * @return string  The key
+ */
+function erp_return_hand_off_keep($invoice_id, $quantities)
+{
+    $kept = $_SESSION['software']['erp_return_hand_offs'] ?? array();
+    $kept = is_array($kept) ? $kept : array();
+    // A letter first: a key of digits alone would become a number in the
+    // array and be renumbered by array_slice().
+    $key = 'r' . bin2hex(random_bytes(8));
+    $kept[$key] = array('invoice_id' => (int) $invoice_id, 'quantities' => (array) $quantities);
+
+    $_SESSION['software']['erp_return_hand_offs'] = array_slice($kept, -ERP_RETURN_HAND_OFFS_KEPT);
+
+    return $key;
+}
+
+/**
+ * The quantities erp_return_hand_off_keep() kept under a key.
+ *
+ * @param int   $invoice_id
+ * @param mixed $key  As it came with the request
+ * @return array|null  null when this session holds none for this invoice
+ */
+function erp_return_hand_off_read($invoice_id, $key)
+{
+    $kept = is_string($key) ? ($_SESSION['software']['erp_return_hand_offs'][$key] ?? null) : null;
+
+    return (is_array($kept) && ((int) $kept['invoice_id'] === (int) $invoice_id)) ? $kept['quantities'] : null;
+}

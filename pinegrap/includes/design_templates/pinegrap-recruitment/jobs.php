@@ -339,7 +339,7 @@ $job_widgets['job_detail'] = array(
                                 $el('p', 'd-flex align-items-center gap-2 small mb-3 pg-hide-if-empty', lang('Consultant'), array(
                                     $icon('bi-person-badge', 'text-primary'),
                                     $span(lang('Your consultant:'), 'text-body-secondary', lang('Label')),
-                                    $span($consultant_of($sample_job['sector'])['name'], 'fw-semibold', lang('Consultant'), $bind('consultant')),
+                                    $span($consultant_of($sample_job['sector'])['name'], 'pg-field-value fw-semibold', lang('Consultant'), $bind('consultant')),
                                 )),
                                 // Opens the list on this job's sector
                                 // (?sector=).

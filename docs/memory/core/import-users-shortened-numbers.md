@@ -13,8 +13,8 @@ module: ecommerce
 - An expiration date written 2026/12/31, or with its midnight after it, is read; a commission rate that is no number from 0 to 100 is left empty and named, as in Import Contacts.
 
 ## Which imports read dates or numbers without the two rules? (read 2026-12-23)
-- No date order said before the import: Import Contacts and Import Users (`expiration_date`), Import Key Codes (`expiration_date`; a dotted date is always day first there).
-- Import Products names a shortened gtin, mpn or code only for a product on file (`pg_products_import_damaged_numbers()`); a new product stores it.
+- None of the four with a date column: Import Contacts, Import Users, Import Key Codes and Import Submitted Forms say the date order before the import (`import-date-order-line.md`).
+- Import Products leaves a shortened gtin, mpn or code of a new product empty with the same sentence (`commerce/product-import-saved-numbers.md`).
 - Import Tracking Numbers and Import Key Codes refuse a shortened number; Import Short Links reads only year-first times.
 
 Related: docs/memory/core/import-users-hunt.md, docs/memory/ui/submitted-forms-import-date-order.md

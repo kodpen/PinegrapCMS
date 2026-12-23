@@ -226,8 +226,10 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
 // text and binding, or with $nodes the nodes it is made of).
 $fin_detail = function ($label, $class, $name, $value, $nodes = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $nodes ? $value : array(), $nodes ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($nodes ? '' : ' pg-field-value')), $name, $nodes ? $value : array(), $nodes ? array() : $value),
+        )),
     );
 };
 $fin_bound = function ($sample, $token) use ($bind) {

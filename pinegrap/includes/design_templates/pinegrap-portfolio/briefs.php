@@ -304,8 +304,10 @@ $brief_row = function ($staff = false) use ($el, $span, $icon, $bind, $brief_per
 // $children, the nodes it is made of.
 $brief_detail_line = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $brief_bound = function ($sample, $field) use ($bind) {
@@ -514,6 +516,7 @@ $brief_widgets = array(
                                         $brief_detail_line(lang('Best way to reach you'), '', lang('Contact by'), $brief_bound($contact_choices[0][1], 'contact_method')),
                                         $brief_detail_line(lang('Client'), '', lang('Client'), $brief_person(), true),
                                         $brief_detail_line(lang('Files'), 'text-break', lang('Files'), array(
+                                            $span('brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('files')),
                                             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'files', 'text' => 'files'))),
                                         ), true),

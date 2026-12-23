@@ -586,7 +586,7 @@ $event_widgets['event_detail'] = array(
                         $el('aside', 'card border-0 bg-body-tertiary', lang('Sign-up Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Join us'), 'pcw-display h5 mb-2'),
-                                $para($event_price($sample_event), 'pcw-price fw-semibold mb-2', $bind('price')),
+                                $para($event_price($sample_event), 'pg-hide-if-empty pcw-price fw-semibold mb-2', $bind('price')),
                                 $para(lang('Sign up and the front desk confirms your place within a day.'), 'small text-body-secondary mb-3'),
                                 // Opens the sign-up with this event chosen
                                 // (?event=).

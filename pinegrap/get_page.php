@@ -1662,7 +1662,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			}
 			$events = array();
 			$processed_events = array();
-			$start_date_for_comparison = date('Y-m-d');
+			$now = time();
 			// loop through all calendar events
 			foreach ($calendar_events as $calendar_event)
 			{
@@ -1863,8 +1863,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						}
 						if ($halt_on_exception == '0')
 						{
-							// if the event start date is on or after the current date then add event to array
-							if ($start_date_for_comparison <= $event_start_date)
+							// An occurrence is fed until it ends, as the upcoming list keeps it.
+							if (!pg_calendar_occurrence_ended($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $now))
 							{
 								$events[] = array(
 									'id' => $id,

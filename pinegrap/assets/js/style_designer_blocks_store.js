@@ -68,10 +68,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
-    // Small primary text keeps its contrast on bg-body only; on a grey or
-    // tinted surface the line takes the second text colour.
-    var eyebrow = function (text, cls) {
-        return kit.p(text, 'small text-uppercase fw-semibold mb-2 ' + (cls || 'text-primary'));
+    // The small line above a title, in the body's second colour: the bare
+    // primary is too faint for small text on a dark page without a palette.
+    var eyebrow = function (text) {
+        return kit.p(text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
     };
 
     // A span that carries its own text (a number, a price).
@@ -240,7 +240,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
         return kit.section('py-5 bg-body-tertiary', _sdT('Store (Bought Together)'), [
             kit.div('mb-4', _sdT('Section Header'), [
-                eyebrow(_sdT('Bought together'), 'text-body-secondary'),
+                eyebrow(_sdT('Bought together')),
                 kit.h('h2', _sdT('Complete the set'), 'h2 fw-bold mb-2'),
                 kit.p(_sdT('Customers who bought the headphones often took these two as well.'), 'text-body-secondary mb-0')
             ]),

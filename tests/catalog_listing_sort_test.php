@@ -48,7 +48,7 @@ function test_catalog_listing_sort_product_columns()
 {
 	pg_assert_same(array('sql' => 'products.short_description DESC', 'xref' => false), pg_catalog_listing_sort_sql('name', 'DESC', 12, true));
 	pg_assert_same(array('sql' => 'products.price ASC', 'xref' => false), pg_catalog_listing_sort_sql('price', 'ASC', 0, false));
-	pg_assert_same(array('sql' => 'products.timestamp DESC', 'xref' => false), pg_catalog_listing_sort_sql('created_at', 'DESC', 12, false));
+	pg_assert_same(array('sql' => 'products.id DESC', 'xref' => false), pg_catalog_listing_sort_sql('created_at', 'DESC', 12, false));
 	pg_assert_same(array('sql' => 'products.id DESC', 'xref' => false), pg_catalog_listing_sort_sql('id', 'DESC', 12, true));
 	pg_assert_same(null, pg_catalog_listing_sort_sql('', 'ASC', 12, true));
 	pg_assert_same(null, pg_catalog_listing_sort_sql('weight', 'ASC', 12, true));
@@ -59,4 +59,17 @@ function test_catalog_listing_sort_direction_is_whitelisted()
 {
 	pg_assert_same(array('sql' => 'products.price ASC', 'xref' => false), pg_catalog_listing_sort_sql('price', 'asc', 0, false));
 	pg_assert_same(array('sql' => 'products.price DESC', 'xref' => false), pg_catalog_listing_sort_sql('price', 'ASC; DROP', 0, false));
+}
+
+// The feed and the structured data keep the page's order; "Date added" was
+// unknown to them and fell back to the group's order.
+function test_catalog_listing_sort_of_the_feed()
+{
+	pg_assert_same('products.id ASC', _pg_catalog_rss_order_sql('created_at', 'ASC', true), 'date added, in a group');
+	pg_assert_same('products.id DESC', _pg_catalog_rss_order_sql('created_at', 'DESC', false), 'date added, every product');
+	pg_assert_same('products.id DESC', _pg_catalog_rss_order_sql('id', 'DESC', true), 'by id');
+	pg_assert_same('products.id DESC', _pg_catalog_rss_order_sql('newest', 'DESC', true), 'the visitor\'s name of it');
+	pg_assert_same('products.price ASC, products.id DESC', _pg_catalog_rss_order_sql('price', 'ASC', true), 'price');
+	pg_assert_same('_pg_sort ASC, products.id DESC', _pg_catalog_rss_order_sql('sort_order', 'ASC', true), 'the group\'s order');
+	pg_assert_same('products.id DESC', _pg_catalog_rss_order_sql('sort_order', 'ASC', false), 'no group');
 }

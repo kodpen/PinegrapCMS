@@ -236,6 +236,7 @@ $enquiry_widgets = array(
                 $detail(lang('Start'), '', lang('Start'), $bound($enq_sample_start, 'start')),
                 $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
                 $detail(lang('Job Description'), 'text-break', lang('Job Description'), array(
+                    $span('job-description.pdf', 'pg-field-value d-none', lang('Value'), $bind('job_description')),
                     $link('job-description.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'job_description', 'text' => 'job_description__file_name'))),
                 ), true),

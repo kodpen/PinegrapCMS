@@ -93,7 +93,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
 
     var eyebrow = function (text) {
-        return kit.p(text, 'small text-uppercase fw-semibold text-primary mb-2');
+        return kit.p(text, 'small text-uppercase fw-semibold text-body-secondary mb-2');
     };
 
     // A member's round picture. The name beside it says who it is, so its
@@ -205,7 +205,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('h3', _sdT('Rain on the tram lines'), 'h5 fw-semibold mb-2'),
                 kit.p(_sdT('Waited twenty minutes under an awning for the tram to come round the corner with its lights on.'), 'mb-2'),
                 kit.div('d-flex flex-wrap gap-2 small mb-3', _sdT('Tags'), ['#rain', '#tram', '#streetphotography'].map(function (t) {
-                    return kit.link(t, '#', 'link-primary text-decoration-none', t);
+                    return kit.link(t, '#', 'link-body-emphasis text-decoration-none', t);
                 })),
                 kit.tag('ul', 'pg-social-comments border-top pt-3 mb-3', _sdT('Comments'), [
                     comment('elif', 'Elif Şahin', _sdT('The reflections on the rails are lovely.')),

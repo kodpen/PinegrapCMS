@@ -21,7 +21,7 @@ module: importers
 
 ## Where do brand, barcode and cost go?
 - The product item (every reader's, optional) carries `brand`, `barcode` and `cost` (minor units); a variant `barcode` and `cost`.
-- `pg_import_product_row()` writes `brand` (cut to 100, the column). `pg_import_product_barcode()` keeps a barcode through `pg_assign_product_barcode()` when `BARCODE_ENABLED`; a code that fails the site's barcode type or is held by another product is a note.
+- `pg_import_product_row()` writes `brand` (cut to 100, the column). `pg_import_product_barcode()` keeps a barcode through `pg_assign_product_barcode()` when `BARCODE_ENABLED`; a code that fails the site's barcode type, is held by another product or was shortened by a spreadsheet (8,69012E+12) is a note.
 - Cost is read, not stored: a product has no cost field; Accounting averages it from purchase invoices (`erp_product_costs`, `erp/erp-stock-moves-and-cost.md`), which an import would skew.
 
 ## How are contacts read?

@@ -205,6 +205,7 @@ $wholesale_widgets = array(
                 $bk_detail(lang('Start from'), $bk_bound($sample_start, 'start_date')),
                 $bk_detail(lang('Delivery address'), $bk_bound($sample_trade_address, 'address')),
                 $bk_detail(lang('Your menu'), array(
+                    $span('menu.pdf', 'pg-field-value d-none', lang('Value'), $bind('menu')),
                     $link('menu.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'menu', 'text' => 'menu'))),
                 ), true, 'text-break'),

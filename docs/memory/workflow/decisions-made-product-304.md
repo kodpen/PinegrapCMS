@@ -9,7 +9,10 @@ description: Decisions made, product part 304 (2026-12-23, architect): the check
 
 ## What does the one-page checkout keep of a typed form when the visitor signs in? (architect, 2026-12-23)
 - When the billing e-mail typed in the form is not the account's, the personal fields the form kept in the session are cleared at sign-in and the account's own saved address is used. One pure function decides.
-- With no e-mail typed the session goes on whole.
+- The incomplete order's own row is cleared with it, or the page fills the fields again from the row: the billing details and the custom billing answers as an opened cart link clears them (`pg_cart_link_reset_billing()`, `commerce/cart-link-order-owner.md`), and the recipients' addresses with their custom shipping answers. Taxes and totals are worked out again in the same request.
+- Kept: the cart's lines, the recipients and their names, arrival dates, a coupon, applied gift cards and store credit.
+- Nothing is cleared when the cart was already that account's before the sign-in: a member may type a billing e-mail other than the account's on purpose.
+- The typed e-mail is the session's, else the row's; with neither, the session goes on whole.
 
 ## Whose orders does an offer count for "new customer" and for its limit per customer? (architect, 2026-12-23)
 - For a member: the account's orders and the guest orders placed with the account's e-mail.

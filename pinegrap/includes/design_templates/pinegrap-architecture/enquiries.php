@@ -457,8 +457,10 @@ $request_row = function ($staff, $service, $items, $status, $name, $field = 'ser
 // $children, the nodes it is made of.
 $detail = function ($label, $class, $name, $value, $children = false) use ($el) {
     return array(
-        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
-        $el('dd', trim('col-sm-8 ' . $class), $name, $children ? $value : array(), $children ? array() : $value),
+        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => $label)),
+            $el('dd', trim('col-sm-8 ' . $class . ($children ? '' : ' pg-field-value')), $name, $children ? $value : array(), $children ? array() : $value),
+        )),
     );
 };
 $bound = function ($sample, $field) use ($bind) {
@@ -777,6 +779,7 @@ $enquiry_widgets = array(
                 $detail(lang('Client'), '', lang('Client'), $client_name(), true),
                 $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
                 $detail(lang('Drawings and Photos'), 'text-break', lang('Drawings and Photos'), array(
+                    $span('site-survey.pdf', 'pg-field-value d-none', lang('Value'), $bind('drawings')),
                     $link('site-survey.pdf', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'drawings', 'text' => 'drawings__file_name'))),
                 ), true),
