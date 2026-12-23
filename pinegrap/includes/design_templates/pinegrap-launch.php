@@ -145,6 +145,8 @@ $launch_fonts = array(
 // except the swatches: they show the phone's own finishes. A tint mixed
 // with color-mix() comes after a plain fallback.
 $launch_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:-.02em;--pg-heading-line-height:1.1}',
@@ -212,7 +214,7 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.2.1',
+    'version'     => '2.2.2',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',

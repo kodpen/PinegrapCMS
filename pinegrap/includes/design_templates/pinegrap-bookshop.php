@@ -3668,7 +3668,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.6.1',
+    'version'     => '1.6.2',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

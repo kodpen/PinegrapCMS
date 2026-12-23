@@ -258,6 +258,8 @@ function _test_news_own_css()
 	foreach ($source['rules'] as $rule) {
 		$css = str_replace($rule . "\n", '', $css);
 	}
+	// The rules every template shares have a test of their own.
+	$css = str_replace(pg_design_template_large_text_css() . "\n", '', $css);
 	return $css;
 }
 

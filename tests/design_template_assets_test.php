@@ -224,10 +224,11 @@ function test_design_template_assets_user_styles_entry()
 	pg_assert_same(lang('User Styles'), $entry['name'], 'named as the editor names it');
 	pg_assert_same(true, $entry['enabled'], 'enabled');
 	pg_assert_same(false, $entry['locked'], 'not locked');
-	pg_assert_same(pg_designer_block_css($names) . ".news-band { gap: 1rem; }\n", $entry['content'], 'block rules, then the template\'s own');
+	$shared = pg_design_template_large_text_css() . "\n";
+	pg_assert_same(pg_designer_block_css($names) . ".news-band { gap: 1rem; }\n" . $shared, $entry['content'], 'block rules, the template\'s own, then the ones every template shares');
 
 	$plain = json_decode(pg_design_template_user_styles($names), true);
-	pg_assert_same(pg_designer_block_css($names), $plain[0]['content'], 'without own rules the content is the block rules alone');
+	pg_assert_same(pg_designer_block_css($names) . $shared, $plain[0]['content'], 'without own rules the block rules, then the shared ones');
 }
 
 function test_design_template_assets_install_adds_framework_rows()
