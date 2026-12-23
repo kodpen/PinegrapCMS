@@ -62,13 +62,14 @@ define('PG_BASE_MOVE_SETTLE_SECONDS', 10);
 /**
  * The parts of the move, in the order they run. A part joins the move by its
  * name here and its module base_move_<name>.php. The balances are first: a
- * request that needs one waits for it (pg_base_move_settle()).
+ * request that needs one waits for it (pg_base_move_settle()). The catalogue
+ * follows: until it is through the shop has the old figures.
  *
  * @return array  names
  */
 function pg_base_move_parts()
 {
-    return array('balances', 'orders', 'erp', 'catalogue');
+    return array('balances', 'catalogue', 'orders', 'erp');
 }
 
 /**
@@ -284,47 +285,48 @@ function pg_base_move_save_refusal($currency_id, array $values, array $kept = ar
 }
 
 /**
- * Removes the texts a part kept beside the record (config_text,
- * base_currency_move_<part>_<number>).
- *
- * @return bool
- */
-function pg_base_move_texts_forget()
-{
-    return db_q("DELETE FROM config_text WHERE name LIKE 'base\\_currency\\_move\\_%'") !== false;
-}
-
-/**
- * Whether what works out or records a price has to wait for the catalogue's
- * part (base_move_catalogue.php). Pure.
+ * Whether a move is open and a part of it not through. The measure for what
+ * must wait: 'catalogue' while prices may still be the old base's figures.
+ * Pure.
  *
  * @param array|null $move  the move's record
- * @param string     $base  the base this request counts in
- * @param string     $now   the base's code in the database
- * @return bool  true until the part is through, and in a request that began
- *               before the change of the base
+ * @param string     $part
+ * @return bool
  */
-function pg_base_move_catalogue_waits_for($move, $base, $now)
+function pg_base_move_part_open($move, $part)
 {
-    if (!is_array($move)) {
-        return false;
-    }
-
-    return (pg_base_move_is_open($move) && !array_key_exists('catalogue', $move['done']))
-        || ((pg_order_currency_code($base) === $move['old']) && (pg_order_currency_code($now) === $move['new']));
+    return pg_base_move_is_open($move) && !array_key_exists($part, $move['done']);
 }
 
 /**
- * pg_base_move_catalogue_waits_for() now: a supplier feed's recalculation
- * and the offer prices of the price history ask it.
+ * Whether work with prices has to wait: pg_base_move_part_open(), or the
+ * request began before the change of the base and still counts in the old
+ * one. Pure.
  *
+ * @param array|null $move
+ * @param string     $part
+ * @param string     $base  the base this request counts in
+ * @param string     $now   the base's code in the database
  * @return bool
  */
-function pg_base_move_catalogue_waits()
+function pg_base_move_waits_for($move, $part, $base, $now)
+{
+    return is_array($move) && (pg_base_move_part_open($move, $part)
+        || ((pg_order_currency_code($base) === $move['old']) && (pg_order_currency_code($now) === $move['new'])));
+}
+
+/**
+ * pg_base_move_waits_for() now. Asked with 'catalogue' by what sends, builds
+ * or works out prices, and with 'erp' where costs are read too.
+ *
+ * @param string $part
+ * @return bool
+ */
+function pg_base_move_waits($part = 'catalogue')
 {
     $move = pg_base_move_decode((string) pg_base_move_read());
 
-    return ($move !== null) && pg_base_move_catalogue_waits_for($move, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '',
+    return ($move !== null) && pg_base_move_waits_for($move, $part, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '',
         (string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1"));
 }
 
@@ -379,6 +381,13 @@ function pg_base_move_start($old, $new, $rate)
         return lang('The database is not ready for the move. Run the software upgrade, then try again.');
     }
 
+    // A copy left by an earlier move.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_copy.php');
+
+    if (!pg_base_move_copy_drop()) {
+        return lang('Query failed.');
+    }
+
     $places = array();
     $opened = pg_base_move_record($old, $new, $rate, time(), array());
 
@@ -386,6 +395,8 @@ function pg_base_move_start($old, $new, $rate)
         $place = call_user_func(pg_base_move_part_function($part, 'start'), $opened);
 
         if (!is_array($place)) {
+            pg_base_move_copy_drop();
+
             return is_string($place) ? $place : lang('Query failed.');
         }
 
@@ -859,7 +870,8 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS, $only = '')
 
     if ($ready === 'drop') {
         if (db_q("DELETE FROM config_text WHERE name = 'base_currency_move' AND value = ?", array($text)) && (mysqli_affected_rows(db::$con) === 1)) {
-            pg_base_move_texts_forget();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_copy.php');
+            pg_base_move_copy_drop();
             log_activity(pg_log_lang(array(
                 'string' => 'The move from {var:1} to {var:2} was given up: the base currency was not changed. No record was written.',
                 'vars' => array($move['old'], $move['new']),

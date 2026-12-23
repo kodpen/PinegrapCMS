@@ -8802,6 +8802,7 @@
     "The shop cannot move to {var:1}: its exchange rate is missing. Enter the rate, save the currency, then make it the base.": "Mağaza {var:1} para birimine taşınamıyor: döviz kuru eksik. Kuru girip para birimini kaydedin, sonra ana para birimi yapın.",
     "The shop door": "Dükkânın kapısı",
     "The shop is moving from {var:1} to {var:2}, and the accounting records are being carried over. Nothing can be saved in accounting until that is done; try again in a few minutes.": "Mağaza {var:1} para biriminden {var:2} para birimine geçiyor ve muhasebe kayıtları çevriliyor. Bu bitene kadar muhasebeye kayıt yapılamaz; birkaç dakika sonra yeniden deneyin.",
+    "The shop is moving to another base currency; the feeds are built when its prices are converted.": "Mağaza başka bir ana para birimine geçiyor; ürün akışları fiyatlar çevrilince oluşturulur.",
     "The shop is off in Site Settings: this widget draws nothing until it is on.": "Site Ayarları'nda mağaza kapalı: bu bileşen, açılana kadar hiçbir şey göstermez.",
     "The shop is switched off": "Mağaza kapalı",
     "The shop is switched off on this site.": "Bu sitede mağaza kapalı.",

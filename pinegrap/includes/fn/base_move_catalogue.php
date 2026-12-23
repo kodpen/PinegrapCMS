@@ -7,20 +7,9 @@
  * marketplace price rules and listings, the lines of open carts that keep
  * their own figure, and the price rules of variant sets.
  *
- * These amounts name no currency, and staff may save one while the job runs:
- * then it is in the new base already and must not get the rate again. So the
- * amounts are copied when the move is opened, before the new base is
- * written, and an amount is converted only while it is what the copy says.
- * A row that is not in the copy was made since. It is asked value by value:
- * a form posts back every amount of its row, so a row's date tells nothing
- * of the amounts nobody touched.
- *
- * The copy is kept in config_text, cut into texts named
- * base_currency_move_catalogue_<number>, each with the rows of one table:
- *   {"table": "products", "rows": [[<key>, <amount>, ...], ...]}
- * the amounts in the order of pg_base_move_catalogue_tables(), then the
- * second key column when the table has one. Planning a row twice is
- * harmless: once converted it is not what the copy says any more.
+ * These amounts name no currency and staff may save one while the job runs,
+ * so they are told by the copy taken when the move is opened
+ * (base_move_copy.php).
  *
  * What keeps a currency of its own is not touched: market prices, supplier
  * feeds, a marketplace's buybox. Nor is the price history; its rows are read
@@ -36,28 +25,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Bytes of one text of the copy (config_text keeps 65,535).
-define('PG_BASE_MOVE_CATALOGUE_BYTES', 60000);
-
-// Bytes of JSON the writes of one batch may take beside the rest of the
-// move's record.
-define('PG_BASE_MOVE_CATALOGUE_BATCH_BYTES', 48000);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_copy.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_orders.php');
 
 /**
- * The tables, in the order they are converted.
- *   key      the key column, 'id' when not named
- *   by       a second key column, for a table without a key of one column
- *   fixed    column => value every row has: written in the statement too
- *   amounts  columns with minor units
- *   text     column => 'tiers' or 'variants', a text with amounts inside
- *   read     column => expression it is read with
- *   from, where  a join and a condition for the rows
- *   max      the highest amount its columns keep
- *   touch    a column that gets the time of the write
+ * The tables, in the order they are converted, described as
+ * base_move_copy.php says; a text is 'tiers' or 'variants', and max is the
+ * highest amount the columns keep.
  *
+ * @param int $at  the moment of the move
  * @return array  table => description
  */
-function pg_base_move_catalogue_tables()
+function pg_base_move_catalogue_tables($at = 0)
 {
     return array(
         'products' => array('amounts' => array('price', 'compare_at_price', 'extra_shipping_cost'), 'max' => 2147483647, 'touch' => 'timestamp'),
@@ -79,26 +58,14 @@ function pg_base_move_catalogue_tables()
             'read' => pg_schema_has('marketplace_price_rules', 'step_unit') ? array('step' => 'IF(step_unit = 0, step, 0)') : array()),
         'marketplace_price_state' => array('key' => 'product_id', 'by' => 'account_id', 'amounts' => array('own_price', 'own_floor', 'robot_price', 'lost_price')),
         // Every other line is priced again when its cart is read. A cart in
-        // a market's currency, or with a payment started in the old base
-        // (base_move_orders.php), names its currency.
+        // a market's currency names it, and one with a payment started stays
+        // in the old base: the orders' part gives it the code.
         'order_items' => array('amounts' => array('price'), 'max' => 2147483647,
             'from' => 'order_items INNER JOIN orders ON orders.id = order_items.order_id LEFT JOIN products ON products.id = order_items.product_id',
-            'where' => "orders.status = 'incomplete' AND orders.charged_currency = '' AND (order_items.offer_id <> 0 OR products.selection_type = 'donation')"),
-        'product_groups' => array('text' => array('variant_price_rules' => 'variants')),
+            'where' => "orders.status = 'incomplete' AND orders.charged_currency = '' AND (order_items.offer_id <> 0 OR products.selection_type = 'donation')
+                AND NOT (orders.type <> 'local' AND " . pg_base_move_orders_paying_sql((int) $at) . ")"),
+        'product_groups' => array('text' => array('variant_price_rules' => 'variants'), 'digest' => array('variant_price_rules')),
     );
-}
-
-/**
- * The columns with an amount, those of one table in the copy's order. Pure.
- *
- * @param string $table
- * @return array
- */
-function pg_base_move_catalogue_columns($table)
-{
-    $about = pg_base_move_catalogue_tables()[$table];
-
-    return array_merge($about['amounts'] ?? array(), array_keys($about['text'] ?? array()));
 }
 
 /**
@@ -200,8 +167,7 @@ function pg_base_move_catalogue_variants($text, $rate, $code)
  *
  * @param string $table
  * @param array  $row   its columns now
- * @param array  $copy  the same columns when the move was opened; a rule
- *                      set's as its MD5
+ * @param array  $copy  the same columns in the copy; a rule set's as its MD5
  * @param array  $move  new, rate
  * @return array  was, set; kept (an amount was saved since the opening);
  *                broken (a text could not be read and stays)
@@ -212,7 +178,7 @@ function pg_base_move_catalogue_values($table, array $row, array $copy, array $m
     $values = array('was' => array(), 'set' => array(), 'kept' => false, 'broken' => false);
 
     foreach ($about['amounts'] ?? array() as $column) {
-        if ((int) $row[$column] !== (int) $copy[$column]) {
+        if ((string) $row[$column] !== (string) $copy[$column]) {
             $values['kept'] = true;
         } elseif ((int) $row[$column] !== 0) {
             $values['was'][$column] = (int) $row[$column];
@@ -238,7 +204,7 @@ function pg_base_move_catalogue_values($table, array $row, array $copy, array $m
             : pg_base_move_catalogue_variants($text, $move['rate'], $move['new']);
 
         // Both texts of a write are kept in the move's record.
-        if (($moved === null) || (strlen((string) json_encode(array($text, $moved))) > PG_BASE_MOVE_CATALOGUE_BATCH_BYTES / 2)) {
+        if (($moved === null) || (strlen((string) json_encode(array($text, $moved))) > PG_BASE_MOVE_COPY_BATCH_BYTES / 2)) {
             $values['broken'] = true;
             continue;
         }
@@ -279,232 +245,60 @@ function pg_base_move_catalogue_too_large($table, array $amounts, $rate)
 }
 
 /**
- * The rows of a table as the texts of the copy. Pure.
+ * Whether every amount of a row can be kept in the new base. Pure.
  *
  * @param string $table
- * @param array  $rows   lists: key, amounts, second key
- * @return array  texts
+ * @param array  $row
+ * @param array  $move  new, rate
+ * @return bool
  */
-function pg_base_move_catalogue_copy($table, array $rows)
-{
-    $head = '{"table":"' . $table . '","rows":[';
-    $texts = array();
-    $text = '';
-
-    foreach ($rows as $row) {
-        $row = (string) json_encode($row);
-
-        if (($text !== '') && (strlen($head) + strlen($text) + strlen($row) + 3 > PG_BASE_MOVE_CATALOGUE_BYTES)) {
-            $texts[] = $head . $text . ']}';
-            $text = '';
-        }
-
-        $text .= (($text === '') ? '' : ',') . $row;
-    }
-
-    if ($text !== '') {
-        $texts[] = $head . $text . ']}';
-    }
-
-    return $texts;
-}
-
-/**
- * Reads rows of a table with an amount.
- *
- * @param string     $table
- * @param array|null $keys  only these keys; null for all, the empty ones left
- *                          out
- * @return mysqli_result|null  each: the key as pg_key, the second as pg_by
- *                             ('' without one), the columns
- */
-function pg_base_move_catalogue_read($table, $keys = null)
+function pg_base_move_catalogue_fits($table, array $row, array $move)
 {
     $about = pg_base_move_catalogue_tables()[$table];
-    $select = array($table . "." . ($about['key'] ?? 'id') . " AS pg_key", (isset($about['by']) ? $table . "." . $about['by'] : "''") . " AS pg_by");
-    $where = isset($about['where']) ? array($about['where']) : array();
-    $any = array();
 
-    foreach (pg_base_move_catalogue_columns($table) as $column) {
-        $select[] = ($about['read'][$column] ?? $table . "." . $column) . " AS " . $column;
-        $any[] = $table . "." . $column . (isset($about['text'][$column]) ? " <> ''" : " <> 0");
+    if (pg_base_move_catalogue_too_large($table, array_intersect_key($row, array_flip($about['amounts'] ?? array())), $move['rate'])) {
+        return false;
     }
 
-    foreach ($about['fixed'] ?? array() as $column => $value) {
-        $where[] = $table . "." . $column . " = '" . e($value) . "'";
+    if (!in_array('tiers', $about['text'] ?? array(), true) || (($rungs = pg_base_move_catalogue_rungs($row['text_value'])) === null)) {
+        return true;
     }
 
-    $where[] = ($keys === null)
-        ? "(" . implode(" OR ", $any) . ")"
-        : $table . "." . ($about['key'] ?? 'id') . " IN (" . implode(', ', array_map('intval', $keys)) . ")";
-
-    $result = db_q("SELECT " . implode(', ', $select) . " FROM " . ($about['from'] ?? $table) . " WHERE " . implode(' AND ', $where)
-        . (($keys === null) ? " ORDER BY pg_by, pg_key" : ""));
-
-    return ($result instanceof mysqli_result) ? $result : null;
+    return (strlen((string) pg_base_move_catalogue_tiers($row['text_value'], $row['text_value'], $move['rate'], $move['new'])) <= 255)
+        && !pg_base_move_catalogue_too_large('offer_rules', array_column($rungs, 0), $move['rate']);
 }
 
 /**
- * Copies the amounts there are when the move is opened.
+ * Takes the copy when the move is opened.
  *
- * @param array $move  new, rate
- * @return array|string|null  the first place: n (the text), at (the row in
- *                            it), of (how many texts), history (price
- *                            history rows from this id on are later); a text
- *                            when an amount would not fit; null when a query
- *                            failed
+ * @param array $move  new, rate, at
+ * @return array|string|null  the first place: pg_base_move_copy_take(), and
+ *                            history (price history rows from this id on are
+ *                            later); a text when an amount would not fit;
+ *                            null when a query failed
  */
 function pg_base_move_catalogue_start(array $move)
 {
-    $texts = array();
+    $place = pg_base_move_copy_take('catalogue', pg_base_move_catalogue_tables($move['at']), function ($table, $row) use ($move) {
+        return pg_base_move_catalogue_fits($table, $row, $move);
+    });
 
-    foreach (pg_base_move_catalogue_tables() as $table => $about) {
-        if (!pg_schema_has($table)) {
-            continue;
-        }
-
-        $result = pg_base_move_catalogue_read($table);
-
-        if ($result === null) {
-            return null;
-        }
-
-        $rows = array();
-
-        while ($read = mysqli_fetch_assoc($result)) {
-            $row = array((int) $read['pg_key']);
-            $amounts = array();
-
-            foreach ($about['amounts'] ?? array() as $column) {
-                $amounts[] = ($read[$column] === null) ? null : (int) $read[$column];
-            }
-
-            $fits = !pg_base_move_catalogue_too_large($table, $amounts, $move['rate']);
-            $row = array_merge($row, $amounts);
-
-            foreach ($about['text'] ?? array() as $column => $kind) {
-                $row[] = ($kind === 'variants') ? md5((string) $read[$column]) : (string) $read[$column];
-
-                if ($kind === 'tiers') {
-                    $moved = (string) pg_base_move_catalogue_tiers($read[$column], $read[$column], $move['rate'], $move['new']);
-                    $fits = (strlen($moved) <= 255)
-                        && !pg_base_move_catalogue_too_large('products', array_column((array) pg_base_move_catalogue_rungs($read[$column]), 0), $move['rate']);
-                }
-            }
-
-            if (!$fits) {
-                return lang(array(
-                    'string' => 'The shop cannot move to {var:1}: at this rate an amount would be higher than what can be stored. Look at: {var:2}.',
-                    'vars' => array($move['new'], pg_base_move_catalogue_names()[$table]),
-                ));
-            }
-
-            if (isset($about['by'])) {
-                $row[] = (int) $read['pg_by'];
-            }
-
-            $rows[] = $row;
-        }
-
-        $texts = array_merge($texts, pg_base_move_catalogue_copy($table, $rows));
+    if (is_string($place)) {
+        return lang(array(
+            'string' => 'The shop cannot move to {var:1}: at this rate an amount would be higher than what can be stored. Look at: {var:2}.',
+            'vars' => array($move['new'], pg_base_move_catalogue_names()[$place]),
+        ));
     }
 
-    // One a move given up left behind.
-    if (!pg_base_move_texts_forget()) {
-        return null;
+    if (($place !== null) && pg_price_history_ready()) {
+        $place['history'] = (int) db_value("SELECT COALESCE(MAX(id), 0) + 1 FROM product_price_history");
     }
 
-    foreach ($texts as $key => $text) {
-        if (!pg_config_text_save('base_currency_move_catalogue_' . ($key + 1), $text)) {
-            return null;
-        }
-    }
-
-    return array(
-        'n' => 1,
-        'at' => 0,
-        'of' => count($texts),
-        'history' => pg_schema_has('product_price_history') ? (int) db_value("SELECT COALESCE(MAX(id), 0) + 1 FROM product_price_history") : 0,
-    );
+    return $place;
 }
 
 /**
- * The writes of rows of the copy, rows with the same values in one, as many
- * as fit the record. Pure.
- *
- * @param string $table
- * @param array  $rows   of the copy
- * @param array  $now    "key|second key" => the row's columns as they are; a
- *                       row deleted since is missing
- * @param array  $move
- * @param int    $time   the time of the write
- * @param int    $bytes  JSON the writes may take
- * @return array  writes, counts, taken (how many of the rows)
- */
-function pg_base_move_catalogue_writes($table, array $rows, array $now, array $move, $time, $bytes = PG_BASE_MOVE_CATALOGUE_BATCH_BYTES)
-{
-    $about = pg_base_move_catalogue_tables()[$table];
-    $columns = pg_base_move_catalogue_columns($table);
-    $writes = array();
-    $counts = array();
-    $size = 2;
-    $taken = 0;
-
-    foreach ($rows as $row) {
-        $id = (int) array_shift($row);
-        $by = isset($about['by']) ? array_pop($row) : '';
-
-        if (!isset($now[$id . '|' . $by])) {
-            $taken++;
-            continue;
-        }
-
-        $values = pg_base_move_catalogue_values($table, $now[$id . '|' . $by], array_combine($columns, $row), $move);
-
-        if ($values['set'] !== array()) {
-            $write = array('table' => $table, 'ids' => array(), 'was' => $values['was'], 'set' => $values['set']);
-
-            if (isset($about['key'])) {
-                $write['key'] = $about['key'];
-            }
-
-            if (isset($about['by']) || isset($about['fixed'])) {
-                $write['where'] = isset($about['by']) ? array($about['by'] => (int) $by) : $about['fixed'];
-            }
-
-            if (isset($about['touch'])) {
-                $write['set'][$about['touch']] = (int) $time;
-            }
-
-            $same = (string) json_encode($write);
-            $size += strlen((string) $id) + 1 + (isset($writes[$same]) ? 0 : strlen($same) + 1);
-
-            // The first row always goes in, or the place would never move.
-            if (($size > (int) $bytes) && ($taken > 0)) {
-                break;
-            }
-
-            $writes[$same] = $writes[$same] ?? $write;
-            $writes[$same]['ids'][] = $id;
-            $counts[$table] = ($counts[$table] ?? 0) + 1;
-        }
-
-        foreach (array('kept', 'broken') as $name) {
-            if ($values[$name]) {
-                $counts[$name] = ($counts[$name] ?? 0) + 1;
-            }
-        }
-
-        $taken++;
-    }
-
-    return array('writes' => array_values($writes), 'counts' => $counts, 'taken' => $taken);
-}
-
-/**
- * The next batch (base_move.php). A text of the copy is left only by a batch
- * that read nothing and had no row to try again: until then the record's
- * "again" is of that text's table.
+ * The next batch (base_move.php).
  *
  * @param array $move
  * @param array $place  pg_base_move_catalogue_start()
@@ -527,47 +321,9 @@ function pg_base_move_catalogue_plan(array $move, array $place, array $again, $l
         return pg_base_move_catalogue_end($move, $batch);
     }
 
-    $copy = json_decode((string) db_value("SELECT value FROM config_text WHERE name = 'base_currency_move_catalogue_" . (int) $place['n'] . "'"), true);
-
-    if (!is_array($copy)) {
-        return null;
-    }
-
-    // A key without its second one may name rows already converted too; those
-    // are not what the copy says any more. Rows not reached yet keep their turn.
-    $rows = ($again === array())
-        ? array_slice($copy['rows'], (int) $place['at'], max(1, (int) $limit))
-        : array_values(array_filter(array_slice($copy['rows'], 0, (int) $place['at']), function ($row) use ($again) {
-            return in_array((int) $row[0], $again, true);
-        }));
-
-    if ($rows === array()) {
-        $batch['place'] = array('n' => $place['n'] + 1, 'at' => 0) + $place;
-
-        return $batch;
-    }
-
-    $result = pg_base_move_catalogue_read($copy['table'], array_unique(array_column($rows, 0)));
-
-    if ($result === null) {
-        return null;
-    }
-
-    $now = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $now[$row['pg_key'] . '|' . $row['pg_by']] = $row;
-    }
-
-    // Rows tried again come alone and are not cut: they fitted before.
-    $built = pg_base_move_catalogue_writes($copy['table'], $rows, $now, $move, time(), ($again === array()) ? PG_BASE_MOVE_CATALOGUE_BATCH_BYTES : PHP_INT_MAX);
-
-    if ($again === array()) {
-        $batch['place']['at'] = (int) $place['at'] + $built['taken'];
-        $batch['counts'] = $built['counts'];
-    }
-
-    return array('writes' => $built['writes']) + $batch;
+    return pg_base_move_copy_plan('catalogue', pg_base_move_catalogue_tables($move['at']), $place, $again, $limit, function ($table, $row, $copy) use ($move) {
+        return pg_base_move_catalogue_values($table, $row, $copy, $move);
+    });
 }
 
 /**
@@ -629,6 +385,57 @@ function pg_base_move_catalogue_settle(array $prices, $currency, $move)
 }
 
 /**
+ * Whether the donation lines of a cart leaving a currency are still figures
+ * of the old base: a cart begun before the move, whose payment was started in
+ * it (the orders' part gave it the old code), goes back to be priced in the
+ * new one. The job left such a line alone. Pure.
+ *
+ * @param string     $from     the cart's charged currency until now
+ * @param string     $to       the one it gets, '' for the base
+ * @param int        $started  orders.order_date of the cart
+ * @param string     $base     the base this request counts in
+ * @param array|null $move     the move's record
+ * @return bool
+ */
+function pg_base_move_catalogue_cart_due($from, $to, $started, $base, $move)
+{
+    return is_array($move) && (pg_order_currency_code($from) === $move['old']) && (pg_order_currency_code($to) !== $move['old'])
+        && (pg_order_currency_code($base) === $move['new']) && ((int) $started <= (int) $move['at']);
+}
+
+/**
+ * Converts the donation lines of such a cart, whose price nobody works out
+ * again. Called once, by the request whose write took the old code off the
+ * cart.
+ *
+ * @param int    $order_id
+ * @param string $from
+ * @param string $to
+ * @return int  the lines converted
+ */
+function pg_base_move_catalogue_cart($order_id, $from, $to)
+{
+    $move = pg_base_move_decode((string) pg_base_move_read());
+    $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+    $converted = 0;
+
+    if (($move === null) || (pg_order_currency_code($from) !== $move['old'])
+        || !pg_base_move_catalogue_cart_due($from, $to, (int) db_value("SELECT order_date FROM orders WHERE id = '" . (int) $order_id . "'"), $base, $move)) {
+        return 0;
+    }
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.price
+        FROM order_items INNER JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "' AND products.selection_type = 'donation' AND order_items.price <> 0") as $line) {
+        $price = pg_market_cart_amount(pg_base_move_amount($line['price'], $move['rate'], $move['new']), (int) $order_id);
+        db_q("UPDATE order_items SET price = ? WHERE id = ? AND price = ?", array((string) $price, (string) $line['id'], (string) $line['price']));
+        $converted += max(0, (int) mysqli_affected_rows(db::$con));
+    }
+
+    return $converted;
+}
+
+/**
  * The last batches: the late prices, then what is worked out from the
  * catalogue is renewed and the copy goes. Every step may be made twice.
  *
@@ -679,7 +486,7 @@ function pg_base_move_catalogue_end(array $move, array $batch)
         return $batch;
     }
 
-    return pg_base_move_texts_forget() ? array('done' => true) + $batch : null;
+    return pg_base_move_copy_drop('catalogue') ? array('done' => true) + $batch : null;
 }
 
 /**

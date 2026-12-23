@@ -1636,7 +1636,9 @@ function pg_sales_watch_price_check($now)
 
     $now = (int) $now;
 
-    if (!$settings['price_error'] || ($settings['paused_until'] > $now)) {
+    // During a move to another base currency a price and a cost may be in two
+    // currencies, and a product closed for it.
+    if (!$settings['price_error'] || ($settings['paused_until'] > $now) || pg_base_move_waits('erp')) {
         return array();
     }
 

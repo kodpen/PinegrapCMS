@@ -443,7 +443,7 @@ function pg_supplier_feed_reprice_tick($deadline)
 {
     $file = pg_supplier_feed_rates_file();
 
-    if (!is_file($file) || pg_base_move_catalogue_waits()) {
+    if (!is_file($file) || pg_base_move_waits()) {
         return 0;
     }
 

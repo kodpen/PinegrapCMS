@@ -6,12 +6,13 @@ module: base_move
 
 ## How is a part added?
 - Its name in `pg_base_move_parts()` (the order they run in) and a module `base_move_<name>.php` with three functions:
-  - `pg_base_move_<name>_start($move)`: the first place, read when the move is opened (an upper id, so later rows are left out; for rows staff may save meanwhile a copy of the amounts, `base-currency-move-catalogue-job.md`). A text refuses the move with it, null with "Query failed."
+  - `pg_base_move_<name>_start($move)`: the first place, read when the move is opened (an upper id, so later rows are left out; for rows staff may save meanwhile a copy of the amounts, `base-currency-move-copy.md`). A text refuses the move with it, null with "Query failed."
   - `pg_base_move_<name>_plan($move, $place, $again, $limit)`: `writes` (each `table`, `ids`, `was`, `set`; `key` when the key column is not `id`; `where`, columns the rows are found by beside the key, for a key of two columns), `place`, `done`, `counts`; null when a read failed. It writes nothing. `$place` is `array()` for a part that joined after the move was opened.
   - `pg_base_move_<name>_log($move, $counts)`: its Site Log line, in `pg_log_lang()`.
 - A write may name its part in `extra`: `pg_base_move_<name>_extra($move, $write)` answers `column`, `token`, `text` (a line added in the same UPDATE, only to a row without the token) and `lock` (the row is written under the named lock `<lock><id>`, or tried again).
 - `$again` holds ids without their table: a part with several tables leaves one only after a batch that read nothing.
-- Balances run first; a part that others wait for goes before the long ones. ERP entries are refused until the `erp` part is through, so a later part goes after it.
+- Balances run first, then `catalogue`, as new sales are to wait for it (architect, 2026-12-23), then `orders` and `erp`. A part must not read what a later one writes: say so where it has to (`base-currency-move-catalogue-job.md`).
+- What has to wait for a part asks `pg_base_move_waits('<part>')`; the pure measure is `pg_base_move_part_open($move, '<part>')`.
 - A batch must fit 65,535 bytes of JSON: `PG_BASE_MOVE_BATCH` is 300 rows; rows with the same values share one write. A part whose rows have values of their own cuts the batch by its JSON (`pg_base_move_erp_writes()`).
 - An amount goes through `pg_base_move_amount($minor, $rate, $code)`: `round()`, whole units of a currency without decimals, never 0 from an amount that was not. A total is added up from its converted rows.
 

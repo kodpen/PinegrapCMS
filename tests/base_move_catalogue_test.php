@@ -33,7 +33,7 @@ function base_move_catalogue_test_values($table, array $row, array $copy, array 
 // An amount still as the copy has it is converted; none stays none.
 function test_base_move_catalogue_amounts()
 {
-	$values = base_move_catalogue_test_values('products', array('price' => '2400', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => 2400, 'compare_at_price' => null, 'extra_shipping_cost' => 0));
+	$values = base_move_catalogue_test_values('products', array('price' => '2400', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => '2400', 'compare_at_price' => null, 'extra_shipping_cost' => '0'));
 
 	pg_assert_same(array('price' => 2400), $values['was']);
 	pg_assert_same(array('price' => 1920), $values['set']);
@@ -46,12 +46,12 @@ function test_base_move_catalogue_amounts()
 // Value by value: a form posts back the amounts nobody touched.
 function test_base_move_catalogue_saved_meanwhile_stays()
 {
-	$values = base_move_catalogue_test_values('products', array('price' => '3000', 'compare_at_price' => '5000', 'extra_shipping_cost' => '700'), array('price' => 2400, 'compare_at_price' => 5000, 'extra_shipping_cost' => 0));
+	$values = base_move_catalogue_test_values('products', array('price' => '3000', 'compare_at_price' => '5000', 'extra_shipping_cost' => '700'), array('price' => 2400, 'compare_at_price' => '5000', 'extra_shipping_cost' => '0'));
 
 	pg_assert_same(array('compare_at_price' => 4000), $values['set'], 'the price and the new fee are of the new base');
 	pg_assert_same(true, $values['kept']);
 
-	$again = base_move_catalogue_test_values('products', array('price' => '1920', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => 2400, 'compare_at_price' => null, 'extra_shipping_cost' => 0));
+	$again = base_move_catalogue_test_values('products', array('price' => '1920', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => '2400', 'compare_at_price' => null, 'extra_shipping_cost' => '0'));
 	pg_assert_same(array(), $again['set'], 'a converted row planned again');
 }
 
@@ -95,38 +95,44 @@ function test_base_move_catalogue_variant_rules()
 }
 
 // The copy is cut into texts that fit config_text, each with its table.
-function test_base_move_catalogue_copy_is_cut()
+function test_base_move_copy_is_cut()
 {
 	$rows = array();
 
 	for ($id = 1; $id <= 9000; $id++) {
-		$rows[] = array($id, 2400 + $id, null, 0);
+		$rows[] = array($id, (string) (2400 + $id), null, '0');
 	}
 
-	$texts = pg_base_move_catalogue_copy('products', $rows);
+	$texts = pg_base_move_copy_texts('products', $rows);
 	$read = array();
 
 	pg_assert_true(count($texts) > 1);
 
 	foreach ($texts as $text) {
-		pg_assert_true(strlen($text) <= PG_BASE_MOVE_CATALOGUE_BYTES);
+		pg_assert_true(strlen($text) <= PG_BASE_MOVE_COPY_BYTES);
 		$copy = json_decode($text, true);
 		pg_assert_same('products', $copy['table']);
 		$read = array_merge($read, $copy['rows']);
 	}
 
 	pg_assert_same($rows, $read);
-	pg_assert_same(array(), pg_base_move_catalogue_copy('zones', array()));
+	pg_assert_same(array(), pg_base_move_copy_texts('zones', array()));
+}
+
+function base_move_copy_test_writes($table, array $rows, array $now, $bytes = PG_BASE_MOVE_COPY_BATCH_BYTES)
+{
+	return pg_base_move_copy_writes($table, pg_base_move_catalogue_tables()[$table], $rows, $now, function ($table, $row, $copy) {
+		return base_move_catalogue_test_values($table, $row, $copy);
+	}, 5000, $bytes);
 }
 
 // Rows with the same values share a write; an account's price names the
 // account beside the product; a batch ends where the record would be full.
-function test_base_move_catalogue_writes()
+function test_base_move_copy_writes()
 {
-	$move = base_move_catalogue_test_move();
-	$built = pg_base_move_catalogue_writes('erp_account_prices', array(
-		array(9, 500, 1), array(8, 500, 1), array(9, 500, 2), array(7, 500, 1),
-	), array('9|1' => array('price' => '500'), '8|1' => array('price' => '500'), '9|2' => array('price' => '500'), '7|1' => array('price' => '600')), $move, 5000);
+	$built = base_move_copy_test_writes('erp_account_prices', array(
+		array(9, '500', 1), array(8, '500', 1), array(9, '500', 2), array(7, '500', 1),
+	), array('9|1' => array('price' => '500'), '8|1' => array('price' => '500'), '9|2' => array('price' => '500'), '7|1' => array('price' => '600')));
 
 	pg_assert_same(2, count($built['writes']));
 	pg_assert_same(array(9, 8), $built['writes'][0]['ids']);
@@ -146,25 +152,20 @@ function test_base_move_catalogue_writes()
 	$now = array();
 
 	for ($id = 1; $id <= 300; $id++) {
-		$rows[] = array($id, 100000 + $id, 200000 + $id, 300000 + $id);
-		$now[$id . '|'] = array('price' => 100000 + $id, 'compare_at_price' => 200000 + $id, 'extra_shipping_cost' => 300000 + $id);
+		$rows[] = array($id, (string) (100000 + $id), (string) (200000 + $id), (string) (300000 + $id));
+		$now[$id . '|'] = array('price' => (string) (100000 + $id), 'compare_at_price' => (string) (200000 + $id), 'extra_shipping_cost' => (string) (300000 + $id));
 	}
 
-	$built = pg_base_move_catalogue_writes('products', $rows, $now, $move, 5000);
+	$built = base_move_copy_test_writes('products', $rows, $now);
 	pg_assert_true(($built['taken'] > 50) && ($built['taken'] < 300));
 	pg_assert_same($built['taken'], $built['counts']['products']);
-	pg_assert_true(strlen(json_encode($built['writes'])) <= PG_BASE_MOVE_CATALOGUE_BATCH_BYTES);
+	pg_assert_true(strlen(json_encode($built['writes'])) <= PG_BASE_MOVE_COPY_BATCH_BYTES);
 	pg_assert_same(5000, $built['writes'][0]['set']['timestamp'], 'a sync that reads what changed sees the product');
 	pg_assert_same(false, isset($built['writes'][0]['was']['timestamp']));
-	pg_assert_same(1, pg_base_move_catalogue_writes('products', $rows, $now, $move, 5000, 1)['taken']);
-}
+	pg_assert_same(1, base_move_copy_test_writes('products', $rows, $now, 1)['taken']);
 
-// A row deleted since the copy is passed over.
-function test_base_move_catalogue_deleted_row()
-{
-	$built = pg_base_move_catalogue_writes('zones', array(array(4, 100, 0, 0, 0)), array(), base_move_catalogue_test_move(), 5000);
-
-	pg_assert_same(array(array(), array(), 1), array($built['writes'], $built['counts'], $built['taken']));
+	$gone = base_move_copy_test_writes('zones', array(array(4, '100', '0', '0', '0')), array());
+	pg_assert_same(array(array(), array(), 1), array($gone['writes'], $gone['counts'], $gone['taken']), 'a row deleted since');
 }
 
 // What the columns could not keep refuses the move when it is opened.
@@ -192,24 +193,50 @@ function test_base_move_catalogue_late_prices()
 	pg_assert_same(array(array(5), array('price' => 3000), array('price' => 2400, 'timestamp' => 5000)), array($writes[0]['ids'], $writes[0]['was'], $writes[0]['set']));
 }
 
-// Feeds and the offer pass wait from the opening until the part is through,
+// What works with prices waits from the opening until the part is through,
 // and in a request that still counts in the old base.
-function test_base_move_catalogue_waits()
+function test_base_move_waits()
 {
 	$open = base_move_catalogue_test_move();
 	$through = base_move_catalogue_test_move(array('done' => array('catalogue' => array())));
 
-	pg_assert_same(true, pg_base_move_catalogue_waits_for($open, 'EUR', 'EUR'));
-	pg_assert_same(false, pg_base_move_catalogue_waits_for($through, 'EUR', 'EUR'));
-	pg_assert_same(true, pg_base_move_catalogue_waits_for($through, 'USD', 'EUR'));
-	pg_assert_same(false, pg_base_move_catalogue_waits_for(array('finished' => 9) + $through, 'USD', 'USD'), 'the base was set back by hand');
-	pg_assert_same(false, pg_base_move_catalogue_waits_for(null, 'USD', 'USD'));
+	pg_assert_same(true, pg_base_move_part_open($open, 'catalogue'));
+	pg_assert_same(false, pg_base_move_part_open($through, 'catalogue'));
+	pg_assert_same(true, pg_base_move_part_open($through, 'erp'), 'the price floor reads product costs');
+	pg_assert_same(false, pg_base_move_part_open(array('finished' => 9) + $open, 'catalogue'), 'a move finished before this part existed');
+	pg_assert_same(false, pg_base_move_part_open(null, 'catalogue'));
 
-	$parts = pg_base_move_parts();
-	pg_assert_same('erp', $parts[array_search('catalogue', $parts, true) - 1]);
+	pg_assert_same(true, pg_base_move_waits_for($open, 'catalogue', 'EUR', 'EUR'));
+	pg_assert_same(false, pg_base_move_waits_for($through, 'catalogue', 'EUR', 'EUR'));
+	pg_assert_same(true, pg_base_move_waits_for($through, 'catalogue', 'USD', 'EUR'));
+	pg_assert_same(false, pg_base_move_waits_for(array('finished' => 9) + $through, 'catalogue', 'USD', 'USD'), 'the base was set back by hand');
+	pg_assert_same(false, pg_base_move_waits_for(null, 'catalogue', 'USD', 'USD'));
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
-	pg_assert_true(strpos($source, 'pg_base_move_catalogue_waits()') !== false);
+	pg_assert_same(array('balances', 'catalogue', 'orders', 'erp'), pg_base_move_parts());
+}
+
+// Every way a price leaves the shop asks before it reads one.
+function test_base_move_sends_wait()
+{
+	$asks = array(
+		'includes/api/outbound/sync.php' => array('function mp_sync_push(' => "pg_base_move_waits('erp')", 'function mp_sync_buybox(' => "pg_base_move_waits('erp')"),
+		'includes/fn/sales_watch.php' => array('function pg_sales_watch_price_check(' => "pg_base_move_waits('erp')"),
+		'includes/fn/product_feeds.php' => array('function pg_product_feed_refresh(' => 'pg_base_move_waits()'),
+		'includes/fn/supplier_feed_choice.php' => array('function pg_supplier_feed_reprice_tick(' => 'pg_base_move_waits()'),
+		'includes/fn/price_history.php' => array('function pg_price_history_offer_pass_due(' => 'pg_base_move_waits()'),
+		'includes/fn/parasut.php' => array('function parasut_sync_product(' => 'pg_base_move_waits()'),
+		'mailchimp.php' => array('function mailchimp_sync(' => 'pg_base_move_waits()'),
+	);
+
+	foreach ($asks as $file => $functions) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		foreach ($functions as $function => $call) {
+			$body = substr($source, (int) strpos($source, $function));
+			$end = strpos($body, "\n}");
+			pg_assert_true(strpos(substr($body, 0, $end), $call) !== false, $file . ' ' . $function);
+		}
+	}
 }
 
 // A history row of the old base is read at the move's rate.
@@ -248,4 +275,28 @@ function test_base_move_catalogue_request_of_the_old_base()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/price_history.php');
 	pg_assert_true(strpos($source, 'pg_base_move_catalogue_settle($changes, $currency, $move)') !== false);
+}
+
+// The lines of a cart with a payment started are left by the very condition
+// the orders' part marks the cart by.
+function test_base_move_catalogue_paying_carts()
+{
+	$sql = pg_base_move_orders_paying_sql(100000);
+
+	pg_assert_true(strpos($sql, 'orders.transaction_id') !== false);
+	pg_assert_true(strpos(pg_base_move_catalogue_tables(100000)['order_items']['where'], "NOT (orders.type <> 'local' AND " . $sql . ')') !== false);
+}
+
+// A cart that waited for a payment in the old base and is priced again.
+function test_base_move_catalogue_cart_leaves_the_old_base()
+{
+	$move = base_move_catalogue_test_move();
+
+	pg_assert_same(true, pg_base_move_catalogue_cart_due('USD', '', 900, 'EUR', $move));
+	pg_assert_same(true, pg_base_move_catalogue_cart_due('USD', 'GBP', 900, 'EUR', array('finished' => 2000) + $move), 'long after the job');
+	pg_assert_same(false, pg_base_move_catalogue_cart_due('', 'GBP', 900, 'EUR', $move), 'the job converts it');
+	pg_assert_same(false, pg_base_move_catalogue_cart_due('GBP', '', 900, 'EUR', $move));
+	pg_assert_same(false, pg_base_move_catalogue_cart_due('USD', '', 1001, 'EUR', $move), 'a cart begun after, in a market with that currency');
+	pg_assert_same(false, pg_base_move_catalogue_cart_due('USD', '', 900, 'USD', $move), 'the base was set back');
+	pg_assert_same(false, pg_base_move_catalogue_cart_due('USD', '', 900, 'EUR', null));
 }

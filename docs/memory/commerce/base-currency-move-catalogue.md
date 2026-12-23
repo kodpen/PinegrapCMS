@@ -10,7 +10,7 @@ Rows as in the count, `base-currency-amounts-catalogue.md`; the rule is the owne
 - An account's own prices; a booking's fee and deposit.
 - An offer's amounts and thresholds and the lower bounds in its tier text, not percentages.
 - The fees of shipping methods, zones and tables and their "over this amount" thresholds; a package's cost.
-- In a marketplace's price rules the fixed amount and a step that is an amount; a listing's own price and floor.
+- In a marketplace's price rules the fixed amount and a step that is an amount; a listing's own price and floor, the robot's price and the last lost one.
 
 ## What is not touched?
 - What carries its own currency: market prices, the fixed amount of a supplier rule, a supplier's purchase figures.

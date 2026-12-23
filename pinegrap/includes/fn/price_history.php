@@ -783,7 +783,7 @@ function pg_price_history_offer_pass_due()
 
     // While the shop moves to another base currency a price not carried over
     // yet would be recorded as one that applied in the new base.
-    return pg_price_history_offer_pass_due_at($state, time()) && !pg_base_move_catalogue_waits();
+    return pg_price_history_offer_pass_due_at($state, time()) && !pg_base_move_waits();
 }
 
 /**
