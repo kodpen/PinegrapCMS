@@ -200,3 +200,40 @@ function test_panel_worker_is_named_more_than_it_draws()
 	pg_assert_same(20, PG_PUSH_PENDING_MAX);
 	pg_assert_contains('count($array) >= PG_PUSH_PENDING_MAX', pg_test_function_source('pg_panel_push_pending'));
 }
+
+// -- a tapped banner ----------------------------------------------------------
+
+function test_panel_worker_tap_reads_the_bell_row()
+{
+	$r = _panel_worker_node('
+		var tap = async function (id) {
+			W.posts = []; W.opened = [];
+			await fire("notificationclick", {notification: {close: function () {}, data: {id: id, url: "view_order.php?id=7"}}});
+			return {posts: W.posts.slice(), opened: W.opened};
+		};
+		W.answers = {session_token: {status: "success", data: {token: "T1"}}, edit_notifications: {status: "success"}};
+		out = {bell: await tap("12"), chat: await tap("chat-5"), generic: await tap(undefined)};
+		W.answers = {};
+		out.signed_out = await tap("12");
+		W.answers.push_pending = {status: "success", data: [{id: "12", tag: "a", title: "N", timestamp: 1, url: "view_order.php?id=7"}]};
+		await fire("push", {data: null});
+		out.data = W.shown[0].data;');
+
+	if (_panel_worker_ran($r)) {
+		$open = array('https://site.example/pinegrap/view_order.php?id=7');
+
+		pg_assert_same(array(
+			array('action' => 'session_token'),
+			array('action' => 'edit_notifications', 'do_action' => 'mark_read', 'id' => 12, 'token' => 'T1'),
+		), $r['bell']['posts']);
+		pg_assert_same($open, $r['bell']['opened']);
+
+		pg_assert_same(array(), $r['chat']['posts'], 'a conversation is read by its own screen');
+		pg_assert_same(array(), $r['generic']['posts']);
+
+		pg_assert_same(array('session_token'), array_column($r['signed_out']['posts'], 'action'));
+		pg_assert_same($open, $r['signed_out']['opened'], 'the page opens all the same');
+
+		pg_assert_same(array('url' => 'view_order.php?id=7', 'id' => '12'), $r['data'], 'a drawn banner knows its row');
+	}
+}

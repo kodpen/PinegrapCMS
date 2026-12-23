@@ -320,7 +320,7 @@ function showNotifications(items) {
             tag: item.tag || ('pg-' + (item.id || 'panel')),
             renotify: true,
             timestamp: item.timestamp ? (item.timestamp * 1000) : Date.now(),
-            data: { url: item.url || 'welcome.php' }
+            data: { url: item.url || 'welcome.php', id: item.id }
         };
 
         if (item.icon) {
@@ -345,6 +345,10 @@ self.addEventListener('notificationclick', function (event) {
 
     var target = safeTarget(event.notification.data && event.notification.data.url);
 
+    // Beside the opening, which must not wait: the browser lets a tap open a
+    // window for a moment only.
+    event.waitUntil(readRow(event.notification.data && event.notification.data.id));
+
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
 
@@ -360,6 +364,19 @@ self.addEventListener('notificationclick', function (event) {
         })
     );
 });
+
+// A tapped banner is its bell row opened, so the row is read, as from the
+// bell; no other device then goes on counting it. A conversation of the chat
+// ("chat-5") is read by its own screen, the fixed notice names no row.
+function readRow(id) {
+    if (!/^[1-9][0-9]*$/.test(String(id))) {
+        return Promise.resolve(null);
+    }
+
+    return writePanel({ action: 'edit_notifications', do_action: 'mark_read', id: Number(id) }).catch(function () {
+        return null;
+    });
+}
 
 // The address a notification carries comes from the server, but it travels
 // through the push service, so it is treated as untrusted here: anything that
