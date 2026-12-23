@@ -234,6 +234,18 @@ header('Content-Type: text/html; charset=utf-8');
     .actions{max-width:820px;margin:0 auto 1rem;text-align:right}
     .actions button{background:#0d6efd;color:#fff;border:0;padding:.55rem 1.25rem;border-radius:.35rem;font-size:.95rem;cursor:pointer}
     .actions button:hover{background:#0b5ed7}
+    /* On a phone the headings of a longer language would push the Total
+       column out of the card. */
+    @media screen and (max-width:600px){
+        body{padding:.75rem}
+        .invoice{padding:1rem}
+        .addrs{flex-wrap:wrap;gap:1rem}
+        .addrs .col{flex-basis:45%}
+        th{font-size:.65rem;padding:.5rem .2rem}
+        td{font-size:.85rem;padding:.65rem .2rem}
+        .totals{width:100%;max-width:none}
+        .totals .row{gap:1rem}
+    }
     @media print{
         body{padding:0;background:#fff}
         .invoice{box-shadow:none;padding:1rem;max-width:none}

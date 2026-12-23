@@ -41,3 +41,12 @@ function test_order_invoice_print_names_a_product_in_the_visitors_language()
 
 	pg_assert_same(2, substr_count($source, "pg_tr_data_text((string)\$it['short_description'])"), 'the lines charged today and the later ones');
 }
+
+// A longer language (German) pushed the Total column out of the card on a
+// phone; the page has a rule for narrow screens.
+function test_order_invoice_print_fits_a_phone()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_invoice_print.php');
+	pg_assert_true(preg_match('~@media screen and \(max-width:600px\)\{(.*?)\n    \}~s', $src, $rule) === 1, 'a rule for narrow screens');
+	pg_assert_true(strpos((string) ($rule[1] ?? ''), '.totals{width:100%') !== false, 'the totals take the full width');
+}
