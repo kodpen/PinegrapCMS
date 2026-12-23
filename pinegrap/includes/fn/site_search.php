@@ -310,7 +310,118 @@ function pg_search_fulltext_items($sql, array $params)
     $items = array();
     while ($row = mysqli_fetch_assoc($result)) $items[] = $row;
     mysqli_free_result($result);
-    return $items;
+    return pg_search_items_open($items);
+}
+
+/**
+ * The record a search_items row's address names below its page: array('code'
+ * => reference code) for ?r=, array('name' => address name) for
+ * <page>/<name>, null for any other address (the page itself, an event, a
+ * file). Pure.
+ *
+ * @param string $url       search_items.url
+ * @param string $page_name the name of the row's page
+ * @return array|null
+ */
+function pg_search_item_record($url, $page_name)
+{
+    $url = (string) $url;
+    $code = pg_search_index_record_code($url);
+    if ($code !== '') return array('code' => $code);
+    $base = encode_url_path((string) $page_name) . '/';
+    if ((string) $page_name === '' || strpos($url, $base) !== 0) return null;
+    $name = (string) substr($url, strlen($base));
+    if ($name === '' || strpbrk($name, '/?#') !== false) return null;
+    return array('name' => mb_strtolower(rawurldecode($name), 'UTF-8'));
+}
+
+/**
+ * The rows of a search whose record can still be opened: a row naming a
+ * record of a page in $open stays only when that record is listed there.
+ * Rows of other pages stay. Pure.
+ *
+ * @param array $items   search_items rows with 'url' and 'page_id'
+ * @param array $names   page id => page name
+ * @param array $open    page id => array('codes' => code => true,
+ *                       'names' => address name => true)
+ * @return array
+ */
+function pg_search_items_keep_open(array $items, array $names, array $open)
+{
+    $out = array();
+    foreach ($items as $item) {
+        $page_id = isset($item['page_id']) ? (int) $item['page_id'] : 0;
+        if (isset($open[$page_id], $names[$page_id])) {
+            $record = pg_search_item_record(isset($item['url']) ? $item['url'] : '', $names[$page_id]);
+            if (isset($record['code']) && !isset($open[$page_id]['codes'][$record['code']])) continue;
+            if (isset($record['name']) && !isset($open[$page_id]['names'][$record['name']])) continue;
+        }
+        $out[] = $item;
+    }
+    return $out;
+}
+
+/**
+ * The rows of a search without the records deleted, taken off the site or
+ * filtered out of their record page since the index was built: the index
+ * lets them go only with its next full pass, a day later at most, and until
+ * then the row led to "not found". Read for the pages built in the visual
+ * editor whose record view names the records, one query a view; an earlier
+ * address name still counts, as its address answers with a redirect.
+ *
+ * @param array $items search_items rows
+ * @return array
+ */
+function pg_search_items_open(array $items)
+{
+    $page_ids = array();
+    foreach ($items as $item) {
+        if (!empty($item['page_id'])) $page_ids[(int) $item['page_id']] = (int) $item['page_id'];
+    }
+    if (!$page_ids || !function_exists('pg_sw_page_widgets')) return $items;
+
+    $names = array();
+    foreach (db_items("SELECT page_id, page_name FROM page WHERE page_type = 'standard' AND page_id IN (" . implode(',', $page_ids) . ")") as $page) {
+        $names[(int) $page['page_id']] = (string) $page['page_name'];
+    }
+
+    $asked = array();
+    foreach ($items as $item) {
+        $page_id = isset($item['page_id']) ? (int) $item['page_id'] : 0;
+        $record = isset($names[$page_id]) ? pg_search_item_record($item['url'], $names[$page_id]) : null;
+        if (isset($record['code'])) $asked[$page_id]['codes'][$record['code']] = "'" . e($record['code']) . "'";
+        if (isset($record['name'])) $asked[$page_id]['names'][$record['name']] = "'" . e($record['name']) . "'";
+    }
+
+    $open = array();
+    foreach ($asked as $page_id => $wanted) {
+        foreach (pg_sw_page_widgets($page_id) as $widget) {
+            if (!isset($widget['cfg']['regionType']) || $widget['cfg']['regionType'] !== 'form_item_view') continue;
+            $form_page_id = pg_sw_form_widget_form_page_id($widget['cfg']);
+            if ($form_page_id <= 0) continue;
+            if (!isset($open[$page_id])) $open[$page_id] = array('codes' => array(), 'names' => array());
+
+            $filter = pg_sw_record_filter_clause($form_page_id, pg_sw_record_view_filters($widget['cfg']), $page_id, true);
+            $where = "forms.page_id = '" . (int) $form_page_id . "' AND forms.complete = 1";
+            $match = array();
+            if (!empty($wanted['codes'])) $match[] = 'forms.reference_code IN (' . implode(',', $wanted['codes']) . ')';
+            if (!empty($wanted['names'])) $match[] = 'forms.address_name IN (' . implode(',', $wanted['names']) . ')';
+            foreach (db_items("SELECT forms.reference_code, forms.address_name FROM forms " . $filter['join'] . "
+                WHERE $where AND (" . implode(' OR ', $match) . ')' . $filter['where']) as $row) {
+                $open[$page_id]['codes'][(string) $row['reference_code']] = true;
+                $open[$page_id]['names'][mb_strtolower((string) $row['address_name'], 'UTF-8')] = true;
+            }
+            if (!empty($wanted['names']) && function_exists('pg_record_old_address_ready') && pg_record_old_address_ready()) {
+                foreach (db_items("SELECT form_old_address.address_name FROM form_old_address
+                    INNER JOIN forms ON forms.id = form_old_address.form_id AND forms.page_id = form_old_address.page_id " . $filter['join'] . "
+                    WHERE $where AND form_old_address.address_name IN (" . implode(',', $wanted['names']) . ')' . $filter['where']) as $row) {
+                    $open[$page_id]['names'][mb_strtolower((string) $row['address_name'], 'UTF-8')] = true;
+                }
+            }
+        }
+    }
+
+    return $open ? pg_search_items_keep_open($items, $names, $open) : $items;
 }
 
 /**
