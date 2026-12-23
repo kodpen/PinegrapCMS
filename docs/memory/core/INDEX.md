@@ -184,7 +184,7 @@
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
 - helper-fixes-2026-11.md: Order status stage of negated words, plain-text mail entities, responsive images with quotes inside values, short link names after leading spaces: what each helper does now
 - ics-text-pair.md: One escape and one fold for every calendar file (.ics): pg_ics_text() and pg_ics_fold() in includes/fn/ics_text.php; what they clean, who calls them, why each caller loads the module itself
-- import-cell-reader.md: The one reader of a file's cells (pg_import_cell_date(), _time(), _number()) behind the Data tables' file import and Import Submitted Forms: the site's date order, thousands marks, what each side adds
+- import-cell-reader.md: The one reader of a file's cells (pg_import_cell_date(), _time(), _number()) behind the Data tables' file import and Import Submitted Forms: the site's date order, thousands marks, what each side adds [decision: decisions-made-product-295.md]
 - import-contacts-hunt.md: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean
 - import-users-hunt.md: Bug hunt of Import Users (2026-12-11): long e-mail addresses, contact cells changed without a word, a file without rows, what read clean; a refused file keeps the role, rights and groups
 - import-users-opt-in.md: The opt-in status of the contact Import Users makes: the rule, switch, consent record and result of Import Contacts, from the same functions; the contact's audit line (#17935) [decision: decisions-made-product-287.md]
@@ -210,7 +210,7 @@
 - lang-pack-spanish.md: The Spanish panel pack: offered since 2026.11.0 as "Español", its key count, the top-up of later keys, which word was chosen where two competed, English keys with two senses [decision: decisions-made-product-277.md]
 - lang-pack-translating.md: How a session translates a piece of a panel language pack: lang_pack.php --count/--missing/--check, writing with tr_add.php --lang, the rules a wording keeps, what check_lang.php fails on [decision: decisions-made-product-277.md]
 - lang-placeholders.md: How lang() fills {var:N}, its case modifiers and {suffix}: one strtr() pass, values never re-scanned, plain {var} left for JavaScript
-- language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it
+- language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it [decision: decisions-made-product-295.md]
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
@@ -396,7 +396,7 @@
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
-- submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher) and why a blank address never matches [decision: decisions-made-product-291.md]
+- submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher) and why a blank address never matches [decision: decisions-made-product-291.md, decisions-made-product-295.md]
 - translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns
 - translated-site-visit-hunt.md: Bug hunt of a whole visit in a site's second language (2026-12-22, #17905): script screens, mailed links, redirects, switcher send_to, installed texts; what read clean, what was left [decision: decisions-made-product-284.md]

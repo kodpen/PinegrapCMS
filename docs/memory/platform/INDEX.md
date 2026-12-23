@@ -157,7 +157,7 @@
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
 - folder-access-readers-hunt.md: Bug hunt of folder access types in the site readers other than get_page.php (2026-12-15): classic gallery albums, search page message, if tag; what read clean
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
-- form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213)
+- form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213) [decision: decisions-made-product-294.md]
 - form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads.
 - form-upload-folder-fallback.md: Where a form files an upload or a signature when its chosen folder is in the Recycle Bin or deleted: pg_cf_upload_folder(), the folder it came from, the private "Form uploads" folder
 - front-visitor-missing-keys.md: Front-end paths a visitor reaches must not read session, property or row keys unguarded (form list feed and comment form included): the warning prints before the DOCTYPE
@@ -247,7 +247,7 @@
 - install-owed-panel.md: A design template stays owed while its note waits (the state and continue_id are kept, a cut last request gets a new key); the panel sends an administrator once a session to the installer's owed run
 - install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
 - install-region-currencies.md: A new site starts with its base currency only (tr TRY, default USD, the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
-- install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md]
+- install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
@@ -594,7 +594,7 @@
 - updated-while-open-hunt.md: Pages, forms and payments open while the software is updated (PR #18216): what the old page, the gap before the upgrade steps and a second updater did, what was fixed, what read clean, what is left
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
 - upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
-- upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422
+- upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422 [decision: decisions-made-product-294.md]
 - upload-limits-and-empty-post.md: Why an empty $_POST is an error (post_max_size), pg_post_body_discarded(), pg_upload_limits() three ceilings, batching uploads, checking $_FILES error codes, the import screens' refusal helpers.
 - upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
 - vendor-api-client-hunt.md: Bug hunt of the Kodpen API client on the site's side (vendor_api.php, license_check(), the release check): what was fixed, what read clean, what was left

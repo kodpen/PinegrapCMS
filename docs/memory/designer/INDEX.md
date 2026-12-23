@@ -1506,6 +1506,7 @@
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.
+- signature-typed-name.md: Signing a signature form field by typing the name instead of drawing: what is posted, the server-drawn picture, what the strokes column holds, allowed letters, where "not drawn" is said. [decision: here]
 - site-banner.md: The home page's banner of a "Describe it" run (SC6b): drawn by Pinegrap AI on the Artifact Canvas when it may draw, kept in the "Photos" folder; otherwise the free photo stays
 - site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part [decision: here]
 - site-kit-publish.md: What a run's site kit sets up beyond its tabs (SC3b): sign-in region and cart link in the header, the contact form on the plan's contact page, the switches at Publish
