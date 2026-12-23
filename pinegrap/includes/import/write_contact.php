@@ -16,8 +16,9 @@
  * - An item carrying its row's cells (data.columns, Wix's contacts file,
  *   whose headings no page lists) is read with the pairs of the import's
  *   plan step (contact_<part> => col_<n>).
- * - Undo deletes the contact as the contact list does, unless a user account
- *   or an order points at it since: then it stays and the report names it.
+ * - Undo deletes the contact as the contact list does, unless a user account,
+ *   an ERP account or an order points at it since: then it stays and the
+ *   report names it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -341,10 +342,10 @@ function pg_import_unwrite_contact($contact_id)
         return true;
     }
 
-    $held = (int) db_value("SELECT COUNT(*) FROM user WHERE user_contact = '" . $contact_id . "'")
-        + (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "'");
-
-    if ($held > 0) {
+    // The rule of every contact delete (a user account's own contact, one an
+    // ERP account is linked to), and a contact that ordered since.
+    if (pg_contact_delete_refusals(array($contact_id))
+        || ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "'") > 0)) {
         return array('kept' => pg_contact_heading_name($row));
     }
 

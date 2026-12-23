@@ -21,4 +21,4 @@ module: importers
 - Key `shopify:customer:<id>` (the leading apostrophe dropped), else by address, else by line. The default address is the business address (the older `Address1`… columns are read too), `Phone` the mobile, `Note` the description.
 - An address a contact holds already is skipped and named; nothing is overwritten. Values are cut to the `contacts` column lengths (`SHOW COLUMNS`, as `import_contacts.php`).
 - `opt_in` is "Accepts Email Marketing" (or the older "Accepts Marketing"); a consent log line records it granted or refused, source `import`, no IP. Each tag is a contact group found by name or made (not removed by undo); the joins are announced once a group at the end of each run slice (`core/contact-import-group-joins.md`).
-- Undo deletes the contact, its group links and `opt_in` rows as the contact list does, unless a user account (`user_contact`) or an order points at it: then it is Kept in the report.
+- Undo deletes the contact, its group links and `opt_in` rows as the contact list does, unless a user account (`user_contact`), an ERP account or an order points at it: then it is Kept in the report.
