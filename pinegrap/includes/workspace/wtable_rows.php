@@ -1141,7 +1141,7 @@ function ws_wtable_row_update_cells_check($viewer, $table, $row, $input)
     }
 
     $key = ws_wtable_key_cells_refusal((int) $table['id'], $columns,
-        ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells'] ?? null), $cells['cells']), (int) $row['id']);
+        ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells'] ?? null), $cells['cells']), (int) $row['id'], ws_wtable_cells_decode($row['cells'] ?? null));
 
     if ($key === null) {
         $key = ws_wtable_link_cells_refusal($viewer, $columns, $cells['cells'], ws_wtable_cells_decode($row['cells'] ?? null));

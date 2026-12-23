@@ -282,3 +282,32 @@ function test_workspace_wtable_year_rollup_unfit_is_empty()
 	pg_assert_contains('with conditions', ws_wtable_rollup_label($customers['2'], 'Jobs', $orders));
 	pg_assert_contains('no longer fits', ws_wtable_rollup_label($customers['2'], 'Jobs', array('5' => $orders['5'])));
 }
+
+// The key of a written row: its own key asks for no other row; a new row's
+// is held against keys read once, a row changed or gone since included.
+function test_workspace_wtable_year_key_check_reads_once()
+{
+	$run = ws_wtable_year_test_run(<<<'PHP'
+$column(4, 'text', array('key' => true));
+$columns = ws_wtable_columns(7);
+for ($i = 1; $i <= 50; $i++) { $GLOBALS['rows'][$i] = array(1, array('4' => 'K' . $i)); }
+$ask = function ($key, $row_id = 0, $old = null) use ($columns) {
+	$before = $GLOBALS['cells_read'];
+	$refused = ws_wtable_key_cells_refusal(7, $columns, array('4' => $key), $row_id, $old);
+	return array($refused ? $refused['errors']['4'] : '', $GLOBALS['cells_read'] - $before);
+};
+$out = array('own' => $ask('k3 ', 3, array('4' => 'K3')), 'new' => $ask('K51'), 'taken' => $ask('k7'));
+$GLOBALS['rows'][7] = array(2, array('4' => 'Other'));
+unset($GLOBALS['rows'][8]);
+$GLOBALS['rows'][60] = array(1, array('4' => 'K60'));
+$out += array('freed' => $ask('K7'), 'gone' => $ask('K8'), 'added' => $ask('K60'), 'empty' => $ask(null), 'emptied' => $ask(null, 3, array('4' => 'K3')));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('own' => array('', 0), 'new' => array('', 50), 'taken' => array('duplicate_key', 0), 'freed' => array('', 2), 'gone' => array('', 0),
+		'added' => array('duplicate_key', 0), 'empty' => array('key_empty', 0), 'emptied' => array('key_empty', 0)), $run);
+}
