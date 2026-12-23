@@ -1077,7 +1077,7 @@ $event_card = function () use ($el, $span, $para, $col, $bind, $date_box) {
         $el('article', 'card h-100 border-0 shadow-sm', lang('Event Card'), array(
             $el('div', 'card-body d-flex gap-3', lang('Card Body'), array(
                 $date_box('align-self-start'),
-                $el('div', '', lang('Event Details'), array(
+                $el('div', 'tpl-large-fit', lang('Event Details'), array(
                     $para(lang('Reading night'), 'small text-uppercase fw-semibold text-primary mb-1', $bind('kind')),
                     $el('h3', 'h6 fw-bold mb-2', lang('Event Title'), array(), array_merge(array('text' => lang('Poems after Dark')), $bind('title'))),
                     $el('p', 'd-flex flex-wrap column-gap-2 small text-body-secondary mb-0', lang('Meta'), array(
@@ -3668,7 +3668,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.6.2',
+    'version'     => '1.6.3',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

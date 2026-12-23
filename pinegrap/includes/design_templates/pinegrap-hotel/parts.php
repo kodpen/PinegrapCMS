@@ -1254,7 +1254,7 @@ $room_showcase = function ($key, $id, $tag = 'h2', $class = 'py-5', $buttons = n
                     $para($room_types[$r['type']]['title'], 'pht-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                     $heading($tag, $r['name'], 'pht-display ' . ($tag === 'h1' ? 'display-5' : 'h2') . ' mb-3'),
                     $para($r['summary'], 'lead text-body-secondary mb-3'),
-                    $el('div', 'd-flex align-items-baseline gap-2 mb-4', lang('Price'), array(
+                    $el('div', 'd-flex align-items-baseline gap-2 mb-4 tpl-large-wrap', lang('Price'), array(
                         $span(lang('Starting from'), 'small text-body-secondary', lang('Text')),
                         $span($money($room_rates[$key]), 'pg-hotel-figure pht-price fs-2 fw-bold', lang('Price')),
                         $span(lang('/ night'), 'text-body-secondary', lang('Text')),

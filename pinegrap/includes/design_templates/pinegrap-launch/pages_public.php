@@ -412,7 +412,7 @@ foreach ($models as $key => $m) {
             $heading('h2', $m['name'], 'h5 fw-semibold mb-1'),
             $para($m['tagline'], 'small text-body-secondary mb-2'),
             $price_from($key, 'fw-semibold plx-price'),
-            $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-sm btn-primary px-4 mt-3'),
+            $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-sm btn-primary px-4 mt-3 plx-column-buy'),
         )),
     ), '4', '', '', '4');
 }

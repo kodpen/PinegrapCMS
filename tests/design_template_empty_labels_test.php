@@ -23,6 +23,7 @@ function test_design_template_facts_leave_no_bare_label()
 	$cases = array(
 		array('pinegrap-events', 'event_detail', lang('Details'), array('event_time', 'location', 'price')),
 		array('pinegrap-library', 'item_detail', lang('Title Facts'), array('format', 'audience', 'genre', 'shelf', 'branch')),
+		array('pinegrap-library', 'item_detail', lang('Reserve Card'), array('availability')),
 	);
 	foreach ($cases as $case) {
 		list($id, $widget, $list_name, $fields) = $case;

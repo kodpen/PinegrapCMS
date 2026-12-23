@@ -695,7 +695,7 @@ $app_card = function ($sample_key = 'tally') use ($el, $para, $span, $link, $ima
                         $image($portrait($s['name'], 160), $s['name'], 'w-100 h-100 object-fit-cover',
                             array('_bindings' => array('src' => 'icon', 'alt' => 'name'), 'width' => '64', 'height' => '64')),
                     )),
-                    $el('div', '', lang('Name and Tagline'), array(
+                    $el('div', 'tpl-large-fit', lang('Name and Tagline'), array(
                         $el('h3', 'h5 fw-bold position-static mb-1', lang('App Name'), array(
                             $link($s['name'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('text' => 'name', 'href' => 'form_item_view'))),
