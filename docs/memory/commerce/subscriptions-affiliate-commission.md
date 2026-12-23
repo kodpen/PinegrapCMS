@@ -17,6 +17,7 @@ module: subscription_renewal, ecommerce, commission_list
 - `update_recurring_commissions()` (`includes/fn/ecommerce.php`) reads profiles enabled, started, and NOT `pg_recurring_commission_store_run_sql()` (a `subscriptions` row of the profile's order and line, any status). Read at run time, so profiles on running sites follow without a migration.
 - Legacy gateway lines (Authorize.Net ARB, Payflow, PayPal Payments Pro, Sage, First Data; no `subscriptions` row) keep the calendar as it was: count, N+1 and the catch-up after a switch-off.
 - Once a day, by the first request that claims it: the UPDATE of `config.last_recurring_commission_check_timestamp` names the value the request read, and only the one that changed the row writes. Before #17695 (PR #17748) requests meeting at the check each wrote the period's commission. A run that stops half way loses nothing: the next check walks every period from the first and writes the missing ones (`tests/recurring_commissions_daily_claim_test.php`).
+- A changed site time zone writes no period twice: `recurring-commission-time-zone.md`.
 - Past commissions were not touched: nothing voided, removed or added.
 
 ## What do the screens show?
