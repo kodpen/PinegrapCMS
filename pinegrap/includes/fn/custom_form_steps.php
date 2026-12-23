@@ -327,8 +327,8 @@ function _pg_cf_steps_nav_html($index, $total)
  * signature pad. A submission that goes (not prevented) and "Start over"
  * remove it. It names whose answers it holds (data-pg-draft-person): a
  * guest's follows them through the sign-in, an account's is shown to that
- * account only, never to who uses the browser after its sign-out. Off inside
- * a same-site frame: the editor's canvas and its prototype play.
+ * account only. Off inside a same-site frame: the editor's canvas and its
+ * prototype play.
  */
 function pg_cf_steps_script()
 {
@@ -415,8 +415,8 @@ function pg_cf_steps_script()
          . 'var refused=form.querySelector("[aria-invalid=true]"),draft=refused?null:load(),start=refused?index(refused):0;'
          . 'if(draft&&typeof draft.step==="number"&&draft.step>=0&&draft.step<steps.length)start=draft.step;'
          . 'show(start<0?0:start,false);'
-         // A guest's draft becomes the account's at once: it must not stay
-         // open to the next person when nothing more is typed.
+         // A guest's draft becomes the account's at once, before anything
+         // more is typed.
          . 'if(draft&&(draft.who||"0")!==who)save();'
          // An answer that hides or shows a step: the count and the
          // buttons follow, and a step that went away gives way.

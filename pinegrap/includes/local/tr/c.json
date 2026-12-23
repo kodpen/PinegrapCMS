@@ -3513,6 +3513,7 @@
     "Column {var:1}: \"{var:2}\" is not yes or no, so it was imported as no.": "{var:1} sütunu: \"{var:2}\" evet ya da hayır değil, bu yüzden hayır olarak içe aktarıldı.",
     "Column {var:1}: insert, delete, move or align": "Sütun {var:1}: ekle, sil, taşı veya hizala",
     "Column {var:1}: the affiliate code \"{var:2}\" belongs to another contact, so it was left empty.": "Sütun {var:1}: \"{var:2}\" ortaklık kodu başka bir kişiye ait olduğu için boş bırakıldı.",
+    "Column {var:1}: the spreadsheet shortened the number to {var:2}, so it was left empty. Format the column as text and save the file again.": "{var:1} sütunu: tablo programı sayıyı {var:2} olarak kısalttı, bu yüzden boş bırakıldı. Sütunu metin olarak biçimlendirip dosyayı yeniden kaydedin.",
     "Column {var:1}: the value was longer than {var:2} characters and was cut.": "{var:1} sütunu: değer {var:2} karakterden uzundu ve kısaltıldı.",
     "Column: the installer's Design step": "Sütun: kurulumun Tasarım adımı",
     "Column: {var:1}": "Sütun: {var:1}",

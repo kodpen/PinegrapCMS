@@ -254,7 +254,7 @@ function ws_ai_parity()
             'label'  => 'Products, groups and stock',
             'area'   => 'store',
             'routes' => array('products.*', 'product_groups.*', 'product_attributes.*', 'inventory.*', 'supplier_feeds.*', 'marketplaces.*'),
-            'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
+            'tools'  => array('search_records', 'read_record', 'read_site', 'match_product_pictures', 'propose_change'),
             'step'   => 'PP4',
         ),
         'orders' => array(

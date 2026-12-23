@@ -23,6 +23,6 @@ module: contact_import
 - Comma, semicolon and tab files, BOM, Windows-1254, unique mode, unreadable dates; 12,000 rows in about 15 seconds.
 
 ## What was left as it is?
-- An export brought back warns that `mail_status` is not a known heading: true, the bounce state is not imported.
+- The export's `mail_status` is not imported; it is passed over without a warning (`contact-import-shortened-numbers.md`).
 
 Related: docs/memory/core/contact-import-opt-in.md, docs/memory/core/contact-import-cells.md, docs/memory/core/csv-import-feedback.md, docs/memory/core/contact-import-group-joins.md

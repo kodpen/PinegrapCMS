@@ -2347,8 +2347,7 @@ function pg_signin_opened_notice($user_id)
 /**
  * Why no account can be opened for a provider's answer, as the sentence the
  * person reads; '' when one can. The address columns of user and contacts
- * hold 100 characters and the session is not strict, so a longer address
- * would be cut to one that is not the person's.
+ * hold 100 characters; a longer address is refused.
  *
  * @param array $identity label and email, as pg_signin_finish() returned them
  * @return string
