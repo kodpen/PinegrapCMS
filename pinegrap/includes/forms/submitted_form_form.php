@@ -189,6 +189,213 @@ function pg_submitted_form_not_asked($posted, $stored)
 }
 
 /**
+ * A stored answer as Edit Submitted Form puts it into the field: an answer
+ * older than the field's type as it was given, a rich text answer through the
+ * staff profile (rows stored as 'standard' were never filtered, and the
+ * editor parses the value as HTML), a date in the site's format.
+ *
+ * @param array $field  form_fields row: type, wysiwyg
+ * @param mixed $data   the stored value, or the list of them
+ * @return mixed
+ */
+function pg_submitted_form_shown_answer($field, $data)
+{
+    if (($field['type'] == 'text area') && ($field['wysiwyg'] == 1) && is_string($data)) {
+        $data = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($data, 'staff'));
+    }
+
+    if (pg_submitted_form_unreadable_answer($field['type'], $data)) {
+        return $data;
+    }
+
+    return prepare_form_data_for_output($data, $field['type'], $prepare_for_html = false);
+}
+
+/**
+ * The answer a field without a stored one is drawn, and so posted, with: its
+ * default value, of a choice the options marked as default or equal to it;
+ * a single pick list without one starts on its first option. Pure.
+ *
+ * @param array $field    form_fields row: type, multiple, default_value
+ * @param array $options  form_field_options rows: value, default_selected
+ * @return array
+ */
+function pg_submitted_form_default_answer($field, $options)
+{
+    $default = (string) ($field['default_value'] ?? '');
+
+    if (!in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
+        return array($default);
+    }
+
+    $chosen = array();
+
+    foreach ($options as $option) {
+        $on = ($field['type'] === 'radio button')
+            ? (pg_submitted_form_radio_checked($option, $default) !== '')
+            : (((int) $option['default_selected'] === 1) || ((string) $option['value'] === $default));
+
+        if ($on) {
+            $chosen[] = (string) $option['value'];
+        }
+    }
+
+    $single_list = ($field['type'] === 'pick list') && ((int) ($field['multiple'] ?? 0) !== 1);
+
+    if ($single_list && !$chosen && $options) {
+        $first = reset($options);
+        $chosen[] = (string) $first['value'];
+    }
+
+    // The browser keeps the last of several chosen options of a single choice.
+    return ($single_list || ($field['type'] === 'radio button')) ? array_slice($chosen, -1) : $chosen;
+}
+
+/**
+ * The value of a field's hidden "<field id>_was": the answer the screen
+ * opened with, as a JSON list. '' when it cannot be written as JSON; the
+ * field is then saved as posted. Pure.
+ *
+ * @param mixed $shown  a value or a list of them
+ * @return string
+ */
+function pg_submitted_form_was_value($shown)
+{
+    return (string) json_encode(array_values((array) $shown), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * An answer in the form two of them are compared in: the values that are not
+ * empty, in no order. A browser posts every line break as CRLF, the save
+ * trims, and a date control may write the same day another way. Pure.
+ *
+ * @param array $field  form_fields row: type
+ * @param mixed $answer a value or a list of them
+ * @return array
+ */
+function pg_submitted_form_comparable_answer($field, $answer)
+{
+    $checks = array('date' => 'validate_date', 'date and time' => 'validate_date_and_time', 'time' => 'validate_time');
+    $values = array();
+
+    foreach ((array) $answer as $value) {
+        $value = is_scalar($value) ? trim(str_replace("\r\n", "\n", (string) $value)) : '';
+
+        if ($value === '') {
+            continue;
+        }
+
+        if (isset($checks[$field['type']]) && call_user_func($checks[$field['type']], $value)) {
+            $value = (string) prepare_form_data_for_input($value, $field['type']);
+        }
+
+        $values[] = $value;
+    }
+
+    sort($values, SORT_STRING);
+
+    return $values;
+}
+
+/**
+ * Whether a save keeps the stored answer of a field: nobody touched it on
+ * the screen, and a colleague changed it since the screen opened. The form
+ * posts every field it was opened with, so a corrected byline put back the
+ * publication date moved meanwhile. A field changed on the screen is written
+ * as posted, also over a colleague's change, and so is every field of a form
+ * without the "_was" value. Pure.
+ *
+ * @param array $field  form_fields row: type
+ * @param mixed $posted
+ * @param mixed $was    the posted "<field id>_was" (pg_submitted_form_was_value())
+ * @param mixed $shown  the answer stored now, as the screen shows it
+ * @return bool
+ */
+function pg_submitted_form_keeps_stored($field, $posted, $was, $shown)
+{
+    $opened = is_string($was) ? json_decode($was, true) : null;
+
+    if (!is_array($opened) || ($opened !== array_values($opened))) {
+        return false;
+    }
+
+    $posted = pg_submitted_form_comparable_answer($field, $posted);
+
+    return ($posted === pg_submitted_form_comparable_answer($field, $opened))
+        && ($posted !== pg_submitted_form_comparable_answer($field, $shown));
+}
+
+/**
+ * Puts the stored answer into a field pg_submitted_form_keeps_stored() keeps,
+ * so the checks, and the screen when the save is refused, work with it. It
+ * then counts as the answer the screen opened with.
+ *
+ * @param liveform $liveform
+ * @param array $field  form_fields row: id, type
+ * @param mixed $shown  the answer stored now, as the screen shows it
+ * @return bool  Whether the field keeps its stored answer
+ */
+function pg_submitted_form_keep_stored($liveform, $field, $shown)
+{
+    $was = $field['id'] . '_was';
+
+    if (!pg_submitted_form_keeps_stored($field, $liveform->get_field_value($field['id']), $liveform->get_field_value($was), $shown)) {
+        return false;
+    }
+
+    $liveform->assign_field_value($field['id'], $shown);
+    $liveform->assign_field_value($was, pg_submitted_form_was_value($shown));
+
+    return true;
+}
+
+/**
+ * The hidden "<field>_was" fields of Edit Submitted Form. A form drawn again
+ * after a refused save carries the ones it posted.
+ *
+ * @param liveform $liveform
+ * @param array $names  field ids and names drawn on the screen
+ * @return string
+ */
+function pg_submitted_form_was_fields($liveform, $names)
+{
+    $output = '';
+
+    foreach ($names as $name) {
+        $was = $liveform->get_field_value($name . '_was');
+
+        if (is_string($was) && ($was !== '')) {
+            $output .= '<input type="hidden" name="' . h($name) . '_was" value="' . h($was) . '" />';
+        }
+    }
+
+    return $output;
+}
+
+/**
+ * Printed after the rich text editor's script: the editor writes a text its
+ * own way (<br />, &nbsp;, a paragraph around plain text), so the "_was" of an
+ * editor that opened with the stored text becomes that text as the editor
+ * posts it untouched. One drawn with other text (a refused save, a loaded
+ * revision) keeps its value and is saved as changed.
+ *
+ * @return string
+ */
+function pg_submitted_form_was_editor_script()
+{
+    return '<script>
+            CKEDITOR.on("instanceReady", function (event) {
+                var editor = event.editor;
+                var was = document.querySelector("input[name=\'" + editor.name + "_was\']");
+                var plain = function (text) { return String(text || "").replace(/\r\n/g, "\n").trim(); };
+                if (was && plain(JSON.parse(was.value)[0]) === plain(editor.element.getValue())) {
+                    was.value = JSON.stringify([editor.getData()]);
+                }
+            });
+        </script>';
+}
+
+/**
  * The options of a single pick list whose stored answer is empty, with an
  * empty choice first when the list has none: the browser would otherwise
  * show, and post, the first option. Other lists come back as they are. Pure.

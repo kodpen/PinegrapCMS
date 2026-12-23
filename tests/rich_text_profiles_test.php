@@ -95,5 +95,7 @@ function test_rich_text_profiles_staff_callers()
 		pg_assert_contains(", 'staff')", $source, $file);
 	}
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_contains("prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text(\$field['data'], 'staff'))", $source);
+	pg_assert_contains("pg_submitted_form_shown_answer(\$field, \$field['data'])", $source);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	pg_assert_contains("prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text(\$data, 'staff'))", $source);
 }
