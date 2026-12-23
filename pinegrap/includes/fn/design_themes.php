@@ -563,6 +563,32 @@ function pg_design_print_link($theme_links)
     return '<link rel="stylesheet" id="pg-site-print" media="print" href="' . h($url) . '">';
 }
 
+// The page's markup and its stylesheets, array($content, $stylesheet), with
+// the readable inks of a dark page (themes/dark_text.css) linked right after
+// Bootstrap, wherever the design's assets have put it. Only for a Bootstrap
+// design without the bridge, which has them already ($theme_links,
+// pg_design_theme_links()), and only when the page can be dark: the design has
+// a colour mode, the page a theme switcher, or its markup a dark part.
+function pg_design_dark_text_place($content, $stylesheet, $theme_links, $framework, $mode)
+{
+    $same = array($content, $stylesheet);
+    if (empty($framework['bootstrap']) || strpos((string)$theme_links, 'id="pg-theme-bridge"') !== false) return $same;
+    if (pg_design_color_mode_key($mode) === ''
+        && strpos((string)$content, 'data-pg-theme-switcher') === false
+        && !preg_match('~<[a-z][^<>]*\sdata-bs-theme\s*=\s*["\']?dark\b~i', (string)$content)) return $same;
+
+    $link = '<link rel="stylesheet" id="pg-dark-text" href="' . h(pg_design_theme_url('dark_text.css')) . '">';
+    // The assets panel's Bootstrap row stands in the page's head already.
+    foreach (array(1, 0) as $i) {
+        if (preg_match_all('~<link\b[^>]*\shref="[^"]*/bootstrap(?:\.rtl)?(?:\.min)?\.css(?:[?#][^"]*)?"[^>]*>~i', (string)$same[$i], $found, PREG_OFFSET_CAPTURE)) {
+            $last = end($found[0]);
+            $same[$i] = substr_replace($same[$i], $link, $last[1] + strlen($last[0]), 0);
+            return $same;
+        }
+    }
+    return $same;
+}
+
 // A look's or palette's display name, for lists; '' for none.
 function pg_design_look_label($look)
 {
@@ -620,6 +646,7 @@ function pg_design_theme_catalog()
         'colorModeReady' => pg_design_color_mode_ready(),
         'bridge'         => pg_design_theme_url('bridge.css'),
         'base'           => pg_design_theme_url('base.css'),
+        'darkText'       => pg_design_theme_url('dark_text.css'),
     ) + $catalog + array(
         'defaultLook'    => pg_design_default_look(),
         'lookControls'   => pg_design_look_controls(),
