@@ -761,7 +761,11 @@ function pg_booking_settings_fold_lines($services, $staff, $policy, $texts)
 
     $services = (array) $services;
     $bookable = $count($services);
-    $taking = $count($staff);
+    // A member whose panel account is gone or switched off takes no booking
+    // whatever their switch says (pg_booking_settings_staff_line()).
+    $taking = $count(array_filter((array) $staff, function ($member) {
+        return (string) ($member['account'] ?? '') === '';
+    }));
     $days = (int) ($policy['horizon_days'] ?? 0);
 
     if (!$services) {
@@ -1283,7 +1287,8 @@ function pg_booking_settings_time_off_warnings($staff, $saved, $now)
 
 /**
  * The panel users who may be added as staff: every user of the panel (role
- * below 3) who is not one yet.
+ * below 3) with an enabled account who is not one yet; a disabled one would
+ * be offered for no booking.
  *
  * @param array $staff as pg_booking_settings_staff()
  * @return array user id => name
@@ -1294,7 +1299,7 @@ function pg_booking_settings_candidates($staff)
         "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE user.user_role < 3
+        WHERE user.user_role < 3" . pg_user_enabled_sql('user') . "
         ORDER BY user.user_username");
 
     $people = array();

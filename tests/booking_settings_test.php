@@ -775,3 +775,20 @@ function test_booking_settings_time_off_conflicts()
 	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, $after, $zone));
 	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, '{}', $zone), 'days given back');
 }
+
+// A member whose account is gone or switched off is not counted as taking
+// bookings, and a disabled account is not offered as a new member.
+function test_booking_settings_gone_accounts_take_no_bookings()
+{
+	$staff = array(
+		2 => array('enabled' => 1, 'account' => ''), 4 => array('enabled' => 1, 'account' => 'disabled'), 6 => array('enabled' => 1, 'account' => 'deleted'),
+	);
+
+	pg_assert_same('1 takes bookings', pg_booking_settings_fold_lines(array(), $staff, array('horizon_days' => 60), array())['staff']);
+	unset($staff[2]);
+	pg_assert_same('Nobody takes bookings yet', pg_booking_settings_fold_lines(array(), $staff, array('horizon_days' => 60), array())['staff']);
+
+	$reflection = new ReflectionFunction('pg_booking_settings_candidates');
+	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	pg_assert_contains("pg_user_enabled_sql('user')", $source);
+}
