@@ -538,9 +538,9 @@ function pg_order_view_arrival_text($date_text, $code, array $names)
 }
 
 /**
- * The text of the contact link on the order screen: the contact's name,
- * else the company, else the e-mail address, else the id marked as one, so
- * a contact card with none of them does not read as a bare number. Escaped.
+ * The text of the contact link on the order screen: the contact's name
+ * (pg_contact_heading_name()), else the id marked as one, so a contact card
+ * with none does not read as a bare number. Escaped.
  *
  * @param mixed $contact_id
  * @param mixed $first_name
@@ -551,15 +551,7 @@ function pg_order_view_arrival_text($date_text, $code, array $names)
  */
 function pg_order_view_contact_text($contact_id, $first_name, $last_name, $company, $email_address)
 {
-    $text = pg_contact_display_name($first_name, $last_name);
-
-    foreach (array($company, $email_address) as $fallback) {
-        if ($text !== '') {
-            break;
-        }
-
-        $text = is_scalar($fallback) ? trim((string) $fallback) : '';
-    }
+    $text = pg_contact_heading_name(array('first_name' => $first_name, 'last_name' => $last_name, 'company' => $company, 'email_address' => $email_address));
 
     if ($text === '') {
         $text = '#' . (int) $contact_id;

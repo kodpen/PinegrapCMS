@@ -1796,7 +1796,7 @@ function local_sale_render_recent($user)
 
     $rows = db_items(
         "SELECT o.id, o.order_number, o.order_date, o.total, o.contact_id,
-                c.first_name, c.last_name, c.company,
+                c.first_name, c.last_name, c.company, c.email_address,
                 (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count"
         . ($erp ? ", o.erp_invoice_id, o.erp_account_id, i.full_number AS invoice_number, a.title AS account_title" : "") . "
          FROM orders o
@@ -1816,8 +1816,7 @@ function local_sale_render_recent($user)
     $output = '';
 
     foreach ($rows as $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-        $who = ($person !== '') ? $person : trim((string) $row['company']);
+        $who = pg_contact_heading_name($row);
         if (($who === '') && $erp) {
             $who = trim((string) $row['account_title']);
         }

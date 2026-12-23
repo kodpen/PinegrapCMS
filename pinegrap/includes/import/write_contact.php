@@ -335,7 +335,7 @@ function pg_import_contact_joins_announce()
 function pg_import_unwrite_contact($contact_id)
 {
     $contact_id = (int) $contact_id;
-    $row = db_item("SELECT id, first_name, last_name, email_address FROM contacts WHERE id = '" . $contact_id . "'");
+    $row = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "'");
 
     if (!$row) {
         return true;
@@ -345,9 +345,7 @@ function pg_import_unwrite_contact($contact_id)
         + (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "'");
 
     if ($held > 0) {
-        $name = trim($row['first_name'] . ' ' . $row['last_name']);
-
-        return array('kept' => ($name !== '') ? $name : (string) $row['email_address']);
+        return array('kept' => pg_contact_heading_name($row));
     }
 
     $before = pg_audit_fetch_many('contacts', array($contact_id));
