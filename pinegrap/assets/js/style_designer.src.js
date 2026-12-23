@@ -83436,8 +83436,17 @@ const StyleDesigner = (function () {
                                 _bindings: { text: '__menu_item_name' } }),
                             createNode('semantic', { tag: 'ul', cssClass: 'dropdown-menu', customName: _sdT('Sub-items of a menu item') }, [
                                 createNode('loop_area', { source: 'menu.children' }, [
+                                    // The third level stands under its item, set in.
                                     createNode('semantic', { tag: 'li', cssClass: '', customName: _sdT('Sub-item') }, [
-                                        mrLink('dropdown-item', _sdT('Link'))
+                                        mrLink('dropdown-item text-wrap', _sdT('Link')),
+                                        createNode('semantic', Object.assign({ tag: 'ul', cssClass: 'list-unstyled ps-3', customName: _sdT('Sub-items of a menu item') },
+                                            mrWhen('__menu_item_has_children', 'not_empty')), [
+                                            createNode('loop_area', { source: 'menu.children' }, [
+                                                createNode('semantic', { tag: 'li', cssClass: '', customName: _sdT('Sub-item') }, [
+                                                    mrLink('dropdown-item text-wrap', _sdT('Link'))
+                                                ])
+                                            ])
+                                        ])
                                     ])
                                 ])
                             ])

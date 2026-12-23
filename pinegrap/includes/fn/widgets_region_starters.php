@@ -61,7 +61,15 @@ function pg_ltd_widget_tree($kind)
                             '_bindings' => array('text' => '__menu_item_name'))),
                         $el(array('tag' => 'ul', 'cssClass' => 'dropdown-menu', 'customName' => lang('Sub-items of a menu item')), array(
                             pg_di_mk('loop_area', array('source' => 'menu.children'), array(
-                                $el(array('tag' => 'li', 'cssClass' => '', 'customName' => lang('Sub-item')), array($link('dropdown-item'))),
+                                // The third level stands under its item, set in.
+                                $el(array('tag' => 'li', 'cssClass' => '', 'customName' => lang('Sub-item')), array(
+                                    $link('dropdown-item text-wrap'),
+                                    $el(array_merge(array('tag' => 'ul', 'cssClass' => 'list-unstyled ps-3', 'customName' => lang('Sub-items of a menu item')), $when('not_empty')), array(
+                                        pg_di_mk('loop_area', array('source' => 'menu.children'), array(
+                                            $el(array('tag' => 'li', 'cssClass' => '', 'customName' => lang('Sub-item')), array($link('dropdown-item text-wrap'))),
+                                        )),
+                                    )),
+                                )),
                             )),
                         )),
                     )),

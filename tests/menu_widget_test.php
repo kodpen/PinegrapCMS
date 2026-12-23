@@ -312,3 +312,35 @@ function test_menu_widget_item_anchor_kept()
 	pg_assert_contains('href="#map"', $html, 'a sub-item\'s anchor');
 	pg_assert_false(strpos($html, 'pg-menu-anchor') !== false, 'no held word left');
 }
+
+// The ready layout draws three levels, as the classic menu does: the items
+// of the third were on no page once a site's menu became a widget.
+function test_menu_widget_starter_third_level()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/designer_import.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_region_starters.php';
+
+	$by_parent = pg_sw_list_menu_rows(_mw_items(), 0);
+	$tree = pg_ltd_widget_tree('menu_region');
+	pg_mw_stamp_targets($tree);
+	$scope = pg_sw_finish_open(array('sid' => 93, 'kind' => 'menu_region', 'email' => false));
+	try {
+		$split = _split_widget_tree($tree);
+		$tpl = '';
+		foreach ($split['loop_children'] as $child) $tpl .= _render_tree_node($child, 0, 0);
+		pg_sw_list_publish('menu', array('menu.children' => $by_parent));
+		$rows = '';
+		foreach ($by_parent[0] as $row) $rows .= pg_sw_sweep_tokens(_pg_sw_fill_tokens($tpl, pg_sw_escape_token_values($row)));
+		$html = pg_sw_finish_widget_html($rows, $scope);
+	} finally {
+		pg_sw_finish_close();
+	}
+
+	preg_match_all('#<a [^>]*>([^<]*)</a>#', $html, $m);
+	pg_assert_same(array('Home', 'Shop', 'Shoes', 'Boots', 'Bags', 'Members', 'Directory', 'Help'), $m[1], 'every item once, the third level under the second');
+	pg_assert_same(1, substr_count($html, 'list-unstyled ps-3'), 'an item without sub-items draws no empty list');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$at = strpos($js, "case 'menu_region': {");
+	pg_assert_same(2, substr_count(substr($js, $at, strpos($js, "case 'affiliate_sign_up_form': {", $at) - $at), "source: 'menu.children'"), 'the editor\'s starter too');
+}
