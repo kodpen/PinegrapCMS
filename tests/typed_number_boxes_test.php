@@ -172,3 +172,14 @@ function test_tax_rate_boxes_keep_the_comma_typed()
 		pg_assert_contains("(pg_tax_rate_problem(\$values['tax_rate']) !== '')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' refuses a rate over 100 rather than saving 100');
 	}
 }
+
+// A container of 12,5 cm was saved as 125 in a browser of another language.
+function test_container_boxes_keep_the_comma_typed()
+{
+	foreach (array('cost', 'length', 'width', 'height', 'weight') as $name) {
+		typed_number_boxes_assert_text('includes/forms/container_form.php', $name, 1);
+	}
+
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_container.php');
+	pg_assert_same(2, substr_count($edit, "str_replace('.', \$decimal, (string)"), 'the stored figures show the panel\'s decimal mark');
+}
