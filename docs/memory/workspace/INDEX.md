@@ -17,6 +17,7 @@
 - agent-canvas-data-layers.md: An agent adds or changes a canvas data layer by its description (DV6 #11228, canvas_data_write.php): add type data, the data operation, the table read, the refusals
 - agent-canvas-edit.md: An agent edits any canvas of its channel in place (POST|PATCH messages/{id}/canvas): operations, 409 when stale, the agent version, the inbox line, the "Edited by @handle" mark and Undo
 - agent-canvas-groups.md: An agent groups and ungroups layers of a canvas (canvas_groups.php, GO5): the group and ungroup operations, grp in the read, the PHP twins of the editor's group steps, what order and remove keep
+- agent-canvas-guide-illustration.md: The drawing guide's part "Illustration" (ws_canvas_guide_illustration_text()): what it says, who is given it, what it costs a request, 120 elements, the room a reply has for an SVG
 - agent-canvas-guide.md: The drawing guide an agent reads before drawing a canvas (canvas_guide.php): one set of values, its text, GET workspace/canvas/guide, the MCP resource and prompt [decision: decisions-made-workspace-24.md, decisions-made-workspace-28.md]
 - agent-canvas-keep-after.md: An agent's canvas version is kept only over the version it was checked against; a save made meanwhile answers 409 instead of being buried (bug hunt agent-canvas-save)
 - agent-canvas-keys-hunt.md: Hunt of an agent's canvas animation steps (2026-12-19): stored values read as Number() and String(), floats written as JavaScript does, detached sound placed as the editor places it
