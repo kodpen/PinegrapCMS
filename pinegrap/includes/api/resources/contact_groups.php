@@ -651,7 +651,7 @@ function api_contact_groups_members($params) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "contacts.email_address = '" . escape($params['email']) . "'";
+		$where[] = "contacts.email_address = '" . escape(pg_email_address_from_query($params['email'])) . "'";
 
 	}
 

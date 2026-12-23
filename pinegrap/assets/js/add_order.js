@@ -242,6 +242,10 @@
         body.append('cart_id', state.cartId);
         body.append('cart_contact_id', state.customer.contact_id || 0);
         body.append('cart_account_id', state.customer.account_id || 0);
+        // The total on the screen as the request leaves (a scan before it
+        // has answered by then): a sale is refused when it moved meanwhile
+        // (pg_local_order_check()).
+        body.append('shown_total', state.total);
         Object.keys(data || {}).forEach(function (key) {
             body.append(key, data[key]);
         });

@@ -29,6 +29,19 @@ function test_erp_quote_state_open_past_its_date_is_expired()
 	pg_assert_same('expired', erp_quote_state(array('status' => 'open', 'valid_until' => date('Y-m-d', strtotime('-1 day')), 'invoice_status' => '')));
 }
 
+// The e-mail calls a quote valid through its last day, never after it.
+function test_erp_quote_mail_text_after_the_last_day()
+{
+	$text = function ($string) {
+		return lang(array('string' => $string, 'vars' => prepare_form_data_for_output('2027-03-02', 'date', false)));
+	};
+	$quote = array('valid_until' => '2027-03-02');
+
+	pg_assert_same($text('Please find our quote attached. It is valid until {var:1}.'), erp_quote_mail_text($quote, '2027-03-01'), 'the day before');
+	pg_assert_same($text('Please find our quote attached. It is valid until {var:1}.'), erp_quote_mail_text($quote, '2027-03-02'), 'the last day');
+	pg_assert_same($text('Please find our quote attached. It was valid until {var:1}.'), erp_quote_mail_text($quote, '2027-03-03'), 'the day after');
+}
+
 // An open quote without a date never expires.
 function test_erp_quote_state_open_without_date_stays_open()
 {

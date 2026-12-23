@@ -12,11 +12,13 @@
  * ?copy=<id> opens the editor filled from another order (supplier, currency,
  * notes and lines), dated today; it is a new open order and takes its own
  * number when saved. ?account_id=<id> opens it on that supplier.
- * ?products[]=<id> (the minimum stock screen) opens it with a line for each
- * product: what it needs to get back to its minimum, at its last purchase
- * price. Stock Planning's New purchase order posts plan_fill=1 with the
- * supplier and quantities[<id>]=<units>: that post only fills the form,
- * nothing is saved until the form itself is.
+ * The minimum stock screen posts products_fill=1 with products=<id>,<id>,…
+ * and gets a line for each product: what it needs to get back to its
+ * minimum, at its last purchase price (?products[]=<id> does the same from
+ * an address). An order holds ERP_MANUAL_MAX_LINES lines; the products past
+ * that are offered as the next order. Stock Planning's New purchase order
+ * posts plan_fill=1 with the supplier and quantities[<id>]=<units>. Either
+ * post only fills the form, nothing is saved until the form itself is.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -44,16 +46,23 @@ $self_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_erp_purchase_order.p
 // Stock Planning's press: a post that fills the form and saves nothing.
 // Its supplier and switch are one value each; the quantities are a list
 // read by erp_purchase_order_plan_quantities().
-pg_request_single_values(array('plan_fill', 'account_id'));
+pg_request_single_values(array('plan_fill', 'products_fill', 'products_rest', 'account_id'));
 $plan_fill = (($_POST['plan_fill'] ?? '') === '1');
 $plan_quantities = array();
+
+// The minimum stock screen's press, a post that fills the form too.
+$products_fill = !$plan_fill && (($_POST['products_fill'] ?? '') === '1');
+
+if ($products_fill) {
+    validate_token_field();
+}
 
 if ($plan_fill) {
     validate_token_field();
     $plan_quantities = erp_purchase_order_plan_quantities($_POST['quantities'] ?? null);
 }
 
-if (!$_POST || $plan_fill) {
+if (!$_POST || $plan_fill || $products_fill) {
 
     // Read before the prefill writes the form into the session: a form
     // already there is one sent back with an error, and keeps what was typed.
@@ -90,10 +99,11 @@ if (!$_POST || $plan_fill) {
         }
     }
 
-    // Products picked on the minimum stock screen, one line each. An entry
-    // that is itself an array (?products[0][]=x) is no product: it cast to 1
-    // and put product 1 on the order.
-    $product_ids = (isset($_GET['products']) && is_array($_GET['products'])) ? array_filter($_GET['products'], 'is_scalar') : array();
+    // Products picked on the minimum stock screen, one line each. A form
+    // sent back with an error keeps the ones that were left for the next
+    // order in products_rest.
+    $product_ids = erp_purchase_order_product_ids(($products_fill ? $_POST : $_GET)['products'] ?? null);
+    $product_rest = erp_purchase_order_product_ids($liveform->get_field_value('products_rest'));
 
     if ($plan_fill) {
         // The plan's lines replace a form left in the session: the press
@@ -105,9 +115,21 @@ if (!$_POST || $plan_fill) {
             $liveform->add_notice(h(lang('The lines are the quantities Stock Planning suggests, at each product\'s last purchase price. Check them before saving.')));
         }
     } elseif (($copy_id === 0) && !empty($product_ids)) {
+        // A press on the list asks for these products: they replace a form
+        // left in the session.
+        if ($products_fill) {
+            $liveform->remove_form();
+            erp_invoice_form_prefill($liveform, null, 'purchase');
+        }
+
+        if ($fresh || $products_fill) {
+            $product_split = erp_purchase_order_product_split($product_ids);
+            $product_rest = $product_split['rest'];
+        }
+
         $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products($product_ids));
 
-        if ($fresh) {
+        if ($fresh || $products_fill) {
             $liveform->add_notice(h(lang('The lines are what each product needs to get back to its minimum, at its last purchase price. Pick the supplier and check them.')));
         }
     }
@@ -118,6 +140,23 @@ if (!$_POST || $plan_fill) {
     $card_account_id = is_scalar($card_source['account_id'] ?? null) ? (int) $card_source['account_id'] : 0;
     if (($card_account_id > 0) && ($plan_fill || !$liveform->field_in_session('account_id'))) {
         $liveform->assign_field_value('account_id', (string) $card_account_id);
+    }
+
+    // More products than one order holds: the others are one press away, in
+    // a window of their own so this order stays open.
+    $output_rest = '';
+    if (!empty($product_rest)) {
+        $output_rest = '
+    <form method="post" action="add_erp_purchase_order.php" target="_blank" class="disable_shortcut alert theme-warning d-flex flex-wrap align-items-center gap-3 my-7">
+        ' . get_token_field() . '
+        <input type="hidden" name="products_fill" value="1" />
+        <input type="hidden" name="products" value="' . h(implode(',', $product_rest)) . '" />
+        <span class="d-flex gap-3 flex-grow-1" style="flex-basis:16rem"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>' . h(lang(array(
+            'string' => 'A purchase order holds at most {var:1} lines. Products you selected that are not on this order: {var:2}.',
+            'vars' => array(pg_format_number(ERP_MANUAL_MAX_LINES, 0), pg_format_number(count($product_rest), 0)),
+        ))) . '</span></span>
+        <button type="submit" class="pg-button pg-button-ghost"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . h(lang('Open another order for them')) . '</button>
+    </form>';
     }
 
     if (!erp_purchase_orders_ready()) {
@@ -141,9 +180,11 @@ if (!$_POST || $plan_fill) {
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . $output_rest . '
 
     <form name="form" action="add_erp_purchase_order.php" method="post" autocomplete="off">
-        ' . get_token_field() . pg_form_saved_once_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . (empty($product_rest) ? '' : '
+        <input type="hidden" name="products_rest" value="' . h(implode(',', $product_rest)) . '" />') . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
             'columns' => true,
             'save_bar' => '

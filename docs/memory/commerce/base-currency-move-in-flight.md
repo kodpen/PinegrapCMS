@@ -28,6 +28,7 @@ Never by a date or by "a payment was started": by what the completing request ho
 - A renewal (`renewal` in the context), a counter sale and an API order (`pg_local_order_complete()`), a marketplace order (written complete), and an order that names its currency (a market's).
 
 ## What is still open?
+- The rules for the first two are decided and not built yet (`workflow/decisions-made-product-298.md`).
 - A market's order in a third currency completed around the move keeps a `charged_rate` to the old base: the job skips it by its date.
 - The order preview page does not price the cart again: opened before the move and sent after it, it is charged the old figure in the new base. Nothing at completion tells it from a cart priced since.
 - An affiliate's commission and the visit's total written by a request of the old base are in the old base.

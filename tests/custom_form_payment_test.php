@@ -203,7 +203,7 @@ function test_form_payment_mark_paid_once()
 	pg_assert_same(1, pg_form_payment_mark_paid_query(5, 0)['params'][0], 'a stamp is never 0, which reads as unpaid');
 	// An offline payment completes the order with paid_at 0: the record waits
 	// until the order itself is paid.
-	pg_assert_true(strpos($query['sql'], 'orders.paid_at > 0') !== false, 'only once the order is paid');
+	pg_assert_true(strpos($query['sql'], 'forms.paid_at = 0 AND ' . pg_order_payment_settled_sql()) !== false, 'only once the order is paid');
 }
 
 function test_form_payment_state()
