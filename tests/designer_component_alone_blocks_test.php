@@ -230,9 +230,12 @@ function designer_component_alone_place($tree, $places, $before = '')
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$from = strpos($source, "\n            apply: function (newTree, selectId) {");
 	$to = strpos($source, "\n            // The open page's details and the design's", (int) $from);
+	$blocks = strpos($source, "\n    var _sdAiBlocks = {};\n");
+	pg_assert_true($blocks !== false, 'the blocks of the last applied proposal are kept');
 	pg_assert_true($from !== false && $to !== false, 'the Assistant\'s bridge has apply() and place()');
 
 	$steps = 'var none = Promise.resolve(0);'
+		. substr($source, (int) $blocks, strpos($source, "\n    }\n", (int) $blocks) - $blocks + 7)
 		. 'function saveState() { snap(); } function render() { _sdComponentTakeIn(); } function _sdTreeObjects(t) { return t; }'
 		. 'function _replaceTreeWithPrefetch(t) { tree = t; render(); }'
 		. 'function _swBindAll(l) { return { rest: l, done: none }; } function _sdVarsMoveAll() { return none; } function _sdAiSiteAll() { return none; } function _sdAiPictureAll() { return none; }'
