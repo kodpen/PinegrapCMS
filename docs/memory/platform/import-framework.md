@@ -20,7 +20,7 @@ module: importers
 - Page, file: `import-media.md`; author `import-wordpress.md`, record, comment `import-records.md`, redirect `import-redirects.md`. A kind without a writer fails.
 
 ## When is an item skipped?
-- When its source key is in `import_items` of this import or an earlier one of the same kind that is not undone (`pg_import_related_ids()`): a second upload makes nothing twice. Writers add their own checks (SKU, e-mail); an optional `pg_import_precheck_<kind>($item)` lets the dry run count them.
+- When this import or an earlier one of its kind made it (`import-skipped-rows.md`). Writers add their own checks (SKU, e-mail); an optional `pg_import_precheck_<kind>($item)` lets the dry run count them, `pg_import_skipped_<kind>($item, $import)` adds to the reason.
 
 ## Who works a running import?
 - The screen's short requests (`ajax=1`, `step=run`, 8 s each) and `job.php` every tick (`pg_import_job_tick()`, budget from `pg_cron_time_left(20)`), so an import carries on with the screen closed.
@@ -32,7 +32,7 @@ module: importers
 
 ## How does undo work?
 - Open for 30 days after `finished_at` (`pg_import_undo_open()`), at once for a stopped run; a running one is stopped first. Rows are removed newest first, 8 s per request. An unwrite answering `array('kept' => name)` keeps its row; its `import_items` row goes, the report gets a Kept line. A kind without an unwrite keeps its rows and the run its status, so Undo can finish later.
-- The job sweeps `import_items` of imports finished over 30 days ago (5000 a tick) and their source file; the `imports` row stays. Never-started uploads: `import-screen.md`.
+- 30 days after the end the job sweeps the source file and some `import_items` (`import-skipped-rows.md`). Never-started uploads: `import-screen.md`.
 
 ## How is the kind told?
 - `pg_import_detect_kind()` (pure) on the first 8 KB, in the order `import-sources.md` gives; a kind with no reader file is refused on upload.
