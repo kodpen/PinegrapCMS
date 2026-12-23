@@ -148,3 +148,13 @@ JS;
 		pg_assert_same(array('false', 'true', 'false'), $got, 'playing, stopped by the browser, playing again');
 	}
 }
+
+function test_video_gallery_product_pictures_have_names()
+{
+	$html = _render_content_html(array('contentType' => 'carousel', 'lightbox' => false, 'slides' => array('/a.jpg', '/b.jpg')), '');
+	pg_assert_same(2, preg_match_all('/<div class="carousel-item[^>]*><img [^>]*alt="Image [12] of 2"/', $html), 'each slide is named');
+	pg_assert_same(2, preg_match_all('/<button type="button" data-bs-target="#[^"]+" data-bs-slide-to="[01]"[^>]*><img [^>]*alt="Image [12] of 2"[^>]*><\/button>/', $html), 'each thumbnail is a button');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	pg_assert_same(2, substr_count($js, "alt=\"' + escAttr(imageLabel(i, gallery.length)) + '\""), 'and so after a variant is picked');
+}

@@ -5524,12 +5524,16 @@ function _pg_render_carousel_thumbs($slides, $crl_id, $thumb_size, $lightbox, $f
                   . ' alt="" loading="lazy">'
                   . '</a>';
         } else {
-            // No lightbox — bare <img> with Bootstrap slide-sync only.
-            $out .= '<img src="' . h($_slide) . '"'
+            // No lightbox: a button that shows the slide, for the keyboard
+            // too, named by its picture.
+            $out .= '<button type="button"'
                   . ' data-bs-target="#' . h($crl_id) . '" data-bs-slide-to="' . (int)$_si . '"'
+                  . ' class="d-flex p-0 border-0 bg-transparent">'
+                  . '<img src="' . h($_slide) . '"'
                   . ' class="pg-carousel-thumb' . $_active_cls . '"'
                   . ' style="' . $_thumb_style . '"'
-                  . ' alt="" loading="lazy">';
+                  . ' alt="' . h(pg_carousel_image_label($_si + 1, count($slides))) . '" loading="lazy">'
+                  . '</button>';
         }
     }
     $out .= '</div>';
@@ -7703,7 +7707,7 @@ function _render_content_html($props, $pad, $kids = '')
                 } else {
                     $out .= '<div class="carousel-item' . $_active . '">'
                           . '<img src="' . h($_slide) . '" class="d-block w-100' . $_zoom_cls . '"'
-                          . ' alt="" loading="lazy"' . $_zoom_src . '>'
+                          . ' alt="' . h(pg_carousel_image_label($_si + 1, count($crl_slides))) . '" loading="lazy"' . $_zoom_src . '>'
                           . '</div>';
                 }
             }
