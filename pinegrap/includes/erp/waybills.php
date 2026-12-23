@@ -757,7 +757,7 @@ function erp_waybill_create_locked($data)
             return $fail($address['error']);
         }
 
-        $header['ship_to_id'] = (int) $address['recipient']['id'];
+        $header['ship_to_id'] = (int) ($address['recipient']['id'] ?? 0);
         $address_note = erp_waybill_address_note($order_waybills, $header['ship_to_id']);
 
         if ($address_note !== null) {
@@ -1152,22 +1152,36 @@ function erp_waybill_recipient_address(array $recipient)
  * The lines of the delivery note for one address of an order. Pure.
  *
  * Each address the goods go to takes a note of its own, with the lines that
- * go there. A line that is not shipped (ship_to_id 0) is on no note, and an
- * address no line goes to does not count. An order of one address answers
+ * go there. A line without an address (ship_to_id 0) is then on no note, and
+ * an address no line goes to does not count. An order of one address answers
  * for it unasked; one of several has to be told which, since one note would
  * say that all the goods go to the first.
+ *
+ * An order none of whose lines has an address (a counter sale, a store
+ * without shipping, an order brought in without one) takes one note with all
+ * its lines and no recipient: the account's card is the address.
  *
  * @param array $items      order_items rows: product_id, product_name,
  *                          short_description, quantity, ship_to_id
  * @param array $recipients ship_tos rows, in order
  * @param int   $ship_to_id ship_tos.id; 0 for an order of one address
- * @return array lines, recipient (ship_tos row or null), error, code ('' or
- *               nothing_shipped, ship_to_required, ship_to_unknown)
+ * @return array lines, recipient (ship_tos row; null for the whole order's
+ *               note), error, code ('' or no_items, ship_to_required,
+ *               ship_to_unknown)
  */
 function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_id = 0)
 {
     $fail = function ($code, $message) {
         return array('lines' => array(), 'recipient' => null, 'error' => $message, 'code' => $code);
+    };
+
+    $line = function ($item) {
+        return array(
+            'product_id' => (int) $item['product_id'],
+            'description' => (string) ($item['short_description'] ?: $item['product_name']),
+            'quantity' => max(1, (int) $item['quantity']),
+            'unit_code' => 'C62',
+        );
     };
 
     $ship_to_id = (int) $ship_to_id;
@@ -1180,8 +1194,18 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
         }
     }
 
-    if (!$served) {
-        return $fail('nothing_shipped', lang('No line of this order is shipped, so it takes no delivery note.'));
+    if (!$items) {
+        return $fail('no_items', lang('This order has no items.'));
+    }
+
+    $addressed = array_filter($served, function ($recipient) {
+        return erp_waybill_recipient_address($recipient)['address'] !== '';
+    });
+
+    if (!$addressed) {
+        return ($ship_to_id > 0)
+            ? $fail('ship_to_unknown', lang('No line of this order goes to that shipping address.'))
+            : array('lines' => array_map($line, array_values($items)), 'recipient' => null, 'error' => '', 'code' => '');
     }
     if (($ship_to_id <= 0) && (count($served) > 1)) {
         return $fail('ship_to_required', lang('The goods of this order go to several addresses, and each address takes a delivery note of its own: one note for the whole order is not written.'));
@@ -1197,12 +1221,7 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
 
     foreach ($items as $item) {
         if ((int) $item['ship_to_id'] === (int) $recipient['id']) {
-            $lines[] = array(
-                'product_id' => (int) $item['product_id'],
-                'description' => (string) ($item['short_description'] ?: $item['product_name']),
-                'quantity' => max(1, (int) $item['quantity']),
-                'unit_code' => 'C62',
-            );
+            $lines[] = $line($item);
         }
     }
 
@@ -1213,7 +1232,8 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
  * What a delivery note for an order would say, before anything is written.
  *
  * The account is the order's; the goods and the address are those of one
- * recipient (erp_waybill_order_deliveries()); the carrier and the ship date
+ * recipient, or the whole order's at the account's address when no line has
+ * one (erp_waybill_order_deliveries()); the carrier and the ship date
  * are what the order screen recorded for that recipient when the goods left
  * (today when nothing has left yet, which the operator sees on the form and
  * can correct).
@@ -1268,11 +1288,10 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
             : lang('This order is not linked to a contact, so there is no account to bill.'));
     }
 
-    $ship_to = erp_waybill_recipient_address($delivery['recipient']);
+    $ship_to = erp_waybill_recipient_address((array) $delivery['recipient']);
 
-    // A recipient with no address is not a place to deliver to: a counter
-    // sale's recipient row says "myself" and nothing else. The account's card
-    // stands in, name and address both.
+    // No recipient, or one with no address, is not a place to deliver to: the
+    // account's card stands in, name and address both.
     if (($ship_to['title'] === '') || ($ship_to['address'] === '')) {
         $account = erp_account($account_id);
         if (is_array($account)) {
@@ -1289,13 +1308,13 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         }
     }
 
-    $shipment = erp_order_shipment($order_id, (int) $delivery['recipient']['id']);
+    $shipment = erp_order_shipment($order_id, (int) ($delivery['recipient']['id'] ?? 0));
     $ship_date = ($shipment['shipment_date'] !== '0000-00-00') ? $shipment['shipment_date'] : date('Y-m-d');
 
     return array('success' => true, 'error' => '', 'data' => array(
         'account_id' => $account_id,
         'order_id' => $order_id,
-        'ship_to_id' => (int) $delivery['recipient']['id'],
+        'ship_to_id' => (int) ($delivery['recipient']['id'] ?? 0),
         'invoice_id' => 0,
         'issue_date' => date('Y-m-d'),
         'ship_date' => $ship_date,

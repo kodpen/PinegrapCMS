@@ -94,15 +94,62 @@ function test_erp_waybill_order_of_one_address()
 	pg_assert_same(12, $read['recipient']['id']);
 }
 
-// Nothing shipped, nothing to write a note for.
-function test_erp_waybill_order_without_a_shipped_line()
+// No line has an address (a counter sale, a store without shipping, an order
+// brought in without one): one note for the whole order, with every line and
+// no recipient, so the account's card is the address. A recipient's row
+// without an address, as an old counter sale has, does not make one.
+function test_erp_waybill_order_without_an_address_takes_one_note()
 {
-	foreach (array(array(), _erp_several_addresses_two()) as $recipients) {
-		$read = erp_waybill_order_deliveries(array(_erp_several_addresses_item(3, 0, 'E-book')), $recipients);
-		pg_assert_same('nothing_shipped', $read['code']);
-		pg_assert_true($read['error'] !== '');
-		pg_assert_same(array(), $read['lines']);
+	$blank = _erp_several_addresses_recipient(14, 'myself', '', '', '');
+	$blank['zip_code'] = '';
+
+	foreach (array(
+		'no recipient' => array(array(), 0),
+		'recipients no line goes to' => array(_erp_several_addresses_two(), 0),
+		'a recipient without an address' => array(array($blank), 14),
+	) as $what => $case) {
+		$read = erp_waybill_order_deliveries(array(_erp_several_addresses_item(1, $case[1], 'Mug'), _erp_several_addresses_item(3, 0, 'E-book')), $case[0]);
+		pg_assert_same('', $read['code'], $what);
+		pg_assert_same('', $read['error'], $what);
+		pg_assert_same(array('Mug', 'E-book'), array_column($read['lines'], 'description'), $what);
+		pg_assert_same(null, $read['recipient'], $what);
 	}
+
+	$read = erp_waybill_order_deliveries(array(_erp_several_addresses_item(1, 0, 'Mug')), array(), 12);
+	pg_assert_same('ship_to_unknown', $read['code'], 'an address named for an order that has none');
+}
+
+// A recipient without an address beside one with an address keeps its goods
+// on a note of its own: they are on no other.
+function test_erp_waybill_order_blank_recipient_beside_an_address()
+{
+	$blank = _erp_several_addresses_recipient(14, 'myself', '', '', '');
+	$blank['zip_code'] = '';
+	$recipients = array(_erp_several_addresses_two()[0], $blank);
+	$items = array(_erp_several_addresses_item(1, 11, 'Mug'), _erp_several_addresses_item(2, 14, 'Basket'));
+
+	pg_assert_same('ship_to_required', erp_waybill_order_deliveries($items, $recipients)['code']);
+	pg_assert_same(array('Basket'), array_column(erp_waybill_order_deliveries($items, $recipients, 14)['lines'], 'description'));
+}
+
+function test_erp_waybill_order_without_items()
+{
+	$read = erp_waybill_order_deliveries(array(), array());
+	pg_assert_same('no_items', $read['code']);
+	pg_assert_true($read['error'] !== '');
+	pg_assert_same(array(), $read['lines']);
+}
+
+// The readers and the writer take an order's note without a recipient: the
+// note is bound to no address, also when it is written from the invoice.
+function test_erp_waybill_whole_order_note_is_bound_to_no_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+
+	pg_assert_same(3, substr_count($source, "['recipient']['id'] ?? 0)"), 'the reader (note and carrier) and the writer');
+
+	$from = strpos($source, 'function erp_waybill_data_from_invoice(');
+	pg_assert_contains('erp_waybill_data_from_order((int) $invoice[\'order_id\']', substr($source, $from, strpos($source, "\n}\n", $from) - $from));
 }
 
 // One open note for each address; an earlier note for the whole order holds

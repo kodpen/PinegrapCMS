@@ -4,15 +4,16 @@ description: An order sent to several addresses takes one delivery note for each
 ---
 
 ## How many delivery notes does an order take?
-- One open note for each shipping address (`ship_tos` row) that has a line; the pair is `erp_waybills.order_id` + `ship_to_id`. It holds only that address's lines, and a line that is not shipped enters none.
-- An order without a shipped line (a counter sale, a store without shipping) takes no note: "No line of this order is shipped, so it takes no delivery note."
+- One open note for each shipping address (`ship_tos` row) that has a line; the pair is `erp_waybills.order_id` + `ship_to_id`. It holds only that address's lines; a line without an address then enters none.
+- An order none of whose lines has an address (a counter sale, a store with shipping off, an order brought in without one) takes one note, `ship_to_id` 0, with all its lines at the account's own address; from its invoice too. A recipient's row without an address, as an old counter sale has, does not count as one.
+- A recipient without an address beside one with an address keeps its goods on a note of its own.
 - `erp_waybill_order_deliveries($items, $recipients, $ship_to_id)` picks the lines: one address answers unasked, several without an id are refused (`ship_to_required`), an address no line goes to is `ship_to_unknown`. An address nothing goes to does not count as one of several.
 - Before PR #18689 an order took one note for all its addresses, addressed to the first.
 
 ## When is a second note refused?
 - `erp_waybill_create_locked()` reads the address again before a number is taken; the address's own open note refuses it and names it (`erp_waybill_address_note()`).
 - An open note with `ship_to_id` 0 on the order was written for the whole order, before the column: it refuses every address until it is cancelled. The upgrade changes no note.
-- `ship_to_id` 0 is also a note typed by hand or for an invoice without an order.
+- `ship_to_id` 0 is also a note typed by hand, for an invoice without an order, or for an order without an address.
 
 ## How are the notes tied to the invoice?
 - The order has one invoice; `erp_order_invoice_take_waybill()` ties all its open notes to it, not the first only. The invoice's ship date and carrier come from the first note that has them.

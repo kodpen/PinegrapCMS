@@ -12028,8 +12028,8 @@ function upgrade_2026_11_0_lost_product_groups() {
 
 // 11.0.350 - The shipping address of the order a delivery note is for
 // (ship_tos.id): an order sent to several addresses takes a note for each. 0
-// is a note bound to no address: typed by hand, for an invoice without an
-// order, or written before this step. No note is changed and idx_order serves
+// is a note bound to no address: typed by hand, for an invoice or an order
+// without one, or written before this step. No note is changed and idx_order serves
 // the look for an order's notes.
 function upgrade_2026_11_0_erp_waybill_ship_to() {
 

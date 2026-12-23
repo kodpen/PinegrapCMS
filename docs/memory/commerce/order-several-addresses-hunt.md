@@ -15,5 +15,5 @@ description: Bug hunt of one order sent to several recipients (2026-12-23, PR #1
 - On a sandbox: View Order, the order in My Account, the printed order and the packing slips put each line with its person, and the sums agree.
 - In the code: discounts per recipient, order export, order report, shipping report, legal documents, shipping import, bulk mark, stock pickup, pick waves, label drivers, order history, webhooks, messages.
 
-## What was left?
-- One delivery note covers all the addresses and also lists goods that need no shipping (one open note per order, `erp/erp-internal-waybill.md`).
+## How do the delivery notes go?
+- One for each address (`erp/erp-waybill-per-address.md`).
