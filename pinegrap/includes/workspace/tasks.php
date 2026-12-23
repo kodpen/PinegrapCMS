@@ -675,7 +675,11 @@ function ws_task_validate($viewer, $data, $current = null)
         if ($channel_id > 0) {
             $channel = ws_channel($channel_id);
 
-            if (!ws_can_post_channel($viewer, $channel)) {
+            // A repeating task's copy stays in its channel through the
+            // archive (ws_recurrence_spawn()); nothing else is made there.
+            $asked = empty($data['channel_archived']) ? $channel : ws_channel_unarchived($channel);
+
+            if (!ws_can_post_channel($viewer, $asked)) {
                 return $fail(lang('You cannot post in that channel.'), 'channel_id');
             }
 

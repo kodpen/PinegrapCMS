@@ -77,3 +77,34 @@ function test_workspace_project_a_change_of_days_or_load_asks_for_everybody()
 	pg_assert_contains('ws_assignment_told(', $check);
 	pg_assert_same(2, substr_count($check, 'foreach ($told as $user_id) {'), 'the department and the days are told of them alone');
 }
+
+function test_workspace_project_repeat_stays_in_its_archived_channel()
+{
+	pg_assert_same(array('id' => 2, 'archived_at' => 0), ws_channel_unarchived(array('id' => 2, 'archived_at' => 99)));
+	pg_assert_same(null, ws_channel_unarchived(null));
+
+	$spawn = workspace_project_story_test_source('ws_recurrence_spawn');
+	pg_assert_contains('ws_can_post_channel($actor, ws_channel_unarchived(', $spawn);
+	pg_assert_contains("'channel_archived' => true", $spawn);
+
+	$run = workspace_project_story_test_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $argv[1]);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function ws_tokens_normalise($text) { return $text; }
+function ws_channel($id) { return array('id' => (int) $id, 'archived_at' => 99); }
+function ws_channel_unarchived($channel) { return array('archived_at' => 0) + $channel; }
+function ws_can_post_channel($viewer, $channel) { return ($channel['archived_at'] === 0) && ($viewer['id'] === 7); }
+require PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php';
+$data = array('title' => 'Report', 'channel_id' => 2);
+echo json_encode(array(
+	ws_task_validate(array('id' => 7), $data)['ok'],
+	ws_task_validate(array('id' => 7), $data + array('channel_archived' => true))['ok'],
+	ws_task_validate(array('id' => 8), $data + array('channel_archived' => true))['ok'],
+));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(false, true, false), $run, json_encode($run));
+	}
+}

@@ -1281,10 +1281,12 @@ function ws_recurrence_spawn($series, $date)
     }
 
     // A channel the person who set the repeat can no longer write in: the
-    // copy is handed out without it rather than not at all.
+    // copy is handed out without it rather than not at all. An archived
+    // channel keeps its copies: they are its work still, and the newest one is
+    // the template of the next, which would stay out of the channel for good.
     $channel_id = (int) $template['channel_id'];
 
-    if (($channel_id > 0) && !ws_can_post_channel($actor, ws_channel($channel_id))) {
+    if (($channel_id > 0) && !ws_can_post_channel($actor, ws_channel_unarchived(ws_channel($channel_id)))) {
         $channel_id = 0;
     }
 
@@ -1300,6 +1302,7 @@ function ws_recurrence_spawn($series, $date)
         'estimate_minutes' => (int) $template['estimate_minutes'],
         'department_id'    => (int) $template['department_id'],
         'channel_id'       => $channel_id,
+        'channel_archived' => true,
         'assignees'        => ws_recurrence_copy_assignees(
             ws_task_assignee_ids($template['id']),
             ws_team_ids(),
