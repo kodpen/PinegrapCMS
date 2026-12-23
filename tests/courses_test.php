@@ -515,3 +515,13 @@ function test_courses_draft_lesson_stays_in_the_course()
 	$at = strpos($courses, 'function pg_course_complete(');
 	pg_assert_contains('pg_course_progress_lessons(', substr($courses, $at, strpos($courses, "\n}\n", $at) - $at), 'the completion counts it');
 }
+
+// A closed lesson's notice is read on the classroom page: one that is a draft
+// or in the Recycle Bin has no address, and the notice is given in place.
+function test_courses_page_off_the_site_has_no_address()
+{
+	$courses = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
+	$at = strpos($courses, 'function _pg_course_page_path(');
+
+	pg_assert_contains('pg_page_off_site_folder_ids()', substr($courses, $at, strpos($courses, "\n}\n", $at) - $at), 'the page\'s folder is asked');
+}

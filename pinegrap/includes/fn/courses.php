@@ -1113,16 +1113,19 @@ function pg_course_notice_insert($content, $html)
 }
 
 /**
- * The address of a page for a redirect, in the language being drawn.
+ * The address of a page for a redirect, in the language being drawn. A page
+ * that is off the site (a draft, or in the Recycle Bin) has none: a member
+ * sent there would read a refusal instead of the notice.
  *
  * @param int $page_id
  * @return string a path from PATH, '' for no page
  */
 function _pg_course_page_path($page_id)
 {
-    $name = (string) get_page_name((int) $page_id);
+    $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
+    $name = is_array($page) ? (string) ($page['page_name'] ?? '') : '';
 
-    if ($name === '') {
+    if (($name === '') || (function_exists('pg_page_off_site_folder_ids') && in_array((int) $page['page_folder'], pg_page_off_site_folder_ids(), true))) {
         return '';
     }
 
