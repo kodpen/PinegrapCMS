@@ -534,19 +534,19 @@ function pg_panel_get_product($request, $action)
 
             //if there is image alt tag
             if ($code_image_alt !== false) {
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
                 //if there is no image alt tag
             } else {
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), $code_content_raw);
+                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
 
             }
             while ($image = mysqli_fetch_assoc($image_results)) {
                 //if there is image alt tag
                 if ($code_image_alt !== false) {
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
                     //if there is no image alt tag
                 } else {
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), $code_content_raw);
+                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), $code_content_raw);
                 }
             }
             $product_replace = ['code' => $code_header . $code_content . $code_footer];
@@ -556,10 +556,10 @@ function pg_panel_get_product($request, $action)
             if ($product_raw['image_name']) {
                 //if there is image alt tag
                 if ($code_image_alt !== false) {
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
                     //if there is no image alt tag
                 } else {
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), $code_content_raw);
+                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
                 }
                 $product_replace = ['code' => $code_header . $code_single_content . $code_footer];
                 $product = array_replace($product_raw, $product_replace);
@@ -614,7 +614,7 @@ function pg_panel_get_product($request, $action)
     $_pg_main = (string)($product['image_name'] ?? '');
     if ($_pg_main !== '') {
         $_pg_gallery[] = array(
-            'url' => PATH . encode_url_path($_pg_main),
+            'url' => pg_file_page_address($_pg_main),
             'alt' => (string)$product['short_description'],
         );
     }
@@ -626,7 +626,7 @@ function pg_panel_get_product($request, $action)
         while ($_pg_row = mysqli_fetch_assoc($_pg_xref)) {
             if (!empty($_pg_row['file_name'])) {
                 $_pg_gallery[] = array(
-                    'url' => PATH . encode_url_path($_pg_row['file_name']),
+                    'url' => pg_file_page_address($_pg_row['file_name']),
                     'alt' => (string)$product['short_description'],
                 );
             }
@@ -676,7 +676,7 @@ function pg_panel_get_product($request, $action)
     // during an offer; price_formatted stays the amount for the layouts
     // that read it.
     $product['price_block_html']         = _pg_format_price_with_discount($_pg_orig_cents, $_pg_price_cents, $_pg_curr);
-    $product['image_url']       = $_pg_main !== '' ? PATH . encode_url_path($_pg_main) : '';
+    $product['image_url']       = pg_file_page_address($_pg_main);
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;
     $product['gallery_count']   = count($_pg_gallery);
