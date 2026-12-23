@@ -484,11 +484,29 @@ function pg_waiting_take_notices($ahead, $setting, $booking_at, $now, $grace_sec
     return pg_waiting_ahead_due((int) $ahead, $setting, 0) ? pg_waiting_notice_bit('ahead') : 0;
 }
 
+/** Seconds a new number waits for another one of the place to be written. */
+const PG_WAITING_TAKE_LOCK_WAIT = 10;
+
+/**
+ * The name of the lock a place's new numbers of a day are given under.
+ * GET_LOCK names belong to the whole database server, so the name carries
+ * the database. Pure.
+ *
+ * @param string $database
+ * @param int    $place_id
+ * @param int    $day      pg_waiting_today()
+ * @return string at most 64 characters
+ */
+function pg_waiting_take_lock_name($database, $place_id, $day)
+{
+    return 'pg_waiting_take_' . md5((string) $database . ':' . (int) $place_id . ':' . (int) $day);
+}
+
 /**
  * A new number at a place, when the way is open and the hours, the daily
- * cap and the closing time allow it. The day's count is the service's last
- * plus one; two numbers taken at once meet on the unique key and the later
- * one takes the next count. Its "taken" notice is sent. With "I have a
+ * cap and the closing time allow it. A place gives its numbers one at a
+ * time, so people pressing together do not pass the cap and a booking gets
+ * one number. Its "taken" notice is sent after the lock is let go. With "I have a
  * booking" the day's booking made with the phone or e-mail is named on
  * the number, which then stands at the booked time within the grace
  * window; a person with a booking is held back only by the hours, never
@@ -503,7 +521,42 @@ function pg_waiting_take_notices($ahead, $setting, $booking_at, $now, $grace_sec
 function pg_waiting_take($place, $values, $way, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
-    $result = array('ok' => false, 'error' => 'way', 'id' => 0, 'token' => '', 'number' => '');
+    $lock = "'" . e(pg_waiting_take_lock_name(DB_DATABASE, $place['id'], pg_waiting_today($now))) . "'";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_TAKE_LOCK_WAIT . ")") !== 1) {
+        return array('ok' => false, 'error' => 'write', 'id' => 0, 'token' => '', 'number' => '');
+    }
+
+    $taken = pg_waiting_take_write($place, $values, $way, $now);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+    $ahead = $taken['ahead'];
+    unset($taken['ahead']);
+
+    $ticket = $taken['ok'] ? db_item("SELECT * FROM waiting_tickets WHERE id = '" . (int) $taken['id'] . "'") : null;
+
+    if ($ticket) {
+        pg_waiting_notify($ticket, $place, 'taken', array('ahead' => $ahead));
+        pg_announce('queue.joined', pg_waiting_event_payload($ticket, $place, ''));
+    }
+
+    return $taken;
+}
+
+/**
+ * Checks and writes a new number, under pg_waiting_take()'s lock. The day's
+ * count is the service's last plus one; a number moved here from another
+ * service meanwhile meets it on the unique key and it takes the next count.
+ *
+ * @param array  $place
+ * @param array  $values
+ * @param string $way
+ * @param int    $now
+ * @return array as pg_waiting_take(), with ahead: the people before it
+ */
+function pg_waiting_take_write($place, $values, $way, $now)
+{
+    $result = array('ok' => false, 'error' => 'way', 'id' => 0, 'token' => '', 'number' => '', 'ahead' => 0);
     $check = pg_waiting_take_check($place, $values, $way, $now);
 
     if ($check['error'] !== '') {
@@ -541,15 +594,7 @@ function pg_waiting_take($place, $values, $way, $now = null)
     $token = pg_waiting_ticket_token($id, $now, pg_booking_key());
     db_q("UPDATE waiting_tickets SET token_hash = ? WHERE id = ?", array(hash('sha256', $token), $id));
 
-    $result = array('ok' => true, 'error' => '', 'id' => $id, 'token' => $token, 'number' => pg_waiting_number($letter, $count));
-    $ticket = db_item("SELECT * FROM waiting_tickets WHERE id = '" . $id . "'");
-
-    if ($ticket) {
-        pg_waiting_notify($ticket, $place, 'taken', array('ahead' => $ahead));
-        pg_announce('queue.joined', pg_waiting_event_payload($ticket, $place, ''));
-    }
-
-    return $result;
+    return array('ok' => true, 'error' => '', 'id' => $id, 'token' => $token, 'number' => pg_waiting_number($letter, $count), 'ahead' => $ahead);
 }
 
 /**

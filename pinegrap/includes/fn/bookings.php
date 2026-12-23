@@ -534,6 +534,21 @@ function pg_booking_manage_token_valid($token, $stored, $end_at, $now)
 }
 
 /**
+ * Whether a manage link's token is the booking's own and the booking has
+ * ended since: the link opens nothing any more, but its holder is told why.
+ *
+ * @param string $token  from the link
+ * @param string $stored bookings.manage_token (sha256 of the token)
+ * @param int    $end_at bookings.end_at
+ * @param int    $now
+ * @return bool
+ */
+function pg_booking_manage_token_ended($token, $stored, $end_at, $now)
+{
+    return ((int) $now > (int) $end_at) && pg_booking_manage_token_valid($token, $stored, $end_at, $end_at);
+}
+
+/**
  * The site's key for the manage token, '' when none is set.
  *
  * @return string

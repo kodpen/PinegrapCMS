@@ -214,6 +214,67 @@ PHP
 	pg_assert_same($out['second'], $out['unknown'], 'an unknown key lists by the kept filters');
 }
 
+// A cell changed in place in the first tab answers with the row drawn from the
+// group that tab shows: the edit address names the tab's filters.
+function test_list_tab_contacts_quick_edit_draws_from_its_own_tab()
+{
+	$out = list_tab_test_contacts_run(<<<'PHP'
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list_edit.php');
+function pg_list_table_record_row(array $source, $id) { $GLOBALS['drawn'] = $source; return null; }
+function pg_list_table_edit_answer($row, $key, array $also = array()) { return array(); }
+$_SESSION['software']['view_contacts'] = array('contact_group' => '7');
+$first = pg_contact_list_source($user, array('filter' => 'default'));
+$_SESSION['software']['view_contacts'] = array('contact_group' => '9');
+$second = pg_contact_list_source($user, array('filter' => 'default'));
+$kept = $_SESSION['software']['view_contacts'];
+parse_str((string) parse_url($first['edit']['url'], PHP_URL_QUERY), $query);
+$out['query'] = $query;
+$out['key'] = $first['params_out'];
+$answer = pg_contact_quick_answer($user, 15, 'email', 'a@x.com', $query['filter'], $query['list_tab'] ?? '');
+$out['answer'] = $answer;
+$out['drawn'] = array($drawn['where'], $drawn['params']);
+$out['first'] = array($first['where'], $first['params']);
+$out['second'] = array($second['where'], $second['params']);
+$out['untouched'] = ($_SESSION['software']['view_contacts'] === $kept);
+pg_contact_quick_answer($user, 15, 'email', 'a@x.com', 'default');
+$out['without'] = array($drawn['where'], $drawn['params']);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same($out['key'], $out['query'], 'the edit address names the view and the filters');
+	pg_assert_true($out['first'] !== $out['second'], 'two groups, two lists');
+	pg_assert_same($out['first'], $out['drawn'], 'the row is looked for in the first tab\'s group');
+	pg_assert_true($out['untouched'], 'the kept filters are not touched');
+	pg_assert_same($out['second'], $out['without'], 'an address without a key draws by the kept filters');
+	pg_assert_same('a@x.com', $out['answer']['value']);
+}
+
+// The screens hand on what their edit address names.
+function test_list_tab_quick_edits_hand_their_tab_on()
+{
+	$contacts = file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
+	$products = file_get_contents(PG_FUNCTIONS_DIR . '/view_products.php');
+
+	pg_assert_contains("$" . "edit['was'], $" . "_GET['list_tab'] ?? '')", $contacts);
+	pg_assert_contains("$" . "edit['value'], $" . "_GET['list_tab'] ?? '')", $forms);
+	pg_assert_contains("$" . "edit['was'], $" . "_GET['filter'] ?? null)", $products);
+
+	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+	pg_assert_contains("'url' => 'view_submitted_forms.php?list_tab=' . rawurlencode($" . "list_tab)", $list);
+	pg_assert_contains("pg_submitted_form_list_source($" . "user, array('list_tab' => $" . "list_tab))", $edit);
+
+	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+	$builder = file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	pg_assert_contains("'url' => 'view_products.php?filter=' . rawurlencode($" . "view['filter'])", $list);
+	pg_assert_contains("array('filter' => $" . "filter ?? ($" . "_SESSION['software']['view_products']['filter'] ?? ''))", $builder);
+}
+
 // Export takes the view its page shows, not the one opened last.
 function test_list_tab_products_export_names_its_view()
 {

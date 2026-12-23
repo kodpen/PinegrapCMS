@@ -383,10 +383,10 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => array('source' => 'string', 'q' => 'string', 'page' => 'integer', 'more' => 'boolean', 'photos' => array(array('id' => 'string', 'preview' => 'string', 'width' => 'integer', 'height' => 'integer', 'author' => 'string', 'license' => 'string', 'credit' => 'string'))),
             'summary'     => 'Search free photos for a talk\'s canvas',
-            'description' => 'For a request asked in the person\'s talk with Claude: a page of free photos, the list Pinegrap AI\'s find_photos reads: openverse (CC0 and public domain only, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). On openverse a photo has to match every word: a first page that finds none is searched by fewer of the words, and q of the answer is the words that found the photos, to ask the next page with. Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or not of a talk.',
+            'description' => 'For a request asked in the person\'s talk with Claude: a page of free photos, the list Pinegrap AI\'s find_photos reads: openverse (free photos of Openverse, Pixabay and any other source whose photos the site may keep a copy of, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). On openverse a photo has to match every word: a first page that finds none is searched by fewer of the words, and q of the answer is the words that found the photos, to ask the next page with. Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or not of a talk.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => array('openverse', 'unsplash'), 'default' => 'openverse', 'description' => 'openverse or unsplash.'),
+                array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => array('openverse', 'unsplash'), 'default' => 'openverse', 'description' => 'openverse for the free photos, or unsplash.'),
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'The words to search for.'),
                 array('name' => 'page', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 1),
             ),
@@ -2060,7 +2060,7 @@ function ws_api_claude_canvas_photos($params)
 function ws_api_claude_canvas_photos_refusal($error)
 {
     if (strpos($error, 'q ') === 0) {
-        return lang('q is the words to search Openverse for.');
+        return lang('q is the words to search the free photos for.');
     }
 
     if (strpos($error, 'Unsplash') === 0) {

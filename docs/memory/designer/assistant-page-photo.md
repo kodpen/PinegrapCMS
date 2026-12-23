@@ -1,6 +1,6 @@
 ---
 name: assistant-page-photo
-description: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (Openverse), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
+description: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (free photos), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
 module: designer_ai_photo
 ---
 

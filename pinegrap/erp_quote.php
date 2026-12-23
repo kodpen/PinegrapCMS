@@ -23,6 +23,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // Nothing of the quote is kept by a proxy, indexed, framed by another site
 // or passed on as the referrer.
@@ -151,13 +152,15 @@ if ($state === 'open') {
     }
 } elseif (($state === 'used') || ($state === 'accepted')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This quote has been accepted. Thank you.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(lang('This quote has been accepted. Thank you.')) . '</p>' . pg_mail_link_way_on_html();
 } elseif (($state === 'expired') || ($state === 'closed')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This quote can no longer be accepted through this link.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(($state === 'expired')
+            ? erp_quote_link_expired_text((string) prepare_form_data_for_output((string) $quote['valid_until'], 'date', false))
+            : lang('This quote can no longer be accepted through this link.')) . '</p>' . pg_mail_link_way_on_html();
 } else {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('This link is not valid.')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>';
+        . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>' . pg_mail_link_way_on_html();
 }
 
 // The browser names a saved PDF after the title: with its number, two quotes

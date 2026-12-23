@@ -8997,9 +8997,10 @@ function pg_pb_quick_edit_value($field, $product, $fields = null, $metric = null
  * @param mixed  $value as pg_list_edit_parse() read it
  * @param array|null  $user the signed-in user; null reads it
  * @param string|null $was  the value the cell opened with (pg_list_edit_was())
+ * @param mixed $filter the list's view; null for the view opened last
  * @return array the answer for pg_list_edit_reply()
  */
-function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = null)
+function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = null, $filter = null)
 {
     $product_id = (int) $product_id;
 
@@ -9240,12 +9241,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
     }
 
     // The other values are drawn by the list's own row, read again through
-    // its source in the view the screen shows (the session's).
+    // its source in the view the screen shows.
     if (isset($more[$field])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
 
-        $source = pg_product_list_source(is_array($user) ? $user : validate_user(), array('filter' => $_SESSION['software']['view_products']['filter'] ?? ''));
+        $source = pg_product_list_source(is_array($user) ? $user : validate_user(), array('filter' => $filter ?? ($_SESSION['software']['view_products']['filter'] ?? '')));
         $row = $source ? pg_list_table_record_row($source, $product_id) : null;
 
         // The other side of the zones changes with this one: its cell and

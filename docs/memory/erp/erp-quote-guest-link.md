@@ -17,6 +17,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 - A link runs to the end of the quote's `valid_until` day as it stands (`erp_quote_link_runs_until()`), so a date moved on moves it; `expires_at` only records the date at issue.
 - The card says "works until" only while `erp_quote_link_state()` is open.
 - `erp_quote_link_state()` (pure but for today): revoked, used (only while `erp_quote_state()` is accepted or invoiced, else closed; #11860), expired (past the quote's date), accepted (quote accepted another way), closed (`erp_quote_state()` not open, `signed` set by `erp_quote_link_quote()`, or `erp_quote_status_refusal($quote, 'accepted')` refuses: expired, invoiced, cancelled, rejected), open. Asked on every open of the page.
+- An expired quote's page names its last day.
 - Lookup `erp_quote_link_for_token()`: shape check, then by hash with `hash_equals`. Unknown and revoked tokens get one neutral 404.
 
 ## How is a quote accepted?
@@ -25,7 +26,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 
 ## What does the page show on each line?
 - Description, quantity, unit price, discount, VAT % and line total (after discount, with VAT) from `erp_quote_line_amounts()`, as the panel's read-only quote.
-- The signing note reads "adi elektronik imza" (as the panel's signature card).
+- The signing note reads "adi elektronik imza".
 
 ## What protects the page?
 - `waf_sensitive_scripts()` lists `erp_quote.php` beside `cart_quote.php` (30/min). `noindex`, `no-store`, `no-referrer`, `DENY` framing; GET changes nothing (mail scanners); POST needs `validate_token_field()`. CSS: `cart_quote.css`.

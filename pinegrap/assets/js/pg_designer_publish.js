@@ -1181,6 +1181,9 @@ var PgDesignerPublish = (function () {
         var root = el();
         if (!root) return;
         saving = on;
+        // The button's new words are not read out by themselves.
+        var said = root.querySelector('[data-sdp-said]');
+        if (said) said.textContent = on ? text('busy') : '';
         var go = root.querySelector('[data-sdp-act="publish"]');
         if (go) {
             if (on) {

@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // address is not handed to another site as a referrer.
@@ -42,9 +43,13 @@ $bm_row = pg_booking_ready() ? pg_booking_manage_find($bm_input['b'] ?? '', $bm_
 $bm_title = lang('Your booking');
 
 if ($bm_row === null) {
+    $bm_refusal = (pg_booking_ready() && pg_booking_manage_ended($bm_input['b'] ?? '', $bm_input['t'] ?? '', $bm_now))
+        ? lang('The time of this booking has passed, so it can no longer be viewed or changed here.')
+        : lang('This link cannot be used. It may have expired, or the booking was moved and a newer e-mail carries its link.');
+
     set_response_code(404);
     print output_header_secure(array('title' => $bm_title))
-        . pg_secure_card('bi-calendar-x', $bm_title, '<p>' . h(lang('This link cannot be used. It may have expired, or the booking was moved and a newer e-mail carries its link.')) . '</p>')
+        . pg_secure_card('bi-calendar-x', $bm_title, '<p>' . h($bm_refusal) . '</p>' . pg_mail_link_way_on_html())
         . output_footer_secure();
     exit;
 }
