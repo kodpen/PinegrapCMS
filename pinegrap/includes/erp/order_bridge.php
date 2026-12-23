@@ -20,8 +20,8 @@
  * The discount is the awkward one. submit_order.php takes it off the tax at
  * header level while order_items keeps its undiscounted tax, so copying lines
  * across as they stand bills the customer for more than they paid. It is spread
- * over the lines in proportion to their totals, and the parts add up to the
- * figure on the order exactly (erp_allocate).
+ * over the lines in proportion to their totals, donations aside, and the parts
+ * add up to the figure on the order exactly (erp_allocate).
  *
  * Tax is carried over from the order rather than recomputed, except on a
  * discounted order, where the base itself moved and the tax is taken again per
@@ -160,7 +160,8 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  * back what was paid.
  *
  * @param array     $order           Order row
- * @param array     $items           order_items rows (saved_for_later already excluded)
+ * @param array     $items           order_items rows (saved_for_later already excluded), with
+ *                                   product_selection_type (products.selection_type)
  * @param bool|null $charges_taxed   The shipping and the surcharges hold tax; null asks the
  *                                   store (erp_shipping_taxed())
  * @param bool      $settle_charges  Lower a charge that leaves a rate out of reach
@@ -169,7 +170,7 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
 function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges = false)
 {
     $lines = array();
-    $weights = array();
+    $sharing = array();
 
     foreach ($items as $index => $item) {
         $quantity = max(1, (int) $item['quantity']);
@@ -202,11 +203,18 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
             'order_item_id' => (int) ($item['id'] ?? 0),
         );
 
-        $weights[$index] = $line_total;
+        $sharing[$index] = array(
+            'amount' => $line_total,
+            'donation' => (($item['product_selection_type'] ?? '') === 'donation'),
+        );
     }
 
-    // The order discount, spread over the lines that earned it.
+    // The order discount, spread over the lines that earned it: a donation
+    // takes none, but in an order placed before the site began to spare it.
     $discount = (int) ($order['discount'] ?? 0);
+    $weights = ($discount > 0)
+        ? pg_order_discount_amounts(pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)))
+        : array();
 
     if (($discount > 0) && !empty($weights)) {
         $shares = erp_allocate($discount, $weights);
@@ -1079,7 +1087,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0

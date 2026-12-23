@@ -3815,7 +3815,8 @@ function pg_return_amount_cents($value)
  * What the goods of a return cost the customer, from the order's own lines:
  * each unit's price and its share of the line's tax, less the line's share of
  * the order discount with the tax taken again on what is left, the way the
- * ERP spreads the discount (erp_order_lines()). Shipping is not included.
+ * ERP spreads the discount (erp_order_lines()); a line marked 'donation'
+ * takes no share of it. Shipping is not included.
  *
  * A line below zero (a product priced below zero) lowers what the goods cost
  * the way the discount does: left out of the return, it comes back with the
@@ -3823,7 +3824,8 @@ function pg_return_amount_cents($value)
  * (erp_return_credit_quantities()).
  *
  * @param array $lines      order item id => price (a unit, minor units),
- *                          quantity, tax_total (the line's)
+ *                          quantity, tax_total (the line's), donation (bool,
+ *                          pg_order_discount_order_lines())
  * @param array $quantities order item id => how many go back
  * @param int   $discount   orders.discount
  * @return int minor units, never below zero
@@ -3835,7 +3837,9 @@ function pg_return_refund_estimate($lines, $quantities, $discount)
     $subtotal = 0;
 
     foreach ($lines as $line) {
-        $subtotal += (int) $line['price'] * max(0, (int) $line['quantity']);
+        if (empty($line['donation'])) {
+            $subtotal += (int) $line['price'] * max(0, (int) $line['quantity']);
+        }
     }
 
     // What a number of a line comes to.
@@ -3843,7 +3847,7 @@ function pg_return_refund_estimate($lines, $quantities, $discount)
         $sold = max(1, (int) $line['quantity']);
         $base = (int) $line['price'] * $count;
         $tax = (int) round((int) $line['tax_total'] * $count / $sold);
-        $share = (($discount > 0) && ($subtotal > 0)) ? (int) round($discount * $base / $subtotal) : 0;
+        $share = (($discount > 0) && ($subtotal > 0) && empty($line['donation'])) ? (int) round($discount * $base / $subtotal) : 0;
 
         // Never more off than the line: a line below zero takes its share
         // below zero too, and no further down than the line itself.
@@ -4119,19 +4123,22 @@ function pg_return_refund_plan($return)
     }
 
     $rows = db_items(
-        "SELECT id, product_id, price, quantity, tax_total
+        "SELECT order_items.id, order_items.product_id, order_items.price, order_items.quantity, order_items.tax_total,
+            products.selection_type
         FROM order_items
-        WHERE (order_id = '" . (int) $order['id'] . "') AND (saved_for_later = 0)
-        ORDER BY id");
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order['id'] . "') AND (order_items.saved_for_later = 0)
+        ORDER BY order_items.id");
 
     $lines = array();
     $products = array();
 
     foreach ($rows as $row) {
-        $lines[(int) $row['id']] = $row;
+        $lines[(int) $row['id']] = $row + array('donation' => ($row['selection_type'] === 'donation'));
         $products[(int) $row['id']] = (int) $row['product_id'];
     }
 
+    $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
     $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0);
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
 

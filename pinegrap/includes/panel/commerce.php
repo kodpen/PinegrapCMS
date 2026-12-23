@@ -758,7 +758,7 @@ function pg_panel_eo_tax_totals($request, $action)
         "SELECT oi.price, oi.quantity, oi.tax_total,
                 " . (pg_schema_has('order_items', 'tax_rate') ? "oi.tax_rate AS line_tax_rate, " : "") . "
                 p.shippable, p.gift_card, p.recurring, p.start AS recurring_start_days,
-                oi.recurring_start_date
+                p.selection_type, oi.recurring_start_date
          FROM order_items oi
          INNER JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "'" . pg_order_item_active_sql('oi') . "

@@ -319,6 +319,7 @@
 - decisions-made-product-31.md: Decisions list, product part 31 (2026-11-05 evening on): the image editor's move recorded by dragging, sound in an animation's video, the hole a cut leaves
 - decisions-made-product-310.md: Decisions made, product part 310 (2026-12-23): a flow's box writes a post as a draft, and publishes it at once when its switch is on
 - decisions-made-product-311.md: Decisions made, product part 311 (2026-12-23): a "Packing only" user reads the buyer's notes for the parcel on the Pack screen; an e-mail field's answer and a denied file link stay out
+- decisions-made-product-312.md: Decisions made, product part 312 (2026-12-23): an incoming e-invoice whose supplier address is too long still opens the account, cut and said; Pinegrap AI changes an e-mail's state
 - decisions-made-product-32.md: Decisions list, product part 32 (2026-11-05 night on): a Calculate rule in the value box; a refund by lines remembers its lines; the credit refund bonus on the payment part only
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle

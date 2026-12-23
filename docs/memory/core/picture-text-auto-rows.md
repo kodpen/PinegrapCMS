@@ -7,10 +7,11 @@ module: picture_translation
 ## When does a picture start to wait?
 - At a page save in the visual editor (`pg_designer_save_page()`, after the page's own translate-on-save job): `pg_picture_tr_page_saved()` reads the page's own code (`$tree_code` with `{path}` filled in) by the page pass's address rule, finds the files with words in one query (`pg_picture_tr_save_sql()`, no document decoded), leaves out a binned folder and writes a waiting row (state 0) per left-to-right target language (`INSERT IGNORE`, `pg_picture_tr_save_rows()`).
 - A picture only a shared part, a widget or a menu shows is not in the page's code: its first visit in another language still writes the row (`picture-text-translation-page.md`).
+- A saved record, product or product group does the same for the pictures in its rich texts: [[picture-text-record-rows]].
 
 ## When are a picture's texts sent to an engine?
 - `pg_picture_tr_texts_jobs($file_ids, $user_id)`: a job of scope `file:<id>` for each picture with a text untranslated in a language set to translate on save with a ready engine (`pg_picture_tr_auto_languages()`, right to left left out), through `pg_tr_auto_update()`: the same lock and open-job guard as a page's (`content-translation-jobs-duplicates.md`). One query (`pg_picture_tr_pending_files_sql()`) picks the pictures with something pending.
-- Opened by a page save (the pictures it shows) and by a signed-in save of a picture with a row: a Artifact Canvas save, a photo's replace, a Restore (`pg_picture_tr_saved($file_id, $doc, $user_id)`). Never from a visit, never with user 0.
+- Opened by a page save (the pictures it shows), a record's, product's or group's save and by a signed-in save of a picture with a row: a Artifact Canvas save, a photo's replace, a Restore (`pg_picture_tr_saved($file_id, $doc, $user_id)`). Never from a visit, never with user 0.
 - `pg_tr_scope_extract('file:<id>')` extracts nothing (the saves keep the texts); the Translations screen's jobs list names such a job by the Pictures group ("Images").
 
 ## What is the mark?

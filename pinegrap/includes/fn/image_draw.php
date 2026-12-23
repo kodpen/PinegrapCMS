@@ -47,6 +47,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_data.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_svg.php');
 
 /**
  * The limits of a drawing. Pure.
@@ -340,7 +341,8 @@ function pg_image_draw_region($l, $width, $height)
  * the region as the root's view, the layer's markup under its matrix and
  * clipped to its own box, with the document's definitions and its root id
  * (style rules are scoped to it) - the picture of its own box the editor
- * paints (svgPictureSrc()), without a second sampling. Pure.
+ * paints (svgPictureSrc()), without a second sampling. The callers give the
+ * box pg_image_draw_svg_frame() grew to all the layer draws. Pure.
  *
  * @param array  $l      the layer: markup, vb, x, y, w, h, rot, mirror
  * @param int[]  $region pg_image_draw_region()
@@ -819,6 +821,7 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
                 return $fail('svg');
             }
 
+            $item = pg_image_draw_svg_frame(array('imported' => !empty($layer['imported'])) + $item, $defs, $root);
             $region = pg_image_draw_region($item, $width, $height);
 
             if (!$region) {
@@ -1840,7 +1843,7 @@ function pg_image_draw_film_layer($layer, $width, $height, $can, $defs, $root, $
         $item = $probe['items'][0];
     }
 
-    $tile = pg_image_draw_film_tile(is_array($layer) ? $layer : array(), $item);
+    $tile = pg_image_draw_film_tile(is_array($layer) ? pg_image_draw_svg_frame($layer, $defs, $root) : array(), $item);
 
     if ($tile[2] * $tile[3] > pg_image_draw_limits()['pixels']) {
         return array('error' => 'board') + $none;

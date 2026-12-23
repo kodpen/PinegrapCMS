@@ -664,6 +664,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
 - decisions-made-product-310.md: How does a post written by a flow reach the site? (owner, 2026-12-23, agent channel poll 389, message 5969)
 - decisions-made-product-311.md: Does a "Packing only" user read what the buyer wrote for the parcel? (architect, 2026-12-23, #18784, issue #18731)
+- decisions-made-product-312.md: Is an incoming e-invoice refused when the supplier's address is longer than the account holds? (architect, 2026-12-23, #18813)
+- decisions-made-product-312.md: May Pinegrap AI change an e-mail conversation's status, and how does it name an e-mail? (owner, 2026-12-23)
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -1500,6 +1502,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt
 - commerce/order-completion-account.md: pg_order_auto_register() (A3b, #3035): an order's auto-registration shared by the checkout and the payment message; the receipt names the account its completion hands it, not the session's
 - commerce/order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: fresh stock read, the hold released with the take, the out_of_stock flag, what is announced
+- commerce/order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750)
 - commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
