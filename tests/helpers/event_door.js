@@ -126,7 +126,7 @@ const pageWindow = {
     clearTimeout: drop,
     setInterval: function (fn, ms) { return later(fn, ms, true); },
     clearInterval: drop,
-    matchMedia: function () { return { matches: false }; },
+    matchMedia: function () { return { matches: door.touch === true }; },
     location: { pathname: '/event_check_in.php' },
     history: { replaceState: function () {} },
     software_token: 'token',

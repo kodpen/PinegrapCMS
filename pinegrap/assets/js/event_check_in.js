@@ -123,21 +123,41 @@
         }
     }
 
-    // The last guest's answer goes the moment the next ticket is sent: left
-    // on a slow connection it lets the next guest in as "Valid ticket".
-    function showNote(state, title, detail, tone) {
+    // The answer card: the whole of it in the answer's tone, read at arm's
+    // length in the sun, and in view wherever the page was scrolled to.
+    function drawCard(state, title, detail, tone) {
         var pill = document.getElementById('check_in_answer_pill');
 
-        // Said once, not on every frame of the camera.
-        if (!answer.classList.contains('d-none') && (document.getElementById('check_in_answer_title').textContent === title)) {
-            return;
-        }
-
+        ['gray', 'teal', 'amber', 'rose'].forEach(function (name) {
+            answer.classList.toggle('pg-tone-' + name, name === tone);
+        });
         pill.className = 'pg-pill pg-tone-' + tone;
         pill.textContent = state;
         document.getElementById('check_in_answer_title').textContent = title;
         document.getElementById('check_in_answer_detail').textContent = detail;
         answer.classList.remove('d-none');
+        answer.scrollIntoView({ block: 'nearest' });
+    }
+
+    // Typing goes on in the code field, but on a touch screen the focus
+    // would open the keyboard over the answer.
+    function focusCode() {
+        if (window.matchMedia('(pointer: coarse)').matches) {
+            codeInput.blur();
+        } else {
+            codeInput.focus();
+        }
+    }
+
+    // The last guest's answer goes the moment the next ticket is sent: left
+    // on a slow connection it lets the next guest in as "Valid ticket".
+    function showNote(state, title, detail, tone) {
+        // Said once, not on every frame of the camera.
+        if (!answer.classList.contains('d-none') && (document.getElementById('check_in_answer_title').textContent === title)) {
+            return;
+        }
+
+        drawCard(state, title, detail, tone);
         lastTicketId = 0;
 
         if (undoButton) {
@@ -146,16 +166,9 @@
     }
 
     function showAnswer(data) {
-        var pill = document.getElementById('check_in_answer_pill');
-        var title = document.getElementById('check_in_answer_title');
-        var detail = document.getElementById('check_in_answer_detail');
         var text = data.text || { pill: '!', title: data.message || texts.failed, detail: '', tone: 'rose' };
 
-        pill.className = 'pg-pill pg-tone-' + (text.tone || 'gray');
-        pill.textContent = text.pill || '';
-        title.textContent = text.title || '';
-        detail.textContent = text.detail || '';
-        answer.classList.remove('d-none');
+        drawCard(text.pill || '', text.title || '', text.detail || '', text.tone || 'gray');
 
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
@@ -342,6 +355,7 @@
             video.classList.remove('d-none');
             cameraButton.querySelector('.pg-btn-label').textContent = texts.stop;
             showHint(texts.aim);
+            work.scrollIntoView({ block: 'start' });
 
             return video.play();
         }).then(function () {
@@ -504,7 +518,7 @@
                 codeInput.value = '';
             }
 
-            codeInput.focus();
+            focusCode();
         });
     });
 
@@ -517,15 +531,7 @@
             undoButton.disabled = true;
             post('undo', { ticket_id: String(lastTicketId) }).then(function (data) {
                 // The pill said "Checked in" or "Used" over "Check-in undone.".
-                if (data && data.undone) {
-                    var pill = document.getElementById('check_in_answer_pill');
-
-                    pill.className = 'pg-pill pg-tone-gray';
-                    pill.textContent = texts.undone;
-                }
-
-                document.getElementById('check_in_answer_title').textContent = data.message || texts.failed;
-                document.getElementById('check_in_answer_detail').textContent = '';
+                drawCard((data && data.undone) ? texts.undone : '!', data.message || texts.failed, '', 'gray');
                 undoButton.classList.add('d-none');
                 lastTicketId = 0;
                 showCounts(data);

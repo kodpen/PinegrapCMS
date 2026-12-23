@@ -110,7 +110,7 @@ await door.wait(2000);
 read.push(scans());
 door.el('undo').fire('click');
 await door.wait(5000);
-read.push(scans(), door.says());
+read.push(scans(), door.says(), door.el('answer_pill').textContent, door.el('answer_pill').className);
 door.see([]);
 await door.wait(2500);
 door.see(['AAAA-AAAA-AAAA']);
@@ -127,7 +127,9 @@ JS
 	pg_assert_same(1, $run[0], 'nine seconds in view: read once');
 	pg_assert_same(1, $run[1], 'a frame or two without it is still the same showing');
 	pg_assert_same(array(1, 'undone now'), array($run[2], $run[3]), 'an undo holds while the ticket is in view');
-	pg_assert_same(2, $run[4], 'taken away and shown again: read again, so a second guest with the same ticket is refused');
+	// After Undo the pill still said "Checked in" over "Check-in undone.".
+	pg_assert_same(array('undone', 'pg-pill pg-tone-gray'), array($run[4], $run[5]), 'the pill turns gray and says so');
+	pg_assert_same(2, $run[6], 'taken away and shown again: read again, so a second guest with the same ticket is refused');
 
 	$again = event_door_test_run(<<<'JS'
 let n = 0;
@@ -208,5 +210,34 @@ JS
 
 	if ($run !== null) {
 		pg_assert_same(array('more', -1), $run, 'said under the rows, and only then');
+	}
+}
+
+// On a telephone the answer was drawn under the camera's picture, below the
+// edge of the screen: the helper saw the picture and not "Already checked
+// in". It stands above the camera and is brought into view, and the screen
+// keyboard is not opened over it.
+function test_event_door_answer_stands_above_the_camera()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+
+	pg_assert_true(strpos($screen, 'id="check_in_answer"') < strpos($screen, 'id="check_in_video"'), 'drawn above the camera');
+
+	$run = event_door_test_run(<<<'JS'
+door.server(function (v) { return (v.request === 'scan') ? door.valid(1) : { ok: true }; });
+door.el('code').value = 'AAAA-AAAA-AAAA';
+door.el('code_form').fire('submit');
+await door.wait(200);
+const keyboard = door.el('code').focused || 0;
+door.touch = true;
+door.el('code').value = 'BBBB-BBBB-BBBB';
+door.el('code_form').fire('submit');
+await door.wait(200);
+return [door.el('answer').scrolled > 0, keyboard, door.el('code').focused || 0, door.el('answer').className.indexOf('pg-tone-teal') !== -1];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(true, 1, 1, true), $run, 'in view, the field focused only without a touch screen, the card in the answer\'s tone');
 	}
 }

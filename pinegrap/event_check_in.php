@@ -206,7 +206,13 @@ if (!pg_event_tickets_ready()) {
         <select class="pg-input" id="check_in_pick">' . $options . '</select>
         <p class="pg-text-2 mt-3 mb-0" id="check_in_counts" aria-live="polite"></p>
     </div>
-    <div id="check_in_work" class="d-none">
+    <div id="check_in_work" class="d-none" style="scroll-margin-top:5rem;">
+        <div class="pg-card p-5 mb-4 d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
+            <span class="pg-pill" id="check_in_answer_pill"></span>
+            <h2 class="pg-title-screen mt-2 mb-1" id="check_in_answer_title"></h2>
+            <p class="mb-0" id="check_in_answer_detail"></p>
+            ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
+        </div>
         <div class="pg-card p-5 mb-4">
             <video id="check_in_video" class="w-100 d-none mb-3" style="aspect-ratio:1;object-fit:cover;border-radius:var(--pg-radius-card);" muted playsinline aria-label="' . h(lang('Camera')) . '"></video>
             <div class="d-flex flex-wrap gap-2 mb-3">
@@ -220,12 +226,6 @@ if (!pg_event_tickets_ready()) {
                 <button type="submit" class="pg-button pg-button-quiet">' . h(lang('Check')) . '</button>
             </form>
             <p class="pg-field-help mt-2 mb-0" id="check_in_hint" aria-live="polite"></p>
-        </div>
-        <div class="pg-card p-5 mb-4 d-none" id="check_in_answer" role="status" aria-live="assertive">
-            <span class="pg-pill" id="check_in_answer_pill"></span>
-            <h2 class="pg-title-section mt-2 mb-1" id="check_in_answer_title"></h2>
-            <p class="pg-text-2 mb-0" id="check_in_answer_detail"></p>
-            ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
         </div>
         <div class="pg-card p-5 mb-4">
             <label class="pg-field-label" for="check_in_search">' . h(lang('Find a guest')) . '</label>

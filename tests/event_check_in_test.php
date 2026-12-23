@@ -388,15 +388,6 @@ function test_check_in_void_says_why()
 	pg_assert_contains('orders.status AS order_status', PG_CHECK_IN_TICKET_COLUMNS, 'the door reads the order\'s status');
 }
 
-// After Undo the pill still said "Checked in" over "Check-in undone.".
-function test_check_in_undo_resets_the_pill()
-{
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
-
-	pg_assert_contains("pill.className = 'pg-pill pg-tone-gray';", $script, 'the pill turns gray');
-	pg_assert_contains('pill.textContent = texts.undone;', $script, 'and says it was undone');
-}
-
 // A series ticket scanned at another event was named by its date 0: the
 // first date, long past by the series' later dates, or one removed from the
 // calendar. It is named by the first and last date of its series.
