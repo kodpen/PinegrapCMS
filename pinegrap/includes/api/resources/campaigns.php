@@ -578,6 +578,16 @@ function api_campaigns_update($params) {
 
 		}
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
+
+		$body_error = pg_email_campaign_body_error((string)$row['format'], $params['body']);
+
+		if ($body_error !== '') {
+
+			api_fail_validation($body_error, 'body');
+
+		}
+
 		$set['body'] = (string)$params['body'];
 
 	}

@@ -338,6 +338,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_block_rule_fixes_on_primary(); // 11.0.349
 	upgrade_2026_11_0_wtable_row_flow();        // 11.0.350
 	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
+	upgrade_2026_11_0_session_kind();           // 11.0.352
 
 }
 
@@ -12093,5 +12094,20 @@ function upgrade_2026_11_0_erp_waybill_ship_to() {
 	install_add_column('erp_waybills', 'ship_to_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER order_id");
 
 	install_note(lang('An order sent to several addresses takes one delivery note for each address. The delivery notes already written are not changed.'));
+
+}
+
+// 11.0.352 - What a sign-in row is for: auth_tokens.kind. 'web' is a website
+// session, the only kind so far and the default, so every row there becomes
+// one; the storefront API's customer tokens will be rows of another kind. The
+// column is no ENUM: a later kind needs no MODIFY on a table every signed-in
+// request reads. idx_user_kind serves a person's rows of one kind; idx_user
+// stays for ending all of them.
+function upgrade_2026_11_0_session_kind() {
+
+	install_add_column('auth_tokens', 'kind', "VARCHAR(16) CHARACTER SET ascii NOT NULL DEFAULT 'web'");
+	install_add_index('auth_tokens', 'idx_user_kind', "INDEX idx_user_kind (user_id, kind)");
+
+	install_note(lang('Each sign-in now records that it is a website session. Nobody is signed out.'));
 
 }

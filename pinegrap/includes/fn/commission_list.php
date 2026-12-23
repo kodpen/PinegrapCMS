@@ -298,10 +298,59 @@ function pg_commission_list_cancelled_badge($order_status)
 }
 
 /**
+ * The columns pg_commission_list_refunded_badge() reads, for a select that
+ * joins orders; '' on a site whose orders keep no refunded amount yet.
+ *
+ * @param bool $ready whether orders has the refunded_amount column
+ * @return string
+ */
+function pg_commission_order_refund_sql($ready)
+{
+    return $ready ? ', orders.total AS order_total, orders.refunded_amount AS order_refunded' : '';
+}
+
+/**
+ * The badge of a commission whose order's money went back in full or in
+ * part, '' otherwise. A refund moves no commission by itself, so whoever
+ * pays it sees that the sale it was worked out on got smaller. A cancelled
+ * order has its own badge. Pure.
+ *
+ * @param array $record order_status, order_total, order_refunded (minor units)
+ * @return string escaped
+ */
+function pg_commission_list_refunded_badge($record)
+{
+    $refunded = (int) round((float) ($record['order_refunded'] ?? 0));
+
+    if (($refunded <= 0) || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
+        return '';
+    }
+
+    $label = ($refunded >= (int) round((float) ($record['order_total'] ?? 0))) ? lang('Refunded order') : lang('Partly refunded order');
+
+    return ' <span class="badge badge-subtle theme-warning border fw-light">' . h($label) . '</span>';
+}
+
+/**
+ * Where the commission shown on an order stands, for the order's screen and
+ * its print: the status label of the order's own commission, '' when it has
+ * none. Recurring commissions and a referral's reward are not that figure.
+ *
+ * @param int $order_id
+ * @return string plain text
+ */
+function pg_commission_order_status_label($order_id)
+{
+    return pg_commission_status_label(db_value("SELECT status FROM commissions
+        WHERE (order_id = '" . (int) $order_id . "') AND (recurring_commission_profile_id = 0) AND " . pg_referral_row_sql('affiliate_code', false) . "
+        ORDER BY id LIMIT 1"));
+}
+
+/**
  * The Summary card of an edit screen's status column, so the operator sees
  * which commission or profile the status change is for: affiliate name and
  * code, the reference code (a commission), the amount, the order (linked to
- * its screen, marked when cancelled) and, for a profile, the product, start
+ * its screen, marked when cancelled or refunded) and, for a profile, the product, start
  * date, frequency and number of commissions. A key the record lacks prints
  * no row.
  *
@@ -325,7 +374,7 @@ function pg_commission_edit_summary($record)
     if (((int) ($record['order_id'] ?? 0) > 0) && ((string) ($record['order_number'] ?? '') !== '')) {
         $order = '<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $record['order_id'] . '">' . h($record['order_number']) . '</a>';
     }
-    $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null);
+    $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null) . pg_commission_list_refunded_badge($record);
 
     if (array_key_exists('product_name', $record)) {
         $rows[lang('Product')] = h((string) $record['product_name']
@@ -449,7 +498,7 @@ function pg_commission_list_row($commission)
     $cells = pg_commission_list_edit_cells('edit_commission.php?id=' . (int) $commission['id'], $commission['affiliate_name']) + array(
         'affiliate_code' => pg_list_cell(h($commission['affiliate_code']) . pg_commission_list_referral_badge($commission['affiliate_code'])),
         'reference_code' => pg_list_cell(h($commission['reference_code'])),
-        'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null)),
+        'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null) . pg_commission_list_refunded_badge($commission)),
         'amount' => pg_list_cell(pg_format_money($commission['amount'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-end'),
         'frequency' => pg_list_cell(h(pg_commission_list_periods()[(string) $commission['period']] ?? lang(ucwords((string) $commission['period'])))),
         'order_number' => pg_list_cell(h($commission['order_number'])),
@@ -510,7 +559,7 @@ function pg_commission_list_source($user, $params)
         'id' => 'commissions.id',
         'id_order' => 'desc',
         'select' => 'commissions.id, commissions.affiliate_code, commissions.reference_code, commissions.status, commissions.amount,
-            commissions.created_timestamp, commissions.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status,
+            commissions.created_timestamp, commissions.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status' . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . ',
             recurring_commission_profiles.period, recurring_commission_profiles.product_name,
             recurring_commission_profiles.product_short_description,
             created_user.user_username AS created_username, last_modified_user.user_username AS last_modified_username',

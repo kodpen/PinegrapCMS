@@ -264,6 +264,7 @@
 - custom-form-url-prefill.md: A designed form control filled from a named page-address parameter (props._cf.url_param, ?post=…): where it is stored, names and value rules, order of sources, option matching, what never takes it
 - custom-style-split-hunt.md: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus and Pressed rules now go with the copy; what read clean nearby and what was left
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
+- dark-device-visitor-hunt.md: Bug hunt of a visitor whose device is in dark mode (2026-12-23): site pages with a dark drawing, without one, with a theme switch; what was fixed, what reads clean, what was left
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
 - data-view-chart-open-hunt.md: The bug hunt over the Data widget's chart as design elements (2026-12-22): no fault to fix, what read clean on the site and in the editor, what was left
@@ -1517,6 +1518,7 @@
 - signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message [decision: here]
 - signature-field-evidence.md: Signature form field (form_fields.type 'signature'): legal status, seal vs document hash, and the immutable capture and storage rules. [decision: decisions-made-product-289.md]
 - signature-fields-hunt.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
+- signature-in-record-widget.md: A signature field bound in a form list view or form item view widget prints the picture in text, the file's address in an attribute or condition; missing, double and filtered signatures
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.

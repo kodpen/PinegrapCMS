@@ -63,7 +63,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if (!preg_match('/^[a-f0-9]{24}$/', $target_selector)) {
             go($send_back);
         }
-        $target_user_id = (int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . escape($target_selector) . "'");
+        // Only a website session is locked: a lock on a row of another kind
+        // would promise that it outlives "sign out of all devices".
+        $target_user_id = (int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . escape($target_selector) . "'" . pg_auth_token_web_sql());
     } elseif (($session_action === 'revoke_push') || ($session_action === 'test_push')) {
 
         // The subscription's owner decides who may end it or send to it, so the
@@ -171,7 +173,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 // ---------------------------------------------------------------------------
 $filter_user_id = (int) ($_GET['user'] ?? 0);
 
-$where = "WHERE auth_tokens.expires_at > '" . time() . "'";
+$where = "WHERE auth_tokens.expires_at > '" . time() . "'" . pg_auth_token_web_sql('auth_tokens.');
 if ($filter_user_id > 0) {
     $where .= " AND auth_tokens.user_id = '" . $filter_user_id . "'";
 }
@@ -238,7 +240,7 @@ $session_counts = array();
 $counts_result = db_q(
     "SELECT user_id, COUNT(*) AS live
     FROM auth_tokens
-    WHERE expires_at > ?
+    WHERE expires_at > ?" . pg_auth_token_web_sql() . "
     GROUP BY user_id", array((string) time()));
 if ($counts_result) {
     while ($count_row = mysqli_fetch_assoc($counts_result)) {
@@ -318,7 +320,7 @@ $push_live_selectors = array();
 
 if (($push_subscriptions) && (pg_push_has_selector())) {
 
-    foreach (db_values("SELECT selector FROM auth_tokens WHERE expires_at > '" . time() . "'") as $live_selector) {
+    foreach (db_values("SELECT selector FROM auth_tokens WHERE expires_at > '" . time() . "'" . pg_auth_token_web_sql()) as $live_selector) {
         $push_live_selectors[(string) $live_selector] = true;
     }
 }

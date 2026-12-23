@@ -1676,12 +1676,14 @@ function ws_ai_step($row)
     // Pictures go as image_url parts, read now (ai_images.php).
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
 
+    // Only the tools the request's words call for, and load_tools for the
+    // rest: every tool's schema is read again at every step.
+    $tools = ws_ai_tools_offered($row, $state);
+
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'       => $model,
         'messages'    => $messages,
-        // Only the tools the request's words call for, and load_tools for
-        // the rest: every tool's schema is read again at every step.
-        'tools'       => ws_ai_tools_offered($row, $state),
+        'tools'       => $tools,
         // The first turn has to use a tool - to look something up, or to
         // answer through the answer tool: a small model otherwise tends to
         // give up in words before it has read anything.
@@ -1690,8 +1692,7 @@ function ws_ai_step($row)
         // gpt-oss thinks before it answers; a short think is what the
         // model server's speed allows (ignored by models that do not).
         'reasoning_effort' => 'low',
-        // A page written out as HTML takes more room than an answer.
-        'max_tokens'  => (!empty($state['design']) || !empty($state['design_tools']) || !empty($state['live_page_tools'])) ? 8000 : 3000,
+        'max_tokens'  => ws_ai_step_room($state, $tools),
         'stream'      => false,
     ), ws_ai_call_timeout());
 
@@ -5686,6 +5687,29 @@ function ws_ai_tools_offered($row, $state)
     }
 
     return ws_ai_tools_pick($tools, ws_ai_tool_groups_called((string) ($state['request'] ?? ''), ((int) ($row['task_id'] ?? 0) > 0), (array) ($state['tools_loaded'] ?? array())));
+}
+
+/**
+ * The most tokens a step's reply may take: a page written out as HTML or a
+ * drawing written out as SVG takes more room than an answer. Pure.
+ *
+ * @param array   $state
+ * @param array[] $tools the step's tools, ws_ai_tools_offered()
+ * @return int
+ */
+function ws_ai_step_room($state, $tools)
+{
+    if (!empty($state['design']) || !empty($state['design_tools']) || !empty($state['live_page_tools'])) {
+        return 8000;
+    }
+
+    foreach ((array) $tools as $tool) {
+        if (($tool['function']['name'] ?? '') === 'draw_canvas') {
+            return 8000;
+        }
+    }
+
+    return 3000;
 }
 
 /**

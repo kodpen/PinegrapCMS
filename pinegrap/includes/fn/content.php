@@ -1912,6 +1912,104 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
     }
     return $form_info;
 }
+/**
+ * An order line's product form answers matched to the product's form as it is
+ * now. An answer keeps the id of the field it was given to; a variant set
+ * writes its form anew on every change of it, so the same field has another
+ * id later, and a field can be deleted after the sale. An answer of a field
+ * that is gone goes to the field of the same name when that one has no answer
+ * of its own, and else to a row of its own after the form's fields, titled
+ * with the stored name. Pure.
+ *
+ * @param array $fields  the form's fields in order, each with id and name
+ * @param array $answers form_data rows of one unit: form_field_id, name,
+ *                       data, type
+ * @return array 'fields' => $fields with a row added per answered field that
+ *               is gone ('gone' => true), 'answers' => field id => rows
+ */
+function pg_product_form_answers_matched($fields, $answers)
+{
+    $ids = array();
+    $by_name = array();
+
+    foreach ($fields as $field) {
+        $ids[(int) $field['id']] = true;
+
+        if (($field['type'] ?? '') === 'information') {
+            continue;
+        }
+
+        $name = mb_strtolower(trim((string) ($field['name'] ?? '')), 'UTF-8');
+
+        if (($name !== '') && !isset($by_name[$name])) {
+            $by_name[$name] = (int) $field['id'];
+        }
+    }
+
+    $matched = array();
+    $gone = array();
+
+    foreach ($answers as $answer) {
+        $id = (int) $answer['form_field_id'];
+
+        if (isset($ids[$id])) {
+            $matched[$id][] = $answer;
+        } else {
+            $gone[$id][] = $answer;
+        }
+    }
+
+    $own = $matched;
+
+    foreach ($gone as $id => $rows) {
+        $name = trim((string) ($rows[0]['name'] ?? ''));
+        $key = mb_strtolower($name, 'UTF-8');
+
+        if (($key !== '') && isset($by_name[$key]) && !isset($own[$by_name[$key]])) {
+            $id = $by_name[$key];
+            $own[$id] = true;
+        } else {
+            $type = (string) ($rows[0]['type'] ?? '');
+            $fields[] = array(
+                'id' => $id,
+                'name' => $name,
+                'label' => $name,
+                'type' => ($type === 'html') ? 'text area' : $type,
+                'information' => '',
+                'wysiwyg' => ($type === 'html') ? 1 : 0,
+                'spacing_above' => 0,
+                'spacing_below' => 0,
+                'gone' => true,
+            );
+        }
+
+        $matched[$id] = $rows;
+    }
+
+    return array('fields' => $fields, 'answers' => $matched);
+}
+
+/**
+ * The answers of one unit of an order line, in the order they were given, for
+ * pg_product_form_answers_matched().
+ *
+ * @param int $order_item_id
+ * @param int $quantity_number
+ * @return array
+ */
+function pg_product_form_answers_read($order_item_id, $quantity_number)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+
+    return (array) db_items(
+        "SELECT form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, " . pg_pfu_order_file_name_sql() . " AS file_name
+        FROM form_data
+        WHERE (order_item_id = '" . (int) $order_item_id . "')
+            AND (order_item_id != '0')
+            AND (quantity_number = '" . (int) $quantity_number . "')
+        ORDER BY id");
+}
+
 // get the table rows of content for a submitted product form and use data from form fields (e.g. label)
 function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number)
 {
@@ -1946,6 +2044,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
 
             id,
 
+            name,
+
             label,
 
             type,
@@ -1968,6 +2068,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     while ($row = mysqli_fetch_assoc($result)) {
         $form_fields[] = $row;
     }
+    $matched = pg_product_form_answers_matched($form_fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+    $form_fields = $matched['fields'];
     $content = '';
     $label_column_width_added = false;
     // loop through form fields
@@ -1997,35 +2099,17 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
         } else {
             $data = '';
             $file_html = '';
-            $query = "SELECT data, " . pg_pfu_order_file_name_sql() . " AS file_name
-
-                FROM form_data
-
-                WHERE
-
-                    (order_item_id = ?)
-
-                    AND (quantity_number = ?)
-
-                    AND (form_field_id = ?)
-
-                ORDER BY id";
-            $result = db_q($query, array((string) $order_item_id, (string) $quantity_number, (string) $form_field['id'])) or output_error(lang('Query failed.'));
-            // if there is one value, then set data to value
-            if (mysqli_num_rows($result) == 1) {
-                $row = mysqli_fetch_assoc($result);
-                $data = $row['data'];
-                // A File Upload answer prints its file (a link, or its name in an e-mail).
-                $file_html = pg_pfu_order_answer_html($row['file_name'], 'frontend');
-                // else if there is more than one value, then set data for multiple values
-            } elseif (mysqli_num_rows($result) > 1) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    // if there is already data, then add a comma and a space
-                    if ($data != '') {
-                        $data .= ', ';
-                    }
-                    $data .= $row['data'];
+            $answers = $matched['answers'][(int) $form_field['id']] ?? array();
+            // A File Upload answer prints its file (a link, or its name in an e-mail).
+            if (count($answers) == 1) {
+                $file_html = pg_pfu_order_answer_html($answers[0]['file_name'], 'frontend');
+            }
+            // Several values of one field are joined with a comma and a space.
+            foreach ($answers as $answer) {
+                if ($data != '') {
+                    $data .= ', ';
                 }
+                $data .= $answer['data'];
             }
             // A file prints as drawn; if this form field is wysiwyg, then do not prepare for html; the markup is filtered instead
             if ($file_html !== '') {
@@ -2517,6 +2601,8 @@ function get_form_review_info($properties)
 
             id,
 
+            name,
+
             label,
 
             type,
@@ -2534,6 +2620,13 @@ function get_form_review_info($properties)
         WHERE $sql_field_where
 
         ORDER BY sort_order ASC");
+    // A product form's answers are matched to the form as it is now.
+    $product_answers = null;
+    if ($type == 'product_form') {
+        $matched = pg_product_form_answers_matched($fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+        $fields = $matched['fields'];
+        $product_answers = $matched['answers'];
+    }
     // Create a variable that we will use to remember if there
     // is at least one field that has data, so a designer
     // can decide if he/she wants to output form if it has no data.
@@ -2544,35 +2637,31 @@ function get_form_review_info($properties)
         if ($field['type'] != 'information') {
             $field['data'] = '';
             $file_html = '';
-            $query = "SELECT data" . (($type == 'product_form') ? ", " . pg_pfu_order_file_name_sql() . " AS file_name" : "") . "
-
-                FROM form_data
-
-                WHERE
-
-                    $sql_where
-
-                    AND (form_field_id = '" . $field['id'] . "')
-
-                ORDER BY id ASC";
-            $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-            // If there is one value, then set data to value.
-            if (mysqli_num_rows($result) == 1) {
-                $row = mysqli_fetch_assoc($result);
-                $field['data'] = $row['data'];
+            if ($product_answers !== null) {
+                $answers = $product_answers[(int) $field['id']] ?? array();
                 // A product form's File Upload answer prints its file (a link, or its name in an e-mail).
-                if ($type == 'product_form') {
-                    $file_html = pg_pfu_order_answer_html($row['file_name'], 'frontend');
+                if (count($answers) == 1) {
+                    $file_html = pg_pfu_order_answer_html($answers[0]['file_name'], 'frontend');
                 }
-                // Otherwise there is more than one value, so set data for multiple values.
-            } elseif (mysqli_num_rows($result) > 1) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    // if there is already data, then add a comma and a space
-                    if ($field['data'] != '') {
-                        $field['data'] .= ', ';
-                    }
-                    $field['data'] .= $row['data'];
+            } else {
+                $answers = db_items("SELECT data
+
+                    FROM form_data
+
+                    WHERE
+
+                        $sql_where
+
+                        AND (form_field_id = '" . $field['id'] . "')
+
+                    ORDER BY id ASC");
+            }
+            // Several values of one field are joined with a comma and a space.
+            foreach ($answers as $answer) {
+                if ($field['data'] != '') {
+                    $field['data'] .= ', ';
                 }
+                $field['data'] .= $answer['data'];
             }
             if ($field['data'] != '') {
                 $data = true;

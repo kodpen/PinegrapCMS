@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'light', 'style', 'menu');
 }
 
 /**
@@ -2234,6 +2234,28 @@ function pg_image_editor_strings_shadow()
         'shadowBlur'     => lang('Blurriness'),
         'shadowDistance' => lang('Distance'),
         'shadowAngle'    => lang('Angle'),
+    );
+}
+
+// -- Soft edge and Inner light (pg_image_editor_light.js) --
+
+/**
+ * The two parts after Shadow of the same panels: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_light()
+{
+    return array(
+        'softEdge'    => lang('Soft edge'),
+        'innerLight'  => lang('Inner light'),
+        'innerNone'   => lang('None'),
+        'innerSlight' => lang('Slight'),
+        'innerStrong' => lang('Strong'),
+        'innerLit'    => lang('Lit edge'),
+        'innerShaded' => lang('Shaded edge'),
+        'innerSize'   => lang('Size'),
+        'innerAngle'  => lang('Angle'),
     );
 }
 

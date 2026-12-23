@@ -427,6 +427,20 @@ function pg_email_campaign_field_errors($values)
 }
 
 /**
+ * Why a campaign's body may not be saved: a plain text one with nothing
+ * written mails every recipient a blank message. An HTML body has its own
+ * checks.
+ *
+ * @param string $format plain_text or html
+ * @param mixed  $body
+ * @return string translated message, '' when it may
+ */
+function pg_email_campaign_body_error($format, $body)
+{
+    return (((string) $format === 'plain_text') && (trim((string) $body) === '')) ? lang('Type the e-mail body.') : '';
+}
+
+/**
  * A posted text field (from name, body, send_to) as a string: a missing field
  * or one posted as an array (from_name[]=x) is ''.
  *

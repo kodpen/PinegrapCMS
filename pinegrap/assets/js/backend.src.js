@@ -6419,8 +6419,7 @@ function init_product_attribute_options(properties) {
 
     var options = properties.options;
     var label = properties.labels;
-
-
+    var option_products = properties.products || {};
 
     var current_id = 0;
 
@@ -6531,6 +6530,32 @@ function init_product_attribute_options(properties) {
         });
 
         $('#product_attribute_summary_options').text(count);
+        update_save_question();
+    }
+
+    // Save asks first when an option that products have is gone from the list
+    // or has no label left: the save takes it off those products.
+    function update_save_question() {
+        var kept = {};
+        var products = 0;
+
+        $('.option').each(function () {
+            if ($.trim($('.option_label', this).val()) !== '') {
+                kept[$('.option_id', this).val()] = true;
+            }
+        });
+
+        $.each(option_products, function (option_id, count) {
+            if (!kept[option_id]) {
+                products += count;
+            }
+        });
+
+        if (products > 0) {
+            $('#submit_save').attr('data-confirm-content', label['Removed'].replace('{count}', products));
+        } else {
+            $('#submit_save').removeAttr('data-confirm-content');
+        }
     }
 
     // Prepare options when form is submitted.

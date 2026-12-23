@@ -476,6 +476,7 @@
 - form-record-choice-fields.md: Add / Edit Submitted Form's pick lists, radio and check box groups: the hidden field before a group, every option of a shared label, the default radio button
 - form-record-upload-field.md: How Add and Edit Submitted Form draw an upload field and a signature: parts stacked in a frame inside the grid column, never a wrapping input group
 - form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; a liveform select takes its labels raw or escaped, option values are passed raw and escaped by liveform
+- form-stored-date-answers.md: What a date or date and time field prints for a stored answer that is no date (typed while the field was a text box): on the form views and in the form's e-mails
 - form-summary-drawing.md: Drawing of a form's answers summary in words, board S1: the "Summary" tab of Submitted Forms narrowed to a form, one card per question by the field's kind [decision: decisions-made-product-161.md]
 - form-summary-hunt.md: Bug hunt of Submitted Forms' Summary tab (2026-12-18): the Incomplete status message fixed; counts, filters, folder rule, escaping, language, phone and dark read clean
 - form-summary-tab.md: The "Summary" tab of Submitted Forms (Forms list narrowed to one form): when the tabs show, ?view=summary, the cards loaded on their own request, each card by field kind, the empty period
@@ -628,6 +629,7 @@
 - image-editor-send.md: The Artifact Canvas's main button as a split button (#10858): the chevron's menu from M.sendMenu(), send to a Workspace channel, Download, who is offered what from a channel and from the File Manager [decision: here]
 - image-editor-shadow.md: Artifact Canvas shadow (ML6): l.shadow on drawn layers, texts, pictures, stickers, icons, elements and photo frames; the core's Shadow part and its tiles, Details and units
 - image-editor-site-colors.md: The Artifact Canvas's "Site colours" row in every colour control (AC4): which colours, their order and names, the site_colors action, the colors part and the core's swatchRows hook
+- image-editor-soft-edge-inner-light.md: Soft edge (l.soft) and Inner light (l.innerLight) of the Artifact Canvas on shapes, texts and pictures: what is stored, how stage and save draw them, the panel parts, an animation's cost
 - image-editor-sound.md: Music and sounds on an animation (V4): doc.sounds on the whole timeline, sounds from Files, the rows under the tracks, the Sound panel, Web Audio in step with the play bar, the sound_files action [decision: decisions-made-product-31.md]
 - image-editor-starts-designs-list.md: The forty-four designs of the Artifact Canvas's "Start from a design": the AC7 and AC8 set, the seven of ML18 and the seven of ML19, each with its purpose, size and the looks it shows
 - image-editor-starts-designs.md: The Artifact Canvas's ready designs for "Start from a design": the index and design files, what a design may hold (looks, devices, layouts, highlights, word-by-word entrances), their licence and test

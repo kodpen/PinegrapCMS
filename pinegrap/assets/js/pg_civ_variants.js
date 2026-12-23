@@ -369,10 +369,19 @@
 
             // 2. Refresh the carousel — rebuild slides + thumbnails from
             //    the new product's gallery. Walks all carousels inside
-            //    the form scope.
-            if (p.gallery && p.gallery.length && form) {
+            //    the form scope. A variant without a picture shows the
+            //    placeholder its own page shows, never the pictures of the
+            //    variant picked before; a page drawn with the placeholder
+            //    shows the first picture of the variant picked.
+            var gallery = (p.gallery && p.gallery.length) ? p.gallery
+                : (data.api_url ? [String(data.api_url).replace(/api\.php.*$/, 'assets/images/no-image.svg')] : []);
+            if (gallery.length && form) {
                 var carousels = form.querySelectorAll('.pg-carousel-wrapper, .carousel.pg-carousel');
-                carousels.forEach(function (cw) { rebuildCarousel(cw, p.gallery); });
+                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery); });
+                form.querySelectorAll('.pg-carousel-empty').forEach(function (box) {
+                    var picture = box.querySelector('img');
+                    if (picture) picture.src = gallery[0];
+                });
             }
 
             // 3. Update product_id hidden input on the form, and on the

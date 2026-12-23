@@ -5875,6 +5875,10 @@ function waf_staff_address_window()
  * number of member sign-ins from the same address can push them past the
  * cap; a role-3 user made staff by a panel area or folder rights is found
  * among the rest (waf_user_id_is_staff()), and a member spares nothing.
+ * Only a website session counts (kind, 11.0.352): a token an application holds
+ * for a staff member comes from the application's own address. Before that
+ * step the column is not there, the database says so (1054) and the question
+ * is asked again without it: this file has no schema cache to ask first.
  * Fails closed: no table, no row or a query error is "no".
  *
  * @param string $ip the visitor's address (waf_client_ip())
@@ -5893,16 +5897,18 @@ function waf_address_has_staff_sign_in($ip)
         ? "t.ip_address = '" . waf_escape($ip) . "'"
         : "t.ip_address LIKE '%:%'";
 
-    $result = @mysqli_query(
-        db::$con,
-        "SELECT DISTINCT t.user_id, t.ip_address, u.user_role
+    $sql = "SELECT DISTINCT t.user_id, t.ip_address, u.user_role
          FROM auth_tokens t
          INNER JOIN user u ON u.user_id = t.user_id
          WHERE " . $where . "
-           AND (t.created_at > " . $since . " OR t.last_used_at > " . $since . ")
-         ORDER BY u.user_role ASC
-         LIMIT 500"
-    );
+           AND (t.created_at > " . $since . " OR t.last_used_at > " . $since . ")";
+    $tail = " ORDER BY u.user_role ASC LIMIT 500";
+
+    $result = @mysqli_query(db::$con, $sql . " AND t.kind = 'web'" . $tail);
+
+    if (!$result && (mysqli_errno(db::$con) === 1054)) {
+        $result = @mysqli_query(db::$con, $sql . $tail);
+    }
 
     if (!$result) {
         return false;

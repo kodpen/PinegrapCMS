@@ -6,12 +6,17 @@ module: messages_sends
 
 ## What must a batch take?
 - Architect (2026-11-13, #9081): MA2 measures a batch with 500,000 rows per queue inside the period; over 300 ms the keyset bound goes into each branch (a list table driver change) before the tab opens to everyone.
-- The period is set inside every branch on its indexed time, so a batch never reads outside it ([[messages-area-sends]]).
+- The period is set inside every branch on its indexed time, so a batch never reads outside it ([[messages-area-sends]]); manual e-mail campaigns are the exception, below.
 
 ## What was measured?
 - MA2 (#9252) read the union whole: 5.5 s per first batch with 500,000 rows per queue in 7 days (MariaDB 10.11).
 - MA2b (#9275) moved the work into the branches: the source gives `branches` and `branch_id` (`rid`, the row's own id), and the driver bounds, orders, limits and counts inside each one (`ui/list-table-driver.md`).
 - Same data after MA2b: first batch 132 ms (count 1,000,000 included), next batch 14 ms; 24 hours 24 ms; any channel, state or source under 250 ms.
+
+## Which day is a manual e-mail campaign listed under?
+- The day it goes out (`pg_messages_sends_campaign_at_sql()`): `start_time`, the site's clock, else the day it was made; never before that day. By the day made alone, one made nine days ago and sent today was missing under 7 days (#18831).
+- A planned one is listed while it waits, on top. One finished by Send now ahead of its send time is dated the day it was made, as Send now stores no time.
+- `email_campaigns.start_time` has no index, so the branch reads every manual campaign by `email_campaign_profile_id = 0`: about 20 ms a batch with 5,000 of them beside 100,000 automatic messages. The automatic branch by its send time needs the index: 700 ms without it (#18850).
 
 ## What is still open?
 - Search at that volume: 3.2 s, a LIKE scans every row (the old queue screen took 1.3 s on 500,000).

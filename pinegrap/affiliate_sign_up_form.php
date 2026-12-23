@@ -58,7 +58,9 @@ if (!isset($_POST['submit'])) {
             contacts.id as contact_id,
             contacts.email_address AS contact_email,
             contacts.affiliate_approved,
-            contacts.affiliate_code
+            contacts.affiliate_name,
+            contacts.affiliate_code,
+            contacts.company
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user.user_id = ?";
@@ -70,6 +72,8 @@ if (!isset($_POST['submit'])) {
     $current_contact_email = (string) $row['contact_email'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
+    $existing_affiliate_name = $row['affiliate_name'];
+    $existing_company = $row['company'];
 
     $liveform->add_fields_to_session();
 
@@ -80,8 +84,10 @@ if (!isset($_POST['submit'])) {
         'affiliate_name', 'affiliate_website', 'affiliate_code', 'terms_and_conditions'));
 
     // An approved affiliate keeps its code whatever the form posts: its
-    // links, key code and commissions carry it.
-    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved));
+    // links, key code and commissions carry it. So does one switched off
+    // whose code has earned, or those commissions would name nobody.
+    $existing_code_earned = pg_aff_code_earned($existing_affiliate_code);
+    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned));
 
     // The page the form names to come back to; it can be left out, and only
     // a string can name one. The page to go on to is the one that page's
@@ -179,7 +185,7 @@ if (!isset($_POST['submit'])) {
     
     // An approved affiliate's kept code is not checked again: one stored
     // before these rules, or typed by staff, would refuse every later send.
-    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);
+    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned);
 
     // At most the key code's 50 characters, and never a referral code's
     // shape (pg_aff_code_refusal()).
@@ -216,10 +222,12 @@ if (!isset($_POST['submit'])) {
             $liveform->assign_field_value('affiliate_website', '');
         }
 
+        $approves_itself = pg_aff_approves_itself(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_code);
+
         // if a contact was found, update contact
         if ($contact_id != '') {
-            // if automatic approval is on or contact is already approved, set contact to be approved
-            if ((AFFILIATE_AUTOMATIC_APPROVAL == true) || ($existing_affiliate_approved == 1)) {
+            // if the program approves by itself or contact is already approved, set contact to be approved
+            if ($approves_itself || ($existing_affiliate_approved == 1)) {
                 $affiliate_approved = 1;
             } else {
                 $affiliate_approved = 0;
@@ -260,7 +268,7 @@ if (!isset($_POST['submit'])) {
                 (string) $liveform->get_field_value('fax_number'),
                 (string) $liveform->get_field_value('email_address'),
                 (string) $liveform->get_field_value('affiliate_name'),
-                (string) $liveform->get_field_value('affiliate_name'),
+                pg_aff_company($liveform->get_field_value('affiliate_name'), $existing_affiliate_name, $existing_company),
                 (string) $liveform->get_field_value('affiliate_website'),
                 (string) $affiliate_approved,
                 (string) $liveform->get_field_value('affiliate_code'),
@@ -278,8 +286,8 @@ if (!isset($_POST['submit'])) {
 
         // else a contact was not found, so create contact
         } else {
-            // if automatic approval is on, then approve affiliate
-            if (AFFILIATE_AUTOMATIC_APPROVAL == true) {
+            // if the program approves by itself, then approve affiliate
+            if ($approves_itself) {
                 $affiliate_approved = 1;
             } else {
                 $affiliate_approved = 0;
@@ -459,7 +467,7 @@ if (!isset($_POST['submit'])) {
 
         // A new affiliate is welcomed (automatic approval) or put to the
         // staff; an approved one who sent the form again gets neither.
-        $second_mail = pg_aff_sign_up_mail(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_approved);
+        $second_mail = pg_aff_sign_up_mail($approves_itself, $existing_affiliate_approved);
 
         if ($second_mail === 'welcome') {
             // store values in session, so they are accessible on affiliate welcome screen

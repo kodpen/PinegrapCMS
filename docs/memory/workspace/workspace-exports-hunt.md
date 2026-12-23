@@ -16,5 +16,4 @@ description: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdow
 - Vault: one name per file (case-insensitive), attachments under `attachments/<note id>/`, shared notes only by a share to the person.
 
 ## What was left?
-- `ws_channel_decisions()` reads the newest 300 decisions, so an export of an older range of a channel with more loses the older ones.
 - The notes exports write no audit line, while the channel export does: whether a person's own notes leaving is logged is a product question, not asked.

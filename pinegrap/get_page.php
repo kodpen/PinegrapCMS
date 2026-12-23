@@ -234,10 +234,12 @@ if ((ECOMMERCE == true) && (AFFILIATE_PROGRAM == true) && ((isset($_GET['a']) ==
 	$_SESSION['ecommerce']['special_offer_code'] = trim($_GET['a']);
 }
 
-// A customer's referral link: the friend's offer in the cart, and the code
-// kept for the visit when visitor tracking is off (includes/fn/referral.php).
+// An affiliate's or a customer's referral link: the code kept for the visit
+// when visitor tracking is off, and a referral's friend offer in the cart
+// (includes/fn/widgets_affiliate_sign_up.php, includes/fn/referral.php).
 if ((ECOMMERCE == true) && isset($_GET['a']) && ($_GET['a'] != ''))
 {
+	pg_aff_link_arrival($_GET['a']);
 	pg_referral_arrival($_GET['a']);
 }
 

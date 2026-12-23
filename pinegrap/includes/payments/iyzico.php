@@ -2283,12 +2283,43 @@ function pg_payment_iyzico_save_card_with($order, $payment, $settings, $known)
 }
 
 /**
+ * The wallet's card a customer changed to on iyzico's card page while the
+ * stored one is still there: the one other card that no other subscription
+ * of theirs is charged to. None or more than one: the stored card, as no
+ * card is guessed. Pure.
+ *
+ * @param array    $card      cardUserKey, cardToken of the stored card
+ * @param string[] $tokens    the wallet's card tokens
+ * @param string[] $elsewhere card_refs of the customer's other subscriptions
+ * @return string a card token
+ */
+function pg_payment_iyzico_changed_token($card, $tokens, $elsewhere)
+{
+    $known = array($card[1]);
+
+    foreach ($elsewhere as $card_ref) {
+        $other = pg_payment_iyzico_card_ref_parts($card_ref);
+
+        if (($other !== null) && ($other[0] === $card[0])) {
+            $known[] = $other[1];
+        }
+    }
+
+    $new = array_values(array_diff($tokens, $known));
+
+    return (count($new) === 1) ? $new[0] : $card[1];
+}
+
+/**
  * Charges one period of a subscription to the stored card, without 3-D
  * Secure. The card is looked up in the customer's iyzico card wallet first:
  * after the customer replaced it on iyzico's card page
  * (pg_payment_iyzico_update_card_with()) the stored token is gone, and the
  * one card left in the wallet is charged instead and answered as the new
- * card_ref, for the caller to keep.
+ * card_ref, for the caller to keep. A customer who added the new card and
+ * left the old one there has both: with card_page_opened the one other card,
+ * those of cards_elsewhere (card_refs) aside, is charged, and the card it
+ * replaced is deleted once the new one paid.
  *
  * $subscription is the subscriptions row with card_ref opened
  * (pg_subscription_driver_row()) and, under order, the orders row of the
@@ -2365,6 +2396,8 @@ function pg_payment_iyzico_charge_renewal_with($subscription, $settings)
         }
 
         $token = $tokens[0];
+    } elseif (!empty($subscription['card_page_opened'])) {
+        $token = pg_payment_iyzico_changed_token($card, $tokens, (array) ($subscription['cards_elsewhere'] ?? array()));
     }
 
     $payment = array(
@@ -2433,6 +2466,16 @@ function pg_payment_iyzico_charge_renewal_with($subscription, $settings)
 
         if ($answer['card_last4'] === '') {
             $answer['card_last4'] = $last4[$token];
+        }
+
+        // Left in the wallet, the replaced card would make the next change a
+        // choice between two others.
+        if (in_array($card[1], $tokens, true)) {
+            $deleted = pg_payment_iyzico_subscription_cancel_with(array('card_ref' => pg_payment_iyzico_card_ref($card[0], $card[1])), $settings);
+
+            if (empty($deleted['success'])) {
+                $answer['log'][] = pg_log_lang(array('string' => 'iyzico kept the replaced card of subscription #{var:1}: {var:2}.', 'vars' => array($id, (string) ($deleted['error'] ?? ''))));
+            }
         }
     }
 

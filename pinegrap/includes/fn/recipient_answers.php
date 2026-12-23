@@ -20,7 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The stored shipping form answers of a recipient, one row a value.
  *
  * @param int|string $ship_to_id
- * @return array form_field_id, data, name, type, label ('' for a deleted field)
+ * @return array form_field_id, data, name, type, label and field_type (both
+ *               '' for a deleted field; type is how the answer was stored,
+ *               "standard" for an e-mail field)
  */
 function pg_recipient_answers_rows($ship_to_id)
 {
@@ -34,7 +36,8 @@ function pg_recipient_answers_rows($ship_to_id)
             form_data.data,
             " . pg_form_data_name_sql() . " AS name,
             form_data.type,
-            COALESCE(form_fields.label, '') AS label
+            COALESCE(form_fields.label, '') AS label,
+            COALESCE(form_fields.type, '') AS field_type
         FROM form_data
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
         WHERE form_data.ship_to_id = '" . (int) $ship_to_id . "'
@@ -135,8 +138,8 @@ function pg_recipient_city_line($district, $city)
  *
  * @param int|string $ship_to_id
  * @return array order_item_id, product_name, quantity_number, form_field_id,
- *               data, name, type, label ('' for a deleted field), file_name
- *               (NULL when the answer holds no file)
+ *               data, name, type, label and field_type ('' for a deleted
+ *               field), file_name (NULL when the answer holds no file)
  */
 function pg_recipient_line_rows($ship_to_id)
 {
@@ -156,6 +159,7 @@ function pg_recipient_line_rows($ship_to_id)
             " . pg_form_data_name_sql() . " AS name,
             form_data.type,
             COALESCE(form_fields.label, '') AS label,
+            COALESCE(form_fields.type, '') AS field_type,
             " . pg_pfu_order_file_name_sql() . " AS file_name
         FROM order_items
         INNER JOIN form_data ON form_data.order_item_id = order_items.id

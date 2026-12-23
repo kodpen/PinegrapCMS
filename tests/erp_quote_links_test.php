@@ -361,3 +361,26 @@ function test_erp_quote_page_shows_an_error_only_over_the_form()
 	pg_assert_contains("if ((\$error !== '') && (\$state === 'open')) {", $page);
 	pg_assert_same(1, substr_count($page, "h(\$error)"), 'drawn in that one place');
 }
+
+// Signed, then changed and marked accepted by staff: the customer is not
+// thanked for figures they never accepted, on any link of the quote.
+function test_erp_quote_link_does_not_thank_for_a_changed_quote()
+{
+	$quote = erp_quote_links_test_quote(array('status' => 'accepted', 'signed' => 1));
+	$used = erp_quote_links_test_link(array('used_at' => 100));
+	$now = mktime(12, 0, 0, 1, 1, 2026);
+
+	pg_assert_same('used', erp_quote_link_state($used, $quote + array('signed_changed' => 0), $now), 'as it was signed');
+	pg_assert_same('closed', erp_quote_link_state($used, $quote + array('signed_changed' => 1), $now), 'changed after the signature');
+	pg_assert_same('closed', erp_quote_link_state(erp_quote_links_test_link(), $quote + array('signed_changed' => 1), $now), 'a link never used');
+	pg_assert_contains("'signed_changed'", pg_test_function_source('erp_quote_link_quote'), 'read with the quote');
+}
+
+// The pen beside the status says when the quote is no longer what was signed.
+function test_erp_quote_signed_mark()
+{
+	pg_assert_contains('>Signed<', erp_quote_signed_mark(false), 'unchanged');
+	pg_assert_contains('>Changed after it was signed<', erp_quote_signed_mark(true), 'changed');
+	pg_assert_contains('erp_quote_signed_mark(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quotes.php'), 'the list');
+	pg_assert_contains('erp_quote_signed_mark(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php'), 'the quote');
+}

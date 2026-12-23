@@ -431,6 +431,14 @@ if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_chang
     $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
 }
 
+// So is an offer or affiliate code typed, replaced or emptied and sent with
+// "Complete Order": the notice waits for the code to be accepted below.
+$offer_code_sent_with_purchase = false;
+if ($order_submitted && !$is_gateway_return && pg_express_order_code_changed($_POST['special_offer_code'] ?? null, db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"))) {
+    $order_submitted = false;
+    $offer_code_sent_with_purchase = true;
+}
+
 // if the order has not been submitted yet, then update order items
 if ($order_submitted == false) {
     // The form posts its quantities and donation amounts as lists keyed by item
@@ -705,6 +713,10 @@ if ($order_submitted == false) {
                     $sql_affiliate_code
                 WHERE id = ?";
             $result = db_q($query, array_merge(array((string) $special_offer_code), $affiliate_code_values, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error('Query failed.');
+
+            if ($offer_code_sent_with_purchase) {
+                $liveform->add_notice(lang('Your offer code has been updated. Please review the new total and submit the order again.'));
+            }
         }
     }
     

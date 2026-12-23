@@ -9,17 +9,18 @@ description: The modern looks an assistant's change_canvas or an agent's style a
 - `glass` {blur 0-40, tint {color, amount 0-60}, edge}; `{}` is the default (blur 12, white 20 %, edge on) (`ui/image-editor-glass.md`).
 - `blend` normal|multiply|screen|overlay|soft-light; `texture` {kind grain|paper|dots, amount 1-100, size 1-4, seed 1+} (`ui/image-editor-blend.md`, `image-editor-texture.md`).
 - `shadow` {color, alpha 0.05-1 (missing 0.35), blur 0-500, dx, dy -1000 to 1000} in the board's pixels; a text's are divided by its size when written (`ui/image-editor-shadow.md`).
+- `soft` 0-100; `inner` {light, shade 0-100 (not both 0), size 1-100, angle 0-359}, `{}` the ready Slight; kept as `innerLight` (`ui/image-editor-soft-edge-inner-light.md`).
 - `duotone` [dark, light]; a text's `arc` -360 to 360, `hollow`, `echo` {count 1-5, dx, dy -1 to 1 em, color?}, `splice` {dx, dy, color?}, `marks` [{from, to, kind marker|brush|underline, color?}] at most 200.
 - null or "none" takes a look away (also "normal", 0, false, []). null exists because an MCP client may hold an object field to its type.
 
 ## Which kinds take which?
-- `ws_canvas_look_kind_keys()` (the canvas's `assistLookKeys()` the same): blend and texture on every kind; text gradient, shadow, arc, hollow, echo, splice, marks; rect and ellipse gradient, glass, shadow; triangle, polygon, star, bubble gradient, shadow; line, arrow, pen, path, sticker, glyph, svg shadow; image and frame shadow, duotone.
+- `ws_canvas_look_kind_keys()` (the canvas's `assistLookKeys()` the same): blend and texture on every kind; shadow, soft and inner on all that follow; text gradient, arc, hollow, echo, splice, marks; rect and ellipse gradient, glass; triangle, polygon, star, bubble gradient; line, arrow, pen, path, sticker, glyph, svg nothing more; image and frame duotone.
 
 ## How is a look written on the layer?
 - `ws_canvas_look_patch()` (an agent's style) and `assistLooks()` in the model's ASSIST section (the assistant's) write it as the panels do: a gradient or glass fill drops the other's value and goes back to solid when taken away; a text's gradient drops a picture or hollow; one of echo, splice, shadow on a text at a time; duotone as `filter` with `duo`.
 
 ## Where is it used?
-- The assistant's change_canvas: `workspace/assistant-talk-canvas.md`. An agent's `style` (`ws_canvas_edit_apply()`, refusal code `look`) and `background` (`ws_canvas_board_background()`: gradient and texture, a flat colour drops the gradient): `agent-canvas-layer-writes.md`. The guide's Looks part: `agent-canvas-guide.md`.
+- The assistant's change_canvas: `workspace/assistant-talk-canvas.md`. An agent's `style` and `add` (`ws_canvas_edit_apply()`, refusal code `look`) and `background` (`ws_canvas_board_background()`: gradient and texture, a flat colour drops the gradient): `agent-canvas-layer-writes.md`. The guide's Looks part: `agent-canvas-guide.md`.
 - The edit route's item schema does not list the looks: with them `workspace_messages_canvas_edit` was 4,702 bytes, over the 4,096 budget (`api/mcp-tool-budget.md`). The router passes the keys through; the route's `details` and the guide name them.
 
 ## Tests?

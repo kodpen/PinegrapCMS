@@ -1638,6 +1638,41 @@ function test_payment_iyzico_renewal_follows_a_replaced_card()
 	pg_assert_false($unsure['unclear']);
 }
 
+// The customer added a card on iyzico's page and left the expired one there:
+// the new one is charged, kept, and the old one deleted.
+function test_payment_iyzico_renewal_takes_a_card_added_beside_the_old_one()
+{
+	$answers = array(
+		'/cardstorage/cards' => payment_iyzico_test_card_list(array('ctok-1' => '0008', 'ctok-2' => '4242')),
+		'/payment/auth'      => payment_iyzico_test_success(array('paymentId' => '99004', 'fraudStatus' => 1)),
+		'/cardstorage/card'  => payment_iyzico_test_success(),
+	);
+	$charge = function ($changes) use ($answers) {
+		$http = payment_iyzico_test_http($answers);
+		$answer = pg_payment_answer('charge_renewal', pg_payment_iyzico_charge_renewal_with(payment_iyzico_test_subscription($changes), payment_iyzico_test_settings()));
+
+		return array($http->posts, $answer);
+	};
+
+	list($posts, $answer) = $charge(array('card_page_opened' => true));
+	pg_assert_same(array('/cardstorage/cards', '/payment/auth', '/cardstorage/card'), array_column($posts, 'path'));
+	pg_assert_same('ctok-2', $posts[1]['body']['paymentCard']['cardToken'], 'the card the customer added');
+	pg_assert_same('ukey-1|ctok-2', $answer['card_ref']);
+	pg_assert_same('4242', $answer['card_last4']);
+	pg_assert_same('ctok-1', $posts[2]['body']['cardToken'], 'the replaced card is deleted');
+
+	list($posts, $answer) = $charge(array());
+	pg_assert_same('ctok-1', $posts[1]['body']['paymentCard']['cardToken'], 'the card page was not opened: the stored card');
+	pg_assert_same(2, count($posts), 'nothing deleted');
+
+	list($posts, $answer) = $charge(array('card_page_opened' => true, 'cards_elsewhere' => array('ukey-1|ctok-2', '')));
+	pg_assert_same('ctok-1', $posts[1]['body']['paymentCard']['cardToken'], 'the other card is another subscription\'s');
+
+	$card = array('ukey-1', 'ctok-1');
+	pg_assert_same('ctok-1', pg_payment_iyzico_changed_token($card, array('ctok-1', 'ctok-2', 'ctok-3'), array()), 'two other cards: none is guessed');
+	pg_assert_same('ctok-3', pg_payment_iyzico_changed_token($card, array('ctok-1', 'ctok-2', 'ctok-3'), array('ukey-1|ctok-2')));
+}
+
 function test_payment_iyzico_renewal_refused_and_unclear()
 {
 	payment_iyzico_test_http(array(

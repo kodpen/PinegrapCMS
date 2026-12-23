@@ -1512,7 +1512,7 @@ function erp_api_receipts_cancel($params)
     api_dry_run_stop('cancelled', 'erp_receipt', array(
         'id' => (int) $row['id'],
         'amount' => (int) $checked['receipt']['amount'],
-        'reopened_invoice_ids' => array_values(array_unique(array_map('intval', array_column(erp_txn_settlements((int) $checked['receipt']['ledger_id']), 'invoice_id')))),
+        'reopened_invoice_ids' => erp_txn_reopened_ids(erp_txn_settlements((int) $checked['receipt']['ledger_id'])),
     ));
 
     $cancelled = erp_receipt_cancel((int) $row['id'], $reason, $owner['id']);

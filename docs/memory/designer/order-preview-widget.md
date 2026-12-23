@@ -23,7 +23,8 @@ module: widgets_order_preview
 
 ## How do the payment service methods and On Account get a radio?
 - Saved trees have rows only for card, PayPal Express, iyzico, Offline. With 2+ methods `pg_op_add_method_rows()` adds one per driver method (`$d['payment_driver_methods']`, before Offline) and On Account (last): copies of the tree's card or Offline row, value, id `op_pm_<value>` and label set, flag removed; no new flag or token (#3126).
-- On Account: `pg_op_offer_on_account()` (`pg_erp_open_account_option()`): never with a recurring line (`submit_order.php` refuses it), only beside another method. Counted in `number_of_payment_methods`; making one method two drops the hidden `payment_method` from `$d['system']` (`init_payment_method()` reads it before the radios).
+- On Account: `pg_op_offer_on_account()`, never with a recurring line. Counted in `number_of_payment_methods`; making one method two drops the hidden `payment_method` of `$d['system']` (`init_payment_method()` reads it first).
+- The account alone (#18865): payment section and button open, hidden `payment_method`, its name for the radios ([[checkout-on-account-custom-layout]]).
 
 ## What is left out?
 - Nothing: hosted card fields come with `$d['system']` (`commerce/payment-hosted-classic-pages.md`); currency picker [[checkout-currency-picker]].

@@ -133,6 +133,10 @@ $applied = ((string) $count['status'] === 'applied');
 $items = erp_stock_count_items($count_id);
 $bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
 
+// With several stock locations the count is of all of them together.
+$stock_locations = $open ? pg_stock_locations() : array();
+$locations_text = erp_stock_count_locations_text($stock_locations);
+
 $output_rows = '';
 $total_diff = 0;
 $unkept = 0;
@@ -149,8 +153,10 @@ foreach ($items as $item) {
     $diff = ($skip === '') ? erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system : 0;
     $total_diff += abs($diff);
     $note = '';
+    $places = '';
 
     if ($open && ($skip === '')) {
+        $places = ($locations_text !== '') ? erp_stock_count_places_text($stock_locations, pg_stock_rows((int) $item['product_id']), $system) : '';
         $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system);
         $unkept += ($scan_stock === null) ? 1 : 0;
     }
@@ -158,7 +164,7 @@ foreach ($items as $item) {
     $output_rows .= '
         <tr>
             <td class="text-wrap text-break" style="max-width:14rem">' . h($name) . ((trim((string) $item['product_sku']) !== '' && trim((string) $item['product_sku']) !== trim($name)) ? '<div class="pg-text-2 font-monospace">' . h((string) $item['product_sku']) . '</div>' : '') . '</td>
-            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . '</td>
+            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($places !== '') ? '<div class="pg-text-2 fg-secondary">' . h($places) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . '</td>
             <td style="width:6rem" data-sort="' . (int) $item['counted'] . '">' . ($open
                 ? '<input type="text" class="form-control form-control-sm text-end" name="counted[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" inputmode="numeric" maxlength="7" aria-label="' . h(lang('Counted')) . '" />'
                     . '<input type="hidden" name="counted_shown[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" />'
@@ -209,6 +215,7 @@ pg_page_shell([
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . (($locations_text !== '') ? '<div class="alert theme-info mb-7" role="note">' . h($locations_text) . '</div>' : '') . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             ' . ($open ? '<form method="post" action="erp_stock_count.php" class="card mb-7 disable_shortcut" autocomplete="off">
@@ -301,7 +308,8 @@ pg_page_shell([
                     <div class="btn-group flex-wrap justify-content-center">
                         <button type="submit" form="erp_stock_count_lines" name="erp_action" value="save" data-pg-save-shortcut class="btn my-1 btn-outline theme-secondary"' . (empty($items) ? ' disabled' : '') . '><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save the counts') . '</span></button>
                         <button type="submit" form="erp_stock_count_lines" name="erp_action" value="apply" class="btn my-1 btn-solid theme-success"' . (empty($items) ? ' disabled' : '') . ' data-confirm-content="' . h(lang('Set the stock of every product on the count to what was counted, keeping what was sold or received after each product was counted? What it had before is kept on the count.')
-                            . (($unkept > 0) ? ' ' . lang(array('string' => '{var:1} line(s) were counted before the stock at the scan was kept: they are set to the counted figure.', 'vars' => $unkept)) : '')) . '"><i class="bi bi-check2-all me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Apply the count') . '</span></button>
+                            . (($unkept > 0) ? ' ' . lang(array('string' => '{var:1} line(s) were counted before the stock at the scan was kept: they are set to the counted figure.', 'vars' => $unkept)) : '')
+                            . (($locations_text !== '') ? ' ' . $locations_text : '')) . '"><i class="bi bi-check2-all me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Apply the count') . '</span></button>
                     </div>
                 </div>
             </nav>

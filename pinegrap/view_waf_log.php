@@ -309,7 +309,7 @@ if ($flagged) {
         $token_result = mysqli_query(
             db::$con,
             "SELECT DISTINCT ip_address FROM auth_tokens
-             WHERE created_at >= " . (int) $start_timestamp . " AND ip_address IN (" . $in_list . ")"
+             WHERE created_at >= " . (int) $start_timestamp . " AND ip_address IN (" . $in_list . ")" . pg_auth_token_web_sql()
         );
 
         if ($token_result) {
