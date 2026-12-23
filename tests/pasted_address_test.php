@@ -73,6 +73,19 @@ function test_pasted_address_plus_in_a_link_is_not_a_space()
 	pg_assert_same('ali ali@example.com', pasted_address_test_form('query', 'ali ali@example.com', 'GET'), 'two words of a search');
 }
 
+function test_pasted_address_query_value()
+{
+	pg_assert_same('ali+shop@example.com', pg_email_address_from_query('ali shop@example.com'));
+	pg_assert_same('ali@example.com', pg_email_address_from_query(' ali@example.com '));
+	pg_assert_same('ali@example.com', pg_email_address_from_query('ali@example.com'));
+	pg_assert_same('nobody', pg_email_address_from_query('nobody'));
+
+	foreach (array('customers', 'orders', 'users', 'contact_groups') as $resource) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $resource . '.php');
+		pg_assert_true(preg_match("/email(_address)? = '\" \\. escape\\(pg_email_address_from_query\\(/", $source) === 1, $resource);
+	}
+}
+
 function test_pasted_address_booking_details()
 {
 	$clean = pg_booking_widget_details_clean(array('name' => 'Ada', 'email' => "\xE2\x80\x8Bada@example.com\xC2\xA0", 'phone' => "\xE2\x80\xAA+90 532 111\xE2\x80\x9122\xE2\x80\x9133\xE2\x80\xAC"));
