@@ -52,6 +52,7 @@ function test_image_heic_split_keeps_the_rest_of_the_batch()
 	pg_assert_same(1, count($sent['failed']));
 	pg_assert_same('image.jpg', $sent['failed'][0]['name']);
 	pg_assert_contains('image.jpg', $sent['failed'][0]['message'], 'the refusal names the file');
+	pg_assert_true($sent['failed'][0]['final'], 'sending it again cannot help');
 
 	unlink($heic);
 	unlink($other);
@@ -71,4 +72,12 @@ function test_image_heic_is_refused_at_the_picture_doors()
 	pg_assert_contains('pg_image_file_heic(', (string) file_get_contents($root . '/includes/fn/picker.php'), 'the file picker');
 	pg_assert_contains('pg_image_file_heic(', (string) file_get_contents($root . '/includes/fn/launch_summary.php'), 'a customer\'s answer');
 	pg_assert_true((bool) preg_match("/UPLOAD_TYPES = \[[^\]]*'heic', 'heif'/", (string) file_get_contents($root . '/assets/js/product_builder.js')), 'the tile asks the server, which says why');
+}
+
+function test_image_heic_reason_is_said_whole_under_the_tiles()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	pg_assert_contains("label('pics_none_uploaded'), failWhy())", $source, 'none went up');
+	pg_assert_contains('rest.push(failWhy());', $source, 'some went up');
+	pg_assert_contains('failure.final) ? null : item.file', $source, 'no Try again for it');
 }

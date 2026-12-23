@@ -13,7 +13,7 @@ module: image, picker, editor, launch_summary
 - `pg_image_heic_refusal($name)` is the one sentence: what it is, save it as a JPEG, and the iPhone's "Most Compatible" setting. A new picture door uses both.
 
 ## Which doors ask?
-- `pg_panel_upload_files()` (product and product group pictures) through `pg_image_heic_split()`: the rest of the batch is stored. `product_builder.js` lets .heic through `UPLOAD_TYPES`, so the server's sentence stands on the tile instead of "is not a picture".
+- `pg_panel_upload_files()` (product and product group pictures) through `pg_image_heic_split()`: the rest of the batch is stored. `product_builder.js` lets .heic through `UPLOAD_TYPES`, so the server's sentence stands on the tile instead of "is not a picture". On a phone the tile cuts it after two lines, so the line under the tiles says the first reason whole (`failWhy()`); a failed row with `final` gets no Try again.
 - `editor_add_file.php` when the address carries `picture=1`, which only the Image dialog's address does (`_pg_wysiwyg_file_properties()`).
 - `pg_picker_upload_answer()` for a kind whose types are all pictures; `pg_launch_summary_files_add_held()` for a customer's answer.
 

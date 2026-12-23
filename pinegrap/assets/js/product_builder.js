@@ -864,13 +864,29 @@
         }
     }
 
+    /* What the refused tiles of the running upload say, in order. A tile on a
+       phone holds two short lines, so the line under the tiles says it whole. */
+    var failSaid = [];
+
+    /* That line's words: the reason itself, and with more than one refused
+       photo that the others stand on their tiles. */
+    function failWhy() {
+
+        if (!failSaid.length) {
+            return label('pics_reason_tile');
+        }
+
+        return failSaid[0] + ((failSaid.length > 1) ? ' ' + label('pics_reason_tile') : '');
+    }
+
     /* A refused or failed tile: the reason, Close in the corner (where a
        picture's Remove stands, so a small tile still holds the reason), and
        Try again when retry is the File to send again; null when sending it
-       again cannot help (not a picture, too big). */
+       again cannot help (not a picture, too big, a HEIC photo). */
     function failTile($tile, message, retry) {
 
         dropTile($tile);
+        failSaid.push(String(message));
 
         var $fail = $(
             '<div class="pg-pic pg-pic-fail" role="group" aria-label="' + esc(label('pic_not_uploaded')) + '">' +
@@ -1367,6 +1383,7 @@
         }
 
         footReset();
+        failSaid = [];
 
         /* Every file gets its tile at once, in the order chosen, before the
            Add tile; Try again puts it where the failed tile stood. Shrinking
@@ -1504,7 +1521,7 @@
 
             if (!file) {
                 result.failed++;
-                failTile(item.$tile, (failure && failure.message) ? failure.message : fallback, item.file);
+                failTile(item.$tile, (failure && failure.message) ? failure.message : fallback, (failure && failure.final) ? null : item.file);
                 return;
             }
 
@@ -1563,7 +1580,7 @@
         }
 
         if (!result.uploaded) {
-            footSay('bad', label('pics_none_uploaded'), label('pics_reason_tile'));
+            footSay('bad', label('pics_none_uploaded'), failWhy());
             announce($foot.text());
             return;
         }
@@ -1581,7 +1598,7 @@
         }
 
         if (result.failed) {
-            rest.push(label('pics_reason_tile'));
+            rest.push(failWhy());
         }
 
         footSay('ok', (result.uploaded < total)

@@ -108,7 +108,8 @@ function pg_image_heic_refusal($name)
  * batch is stored and each of them is named with its reason.
  *
  * @param array $files $_FILES['file'] (name, tmp_name, size, error lists)
- * @return array files (the same lists without them), failed (name, message)
+ * @return array files (the same lists without them), failed (name, message,
+ *               final: sending the same file again cannot help)
  */
 function pg_image_heic_split($files)
 {
@@ -121,7 +122,7 @@ function pg_image_heic_split($files)
         }
 
         $name = (string) ($files['name'][$index] ?? '');
-        $failed[] = array('name' => $name, 'message' => pg_image_heic_refusal($name));
+        $failed[] = array('name' => $name, 'message' => pg_image_heic_refusal($name), 'final' => true);
 
         foreach (array_keys($files) as $list) {
             if (is_array($files[$list])) {
