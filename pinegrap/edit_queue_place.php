@@ -382,13 +382,13 @@ $qp_edit_desk = null;
 
 foreach ($qp_desks as $desk) {
     $names = array_values(array_intersect_key($qp_service_names, array_flip($desk['services'])));
-    $state = ($desk['state'] === 'open') ? lang(array('string' => 'Open · {var:1}', 'vars' => array($desk['person']))) : (($desk['state'] === 'paused') ? lang('Paused') : lang('Closed'));
+    $state = $desk['left'] ? lang('Closed') : (($desk['state'] === 'open') ? lang(array('string' => 'Open · {var:1}', 'vars' => array($desk['person']))) : (($desk['state'] === 'paused') ? lang('Paused') : lang('Closed')));
     $qp_desk_rows .= '<div class="pg-card-inner-row flex-wrap">'
         . '<span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-person-workspace"></span></span>'
         . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title d-block">' . h($desk['name']) . '</strong><div class="pg-text-meta">' . h(implode(', ', $names)) . '</div></div>'
         . '<span class="pg-text-2 text-nowrap">' . h($state) . '</span>'
         . '<a class="pg-button pg-button-quiet pg-button-sm" href="edit_queue_place.php?id=' . $qp_id . '&amp;view=desks&amp;edit=' . (int) $desk['id'] . '" data-pg-queue-desk-edit="' . h(json_encode(array('id' => (int) $desk['id'], 'name' => $desk['name'], 'services' => $desk['services']))) . '">' . h(lang('Edit')) . '</a>'
-        . '<button type="submit" form="qp_desks_form" name="submit_desk_remove" value="' . (int) $desk['id'] . '" class="pg-button pg-button-danger pg-button-sm"' . (pg_waiting_desk_removable($desk['state']) ? '' : ' disabled') . ' data-confirm-content="' . h(lang(array('string' => 'The desk "{var:1}" is removed. Numbers it served stay in the figures.', 'vars' => array($desk['name'])))) . '">' . h(lang('Remove')) . '</button>'
+        . '<button type="submit" form="qp_desks_form" name="submit_desk_remove" value="' . (int) $desk['id'] . '" class="pg-button pg-button-danger pg-button-sm"' . ((pg_waiting_desk_removable($desk['state']) || $desk['left']) ? '' : ' disabled') . ' data-confirm-content="' . h(lang(array('string' => 'The desk "{var:1}" is removed. Numbers it served stay in the figures.', 'vars' => array($desk['name'])))) . '">' . h(lang('Remove')) . '</button>'
         . '</div>';
 
     if ((int) ($_GET['edit'] ?? 0) === $desk['id']) {

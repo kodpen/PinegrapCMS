@@ -90,7 +90,7 @@ function ws_direct_open($viewer, $user_id)
         return array('ok' => false, 'error' => lang('Direct messages are not switched on.'), 'channel_id' => 0);
     }
 
-    if (!ws_direct_can_pair($viewer, ws_rights_for_id($user_id))) {
+    if (!ws_direct_can_pair($viewer, ws_rights_for_id($user_id)) || !ws_direct_reachable($user_id)) {
         return array('ok' => false, 'error' => lang('You cannot write to this person.'), 'channel_id' => 0);
     }
 
@@ -178,6 +178,7 @@ function ws_directs_for($viewer)
         $people[(int) $person['id']] = ws_person_brief($person);
     }
 
+    $disabled = ws_disabled_ids($ids);
     $out = array();
 
     foreach ($rows as $row) {
@@ -192,7 +193,7 @@ function ws_directs_for($viewer)
             'last_message_id' => (int) $row['last_message_id'],
             'last_message_at' => (int) $row['last_message_at'],
             'unread'          => (int) $row['unread'],
-            'read_only'       => ((int) $row['archived_at'] > 0) || !ws_rights_for_id($other)['member'],
+            'read_only'       => ((int) $row['archived_at'] > 0) || !ws_rights_for_id($other)['member'] || in_array($other, $disabled, true),
             'person'          => $people[$other],
         );
     }
@@ -238,7 +239,7 @@ function ws_direct_present($viewer, $channel)
 
     $other = ws_direct_other_id($channel, (int) $viewer['id']);
     $row = ($other > 0) ? db_item(ws_people_select() . " WHERE u.user_id = '" . $other . "'") : null;
-    $team = ($other > 0) && ws_rights_for_id($other)['member'];
+    $team = ($other > 0) && ws_direct_reachable($other);
 
     return array(
         'person'    => is_array($row) ? ws_direct_person($row) : array('id' => $other, 'name' => lang('Former user'), 'avatar' => '', 'presence' => 'offline', 'last_seen' => '', 'last_seen_exact' => ''),
