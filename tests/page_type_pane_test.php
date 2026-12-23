@@ -258,3 +258,54 @@ function test_page_type_create_reach_errors_refuse_what_a_basic_user_cannot_reac
 	pg_assert_same(array(), pg_page_type_create_reach_errors('form item view', array('form_item_view_custom_form_page_id' => '0'), 3, $no, $no, $folder_of), 'none chosen');
 	pg_assert_same(array(), pg_page_type_create_reach_errors('standard', $form, 3, $no, $no, $folder_of));
 }
+
+// The editor shows the pane by the page object's page_type, so both places
+// that make one from a stored row take it over. They are cut out of
+// assets/js/style_designer.src.js and run under Node with stubs for what they
+// call; on a machine without Node the test is skipped.
+function test_page_type_pane_pages_carry_their_type()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$script = <<<'JS'
+var opened = null, seen = [];
+function _pgAiMarksInit() {} function _sdTreeObjects() {} function _normalizeToggleableShowState() {}
+function reindex() { return 0; } function createDefaultTree() { return {}; }
+function _pgTabsPersistActive() {} function _pgTabsInsertAfterActive(p) { opened = p; } function _pgTabsSwitch() {}
+function _sdT(s) { return s; } function esc(s) { return s; } function sdToast() {}
+JS;
+
+	foreach (array('_pgPageFromRow', '_pgTabsAttachLoaded', '_sdPageTypeShown') as $name) {
+		$from = strpos($source, "\n    function " . $name . '(');
+		pg_assert_true($from !== false, 'the designer has ' . $name . '()');
+		$script .= substr($source, (int) $from, strpos($source, "\n    }\n", (int) $from) - $from + 7);
+	}
+
+	$script .= <<<'JS'
+['search results', 'standard', undefined].forEach(function (type) {
+    var p = _pgPageFromRow({ key: 'p5', page_id: 5, page_type: type });
+    _pgTabsAttachLoaded({ page_id: 6, page_type: type }, null);
+    seen.push([p.page_type, _sdPageTypeShown(p), opened.page_type, _sdPageTypeShown(opened)]);
+});
+process.stdout.write(JSON.stringify(seen));
+JS;
+
+	$file = tempnam(sys_get_temp_dir(), 'pgtype');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", $out));
+	$seen = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(array('search results', true, 'search results', true), $seen[0], 'a classic page of the design, and one brought in from another');
+	pg_assert_same(array('standard', false, 'standard', false), $seen[1]);
+	pg_assert_same(array('standard', false, 'standard', false), $seen[2], 'a row without a type');
+}

@@ -157,3 +157,13 @@ function test_designer_button_busy_publish_window()
 	pg_assert_false($r[4]);
 	pg_assert_false($r[5]);
 }
+
+// The look of a waiting button that is no `.btn`: the class dims it as
+// `disabled` does.
+function test_designer_button_busy_is_dimmed()
+{
+	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css'));
+
+	pg_assert_true(strpos($css, '.sd-publish-main:disabled, .sd-publish-main.disabled {') !== false, 'Publish');
+	pg_assert_true(strpos($css, '.sd-vb-btn:disabled, .sd-vb-btn[disabled], .sd-vb-btn.disabled {') !== false, 'the waiting-change card');
+}
