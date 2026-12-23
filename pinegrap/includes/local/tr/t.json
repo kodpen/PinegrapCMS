@@ -11786,6 +11786,7 @@
     "This link leads nowhere: the page it names does not exist.": "Bu bağlantı hiçbir yere gitmiyor: adını verdiği sayfa yok.",
     "This link leads to a draft of another design.": "Bu bağlantı başka bir tasarımın taslağına gidiyor.",
     "This link leads to a draft that is not in this bundle.": "Bu bağlantı bu pakette olmayan bir taslağa gidiyor.",
+    "This link no longer opens the e-mail preferences of {var:1}.": "Bu bağlantı artık {var:1} adresinin e-posta tercihlerini açmıyor.",
     "This link no longer works": "Bu bağlantı artık çalışmıyor",
     "This link no longer works.": "Bu bağlantı artık çalışmıyor.",
     "This link no longer works. Ask the agency for a new link.": "Bu bağlantı artık çalışmıyor. Ajanstan yeni bir bağlantı isteyin.",
