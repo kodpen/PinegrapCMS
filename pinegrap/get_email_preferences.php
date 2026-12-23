@@ -87,9 +87,12 @@ function get_email_preferences($properties = array()) {
             WHERE email_address = ?";
         $result = db_q($query, array((string) $email_address)) or output_error('Query failed.');
         
-        // if a contact was not found for the e-mail address, then output error
+        // No contact has the address any more. email_preferences.php answers
+        // such a link itself, before it draws this screen, so only a page of
+        // the site opened at its own address comes here.
         if (mysqli_num_rows($result) == 0) {
-            output_error(lang('A contact for that email address could not be found.'));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature));
+            exit();
         }
         
         $row = mysqli_fetch_assoc($result);

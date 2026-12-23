@@ -17,7 +17,7 @@ module: email_address_moved
 - Only moves the person made on the site are followed. After a move by staff nothing is found, so the answer sends the person to the link in a newer e-mail.
 
 ## What if the moved contact was merged into another one?
-- The contact is gone, so the last address the person gave it on the site is taken, while any contact has it (`pg_email_last_given_addresses()`). A merge that kept another address is staff's choice and is not followed.
+- The contact is gone, so the last address the person gave it on the site is taken, while any contact has it (`pg_email_last_given_addresses()`). Edit Contacts merges only contacts of one address, so the one that stays has it, until staff change it: that is not followed.
 
 ## What does the page never tell?
 - The new address, that there is one, or whose it is: the holder of an old link may be anybody it was forwarded to. "Moved" and "deleted" get the same sentences, before and after the button.
@@ -25,6 +25,7 @@ module: email_address_moved
 ## Which cases keep their old answer?
 - The old address belongs to another contact now: that contact's preferences open.
 - Signed in: the member's own preferences, whoever the link is for.
+- The old address belonging to another contact also hides the move: the person who left it is not found from the old link, by the one-click POST either.
 - A wrong signature: "The email preferences link is not valid."
 
 Test: `tests/email_address_moved_test.php`.

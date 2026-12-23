@@ -14,7 +14,7 @@ module: contacts
 - Changed from the newest to the oldest: the "New customer" step of a form (`ws_lead_contact_find()`) and a new mail conversation (`ws_mail_ingest()`). A conversation or channel already tied to another contact keeps it.
 
 ## Which queries of their own are left?
-- To be changed to it: `pg_booking_message_send()` and the one-click unsubscribe of `email_preferences.php` (both oldest), the preferences form of `email_preferences.php`, `get_email_preferences.php`, `fn/widgets_account.php` (no order).
+- To be changed to it: `pg_booking_message_send()` and `pg_email_unsubscribe()` (`includes/fn/email_address_moved.php`; both oldest), the preferences form of `email_preferences.php`, `get_email_preferences.php`, `fn/widgets_account.php` (no order).
 - Only ask whether a contact exists, so the pick does not matter: `import_contacts.php` (only unique contacts) and the offer eligibility in `custom_form.php`.
 - On purpose another pick: `mailchimp.php` reads the contact changed last (`ORDER BY timestamp DESC`), so a later opt-out on the site wins over the order's box (`workflow/decisions-made-product-178.md`).
 - Opt-in reads and writes go over every contact of the address, never over one (`core/opt-in-not-asked.md`).

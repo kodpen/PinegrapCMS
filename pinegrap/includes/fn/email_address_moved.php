@@ -4,8 +4,9 @@
  *
  * What goes with a person whose e-mail address changes: an address that
  * turned off all e-mail stays off whoever moves to it, and an unsubscribe
- * pressed in a mail to the old address still finds the person, and coming
- * bookings and waiting mails go to the new address.
+ * pressed in a mail to the old address still finds the person, the link of
+ * such a mail opens a page with a way on, and coming bookings and waiting
+ * mails go to the new address.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -127,7 +128,8 @@ function pg_email_moved_from_in($rows, $email)
 /**
  * The addresses an unsubscribe pressed in a mail to $email is for: $email
  * itself while a contact has it, else the addresses its contacts moved to
- * since. Only moves a person made on the site are followed: an address staff
+ * since; for a contact merged into another one, the address the person gave
+ * it last. Only moves a person made on the site are followed: an address staff
  * corrected may have been a stranger's, who must not unsubscribe somebody
  * else.
  *
@@ -158,12 +160,209 @@ function pg_email_unsubscribe_addresses($email)
     }
 
     $addresses = array();
+    $gone = array_combine($ids, $ids);
 
-    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE (id IN (" . implode(', ', $ids) . ")) AND (email_address != '')") as $row) {
+    foreach ((array) db_items("SELECT id, email_address FROM contacts WHERE id IN (" . implode(', ', $ids) . ")") as $row) {
+        unset($gone[(int) $row['id']]);
+
+        if ((string) $row['email_address'] !== '') {
+            $addresses[(string) $row['email_address']] = (string) $row['email_address'];
+        }
+    }
+
+    foreach (pg_email_last_given_addresses($gone) as $address) {
+        $addresses[$address] = $address;
+    }
+
+    return $addresses ? array_values($addresses) : array($email);
+}
+
+/**
+ * The addresses the people behind contacts that are gone gave them last on
+ * the site, as far as a contact has them today: a merge deletes the contact
+ * and leaves its address on the one that stays, unless staff chose another.
+ *
+ * @param int[] $ids contacts no longer there
+ * @return string[]
+ */
+function pg_email_last_given_addresses(array $ids)
+{
+    if (!$ids) {
+        return array();
+    }
+
+    $last = array();
+
+    $rows = db_items(
+        "SELECT entity_id, after_json
+        FROM audit_log
+        WHERE
+            (entity_type = 'contact')
+            AND (entity_id IN (" . implode(', ', array_map('intval', $ids)) . "))
+            AND (action = 'update')
+            AND (source = 'site')
+        ORDER BY id");
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $after = json_decode((string) $row['after_json'], true);
+
+        if (is_array($after) && is_string($after['email_address'] ?? null)) {
+            $last[(int) $row['entity_id']] = trim($after['email_address']);
+        }
+    }
+
+    $last = array_filter($last, 'strlen');
+
+    if (!$last) {
+        return array();
+    }
+
+    $addresses = array();
+
+    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE email_address IN ('" . implode("', '", array_map('e', $last)) . "')") as $row) {
         $addresses[] = (string) $row['email_address'];
     }
 
-    return $addresses ? $addresses : array($email);
+    return $addresses;
+}
+
+/**
+ * The unsubscribe pressed in a mail to $email: every contact of the address
+ * the person has now is opted out, and the refusal is kept with the person.
+ * The caller has checked the signature over $email. Repeating it changes
+ * nothing.
+ *
+ * @param string $email
+ * @return void
+ */
+function pg_email_unsubscribe($email)
+{
+    foreach (pg_email_unsubscribe_addresses($email) as $target) {
+        // Every contact with the address, as the preferences form does.
+        $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $target);
+        db(
+            "UPDATE contacts
+            SET opt_in = '0', timestamp = UNIX_TIMESTAMP()
+            WHERE email_address = '" . e($target) . "'");
+        pg_audit_site_record_many('update', 'contacts', $audit_same_address);
+
+        // The person behind the address: the account that uses it and that
+        // account's contact, else the first contact with the address (as the
+        // signed preferences link picks it, with no account). The refusal is
+        // kept with them as well as with the address, so it is still found
+        // after the person saves a new address. contacts.user is not read: a
+        // form a signed-in visitor fills in for somebody else stores the
+        // visitor there.
+        $person = db_item(
+            "SELECT user_id, user_contact AS contact_id
+            FROM user
+            WHERE user_email = '" . e($target) . "'
+            ORDER BY user_id
+            LIMIT 1");
+
+        if (!$person || ((int) $person['contact_id'] <= 0)) {
+            $person = array(
+                'user_id' => $person ? (int) $person['user_id'] : 0,
+                'contact_id' => (int) db_value(
+                    "SELECT id
+                    FROM contacts
+                    WHERE email_address = '" . e($target) . "'
+                    ORDER BY id
+                    LIMIT 1"));
+        }
+
+        // The refusal goes to the consent log once: a repeated press finds it
+        // already recorded for the person and adds nothing.
+        pg_consent_log_answers(
+            array(
+                'email' => $target,
+                'user_id' => (int) $person['user_id'],
+                'contact_id' => (int) $person['contact_id']),
+            array('email:marketing' => false),
+            'unsubscribe');
+    }
+}
+
+/**
+ * The address of a preferences link this site signed while no contact has
+ * that address: the person changed it, or the contact was merged or deleted.
+ * '' for every other link.
+ *
+ * @param mixed $id        the link's id
+ * @param mixed $signature the link's sig
+ * @return string
+ */
+function pg_email_link_left($id, $signature)
+{
+    if (!is_string($id) || !is_string($signature) || ($id === '') || ($signature === '')) {
+        return '';
+    }
+
+    $email = str_rot13((string) base64_decode(trim($id)));
+
+    if (!validate_email_address($email) || !pg_email_preferences_signature_valid($email, trim($signature))) {
+        return '';
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) ? '' : $email;
+}
+
+/**
+ * The card's content for such a link: a button that unsubscribes the person
+ * at the address they have now, or the answer after it. An old link may have
+ * been forwarded, so neither says whether the address was changed or the
+ * contact deleted, and no other address is named.
+ *
+ * @param string $email     the address of the link
+ * @param string $id        the link's id
+ * @param string $signature the link's sig
+ * @param bool   $done      the button was pressed
+ * @return string HTML
+ */
+function pg_email_link_left_html($email, $id, $signature, $done)
+{
+    $software = PATH . SOFTWARE_DIRECTORY;
+    $sign_in = '<a href="' . h($software . '/registration_entrance.php?send_to=' . urlencode($software . '/email_preferences.php')) . '">' . h(lang('Sign in')) . '</a>';
+
+    if ($done) {
+        return '<p>' . h(lang('Your unsubscribe is recorded.')) . '</p>
+            <p>' . h(lang('If an e-mail from us still reaches you, press the unsubscribe link in that e-mail, or sign in to change your preferences.')) . '</p>
+            <p class="mb-0">' . $sign_in . '</p>';
+    }
+
+    return '<p>' . h(lang(array('string' => '{var:1} is no longer on our mailing lists.', 'vars' => array($email)))) . '</p>
+        <p>' . h(lang('If you changed your e-mail address on this site and still get our e-mails, press the button to unsubscribe.')) . '</p>
+        <form method="post" action="' . h($software . '/email_preferences.php') . '" class="my-5">
+            ' . get_token_field() . '
+            <input type="hidden" name="id" value="' . h($id) . '">
+            <input type="hidden" name="sig" value="' . h($signature) . '">
+            <button type="submit" name="unsubscribe" value="1" class="pg-button pg-button-fill">' . h(lang('Unsubscribe')) . '</button>
+        </form>
+        <p>' . h(lang('To choose which e-mails you get, open the link in a newer e-mail or sign in.')) . '</p>
+        <p class="mb-0">' . $sign_in . '</p>';
+}
+
+/**
+ * Prints the card as a page of its own and ends the request.
+ *
+ * @param string $email     the address of the link
+ * @param string $id        the link's id
+ * @param string $signature the link's sig
+ * @param bool   $done      the button was pressed
+ * @return void
+ */
+function pg_email_link_left_page($email, $id, $signature, $done = false)
+{
+    // A personal answer behind a signed link: never kept by a cache, never
+    // indexed, and the link is not handed to another site as a referrer.
+    header('Cache-Control: no-store, private');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('Referrer-Policy: no-referrer');
+
+    print output_header_secure(array('title' => lang('Email Preferences')))
+        . pg_secure_card('bi-envelope', lang('Email Preferences'), pg_email_link_left_html($email, $id, $signature, $done))
+        . output_footer_secure();
+    exit;
 }
 
 /**

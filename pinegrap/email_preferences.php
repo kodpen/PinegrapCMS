@@ -21,6 +21,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // if user has not yet completed form
 if (!$_POST) {
+    // The link of an old e-mail whose address no contact has any more. A
+    // signed-in visitor gets their own preferences, whatever the link.
+    $left_address = (pg_session_signed_in() == true) ? '' : pg_email_link_left($_GET['id'] ?? '', $_GET['sig'] ?? '');
+
+    if ($left_address !== '') {
+        pg_email_link_left_page($left_address, $_GET['id'], $_GET['sig']);
+    }
+
     print get_email_preferences_screen();
 
 // else user has completed form, so process form
@@ -56,50 +64,7 @@ if (!$_POST) {
 
         // A mail sent before the person changed the address carries the old
         // one: the button then unsubscribes the address they have now.
-        foreach (pg_email_unsubscribe_addresses($one_click_address) as $one_click_target) {
-            // Every contact with the address, as the preferences form does.
-            $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $one_click_target);
-            db(
-                "UPDATE contacts
-                SET opt_in = '0', timestamp = UNIX_TIMESTAMP()
-                WHERE email_address = '" . e($one_click_target) . "'");
-            pg_audit_site_record_many('update', 'contacts', $audit_same_address);
-
-            // The person behind the address: the account that uses it and that
-            // account's contact, else the first contact with the address (as the
-            // signed preferences link picks it, with no account). The refusal is
-            // kept with them as well as with the address, so it is still found
-            // after the person saves a new address. contacts.user is not read: a
-            // form a signed-in visitor fills in for somebody else stores the
-            // visitor there.
-            $one_click_person = db_item(
-                "SELECT user_id, user_contact AS contact_id
-                FROM user
-                WHERE user_email = '" . e($one_click_target) . "'
-                ORDER BY user_id
-                LIMIT 1");
-
-            if (!$one_click_person || ((int) $one_click_person['contact_id'] <= 0)) {
-                $one_click_person = array(
-                    'user_id' => $one_click_person ? (int) $one_click_person['user_id'] : 0,
-                    'contact_id' => (int) db_value(
-                        "SELECT id
-                        FROM contacts
-                        WHERE email_address = '" . e($one_click_target) . "'
-                        ORDER BY id
-                        LIMIT 1"));
-            }
-
-            // The refusal goes to the consent log once: a client that repeats the
-            // POST finds it already recorded for the person and adds nothing.
-            pg_consent_log_answers(
-                array(
-                    'email' => $one_click_target,
-                    'user_id' => (int) $one_click_person['user_id'],
-                    'contact_id' => (int) $one_click_person['contact_id']),
-                array('email:marketing' => false),
-                'unsubscribe');
-        }
+        pg_email_unsubscribe($one_click_address);
 
         log_activity(pg_log_lang(array('string' => '{var:1} unsubscribed with one click.', 'vars' => array($one_click_address))), 'UNKNOWN');
 
@@ -109,6 +74,24 @@ if (!$_POST) {
     }
 
     validate_token_field();
+
+    // The button of the card an old e-mail's link opens (pg_email_link_left_html()).
+    // The signature is what authorises it, as for the one-click unsubscribe,
+    // so it does not matter who is signed in by now, or whether a contact has
+    // taken the address since the card was drawn.
+    if (($_POST['unsubscribe'] ?? '') === '1') {
+        $left_id = (isset($_POST['id']) && is_string($_POST['id'])) ? $_POST['id'] : '';
+        $left_sig = (isset($_POST['sig']) && is_string($_POST['sig'])) ? $_POST['sig'] : '';
+        $left_address = str_rot13((string) base64_decode(trim($left_id)));
+
+        if (!validate_email_address($left_address) || !pg_email_preferences_signature_valid($left_address, trim($left_sig))) {
+            output_error(lang('The email preferences link is not valid.'));
+        }
+
+        pg_email_unsubscribe($left_address);
+        log_activity(pg_log_lang(array('string' => '{var:1} unsubscribed through the link of an old e-mail.', 'vars' => array($left_address))), 'UNKNOWN');
+        pg_email_link_left_page($left_address, $left_id, $left_sig, true);
+    }
     
     include_once('liveform.class.php');
     $liveform = new liveform('email_preferences');
@@ -322,9 +305,11 @@ if (!$_POST) {
             WHERE email_address = ?";
         $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
         
-        // if a contact was not found for the e-mail address, then output error
+        // No contact has the address any more: it was changed, merged or
+        // deleted while the form stood open. Nothing is saved.
         if (mysqli_num_rows($result) == 0) {
-            output_error(lang('A contact for that email address could not be found.'));
+            $liveform->remove_form();
+            pg_email_link_left_page($current_email_address, $posted_id, $posted_sig);
             
         // else get contact id
         } else {

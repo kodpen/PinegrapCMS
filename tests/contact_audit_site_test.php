@@ -65,7 +65,9 @@ function test_contact_audit_site_storefront_writers_record_their_contacts()
 		// The membership renewal of an order line (pg_order_complete_line_membership())
 		// and the reward program's membership (pg_order_complete_rewards()).
 		'includes/fn/order_completion.php' => 3,
-		'email_preferences.php'     => 3,
+		'email_preferences.php'     => 2,
+		// An address that stays opted out, and the unsubscribe of a mail.
+		'includes/fn/email_address_moved.php' => 2,
 		'affiliate_sign_up_form.php' => 2,
 		'custom_form.php'           => 2,
 	);
