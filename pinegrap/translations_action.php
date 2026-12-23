@@ -706,34 +706,38 @@ if ($translations_form_action === 'glossary_save') {
 // ── the import: a posted file, written as reviewed translations, then back
 // to the screen with the counts ──
 
+// A refused import keeps its tick for the dialog: sent again without it, the
+// file's machine translations would be written as reviewed.
+$import_refused = function ($field, $message) use ($liveform, $back) {
+    $liveform->mark_error($field, $message);
+    $liveform->assign_field_value('as_machine', empty($_POST['as_machine']) ? '0' : '1');
+    go($back);
+};
+
 // A workbook comes in as the CSV file of its chosen sheet, written with the
 // semicolon the export writes.
 $sheet_refusal = pg_sheet_import_upload('csv', lang('Translations'), array('separator' => ';', 'back' => $back));
 
 if ($sheet_refusal !== '') {
-    $liveform->mark_error('', h($sheet_refusal));
-    go($back);
+    $import_refused('', h($sheet_refusal));
 }
 
 $upload_limits = pg_upload_limits();
 $upload_refusal = pg_upload_file_refusal($_FILES['csv'] ?? null, $upload_limits['file_max']);
 
 if ($upload_refusal !== '') {
-    $liveform->mark_error('', h($upload_refusal));
-    go($back);
+    $import_refused('', h($upload_refusal));
 }
 
 if (empty($_FILES['csv']) || !pg_sheet_import_file($_FILES['csv'])) {
-    $liveform->mark_error('', lang('Please choose a CSV file.'));
-    go($back);
+    $import_refused('', lang('Please choose a CSV file.'));
 }
 
 $csv = (string) file_get_contents($_FILES['csv']['tmp_name']);
 $summary = pg_tr_csv_import($language, $csv, (int) $user['id'], !empty($_POST['as_machine']));
 
 if ($summary['error'] !== '') {
-    $liveform->mark_error('csv', h($summary['error']));
-    go($back);
+    $import_refused('csv', h($summary['error']));
 }
 
 log_activity(lang(array('string' => 'translations were imported from a CSV file ({var:1}, {var:2} text(s))', 'vars' => array($language, $summary['written']))), $_SESSION['sessionusername']);

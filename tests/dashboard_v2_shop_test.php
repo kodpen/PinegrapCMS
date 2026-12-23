@@ -103,6 +103,11 @@ function test_dashboard_v2_shop_offer_rows()
 	pg_assert_same(array('bad', 'warn', 'good'), array_column($rows, 'tone'));
 	pg_assert_same(lang('Open-ended'), $rows[2]['days']);
 	pg_assert_same('10% off', $rows[0]['note']);
+
+	// The last day is a day the offer runs on: "0 days left" read as ended.
+	$last = pg_dashboard_v2_offer_rows(array('expiring' => array(array('id' => 5, 'code' => 'LAST', 'end_date' => '2026-03-10'))), '2026-03-10');
+	pg_assert_same(lang('Ends today'), $last[0]['days']);
+	pg_assert_same('bad', $last[0]['tone']);
 	pg_assert_same('', $rows[1]['note']);
 	pg_assert_same(1, count(pg_dashboard_v2_offer_rows($lists, '2026-03-10', 1)), 'the limit holds');
 }

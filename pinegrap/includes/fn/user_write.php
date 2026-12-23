@@ -655,8 +655,13 @@ function pg_user_doors_close_queries($user_id)
  * reaches the account and that it is not the last administrator. It leaves
  * its Workspace channels as by leaving (ws_channels_user_deleted()).
  *
+ * Its live flows are switched off and its waiting scheduled messages
+ * cancelled (ws_gone_flows_user_deleted()).
+ *
  * @param int $user_id
  * @param int $editor_id who deletes it; 0 for none
+ * @return string what was closed with it, for the screen; plain text, '' for
+ *                nothing
  */
 function pg_user_delete($user_id, $editor_id = 0)
 {
@@ -698,6 +703,11 @@ function pg_user_delete($user_id, $editor_id = 0)
     pg_comment_likes_forget_user($user_id);
     pg_stock_notify_forget_user($user_id);
 
+    // The site's notifications to its browsers, and what it watched: a
+    // watcher named by an account that is gone reaches nobody.
+    pg_site_push_forget_user($user_id);
+    db_q("DELETE FROM watchers WHERE user_id = ?", array($id));
+
     // Its comments stay under the name they were written with, but no longer
     // name the account: a later account given the same id would otherwise
     // be their writer, and could edit or delete them (comment_own.php).
@@ -721,7 +731,11 @@ function pg_user_delete($user_id, $editor_id = 0)
 
     // Out of its Workspace channels while its name can still be read: the
     // line names it in words, and a channel it owned passes on.
+    $closed = '';
+
     if (pg_user_ws_load()) {
+        // Its flows first: the channels it leaves are still named.
+        $closed = ws_gone_flows_user_deleted($user_id, (int) $editor_id);
         ws_channels_user_deleted($user_id, (int) $editor_id);
     }
 
@@ -762,7 +776,9 @@ function pg_user_delete($user_id, $editor_id = 0)
         ws_personal_plans_user_deleted((int) $user_id);
     }
 
-        if (pg_schema_has('users_shared_components_xref')) {
+    if (pg_schema_has('users_shared_components_xref')) {
         db("DELETE FROM users_shared_components_xref WHERE user_id = '" . $user_id . "'");
     }
+
+    return $closed;
 }

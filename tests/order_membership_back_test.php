@@ -142,3 +142,21 @@ function test_order_membership_back_cancel_box_line_stands_in_the_cancel_s_order
 	pg_assert_same(array('mail', 'membership'), $keys(pg_order_membership_cancel_effects_with(pg_order_cancel_effects(array()), $line)), 'last when nothing follows');
 	pg_assert_same(array('mail'), $keys(pg_order_membership_cancel_effects_with(pg_order_cancel_effects(array()), null)), 'no line');
 }
+
+// A family on one member id: the cancellation takes each of them out of the
+// membership contact group, so the restore puts each of them back.
+function test_order_membership_back_a_restore_puts_every_sharer_into_the_group()
+{
+	$contacts = array(
+		array('id' => '5', 'expiration_date' => '2027-12-22'),
+		array('id' => '6', 'expiration_date' => '2027-12-22'),
+		array('id' => '7', 'expiration_date' => '2028-03-01'),
+		array('id' => '8', 'expiration_date' => '0000-00-00'),
+	);
+
+	pg_assert_same(array(6, 5), pg_order_membership_joining(6, '2027-12-22', $contacts), 'the buyer and the one with the same end, once each');
+	pg_assert_same(array(9), pg_order_membership_joining('9', '2027-12-22', array()), 'a member alone');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+	pg_assert_contains("foreach (pg_order_membership_joining(\$order['contact_id'], \$member['expiration_date'], \$contacts) as \$contact_id) {", $module, 'the restore joins them all');
+}

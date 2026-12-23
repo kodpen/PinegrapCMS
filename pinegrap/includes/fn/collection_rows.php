@@ -1686,11 +1686,12 @@ function pg_coll_rows_delete_question($question, $count, $many)
  * The rows of a loaded revision that come back (pure): the record's
  * current rows whose codes the revision's value lists, in the revision's
  * order. A row removed since was deleted with its removal, so it cannot be
- * brought back and is counted in 'lost'.
+ * brought back and is counted in 'lost'. A row added since is in no place of
+ * the list, so a save of the revision deletes it: counted in 'added'.
  *
  * @param mixed $revision_value the rows field's value in the revision
  * @param array $current        pg_coll_rows_of() of the record now
- * @return array array('rows' => list of current rows, 'lost' => int)
+ * @return array array('rows' => list of current rows, 'lost' => int, 'added' => int)
  */
 function pg_coll_rows_revision_keep($revision_value, $current)
 {
@@ -1703,7 +1704,33 @@ function pg_coll_rows_revision_keep($revision_value, $current)
     foreach (pg_coll_rows_codes($revision_value) as $code) {
         if (isset($by_code[$code])) $rows[] = $by_code[$code]; else $lost++;
     }
-    return array('rows' => $rows, 'lost' => $lost);
+    return array('rows' => $rows, 'lost' => $lost, 'added' => count($by_code) - count($rows));
+}
+
+/**
+ * What the notice of a loaded revision says about a rows field (pure): the
+ * rows that cannot come back, and the rows its save deletes for good.
+ *
+ * @param string $label the field's label, not escaped
+ * @param array  $keep  pg_coll_rows_revision_keep()
+ * @return array list of HTML lines
+ */
+function pg_coll_rows_revision_notes($label, $keep)
+{
+    $notes = array();
+    if ($keep['lost'] > 0) {
+        $notes[] = lang(array(
+            'string' => '{var:1}: {var:2} rows of this revision have been deleted since and cannot be brought back.',
+            'vars'   => array(h($label), $keep['lost']),
+        ));
+    }
+    if ($keep['added'] > 0) {
+        $notes[] = lang(array(
+            'string' => '{var:1}: rows added after this revision are not in its list ({var:2}). They are deleted for good when you save.',
+            'vars'   => array(h($label), $keep['added']),
+        ));
+    }
+    return $notes;
 }
 
 /**
@@ -1777,13 +1804,8 @@ function pg_coll_rows_revision_load($liveform, $form_id, $page_id, $values, $fil
             $liveform->assign_field_value('rows_' . $id,
                 json_encode(pg_coll_rows_as_posted($item['spec'], pg_coll_rows_shown_rows($item['spec'], $keep['rows']))));
         }
-        if ($keep['lost'] > 0) {
-            $label = ((string)$item['field']['label'] !== '') ? (string)$item['field']['label'] : (string)$item['field']['name'];
-            $notes[] = lang(array(
-                'string' => '{var:1}: {var:2} rows of this revision have been deleted since and cannot be brought back.',
-                'vars'   => array(h($label), $keep['lost']),
-            ));
-        }
+        $label = ((string)$item['field']['label'] !== '') ? (string)$item['field']['label'] : (string)$item['field']['name'];
+        $notes = array_merge($notes, pg_coll_rows_revision_notes($label, $keep));
     }
     return $notes;
 }

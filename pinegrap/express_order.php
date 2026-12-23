@@ -1765,7 +1765,7 @@ if (ECOMMERCE_SHIPPING) {
                         $message = lang('Sorry, this item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
                     }
 
-                    $message .= ' (' . $item['name'] . ' - ' . $item['short_description'] . ')';
+                    $message .= ' (' . pg_product_pair_name($item['name'], $item['short_description']) . ')';
 
                     $liveform->mark_error('', h($message) . $output_message_ship_to_name);
                 }

@@ -155,6 +155,9 @@ if (!defined('PG_INIT_LOADED')) {
 						'timestamp' => strtotime(USER_EXPIRATION_DATE),
 						
 						'type' => 'date'))?>
+					<?php if (pg_membership_ended(USER_EXPIRATION_DATE, date('Y-m-d'))): ?>
+					(<?=h(lang('Ended'))?>)
+					<?php endif ?>
 					<?php endif ?>
 				</td>
 			</tr>

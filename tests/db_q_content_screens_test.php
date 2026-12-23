@@ -120,7 +120,7 @@ function db_q_content_screens_test_calls($path)
 function db_q_content_screens_test_files()
 {
 	return array(
-		'duplicate_page_f.php' => 18,
+		'duplicate_page_f.php' => 5,
 		// The stored schedule read before a save moved to
 		// pg_calendar_event_form_exceptions_cleared() (calendar_event_form.php).
 		'edit_calendar_event.php' => 19,

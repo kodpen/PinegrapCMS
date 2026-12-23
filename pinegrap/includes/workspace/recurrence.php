@@ -1215,6 +1215,38 @@ function ws_recurrence_actor($series, $template = null)
 }
 
 /**
+ * What a copy of a repeating task takes along beside its row's own values,
+ * for ws_task_made_write(): the labels that are not archived, the values of
+ * the channel's own fields, and the cover. A copy made without the task's
+ * channel leaves that channel's labels and fields. Pure.
+ *
+ * @param array   $template    the ws_tasks row copied
+ * @param array[] $labels      its labels: id, channel_id, archived
+ * @param array   $fields      its field values: field id => value
+ * @param string  $description the copy's description
+ * @param int     $channel_id  the copy's channel, 0 for none
+ * @return array labels, fields, cover
+ */
+function ws_recurrence_copy_parts($template, $labels, $fields, $description, $channel_id)
+{
+    $current = array();
+
+    foreach ((array) $labels as $label) {
+        if (empty($label['archived'])) {
+            $current[] = $label;
+        }
+    }
+
+    $same_channel = ((int) $channel_id > 0) && ((int) $channel_id === (int) $template['channel_id']);
+
+    return array(
+        'labels' => ws_task_labels_kept_in($current, (int) $channel_id),
+        'fields' => $same_channel ? (array) $fields : array(),
+        'cover'  => ws_task_duplicate_cover((int) ($template['cover_file_id'] ?? 0), $description),
+    );
+}
+
+/**
  * Hands out one copy of a series for a date.
  *
  * The newest copy is the template, so a title or a person changed on it
@@ -1256,9 +1288,11 @@ function ws_recurrence_spawn($series, $date)
         $channel_id = 0;
     }
 
+    $description = ws_recurrence_description($template);
+
     $result = ws_task_create($actor, array(
         'title'            => (string) $template['title'],
-        'description'      => ws_recurrence_description($template),
+        'description'      => $description,
         'priority'         => (string) $template['priority'],
         'status'           => 'todo',
         'start_date'       => $start,
@@ -1283,6 +1317,15 @@ function ws_recurrence_spawn($series, $date)
     }
 
     $task_id = (int) $result['task_id'];
+
+    // Before its card is posted, which shows them.
+    ws_task_made_write($actor, $task_id, ws_recurrence_copy_parts(
+        $template,
+        ws_task_labels_map(array($template['id']))[(int) $template['id']] ?? array(),
+        ws_task_field_values($template),
+        $description,
+        $channel_id
+    ));
 
     db("UPDATE ws_tasks SET recurrence_id = '" . (int) $series['id'] . "'"
         . ((function_exists('ws_workdays_ready') && ws_workdays_ready()) ? ", recurrence_date = '" . e($date) . "'" : '') . "
