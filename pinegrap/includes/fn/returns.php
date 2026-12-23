@@ -4437,7 +4437,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     );
 
     if ($split['payment'] > 0) {
-        db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($split['payment']) . " WHERE id = '" . (int) $return['order_id'] . "'");
+        db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($split['payment']) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $return['order_id'] . "'");
     }
 
     foreach ($refund_rows as $refund_row) {
